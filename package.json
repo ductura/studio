@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:debug": "node scripts/build.mjs --debug",
     "test": "node --test test/*.test.mjs",
     "serve": "node scripts/serve.mjs",
     "lint": "eslint .",
