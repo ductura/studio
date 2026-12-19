@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101112">
+<title>Ductura Studio 11 · Projekti</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/fonts.css?v=12">
+<link rel="stylesheet" href="css/studio.css?v=12">
+<link rel="stylesheet" href="css/notebook.css?v=12">
+<link rel="stylesheet" href="css/shelf.css?v=12">
+<link rel="stylesheet" href="css/sheets.css?v=12">
+<link rel="stylesheet" href="css/workshop.css?v=12">
+<link rel="stylesheet" href="css/campus.css?v=12">
+<link rel="stylesheet" href="css/seven.css?v=12">
+<link rel="stylesheet" href="css/eight.css?v=12">
+<link rel="stylesheet" href="css/nine.css?v=12">
+<link rel="stylesheet" href="css/ten.css?v=12">
+<link rel="stylesheet" href="css/engineering10.css?v=12">
+<link rel="stylesheet" href="css/visualarts10.css?v=12">
+<link rel="stylesheet" href="css/signals10.css?v=12">
+<link rel="stylesheet" href="css/fields10.css?v=12">
+<link rel="stylesheet" href="css/canvas10.css?v=12">
+<link rel="stylesheet" href="css/bridge10.css?v=12">
+<link rel="stylesheet" href="css/peer10.css?v=12"><link rel="stylesheet" href="css/curate10.css?v=12">
+<link rel="stylesheet" href="css/home11.css?v=12">
+<link rel="stylesheet" href="css/replay11.css?v=12">
+<link rel="stylesheet" href="css/tree11.css?v=12">
+<link rel="stylesheet" href="css/sync11.css?v=12">
+<link rel="stylesheet" href="css/share11.css?v=12">
+<link rel="stylesheet" href="css/recovery11.css?v=12">
+</head>
+<body class="boot11">
+<style>
+html{background:#101112}
+.boot11:after{content:"Ductura";position:fixed;inset:0;display:grid;place-items:center;z-index:10000;background:#101112;color:#e1c592;font:600 23px system-ui;letter-spacing:-.055em;pointer-events:none;animation:openStudio11 0s 8s forwards}
+@keyframes openStudio11{to{visibility:hidden}}
+</style>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.2" width="14.4" height="10.6" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-export" viewBox="0 0 24 24"><path d="M8 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2M12 15V2.8M7.8 7l4.2-4.2L16.2 7"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10h10.5a5 5 0 1 1 0 10H11M9 4.8 3.8 10 9 15.2"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 10H9.5a5 5 0 1 0 0 10H13M15 4.8l5.2 5.2L15 15.2"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><g stroke-width="3" stroke-linecap="round"><path d="M5 5h.02M12 5h.02M19 5h.02M5 12h.02M12 12h.02M19 12h.02M5 19h.02M12 19h.02M19 19h.02"/></g></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+<symbol id="i-width" viewBox="0 0 24 24"><path d="M4 6h16" stroke-width="1.3"/><path d="M4 12h16" stroke-width="2.6"/><path d="M4 19h16" stroke-width="4.2"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6.5 4.8c0-1.6 1.4-2.45 2.8-1.6L21 10.4c1.25.77 1.25 2.43 0 3.2L9.3 20.8c-1.4.85-2.8 0-2.8-1.6Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M5 5v14" stroke-width="2.7"/><path d="M19.5 5c0-1-1-1.6-2-1l-9.2 6.8a1.5 1.5 0 0 0 0 2.4l9.2 6.8c1 .6 2 0 2-1Z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14" stroke-width="2.7"/><path d="M4.5 5c0-1 1-1.6 2-1l9.2 6.8a1.5 1.5 0 0 1 0 2.4L6.5 20c-1 .6-2 0-2-1Z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect stroke="none" fill="currentColor" x="5" y="4" width="5" height="16" rx="1.5"/><rect stroke="none" fill="currentColor" x="14" y="4" width="5" height="16" rx="1.5"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14m-3.5-3.5L20 6l-3.5 3.5M21 13v2a3 3 0 0 1-3 3H4m3.5 3.5L4 18l3.5-3.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 1-5L17 3q1-1 2 0l2 2q1 1 0 2L9 19Zm10-14 4 4M4 20h5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 13h6m-6 4h4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m4 18 5-5 3.5 3.5L17 12l4 4"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4.5-7v10M12 3v18m4.5-14v10M21 10v4" stroke-width="2"/></symbol>
+<symbol id="i-letters" viewBox="0 0 24 24"><path d="M5 7V4h14v3M12 4v16M8 20h8"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3.3"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M4 8h6v6q0 4-5 5M4 8v6h6M14 8h6v6q0 4-5 5M14 8v6h6"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5q0-2 2-2h10"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4m-4 5h4m-4 5h4m4-10h5m-5 4h3"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M10 3h10v3l-2 1-1 6 3 3v1H5v-1l4-3 2-6-2-2zM12 17l-2 5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.05m6.95 0h.05M19 12h.05" stroke-width="3.3"/></symbol>
+<symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.6 8.6 0 1 1 1 7M12 7v5l3 2"/></symbol>
+<symbol id="i-studios" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></symbol>
+<symbol id="i-tech" viewBox="0 0 24 24"><path d="M12 2v5 M4 21l8-16 8 16 M4 12q8 9 16 0"/></symbol>
+<symbol id="i-arch" viewBox="0 0 24 24"><path d="M3 21V3h18v18H10m-3 0H3 M13 3v6m0 4v8 M13 11h8 M3 15h4"/></symbol>
+<symbol id="i-art" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 13 8c-3 1-3-3-2-4s0-3-3-2-8 3-8-2 M8 8h.1 M13 6h.1 M18 10h.1"/></symbol>
+<symbol id="i-free" viewBox="0 0 24 24"><path d="M3 16q9-22 8-7t6 2q-2 14 5 1"/></symbol>
+<symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19 19 5 M3 17h4v4H3z M17 3h4v4h-4z"/></symbol>
+<symbol id="i-rect" viewBox="0 0 24 24"><path d="M3 5h18v14H3z"/></symbol>
+<symbol id="i-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 12h.2"/></symbol>
+<symbol id="i-measure" viewBox="0 0 24 24"><path d="M3 5v14m18-14v14M3 12h18 M7 9l-4 3 4 3m10-6 4 3-4 3"/></symbol>
+<symbol id="i-wall" viewBox="0 0 24 24"><path d="M3 4h18v5H8v11H3z M13 4l-3 5m8-5-3 5M3 11l5-3M3 17l5-3"/></symbol>
+<symbol id="i-room" viewBox="0 0 24 24"><path d="M3 16V4h18v16H10 M8 10h8m-8 4h4"/></symbol>
+<symbol id="i-door" viewBox="0 0 24 24"><path d="M3 21h18 M4 20V4m0 0a16 16 0 0 1 16 16"/></symbol>
+<symbol id="i-ink" viewBox="0 0 24 24"><path d="M12 2l8 13-4 6H8l-4-6z M12 4v8m2 2a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+<symbol id="i-wash" viewBox="0 0 24 24"><path d="M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2 M9 15q0 2 2 3"/></symbol>
+<symbol id="i-graphite" viewBox="0 0 24 24"><path d="M3 21l2-7L17 2l5 5L10 19z M5 14l5 5m4-14 5 5"/></symbol>
+<symbol id="i-gouache" viewBox="0 0 24 24"><path d="M4 20c4-3 1-6 6-7l2 2c-1 6-5 5-8 5z M10 13Q19 1 21 3t-9 12"/></symbol>
+<symbol id="i-magnet" viewBox="0 0 24 24"><path d="M4 4v10a8 8 0 0 0 16 0V4h-5v10a3 3 0 0 1-6 0V4z M4 9h5m6 0h5"/></symbol>
+<symbol id="i-measureSet" viewBox="0 0 24 24"><path d="M2 16 16 2l6 6L8 22z M13 5l3 3m-6 0 2 2m-5 1 3 3m-6 0 2 2"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5z M2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="i-model" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7L12 2z M3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="i-circuit" viewBox="0 0 24 24"><path d="M2 12h4l2-5 3 10 3-10 3 10 2-5h3 M5 4h14m-14 16h14"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 17a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M21 14a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></symbol>
+<symbol id="i-graphic" viewBox="0 0 24 24"><path d="M4 20 10 4h2l6 16M6 15h10m3-8h3m-3 5h3m-3 5h3"/></symbol>
+<symbol id="i-math" viewBox="0 0 24 24"><path d="M3 19V5m0 14h18M5 6q6 22 15-3"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16"/></symbol>
+<symbol id="i-cinema" viewBox="0 0 24 24"><path d="M3 9h18v12H3z M3 9l-1-5 18-3 1 4z M6 4l4 4m3-5 4 3m-7 7 5 2-5 3z"/></symbol>
+<symbol id="i-anatomy" viewBox="0 0 24 24"><path d="M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M3 9h18m-12 0 1 6-3 7m8-13-1 6 3 7"/></symbol>
+<symbol id="i-fashion" viewBox="0 0 24 24"><path d="M8 3l-6 4 2 5 3-2-2 11h14l-2-11 3 2 2-5-6-4q-4 6-8 0Z"/></symbol>
+<symbol id="i-economy" viewBox="0 0 24 24"><path d="M4 20h17M6 17v-6m6 6V7m6 10V3"/></symbol>
+<symbol id="i-cursor7" viewBox="0 0 24 24"><path d="M5 3l15 10-7 1-3 7Z"/></symbol>
+<symbol id="i-pan7" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></symbol>
+<symbol id="i-minus7" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+<symbol id="i-board7" viewBox="0 0 24 24"><path d="M3 4h18v14H3z M9 22l3-4 3 4 M7 9h5m-5 4h10"/></symbol>
+<symbol id="i-link7" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 1 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 1 0 6 6l2-2"/></symbol>
+<symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs></svg>
+<div id="app" data-view="ink">
+<header>
+ <button class="brand" id="homeKey11" aria-label="Moji projekti" title="Moji projekti"><svg class="logo" viewBox="0 0 38 38" fill="none" aria-hidden="true"><path d="M5 30 12 7c7-2 20-3 19 8-1 10-13 18-25 16" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 25C8 18 17 13 24 12c-6 2-13 8-18 17L2 25" fill="currentColor"/><path d="M10 32C15 26 19 19 20 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Ductura</span></button>
+ <span class="sep brandsep"></span>
+ <button id="library" class="textbtn" aria-label="Moja bilježnica"><span id="docTitle">Moja bilježnica</span><i data-icon="down"></i></button>
+ <div class="spacer"></div>
+ <nav id="modes" aria-label="Način rada">
+ <button id="modeText" data-view="text" aria-pressed="false"><i data-icon="letters"></i>Tekst</button>
+ <button id="modeInk" data-view="ink" aria-pressed="true"><i data-icon="pen"></i>Skica</button>
+ <button id="modeBoth" data-view="both" aria-pressed="false"><i data-icon="split"></i>Oboje</button>
+ </nav>
+ <button id="private" aria-label="Privatno – podaci o bilješci" class="textbtn"><i data-icon="lock"></i><span>Privatno</span></button>
+ <span class="sep rightsep"></span>
+ <button id="export" title="Pripremi za Ducturu ili izvezi" aria-label="Pripremi za Ducturu ili izvezi"><i data-icon="export"></i></button>
+ <button id="new" class="textbtn" title="Nova bilješka" aria-label="Nova bilješka"><i data-icon="plus"></i><span>Nova bilješka</span></button>
+</header>
+<div id="workspace">
+<section id="writing" aria-label="Tekst bilješke">
+ <div id="writingTools">
+  <div class="dock" id="format">
+   <button id="blockStyle" aria-label="Stil odlomka"><span>Odlomak</span><i data-icon="down"></i></button>
+   <span class="sep"></span>
+   <button data-cmd="bold" title="Podebljano" aria-label="Podebljano"><b>B</b></button>
+   <button data-cmd="italic" title="Kurziv" aria-label="Kurziv"><em>I</em></button>
+   <button data-cmd="underline" title="Podcrtano" aria-label="Podcrtano"><u>U</u></button>
+   <span class="sep"></span>
+   <button data-cmd="insertUnorderedList" title="Popis" aria-label="Popis"><i data-icon="list"></i></button>
+   <button id="quote" title="Citat" aria-label="Citat"><i data-icon="quote"></i></button>
+   <button id="embed" title="Umetni prikaz skice" aria-label="Umetni prikaz skice"><i data-icon="image"></i></button>
+  </div>
+ </div>
+ <div id="scrollText">
+   <article id="writingPage">
+     <div id="editor" class="prose" contenteditable="true" lang="hr" role="textbox" aria-multiline="true" aria-label="Tekst bilješke" spellcheck="false" autocorrect="off" autocomplete="off" data-empty="true"></div>
+     <div id="replayText" class="prose" hidden></div>
+   </article>
+ </div>
+ <div id="writingFoot"><div><button id="undoText" aria-label="Poništi u tekstu" title="Poništi u tekstu"><i data-icon="undo"></i></button><button id="redoText" aria-label="Ponovi u tekstu" title="Ponovi u tekstu"><i data-icon="redo"></i></button></div><span id="words">0 riječi</span><button id="findHere" aria-label="Sadržaj i pretraživanje" title="Sadržaj i pretraživanje"><i data-icon="search"></i><span>Sadržaj</span></button><button id="transfer"><i data-icon="file"></i><span>U rad</span></button></div>
+</section>
+<main id="paper" data-grid="dots">
+ <div id="toptools">
+  <div class="dock" id="history"><button id="undo" title="Poništi" aria-label="Poništi"><i data-icon="undo"></i></button><button id="redo" title="Ponovi" aria-label="Ponovi"><i data-icon="redo"></i></button></div>
+  <div class="dock" id="tools">
+   <button id="pen" class="tool" aria-label="Olovka" title="Olovka" aria-pressed="true">
+   <svg viewBox="0 0 34 68"><defs>
+    <linearGradient id="wood"><stop stop-color="#857666"/><stop offset=".29" stop-color="#f8e6d0"/><stop offset="1" stop-color="#997e65"/></linearGradient>
+    <linearGradient id="pencil"><stop stop-color="#85888a"/><stop offset=".25" stop-color="#eee"/><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="#87888b"/></linearGradient>
+   <symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <path d="M9 68V26l6.9-23q1.1-3 2.2 0L25 26v42" fill="url(#wood)"/>
+   <path d="M13.7 10.8 16 3Q17 0 18 3l2.4 7.8Q17 9 13.7 10.8" fill="var(--selectedInk)"/>
+   <path d="M9 68V26q2-5 4.5-.6 3.5-6 7 0 2-4.4 4.5.6v42" fill="url(#pencil)"/>
+   <path d="M9 37h16v6H9z" fill="var(--selectedInk)" style="mix-blend-mode:multiply"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
+   </svg></button>
+   <button id="marker" class="tool" title="Marker" aria-label="Marker" aria-pressed="false">
+   <svg viewBox="0 0 34 68"><defs><linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <path d="M11 18V8L23 2v16Z" fill="var(--markInk)"/><path d="M10 13h14v8l4 8v39H6V29l4-8Z" fill="url(#barrel)"/>
+   <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" style="mix-blend-mode:multiply"/>
+   <path d="M6 29h22" stroke="#161515" opacity=".4"/></svg></button>
+   <button id="eraser" class="tool" title="Gumica" aria-label="Gumica" aria-pressed="false">
+   <svg viewBox="0 0 34 68"><defs><linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <rect x="6" y="6" width="22" height="56" rx="5" fill="url(#rubber)"/><path d="M6 24h22v44H6z" fill="url(#barrel)"/><path d="M6 26h22m-22 3h22" stroke="#252528" opacity=".3"/></svg></button>
+   <span class="sep"></span>
+   <button id="width" aria-label="Debljina poteza" title="Debljina poteza"><i data-icon="width"></i></button>
+   <span class="sep"></span>
+   <div id="colors"></div>
+  </div>
+  <div class="dock" id="view"><button id="settings" title="Papir i unos" aria-label="Papir i unos"><i data-icon="grid"></i></button><button id="focus" title="Prikaz bez ometanja" aria-label="Prikaz bez ometanja"><i data-icon="expand"></i></button></div>
+ </div>
+ <div id="special" hidden></div>
+ <div id="drawing">
+   <div id="guides" hidden></div><div id="measureRead" hidden></div>
+   <canvas id="surface" aria-label="Papir za pisanje rukom, olovkom ili mišem"></canvas><canvas id="active" aria-hidden="true"></canvas>
+   <div id="tip">Počni pisati ili <button id="try">pokreni primjer</button></div>
+   <div id="nib" hidden></div>
+ </div>
+ <div id="sketchBar" hidden>
+    <button id="sketchMenu" title="Sve skice" aria-label="Sve skice"><i data-icon="copy"></i><span id="currentSheet">Skica 1</span><i data-icon="down"></i></button>
+    <div id="sheetList"></div>
+    <button id="newSheet" title="Nova skica u ovoj bilješci" aria-label="Nova skica"><i data-icon="plus"></i></button>
+    <span class="space"></span>
+    <button id="insertSheet" title="Umetni skicu u tekst"><i data-icon="image"></i><span>U tekst</span></button>
+  </div>
+</main>
+</div>
+ <div id="statusLine">
+   <div id="saveState"></div><div id="work7"><button id="board7" aria-label="Otvori platno"><i data-icon="board7"></i><span>Platno</span></button><button id="studios" aria-label="Odaberi studio">Studiji</button></div>
+   <div id="reviewActions" hidden>
+    <button id="resume"><i data-icon="pen"></i><span>Nastavi pisati</span></button>
+    <button id="fork"><i data-icon="copy"></i><span>Nova kopija</span></button>
+   </div>
+   <div id="count"></div>
+ </div>
+<footer id="player">
+ <div id="transport">
+  <button id="back" title="Na početak" aria-label="Na početak"><i data-icon="back"></i></button>
+  <button id="play" title="Pokreni reprodukciju" aria-label="Pokreni reprodukciju"><i data-icon="play"></i></button>
+  <button id="next" title="Na kraj" aria-label="Na kraj"><i data-icon="next"></i></button>
+ </div>
+ <div class="trackArea">
+  <div class="trackText"><button class="trackLabel" id="journey" aria-label="Povijest i usporedba"><i data-icon="restore"></i> <span id="trackTitle">Povijest</span><i data-icon="down"></i></button><span id="times"><span id="now">00:00</span><span class="slash">/</span><span id="end">00:00</span></span></div>
+  <div class="track"><canvas id="wave"></canvas><div id="head"></div>
+  <input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="Položaj u reprodukciji"></div>
+ </div>
+ <div id="options"><button id="journeySmall" aria-label="Povijest i usporedba"><i data-icon="restore"></i></button><button id="speed" class="textbtn" title="Brzina reprodukcije"><span>1×</span><i data-icon="down"></i></button><button id="loop" title="Ponavljaj" aria-label="Ponavljaj" aria-pressed="false"><i data-icon="repeat"></i></button></div>
+</footer>
+</div>
+<dialog id="dialog" aria-labelledby="modalName"><div class="dialogHead"><h2 id="modalName"></h2><button id="close" aria-label="Zatvori"><i data-icon="close"></i></button></div><div id="contents"></div></dialog>
+<input type="file" id="externalFile" hidden>
+<input type="file" id="upload" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden></div>
+<script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script>
+</body></html>

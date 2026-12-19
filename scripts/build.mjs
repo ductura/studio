@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// Gradi Ductura Studio iz src/:
+//   dist/app/                 instalirana web-aplikacija (PWA), datoteke kako su u src/
+//   dist/ductura-studio.html  samostalni HTML: svi CSS i JS umetnuti, radi bez poslužitelja
+// Bez ovisnosti. Drugi prolaz daje iste bajtove.
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const src = join(root, 'src');
+const dist = join(root, 'dist');
+
+export function buildStandalone(html, read) {
+  const ofl = read('fonts/OFL.txt').trim();
+  let out = html.replace(/<html lang="hr">/, '<html lang="hr" data-portable>');
+  // PWA veze nemaju smisla u samostalnoj datoteci.
+  out = out.replace(/<link rel="manifest"[^>]*>\n?/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/g, '');
+  out = out.replace(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">/g, (_, path) => {
+    const css = read(path);
+    const lead = path === 'css/fonts.css' ? `<!--\n${ofl}\n-->\n` : '';
+    return `${lead}<style>${css}</style>`;
+  });
+  out = out.replace(/<script( defer)? src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (_, _d, path) => `<script>${read(path)}</script>`);
+  if (/<(link rel="stylesheet"|script[^>]* src=)/.test(out)) throw new Error('Ostala je vanjska poveznica u samostalnom HTML-u');
+  return out;
+}
+
+export function build() {
+  const read = (p) => readFileSync(join(src, p), 'utf8');
+  const html = read('index.html');
+  if (existsSync(dist)) rmSync(dist, { recursive: true });
+  mkdirSync(dist, { recursive: true });
+  cpSync(src, join(dist, 'app'), { recursive: true });
+  const standalone = buildStandalone(html, read);
+  writeFileSync(join(dist, 'ductura-studio.html'), standalone);
+  return { bytes: Buffer.byteLength(standalone) };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { bytes } = build();
+  console.log(`dist/ductura-studio.html  ${bytes} B`);
+  console.log('dist/app/                 PWA');
+}

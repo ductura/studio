@@ -1,0 +1,60 @@
+#dialog[data-page=share11]{width:min(1120px,calc(100% - 24px));background:#17191b;padding:15px clamp(15px,2.4vw,27px) 20px;scrollbar-width:thin}
+#dialog[data-page=share11] .dialogHead{margin-bottom:2px}
+#dialog[data-page=share11] h2{font-size:clamp(23px,2.4vw,32px);letter-spacing:-.045em}
+#dialog[data-page=share11] #contents{grid-template-columns:minmax(0,1fr);gap:13px}
+.shTop11,.shCheck11{display:flex;align-items:center}
+.shTop11{gap:16px;justify-content:space-between}
+.shTop11 strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:#c0c3c4;font-size:15px}
+#contents .shLink11{font-size:14px;color:var(--gold);padding:0 6px;min-height:32px}
+.shLevels11,.shCounts11,.shWork11,.shControls11,.shStep11,.shFlow11,.shRecipient11{display:grid;min-width:0;gap:9px}
+.shLevels11{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#0e1012;border-radius:15px}
+#contents .shChoice11{min-height:43px;min-width:0;color:#c4c6ca;padding:6px 5px;font-size:15px;border-radius:11px;gap:6px}
+.shChoice11 .ic{width:18px;height:18px}
+#contents .shChoice11[aria-pressed=true]{color:#141619;background:#e7e7e5;font-weight:600}
+.shWork11{grid-template-columns:minmax(284px,36%) minmax(0,1fr);gap:clamp(15px,2vw,28px)}
+.shControls11{align-content:start;padding:9px 0 0;grid-template-columns:minmax(0,1fr)}
+.shHeading11{font-weight:600;letter-spacing:-.025em;font-size:20px}
+#contents .shWork11 p{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+#contents .shWork11 small,.shFooter11{line-height:1.5}
+.shWork11 small:empty,.shList11:empty,.shGroup11:empty{display:none}
+.shRecipient11{margin-top:8px;padding-top:16px;border-top:1px solid #fff2}
+.shRecipient11 strong,.shFlow11 strong{font-size:15px;font-weight:500;color:#e3c891}
+#contents .shBtn11{background:#ffffff08;border:1px solid #ffffff20;min-height:42px;padding:8px 13px;font-size:15px}
+#contents .shBtn11.primary{background:#e2c48e;color:#191611;font-weight:600}
+.shScreen11{min-width:0;background:#111314;border:1px solid #ffffff17;border-radius:18px;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden}
+.shScreen11 iframe{display:block;width:100%;height:100%;min-height:49dvh;border:0;background:#111314}
+.shBlank11,.shReview11{padding:clamp(17px,2vw,27px)}
+.shBlank11{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:310px;text-align:center}
+.shBlank11 p{max-width:332px}
+.shWork11 h3{font:normal clamp(25px,2.2vw,34px)/1.15 Georgia,serif;letter-spacing:-.025em;margin:0 0 12px}
+.shIcon11{border-radius:50%;padding:18px;color:var(--gold);background:#dec18a14;margin-bottom:19px}
+.shIcon11 .ic{width:27px;height:27px}
+.shReview11{display:grid;gap:10px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.shCounts11{grid-template-columns:minmax(0,1fr) max-content;border-block:1px solid #fff2;padding:10px 0;font-size:15px;color:#c8ccce}
+.shCounts11 strong{color:var(--gold);text-align:right}
+#contents .shWork11 .shCaution11{color:#ecd1aa;padding-left:13px;border-left:2px solid #dbb26e;font-size:14px}
+.shWork11 summary{cursor:pointer;font-size:14px;color:#d9bd89;padding:7px 0}
+.shWork11 textarea,.shWork11 select{max-width:100%;border:1px solid #ffffff23;color:#f2eee9;border-radius:10px;background-color:#202327;padding:10px 26px 10px 11px;font:16px DM,sans-serif}
+.shWork11 select{appearance:none;min-height:43px;background:#212427 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' width='18' height='18'%3E%3Cpath d='m4 7 5 5 5-5' stroke='%23dcd9d6' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") right 8px center no-repeat}
+.shWork11 textarea{width:100%;min-height:174px;overflow:auto;white-space:pre;font:13px/1.5 monospace;padding:10px;user-select:text;-webkit-user-select:text}
+.shStep11{grid-template-columns:1fr max-content;gap:0 7px;align-items:center;font-size:14px}
+.shStep11 input{grid-column:1/-1}
+#contents .shStep11 button{font-size:14px;min-height:35px;color:var(--gold)}
+.shList11{max-height:29dvh;overflow:auto;scrollbar-width:thin}
+.shGroup11{margin-top:5px;border-top:1px solid #ffffff1a;padding-top:6px;overflow-wrap:anywhere}
+.shGroup11 strong{color:#cdb283;font-size:14px}
+#contents .shCheck11{cursor:pointer;font-size:15px;line-height:1.45;min-height:40px}
+@media(min-width:741px){.shControls11,.shScreen11{max-height:59dvh;overflow:auto;scrollbar-width:thin}.shControls11{padding-right:7px}.shWork11[data-mode="2"] .shList11{max-height:none;overflow:visible}}
+@media(max-width:740px){
+ #dialog[data-page=share11]{width:calc(100% - 12px);max-width:100vw;padding:9px 12px 13px;border-radius:16px}
+ .shLevels11{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #contents .shChoice11{font-size:14px;min-height:41px}
+ .shWork11{grid-template-columns:minmax(0,1fr);gap:12px}
+ .shControls11{padding-top:2px}
+ .shBlank11{min-height:174px}
+ .shIcon11{padding:10px;margin-bottom:12px}
+ .shIcon11 .ic{width:20px;height:20px}
+ .shScreen11 iframe{height:58dvh}
+ .shWork11[data-mode="0"] .shScreen11{grid-row:1}
+}
+@media(max-width:412px){#contents .shChoice11 .ic{display:none}#contents .shChoice11{font-size:13px}}

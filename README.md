@@ -1,0 +1,32 @@
+# Ductura Studio
+
+Lokalna bilježnica za skice: crtanje olovkom i rukopis na tabletu, tekst, modeli i dvanaest specijaliziranih studija na mobitelu, tabletu i računalu. Sve ostaje na studentovu uređaju. Bez prijave, bez poslužitelja.
+
+S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze ga u svoj rad. Zadatak i arhitektura: [STUDIO-V12-CONNECT.md](https://github.com/ductura/.github/blob/main/docs/plan/STUDIO-V12-CONNECT.md).
+
+## Struktura
+
+| Putanja | Što je |
+| --- | --- |
+| `src/index.html` | Ulaz aplikacije |
+| `src/css/`, `src/js/` | Moduli Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a) |
+| `src/fonts/OFL.txt` | Licenca ugrađenog fonta DM Sans |
+| `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
+| `scripts/serve.mjs` | Lokalni poslužitelj za razvoj (`127.0.0.1`) |
+| `baseline/Ductura-Studio-v11.html` | Polazni Studio 11, za usporedbu |
+| `test/` | Testovi (`npm test`) i dimni test u pregledniku (`test/e2e/smoke.mjs`) |
+
+## Naredbe
+
+```sh
+npm test                 # jedinični testovi, bez ovisnosti
+npm run build            # dist/app i dist/ductura-studio.html
+npm run serve            # http://127.0.0.1:5180/
+node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
+```
+
+## Pravila za izmjene
+
+- Novi kôd ide u modul kojem pripada. Ne dodaju se datoteke koje nadjačavaju ranije (`twelve.css` i slično).
+- Svaka izmjena prolazi `npm test` i dimni test na mobilnoj i stolnoj veličini.
+- Ništa iz Studija ne smije se slati na mrežu bez izričite radnje studenta.

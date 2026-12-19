@@ -1,0 +1,107 @@
+#dialog[data-page=tree11]{width:min(1360px,calc(100vw - 32px));background:#151618;padding:16px clamp(18px,2.1vw,30px) 25px;scrollbar-width:thin}
+#dialog[data-page=tree11] h2{font-size:clamp(23px,2.1vw,32px);letter-spacing:-.045em}
+#dialog[data-page=tree11] .dialogHead{margin-bottom:5px}
+#dialog[data-page=tree11] #contents{display:grid;grid-template-columns:clamp(235px,24vw,300px) minmax(0,1fr);gap:18px 22px;--trGold:#dec18a;--trRule:#ffffff16;--trDark:#101113}
+#dialog[data-page=tree11] #contents button:not(.primary){font-size:14px;min-height:39px;min-width:36px;border-radius:10px;padding:5px 11px;border:1px solid var(--trRule);background:#ffffff06;line-height:1.25}
+#dialog[data-page=tree11] #contents button:enabled:hover{background:#ffffff10}
+#dialog[data-page=tree11] #contents button .ic{width:17px;height:17px}
+#dialog[data-page=tree11] #contents select{background:#111214 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'%3E%3Cpath fill='none' stroke='%23eee' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 8px center no-repeat;appearance:none;color:#eee;font:15px DM,sans-serif;min-height:38px;min-width:0;max-width:100%;text-overflow:ellipsis;border:1px solid var(--trRule);border-radius:9px;padding:4px 29px 4px 10px}
+.trHead11,.trLine11,.trTabs11,.trActions11,.trPicker11,.trCap11,.trTray11,.trMeta11{display:flex;align-items:center;gap:8px;min-width:0}
+.trHead11,.trLine11,.trActions11,.trMeta11{flex-wrap:wrap}
+.trHead11{grid-column:1/-1;border-bottom:1px solid var(--trRule);padding-bottom:13px}
+.trHead11 .trTabs11{margin-left:auto}
+.trDemo11{font-size:13px;color:#b8b8b9;margin-left:4px}
+#dialog[data-page=tree11] #contents button.trQuiet11{border-color:transparent;background:none;color:var(--trGold);padding:3px 4px}
+.trTabs11{gap:2px;background:#ffffff08;padding:3px;border-radius:12px}
+#dialog[data-page=tree11] #contents .trTabs11 button{font-size:14px;min-height:34px;background:none;border:0;padding:5px 13px}
+#dialog[data-page=tree11] #contents .trTabs11 button[aria-pressed=true]{background:#e7e7e5;color:#111}
+.trRail11{min-width:0;padding-right:16px;border-right:1px solid var(--trRule)}
+.trCap11{margin:9px 5px 14px;justify-content:space-between;font-size:15px;color:#dcdddf}
+.trCap11 span+span{font-size:14px;color:var(--trGold);font-variant-numeric:tabular-nums}
+.trNodes11{--row:71px;--space:17px;display:grid;grid-auto-rows:var(--row);align-items:center;grid-template-columns:minmax(0,1fr);overflow:auto;max-height:calc(100dvh - 260px);scrollbar-width:thin;padding:3px}
+#dialog[data-page=tree11] #contents button.trNode11{--offset:calc(var(--level) * var(--space));margin-left:var(--offset);min-width:0;height:calc(var(--row) - 6px);position:relative;text-align:left;background:none;border:1px solid transparent;padding:8px 9px 8px 6px;justify-content:flex-start;gap:8px}
+#dialog[data-page=tree11] #contents button.trNode11:active{transform:none}
+#dialog[data-page=tree11] #contents button.trNode11[aria-pressed=true]{background:#dec18a10;border-color:#dec18a4f}
+.trMark11{flex:0 0 18px;display:grid;place-items:center;color:var(--trGold);height:18px}
+.trMark11:empty::after{content:'';border:1.5px solid #939699;border-radius:50%;width:7px;height:7px}
+.trNode11[aria-pressed=true] .trMark11:empty::after{background:var(--trGold);border-color:var(--trGold);box-shadow:0 0 0 4px #dec18a18}
+.trMark11 .ic,.trFav11[aria-pressed=true] .ic{fill:currentColor}
+.trEdge11{position:absolute;pointer-events:none;bottom:50%;left:calc(14px - var(--space));width:calc(var(--space) - 11px);height:calc(var(--rise) * var(--row) - 14px);border:solid #ffffff39;border-width:0 0 1px 1px;border-radius:0 0 0 8px}
+.trNode11[aria-pressed=true] .trEdge11{border-color:#dec18aa1}
+.trLabel11{flex:1;min-width:0}
+.trLabel11 strong,.trLabel11 small,.trLine11>strong,.trCrumb11 button span,.trColName11{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trLabel11 strong{font-weight:500;line-height:1.6;font-size:15px}
+#contents .trLabel11 small{margin:0;color:#a6a7a9;font-size:12px}
+.trRank11,.trPicker11 span{color:var(--trGold);font-weight:600}
+.trMain11{min-width:0}
+.trLine11{margin:0 0 14px}
+.trLine11>strong{font-size:18px;letter-spacing:-.025em;flex:1;min-width:120px}
+.trCompare11{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:12px}
+.trCol11{display:flex;flex-direction:column;min-width:0;gap:8px;border:1px solid var(--trRule);border-radius:15px;background:#1a1b1d;padding:11px}
+.trPicker11{gap:10px;padding-left:4px}
+.trPicker11 select{flex:1;width:90px}
+.trCanvas11{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;position:relative;min-width:0;min-height:0;border-radius:11px;background:#121314}
+.trCol11 .trCanvas11{height:clamp(164px,29dvh,350px)}
+.trCanvas11 canvas{inset:0;position:absolute;object-fit:contain;pointer-events:none;touch-action:pan-y}
+.trBlank11{font-size:14px;color:#999aa0;text-align:center;padding:16px}
+.trProse11,.trSlides11{position:absolute;inset:0;overflow:auto;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere;line-height:1.65;padding:clamp(14px,1.8vw,25px)}
+.trProse11{color:#e2e0dc;font:18px/1.65 Georgia,serif}
+.trProse11 mark{color:#bef3de;background:#66d7a628}
+.trSlides11 img{width:100%;display:block}
+.trColName11{font-size:16px;font-weight:500;letter-spacing:-.025em;padding-top:5px}
+#contents .trCol11 small{font-size:13px;margin:0 0 6px}
+.trActions11{margin-top:auto;gap:6px}
+.trActions11 button{flex:1}
+#dialog[data-page=tree11] #contents button.trFav11[aria-pressed=true]{color:var(--trGold);border-color:#dec18a50;background:#dec18a0c}
+#dialog[data-page=tree11] #contents button.trOpen11{color:var(--trGold);border:1px solid #dec18a52;background:#dec18a0b}
+#dialog[data-page=tree11] #contents button.trAction11{background:#dec18a;color:#181616;font-weight:700}
+.trWork11{display:grid;grid-template-columns:minmax(0,2fr) minmax(210px,1fr);gap:19px}
+.trWork11>*{min-width:0}
+.trView11 .trCanvas11{height:clamp(230px,44dvh,550px);border:1px solid var(--trRule)}
+.trTray11{padding-top:10px}
+.trTray11 input{min-width:0;cursor:pointer;flex:1}
+#dialog[data-page=tree11] #contents button.trStep11{padding:0 6px;min-width:38px}
+.trStep11 span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+.trMeta11{justify-content:space-between;font-size:13px;color:var(--muted);margin:7px 0 0;font-variant-numeric:tabular-nums}
+.trMeta11 span:first-child{color:var(--trGold)}
+.trSide11,.trBranch11,.trCrumb11{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.trCrumb11{gap:3px;color:#b4b4b7;font-size:14px;overflow-wrap:anywhere}
+.trCrumb11 button{justify-self:start;max-width:100%}
+.trBranch11{margin-top:5px;padding-top:17px;border-top:1px solid var(--trRule)}
+#contents .trBranch11 small{margin:0;font-size:14px;line-height:1.55}
+.trStatus11:empty{display:none!important}
+@media(max-width:1060px){
+ #dialog[data-page=tree11] #contents{grid-template-columns:220px minmax(0,1fr);gap:14px}
+ .trCompare11{gap:7px}.trCol11{padding:7px}
+ .trNodes11{--space:13px}.trRail11{padding-right:7px}
+ .trLine11>strong{min-width:100%}
+}
+@media(max-width:900px){
+ #dialog[data-page=tree11] #contents{display:block}
+ .trCap11{margin:8px 3px}.trRail11{border:0;padding-right:0}
+ .trNodes11{--row:58px;max-height:185px;border-bottom:1px solid var(--trRule);margin-bottom:13px}
+ .trLabel11 strong{line-height:1.3}
+ .trLine11>strong{min-width:90px}
+}
+@media(max-width:680px){
+ #dialog[data-page=tree11]{width:calc(100vw - 12px);max-width:100vw;padding:9px 12px 17px;border-radius:16px}
+ .trCompare11,.trWork11{grid-template-columns:minmax(0,1fr);gap:12px}
+ .trCol11{padding:10px;gap:7px}
+ .trHead11,.trLine11{gap:5px}
+ .trHead11{padding-bottom:8px}
+ .trLine11>strong{min-width:100%;font-size:17px}
+ .trLine11 select{margin-left:auto}
+ #dialog[data-page=tree11] #contents button:not(.primary){font-size:13px;padding:5px 8px}
+ #dialog[data-page=tree11] #contents .trTabs11 button{font-size:13px;padding:5px 9px}
+ #dialog[data-page=tree11] #contents select{font-size:16px}
+ .trCol11 .trCanvas11{height:clamp(163px,24dvh,245px)}
+ .trView11 .trCanvas11{height:clamp(190px,32dvh,320px)}
+ .trColName11{display:none}
+ .trProse11{font-size:16px}
+ .trMain11{scroll-margin:10px}
+}
+@media(max-height:500px) and (min-width:681px){
+ #dialog[data-page=tree11] #contents{display:grid;grid-template-columns:200px minmax(0,1fr)}
+ .trNodes11{max-height:230px;border-bottom:0}
+ .trView11 .trCanvas11{height:220px}
+}

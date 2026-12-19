@@ -1,0 +1,118 @@
+#dialog[data-page=studios]{padding:14px 20px 17px;width:min(975px,calc(100% - 24px));scrollbar-width:thin}
+#dialog[data-page=studios] .dialogHead{margin-bottom:10px}
+#dialog[data-page=studios] #contents{gap:7px}
+.studioCards{gap:12px}
+#contents .showExample{aspect-ratio:auto;height:clamp(115px,18.6dvh,186px)}
+#contents .showExample canvas{width:100%;height:100%;top:0}
+.studioInner{padding:10px 15px 13px}
+.studioInner h3{margin:0 0 4px}
+#contents .studioInner p{font-size:13px;line-height:1.35;margin-bottom:10px}
+#contents .startStudy{min-height:36px}
+.sampleChip{left:8px;bottom:7px;font-size:11px;padding:4px 8px}
+.studioActions{display:flex;align-items:center;justify-content:center;gap:12px}
+#contents .studioActions .plainNote{margin:0;font-size:14px}
+#contents .studioActions .plainNote:first-child{color:var(--gold)}
+#special .editDesk{background:#dec18a1c;color:var(--gold);border:1px solid #dec18a38;padding:0 10px}
+.light #special .editDesk{color:#78531b}
+#special .annotationHint{font-size:13px;color:var(--ink);opacity:.7;margin-left:10px}
+#app :is(#special) .editDesk:is([aria-label="Notni zapis"],[aria-label="Strujni krug"],[aria-label="Uredi plakat"]) span{display:inline}
+#dialog[data-page=desk]{width:min(930px,calc(100% - 28px));padding:17px 24px 19px;background:#1a1b1d;scrollbar-width:thin}
+#dialog[data-page=desk] .dialogHead{margin-bottom:9px}
+#dialog[data-page=desk] h2{font-size:24px;letter-spacing:-.04em}
+#dialog[data-page=desk] #contents{grid-template-columns:minmax(0,1.64fr) minmax(0,1fr);align-items:start;gap:14px 24px}
+.previewCol,.deskForm{min-width:0}
+.itemView,.importView{position:relative;overflow:hidden;border:1px solid #ffffff15;background:#121314;border-radius:16px;aspect-ratio:5/3;min-height:110px}
+.itemView canvas,.importView canvas{object-fit:contain;touch-action:pan-y}
+.itemView canvas.orbit{cursor:grab;touch-action:none}
+.itemView canvas.orbit:active{cursor:grabbing}
+#contents .itemCaption{line-height:1.45;text-align:center;margin:10px 0 8px}
+#contents .itemCaption:empty,#contents .deskAlert:empty{display:none}
+#contents .deskAlert{color:#f6bf8c}
+.deskForm{display:flex;flex-direction:column;gap:11px}
+#contents label.deskLabel{display:flex;align-items:stretch;flex-direction:column;gap:5px;font-size:13px;color:#c3c4c6;padding:0}
+#contents .deskLabel input:not([type=range]),#contents .deskLabel select{font:16px DM,sans-serif;background:#111214;border:1px solid #fff2;border-radius:10px;color:var(--text);padding:0 11px;min-height:40px;width:100%;min-width:0;user-select:text;-webkit-user-select:text}
+#contents .slideField>span{display:flex;align-items:center;justify-content:space-between}
+.slideField strong{color:var(--gold);font-variant-numeric:tabular-nums}
+#contents .slideField input{height:30px}
+#contents .deskEnd{grid-column:1/-1;display:flex;gap:9px;justify-content:flex-end;align-items:center;border-top:1px solid #fff1;padding-top:13px}
+#contents .deskEnd button{margin:0}
+#contents .deskEnd small{margin:0 auto 0 0;order:-1}
+#contents .itemOut{color:var(--gold);padding:0 16px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#contents .keys button{background:#ebe9e3;color:#171719;font-size:14px;font-weight:bold;padding:0;min-width:0}
+#contents .keys button:active{background:var(--gold)}
+#contents .keys .rest{grid-column:2/-1;background:#353638;color:#eeede7}
+.rhythm,.deskRow,.themeRow{display:flex;gap:6px;align-items:center;justify-content:center}
+#contents .rhythm button,#contents .deskRow button{flex:1;background:#ffffff09;font-size:14px;min-height:40px;padding:0 5px}
+#contents .duration[aria-pressed=true],#contents .deskRow .audition{background:#dec18a1a;color:var(--gold);border:1px solid #dec18a36}
+#contents .themeDot{background:var(--sw);min-height:30px;min-width:30px;margin:6px 5px;border-radius:100%}
+.themeDot[aria-pressed=true]{box-shadow:0 0 0 3px #1a1b1d,0 0 0 4px #f4e5cf}
+.cSource{font-size:14px;color:var(--gold);padding:12px 0 0;margin-top:12px;border-top:1px solid #ffffff15}
+.cSource summary{cursor:pointer}
+.cSource pre,.textPreview{background:#111214;color:#dbddde;max-height:210px;border-radius:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;padding:15px;line-height:1.5;font-size:13px}
+#dialog[data-page=external] #contents{grid-template-columns:minmax(0,1fr)}
+.externalTitle{overflow-wrap:anywhere}
+#dialog[data-page=external] #contents small{line-height:1.45}
+@media(min-width:736px) and (max-height:830px){
+ #dialog[data-page=studios]{padding:10px 17px}
+ .studioInner{padding:10px 12px}
+ #contents .showExample{height:clamp(94px,16.3dvh,151px)}
+ #contents .studioInner p{font-size:12px}
+ #contents .studioInner h3{font-size:16px}
+ #dialog[data-page=studios] .dialogHead{margin:0 0 8px}
+}
+@media(max-width:735px){
+ #dialog[data-page=studios]{padding:12px 13px}
+ .studioCards{gap:9px}
+ .studioCard{grid-template-columns:39% minmax(0,1fr)}
+ #contents .showExample{height:100%;min-height:107px}
+ #contents .showExample canvas{height:83%}
+ .studioInner{padding:9px 10px}
+ .studioInner h3{font-size:15px;gap:5px}
+ #contents .studioInner p{font-size:12px;line-height:1.3;margin-bottom:7px}
+ #contents .studioInner .startStudy{min-height:34px}
+ .sampleChip{left:50%;bottom:4px;font-size:10px}
+ .studioActions{gap:2px}
+ #contents .studioActions .plainNote{font-size:13px;padding:0 6px}
+ .studioActions .ic{width:15px}
+ #dialog[data-page=desk]{padding:10px 14px 14px;width:calc(100% - 20px)}
+ #dialog[data-page=desk] #contents{grid-template-columns:minmax(0,1fr);gap:10px}
+ #dialog[data-page=desk] h2{font-size:20px}
+ #dialog[data-page=desk] .dialogHead{margin-bottom:4px}
+ .itemView{max-height:29dvh;margin:0 auto;width:100%}
+ .deskForm{gap:8px}
+ #contents .itemCaption{margin:6px 0;font-size:12px}
+ #contents .deskEnd{flex-wrap:wrap;padding-top:9px;gap:5px}
+ #contents .deskEnd small{order:3;flex:0 0 100%;text-align:center;font-size:11px}
+ #contents .deskEnd button{flex:1;padding:0 5px;font-size:14px}
+ #contents .deskEnd .itemOut{min-height:40px}
+ #contents .deskLabel{gap:3px}
+ #special .annotationHint{display:none}
+ #special .editDesk{min-width:35px;padding:0 6px}
+ #special .units .ic{display:none}
+ #app[data-view=both] #special{gap:0}
+}
+@media(max-width:405px){
+ #special{gap:0;width:100%}
+ #special .sep{display:none}
+ #special button{min-width:32px;padding:0 5px}
+ #special button:not(.units):not(.activeLevel) span{display:none}
+ .studioInner h3 .ic{display:none}
+ .studioActions .ic{display:none}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #dialog[data-page=desk] #contents{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:9px 16px}
+ .itemView{max-height:49dvh}
+ .previewCol{position:sticky;top:2px}
+}
+@media(min-width:736px){
+ .studioInner h3{line-height:1.26}
+ .studioInner h3 .ic{width:20px;height:20px}
+ .studioInner p{min-height:2.7em}
+}
+@media(min-width:960px) and (min-height:816px){
+ #dialog[data-page=studios] .studioInner p{min-height:0;letter-spacing:-.02em}
+}
+@media(max-width:735px){
+ #dialog[data-page=desk] .deskEnd{position:sticky;bottom:-14px;background:#1a1b1df8;z-index:5;padding-bottom:9px}
+}

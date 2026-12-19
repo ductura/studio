@@ -1,0 +1,189 @@
+#work7{pointer-events:auto;position:absolute;display:flex;align-items:center;gap:4px;left:50%;transform:translateX(-50%);white-space:nowrap}
+#board7,#app #studios{position:static;transform:none;font-size:14px;min-height:34px;gap:6px;padding:0 10px}
+#board7{color:var(--ink)}#board7 .ic{width:18px}
+#dialog:is([data-page=studios],[data-page=portfolio],[data-page=connect],[data-page=templates],[data-page=comparison],[data-page=curate],[data-page=handoff]){width:min(920px,calc(100% - 24px));padding:16px 21px 19px;scrollbar-width:thin}
+#dialog[data-page=studios]{width:min(1180px,calc(100% - 32px));background:#151618}
+#dialog:is([data-page=connect],[data-page=templates],[data-page=handoff],[data-page=curate]){width:min(680px,calc(100% - 22px))}
+#dialog[data-page=studios] .dialogHead{margin:0 0 5px}
+#dialog[data-page=studios] h2{font-size:25px}
+#dialog #contents{grid-template-columns:minmax(0,1fr)}
+.hubNav,.groups7,.projectActions,.boardTop,.boardPlay,.editBar,.zoomBar,.tools7,.marks7{display:flex;align-items:center;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none;flex:none}
+.hubNav{border-bottom:1px solid #fff2;margin-bottom:4px;gap:15px}
+#contents .hubNav .hubTab{flex:none;padding:0 4px;color:#b8b8b9;font-size:15px;border-radius:0;border-bottom:2px solid transparent;min-height:40px}
+#contents .hubNav .hubTab[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.groups7{margin:0 0 6px}
+#contents .groups7 .filter7{min-height:32px;font-size:14px;color:#b9babc;flex:none}
+#contents .groups7 .filter7[aria-pressed=true]{background:#e7e7e5;color:#18191a}
+#dialog[data-page=studios] .studioCards{grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;max-height:min(67dvh,950px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#555 transparent}
+#dialog[data-page=studios] .studioCard{border-radius:14px;background:#1f2021}
+#contents .studioInner{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 6px;align-items:center;padding:8px 11px 10px}
+#contents .studioInner h3{margin:0;font-size:16px;line-height:1.15}
+#contents .studioInner h3 .ic{display:none}
+#dialog[data-page=studios] #contents .studioInner p{font-size:12px;line-height:1.32;margin:0;min-height:0;grid-column:1/-1;color:#bdbdc0}
+#contents .studioInner .startStudy{grid-column:2;grid-row:1;align-self:center;gap:0;min-width:32px;padding:0;min-height:32px;font-size:0;margin:0;border-radius:50%}
+#contents .studioInner .startStudy .plus{width:17px}
+#dialog[data-page=studios] .showExample{height:clamp(99px,12.5dvh,162px)}
+#dialog[data-page=studios] .sampleChip{font-size:0;gap:0;width:25px;height:25px;justify-content:center;left:8px;bottom:7px;transform:none}
+#dialog[data-page=studios] .sampleChip .ic{width:12px;height:12px}
+#dialog[data-page=studios] .studioActions{justify-content:center;gap:5px}
+#dialog[data-page=studios] .studioActions button{min-height:35px}
+#dialog[data-page=studios] #contents>small{margin:0}
+#dialog[data-page=board]{width:min(1500px,calc(100% - 26px));height:min(1060px,calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));padding:10px 14px;overflow:hidden;background:#171819}
+#dialog[data-page=board][open]{display:flex;flex-direction:column}
+#dialog[data-page=board] .dialogHead{margin:0;min-height:43px;flex:none}
+#dialog[data-page=board] h2{font-size:21px}
+#dialog[data-page=board] #contents{display:flex;flex-direction:column;flex:1;min-height:0;gap:7px}
+.boardTop,.boardPlay{gap:4px}
+#contents .boardBtn{min-width:39px;min-height:40px;flex:none;font-size:14px;padding:0 11px;color:#dedddd;white-space:nowrap;gap:7px}
+#contents .boardBtn .ic{height:18px;width:18px}
+#contents .boardBtn[aria-pressed=true],#contents .boardBtn.end7{color:var(--gold);background:#dec18a18}
+.end7{margin-left:auto}
+#contents .iconOnly{padding:0 5px}
+.iconOnly span{display:none}
+.tone7{width:31px;height:32px;padding:2px;flex:none;background:none;border:none}
+.boardStage{flex:1;min-height:0;position:relative;overflow:hidden;background:#101213;border-radius:14px;border:1px solid #ffffff12}
+.boardStage>canvas{cursor:crosshair;outline:none;touch-action:none;background-image:radial-gradient(circle,#34373b 1px,transparent 1.15px)}
+.editBar,.zoomBar{position:absolute;background:#222428ed;box-shadow:0 4px 12px #0005;border:1px solid #ffffff14;padding:2px;gap:0;border-radius:12px}
+.editBar{left:50%;top:10px;transform:translateX(-50%)}
+.zoomBar{right:10px;bottom:10px}
+#contents .zoomBar button,#contents .editBar button{min-width:36px;min-height:36px;padding:0 6px}
+#contents .editBar button:last-child{color:#f3a198}
+.boardStatus{position:absolute;pointer-events:none;bottom:20px;left:15px;font-size:13px;color:#c0c1c2;max-width:calc(100% - 158px);line-height:1.3}
+#contents .boardPlay .seek7{flex:1;min-width:42px;width:auto}
+.timeCount{display:inline-block;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:43px;text-align:center}
+#contents .boardPlay .boardBtn:first-child{background:var(--gold);color:#171717;border-radius:50%}
+#contents .boardPlay .branch7{background:#ffffff0b}
+.boardDeck{flex:none;display:grid;gap:5px;padding:0 4px 4px;max-height:36dvh;overflow:auto}
+.eventRow{display:flex;align-items:center;gap:9px;font-size:13px;color:#e3e1dd}
+.eventRow>span{width:65px}
+.lane7{position:relative;flex:1;height:23px;background:#ffffff09;overflow:hidden;border-radius:5px}
+#contents .lane7 .lanePoint{position:absolute;transform:translateX(-50%);height:19px;top:2px;min-height:0;min-width:2px;padding:0;border-radius:4px;background:#86c7ac}
+#contents .lane7 .move{background:#89b6ef}
+#contents .lane7 .undo,#contents .lane7 .drop{background:#ee9991}
+#contents .lane7 .redo{background:var(--gold)}
+#contents .mark7{font-size:13px;min-height:30px;flex:none;color:var(--gold)}
+.boardPanel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:9px;padding:14px 18px;width:min(410px,94%);max-height:95%;overflow:auto;box-shadow:0 12px 50px #0008;background:#1f2022;border:1px solid #ffffff23;border-radius:18px}
+.boardPanel>*{flex:none}
+#contents .source7{padding:5px;text-align:left;justify-content:start;overflow-wrap:anywhere}
+.boardPanel>.thumb{width:100%;height:130px}
+#contents textarea,#contents :is(.templateGrid,.tools7,.two7) select{width:100%;min-width:0;background:#121314;border:1px solid #fff2;color:#eeede7;padding:9px 10px;border-radius:10px;font:16px DM,sans-serif;user-select:text;-webkit-user-select:text}
+#contents textarea{height:104px;resize:vertical}
+#contents textarea.code7{height:225px;font:15px/1.53 monospace;tab-size:4}
+#contents .deskForm .add7{color:var(--gold)}
+#contents .deskForm .remove7{color:#f1a597}
+#contents .tools7 select{max-width:360px;flex:1}
+.folioList,.connectList,.two7,.templateGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;min-width:0}
+.folioList,.review7,.log7,.twins7{overflow:auto;max-height:54dvh;scrollbar-width:thin;scrollbar-color:#555 transparent}
+.folioCard{border:1px solid #fff1;background:#17181a;border-radius:15px;overflow:hidden}
+#contents .folioOpen{display:block;width:100%;text-align:left;padding:0}
+.folioOpen>span+span{display:block;overflow-wrap:anywhere;padding:10px 12px 3px}
+#contents .folioCard .row{padding:0 10px;gap:6px}
+#contents .folioCard label{font-size:14px;gap:6px}
+#contents .folioCard .subbtn{min-width:unset;padding:0 5px;font-size:14px}
+.still7{width:100%;height:clamp(160px,35dvh,350px);display:grid;place-items:center;position:relative;overflow:hidden;background:#101112;border-radius:12px;margin:10px 0}
+.still7 canvas{object-fit:contain;touch-action:pan-y;pointer-events:none}
+.still7.mini7{height:125px;margin:0}
+#contents .twins7>div,#contents .review7{white-space:pre-wrap;overflow-wrap:anywhere}
+#contents .connectList .option{background:#141517;min-height:92px;border:1px solid #ffffff0f;justify-content:flex-start}
+#contents .connectList .option>span{flex:1;min-width:0}
+#contents .connectList .option small,#contents .status7{line-height:1.4;font-size:14px}
+#contents .status7{color:var(--gold);overflow-wrap:anywhere}
+#contents .review7 label{align-items:flex-start;border-bottom:1px solid #ffffff15}
+#contents .review7 input{flex:none}
+.review7 label span{min-width:0}
+.codeView7{overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}
+#contents .log7 div{background:#121314;padding:11px;border-radius:10px;font-size:14px;margin-bottom:6px;overflow-wrap:anywhere}
+.log7 code{display:block;margin-top:8px;color:#baefdf}
+.projectActions{flex-wrap:wrap}
+#contents .templateGrid label:nth-last-child(-n+2){grid-column:1/-1}
+@media(max-width:980px) and (min-width:736px){
+ #dialog[data-page=studios] .studioCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #contents .studioInner h3{font-size:15px}
+}
+@media(max-width:735px){
+ #app #work7{position:static;margin-left:auto;transform:none;gap:3px}
+ #app #board7,#app #studios{padding:0 5px;min-width:35px;min-height:34px;font-size:13px}
+ #app #board7 span{display:none}
+ #app #statusLine #saveState{max-width:41%}
+ #dialog:is([data-page=studios],[data-page=portfolio],[data-page=connect],[data-page=templates],[data-page=comparison],[data-page=curate],[data-page=handoff]){padding:10px 12px;width:calc(100% - 16px)}
+ #dialog[data-page=studios] .studioCards{grid-template-columns:repeat(2,minmax(0,1fr));max-height:calc(100dvh - 275px);gap:8px}
+ #dialog[data-page=studios] .studioCard{display:flex;min-width:0;border-radius:12px}
+ #dialog[data-page=studios] .showExample{min-height:88px;height:clamp(88px,11dvh,123px)}
+ #dialog[data-page=studios] .showExample canvas{height:100%}
+ #dialog[data-page=studios] .studioInner{width:100%;padding:6px 6px 8px;gap:2px 3px}
+ #dialog[data-page=studios] .studioInner h3{font-size:14px;overflow-wrap:anywhere}
+ #dialog[data-page=studios] .studioInner .startStudy{min-width:27px;min-height:27px}
+ #dialog[data-page=studios] .sampleChip{left:4px;bottom:3px;width:19px;height:19px}
+ #dialog[data-page=studios] #contents .studioInner p{display:none}
+ #dialog[data-page=studios] .studioActions{flex-wrap:wrap;gap:3px}
+ #dialog[data-page=studios] .studioActions .plainNote{font-size:13px;padding:0 6px}
+ .studioActions .ic{display:none}
+ #dialog[data-page=studios] h2{font-size:21px}
+ .hubNav{gap:9px}
+ #contents .hubNav .hubTab{padding:0 1px;font-size:14px;min-height:38px;min-width:auto}
+ #contents .groups7 .filter7{padding:0 9px}
+ #contents .groups7{gap:0}
+ #dialog[data-page=board]{padding:6px 7px;width:calc(100% - 8px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-radius:16px}
+ #contents .boardBtn span{display:none}
+ #contents .boardBtn{min-width:34px;padding:0 6px}
+ #contents .boardPlay .boardBtn{min-height:37px;min-width:36px}
+ #contents .boardTop{gap:1px}
+ #contents .zoomBar button,#contents .editBar button{min-height:35px;min-width:33px}
+ #contents .boardPlay{gap:2px}
+ .folioList,.connectList{grid-template-columns:minmax(0,1fr)}
+ #contents .connectList .option{min-height:70px}
+ #contents .projectActions{gap:5px}
+ #contents .templateGrid{gap:12px 8px}
+ #contents .templateGrid select{padding:9px 5px}
+ .twins7 .still7{height:145px}
+ .boardStatus{font-size:12px;left:9px}
+ .boardPanel{padding:10px}
+ .tone7{width:26px}
+}
+@media(max-width:360px){#contents .boardTop .boardBtn{min-width:30px;padding:0 3px}#app #work7 button{font-size:12px;padding:0 4px} #dialog[data-page=studios] .studioInner h3{font-size:13px}#contents .hubNav .hubTab{font-size:13px}}
+@media(max-height:550px){#dialog[data-page=studios] .studioCards{max-height:unset}.boardDeck{max-height:32dvh}#dialog[data-page=board] .dialogHead{min-height:32px}.boardTop{max-height:34px}}
+.trace7{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.trace7 span{min-width:0}.trace7 small,.trace7 strong{display:block}.trace7 strong{font-size:14px}
+.trace7 button{flex:none}.trace7 code{font-size:11px}
+#dialog .pair label input[type=range]{width:100%;margin-top:8px;display:block}
+#dialog .pair label small{display:block;margin:0;text-align:center}
+.mix7{display:flex;align-items:center;gap:8px}.mix7 input[type=color]{height:44px;width:52px;padding:2px}.mix7 input[type=range]{min-width:50px;flex:1}
+#dialog[data-page=studios] .studioCards{grid-auto-rows:max-content;align-content:start}
+#dialog[data-page=studios] .studioCard{height:max-content}
+#dialog[data-page=studios] .showExample{flex-shrink:0}
+#dialog[data-page=studios] #contents .showExample{padding:0}
+#dialog[data-page=studios] .studioInner{flex:0 0 auto}
+#dialog[data-page=connect] #contents input[type=password]{border:1px solid #fff3;background:#101112;color:#f3f1e7;border-radius:10px;font:18px DM,sans-serif;letter-spacing:3px;padding:12px;width:100%;user-select:text}
+#contents .trace7 .subbtn{color:var(--gold)}
+#dialog[data-page=journey] #contents>select{background:#121314;border:1px solid #fff2;padding:8px;color:#f2eee5;border-radius:8px;font-size:16px}
+#contents .boardTop .boardBtn{padding:0 10px}
+#contents .editBar .boardBtn{padding:0 6px}
+#contents .zoomBar .boardBtn{padding:0 6px}
+#contents .studioInner .startStudy{padding:0}
+@media(max-width:735px){
+ #dialog[data-page=studios] .studioCards{grid-auto-rows:auto;align-items:stretch}
+ #dialog[data-page=studios] .studioCard{height:auto;min-height:145px}
+ #dialog[data-page=studios] #contents .showExample{height:clamp(84px,11dvh,124px);min-height:84px}
+ #dialog[data-page=studios] #contents .studioInner{flex:auto;align-content:center;grid-template-rows:auto;padding:5px 6px}
+ #dialog[data-page=studios] #contents .studioInner .startStudy{min-width:34px;min-height:34px}
+ #dialog[data-page=studios] #contents .studioInner h3{font-size:clamp(13px,3.55vw,16px);text-wrap:balance;letter-spacing:-.03em}
+ #contents .boardTop .boardBtn,#contents .boardPlay .boardBtn{min-width:0;width:10%;min-height:37px;padding:0 2px}
+ #contents .boardTop .boardBtn{flex:1}
+ #contents .boardTop .tone7{height:35px;width:9%;padding:0}
+ #contents .boardPlay .boardBtn{width:37px}
+ #dialog[data-page=studios] .studioActions .plainNote{font-size:12px;padding:0 4px}
+ #dialog[data-page=studios] .studioActions{gap:0}
+ #contents .hubNav{justify-content:space-between;gap:4px}
+ #contents .editBar{width:max-content}
+ #contents .editBar .boardBtn{min-width:35px;padding:0 4px}
+}
+@media(max-width:360px){
+ #dialog[data-page=studios] #contents .studioInner{padding:5px 4px}
+ #dialog[data-page=studios] #contents .studioInner .startStudy{min-width:28px;min-height:32px}
+ #dialog[data-page=studios] #contents .studioInner h3{font-size:12px}
+ #dialog[data-page=studios] #contents .studioInner{grid-template-columns:1fr}
+ #dialog[data-page=studios] .studioCard{position:relative;min-height:125px}
+ #dialog[data-page=studios] #contents .studioInner .startStudy{position:absolute;top:3px;right:3px;width:30px;background:#282722}
+}
+.lane7:after{content:"";position:absolute;inset:0 auto 0 clamp(0px,var(--pos7,0%),calc(100% - 2px));width:2px;background:#ffe4ae;pointer-events:none}
+#contents .lane7 .edit{background:#a795ce}

@@ -1,0 +1,9 @@
+#contents .proForm10 .engLabel10{display:flex;flex-direction:column;align-items:stretch;padding:0;gap:4px;line-height:1.28;color:#c9cacc;font-size:14px}
+#contents .proForm10 .engLabel10 input[type=range]{height:28px;margin:0}
+#contents .proForm10 .engRow10{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#contents .proForm10 .engRow10 strong{color:var(--gold);font-variant-numeric:tabular-nums;font-weight:500}
+#contents .proForm10 .engRow10 .engBtn10{flex:auto;font-size:14px;padding:4px 8px;min-height:38px}
+#contents .proForm10 .engBtn10[aria-pressed=true]{color:#e5ca9d;background:#dec18a14;border-color:#dec18a66}
+#contents .proForm10 .engTitle10{margin:4px 0;font-weight:600;letter-spacing:-.02em}
+#contents .proForm10 .engFit10{padding:10px 12px;border:1px solid #ffffff1a;border-radius:12px;background:#141617;font-variant-numeric:tabular-nums}
+#contents .proForm10 .engFit10 strong{color:#8ad6be;font-size:15px}

@@ -1,0 +1,12 @@
+{
+  "name": "@ductura/studio",
+  "private": true,
+  "description": "Ductura Studio: lokalna bilježnica za skice (mobitel, tablet s olovkom, računalo); uvoz u Ducturu paketom .ductura",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}

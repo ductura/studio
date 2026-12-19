@@ -1,0 +1,128 @@
+#dialog[data-page="shelf"]{width:min(580px,calc(100% - 24px));padding:20px 24px 12px;overflow:hidden}
+#dialog[data-page=shelf] #contents{gap:12px}
+#dialog[data-page=shelf] h2{font-size:24px}
+#dialog[data-page=shelf] .dialogHead{margin-bottom:20px}
+.findRow,.findNote,.shelfTabs,.shelfBottom,.noteRow,#contents .readNote,.thumb,.summaryNote strong,.blankShelf,#reviewActions{display:flex;align-items:center}
+.findRow{justify-content:space-between;gap:12px}
+.findNote{min-width:0;gap:11px;background:#131416;border:1px solid #ffffff19;border-radius:12px;padding:0 12px;flex:1}
+.findNote:focus-within{border-color:var(--gold)}
+.findNote .ic{width:18px;color:var(--muted)}
+#contents .findNote input{margin:0;background:transparent;color:var(--text);border:0;min-width:0;width:100%;height:44px;font:16px DM,system-ui;user-select:text;-webkit-user-select:text;outline:0}
+.findNote input::placeholder{font-size:14px;color:#a6a7ac}
+#contents .findRow .primary{margin:0;gap:5px}
+.findRow .plus{width:18px}
+.shelfTabs{gap:21px;border-bottom:1px solid var(--border)}
+#contents .shelfTabs button{position:relative;min-width:0;padding:0 1px;color:#aeafb3;gap:7px;min-height:43px;background:none;border-radius:0;font-size:14px}
+.shelfTabs .tab span{color:var(--gold);font-variant-numeric:tabular-nums}
+#contents .shelfTabs button[aria-pressed=true]{color:var(--text)}
+.shelfTabs button[aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--gold)}
+#contents .shelfList{max-height:min(432px,calc(100dvh - 320px));min-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
+.noteRow{justify-content:space-between;border-bottom:1px solid var(--border);gap:1px;padding:4px 0}
+.noteRow:last-child{border:0}
+#contents .readNote{flex:1;min-width:0;padding:10px 6px;gap:15px;text-align:left;justify-content:flex-start}
+.thumb{position:relative;overflow:hidden;background:#121314;border:1px solid #ffffff1a;border-radius:12px;color:var(--gold);min-height:58px;width:77px;flex:none;justify-content:center}
+.thumb .ic{width:24px;height:24px;stroke-width:1.55}
+.thumb canvas{object-fit:contain;pointer-events:none}
+.current .thumb{border-color:#dec18acc}
+.summaryNote{display:block;min-width:0;flex:1}
+.summaryNote strong{gap:6px;line-height:1.35;font-weight:700}
+.summaryNote strong .ic{height:16px;width:16px;color:var(--gold);transform:rotate(20deg)}
+.summaryNote .hint,.summaryNote strong span,#contents .summaryNote small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.summaryNote .hint{color:#c4c4c4;font-size:14px;margin-top:3px}
+#contents .summaryNote small{font-size:13px;margin-top:5px;color:#a4a4a9}
+#contents .dots{color:var(--muted);padding:0}
+.shelfBottom{justify-content:space-between;border-top:1px solid var(--border);padding-top:6px}
+#contents .shelfBottom .flat{padding:0 5px;color:#d1d1d4;font-size:14px;gap:8px}
+.shelfBottom .flat .ic{color:var(--gold);width:18px}
+.blankShelf{flex-direction:column;text-align:center;padding:25px 14px;gap:5px}
+.blankShelf>.ic{width:29px;height:29px;color:var(--gold);margin-bottom:10px}
+#contents .blankShelf p{font-size:14px;max-width:320px}
+#contents .minor{color:var(--muted);font-size:14px}
+#contents .momentLabel{color:var(--gold);font-size:14px}
+#reviewActions{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);pointer-events:auto;gap:8px;white-space:nowrap}
+#reviewActions #resume,#reviewActions #fork{position:static;transform:none;padding:0 13px;border:1px solid #ffffff20;background:#242527;color:#ececed;box-shadow:none;border-radius:18px;font-size:14px;min-height:33px;gap:6px}
+#reviewActions #fork{background:#dec18a;color:#151414}
+#reviewActions button:active{opacity:.76}
+#reviewActions .ic{width:16px;height:16px}
+#statusLine.paused{height:42px}
+#statusLine.paused #reviewActions{bottom:4px}
+#statusLine.paused.past :is(#saveState,#count){visibility:hidden}
+#statusLine:not(.paused) #saveState,#statusLine:not(.paused) #count{visibility:visible}
+.light #app[data-view=both] #writing{border-color:#15151524}
+#app[data-view=both] .prose [data-fig]{cursor:default}
+#app[data-view=text] .prose [data-fig]{cursor:pointer}
+#transfer:disabled{opacity:.52}
+@media(max-width:710px){
+ #dialog[data-page=shelf]{padding:14px 16px 9px;border-radius:22px}
+ #dialog[data-page=shelf] .dialogHead{margin-bottom:12px}
+ #dialog[data-page=shelf] h2{font-size:21px}
+ .findRow .primary span{display:none}
+ #contents .findRow .primary{padding:0;width:46px}
+ #contents .findRow .primary .plus{width:21px}
+ .shelfTabs{gap:16px}
+ #contents .shelfTabs button{font-size:14px;gap:5px}
+ #contents .readNote{padding:10px 0;gap:10px}
+ .thumb{width:58px;min-height:58px}
+ #contents .shelfList{max-height:calc(100dvh - 274px - env(safe-area-inset-bottom) - env(safe-area-inset-top));min-height:84px}
+ #statusLine.paused #reviewActions{bottom:1px}
+ #app:not([data-view=ink]) #statusLine.paused,#statusLine.paused{height:39px}
+ #reviewActions #resume,#reviewActions #fork{min-height:36px;font-size:13px;padding:0 12px}
+ #statusLine.paused #saveState,#statusLine.paused #count{visibility:hidden}
+}
+@media(max-width:355px){
+ .shelfTabs{gap:10px}
+ #contents .shelfTabs button{font-size:13px}
+ #contents .shelfBottom .flat{padding:0;font-size:13px}
+ #reviewActions .ic{display:none}
+ #reviewActions #resume,#reviewActions #fork{padding:0 9px}
+}
+@media(max-height:550px){
+ #dialog[data-page=shelf]{padding:10px 16px 8px;overflow:auto}
+ #dialog[data-page=shelf] #contents{gap:3px}
+ #dialog[data-page=shelf] .dialogHead{margin-bottom:6px}
+ #contents .shelfList{min-height:78px;max-height:calc(100dvh - 256px)}
+}
+#dialog[data-page=transfer]{width:min(490px,calc(100% - 24px))}
+#dialog[data-page=transfer] #contents{gap:9px}
+#contents .artPick{display:flex;padding:5px 0;align-items:center;font-size:15px;cursor:pointer}
+#contents .artPick input{margin:0 0 0 1px}
+.artPick .thumb{margin-left:auto;background:white;width:76px;min-height:48px}
+.artPick small{font-size:13px;line-height:1.35}
+#contents .totalWords{margin:0 0 3px;color:var(--gold)}
+#contents .listbox{max-height:clamp(112px,calc(100dvh - 495px),345px)}
+#contents .option span small{white-space:normal}
+#contents .para{cursor:pointer}
+#app #statusLine,#app[data-view] #statusLine.paused{height:40px}
+#app[data-view] #statusLine #reviewActions{bottom:3px}
+#app[data-view] #statusLine:has(#reviewActions[hidden]) #saveState,#app[data-view] #statusLine:has(#reviewActions[hidden]) #count{visibility:visible}
+@media(max-width:710px){#app[data-view] #statusLine #reviewActions{bottom:2px}}
+@media(max-height:500px){
+ #app #statusLine,#app[data-view] #statusLine.paused{height:32px}
+ #app[data-view] #statusLine #reviewActions{bottom:0}
+ #reviewActions #resume,#reviewActions #fork{min-height:31px}
+}
+/* Keep the search box and result tabs fixed when a filter changes the list. */
+#contents .shelfList{height:min(400px,calc(100dvh - 320px));min-height:84px}
+#dialog[data-page=shelf]{overflow:auto}
+#contents .noteRow .readNote{padding:10px 6px}
+#contents .noteRow .summaryNote .hint{font-size:14px}
+#contents .noteRow .summaryNote small{line-height:1.35}
+@media(max-width:710px){
+ #contents .shelfList{height:min(512px,calc(100dvh - 280px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))}
+ #contents .noteRow .readNote{padding:10px 0}
+ .findNote input::placeholder{font-size:14px}
+}
+@media(max-width:380px){
+ .findNote{gap:7px;padding:0 9px}
+ .thumb{width:47px;min-height:49px}
+ .summaryNote strong{font-size:15px}
+ #contents .summaryNote small{font-size:12px}
+ #dialog[data-page=shelf]{width:calc(100% - 14px);padding:11px 12px 8px}
+ .noteRow .dots{min-width:36px}
+}
+@media(max-height:550px){
+ #contents .shelfList{height:calc(100dvh - 256px);min-height:78px}
+}
+#dialog[data-page=shelf].finding{margin-top:max(12px,env(safe-area-inset-top));max-height:var(--visible-dialog,90dvh)}
+#dialog[data-page=shelf].finding .shelfList{height:min(397px,calc(var(--visible-dialog,90dvh) - 262px))}
+#contents .offline{border-top:1px solid var(--border);padding-top:12px;border-radius:0 0 12px 12px}

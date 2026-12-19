@@ -1,0 +1,163 @@
+'use strict';
+// Same container as the desktop helper. The code remains separate from the file.
+const Devices8=(()=>{
+ function passcode(){
+   const bytes=new Uint8Array(20);
+   let pass='';
+   while(pass.length<12){crypto.getRandomValues(bytes);for(const n of bytes)if(n<250)pass+=n%10;}
+   return pass.slice(0,12);
+ }
+ async function wrap(bytes,pin){
+   if(!/^\d{12}$/.test(pin)||!bytes.byteLength||bytes.byteLength>48000000)throw Error('limit');
+   const head=new Uint8Array(36);head.set(new TextEncoder().encode('DUCTURA7'));
+   crypto.getRandomValues(head.subarray(8));
+   const keyData=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:head.slice(8,24),iterations:310000},keyData,{name:'AES-GCM',length:256},false,['encrypt']);
+   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(24)},key,bytes);
+   return new Blob([head,data],{type:'application/octet-stream'});
+ }
+ const stamp=d=>d?.revision8||'original';
+ function conflict(exists,previous,current){return exists?(!current||stamp(current)!==previous):!!current;}
+ function match(p,q){
+   if(p.trashed||q.trashed)return 'different';
+   const sameTitle=p.name===q.name;
+   if(p.strokes.length===q.strokes.length&&(p.edits?.length||0)===(q.edits?.length||0)&&(p.board?.length||0)===(q.board?.length||0)&&p.body===q.body){
+     const key=d=>JSON.stringify({...Papers.pack(d),name:'',family:''});
+     if(key(p)===key(q))return 'same';
+   }
+   return sameTitle||p.family&&p.family===(q.family||q.id)?'related':'different';
+ }
+ return {wrap,passcode,stamp,conflict,match};
+})();
+if(typeof module!=='undefined')module.exports=Devices8;
+const saved8=new WeakMap(),saving8=new WeakSet();
+function rememberRevision8(d){saved8.set(d,Devices8.stamp(d));}
+// Resolve concurrent edits in one IndexedDB read/write transaction. A second
+// tab receives its own version rather than replacing the first tab's record.
+function commit8(d){
+ if(saving8.has(d))return;
+ const mark=pending.get(d.id);if(!mark)return;
+ const key=d.id;let target=key,previous=null,rev,record;
+ const done=ok=>{
+   saving8.delete(d);
+   if(ok){
+     d.revision8=rev;rememberRevision8(d);
+     if(target!==key){
+       const event=pending.get(key);pending.delete(key);memory.delete(key);docs.delete(key);
+       if(previous)try{previous=Compact11.unpack(previous);docs.set(key,previous);rememberRevision8(previous);Media.load(previous).catch(()=>{});}catch{storage11.failed++;}
+       d.id=target;d.name=record.name;d.family=record.family;docs.set(target,d);pending.set(target,event);
+       if(doc===d){stopConnect();remember();}
+       toast('Druga je kartica promijenila rad. Tvoje su izmjene u zasebnoj varijanti.');
+     }
+   }
+   if(pending.get(d.id)!==mark){if(pending.has(d.id))commit8(d);return;}
+   pending.delete(d.id);
+   if(ok){
+     memory.delete(d.id);
+     if(!d.trashed&&typeof Recovery11!=='undefined')Recovery11.saved(d);
+   }
+   else{if(!memory.has(d.id))toast('Spremanje nije dostupno. Izvezi bilješku prije zatvaranja.');memory.add(d.id);}
+   updateInfo();statusHome11();
+ };
+ if(!db){done(false);return;}
+ saving8.add(d);
+ try{
+   const tx=db.transaction('pages','readwrite'),set=tx.objectStore('pages');
+   const get=set.get(key);
+   get.onsuccess=()=>{
+     try{
+       previous=get.result;
+       rev=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
+       record={...d,revision8:rev};
+       if(Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
+         target=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
+         record.id=target;record.family=d.family||key;
+         record.name=uniqueTitle(d.name.slice(0,39)+' · druga kartica');
+         set.add(Compact11.pack(record));
+       }else set.put(Compact11.pack(record));
+     }catch{tx.abort();}
+   };
+   tx.oncomplete=()=>done(true);tx.onabort=()=>done(false);
+ }catch{done(false);}
+}
+function lockedCopy8(d){
+ const b=modal('Šifrirana kopija','send8');
+ el('strong',d.name,b,'name8');el('small',noteSummary(d));
+ el('p','U kopiji su cijeli rad, obrisani dijelovi, ranije faze i privatni tijek mentorstva, uključujući uklonjene komentare. Za mentora odaberi Obranu rada.');
+ const step=el('div','',b,'copy8');
+ el('strong','1. Spremi datoteku',step);el('small','Na drugom uređaju otvori Connect, zatim Moji uređaji i Otvori šifrirani prijenos.',step);
+ const status=el('small','Pripremam datoteku…',step);status.setAttribute('role','status');
+ const codeArea=el('div','',b,'copy8');el('strong','2. Sačuvaj kod odvojeno',codeArea);
+ const digits=el('output','••••  ••••  ••••',codeArea,'secret8');
+ el('small','Ovaj se kod prikazuje samo ovdje. Ako ga izgubiš, šifrirana kopija neće se moći otvoriti.',codeArea);
+ let pin='',file;
+ const show=btn('Prikaži kod',()=>{digits.textContent=show.textContent==='Prikaži kod'?pin.match(/.{4}/g).join('  '):'••••  ••••  ••••';show.textContent=show.textContent==='Prikaži kod'?'Sakrij kod':'Prikaži kod';},'minor',codeArea);
+ show.disabled=true;
+ dialog.addEventListener('close',()=>{if(!dialog.open||!show.isConnected){pin='';file=null;digits.textContent='';}},{once:true});
+ const dl=btn('Preuzmi šifriranu kopiju',()=>download(file,file.name),'primary',step);dl.disabled=true;
+ btn('Povratak',deviceMenu,'minor');
+ (async()=>{
+   try{
+     pin=Devices8.passcode();
+     const frozen=await sealedNote(d);
+     const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin);
+     if(!show.isConnected||!dialog.open)return;
+     file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.ductura',{type:blob.type});
+     status.textContent='Spremno · '+Math.ceil(file.size/1024)+' kB';show.disabled=false;dl.disabled=false;
+     if(navigator.canShare?.({files:[file]}))btn('Podijeli datoteku',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')status.textContent='Podijeli preuzetu kopiju s uređaja.';}},'minor',step);
+   }catch(e){if(!file)status.textContent=e.message==='limit'?'Privatna kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
+ })();
+}
+async function inspectCopy8(file){
+ const area=modal('Pregled prije uvoza','verify8');
+ const state=el('p','Provjeravam sadržaj i otiske…',area);state.setAttribute('role','status');
+ try{
+   if(file.size>48000000)throw Error('size');
+   const imported=JSON.parse(await file.text());
+   if(!['ductura-ink-1','ductura-note-2','ductura-note-3'].includes(imported.format))throw Error('file');
+   const d=imported.data;Ink.validate(d);Papers.validate(d);
+   if(imported.format!=='ductura-ink-1')Draft.validate(d.body,d.edits);
+   if(imported.sha256&&imported.sha256!==await digest(JSON.stringify(d)))throw Error('hash');
+   if(imported.proof&&!(await verifyProof(d,imported.proof)))throw Error('hash');
+   const page=newDoc(false);page.name=d.name.trim().slice(0,60)||page.name;
+   page.strokes=d.strokes;
+   if(imported.format!=='ductura-ink-1'){page.body=d.body;page.edits=d.edits;}
+   for(const k of ['pages','studio','ratio','board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','exampleOrigin11'])if(d[k]!==undefined)page[k]=d[k];
+   await Media.load(page);if(page.board)await warmBoard(page.board);
+   if(!state.isConnected||!dialog.open)return;
+   state.textContent=imported.proof?'Otisak i lanac promjena podudaraju se.':imported.sha256?'Otisak kopije se podudara.':'Starija kopija nema otisak za provjeru.';
+   const box=el('div','',area,'copy8');
+   el('strong',page.name,box,'name8');el('small',noteSummary(page),box);
+   const count=page.editions?.length||0;
+   el('small','Zapisi izmjena · '+(page.edits.length+page.strokes.length+(page.board?.length||0)+(page.audit?.length||0))+'   /   Obrane · '+count,box);
+   if(page.body){const words=plain7(page);el('p',words.slice(0,260)+(words.length>260?'…':''),box);}
+   if(page.board?.length||page.strokes.length)thumb7(box,page);
+   const matches=allNotes7().map(item=>[item,Devices8.match(page,item)]);
+   const same=matches.find(x=>x[1]==='same')?.[0],local=same||matches.find(x=>x[1]==='related')?.[0];
+   if(local){
+     el('p',same?'Na uređaju već postoji isti sadržaj.':'Pronađena je druga verzija ovog rada. Uvoz će sačuvati obje.',area);
+     el('small','Na ovom uređaju · '+local.name+' · '+noteSummary(local),area);
+     if(same)btn('Otvori postojeći rad',()=>{close();useDoc(local);if(local.board?.length&&!local.body&&!local.strokes.length)boardOpen();});
+     else{
+       const pair=el('details','',area);el('summary','Usporedi s lokalnim radom',pair);
+       const grid=el('div','',pair,'two7 twins7');
+       pair.ontoggle=async()=>{if(!pair.open||grid.childNodes.length)return;
+         const cols=[el('div','',grid),el('div','',grid)];
+         for(const [j,n] of [local,page].entries()){
+           el('strong',j?'Uvoz':'Lokalno',cols[j]);for(const cv of await images7(n,630))still7(cols[j],cv);el('p',plain7(n),cols[j]);
+         }
+       };
+     }
+   }else el('small','Uvoz stvara novu bilješku. Svi postojeći radovi ostaju na uređaju.',area);
+   btn(same?'Ipak stvori kopiju':local?'Uvezi kao varijantu':'Uvezi na uređaj',()=>{
+     page.name=uniqueTitle(page.name);if(local)page.family=local.family||local.id;
+     close();useDoc(page);storeDoc();if(page.board?.length&&!page.strokes.length&&!page.body)boardOpen();
+     else toast('Uvezeno · '+page.name);
+   },same?'minor':'primary');
+   btn('Odustani',close,'minor');
+ }catch(e){
+   if(!state.isConnected)return;
+   state.textContent=e.message==='hash'?'Otisak ili lanac ne odgovara kopiji. Rad nije uvezen.':e.message==='size'?'Kopija prelazi 48 MB.':'Ova datoteka nije čitljiva privatna kopija Studija.';
+   btn('Natrag na uređaje',deviceMenu);
+ }
+}
