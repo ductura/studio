@@ -45,6 +45,8 @@
 .trCanvas11 canvas{inset:0;position:absolute;object-fit:contain;pointer-events:none;touch-action:pan-y}
 .trBlank11{font-size:14px;color:#999aa0;text-align:center;padding:16px}
 .trProse11,.trSlides11{position:absolute;inset:0;overflow:auto;user-select:text;-webkit-user-select:text;overscroll-behavior:contain;scrollbar-width:thin;overflow-wrap:anywhere;line-height:1.65;padding:clamp(14px,1.8vw,25px)}
+.trCaption11{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 2px 0;color:#d8cdb6;font-size:13px;line-height:1.35}
+.trCaption11 span{min-width:0;overflow-wrap:anywhere}
 .trProse11{color:#e2e0dc;font:18px/1.65 Literata,Georgia,serif}
 .trProse11 mark{color:#bef3de;background:#66d7a628}
 .trSlides11 img{width:100%;display:block}

@@ -161,7 +161,7 @@
  // views from inside the room without assuming a global polygon order.
  const W=900,H=540;
  let off,oc,im,zbuf;
- function scene(c,s,room,preview=false){
+ function scene(c,s,room,preview=false,labels=true){
    if(!off){
      off=document.createElement('canvas');off.width=W;off.height=H;
      oc=off.getContext('2d');im=oc.createImageData(W,H);zbuf=new Float32Array(W*H);
@@ -234,10 +234,14 @@
      c.fillStyle='#101419de';c.fillRect(12,y-12,c.measureText(txt).width+18,24);
      c.fillStyle='#f0e2c6';c.fillText(txt,21,y);
    };
-   label(room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A–A':'Sklop')+'   /   Ø '+s.bore+' mm',25);
-   const F=room?null:fit(s);
-   label(room?(walk?'Visina   '+fmt(s.z/1000,2)+' m':'8,20 × 5,80 m    /    '+fmt(8.2*5.8,2)+' m² bruto po etaži'):(F.type+'    /    Δ ⌀ od '+F.min+' do '+F.max+' μm'),334);
+   if(labels){const [head,foot]=caption(s,room);label(head,25);label(foot,334);}
    c.restore();
+ }
+ // Natpisi prikaza (gornji i donji). Male usporedbe ih prikazuju ispod slike, čitljivom veličinom.
+ function caption(s,room){
+   const walk=room&&s.inside,F=room?null:fit(s);
+   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A–A':'Sklop')+'   /   Ø '+s.bore+' mm',
+    room?(walk?'Visina   '+fmt(s.z/1000,2)+' m':'8,20 × 5,80 m    /    '+fmt(8.2*5.8,2)+' m² bruto po etaži'):(F.type+'    /    Δ ⌀ od '+F.min+' do '+F.max+' μm')];
  }
  const levelName=i=>i?i+'. kat':'Prizemlje';
  function mount(api,room){
@@ -392,6 +396,8 @@
  tech.paint=(c,s)=>scene(c,s,false);arch.paint=(c,s)=>scene(c,s,true);
  tech.mount=api=>mount(api,false);arch.mount=api=>mount(api,true);
  tech.preview=(c,s)=>scene(c,s,false,true);arch.preview=(c,s)=>scene(c,s,true,true);
+ tech.plain=(c,s)=>scene(c,s,false,false,false);arch.plain=(c,s)=>scene(c,s,true,false,false);
+ tech.caption=s=>caption(s,false);arch.caption=s=>caption(s,true);
  tech.faces=s=>machine(s);arch.faces=s=>flat(s);
  registerStudio10('tech',tech);registerStudio10('arch',arch);
  if(typeof module!=='undefined')module.exports={tech,arch,fit,machine,flat,output};
