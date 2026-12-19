@@ -46,6 +46,7 @@ const SHELL = [
   'css/izvoz12.css',
   'css/privacy12.css',
   'js/pogreske13.js',
+  'css/pristup13.css',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',
@@ -92,6 +93,7 @@ const SHELL = [
   'js/paket12.js',
   'js/izvoz12.js',
   'js/sigurnost12.js',
+  'js/pristup13.js',
   'js/pwa12.js',
 ];
 

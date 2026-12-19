@@ -31,3 +31,35 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka (.dkopija) i QR kod; kod ima 20 znakova. Provjeri i da se stara kopija .ductura s kodom od 12 znamenki još otvara, i da otključavanje na iPhoneu traje ispod 2 s (600.000 iteracija, P-005).
 2. Izravna veza na istoj mreži: provjera broja na oba uređaja, prijenos prolazi.
 3. Prekid veze usred prijenosa: rad ostaje netaknut na obje strane.
+
+## Pristupačnost i rasporedi (V13: P-023 do P-035)
+
+Za svaki korak zapiši uređaj, model i verziju sustava (npr. iPad Air M2, iPadOS 18.2, Safari).
+
+### iPad (Split View, Slide Over, Stage Manager)
+
+1. Otvori Studio u Split Viewu na širinama 1/3 i 1/2 zaslona, zatim u Slide Overu i u Stage Manageru s prozorom povučenim na najmanju i na najveću veličinu. Širine u CSS pikselima se kreću od 320 do oko 700 px.
+2. Na svakoj širini otvori: početnu, uređivač, dijalog Studiji, Platno, Matematiku. Nigdje ne smije biti vodoravnog pomicanja ni preklapanja kontrola.
+3. Okreni iPad uspravno i vodoravno usred rada: raspored se mora prilagoditi bez gubitka sadržaja.
+4. Dodir s dva prsta na površini za pisanje (nakon što si barem jednom pisao olovkom) poništava zadnji potez i ne pomiče platno. Dodir s tri prsta ponavlja. U postavkama "Papir i unos" uključi i isključi gestu i provjeri da isključena ne radi.
+5. Dok olovka dodiruje zaslon, dodir dlanom i prstima ne poništava ništa.
+
+### Virtualna tipkovnica (iPhone i Android)
+
+1. U dijalogu otvori polje za unos (naziv rada, pretraga, brojevi u Ekonomiji, kod za prijenos). Polje i cijeli donji rub dijaloga moraju ostati iznad tipkovnice.
+2. iOS Safari i aplikacija s početnog zaslona: dijalog se mora smanjiti na vidljivi dio i pomaknuti polje u sredinu. Kad se tipkovnica zatvori, dijalog se vraća na staru veličinu.
+3. Android Chrome: raspored se smanjuje sam (interactive-widget=resizes-content); polje ostaje vidljivo.
+4. Isto provjeri u vodoravnom položaju.
+
+### Dodirni ciljevi i raspored na mobitelu
+
+1. Na iPhoneu i Androidu prođi početnu, uređivač i dijalog Studiji: sve kontrole moraju se dati lako pogoditi palcem (najmanje 44 px). Zapiši sve što je preusko ili se preklapa.
+2. Platno i studiji se otvaraju preko cijelog zaslona: ništa nije ispod ureza ni trake za početni zaslon (iPhone s Dynamic Islandom, Android s izrezom).
+3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, traka reprodukcije se otvara gumbom "Reprodukcija" i zatvara gumbom "Sakrij traku".
+
+### Čitač zaslona
+
+1. VoiceOver (iOS) i TalkBack (Android): otvori Studiji, zatim Connect, zatim Moji uređaji. Fokus ostaje u dijalogu, a čitač najavljuje naslov svakog koraka. Nakon zatvaranja fokus je opet na gumbu koji je otvorio dijalog.
+2. Na klizaču reprodukcije čitač govori npr. "00:12, potez olovkom, skica 1".
+3. Ekonomija: čitač pročita graf kao tablicu (mjesec, prihodi, rashodi, rezultat, stanje). Matematika: tablica vrijednosti funkcije.
+4. Platno tipkovnicom (iPad s vanjskom tipkovnicom): Tab bira objekt, strelice ga pomiču, R zakreće, Delete uklanja, a čitač najavljuje svaku radnju.
