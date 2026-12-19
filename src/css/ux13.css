@@ -6,3 +6,28 @@
 .back13{display:inline-flex;align-items:center;gap:4px;min-height:40px;margin-right:auto;padding:0 10px 0 4px;color:#d9d9da;background:none;border:0;font:inherit;font-size:14px}
 .back13[hidden]{display:none}
 .back13 .ic{width:16px;height:16px;stroke:currentColor;fill:none}
+.empty13{padding:18px;margin:0 0 18px;border:1px solid #ffffff1c;border-radius:16px;background:#ffffff08}
+.empty13 h3{margin:0 0 6px}
+.empty13 p{margin:0 0 12px;color:#b8b8b9}
+.empty13Actions,.start13Row{display:flex;flex-wrap:wrap;gap:8px}
+#dialog[data-page=start13] #contents h3{font-size:22px;margin:4px 0 10px}
+#palette13{width:min(520px,92vw);margin:12vh auto 0;padding:10px;border:1px solid #ffffff22;border-radius:16px;background:#1a1b1d;color:#eee}
+#palette13::backdrop{background:#0009}
+#palette13 input{width:100%;box-sizing:border-box;min-height:44px;padding:0 12px;font:inherit;font-size:16px;color:inherit;background:#ffffff0d;border:1px solid #ffffff22;border-radius:10px}
+#palList13{display:flex;flex-direction:column;max-height:50vh;overflow:auto;margin-top:8px}
+#palList13 button{min-height:44px;text-align:left;padding:0 12px;border:0;border-radius:10px;background:none;color:inherit;font:inherit}
+#palList13 button[aria-selected=true]{background:#ffffff14;color:var(--gold)}
+.keys13{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;margin:0 0 10px}
+.keys13 dt{margin:0}.keys13 dd{margin:0;color:#c8c8c9}
+.keys13 kbd{display:inline-block;min-width:26px;padding:2px 8px;border:1px solid #ffffff30;border-radius:6px;background:#ffffff0d;font:600 13px system-ui;text-align:center}
+#print13{display:none}
+@media print{
+ html,body{background:#fff!important;color:#000!important;height:auto!important;overflow:visible!important}
+ body>*:not(#print13){display:none!important}
+ #print13{display:block!important;margin:0;padding:0;color:#000;background:#fff;font:12pt/1.5 Literata,Georgia,serif}
+ #print13 h1{font-size:20pt;margin:0 0 12pt}
+ #print13 h2{font-size:14pt;margin:18pt 0 6pt}
+ #print13 img{display:block;max-width:100%;max-height:22cm;margin:8pt 0;break-inside:avoid}
+ #print13 blockquote{margin:8pt 0 8pt 12pt;padding-left:10pt;border-left:2pt solid #999}
+ @page{margin:18mm}
+}

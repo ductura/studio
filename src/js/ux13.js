@@ -168,11 +168,182 @@ const Ux13=(()=>{
  // Dijalog je možda već otvoren (početni zaslon se otvara prije ove skripte).
  if(dialog.open){curTitle=$('modalName').textContent;curPage=dialog.dataset.page||'';push();}
 
- // ---------- stub za kasnije dijelove ----------
- function shortcuts(){}
- function firstSteps(){}
+ // ---------- P-039: prvi koraci ----------
+ function firstSteps(again=false){
+  set('start',true);
+  const steps=[
+   ['Što je Studio',box=>{
+    el('p','Ductura Studio je bilježnica za skice i bilješke: crtaj olovkom, prstom ili mišem, piši tekst i razmjestiti sve na platnu.',box);
+    el('p','Svaka promjena se pamti, pa je poslije možeš reproducirati kao film.',box);
+   }],
+   ['Sve ostaje ovdje',box=>{
+    el('p','Radovi se spremaju samo u ovom pregledniku, na ovom uređaju. Nema prijave i ništa ne ide na poslužitelj.',box);
+    el('p','Zato dopusti trajnu pohranu i povremeno izradi šifriranu kopiju (Izvezi, pa Šifrirana kopija).',box);
+    const persist=btn('Dopusti trajnu pohranu',async()=>{
+     try{const ok=await navigator.storage?.persist?.();persist.textContent=ok?'Trajna pohrana je uključena':'Preglednik nije dopustio trajnu pohranu';persist.disabled=!!ok;}catch{persist.textContent='Trajna pohrana nije dostupna';}
+    },'minor',box);
+    if(!navigator.storage?.persist)persist.hidden=true;
+    el('small',/iPad|iPhone|iPod/.test(navigator.userAgent)?'Na iPhoneu: Dijeli, pa Dodaj na početni zaslon.':'Za instalaciju koristi izbornik preglednika (Instaliraj aplikaciju).',box);
+   }],
+   ['Odaberi početak',box=>{
+    btn('Nova bilješka',()=>{close();useDoc(studioSheet(null),'ink');toast('Nova bilješka je spremna. Počni crtati.');},'primary',box);
+    btn('Odaberi studio',()=>studios(),'minor',box);
+    btn('Pogledaj primjere',()=>home11('examples'),'minor',box);
+   }],
+  ];
+  const show=n=>{
+   const box=modal('Prvi koraci','start13');
+   const [title,fill]=steps[n];
+   el('small','Korak '+(n+1)+' od '+steps.length,box);
+   el('h3',title,box);fill(box);
+   const row=el('div','',box,'row start13Row');
+   if(n>0)btn('Natrag',()=>show(n-1),'minor',row);
+   if(n<steps.length-1)btn('Dalje',()=>show(n+1),'primary',row);
+   btn(n<steps.length-1?'Preskoči':'Zatvori',()=>{if(again)close();else home11('all');},'minor',row);
+  };
+  show(0);
+ }
+ function maybeFirstSteps(tries=0){
+  if(get('start',false))return;
+  if(typeof storage11!=='undefined'&&storage11.status==='loading'&&tries<40){setTimeout(()=>maybeFirstSteps(tries+1),250);return;}
+  if(location.search||typeof files11!=='function')return;
+  if(files11().length){set('start',true);return;}
+  firstSteps();
+ }
+
+ // ---------- P-044: paleta naredbi ----------
+ const pal=document.createElement('dialog');
+ pal.id='palette13';pal.setAttribute('aria-label','Naredbe');
+ const palInput=document.createElement('input');
+ palInput.type='text';palInput.placeholder='Traži radnju ili studio';palInput.setAttribute('aria-label','Traži radnju ili studio');
+ palInput.setAttribute('role','combobox');palInput.setAttribute('aria-controls','palList13');palInput.setAttribute('aria-expanded','true');palInput.autocomplete='off';
+ const palList=document.createElement('div');palList.id='palList13';palList.setAttribute('role','listbox');
+ pal.append(palInput,palList);document.body.appendChild(pal);
+ let palItems=[],palPick=0;
+ function commands(){
+  const list=[
+   ['Nova bilješka','nova novi bilješka',()=>createNote()],
+   ['Moji projekti','projekti početna popis',()=>home11('all')],
+   ['Pretraži projekte','traži pretraga',()=>{home11('all');setTimeout(()=>document.querySelector('.search11 input')?.focus(),50);}],
+   ['Studiji','studio odaberi',()=>studios()],
+   ['Platno','beskonačno platno ploča',()=>boardOpen()],
+   ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
+   ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
+   ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],
+   ['Uvezi datoteku','uvoz slika model',()=>fileMenu()],
+   ['Uvezi kopiju','uvoz kopija json',()=>$('upload').click()],
+   ['Portfelj','portfelj radovi',()=>portfolio()],
+   ['Ductura Connect','connect vanjski programi',()=>connectMenu()],
+   ['Oporavak','oporavak kontrolne kopije',()=>recovery11(null)],
+   ['Papir i unos','postavke papir mreža pravopis',()=>settingsMenu()],
+   ['Ispiši bilješku','ispis print pdf',()=>printNote()],
+   ['Prečaci na tipkovnici','tipkovnica prečaci',()=>shortcuts()],
+   ['Prvi koraci','vodič uvod pomoć',()=>firstSteps(true)],
+   ['Vodič kroz Studio','vodič pregled funkcija',()=>roadmap10()],
+   ['O aplikaciji','verzija o aplikaciji',()=>aboutApp()],
+  ];
+  if(faculty())list.splice(10,0,['Obrana rada','obrana prezentacija',()=>defenseMenu8()],['Mentorstvo','mentor komentari',()=>mentorIntro9()],['Predlošci','predložak zadatak',()=>templates()]);
+  for(const key of ['math','code','cinema','fashion','anatomy','economy','tech','arch','art','circuit','music','graphic']){
+   if(typeof fields==='undefined'||!fields[key])continue;
+   list.push(['Novi studio: '+name10(key),'studio nova bilješka '+key,()=>chooseStudy(key)]);
+  }
+  return list;
+ }
+ function paintPal(){
+  const q=Versions.fold(palInput.value.trim());
+  palItems=commands().filter(([name,kw])=>!q||Versions.fold(name+' '+kw).includes(q));
+  palPick=Math.min(palPick,Math.max(0,palItems.length-1));
+  palList.replaceChildren();
+  palItems.forEach(([name,,fn],i)=>{
+   const b=document.createElement('button');b.type='button';b.id='pal13_'+i;b.setAttribute('role','option');b.textContent=name;
+   b.setAttribute('aria-selected',String(i===palPick));
+   b.onclick=()=>runPal(fn);
+   palList.appendChild(b);
+  });
+  if(!palItems.length){const n=document.createElement('p');n.textContent='Nema radnje s tim nazivom.';palList.appendChild(n);}
+  palInput.setAttribute('aria-activedescendant',palItems.length?'pal13_'+palPick:'');
+  palList.children[palPick]?.scrollIntoView?.({block:'nearest'});
+ }
+ function runPal(fn){pal.close();setTimeout(()=>{if(dialog.open&&fn!==commands[0]){}fn();},0);}
+ function openPalette(){
+  if(pal.open)return;
+  if(draft)return;
+  palInput.value='';palPick=0;paintPal();pal.showModal();palInput.focus();
+ }
+ palInput.oninput=()=>{palPick=0;paintPal();};
+ palInput.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(palItems.length){palPick=(palPick+(e.key==='ArrowDown'?1:-1)+palItems.length)%palItems.length;paintPal();}}
+  else if(e.key==='Enter'){e.preventDefault();const it=palItems[palPick];if(it)runPal(it[2]);}
+ };
+ pal.onclick=e=>{if(e.target===pal)pal.close();};
+ const palBtn=document.createElement('button');
+ palBtn.id='paletteBtn13';palBtn.type='button';palBtn.title='Naredbe (Ctrl+K)';palBtn.setAttribute('aria-label','Naredbe');palBtn.innerHTML=icon('search');
+ palBtn.onclick=openPalette;
+ $('view').appendChild(palBtn);
+
+ // ---------- P-079: ispis bilješke ----------
+ function buildPrint(){
+  let host=$('print13');
+  if(!host){host=document.createElement('div');host.id='print13';document.body.appendChild(host);}
+  host.replaceChildren();
+  const h=document.createElement('h1');h.textContent=doc===sample?'Ductura Studio':doc.name;host.appendChild(h);
+  const text=document.createElement('div');text.className='printText13';
+  let html='';
+  try{html=Draft.safe(doc.body||'');}catch{html='';}
+  text.innerHTML=html;
+  const used=new Set();
+  const sketch=n=>{
+   const strokes=Papers.strokes(doc,n).filter(x=>!x.media);
+   if(!strokes.length)return null;
+   const img=document.createElement('img');img.alt='Skica '+n;img.src=sketchCanvas(strokes,1,1200).toDataURL();return img;
+  };
+  for(const fig of [...text.querySelectorAll('[data-fig]')]){
+   const n=Number(fig.dataset.fig),img=sketch(n);used.add(n);
+   if(img)fig.replaceWith(img);else fig.remove();
+  }
+  host.appendChild(text);
+  const rest=[];
+  for(const n of Papers.ids(doc))if(!used.has(n)){const img=sketch(n);if(img)rest.push(img);}
+  if(rest.length){const sec=document.createElement('section');const t=document.createElement('h2');t.textContent='Skice';sec.appendChild(t);for(const img of rest)sec.appendChild(img);host.appendChild(sec);}
+  return host;
+ }
+ function printNote(){buildPrint();window.print();}
+ on(window,'beforeprint',buildPrint);
+ on(window,'afterprint',()=>$('print13')?.replaceChildren());
+
+ // ---------- P-080: prečaci na tipkovnici ----------
+ const KEYS=[
+  ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],
+  ['P','Olovka'],['M','Marker'],['E','Gumica'],['[','Tanji potez'],[']','Deblji potez'],
+  ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
+ ];
+ function shortcuts(){
+  const box=modal('Prečaci na tipkovnici','keys13');
+  const dl=el('dl','',box,'keys13');
+  for(const [k,t] of KEYS){const dt=document.createElement('dt');const kbd=document.createElement('kbd');kbd.textContent=k;dt.appendChild(kbd);const dd=document.createElement('dd');dd.textContent=t;dl.append(dt,dd);}
+  el('small','Slovni prečaci rade kad nisi u polju za unos.',box);
+  btn('Gotovo',close,'primary',box);
+ }
+ function nudge(dir){
+  const small=tool==='pen';
+  const lo=small?1:4,hi={pen:12,marker:48,eraser:68}[tool],step=small?.5:2;
+  options.widths[tool]=Math.min(hi,Math.max(lo,Math.round((options.widths[tool]+dir*step)*10)/10));
+  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px');
+ }
+ on(document,'keydown',e=>{
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();pal.open?pal.close():openPalette();return;}
+  if(pal.open)return;
+  if(mod&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='n'){e.preventDefault();if(!draft)createNote();return;}
+  if(mod||e.altKey||typing(e.target)||e.defaultPrevented)return;
+  if(e.key==='?'){if(dialog.open&&dialog.dataset.page==='keys13'){close();}else if(!dialog.open){e.preventDefault();shortcuts();}return;}
+  if(dialog.open||draft||review)return;
+  const k=e.key.toLowerCase();
+  if(k==='p'||k==='m'||k==='e'){tool={p:'pen',m:'marker',e:'eraser'}[k];applyTools();e.preventDefault();}
+  else if(e.key==='['||e.key===']'){e.preventDefault();nudge(e.key==='['?-1:1);}
+ });
  window.aboutApp13=aboutApp;
 
- applySpell();applyFaculty();
- return {get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ applySpell();applyFaculty();maybeFirstSteps();
+ return {nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
 })();
