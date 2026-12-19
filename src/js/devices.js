@@ -1,20 +1,65 @@
 'use strict';
 // Same container as the desktop helper. The code remains separate from the file.
 const Devices8=(()=>{
+ // Kod šifrirane kopije: 20 znakova iz abecede bez sličnih znakova (32 znaka, 5 bita po znaku, 100 bita).
+ const ALPHA='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+ const MAGIC7='DUCTURA7',MAGIC8='DUCTURA8',ITER7=310000,ITER8=600000,HEAD8=42;
  function passcode(){
-   const bytes=new Uint8Array(20);
-   let pass='';
-   while(pass.length<12){crypto.getRandomValues(bytes);for(const n of bytes)if(n<250)pass+=n%10;}
-   return pass.slice(0,12);
+   const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);
+   let pass='';for(const n of bytes)pass+=ALPHA[n&31];
+   return pass;
  }
- async function wrap(bytes,pin){
-   if(!/^\d{12}$/.test(pin)||!bytes.byteLength||bytes.byteLength>48000000)throw Error('limit');
-   const head=new Uint8Array(36);head.set(new TextEncoder().encode('DUCTURA7'));
-   crypto.getRandomValues(head.subarray(8));
-   const keyData=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
-   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:head.slice(8,24),iterations:310000},keyData,{name:'AES-GCM',length:256},false,['encrypt']);
-   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(24)},key,bytes);
+ // Prikaz koda u četiri grupe po pet znakova.
+ const group=code=>code.match(/.{1,5}/g).join('-');
+ // Prihvaća kod s razmacima, crticama i malim slovima; stari kod ima 12 znamenki.
+ function normalize(input){return String(input||'').replace(/[\s-]/g,'').toUpperCase();}
+ const validCode=c=>/^[2-9A-HJKLMNP-Z]{20}$/.test(c)||/^\d{12}$/.test(c);
+ const text=bytes=>new TextDecoder().decode(bytes);
+ async function derive(code,salt,iterations,usage){
+   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+   return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations},base,{name:'AES-GCM',length:256},false,[usage]);
+ }
+ // Vrsta datoteke po prvim bajtovima, ne po ekstenziji.
+ function kind(bytes){
+   const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+   if(b.length>=8){const m=text(b.subarray(0,8));if(m===MAGIC8||m===MAGIC7)return 'kopija';}
+   if(b.length>=4&&b[0]===0x50&&b[1]===0x4b&&(b[2]===3||b[2]===5)&&(b[3]===4||b[3]===6))return 'paket';
+   return 'drugo';
+ }
+ // Novi oblik (DUCTURA8): magija(8) verzija(1) KDF(1) iteracije(4, BE) sol(16) IV(12);
+ // cijelo zaglavlje je additionalData u AES-GCM, pa svaka izmjena zaglavlja ruši otključavanje.
+ // opts.legacy daje stari oblik DUCTURA7 (samo za testove i kompatibilnost).
+ async function wrap(bytes,pin,opts={}){
+   if(!bytes.byteLength||bytes.byteLength>48000000)throw Error('limit');
+   if(opts.legacy){
+     if(!/^\d{12}$/.test(pin))throw Error('limit');
+     const head=new Uint8Array(36);head.set(new TextEncoder().encode(MAGIC7));
+     crypto.getRandomValues(head.subarray(8));
+     const key=await derive(pin,head.slice(8,24),ITER7,'encrypt');
+     const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(24)},key,bytes);
+     return new Blob([head,data],{type:'application/octet-stream'});
+   }
+   if(!validCode(pin)||/^\d{12}$/.test(pin))throw Error('limit');
+   const head=new Uint8Array(HEAD8);head.set(new TextEncoder().encode(MAGIC8));
+   head[8]=1;head[9]=1;new DataView(head.buffer).setUint32(10,opts.iterations||ITER8);
+   crypto.getRandomValues(head.subarray(14));
+   const key=await derive(pin,head.slice(14,30),opts.iterations||ITER8,'encrypt');
+   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(30),additionalData:head},key,bytes);
    return new Blob([head,data],{type:'application/octet-stream'});
+ }
+ // Otvara obje vrste: DUCTURA8 (novi) i DUCTURA7 (stari, 12 znamenki).
+ async function unwrap(bytes,code){
+   const data=new Uint8Array(bytes);
+   if(data.length<52||data.length>48000060)throw Error('format');
+   const magic=text(data.subarray(0,8));
+   if(magic===MAGIC7){
+     return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(24,36)},await derive(code,data.slice(8,24),ITER7,'decrypt'),data.slice(36));
+   }
+   if(magic!==MAGIC8||data.length<HEAD8+16||data[8]!==1||data[9]!==1)throw Error('format');
+   const iterations=new DataView(data.buffer,data.byteOffset).getUint32(10);
+   if(iterations<100000||iterations>2000000)throw Error('format');
+   const head=data.slice(0,HEAD8);
+   return crypto.subtle.decrypt({name:'AES-GCM',iv:head.slice(30),additionalData:head},await derive(code,head.slice(14,30),iterations,'decrypt'),data.slice(HEAD8));
  }
  const stamp=d=>d?.revision8||'original';
  function conflict(exists,previous,current){return exists?(!current||stamp(current)!==previous):!!current;}
@@ -27,7 +72,7 @@ const Devices8=(()=>{
    }
    return sameTitle||p.family&&p.family===(q.family||q.id)?'related':'different';
  }
- return {wrap,passcode,stamp,conflict,match};
+ return {wrap,unwrap,kind,passcode,group,normalize,validCode,stamp,conflict,match,EXT:'.dkopija'};
 })();
 if(typeof module!=='undefined')module.exports=Devices8;
 const saved8=new WeakMap(),saving8=new WeakSet();
@@ -85,13 +130,13 @@ function lockedCopy8(d){
  el('strong',d.name,b,'name8');el('small',noteSummary(d));
  el('p','U kopiji su cijeli rad, obrisani dijelovi, ranije faze i privatni tijek mentorstva, uključujući uklonjene komentare. Za mentora odaberi Obranu rada.');
  const step=el('div','',b,'copy8');
- el('strong','1. Spremi datoteku',step);el('small','Na drugom uređaju otvori Connect, zatim Moji uređaji i Otvori šifrirani prijenos.',step);
+ el('strong','1. Spremi datoteku',step);el('small','Datoteka .dkopija otvara se u Studiju: Connect, zatim Moji uređaji i Otvori šifriranu kopiju. To nije paket za Ducturu.',step);
  const status=el('small','Pripremam datoteku…',step);status.setAttribute('role','status');
  const codeArea=el('div','',b,'copy8');el('strong','2. Sačuvaj kod odvojeno',codeArea);
- const digits=el('output','••••  ••••  ••••',codeArea,'secret8');
+ const digits=el('output','•••••-•••••-•••••-•••••',codeArea,'secret8');
  el('small','Ovaj se kod prikazuje samo ovdje. Ako ga izgubiš, šifrirana kopija neće se moći otvoriti.',codeArea);
  let pin='',file;
- const show=btn('Prikaži kod',()=>{digits.textContent=show.textContent==='Prikaži kod'?pin.match(/.{4}/g).join('  '):'••••  ••••  ••••';show.textContent=show.textContent==='Prikaži kod'?'Sakrij kod':'Prikaži kod';},'minor',codeArea);
+ const show=btn('Prikaži kod',()=>{digits.textContent=show.textContent==='Prikaži kod'?Devices8.group(pin):'•••••-•••••-•••••-•••••';show.textContent=show.textContent==='Prikaži kod'?'Sakrij kod':'Prikaži kod';},'minor',codeArea);
  show.disabled=true;
  dialog.addEventListener('close',()=>{if(!dialog.open||!show.isConnected){pin='';file=null;digits.textContent='';}},{once:true});
  const dl=btn('Preuzmi šifriranu kopiju',()=>download(file,file.name),'primary',step);dl.disabled=true;
@@ -102,7 +147,7 @@ function lockedCopy8(d){
      const frozen=await sealedNote(d);
      const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin);
      if(!show.isConnected||!dialog.open)return;
-     file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.ductura',{type:blob.type});
+     file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.dkopija',{type:blob.type});
      status.textContent='Spremno · '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
      if(navigator.canShare?.({files:[file]}))btn('Podijeli datoteku',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')status.textContent='Podijeli preuzetu kopiju s uređaja.';}},'minor',step);
    }catch(e){if(!file)status.textContent=e.message==='limit'?'Privatna kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
@@ -112,6 +157,17 @@ async function inspectCopy8(file){
  const area=modal('Pregled prije uvoza','verify8');
  const state=el('p','Provjeravam sadržaj i otiske…',area);state.setAttribute('role','status');
  try{
+   if(file.size>48000050)throw Error('size');
+   const lead=Devices8.kind(new Uint8Array(await file.slice(0,8).arrayBuffer()));
+   if(lead==='kopija'){
+     state.textContent='Ovo je šifrirana kopija. Otvori je uz kod s izvornog uređaja.';
+     btn('Otvori šifriranu kopiju',receive7,'primary',area);btn('Natrag na uređaje',deviceMenu,'minor',area);return;
+   }
+   if(lead==='paket'){
+     let n='';try{const r=await DucturaPaket.readPackage(await file.arrayBuffer());if(r.ok)n=' Sadrži blokova: '+r.blocks.length+'.';}catch{}
+     state.textContent='Ovo je paket za Ducturu (.ductura), a ne kopija bilješke.'+n+' Uvozi ga u glavnoj Ducturi, a ne ovdje.';
+     btn('Natrag na uređaje',deviceMenu,'minor',area);return;
+   }
    if(file.size>48000000)throw Error('size');
    const imported=JSON.parse(await file.text());
    if(!['ductura-ink-1','ductura-note-2','ductura-note-3'].includes(imported.format))throw Error('file');

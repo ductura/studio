@@ -80,7 +80,7 @@ function bridge10(){
  el('small','Privatno · '+d.name,header);
  el('p','Uvezi zapis iz dodatka za računalo. Svaki je korak opažena verzija datoteke. Potezi iz vanjskog programa ostaju u tom programu.',panel);
  const actions=el('div','',panel,'b10Actions');
- const input=el('input','',panel);input.type='file';input.accept='.json,.ductura';input.hidden=true;
+ const input=el('input','',panel);input.type='file';input.accept='.json,.dkopija,.ductura';input.hidden=true;
  const status=el('small','',panel,'b10Status');status.setAttribute('role','status');
  const body=el('div','',panel,'b10Body');
  const alive=()=>dialog.open&&body.isConnected&&d===doc&&!d.trashed;
@@ -94,7 +94,7 @@ function bridge10(){
  window.addEventListener('pagehide',stop);
  const fail=()=>{
    stop();if(!alive())return;
-   status.textContent='Veza je zaustavljena. Odaberi čitljiv Projekt.json s valjanim lancem ili provjeri kod za Projekt.ductura.';
+   status.textContent='Veza je zaustavljena. Odaberi čitljiv Projekt.json s valjanim lancem ili provjeri kod za šifriranu kopiju (Projekt.dkopija).';
  };
  function retry(message){if(!alive())return;stop();status.textContent=message;}
  const fmt=e=>new Date(e.at).toLocaleString('hr-HR');
@@ -109,15 +109,19 @@ function bridge10(){
    Promise.resolve(task).then(m=>{if(alive()&&stamp===ticket)review(m,handle,sample);}).catch(()=>{if(stamp===ticket)fail();});
  }
  btn('Otvori zapis',()=>input.click(),'primary',actions);
- input.onchange=()=>{
+ input.onchange=async()=>{
    const file=input.files[0];input.value='';if(!file)return;
-   if(!file.name.toLowerCase().endsWith('.ductura')){load(unpack(file));return;}
+   const lead=new Uint8Array(await file.slice(0,8).arrayBuffer());
+   if(Devices8.kind(lead)!=='kopija'){
+     if(Devices8.kind(lead)==='paket'){stop();body.replaceChildren();status.textContent='Ovo je paket za Ducturu, ne zapis iz dodatka Connect. Uvozi ga u glavnoj Ducturi.';return;}
+     load(unpack(file));return;
+   }
    stop();body.replaceChildren();
    const label=el('label','Kod s računala',body),code=el('input','',label);
-   code.type='password';code.autocomplete='off';code.inputMode='numeric';code.maxLength=14;
+   code.type='password';code.autocomplete='off';code.maxLength=26;
    btn('Otvori šifrirani projekt',()=>{
-     const pin=code.value.replace(/\s/g,'');
-     if(!/^\d{12}$/.test(pin)){status.textContent='Upiši svih 12 znamenki.';return;}
+     const pin=Devices8.normalize(code.value);
+     if(!Devices8.validCode(pin)){status.textContent='Upiši cijeli kod (20 znakova ili 12 znamenki).';return;}
      code.value='';load(unpack(file,pin));
    },'minor',body);
  };
@@ -152,7 +156,7 @@ function bridge10(){
        const row=el('div','',body,'b10Pair');el('span',app,row);el('small',ext,row);
      }
    }
-   el('small','Pokreni Projekt.cmd ili Projekt.command u dodatku Connect. Odaberi datoteke, potvrdi praćenje pa ovdje otvori Projekt.json. Za QR prijenos odaberi Projekt.ductura.',body);
+   el('small','Pokreni Projekt.cmd ili Projekt.command u dodatku Connect. Odaberi datoteke, potvrdi praćenje pa ovdje otvori Projekt.json. Za QR prijenos odaberi Projekt.dkopija (stari dodatak daje Projekt.ductura, i to se otvara).',body);
    btn('Uvezi tekst iz Worda',wordMenu7,'minor',body);
    btn('Natrag na Connect',connectMenu,'minor',body);
  }

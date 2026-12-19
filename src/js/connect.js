@@ -279,25 +279,21 @@ function readConsent(d){
  };
  input.click();
 }
-async function decrypt7(bytes,code){
- const data=new Uint8Array(bytes);
- if(data.length<52||data.length>48000052||new TextDecoder().decode(data.slice(0,8))!=='DUCTURA7')throw Error('format');
- const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
- const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(8,24),iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
- return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(24,36)},key,data.slice(36));
-}
+function decrypt7(bytes,code){return Devices8.unwrap(bytes,Devices8.normalize(code));}
 function receive7(){
  const area=modal('Otvori šifrirani prijenos','connect');
- el('small','Odaberi datoteku .ductura i upiši 12 znamenki s izvornog uređaja. Otključavanje je lokalno. Prije uvoza pregledaj sadržaj.');
+ el('small','Odaberi šifriranu kopiju (.dkopija, ili staru .ductura) i upiši kod s izvornog uređaja. Otključavanje je lokalno. Prije uvoza pregledaj sadržaj.');
  const picker=el('input');picker.type='file';picker.setAttribute('aria-label','Šifrirana datoteka');
- const code=el('input');code.type='password';code.inputMode='numeric';code.maxLength=14;code.autocomplete='off';code.placeholder='0000 0000 0000';code.setAttribute('aria-label','Kod prijenosa');
+ const code=el('input');code.type='password';code.maxLength=26;code.autocomplete='off';code.placeholder='XXXXX-XXXXX-XXXXX-XXXXX';code.setAttribute('aria-label','Kod prijenosa');
  const msg=el('small','');
  const open=btn('Otvori na ovom uređaju',async()=>{
-   const f=picker.files[0],pass=code.value.replace(/\s/g,'');
-   if(!f||f.size>48000052||!/^\d{12}$/.test(pass)){msg.textContent='Odaberi datoteku do 48 MB i upiši svih 12 znamenki.';return;}
+   const f=picker.files[0],pass=Devices8.normalize(code.value);
+   if(!f||f.size>48000052||!Devices8.validCode(pass)){msg.textContent='Odaberi datoteku do 48 MB i upiši cijeli kod (20 znakova, ili 12 znamenki sa stare kopije).';return;}
    open.disabled=true;
    try{
-     const clear=await decrypt7(await f.arrayBuffer(),pass);
+     const raw=await f.arrayBuffer();
+     if(Devices8.kind(raw)==='paket'){msg.textContent='Ovo je paket za Ducturu, ne šifrirana kopija. Uvozi ga u glavnoj Ducturi.';return;}
+     const clear=await decrypt7(raw,pass);
      if(!dialog.open||!open.isConnected)return;
      code.value='';close();
      await $('upload').onchange({target:{files:[new File([clear],'Kopija.json')],value:''}});
