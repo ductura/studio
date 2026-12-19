@@ -147,6 +147,27 @@ await check('P-079: ispis bilješke s dvije skice', async () => {
   await ctx.close();
 });
 
+await check('P-073: izvoz nudi Podijeli i Spremi gdje canShare postoji, inače preuzimanje', async () => {
+  const { ctx, page, errors } = await fresh(undefined, '?primjer=biljeska');
+  await page.evaluate(() => {
+    window.__shared = null; window.__saved = [];
+    navigator.canShare = (d) => !!d.files; navigator.share = async (d) => { window.__shared = d; };
+    Ux13.share.force = true;
+  });
+  await page.evaluate(() => download(new Blob(['x'], { type: 'image/png' }), 'Skica-1.png'));
+  assert.ok(await page.locator('#share13').isVisible());
+  await page.locator('#share13 button', { hasText: 'Podijeli' }).click();
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => window.__shared.files[0].name), 'Skica-1.png');
+  assert.equal(await page.evaluate(() => document.getElementById('share13').open), false);
+  // bez canShare: izravno preuzimanje
+  await page.evaluate(() => { navigator.canShare = () => false; });
+  const dl = page.waitForEvent('download', { timeout: 3000 });
+  await page.evaluate(() => download(new Blob(['y']), 'b.csv'));
+  assert.equal((await dl).suggestedFilename(), 'b.csv');
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 await browser.close();
 for (const r of results) console.log(r.join(' · '));
 process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0);

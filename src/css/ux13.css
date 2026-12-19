@@ -31,3 +31,8 @@
  #print13 blockquote{margin:8pt 0 8pt 12pt;padding-left:10pt;border-left:2pt solid #999}
  @page{margin:18mm}
 }
+#share13{width:min(420px,92vw);margin:auto auto 6vh;padding:16px;border:1px solid #ffffff22;border-radius:16px;background:#1a1b1d;color:#eee}
+#share13::backdrop{background:#0008}
+#share13 strong{display:block;word-break:break-all}
+#share13 small{display:block;margin:4px 0 12px;color:#b8b8b9}
+.share13Row{display:flex;gap:8px;flex-wrap:wrap}

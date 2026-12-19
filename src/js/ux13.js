@@ -344,6 +344,42 @@ const Ux13=(()=>{
  });
  window.aboutApp13=aboutApp;
 
+ // ---------- P-073: izvoz kroz sustavno dijeljenje gdje postoji ----------
+ const MIME={png:'image/png',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',mid:'audio/midi',ipynb:'application/x-ipynb+json',json:'application/json',html:'text/html',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',obj:'text/plain',txt:'text/plain',ductura:'application/zip',dkopija:'application/octet-stream'};
+ const touchLike=()=>!!window.matchMedia?.('(pointer: coarse)').matches||/Android|iPhone|iPad|iPod/.test(navigator.userAgent||'');
+ const share={force:false};
+ const downloadOriginal=window.download;
+ const sheet=document.createElement('dialog');
+ sheet.id='share13';sheet.setAttribute('aria-label','Izvoz datoteke');
+ document.body.appendChild(sheet);
+ sheet.onclick=e=>{if(e.target===sheet)sheet.close();};
+ function offerShare(file,blob,name){
+  sheet.replaceChildren();
+  const t=document.createElement('strong');t.textContent=name;
+  const hint=document.createElement('small');hint.textContent='Podijeli datoteku ili je spremi na uređaj.';
+  const row=document.createElement('div');row.className='share13Row';
+  const mk=(label,fn,cls)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls||'';b.onclick=fn;row.appendChild(b);return b;};
+  mk('Podijeli',async()=>{
+   try{await navigator.share({files:[file],title:name});sheet.close();}
+   catch(e){if(e&&e.name==='AbortError')return;sheet.close();downloadOriginal(blob,name);}
+  },'primary');
+  mk('Spremi',()=>{sheet.close();downloadOriginal(blob,name);},'minor');
+  mk('Zatvori',()=>sheet.close(),'minor');
+  sheet.append(t,hint,row);
+  if(!sheet.open)sheet.showModal();
+  row.firstChild.focus();
+ }
+ window.download=function(blob,name){
+  try{
+   if(blob instanceof Blob&&navigator.share&&navigator.canShare&&(share.force||touchLike())){
+    const ext=String(name).split('.').pop().toLowerCase();
+    const file=new File([blob],name,{type:blob.type||MIME[ext]||'application/octet-stream'});
+    if(navigator.canShare({files:[file]})){offerShare(file,blob,name);return;}
+   }
+  }catch{}
+  return downloadOriginal.apply(this,arguments);
+ };
+
  applySpell();applyFaculty();maybeFirstSteps();
- return {nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ return {share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
 })();
