@@ -166,6 +166,7 @@
  .facts11{gap:13px;margin:7px 0 12px}
  .heroActions11{gap:7px}
  #contents .heroActions11 button.hBtn11{min-height:42px;flex:1;padding:0 8px;font-size:14px;gap:6px}
+ #contents .heroActions11 button.hBtn11.gold11{flex-basis:100%}
  .orbitBtns11{right:10px;bottom:3px;flex-direction:column}
  #contents .orbitBtns11 button.hBtn11{min-width:32px;min-height:33px}
  .cardsHead11{margin:24px 0 12px}
