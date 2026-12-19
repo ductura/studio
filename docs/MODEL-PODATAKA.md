@@ -1,0 +1,218 @@
+# Model podataka Ductura Studija
+
+Opis lokalnog zapisa projekta (P-057). Sve je izvedeno iz stvarnog koda: `Papers.pack` i `Papers.validate` (src/js/papers.js), `Ink.validate`, `Design.check`, `Media.validate`, `Board.check`, `Draft.validate`, `Defense8.clean`, `Mentor9.validate`, `Revise10.valid`, `Compact11` i `Recovery11`. Kad se kôd promijeni, ovaj dokument se mijenja u istoj izmjeni. Ništa od ovoga ne ide na poslužitelj.
+
+Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih krši odbija se cijeli.
+
+## 1. Gdje se što nalazi
+
+| Mjesto | Ključ ili baza | Sadržaj |
+| --- | --- | --- |
+| IndexedDB `ductura.skice.v1`, verzija 2 | skladište `pages`, ključ `id` | jedan projekt po retku, spremljen kroz `Compact11.pack` |
+| IndexedDB `ductura.skice.v1.recovery.v11` | skladišta `list`, `data`, `removed` | kontrolne kopije projekata (odjeljak 9) |
+| localStorage `ductura.skice.v1` | id zadnjeg otvorenog projekta ili `sample` | nastavak rada |
+| localStorage `ductura.skice.v1.settings` | `{grid, light, shorten, input}` | postavke papira i unosa |
+| localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
+| localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
+| localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
+| localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
+| localStorage `ductura.studio.pogreske13` | prsten od 50 zapisa | lokalni zapis pogrešaka (odjeljak 10) |
+
+Zapisi u memoriji i izvozi uvijek koriste proširenu strukturu iz odjeljaka 2 do 8. `Compact11` je samo kodek za IndexedDB.
+
+## 2. Projekt (bilješka)
+
+Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad imaju vrijednost. `Papers.pack` prenosi u izvoz točno polja označena u stupcu "Izvoz".
+
+| Polje | Vrsta | Izvoz | Opis i granice |
+| --- | --- | --- | --- |
+| `id` | niz | ne | identifikator, `crypto.randomUUID()`; ne ulazi u izvoz, uvoz izdaje novi |
+| `name` | niz | da | naslov; pri uvozu se skraćuje na 60 znakova |
+| `body` | niz | da | tekst kao ograničeni HTML (odjeljak 4); najviše 2.000.000 znakova |
+| `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
+| `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
+| `last` | broj (ms) | ne | zadnja izmjena, lokalno |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy` |
+| `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
+| `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
+| `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
+| `bookmarks` | niz | da | oznake na platnu: `{at, name}`, `at` od 0 do broja događaja platna, `name` najviše 65 znakova |
+| `family` | niz | da | zajednička obitelj varijanti (odjeljak 7) |
+| `lineage11` | objekt | da | podrijetlo varijante (odjeljak 7) |
+| `project` | objekt | da | podaci zadatka: `mode`, `title`, `brief`, `type`, `area`, `course`, svi nizovi do 1.100 znakova |
+| `links` | niz | da | otisci vanjskih datoteka (odjeljak 8) |
+| `audit` | niz | da | poništene i ponovljene radnje (odjeljak 8) |
+| `editions` | niz | da | izdanja za obranu (odjeljak 6) |
+| `mentoring` | niz | da | tijek mentorstva (odjeljak 6) |
+| `retakes` | niz | da | dorade po komentaru (odjeljak 6) |
+| `demo9` | logičko | da | oznaka oglednog rada |
+| `folder11` | niz | da | mapa, najviše 100 znakova |
+| `course11` | niz | da | kolegij, najviše 100 znakova |
+| `exampleOrigin11` | logičko | da | rad je nastao iz oglednog primjera |
+| `trashed` | broj (ms) | ne | vrijeme premještanja u koš |
+| `pinned` | logičko | ne | prikvačen na vrhu |
+| `revision8` | niz | ne | oznaka revizije za otkrivanje sukoba između kartica (`Devices8.conflict`) |
+| `openSheet`, `view` | razno | ne | stanje sučelja |
+
+Izvozni omot za šifriranu osobnu kopiju i datoteku za uvoz: `{format:'ductura-note-3', data, sha256, proof}`. `sha256` je otisak `JSON.stringify(data)`, `proof` lanac otisaka promjena. Starije verzije `ductura-ink-1` i `ductura-note-2` još se otvaraju. Šifrirana kopija ima zaglavlje `DUCTURA7` (36 bajtova: oznaka, sol, IV), PBKDF2 SHA-256 s 310.000 ponavljanja i AES-GCM; kod ima 12 znamenki, najveća veličina 48 MB. Paket `.ductura` za glavnu Ducturu opisan je u PAKET.md.
+
+Primjer (skraćeno, iz oglednog projekta `?primjer=kuca`):
+
+```json
+{
+  "name": "Kuća na obali",
+  "studio": "arch",
+  "ratio": 50,
+  "pages": [1, 2],
+  "folder11": "Ogledni radovi",
+  "course11": "Arhitektonsko projektiranje",
+  "exampleOrigin11": true,
+  "demo9": true,
+  "body": "<h2>Kuća na obali</h2><p>Između ulaza i …</p>",
+  "edits": [{ "at": 1794211200000, "pos": 0, "del": 0, "add": "<h2>Kuća </h2>", "kind": "example" }],
+  "strokes": [{ "at": 1794211220000, "sheet": 1, "tool": "pen", "c": 0, "w": 6, "g": "wall", "units": "arch",
+                "p": [[-328, -232, 0, 1], [328, -232, 385, 1]] }],
+  "bookmarks": [{ "at": 2, "name": "Prvi tlocrt" }, { "at": 4, "name": "Dvije etaže" }],
+  "links": [{ "name": "Lokacija.txt", "size": 30, "sha256": "1463…f086", "at": 1794211213000 }]
+}
+```
+
+## 3. Potez (`strokes[]`)
+
+| Polje | Vrsta | Opis i granice |
+| --- | --- | --- |
+| `at` | broj (ms) | početak poteza, 0 do 9e15 |
+| `sheet` | cijeli broj | skica, 1 do 999.999; bez polja znači skica 1 |
+| `tool` | niz | `pen`, `eraser` ili `marker` |
+| `c` | cijeli broj | indeks boje, 0 do 4 |
+| `w` | broj | debljina, 0,01 do 10.000 |
+| `p` | niz točaka | barem jedna; svaka točka je `[x, y, ms, širina]` |
+| `g` | niz | oblik: `line`, `rect`, `circle`, `measure`, `wall`, `room`, `door`, `axis` |
+| `units` | niz | `tech` ili `arch` |
+| `layer` | broj | sloj likovnog ateljea: 0, 1 ili 2 |
+| `brush` | niz | `ink`, `wash`, `graphite` ili `gouache` |
+| `rgb` | niz | boja `#rrggbb` |
+| `alpha` | broj | prozirnost 0 do 1 |
+| `input` | niz | izvor unosa: vrsta pokazivača (npr. `pen` za olovku) ili `studio` za fazu studija |
+| `media` | objekt | zapis studija, ako je potez spremljena faza studija (odjeljak 3.1) |
+
+Točka `[x, y, ms, širina]`: `x` i `y` od -1.000.000 do 1.000.000, `ms` ne opada unutar poteza i najviše je 86.400.000, širina od 0,1 do 3. Tlak i nagib olovke mijenjaju samo širinu, pa stari zapisi ostaju valjani. Ne postoji zaseban zapis tlaka.
+
+### 3.1. Medij studija (`stroke.media`)
+
+Faza studija sprema se kao potez s dvije točke i poljem `media`. Dva oblika:
+
+- `Media.stamp`: `{kind: 'circuit' | 'music' | 'graphic' | 'math' | …, …stanje}`; za glazbu npr. `seq` (niz nota), za strujni krug vrijednosti otpornika, za plakat naslov, temu, oblik i font.
+- Studio s povijesnim koracima: `{kind:'pro10', mode, state, label, op}`. `state` provjerava `Pro10.valid(mode, state)` po studiju, `label` je najviše 96 znakova, `op` vrsta koraka (npr. `start`).
+
+Primjer faze glazbe:
+
+```json
+{ "sheet": 1, "tool": "pen", "w": 1, "c": 1, "input": "studio", "at": 1794211300000,
+  "media": { "kind": "music", "seq": [] },
+  "p": [[-300, -180, 0, 1], [300, 180, 0, 1]] }
+```
+
+## 4. Tekst i izmjene (`body`, `edits[]`)
+
+`body` je HTML iz zatvorenog rječnika: `p div h1 h2 h3 b i u strong em ul ol li blockquote br` i oznaka slike `<span data-fig="N" contenteditable="false">&#8203;</span>` (N od 1 do 999.999, upućuje na skicu). Sve ostalo (skripte, slike, atributi, poveznice) odbija `Draft.safe`.
+
+Izmjena `edits[i]`:
+
+| Polje | Opis |
+| --- | --- |
+| `at` | vrijeme, cijeli broj od 0 do 8,64e15 |
+| `pos` | mjesto u tekstu, cijeli broj, `pos + del` ne smije prijeći duljinu |
+| `del` | broj obrisanih znakova |
+| `add` | umetnuti niz |
+| `kind` | vrsta: `typing`, `example` i druge |
+
+Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače greška `content`). Ukupno dodanih znakova najviše 14.000.000, tekst u svakom trenutku najviše 2.000.000.
+
+## 5. Platno (`board[]`)
+
+Platno je dnevnik događaja, ne popis predmeta. Stanje se dobiva primjenom događaja redom.
+
+| Polje | Opis |
+| --- | --- |
+| `op` | `add`, `drop` ili `move` |
+| `id` | niz do 120 znakova, predmet na koji se događaj odnosi |
+| `at` | vrijeme, cijeli broj |
+| `history` | po izboru: `edit`, `undo`, `redo` |
+| `item` | za `add` cijeli predmet, za `move` samo `x`, `y`, `k`, `r`; za `drop` nema |
+
+Predmet: `x`, `y` (|v| < 1e10), `k` mjerilo (veće od 0, najviše 1000), `r` zakret, `w` i `h` (veće od 0, manje od 1e8) i `kind`:
+
+- `text`: `text` do 2.000 znakova, po izboru `color`, `formula` (logičko);
+- `line`: `points`, 1 do 120.000 točaka, svaka s barem dva broja;
+- `image`: `src`, PNG kao `data:image/png;base64,...`, do 16.000.000 znakova;
+- `studio`: `src` kao slika, uz `pro` `{mode, state}` kojim se model ponovno otvara u studiju.
+
+Primjer (predmet iz studija arhitekture, skraćeno):
+
+```json
+{ "op": "add", "id": "model", "at": 1794297605000,
+  "item": { "kind": "studio", "x": 210, "y": 0, "r": 0, "k": 1, "w": 440, "h": 264,
+            "src": "data:image/png;base64,iVBOR…",
+            "pro": { "mode": "arch", "state": { "level": 0, "levels": [{ "window": 1900, "wall": 0, "finish": 0, "seats": [] }], "yaw": 32, "pitch": 35 } } } }
+```
+
+## 6. Izdanja, mentorstvo i dorade
+
+### Izdanja (`editions[]`), pogled za obranu
+
+`{id, title, slides[], comments[]}`. `id` odgovara `[a-zA-Z0-9-]{1,90}`, `title` do 100 znakova, najviše 80 slajdova. Slajd: `{label (do 80), text (do 20.000), png}`; `png` je PNG kao data URL do 12.000.000 znakova, slajd mora imati tekst ili sliku. Komentari na izdanju: najviše 150, `{id, slide, text (do 1.400), x, y (0 do 1 ili oba null), done}`. Samo ovo polje smije prijeći granicu prema pregledniku nastavnika (`Defense8.clean`).
+
+### Mentorstvo (`mentoring[]`)
+
+Dnevnik događaja. Zajednička polja: `id` (token do 90 znakova, jedinstven), `kind`, `edition` (id izdanja), `slide` (cijeli broj, mora postojati u izdanju), `at` (vrijeme ili `null`), po izboru `text` (do 2.200 znakova). `kind` je jedan od `edition`, `feedback`, `note`, `reply`, `revision`, `resolve`, `reopen`, `withdraw`. Komentari (`feedback`, `note`) imaju `comment` (token), neprazan `text` i `x`, `y` od 0 do 1 (ili oba `null`). Ostali događaji upućuju na komentar poljem `issue`; `reply` traži tekst.
+
+```json
+{ "id": "a5d5…", "kind": "feedback", "edition": "obala-01", "slide": 0, "at": 1794384000000,
+  "comment": "stube", "text": "Kako će se dolaziti na kat?", "x": 0.35, "y": 0.55 }
+```
+
+### Dorade (`retakes[]`)
+
+Dorada odgovara na komentar: `{issue, target, at, answer, steps[]}`. `issue` je id komentara, `target` id izdanja koje komentar rješava ili `null`, `answer` do 2.200 znakova, `steps` su radnje: `{op:'text', i, n, s}` za tekst (ukupno do 20.000 znakova), poteze po slici `{op, c, w, p}` (točke `[x, y, ms]`, širina 2, 4 ili 7), `clear`, te poništavanje i ponavljanje prethodnih radnji. Par `issue` i `target` jedinstven je u radu.
+
+## 7. Varijante i obitelj
+
+Varijanta je običan projekt s dva polja koje postavlja `setParent11`:
+
+- `family`: id izvornika (ili njegova `family`), svi članovi obitelji dijele isti niz;
+- `lineage11`: `{parent, at, point, label}`; `parent` id roditelja (do 128 znakova), `at` vrijeme nastanka, `point` točka u povijesti roditelja od koje varijanta kreće (od 0 do 8,64e15), `label` do 80 znakova (npr. `Cijeli rad`, `Oporavak`).
+
+Kopiraju se još `course11`, `folder11`, `exampleOrigin11`. Stablo ideja (`tree11`) i usporedba rješenja grade se samo iz ovih polja.
+
+## 8. Otisci i revizije
+
+- `links[]`: `{name (do 200), size (≥ 0), sha256 (64 heksadecimalna znaka), at}`; zapis bilježi samo otisak datoteke, sadržaj se ne sprema.
+- `audit[]`: `{at, kind: 'undo' | 'redo', s}`; `s` je poništeni ili ponovljeni potez, valjan prema pravilima poteza.
+- Reprodukcija događaja (`ProjectReplay11`) gradi vremensku crtu iz gore navedenih zapisa u šest traka: Tekst (`edits`), Skica (`strokes`), Studiji (`media`), Platno (`board`), Uvoz (`links`) i Mentorstvo (`mentoring`, `retakes`). Zasebnih događaja ne sprema.
+
+## 9. Kontrolne kopije (`Recovery11`)
+
+Katalog (`list`) i sadržaj (`data`) su odvojeni, da popis ne dekodira sve verzije. Redak kataloga:
+
+| Polje | Opis |
+| --- | --- |
+| `key` | `<id projekta>\u0000<uuid>` |
+| `project` | id projekta |
+| `manual` | ručna (`true`) ili automatska kopija |
+| `at` | vrijeme |
+| `name` | naslov u trenutku kopije |
+| `count` | broj izmjena teksta, poteza i događaja platna |
+| `hash` | SHA-256 sadržaja, za provjeru pri vraćanju |
+| `gzip` | je li sadržaj sažet (samo ako je veći od 64 KiB) |
+| `size` | veličina u bajtovima |
+
+Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestane mjesta uklanjaju se najstarije (`Recovery11.eviction`). Brisanje projekta ostavlja zapis u `removed` samo s id-om, bez naziva i sadržaja. Vraćanje stvara novi projekt s `lineage11.label = 'Oporavak'`; izvornik se ne dira.
+
+## 10. Lokalni zapis pogrešaka
+
+`ductura.studio.pogreske13` je niz od najviše 50 zapisa: `{t (ISO vrijeme), kind ('pogreška' | 'obećanje'), message (do 200), source (naziv datoteke), line, col, stack (do 600), n (broj uzastopnih ponavljanja)}`. Adrese se svode na naziv datoteke, a ne spremaju se tekst ni potezi iz radova. Student izvještaj sam kopira ili sprema u "O aplikaciji".
+
+## 11. Veza sa shemom v12
+
+Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.

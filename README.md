@@ -14,6 +14,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
 | `scripts/serve.mjs` | Lokalni poslužitelj za razvoj (`127.0.0.1`) |
+| `docs/MODEL-PODATAKA.md` | Opis lokalnog zapisa projekta |
 | `baseline/Ductura-Studio-v11.html` | Polazni Studio 11, za usporedbu |
 | `test/` | Testovi (`npm test`) i dimni test u pregledniku (`test/e2e/smoke.mjs`) |
 
@@ -21,7 +22,10 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 
 ```sh
 npm test                 # jedinični testovi, bez ovisnosti
-npm run build            # dist/app i dist/ductura-studio.html
+npm run lint             # ESLint: samo prave greške (no-undef, no-dupe-keys...)
+npm run build            # dist/app i dist/ductura-studio.html (sažeto, s otiscima datoteka)
+npm run build:debug      # isto, ali nesažeto za otklanjanje grešaka
+npm run test:e2e         # build, pa smoke, olovka i regresija u pregledniku
 npm run serve            # http://127.0.0.1:5180/
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
 node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)

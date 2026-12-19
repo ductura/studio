@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// Regresijski skup V11 u pravom pregledniku (P-047). Tokovi koje plan V7 do V12 navodi kao provjerene
+// u Studiju 10 i 11: otvaranje svih 12 studija, kat i platno, note, reprodukcija, izdvajanje objekta,
+// usporedba triju rješenja, pregled za nastavnika, oporavak, šifrirana kopija, ponovno učitavanje.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/regresija.mjs
+// Svaki tok radi u svježem profilu preglednika (zasebna IndexedDB), osim toka ponovnog učitavanja.
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const out = join(root, 'test', 'e2e', 'out');
+mkdirSync(out, { recursive: true });
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch {
+  console.error('Nema paketa playwright. Instaliraj ga: npm ci'); process.exit(2);
+}
+const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+
+async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
+  ctx ||= await browser.newContext({ viewport, acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(file + query);
+  await page.waitForFunction("typeof storage11!=='undefined'&&storage11.status!=='loading'", null, { timeout: 15000 });
+  await page.waitForTimeout(600);
+  return { ctx, page, errors };
+}
+const studios = (page) => page.evaluate('studios()').then(() => page.waitForTimeout(150));
+const dialogTitle = (page) => page.evaluate("dialog.open?document.querySelector('#modalName').textContent:''");
+const contents = (page) => page.evaluate("document.querySelector('#contents').innerText");
+const names = (page) => page.evaluate('[...docs.values()].map(d=>d.name)');
+
+let failed = 0;
+async function flow(name, fn) {
+  const t0 = Date.now();
+  let s;
+  try {
+    s = await open('', undefined);
+    await fn(s);
+    assert.deepEqual(s.errors, [], 'pogreške u konzoli');
+    console.log(`ok   ${name} (${Date.now() - t0} ms)`);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL ${name}: ${e.message}`);
+    if (s?.page) await s.page.screenshot({ path: join(out, `regresija_pad_${failed}.png`) }).catch(() => {});
+  } finally { await s?.ctx.close(); }
+}
+
+await flow('otvaranje svih 12 studija', async ({ page }) => {
+  for (const key of STUDIOS) {
+    await studios(page);
+    await page.locator(`.studioCard[data-mode=${key}] .startStudy`).click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate('doc.studio'), key, `studio ${key} se nije otvorio`);
+    if (await page.evaluate('dialog.open')) assert.ok((await dialogTitle(page)).length > 0, `${key}: prazan naslov`);
+    await page.evaluate('dialog.open&&close()');
+  }
+  assert.equal(await page.evaluate('doc.studio'), 'graphic');
+});
+
+await flow('arhitektura: dodavanje i vraćanje kata, prijenos na platno, ponovno otvaranje modela', async ({ page }) => {
+  await studios(page);
+  await page.locator('.studioCard[data-mode=arch] .showExample').click();
+  await page.waitForTimeout(800);
+  assert.equal(await dialogTitle(page), 'Arhitektura');
+  const levels = () => page.evaluate("[...document.querySelectorAll('#contents select[aria-label=\"Uredi etažu\"] option')].length");
+  assert.equal(await levels(), 1);
+  await page.getByRole('button', { name: 'Dodaj kat' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await levels(), 2, 'kat nije dodan');
+  await page.getByRole('button', { name: 'Poništi promjenu' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await levels(), 1, 'kat nije vraćen');
+  await page.getByRole('button', { name: 'Ponovi promjenu' }).click();
+  await page.waitForTimeout(300);
+  assert.equal(await levels(), 2, 'kat nije ponovljen');
+  await page.getByRole('button', { name: /^Na platno/ }).click();
+  await page.waitForTimeout(900);
+  assert.equal(await dialogTitle(page), 'Platno');
+  assert.ok(await page.evaluate('doc.board&&doc.board.length>=1'), 'objekt nije na platnu');
+  await page.getByRole('button', { name: 'Uredi u studiju' }).click();
+  await page.waitForTimeout(900);
+  assert.equal(await dialogTitle(page), 'Arhitektura', 'model se nije ponovno otvorio');
+  assert.equal(await levels(), 2, 'otvoreni model nema oba kata');
+  await page.screenshot({ path: join(out, 'regresija_kat.png') });
+});
+
+await flow('snimanje nota', async ({ page }) => {
+  await studios(page);
+  await page.locator('.studioCard[data-mode=music] .startStudy').click();
+  await page.waitForTimeout(500);
+  assert.equal(await dialogTitle(page), 'Notni zapis');
+  await page.getByRole('button', { name: 'C4', exact: true }).click();
+  await page.getByRole('button', { name: 'E4', exact: true }).click();
+  await page.getByRole('button', { name: 'Spremi fazu' }).click();
+  await page.waitForTimeout(700);
+  const seq = await page.evaluate("doc.strokes.filter(s=>s.media?.kind==='music').at(-1)?.media.seq.length");
+  assert.equal(seq, 2, 'zapisane su krive note');
+});
+
+await flow('ogledni projekt: reprodukcija, pauza, izdvajanje objekta, usporedba triju rješenja, pregled za nastavnika', async ({ page, ctx }) => {
+  await page.goto(file + '?primjer=kuca');
+  await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: 'Reprodukcija', exact: true }).first().click();
+  await page.waitForTimeout(700);
+  assert.equal(await dialogTitle(page), 'Reprodukcija projekta');
+  assert.match(await contents(page), /1 \/ 60/, 'ogledni projekt nema 60 događaja');
+  const play = page.locator('.rPlay11');
+  assert.match(await play.getAttribute('aria-label'), /Pokreni/);
+  await play.click(); await page.waitForTimeout(700);
+  assert.match(await play.getAttribute('aria-label'), /Pauziraj|Zaustavi/, 'reprodukcija nije počela');
+  const moved = await page.evaluate("document.querySelector('#contents').innerText.match(/(\\d+) \\/ 60/)?.[1]");
+  await play.click(); await page.waitForTimeout(300);
+  assert.match(await play.getAttribute('aria-label'), /Pokreni/, 'pauza ne radi');
+  assert.ok(+moved >= 1);
+  // Izdvajanje objekta
+  for (let i = 0; i < 30 && !(await page.getByRole('button', { name: 'Prati objekt' }).count()); i++) {
+    await page.getByRole('button', { name: 'Sljedeći događaj' }).click();
+    await page.waitForTimeout(80);
+  }
+  await page.getByRole('button', { name: 'Prati objekt' }).click(); await page.waitForTimeout(500);
+  assert.ok(await page.getByRole('button', { name: 'Poništi odabir' }).count(), 'objekt nije izdvojen');
+  assert.match(await contents(page), /1 \/ 1/);
+  // Usporedba triju rješenja
+  await page.getByRole('button', { name: 'Varijante' }).click(); await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Tri', exact: true }).click(); await page.waitForTimeout(500);
+  const cmp = await contents(page);
+  for (const n of ['Kuća na obali', 'Prizemni atelje', 'Otvorena galerija']) assert.ok(cmp.includes(n), `nema rješenja ${n}`);
+  // Pregled za nastavnika: jedan korak
+  await page.evaluate('close()');
+  await page.getByRole('button', { name: /Spremi i nastavi/ }).click().catch(() => {});
+  await page.evaluate('home11()'); await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Reprodukcija', exact: true }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Dijeljenje' }).click(); await page.waitForTimeout(400);
+  assert.equal(await dialogTitle(page), 'Što vidi nastavnik?');
+  await page.getByRole('button', { name: 'Odabrane faze' }).click(); await page.waitForTimeout(400);
+  assert.match(await contents(page), /Odabrano · 0/);
+  await page.getByRole('button', { name: /^Dodaj · Korak bilješke/ }).click(); await page.waitForTimeout(400);
+  assert.match(await contents(page), /Odabrano · [1-9]/, "korak nije odabran");
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Preuzmi prikaz' }).click()]);
+  const path = join(out, 'regresija_pregled.html');
+  await dl.saveAs(path);
+  const html = readFileSync(path, 'utf8');
+  assert.ok(html.length > 500 && /<html/i.test(html), 'prikaz za nastavnika nije HTML');
+  assert.ok(!/<script/i.test(html), 'prikaz za nastavnika ne smije sadržavati skripte');
+});
+
+await flow('oporavak iz kontrolne kopije čuva izvorni projekt', async ({ page }) => {
+  await page.goto(file + '?primjer=kuca'); await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: /Spremi i nastavi/ }).click(); await page.waitForTimeout(900);
+  const before = await page.evaluate('JSON.stringify({id:doc.id,name:doc.name,strokes:doc.strokes.length,board:doc.board.length,edits:doc.edits.length})');
+  await page.evaluate('recovery11(doc)'); await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Napravi kopiju' }).click();
+  await page.waitForFunction("/spremljena/.test(document.querySelector('.rcStatus11')?.textContent||'')", null, { timeout: 8000 });
+  await page.locator('.rcRow11').first().click();
+  await page.getByRole('button', { name: 'Vrati kao novi rad' }).waitFor({ timeout: 8000 });
+  assert.match(await page.locator('.rcStatus11').textContent(), /podudara/, 'otisak kopije se ne podudara');
+  await page.getByRole('button', { name: 'Vrati kao novi rad' }).click();
+  await page.waitForFunction("/oporavak/.test(doc.name)", null, { timeout: 8000 });
+  const restored = await page.evaluate('doc.name');
+  assert.match(restored, /oporavak/);
+  const orig = JSON.parse(before);
+  assert.equal(await page.evaluate(`docs.has(${JSON.stringify(orig.id)})`), true, 'izvorni projekt je nestao');
+  const kept = await page.evaluate(`(()=>{const d=docs.get(${JSON.stringify(orig.id)});return JSON.stringify({id:d.id,name:d.name,strokes:d.strokes.length,board:d.board.length,edits:d.edits.length})})()`);
+  assert.equal(kept, before, 'izvorni projekt je izmijenjen');
+  assert.equal(await page.evaluate('doc.strokes.length'), orig.strokes, 'vraćeni rad nema sve poteze');
+});
+
+await flow('šifrirana kopija: izrada, preuzimanje i otvaranje s kodom', async ({ page }) => {
+  await page.goto(file + '?primjer=kuca'); await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: /Spremi i nastavi/ }).click(); await page.waitForTimeout(900);
+  await page.evaluate('lockedCopy8(doc)');
+  await page.getByRole('button', { name: 'Prikaži kod' }).waitFor();
+  await page.waitForFunction("![...document.querySelectorAll('#contents button')].find(b=>b.textContent==='Preuzmi šifriranu kopiju')?.disabled", null, { timeout: 8000 });
+  await page.getByRole('button', { name: 'Prikaži kod' }).click();
+  const pin = (await page.locator('.secret8').textContent()).replace(/\s/g, '');
+  assert.match(pin, /^\d{12}$/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Preuzmi šifriranu kopiju' }).click()]);
+  const path = join(out, 'regresija_kopija.bin');
+  await dl.saveAs(path);
+  const head = readFileSync(path).subarray(0, 8).toString('latin1');
+  assert.ok(head === 'DUCTURA7' || head.startsWith('PK'), 'zaglavlje šifrirane kopije nije prepoznato: ' + head);
+  // Pogrešan kod ne otvara.
+  await page.evaluate('receive7()'); await page.waitForTimeout(300);
+  await page.locator('input[aria-label="Šifrirana datoteka"]').setInputFiles(path);
+  const wrong = pin === '000000000000' ? '111111111111' : '000000000000';
+  await page.locator('input[aria-label="Kod prijenosa"]').fill(wrong);
+  await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click(); await page.waitForTimeout(1500);
+  assert.equal(await dialogTitle(page), 'Otvori šifrirani prijenos', 'pogrešan kod ne smije otvoriti kopiju');
+  await page.locator('input[aria-label="Kod prijenosa"]').fill(pin);
+  await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click(); await page.waitForTimeout(2000);
+  assert.equal(await dialogTitle(page), 'Pregled prije uvoza');
+  const text = await contents(page);
+  assert.match(text, /Otisak i lanac promjena podudaraju se/);
+  assert.ok(text.includes('Kuća na obali'));
+});
+
+await flow('ponovno učitavanje čuva projekte', async ({ page, ctx }) => {
+  await studios(page);
+  await page.locator('.studioCard[data-mode=music] .startStudy').click(); await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'G4', exact: true }).click();
+  await page.getByRole('button', { name: 'Spremi fazu' }).click(); await page.waitForTimeout(1200);
+  const name = await page.evaluate('doc.name');
+  await page.reload();
+  await page.waitForFunction("typeof storage11!=='undefined'&&storage11.status==='ok'", null, { timeout: 15000 });
+  await page.waitForTimeout(600);
+  assert.ok((await names(page)).includes(name), `projekt ${name} nije preživio ponovno učitavanje`);
+  const notes = await page.evaluate("[...docs.values()].find(d=>d.name===" + JSON.stringify(name) + ").strokes.filter(s=>s.media?.kind==='music').at(-1).media.seq.length");
+  assert.equal(notes, 1);
+});
+
+await flow('mobilni prikaz: početna i studiji bez pogrešaka', async ({ page, ctx }) => {
+  await ctx.close().catch(() => {});
+  const m = await open('?primjer=kuca', { width: 390, height: 844 });
+  await m.page.screenshot({ path: join(out, 'regresija_mob.png') });
+  await studios(m.page);
+  assert.equal(await m.page.locator('.studioCard').count(), 12);
+  assert.deepEqual(m.errors, []);
+  await m.ctx.close();
+});
+
+await flow('zapis pogrešaka: namjerna pogreška u O aplikaciji, bez sadržaja rada', async ({ page, errors }) => {
+  await page.evaluate("setTimeout(()=>{throw new Error('Namjerna pogreška regresije')},0)").catch(() => {});
+  await page.waitForTimeout(300);
+  errors.length = 0; // namjerna pogreška je očekivana
+  await page.evaluate('home11()'); await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'O aplikaciji' }).click(); await page.waitForTimeout(300);
+  assert.equal(await dialogTitle(page), 'O aplikaciji');
+  const text = await page.locator('.errlog13').textContent();
+  assert.match(text, /Namjerna pogreška regresije/);
+  assert.match(text, /ne sadrži tekst ni poteze/);
+});
+
+await browser.close();
+if (failed) { console.error(`${failed} tok(ova) nije prošlo`); process.exit(1); }
+console.log('regresija: svi tokovi prošli');

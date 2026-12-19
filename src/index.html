@@ -117,6 +117,11 @@ html{background:#101112}
 <symbol id="i-minus7" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 <symbol id="i-board7" viewBox="0 0 24 24"><path d="M3 4h18v14H3z M9 22l3-4 3 4 M7 9h5m-5 4h10"/></symbol>
 <symbol id="i-link7" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 1 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 1 0 6 6l2-2"/></symbol>
+<!-- Gradijenti alata za crtanje (olovka, marker, gumica) -->
+<linearGradient id="wood"><stop stop-color="#857666"/><stop offset=".29" stop-color="#f8e6d0"/><stop offset="1" stop-color="#997e65"/></linearGradient>
+<linearGradient id="pencil"><stop stop-color="#85888a"/><stop offset=".25" stop-color="#eee"/><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="#87888b"/></linearGradient>
+<linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient>
+<linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient>
 <symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs></svg>
 <div id="app" data-view="ink">
 <header>
@@ -162,22 +167,19 @@ html{background:#101112}
   <div class="dock" id="history"><button id="undo" title="Poništi" aria-label="Poništi"><i data-icon="undo"></i></button><button id="redo" title="Ponovi" aria-label="Ponovi"><i data-icon="redo"></i></button></div>
   <div class="dock" id="tools">
    <button id="pen" class="tool" aria-label="Olovka" title="Olovka" aria-pressed="true">
-   <svg viewBox="0 0 34 68"><defs>
-    <linearGradient id="wood"><stop stop-color="#857666"/><stop offset=".29" stop-color="#f8e6d0"/><stop offset="1" stop-color="#997e65"/></linearGradient>
-    <linearGradient id="pencil"><stop stop-color="#85888a"/><stop offset=".25" stop-color="#eee"/><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="#87888b"/></linearGradient>
-   <symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <path d="M9 68V26l6.9-23q1.1-3 2.2 0L25 26v42" fill="url(#wood)"/>
    <path d="M13.7 10.8 16 3Q17 0 18 3l2.4 7.8Q17 9 13.7 10.8" fill="var(--selectedInk)"/>
    <path d="M9 68V26q2-5 4.5-.6 3.5-6 7 0 2-4.4 4.5.6v42" fill="url(#pencil)"/>
    <path d="M9 37h16v6H9z" fill="var(--selectedInk)" class="mul12"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
    </svg></button>
    <button id="marker" class="tool" title="Marker" aria-label="Marker" aria-pressed="false">
-   <svg viewBox="0 0 34 68"><defs><linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <path d="M11 18V8L23 2v16Z" fill="var(--markInk)"/><path d="M10 13h14v8l4 8v39H6V29l4-8Z" fill="url(#barrel)"/>
    <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" class="mul12"/>
    <path d="M6 29h22" stroke="#161515" opacity=".4"/></svg></button>
    <button id="eraser" class="tool" title="Gumica" aria-label="Gumica" aria-pressed="false">
-   <svg viewBox="0 0 34 68"><defs><linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <rect x="6" y="6" width="22" height="56" rx="5" fill="url(#rubber)"/><path d="M6 24h22v44H6z" fill="url(#barrel)"/><path d="M6 26h22m-22 3h22" stroke="#252528" opacity=".3"/></svg></button>
    <span class="sep"></span>
    <button id="width" aria-label="Debljina poteza" title="Debljina poteza"><i data-icon="width"></i></button>
@@ -228,5 +230,5 @@ html{background:#101112}
 <input type="file" id="externalFile" hidden>
 <input type="file" id="upload" accept=".json,.dkopija,.ductura,application/json" hidden>
 <div id="toast" role="status" hidden></div>
-<script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/sigurnost12.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
+<script src="js/pogreske13.js?v=12"></script><script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/sigurnost12.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
 </body></html>

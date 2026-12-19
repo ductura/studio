@@ -1,0 +1,258 @@
+// P-047: jedinični testovi modula koje skripte izvoze za Node (granice i odbijanja).
+// Moduli se učitavaju u zajednički vm kontekst, redom iz index.html, kao u pregledniku.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
+
+const { ctx, exports: X, skipped } = loadModules();
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const throws = (fn, msg) => assert.throws(fn, msg ? new RegExp(msg) : undefined);
+
+test('svi izvezeni moduli se učitavaju u Nodeu', () => {
+  assert.deepEqual(plain(skipped), {});
+  for (const n of ['draft', 'papers', 'compact11', 'devices', 'peer10', 'mesh', 'sync11', 'recovery11', 'versions', 'ink', 'board', 'pro10']) assert.ok(X[n], n);
+  assert.ok(Object.keys(X).length >= 28, 'izvozi: ' + Object.keys(X).length);
+  assert.ok(ORDER.includes('pogreske13'));
+});
+
+test('Draft.safe: zatvoreni rječnik oznaka', () => {
+  const D = X.draft;
+  assert.equal(D.safe('<p>Bok <b>svijete</b></p>'), '<p>Bok <b>svijete</b></p>');
+  assert.equal(D.safe(D.figure(3)), D.figure(3));
+  for (const bad of ['<script>x</script>', '<img src=x>', '<p onclick="x()">a</p>', '<a href="x">a</a>', '<span data-fig="0" contenteditable="false">&#8203;</span>', '<iframe></iframe>']) throws(() => D.safe(bad), 'markup');
+  throws(() => D.safe('a'.repeat(2000001)), 'text');
+  throws(() => D.safe(5), 'text');
+});
+
+test('Draft.validate: povijest izmjena mora dati točno tijelo', () => {
+  const D = X.draft;
+  const a = '<p>a</p>', b = '<p>ab</p>';
+  const edits = [D.delta('', a, 1000), D.delta(a, b, 2000)];
+  assert.equal(D.validate(b, edits), undefined);
+  throws(() => D.validate('<p>x</p>', edits), 'content');
+  throws(() => D.validate(b, [{ at: 1, pos: 5, del: 0, add: 'x', kind: 't' }]), 'edit');
+  throws(() => D.validate(b, [{ at: -1, pos: 0, del: 0, add: b, kind: 't' }]), 'edit');
+  throws(() => D.validate(b, [{ at: 1, pos: 0, del: 0, add: 5 }]), 'edit');
+  throws(() => D.validate(b, 'nije niz'), 'history');
+});
+
+const note = (extra = {}) => ({ name: 'Rad', strokes: [], body: '', edits: [], ...extra });
+
+test('Papers.validate: dopuštena i odbijena polja zapisa', () => {
+  const P = X.papers;
+  assert.ok(P.validate(note({ studio: 'arch', ratio: 50, pages: [1, 2], folder11: 'Mapa', course11: 'Kolegij', exampleOrigin11: true, family: 'f' })));
+  for (const bad of [{ ratio: 7 }, { studio: 'nepostoji' }, { pages: [0] }, { pages: [1.5] }, { folder11: 'x'.repeat(101) }, { course11: 5 }, { exampleOrigin11: 'da' }, { family: 3 },
+    { lineage11: { at: 1, parent: 'p', point: 1, label: 'x'.repeat(81) } }, { links: [{ at: 1, name: 'a', size: -1, sha256: 'x' }] }, { audit: [{ at: 1, kind: 'brisi', s: {} }] }]) {
+    throws(() => P.validate(note(bad)));
+  }
+  throws(() => P.validate(note({ strokes: [{ sheet: 0, p: [] }] })), 'page');
+});
+
+test('Papers.pack prenosi samo poznata polja', () => {
+  const P = X.papers;
+  const d = note({ studio: 'tech', ratio: 20, pages: [2], lineage11: { at: 1, parent: 'a', point: 0, label: 'x' }, tajno: 'ne' });
+  const out = P.pack(d);
+  assert.equal(out.studio, 'tech'); assert.equal(out.ratio, 20); assert.deepEqual(plain(out.pages), [2]);
+  assert.ok(!('tajno' in out)); assert.ok(out.lineage11);
+  assert.deepEqual(plain(P.ids(note({ body: '<span data-fig="4" contenteditable="false">&#8203;</span>' }))), [1, 4]);
+  assert.equal(P.valid(0), false); assert.equal(P.valid(999999), true); assert.equal(P.valid(1000000), false);
+});
+
+test('Compact11: pack i unpack vraćaju jednak zapis, nepoznati format se odbija', () => {
+  const C = X.compact11;
+  const d = note({ strokes: [{ at: 1, sheet: 1, tool: 'pen', c: 0, w: 2, p: [[0, 0, 0, 1], [5, 5, 10, 1.2]] }] });
+  const packed = C.pack(d);
+  assert.deepEqual(plain(C.unpack(packed)), plain(d));
+  assert.equal(C.pack(packed), packed, 'dvostruko pakiranje ne smije mijenjati zapis');
+  throws(() => C.unpack({ ...d, _local11: { format: 'drugi', images: [] } }));
+  assert.equal(C.unpack(d), d);
+});
+
+test('Compact11: velik zapis s 4.668 događaja i obnova', () => {
+  const C = X.compact11;
+  const strokes = Array.from({ length: 4668 }, (_, i) => ({ at: i, sheet: 1, tool: 'pen', c: 0, w: 2, p: [[i, i, 0, 1], [i + 1, i + 2, 9, 1]] }));
+  const d = note({ strokes });
+  assert.deepEqual(plain(C.unpack(C.pack(d))), plain(d));
+});
+
+async function openWrapped(blob, pin) {
+  const b = new Uint8Array(await blob.arrayBuffer());
+  assert.equal(new TextDecoder().decode(b.subarray(0, 8)), 'DUCTURA7');
+  const key = await webcrypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.subarray(8, 24), iterations: 310000 },
+    await webcrypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return new Uint8Array(await webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(24, 36) }, key, b.subarray(36)));
+}
+
+test('Devices8.wrap: DUCTURA8 s kodom od 20 znakova, stari DUCTURA7, pogrešan kod i granice', async () => {
+  const D = X.devices;
+  const pin = D.passcode();
+  assert.match(pin, /^[23456789A-HJ-NP-Z]{20}$/);
+  const data = new TextEncoder().encode('{"tajna":1}');
+  const blob = await D.wrap(data, pin, { iterations: 100000 });
+  assert.equal(new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()).subarray(0, 8)), 'DUCTURA8');
+  assert.deepEqual(new Uint8Array(await D.unwrap(await blob.arrayBuffer(), pin)), data);
+  await assert.rejects(D.unwrap(await blob.arrayBuffer(), D.passcode()));
+  // stari oblik se i dalje otvara
+  const old = await D.wrap(data, '123456789012', { legacy: true });
+  assert.deepEqual(await openWrapped(old, '123456789012'), data);
+  assert.deepEqual(new Uint8Array(await D.unwrap(await old.arrayBuffer(), '123456789012')), data);
+  for (const bad of ['123', '12345678901a', '123456789012']) await assert.rejects(D.wrap(data, bad), /limit/);
+  await assert.rejects(D.wrap(new Uint8Array(0), pin), /limit/);
+  await assert.rejects(D.wrap({ byteLength: 48000001 }, pin), /limit/);
+});
+
+test('Devices8: sukob i usporedba zapisa', () => {
+  const D = X.devices;
+  assert.equal(D.conflict(true, 'original', { revision8: 'original' }), false);
+  assert.equal(D.conflict(true, 'a', { revision8: 'b' }), true);
+  assert.equal(D.conflict(true, 'a', null), true);
+  assert.equal(D.conflict(false, '', { id: 1 }), true);
+  const a = note({ id: 'a' }), b = note({ id: 'b' });
+  assert.equal(D.match(a, b), 'same');
+  assert.equal(D.match(a, { ...b, trashed: true }), 'different');
+  assert.equal(D.match(a, { ...b, name: 'Drugo', body: 'x' }), 'different');
+});
+
+const sdp = (cand = 'a=candidate:1 1 udp 1 10.0.0.2 5000 typ host', fp = Array(32).fill('ab').join(':')) =>
+  ['v=0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'a=fingerprint:sha-256 ' + fp, cand].join('\r\n');
+
+test('Peer10.signal: prihvaća samo lokalnu ponudu, odbija ostalo', () => {
+  const P = X.peer10;
+  const ok = JSON.stringify({ app: P.label, type: 'offer', sdp: sdp() });
+  assert.equal(P.signal(ok, 'offer').type, 'offer');
+  assert.equal(P.pack({ type: 'offer', sdp: sdp() }), ok);
+  throws(() => P.signal(ok, 'answer'), 'pair');
+  throws(() => P.signal(JSON.stringify({ app: 'x', type: 'offer', sdp: sdp() }), 'offer'), 'pair');
+  throws(() => P.signal(JSON.stringify({ app: P.label, type: 'offer', sdp: sdp('a=candidate:1 1 udp 1 8.8.8.8 5000 typ srflx') }), 'offer'), 'pair');
+  throws(() => P.signal(JSON.stringify({ app: P.label, type: 'offer', sdp: sdp('a=other') }), 'offer'), 'pair');
+  throws(() => P.signal('x'.repeat(64001), 'offer'), 'pair');
+  throws(() => P.signal('nije json', 'offer'));
+});
+
+test('Peer10.code: isti broj na oba uređaja, bez obzira na redoslijed', async () => {
+  const P = X.peer10;
+  const a = { sdp: sdp(undefined, Array(32).fill('11').join(':')) }, b = { sdp: sdp(undefined, Array(32).fill('22').join(':')) };
+  const c1 = await P.code(a, b), c2 = await P.code(b, a);
+  assert.equal(c1, c2);
+  assert.match(c1, /^\d{4} \d{4}$/);
+  await assert.rejects(P.code(a, { sdp: 'a=fingerprint:sha-256 xx' }), /fingerprint/);
+});
+
+test('Peer10.receive: granice veličine, dijelova i otiska', async () => {
+  const P = X.peer10;
+  const hex = 'a'.repeat(64);
+  for (const [size, h] of [[0, hex], [-1, hex], [1.5, hex], [P.limit + 1, hex], [10, 'xyz']]) throws(() => P.receive(size, h), 'size');
+  const r = P.receive(5, hex);
+  throws(() => r.add(new ArrayBuffer(5)), 'chunk');
+  r.accept();
+  throws(() => r.accept(), 'duplicate');
+  throws(() => r.add(new ArrayBuffer(4)), 'chunk');
+  throws(() => r.add(new Uint8Array(5)), 'chunk');
+  assert.equal(r.add(run(ctx, 'new ArrayBuffer(5)')), 5);
+  await assert.rejects(r.finish());
+});
+
+test('Mesh.read: OBJ granice i odbijanja', () => {
+  const M = X.mesh;
+  const m = M.read('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n');
+  assert.equal(m.vertices.length, 3); assert.deepEqual(plain(m.faces), [[0, 1, 2]]);
+  assert.deepEqual(plain(M.read('v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\n').faces), [[0, 1, 2]]);
+  throws(() => M.read('v 0 0\nf 1 2 3'), 'vertex');
+  throws(() => M.read('v a b c'), 'vertex');
+  throws(() => M.read('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9'), 'face');
+  throws(() => M.read(Array(40002).fill('v 0 0 0').join('\n')), 'size');
+  assert.match(M.obj(m), /^# Ductura Studio\nv 0 0 0\n/);
+  assert.equal(M.read(M.obj(m)).faces.length, 1);
+});
+
+test('Recovery11: najviše 8 kopija po radu i 128 MB, odbijanje prevelike', () => {
+  const R = X.recovery11;
+  const rows = Array.from({ length: 10 }, (_, i) => ({ key: 'k' + i, project: 'p', at: i, size: 1000 }));
+  const removed = R.eviction(rows, { project: 'p', size: 1000 });
+  assert.equal(removed.length, 3, 'uz novu kopiju ostaje 8: uklanjaju se tri najstarije');
+  assert.deepEqual(plain(removed).sort(), ['k0', 'k1', 'k2']);
+  throws(() => R.eviction([], { project: 'p', size: 128e6 + 1 }), 'limit');
+  const big = [{ key: 'a', project: 'x', at: 1, size: 60e6 }, { key: 'b', project: 'y', at: 2, size: 60e6 }];
+  assert.ok(R.eviction(big, { project: 'z', size: 60e6 }).includes('a'));
+});
+
+test('Recovery11.delay: prva kopija odmah, serije izmjena se spajaju', () => {
+  const R = X.recovery11;
+  assert.equal(R.delay(0, 0, 0, 5000), 0);
+  assert.equal(R.delay(1000, 0, 1, 1000), 1100);
+  assert.equal(R.delay(0, 10000, 40, 10000), 15000);
+  assert.equal(R.delay(0, 80000, 5, 80000), 10000);
+});
+
+test('Pro10.valid odbija neispravna stanja za studije dostupne u Nodeu', () => {
+  const P = X.pro10.Pro10;
+  const keys = P.keys();
+  for (const k of ['tech', 'arch', 'circuit', 'music']) assert.ok(keys.includes(k), k);
+  for (const k of keys) {
+    assert.equal(P.valid(k, P.get(k).initial()), true, k + ' početno stanje');
+    for (const bad of [null, undefined, 5, 'x', [], { nesto: 1 }, NaN]) assert.equal(P.valid(k, bad), false, `${k}: ${JSON.stringify(bad)}`);
+  }
+  assert.equal(P.valid('nepostoji', {}), false);
+});
+
+test('Sync11.state: 15.001 promjena završi u jednom upisu i stanju live', async () => {
+  const S = X.sync11;
+  ctx.digest = async (t) => [...new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const data = { v: 0 };
+  let content = new Blob([JSON.stringify({ sha256: await ctx.digest(JSON.stringify(data)) })]);
+  let writes = 0, last = 1000;
+  const handle = {
+    name: 'dijeljeno.json',
+    async getFile() { return new File([content], 'dijeljeno.json', { lastModified: last }); },
+    async createWritable() {
+      let pending;
+      return { async write(b) { pending = b; }, async close() { content = pending; writes++; last++; }, async abort() {} };
+    },
+  };
+  let version = 0;
+  const snapshot = async () => new Blob([JSON.stringify({ sha256: await ctx.digest(JSON.stringify(data)), n: version })]);
+  const st = S.state({ handle, decode: async () => data, snapshot, update: () => {} });
+  await st.open();
+  assert.equal(st.info().stage, 'ready');
+  await st.start();
+  assert.equal(st.info().stage, 'live');
+  assert.equal(writes, 0, 'nema izmjena, nema upisa');
+  for (let i = 0; i < 15001; i++) { version++; st.change(); }
+  assert.equal(st.info().stage, 'queued');
+  assert.equal(st.info().dirty, true);
+  await st.tick();
+  assert.equal(writes, 1, 'sve promjene idu u jedan upis');
+  assert.equal(st.info().stage, 'live');
+  assert.equal(st.info().dirty, false);
+  // Datoteka promijenjena izvana: nema prepisivanja, nastaje sukob.
+  content = new Blob(['{"tuđe":1}']); last++;
+  st.change();
+  await st.tick(true);
+  assert.equal(writes, 1);
+  assert.ok(['conflict', 'error'].includes(st.info().stage));
+  assert.equal(S.limit, 48000000);
+  await assert.rejects(S.publish(handle, 'neocekivano', new Blob(['x']), () => true), /changed/);
+  await assert.rejects(S.publish(handle, 'x', new Blob([]), () => true), /size/);
+  await assert.rejects(S.publish(handle, await S.signature(await handle.getFile()), new Blob(['y']), () => false), /stopped/);
+  st.stop();
+  assert.equal(st.info().stage, 'stopped');
+});
+
+test('Sync11.checked odbija krive datoteke', async () => {
+  const S = X.sync11;
+  await assert.rejects(S.checked({ size: 48000001 }), /size/);
+  await assert.rejects(S.checked({ size: 5, text: async () => JSON.stringify({ format: 'drugi' }) }), /format/);
+  await assert.rejects(S.signature({ size: 48000001 }), /size/);
+  assert.equal(await S.signature({ size: 0 }), 'empty');
+  const h = await S.hash(new Blob(['abc']));
+  assert.equal(h, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
+test('Versions i Ink: osnovni ugovori', () => {
+  assert.ok(typeof X.versions.at === 'function' && typeof X.versions.fold === 'function');
+  const I = X.ink;
+  assert.equal(I.clamp(5, 0, 3), 3); assert.equal(I.clamp(-5, 0, 3), 0);
+  throws(() => I.validate({ name: 'x', strokes: [{ at: -1, tool: 'pen', p: [[0, 0, 0, 1]] }] }));
+  run(ctx, '0');
+});
