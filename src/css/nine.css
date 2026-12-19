@@ -5,7 +5,7 @@
 #dialog #contents .groups7{flex-wrap:wrap}
 #contents .versions9{display:flex;align-items:center;margin-left:auto;padding:0 9px;min-height:32px;font-size:14px;color:var(--gold);text-decoration:none;border:1px solid #dec18a37;border-radius:10px}
 #contents .versions9:hover{background:var(--gold-12)}
-.mTop9,.mName9,.mTools9,.mActions9,.mLegend9,.mCtrl9,.mTag9{display:flex;gap:8px;align-items:center}
+.mTop9,.mName9,.mTools9,.mActions9,.mLegend9,.mCtrl9,.mTag9{display:flex;align-items:center}.mTop9,.mTools9,.mActions9,.mLegend9,.mTag9{gap:8px}
 .mTop9,.mLegend9,.mTag9{justify-content:space-between}
 .mTop9{padding-bottom:13px;border-bottom:1px solid var(--white-19)}
 .mName9{flex-wrap:wrap;gap:7px 16px}
@@ -34,11 +34,11 @@
 .mHandle9 .ic{position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);width:38px;height:38px;background:var(--c-eaca90);padding:9px;color:#211e18;border-radius:50%}
 #dialog #contents .mWipe9{height:100%;width:100%;position:absolute;margin:0;inset:0;touch-action:pan-y;opacity:0;cursor:ew-resize}
 .mLayers9:has(.mWipe9:focus-visible){outline:2px solid var(--gold);outline-offset:-3px}
-.mBadge9{top:12px;position:absolute;border-radius:8px;background:#222428ec;border:1px solid var(--white-26);font-size:14px;padding:5px 10px;pointer-events:none}
+.mBadge9{top:12px;position:absolute;border-radius:8px;background:#222428ec;border:1px solid var(--white-26);font-size:14px;padding:5px 10px}
 .mLeft9{left:12px}.mRight9{right:12px;color:#92e0c0}
 .mPin9{width:25px;height:25px;position:absolute;transform:translate(-50%,-50%);border:3px solid #ffd497;border-radius:50%;background:#dfaa63aa;box-shadow:0 0 0 9px #f4bc7730,0 0 0 1px #232323}
 .mLegend9{position:absolute;left:16px;right:16px;bottom:12px;font-size:14px;color:#b5b6b7}
-.mLegend9 span:first-child{max-width:53%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mLegend9 span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #contents .mSwitch9{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);min-height:32px;font-size:14px;padding:0 11px;background:#222426;color:var(--gold)}
 .mSide9{min-width:0;display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;scrollbar-width:thin;max-height:clamp(350px,51dvh,665px);padding:4px 5px 4px 0;gap:15px}
 .mSide9>*{flex:none}
@@ -47,7 +47,7 @@
 .mTag9 span{font-size:14px;color:#a8a9ab}
 .mQuote9{border-left:2px solid var(--gold);padding:3px 4px 3px 15px}
 #contents .mQuote9 small{margin:0 0 4px;font-size:14px;color:#c5b493}
-#contents .mSide9 p,#contents .mQuote9 p,#contents .mChecklist9 p{font-size:16px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;color:#d2d3d5;margin:0;user-select:text;-webkit-user-select:text}
+#contents .mSide9 p,#contents .mQuote9 p,#contents .mChecklist9 p{font-size:16px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;user-select:text;-webkit-user-select:text}#contents .mSide9 p,#contents .mChecklist9 p{color:#d2d3d5}
 #contents .mQuote9 p{color:#f2eee6}
 .mForm9{display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
 #contents .mForm9 select{width:100%;max-width:100%}
@@ -98,10 +98,8 @@
 @media(max-width:600px){
  .mTools9{width:100%}
  #contents .mTools9 .mAction9 span{display:none}
- .mName9 span{font-size:13px}
  .mBadge9{font-size:12px;padding:4px 7px;top:6px}
  .mLeft9{left:5px}.mRight9{right:5px}
- .mLegend9 span:first-child{max-width:40%}
  .mLegend9 span:last-child{max-width:25%;text-align:right}
  #contents .mSwitch9{left:auto;right:5px;transform:none;font-size:13px}
  .mLegend9:has(+.mSwitch9) span:last-child,.mSwitch9+.mLegend9 span:last-child{display:none}
@@ -114,13 +112,12 @@
 }
 @media(max-width:380px){
  #dialog[data-page=mentor9]{padding:6px 10px 12px}
- .mName9 span{display:none}
  .mNo9{min-width:40px;font-size:13px}
  .mSide9 h3{font-size:28px}
  #contents .mSide9 .mAction9{padding:0 8px}
 }
 @media(max-height:500px) and (min-width:650px){
- .mWork9{grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:14px}
+ .mWork9{gap:14px}
  .mStage9{height:54dvh}.mSide9{max-height:54dvh}.mSide9 h3{font-size:26px}
  .mName9 span{display:none}
 }

@@ -1,5 +1,5 @@
 #dialog[data-page=recovery11]{width:min(660px,calc(100vw - 20px));scrollbar-width:thin}
-#dialog[data-page=recovery11] #contents,.rcBox11,.rcPreview11{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#dialog[data-page=recovery11] #contents,.rcBox11,.rcPreview11{display:grid;grid-template-columns:minmax(0,1fr)}#dialog[data-page=recovery11] #contents,.rcBox11{gap:10px}
 .rcHead11,.rcActions11{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rcHead11{justify-content:space-between;border-top:1px solid var(--border);padding-top:12px}
 .rcHead11>div{flex:1;min-width:130px}

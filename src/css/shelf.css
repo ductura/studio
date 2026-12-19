@@ -16,7 +16,7 @@
 .shelfTabs .tab span{color:var(--gold);font-variant-numeric:tabular-nums}
 #contents .shelfTabs button[aria-pressed=true]{color:var(--text)}
 .shelfTabs button[aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--gold)}
-#contents .shelfList{max-height:min(432px,calc(100dvh - 320px));min-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--c-555555) transparent;overscroll-behavior:contain}
+#contents .shelfList{max-height:min(432px,calc(100dvh - 320px));overflow:auto;scrollbar-width:thin;scrollbar-color:var(--c-555555) transparent;overscroll-behavior:contain}
 .noteRow{justify-content:space-between;border-bottom:1px solid var(--border);gap:1px;padding:4px 0}
 .noteRow:last-child{border:0}
 #contents .readNote{flex:1;min-width:0;padding:10px 6px;gap:15px;text-align:left;justify-content:flex-start}
@@ -40,7 +40,7 @@
 #contents .minor{color:var(--muted);font-size:14px}
 #contents .momentLabel{color:var(--gold);font-size:14px}
 #reviewActions{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);pointer-events:auto;gap:8px;white-space:nowrap}
-#reviewActions #resume,#reviewActions #fork{position:static;transform:none;padding:0 13px;border:1px solid var(--white-20);background:var(--c-242527);color:#ececed;box-shadow:none;border-radius:18px;font-size:14px;min-height:33px;gap:6px}
+#reviewActions #resume,#reviewActions #fork{position:static;transform:none;padding:0 13px;border:1px solid var(--white-20);box-shadow:none;border-radius:18px;font-size:14px;min-height:33px;gap:6px}#reviewActions #resume{background:var(--c-242527)}#reviewActions #resume{color:#ececed}
 #reviewActions #fork{background:var(--gold);color:#151414}
 #reviewActions button:active{opacity:.76}
 #reviewActions .ic{width:16px;height:16px}
@@ -80,7 +80,7 @@
  #dialog[data-page=shelf]{padding:10px 16px 8px;overflow:auto}
  #dialog[data-page=shelf] #contents{gap:3px}
  #dialog[data-page=shelf] .dialogHead{margin-bottom:6px}
- #contents .shelfList{min-height:78px;max-height:calc(100dvh - 256px)}
+ #contents .shelfList{max-height:calc(100dvh - 256px)}
 }
 #dialog[data-page=transfer]{width:min(490px,calc(100% - 24px))}
 #dialog[data-page=transfer] #contents{gap:9px}

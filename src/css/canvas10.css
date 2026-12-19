@@ -22,7 +22,7 @@
 .headLineB10:before{content:'';position:absolute;left:clamp(0px,var(--posB10),calc(100% - 2px));width:2px;inset-block:0;background:var(--c-ffe4ae);box-shadow:0 0 4px var(--black-88)}
 .panelB10{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;padding:12px 4px;background:var(--c-171819);overflow:auto;overscroll-behavior:contain}
 .headB10{justify-content:space-between}
-.duoB10,.deletedB10{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.duoB10,.deletedB10{display:grid;gap:12px}.duoB10{grid-template-columns:repeat(2,minmax(0,1fr))}
 .duoB10{margin-block:auto}
 .sideB10,.cardB10{display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
 .sideB10 canvas{position:static;height:auto;aspect-ratio:1080/684;touch-action:pan-y;border-radius:12px}

@@ -6,7 +6,7 @@
 #dialog[data-page=tree11] #contents button:enabled:hover{background:var(--white-10)}
 #dialog[data-page=tree11] #contents button .ic{width:17px;height:17px}
 #dialog[data-page=tree11] #contents select{background:var(--c-111214) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'%3E%3Cpath fill='none' stroke='%23eee' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 8px center no-repeat;appearance:none;color:var(--c-eeeeee);font:15px DM,sans-serif;min-height:38px;min-width:0;max-width:100%;text-overflow:ellipsis;border:1px solid var(--trRule);border-radius:9px;padding:4px 29px 4px 10px}
-.trHead11,.trLine11,.trTabs11,.trActions11,.trPicker11,.trCap11,.trTray11,.trMeta11{display:flex;align-items:center;gap:8px;min-width:0}
+.trHead11,.trLine11,.trTabs11,.trActions11,.trPicker11,.trCap11,.trTray11,.trMeta11{display:flex;align-items:center;min-width:0}.trHead11,.trLine11,.trCap11,.trTray11,.trMeta11{gap:8px}
 .trHead11,.trLine11,.trActions11,.trMeta11{flex-wrap:wrap}
 .trHead11{grid-column:1/-1;border-bottom:1px solid var(--trRule);padding-bottom:13px}
 .trHead11 .trTabs11{margin-left:auto}
@@ -66,7 +66,7 @@
 .trStep11 span{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
 .trMeta11{justify-content:space-between;font-size:13px;color:var(--muted);margin:7px 0 0;font-variant-numeric:tabular-nums}
 .trMeta11 span:first-child{color:var(--trGold)}
-.trSide11,.trBranch11,.trCrumb11{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.trSide11,.trBranch11,.trCrumb11{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}.trSide11,.trBranch11{gap:10px}
 .trCrumb11{gap:3px;color:#b4b4b7;font-size:14px;overflow-wrap:anywhere}
 .trCrumb11 button{justify-self:start;max-width:100%}
 .trBranch11{margin-top:5px;padding-top:17px;border-top:1px solid var(--trRule)}

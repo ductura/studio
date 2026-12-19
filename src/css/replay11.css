@@ -2,7 +2,7 @@
 #dialog[data-page=replay11] .dialogHead{margin:0 0 6px}
 #dialog[data-page=replay11] .dialogHead h2{font-size:clamp(21px,2vw,32px);letter-spacing:-.05em}
 #dialog[data-page=replay11] #contents{gap:12px}
-.rTop11,.rButtons11,.rTitle11,.rCtrl11,.rRail11,.rInfo11{display:flex;align-items:center;gap:7px;min-width:0}
+.rTop11,.rButtons11,.rTitle11,.rCtrl11,.rRail11,.rInfo11{display:flex;align-items:center;min-width:0}.rTop11,.rButtons11,.rInfo11{gap:7px}
 .rTop11{justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--white-11)}
 .rTitle11{gap:14px}
 .rTitle11 strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}
@@ -15,7 +15,7 @@
 #contents .rView11 .rSheet11{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:pan-y;cursor:pointer}
 .rCaption11{min-width:0;max-height:clamp(265px,calc(100dvh - 542px),555px);overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px;padding:8px 0}
 .rInfo11{justify-content:space-between;flex-wrap:wrap;font-size:14px;color:var(--c-adafb2);font-variant-numeric:tabular-nums}
-.rCaption11 h3,.rPaper11 h3{margin:0;font:normal clamp(27px,2.65vw,43px)/1.1 Literata,Georgia,serif;letter-spacing:-.035em}
+.rCaption11 h3,.rPaper11 h3{font:normal clamp(27px,2.65vw,43px)/1.1 Literata,Georgia,serif;letter-spacing:-.035em}.rCaption11 h3{margin:0}
 #contents .rCaption11 p{margin:0;color:#e5e3df;line-height:1.55}
 #contents .rCaption11 small{margin:0;font-size:14px;line-height:1.44}
 .rCaption11 .rButtons11{flex-wrap:wrap;margin-top:3px}

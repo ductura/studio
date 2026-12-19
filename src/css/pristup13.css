@@ -3,7 +3,7 @@
 /* P-023: dodirni ciljevi najmanje 44 x 44 px samo na dodirnim uređajima.
    !important ostaje namjerno (pristupačnost): pravilo mora nadjačati desetke pravila s veličinama gumba po zaslonima. */
 @media (pointer:coarse){
- button,[role=button],summary,select,input[type=button],input[type=submit]{min-width:var(--hit)!important;min-height:var(--hit)!important}
+ button,[role=button],summary,select,input[type=button],input[type=submit]{min-width:var(--hit)!important}button,[role=button],summary,input[type=button],input[type=submit]{min-height:var(--hit)!important}
  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,textarea{min-height:var(--hit)!important}
  input[type=checkbox],input[type=radio]{min-width:24px;min-height:24px}
  label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:var(--hit)}

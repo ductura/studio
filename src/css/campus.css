@@ -1,4 +1,4 @@
-#dialog[data-page=studios]{padding:14px 20px 17px;width:min(975px,calc(100% - 24px));scrollbar-width:thin}
+#dialog[data-page=studios]{padding:14px 20px 17px;scrollbar-width:thin}
 #dialog[data-page=studios] .dialogHead{margin-bottom:10px}
 #dialog[data-page=studios] #contents{gap:7px}
 .studioCards{gap:12px}

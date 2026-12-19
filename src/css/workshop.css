@@ -19,21 +19,20 @@
 .light #guides{--major:#1d466327;--minor:#1d466314}
 #measureRead{position:absolute;z-index:2;bottom:10px;left:50%;transform:translateX(-50%);pointer-events:none;padding:8px 14px;border:1px solid var(--white-25);border-radius:14px;background:#141518ef;color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums;font-size:14px}
 .focus #special{display:none}
-#dialog[data-page=studios]{width:min(970px,calc(100% - 28px));padding:22px 24px 20px;background:#18191b}
-#dialog[data-page=studios] h2,#dialog[data-page=journey] h2{font-size:24px;font-weight:700;letter-spacing:-.05em}
-.studioCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#dialog[data-page=studios] h2,#dialog[data-page=journey] h2{font-weight:700;letter-spacing:-.05em}#dialog[data-page=journey] h2{font-size:24px}
+.studioCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .studioCard{border-radius:18px;overflow:hidden;border:1px solid var(--border);background:var(--c-202123);display:flex;flex-direction:column;transition:border-color .22s}
 .studioCard:hover{border-color:var(--gold-66)}
-#contents .showExample{position:relative;background:var(--c-121314);overflow:hidden;width:100%;height:auto;aspect-ratio:1.55;border-radius:0;padding:0}
-#contents .showExample canvas{object-fit:contain;touch-action:pan-y;pointer-events:none;top:3%;height:90%}
+#contents .showExample{position:relative;background:var(--c-121314);overflow:hidden;width:100%;height:auto;border-radius:0;padding:0}
+#contents .showExample canvas{object-fit:contain;touch-action:pan-y;pointer-events:none}
 #contents .showExample:active{transform:scale(.99)}
-.sampleChip{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:5px;border:1px solid var(--white-25);background:#0d0e10e0;backdrop-filter:blur(8px);padding:6px 10px;border-radius:20px;font-size:12px}
+.sampleChip{position:absolute;display:flex;align-items:center;gap:5px;border:1px solid var(--white-25);background:#0d0e10e0;backdrop-filter:blur(8px);border-radius:20px;font-size:12px}
 .sampleChip .ic{height:13px;width:13px;color:var(--gold)}
-.studioInner{display:flex;flex-direction:column;padding:17px 18px;flex:1}
-.studioInner h3{margin:0 0 8px;display:flex;align-items:center;gap:8px;font-size:18px;letter-spacing:-.045em}
+.studioInner{display:flex;flex-direction:column;flex:1}
+.studioInner h3{display:flex;align-items:center;gap:8px;font-size:18px;letter-spacing:-.045em}
 .studioInner h3 .ic{color:var(--gold)}
-#contents .studioInner p{font-size:14px;color:#c1c1c2;line-height:1.45;margin-bottom:18px}
-#contents .startStudy{border-radius:11px;background:#dec18a16;color:var(--gold);margin-top:auto;font-size:14px;min-height:41px;border:1px solid #dec18a22}
+#contents .studioInner p{color:#c1c1c2}
+#contents .startStudy{border-radius:11px;background:#dec18a16;color:var(--gold);margin-top:auto;font-size:14px;border:1px solid #dec18a22}
 #contents .startStudy:hover{background:var(--gold-24)}
 .startStudy .ic{width:17px}
 #contents .plainNote{justify-self:center;gap:9px;color:#f5f2eb;font-size:15px;margin-top:8px}
@@ -68,7 +67,7 @@
 .wipe:focus-within{outline:2px solid var(--gold)}
 .figureStep{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:7px 0}
 .wordDiff{max-height:132px;overflow:auto;scrollbar-width:thin;margin-top:12px;color:#c2c2c4;font:17px/1.53 Literata,Georgia,serif;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-.wordDiff ins,.wordDiff del{color:#a1e2c1;background:#5dc99f16;text-decoration:none}
+.wordDiff ins{color:#a1e2c1}.wordDiff ins{background:#5dc99f16}.wordDiff ins{text-decoration:none}
 .wordDiff del{color:#eeaaa4;text-decoration:line-through;background:#d6736318}
 .diffActions{display:flex;gap:10px;margin-top:6px}
 #contents .diffActions button{flex:1;min-width:0;margin:0;padding:0 5px;font-size:14px}
@@ -86,26 +85,23 @@
  .studioCards{gap:9px}
 }
 @media(max-width:735px){
- #dialog[data-page=studios]{padding:14px 15px 15px}
  .studioCards{grid-template-columns:minmax(0,1fr)}
- .studioCard{display:grid;grid-template-columns:40% minmax(0,1fr);border-radius:15px}
- #contents .showExample{height:100%;aspect-ratio:auto}
- #contents .showExample canvas{top:0;height:86%}
- .studioInner{padding:12px}
- .studioInner h3{font-size:16px;gap:5px;line-height:1.15}
+ .studioCard{display:grid;border-radius:15px}
+ #contents .showExample{aspect-ratio:auto}
+ #contents .showExample canvas{top:0}
+ .studioInner h3{line-height:1.15}
  .studioInner h3 .ic{height:16px;width:16px}
- #contents .studioInner p{font-size:13px;margin-bottom:10px}
- #contents .studioInner .startStudy{font-size:13px;min-height:35px}
+ #contents .studioInner .startStudy{font-size:13px}
  #contents .plainNote{margin:0;min-height:38px}
  #dialog[data-page=studios] small{font-size:12px;margin:0}
  #dialog[data-page=studios] .dialogHead{margin-bottom:7px}
- #dialog[data-page=studios] h2,#dialog[data-page=journey] h2{font-size:20px}
- .sampleChip{bottom:8px;left:50%;transform:translateX(-50%)}
+ #dialog[data-page=journey] h2{font-size:20px}
+ .sampleChip{transform:translateX(-50%)}
 /* !important ostaje: mora nadjačati shelf.css #app[data-view] #statusLine:has(#reviewActions[hidden]) #count (veća specifičnost). */
  #app[data-studio]:not([data-studio=""]) #count{visibility:hidden!important}
- #app #studios{position:static;transform:none;margin-left:auto;padding:0 2px;font-size:13px;min-width:0}
+ #app #studios{position:static;transform:none;margin-left:auto}
  #app #statusLine:has(#studios:not([hidden])) #count{display:none}
- #app #statusLine #saveState{font-size:12px;max-width:49%}
+ #app #statusLine #saveState{font-size:12px}
  #app[data-view=both] #special{min-height:37px;margin:1px auto}
  #special button{min-height:34px;min-width:37px;padding:0 5px}
  .pair select{font-size:16px}

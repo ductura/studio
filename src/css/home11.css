@@ -7,7 +7,7 @@
 .homeSide11,.homeMain11{min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--white-20) transparent}
 .homeSide11{padding:max(27px,env(safe-area-inset-top)) 17px max(24px,env(safe-area-inset-bottom)) max(17px,env(safe-area-inset-left));background:var(--c-151618);border-right:1px solid var(--rule11);display:flex;flex-direction:column;gap:4px}
 .homeSide11>*{flex:none}
-.houseLogo11,.homeHead11,.search11,.sideTag11,.homePrivacy11,.meta11,.facts11,.facts11>span,.heroActions11,.cardsHead11,.cardsLabel11,.cardsToggle11,.hPath11,.pathOpt11,.hObjects11,.hProjectGrid11{display:flex;align-items:center;gap:10px;min-width:0}
+.houseLogo11,.homeHead11,.search11,.sideTag11,.homePrivacy11,.meta11,.facts11,.facts11>span,.heroActions11,.cardsHead11,.cardsLabel11,.cardsToggle11,.hPath11,.pathOpt11,.hObjects11,.hProjectGrid11{align-items:center;min-width:0}.houseLogo11,.homeHead11,.sideTag11,.homePrivacy11,.meta11,.facts11,.facts11>span,.heroActions11,.cardsHead11,.cardsLabel11,.cardsToggle11,.hPath11,.pathOpt11,.hObjects11{display:flex}.sideTag11,.cardsHead11,.cardsLabel11,.hPath11,.pathOpt11,.hObjects11{gap:10px}
 .houseLogo11{gap:7px;min-height:42px;padding-left:9px;margin-bottom:32px}
 .houseLogo11 .logo{width:33px;flex-shrink:0}
 .houseLogo11 strong{color:#faf9f6;letter-spacing:-.055em;font-size:23px}
@@ -16,7 +16,7 @@
 #contents button.hBtn11:is(:hover:enabled,:focus-visible){background-color:var(--white-0b);color:white}
 #contents button.hBtn11 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #contents button.hBtn11:active{transform:scale(.987)}
-#contents .hBtn11 .ic,.homePrivacy11 .ic{height:19px;width:19px;stroke-width:1.65}
+#contents .hBtn11 .ic,.homePrivacy11 .ic{stroke-width:1.65}#contents .hBtn11 .ic{height:19px}#contents .hBtn11 .ic{width:19px}
 #contents button.hBtn11.sideLink11{padding:0 14px;min-height:43px;justify-content:flex-start;gap:13px;text-align:left;color:#c1c2c5}
 #contents button.hBtn11.sideLink11 .ic{color:#a1a2a7}
 #contents button.hBtn11.sideLink11[aria-pressed=true]{background:var(--white-0e);color:#f6f5f2;font-weight:600}
@@ -59,7 +59,7 @@
 .heroActions11{gap:10px;flex-wrap:wrap}
 #contents .heroHelp11{margin:12px 0 0;line-height:1.4;max-width:350px}
 .focusCover11{position:relative;display:grid;grid-column:2;grid-row:1;align-self:stretch;border-radius:14px;overflow:hidden;margin:17px;place-items:center}
-.focusCover11 canvas,.homePic11 canvas{object-fit:contain;pointer-events:none}
+.focusCover11 canvas,.homePic11 canvas{pointer-events:none}.focusCover11 canvas{object-fit:contain}
 .focusCover11.drafting11{margin:0;overflow:visible}
 .drafting11:before{content:'';position:absolute;inset:0 0 0 -45%;background-image:linear-gradient(29deg,var(--c-b3c9df14) 1px,transparent 1px),linear-gradient(-29deg,var(--c-b3c9df14) 1px,transparent 1px),linear-gradient(to right,#b3c9df0c 1px,transparent 1px);background-size:45px 25px;mask-image:linear-gradient(90deg,transparent 0,var(--black) 36%);z-index:-2}
 .drafting11:after{content:'';position:absolute;inset:0 0 0 -20%;z-index:-1;background:repeating-linear-gradient(30deg,transparent 0,transparent 27px,var(--c-cad9ee0a) 28px,transparent 29px),repeating-linear-gradient(-30deg,transparent 0,transparent 27px,var(--c-cad9ee0a) 28px,transparent 29px);mask-image:linear-gradient(90deg,transparent 0,var(--black) 50%)}
@@ -76,7 +76,7 @@
 #contents .cardsToggle11 button[aria-pressed]{min-height:32px;padding:0 9px;color:#999b9e}
 #contents .cardsToggle11 button[aria-pressed=true]{background:var(--white-12);color:white}
 .cardsLabel11>span{color:#d8bf93;font-size:14px}
-.homeCards11,.hProjectGrid11{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.55vw,26px)}
+.homeCards11,.hProjectGrid11{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.homeCards11{gap:clamp(12px,1.55vw,26px)}
 .homeCard11{min-width:0;position:relative;overflow:hidden;border-radius:15px;background:var(--c-191a1c);border:1px solid var(--rule11);transition:border-color .2s,background .2s}
 .homeCard11:hover{background:#202124;border-color:var(--white-33)}
 #contents button.openCard11{padding:0;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0;text-align:left;border-radius:0}

@@ -6,7 +6,7 @@
 .shTop11{gap:16px;justify-content:space-between}
 .shTop11 strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:var(--c-c0c3c4);font-size:15px}
 #contents .shLink11{font-size:14px;color:var(--gold);padding:0 6px;min-height:32px}
-.shLevels11,.shCounts11,.shWork11,.shControls11,.shStep11,.shFlow11,.shRecipient11{display:grid;min-width:0;gap:9px}
+.shLevels11,.shCounts11,.shWork11,.shControls11,.shStep11,.shFlow11,.shRecipient11{display:grid;min-width:0}.shCounts11,.shControls11,.shFlow11,.shRecipient11{gap:9px}
 .shLevels11{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#0e1012;border-radius:15px}
 #contents .shChoice11{min-height:43px;min-width:0;color:#c4c6ca;padding:6px 5px;font-size:15px;border-radius:11px;gap:6px}
 .shChoice11 .ic{width:18px;height:18px}
@@ -34,7 +34,7 @@
 .shCounts11 strong{color:var(--gold);text-align:right}
 #contents .shWork11 .shCaution11{color:#ecd1aa;padding-left:13px;border-left:2px solid #dbb26e;font-size:14px}
 .shWork11 summary{cursor:pointer;font-size:14px;color:#d9bd89;padding:7px 0}
-.shWork11 textarea,.shWork11 select{max-width:100%;border:1px solid var(--white-23);color:#f2eee9;border-radius:10px;background-color:#202327;padding:10px 26px 10px 11px;font:16px DM,sans-serif}
+.shWork11 textarea,.shWork11 select{max-width:100%;border:1px solid var(--white-23);color:#f2eee9;border-radius:10px;background-color:#202327}.shWork11 select{padding:10px 26px 10px 11px}.shWork11 select{font:16px DM,sans-serif}
 .shWork11 select{appearance:none;min-height:43px;background:#212427 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' width='18' height='18'%3E%3Cpath d='m4 7 5 5 5-5' stroke='%23dcd9d6' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") right 8px center no-repeat}
 .shWork11 textarea{width:100%;min-height:174px;overflow:auto;white-space:pre;font:13px/1.5 monospace;padding:10px;user-select:text;-webkit-user-select:text}
 .shStep11{grid-template-columns:1fr max-content;gap:0 7px;align-items:center;font-size:14px}

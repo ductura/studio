@@ -84,7 +84,7 @@
  #contents .exportDrawings .artPick{gap:7px}
 }
 @media(max-width:365px),(orientation:landscape) and (max-width:620px){
- #app[data-view=both] #insertSheet .ic,#app[data-view=both] #insertSheet span{display:none}
+ #app[data-view=both] #insertSheet span{display:none}
  #app[data-view=both] #insertSheet .ic{display:block}
  #app[data-view=both] #insertSheet{min-width:33px}
  #app[data-view=both] #sheetList{max-width:26%}

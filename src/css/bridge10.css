@@ -1,5 +1,5 @@
 #dialog[data-page=bridge10]{width:min(615px,calc(100vw - 16px));scrollbar-width:thin}
-#dialog[data-page=bridge10] #contents,#contents .b10Body,#contents .b10Frame{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere;line-height:1.45}
+#dialog[data-page=bridge10] #contents,#contents .b10Body,#contents .b10Frame{display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;line-height:1.45}#dialog[data-page=bridge10] #contents,#contents .b10Body{gap:12px}
 .b10Header,.b10Pair,.b10Actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .b10Header,.b10Pair{justify-content:space-between}
 .b10Header,.b10Pair{border-bottom:1px solid var(--white-18);padding-bottom:8px}
