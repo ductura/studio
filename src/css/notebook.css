@@ -54,7 +54,7 @@ header{position:relative;z-index:3}
 #app[data-view=both] #width{min-width:10%}
 #app[data-view=both] #writingTools{height:58px;margin:20px 12px 0}
 #app[data-view=both] #format{height:58px}
-.focus #writing{display:none!important}.focus #app[data-view=both] #toptools{height:46px;right:5px;width:50px}
+.focus #writing{display:none}.focus #app[data-view=both] #toptools{height:46px;right:5px;width:50px}
 #replayText:empty:after{content:"Početak bilješke";font-style:italic;color:var(--sub);font-size:.9em}
 #replayText{cursor:default}
 #replayText .cursor{border-left:2px solid var(--goldink);position:absolute;pointer-events:none}

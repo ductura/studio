@@ -1,5 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body,html{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--base);font:16px DM,system-ui,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}
+/* !important ostaje: atribut hidden mora nadjačati svako display pravilo. */
 [hidden]{display:none!important}
 #app{height:100%;height:100dvh;display:flex;flex-direction:column;padding:max(0px,env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button{border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:inherit;font:inherit;letter-spacing:-.02em;transition:background .18s,color .18s,transform .15s,opacity .2s;min-height:44px;min-width:44px;padding:0;border-radius:12px;touch-action:manipulation}
@@ -167,7 +168,6 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
  #transport{gap:0}#resume{bottom:2px;min-height:34px}
 }
 @media(max-height:370px) and (orientation:landscape){#statusLine{height:0}#saveState,#count{display:none}#tip{display:none}.trackText{display:none}header{height:43px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .track:focus-within:not(:has(:focus-visible)){outline:0}
 .light .swatch:first-child span{box-shadow:inset 0 0 0 1.5px var(--c-aaaaaa)}
 .light .swatch:first-child[aria-pressed=true] span{outline-color:#dadada}

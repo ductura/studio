@@ -162,7 +162,7 @@
  .focusInfo11{grid-column:1;grid-row:2;padding:11px 18px 19px}
  #dialog .focusInfo11 h2{font-size:clamp(32px,8.6vw,40px);margin:10px 0 4px;overflow-wrap:anywhere;-webkit-line-clamp:2}
  .meta11,.facts11,#contents .facts11 .hBtn11.inline11{font-size:13px}
- .meta11{gap:6px}.flag11{font-size:11px}
+ .meta11{gap:6px}
  .facts11{gap:13px;margin:7px 0 12px}
  .heroActions11{gap:7px}
  #contents .heroActions11 button.hBtn11{min-height:42px;flex:1;padding:0 8px;font-size:14px;gap:6px}

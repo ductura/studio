@@ -21,6 +21,7 @@
 .keys13 dt{margin:0}.keys13 dd{margin:0;color:#c8c8c9}
 .keys13 kbd{display:inline-block;min-width:26px;padding:2px 8px;border:1px solid var(--white-30);border-radius:6px;background:var(--white-0d);font:600 13px system-ui;text-align:center}
 #print13{display:none}
+/* Ispis: !important ostaje u ovom bloku jer ispis mora nadjačati sva pravila ekrana. */
 @media print{
  html,body{background:var(--white)!important;color:var(--black)!important;height:auto!important;overflow:visible!important}
  body>*:not(#print13){display:none!important}

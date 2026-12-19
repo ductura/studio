@@ -23,7 +23,7 @@
 #contents .studioInner .startStudy{grid-column:2;grid-row:1;align-self:center;gap:0;min-width:32px;padding:0;min-height:32px;font-size:0;margin:0;border-radius:50%}
 #contents .studioInner .startStudy .plus{width:17px}
 #dialog[data-page=studios] .showExample{height:clamp(99px,12.5dvh,162px)}
-#dialog[data-page=studios] .sampleChip{font-size:0;gap:0;width:25px;height:25px;justify-content:center;left:8px;bottom:7px;transform:none}
+#dialog[data-page=studios] .sampleChip{gap:0;width:25px;height:25px;justify-content:center;left:8px;bottom:7px;transform:none}
 #dialog[data-page=studios] .sampleChip .ic{width:12px;height:12px}
 #dialog[data-page=studios] .studioActions{justify-content:center;gap:5px}
 #dialog[data-page=studios] .studioActions button{min-height:35px}
@@ -144,7 +144,7 @@
 @media(max-height:550px){#dialog[data-page=studios] .studioCards{max-height:unset}.boardDeck{max-height:32dvh}#dialog[data-page=board] .dialogHead{min-height:32px}.boardTop{max-height:34px}}
 .trace7{display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
 .trace7 span{min-width:0}.trace7 small,.trace7 strong{display:block}.trace7 strong{font-size:14px}
-.trace7 button{flex:none}.trace7 code{font-size:11px}
+.trace7 button{flex:none}.trace7 code{font-size:12px}
 #dialog .pair label input[type=range]{width:100%;margin-top:8px;display:block}
 #dialog .pair label small{display:block;margin:0;text-align:center}
 .mix7{display:flex;align-items:center;gap:8px}.mix7 input[type=color]{height:44px;width:52px;padding:2px}.mix7 input[type=range]{min-width:50px;flex:1}

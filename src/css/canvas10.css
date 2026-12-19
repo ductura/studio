@@ -55,6 +55,6 @@
  #dialog[data-page=board] #contents{gap:3px}
  #contents .boardDeck .boardBtn{min-height:29px}
  .duoB10{grid-template-columns:repeat(2,minmax(0,1fr))}
- .buttonsB10 button span{display:none!important}
+ #contents .buttonsB10 button span{display:none}
  .sideB10 canvas{max-height:34dvh;object-fit:contain}
 }

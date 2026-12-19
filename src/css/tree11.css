@@ -71,7 +71,7 @@
 .trCrumb11 button{justify-self:start;max-width:100%}
 .trBranch11{margin-top:5px;padding-top:17px;border-top:1px solid var(--trRule)}
 #contents .trBranch11 small{margin:0;font-size:14px;line-height:1.55}
-.trStatus11:empty{display:none!important}
+#contents .trStatus11:empty{display:none}
 @media(max-width:1060px){
  #dialog[data-page=tree11] #contents{grid-template-columns:220px minmax(0,1fr);gap:14px}
  .trCompare11{gap:7px}.trCol11{padding:7px}

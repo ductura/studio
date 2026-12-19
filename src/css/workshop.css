@@ -100,11 +100,12 @@
  #dialog[data-page=studios] small{font-size:12px;margin:0}
  #dialog[data-page=studios] .dialogHead{margin-bottom:7px}
  #dialog[data-page=studios] h2,#dialog[data-page=journey] h2{font-size:20px}
- .sampleChip{bottom:8px;left:50%;transform:translateX(-50%);font-size:11px}
+ .sampleChip{bottom:8px;left:50%;transform:translateX(-50%)}
+/* !important ostaje: mora nadjačati shelf.css #app[data-view] #statusLine:has(#reviewActions[hidden]) #count (veća specifičnost). */
  #app[data-studio]:not([data-studio=""]) #count{visibility:hidden!important}
  #app #studios{position:static;transform:none;margin-left:auto;padding:0 2px;font-size:13px;min-width:0}
  #app #statusLine:has(#studios:not([hidden])) #count{display:none}
- #app #statusLine #saveState{font-size:11px;max-width:49%}
+ #app #statusLine #saveState{font-size:12px;max-width:49%}
  #app[data-view=both] #special{min-height:37px;margin:1px auto}
  #special button{min-height:34px;min-width:37px;padding:0 5px}
  .pair select{font-size:16px}

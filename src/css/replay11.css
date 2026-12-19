@@ -50,7 +50,7 @@
 #contents .rLane11 .ic{width:16px;height:16px;color:var(--tone)}
 #contents .rLane11[aria-pressed=true]{color:var(--tone)}
 .rPlots11{position:relative;grid-template-rows:20px;touch-action:none;cursor:crosshair}
-.rRuler11{display:flex;justify-content:space-between;font-size:11px;color:var(--c-adafb2);font-variant-numeric:tabular-nums;align-items:center}
+.rRuler11{display:flex;justify-content:space-between;font-size:12px;color:var(--c-adafb2);font-variant-numeric:tabular-nums;align-items:center}
 .rPlots11 .rTrack11{position:static;width:100%;height:var(--height);background:var(--white-07);border-radius:5px}
 .rNeedle11{position:absolute;bottom:0;top:17px;width:2px;transform:translateX(-1px);background:#fce1ac;box-shadow:0 0 5px #000b;pointer-events:none}
 .rNeedle11:before{content:'';position:absolute;top:-2px;left:-4px;width:10px;height:8px;clip-path:polygon(0 0,100% 0,100% 43%,50% 100%,0 43%);background:inherit}
