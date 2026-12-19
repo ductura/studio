@@ -400,6 +400,77 @@ const Ux13=(()=>{
  });
  takeShared();
 
+ // ---------- P-075: pretraga sadržaja; P-076: oznake ----------
+ const SKIP=new Set(['src','mesh','p','sha256','sourceHash']);
+ function walk(v,out,state,depth=0){
+  if(state.n++>4000||depth>6||state.len>200000)return;
+  if(typeof v==='string'){if(v.length<=50000&&!v.startsWith('data:')){out.push(v);state.len+=v.length;}}
+  else if(Array.isArray(v)){for(const x of v.slice(0,300))walk(x,out,state,depth+1);}
+  else if(v&&typeof v==='object'){for(const k of Object.keys(v))if(!SKIP.has(k))walk(v[k],out,state,depth+1);}
+ }
+ function sources13(d){
+  const list=[];
+  const add=(label,text,jump)=>{if(text&&String(text).trim())list.push({label,text:String(text),jump});};
+  add('Naziv',d.name);
+  add('Oznake',(d.tags13||[]).join(' '));
+  add('Kolegij',course11(d));add('Mapa',d.folder11);add('Vrsta',cat11(d));
+  add('Tekst',plain7(d));
+  for(const p of d.board||[]){
+   if(p.kind==='text')add('Platno',p.text);
+   if(p.pro){const out=[];walk(p.pro.state,out,{n:0,len:0});add('Platno · '+name10(p.pro.mode),[name10(p.pro.mode),...out].join(' '));}
+  }
+  for(const b of d.bookmarks||[])add('Oznaka na platnu',b.name);
+  let ids=[];try{ids=Papers.ids(d);}catch{}
+  for(const n of ids){
+   const m=latestItem(d,n);if(!m)continue;
+   if(m.kind==='code'&&Array.isArray(m.files)){
+    m.files.forEach((f,i)=>add('Kod · '+f.name,f.name+' '+f.body,()=>{m.idx=i;}));
+   }else{
+    const out=[];walk(m,out,{n:0,len:0});
+    add('Studio'+(d.studio?' · '+name10(d.studio):''),out.join(' '));
+   }
+  }
+  return list;
+ }
+ const indexCache=new WeakMap();
+ window.searchText13=function(d){
+  const key=[d.last,d.edits?.length,d.strokes?.length,d.board?.length,d.name,d.folder11,d.course11,(d.tags13||[]).join()].join('|');
+  const hit=indexCache.get(d);
+  if(hit&&hit.key===key)return hit.text;
+  const text=sources13(d).map(x=>x.text).join(' \n ');
+  indexCache.set(d,{key,text});return text;
+ };
+ window.hit13=function(d,term){
+  const t=Versions.fold(term.trim());if(!t)return null;
+  for(const src of sources13(d)){
+   const i=Versions.fold(src.text).indexOf(t);
+   if(i>=0)return {label:src.label,text:src.text,at:i,len:t.length,jump:src.jump};
+  }
+  return null;
+ };
+ window.snippet13=function(parent,d,term){
+  const h=hit13(d,term);if(!h||h.label==='Naziv')return;
+  const row=document.createElement('span');row.className='snippet13';
+  const label=document.createElement('b');label.textContent=h.label+': ';
+  const from=Math.max(0,h.at-24),to=Math.min(h.text.length,h.at+h.len+40);
+  const mark=document.createElement('mark');mark.textContent=h.text.slice(h.at,h.at+h.len);
+  row.append(label,(from>0?'…':'')+h.text.slice(from,h.at).replace(/\s+/g,' '),mark,h.text.slice(h.at+h.len,to).replace(/\s+/g,' ')+(to<h.text.length?'…':''));
+  parent.appendChild(row);
+ };
+ window.parseTags13=function(text){
+  const out=[];
+  for(const raw of String(text||'').split(/[,;\n]/)){
+   const t=raw.replace(/\s+/g,' ').trim().slice(0,40);
+   if(t&&!out.some(x=>Versions.fold(x)===Versions.fold(t)))out.push(t);
+  }
+  return out.slice(0,12);
+ };
+ window.tagList13=function(){
+  const set=new Map();
+  for(const d of files11())for(const t of d.tags13||[])if(!set.has(Versions.fold(t)))set.set(Versions.fold(t),t);
+  return [...set.values()].sort((a,b)=>a.localeCompare(b,'hr'));
+ };
+
  // ---------- P-073: izvoz kroz sustavno dijeljenje gdje postoji ----------
  const MIME={png:'image/png',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',mid:'audio/midi',ipynb:'application/x-ipynb+json',json:'application/json',html:'text/html',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',obj:'text/plain',txt:'text/plain',ductura:'application/zip',dkopija:'application/octet-stream'};
  const touchLike=()=>!!window.matchMedia?.('(pointer: coarse)').matches||/Android|iPhone|iPad|iPod/.test(navigator.userAgent||'');

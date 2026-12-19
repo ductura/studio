@@ -122,7 +122,7 @@ async function inspectCopy8(file){
    const page=newDoc(false);page.name=d.name.trim().slice(0,60)||page.name;
    page.strokes=d.strokes;
    if(imported.format!=='ductura-ink-1'){page.body=d.body;page.edits=d.edits;}
-   for(const k of ['pages','studio','ratio','board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','exampleOrigin11'])if(d[k]!==undefined)page[k]=d[k];
+   for(const k of ['pages','studio','ratio','board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','tags13','exampleOrigin11'])if(d[k]!==undefined)page[k]=d[k];
    await Media.load(page);if(page.board)await warmBoard(page.board);
    if(!state.isConnected||!dialog.open)return;
    state.textContent=imported.proof?'Otisak i lanac promjena podudaraju se.':imported.sha256?'Otisak kopije se podudara.':'Starija kopija nema otisak za provjeru.';

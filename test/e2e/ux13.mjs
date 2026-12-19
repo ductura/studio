@@ -251,6 +251,47 @@ await check('P-072: otvaranje datoteka i primanje dijeljenja (share_target)', as
   } finally { await ctx.close(); server.close(); }
 });
 
+await check('P-075/P-076: pretraga sadržaja (kod, platno) i oznake uz mape', async () => {
+  const { ctx, page, errors } = await fresh({ width: 1200, height: 800 });
+  await page.evaluate(() => Ux13.set('start', true));
+  await page.evaluate(async () => {
+    chooseStudy('code', true); await new Promise((r) => setTimeout(r, 300));
+    doc.name = 'Programiranje 1'; doc.tags13 = ['ispit']; storeDoc(doc);
+    const a = newDoc(false); a.name = 'Seminar'; a.tags13 = ['ispit', 'projekt']; a.board = [{ kind: 'text', x: 0, y: 0, w: 300, h: 40, r: 0, k: 1, text: 'Zvjezdarnica na platnu', color: '#fff' }];
+    storeDoc(a);
+    const b = newDoc(false); b.name = 'Dnevnik'; b.tags13 = ['projekt']; storeDoc(b);
+  });
+  await page.evaluate(() => { close(); home11('all'); });
+  await page.waitForTimeout(500);
+  const search = page.locator('.search11 input');
+  await search.fill('def prosjek'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('.homeCard11').count(), 1);
+  assert.match(await page.locator('.snippet13').textContent(), /Kod · mjerenja\.py/);
+  assert.equal(await page.locator('.snippet13 mark').textContent(), 'def prosjek');
+  await search.fill('zvjezdarnica'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('.homeCard11').count(), 1);
+  assert.match(await page.locator('.homeCard11').first().textContent(), /Seminar/);
+  assert.match(await page.locator('.snippet13').textContent(), /Platno/);
+  await search.fill('def prosjek'); await page.waitForTimeout(300);
+  await page.locator('.homeCard11 .openCard11').first().click(); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => latestItem(docs.get([...docs.values()].find((d) => d.name === 'Programiranje 1').id), 1)?.idx), 1);
+  // oznake: projekt s dvije oznake pojavljuje se pod obje
+  await page.evaluate(() => { home11('all'); });
+  await page.waitForTimeout(300);
+  const tags = await page.locator('.homeSide11 .sideLink11', { hasText: /^(ispit|projekt)$/ }).allTextContents();
+  assert.deepEqual(tags.sort(), ['ispit', 'projekt']);
+  await page.screenshot({ path: join(out, 'ux13_oznake_desk.png') });
+  await page.locator('.homeSide11 .sideLink11', { hasText: /^ispit$/ }).click(); await page.waitForTimeout(300);
+  const ispit = await page.locator('.homeCard11 strong').allTextContents();
+  await page.locator('.homeSide11 .sideLink11', { hasText: /^projekt$/ }).click(); await page.waitForTimeout(300);
+  const projekt = await page.locator('.homeCard11 strong').allTextContents();
+  assert.deepEqual(ispit.sort(), ['Programiranje 1', 'Seminar']);
+  assert.deepEqual(projekt.sort(), ['Dnevnik', 'Seminar']);
+  // oznake preživljavaju izvoz kopije
+  assert.deepEqual(await page.evaluate(() => Papers.pack([...docs.values()].find((d) => d.name === 'Seminar')).tags13), ['ispit', 'projekt']);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 await browser.close();
 for (const r of results) console.log(r.join(' · '));
 process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0);
