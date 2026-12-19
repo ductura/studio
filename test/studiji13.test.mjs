@@ -156,3 +156,27 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
   assert.ok(sig.keyboard.valid({ bpm: 90, instrument: 5, notes: [[0, 3, 1, 5]] }));
   assert.ok(!sig.keyboard.valid({ bpm: 90, instrument: 6, notes: [] }));
 });
+
+test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
+  const va = load('visualarts10.js', { registerStudio10() {} });
+  const s = va.graphic.initial();
+  assert.ok(va.graphic.valid(s));
+  delete s.format; // stari zapis bez formata ostaje valjan
+  assert.ok(va.graphic.valid(s));
+  assert.ok(!va.graphic.valid({ ...s, format: 7 }));
+  const a4 = va.board(1);
+  assert.ok(Math.abs(a4.w / a4.h - 210 / 297) < 0.01 && a4.h === 360 && a4.x > 100);
+  assert.equal(va.board(0).w, 600);
+  const page = s.pages[0];
+  const old = va.draw(page, null, -1, 0);
+  assert.match(old, /^<svg [^>]*width="1200" height="720" viewBox="0 0 600 360"/);
+  const svg = va.draw(page, null, -1, 1, false);
+  assert.match(svg, /width="210mm" height="297mm"/);
+  assert.match(va.draw(page, null, -1, 4, false), /width="420mm" height="297mm"/);
+  assert.match(va.draw(page, null, -1, 6, false), /width="1920" height="1080"/);
+  // novi fontovi su dopušteni, nepoznati nisu
+  const t = structuredClone(s); t.pages[0].items[3].font = 4;
+  assert.ok(va.graphic.valid(t));
+  t.pages[0].items[3].font = 5;
+  assert.ok(!va.graphic.valid(t));
+});

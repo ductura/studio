@@ -250,7 +250,25 @@
  registerStudio10('art',art);
  // Shared geometry for drawing, hit-testing, and scalable SVG output.
  const types=['Znak','Elipsa','Pravokutnik','Trokut','Tekst','Luk'];
- const fonts=['Arial, sans-serif','Georgia, serif','monospace'];
+ const fonts=['Arial, sans-serif','Georgia, serif','monospace','DM, sans-serif','Literata, serif'];
+ // Formati papira: [naziv, širina, visina, širina u mm ili 0, visina u mm ili 0]. Platno ostaje 600 × 360,
+ // a papir je pravokutnik jednakog omjera unutar njega. SVG izvoz dobiva stvarnu veličinu u mm.
+ const formats=[['Zadano (5:3)',5,3,0,0],['A4 uspravno',210,297,210,297],['A4 vodoravno',297,210,297,210],['A3 uspravno',297,420,297,420],['A3 vodoravno',420,297,420,297],['Kvadrat',1,1,0,0],['16:9',16,9,0,0]];
+ function board(f=0){
+   const [,rw,rh]=formats[f]||formats[0],k=Math.min(600/rw,360/rh),w=Math.round(rw*k*100)/100,h=Math.round(rh*k*100)/100;
+   return {x:Math.round((600-w)*50)/100,y:Math.round((360-h)*50)/100,w,h};
+ }
+ // Ugrađeni fontovi (DM Sans, Literata) idu u izvezeni SVG da izgleda jednako i bez njih na računalu primatelja.
+ function fontCss(family,weight){
+   try{
+     for(const sheet of document.styleSheets)for(const r of sheet.cssRules){
+       if(r.type!==CSSRule.FONT_FACE_RULE||r.style.getPropertyValue('font-family').replace(/["']/g,'').trim()!==family)continue;
+       const w=r.style.getPropertyValue('font-weight');
+       if(w===String(weight)||w.split(' ').includes(String(weight)))return r.cssText;
+     }
+   }catch{}
+   return '';
+ }
  function object(type,x,y,w,h,fill,text='',font=0){
    return {type,x,y,w,h,fill,text,font,angle:0};
  }
@@ -273,9 +291,13 @@
    ];
  }
  const safe=t=>t.replace(/[<>&]/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[x]);
- function draw(page,c,focus=-1){
-   const parts=['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 600 360"><rect width="600" height="360" fill="'+page.bg+'"/>'];
-   if(c){c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.fillStyle=page.bg;c.fillRect(0,0,600,360);}
+ function draw(page,c,focus=-1,fmt=0,embed=false){
+   const b=board(fmt),[,,,mw,mh]=formats[fmt]||formats[0];
+   const size=fmt===0?'width="1200" height="720"':mw?'width="'+mw+'mm" height="'+mh+'mm"':fmt===5?'width="1080" height="1080"':'width="1920" height="1080"';
+   const used=new Set(page.items.filter(v=>v.type===4).map(v=>fonts[v.font]));
+   const css=embed?[['DM',700,'DM, sans-serif'],['Literata',700,'Literata, serif']].filter(([,,f])=>used.has(f)).map(([n,w])=>fontCss(n,w)).filter(Boolean).join(''):'';
+   const parts=['<svg xmlns="http://www.w3.org/2000/svg" '+size+' viewBox="'+b.x+' '+b.y+' '+b.w+' '+b.h+'">'+(css?'<defs><style>'+css+'</style></defs>':'')+'<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="'+page.bg+'"/>'];
+   if(c){c.save();c.fillStyle='#0c0f12';c.fillRect(0,0,600,360);c.beginPath();c.rect(b.x,b.y,b.w,b.h);c.clip();c.fillStyle=page.bg;c.fillRect(b.x,b.y,b.w,b.h);}
    page.items.forEach((v,j)=>{
      const {x,y,w,h,fill,angle,type,text,font}=v;
      parts.push('<g transform="translate('+x+' '+y+') rotate('+angle+')" fill="'+fill+'">');
@@ -308,6 +330,7 @@
      }
    });
    if(c)c.restore();
+   if(c&&fmt&&focus!==-1){c.save();c.strokeStyle='#ffffff55';c.lineWidth=1;c.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1);c.restore();}
    return parts.join('')+'</svg>';
  }
  function local(v,x,y){
@@ -315,10 +338,10 @@
    return [dx*Math.cos(a)-dy*Math.sin(a),dy*Math.cos(a)+dx*Math.sin(a)];
  }
  const graphic={
-   initial:()=>({pages:pages(),page:0,sel:0,grid:false,cols:6,step:12}),
-   valid:s=>!!s&&Array.isArray(s.pages)&&index(s.page,s.pages)&&Number.isInteger(s.sel)&&typeof s.grid==='boolean'&&Number.isInteger(s.cols)&&numeric(s.cols,2,12)&&numeric(s.step,6,36)&&s.pages.every(p=>p&&hex(p.bg)&&Array.isArray(p.items)&&p.items.every(v=>v&&index(v.type,types)&&hex(v.fill)&&index(v.font,fonts)&&label(v.text,120)&&numeric(v.x,0,600)&&numeric(v.y,0,360)&&numeric(v.w,1,650)&&numeric(v.h,1,390)&&numeric(v.angle,-180,180)))&&(s.sel===-1||index(s.sel,s.pages[s.page].items)),
+   initial:()=>({pages:pages(),page:0,sel:0,grid:false,cols:6,step:12,format:0}),
+   valid:s=>!!s&&Array.isArray(s.pages)&&index(s.page,s.pages)&&Number.isInteger(s.sel)&&typeof s.grid==='boolean'&&(s.format===undefined||index(s.format,formats))&&Number.isInteger(s.cols)&&numeric(s.cols,2,12)&&numeric(s.step,6,36)&&s.pages.every(p=>p&&hex(p.bg)&&Array.isArray(p.items)&&p.items.every(v=>v&&index(v.type,types)&&hex(v.fill)&&index(v.font,fonts)&&label(v.text,120)&&numeric(v.x,0,600)&&numeric(v.y,0,360)&&numeric(v.w,1,650)&&numeric(v.h,1,390)&&numeric(v.angle,-180,180)))&&(s.sel===-1||index(s.sel,s.pages[s.page].items)),
    paint(c,s){
-     draw(s.pages[s.page],c,live.has(c.canvas)?s.sel:-1);
+     draw(s.pages[s.page],c,live.has(c.canvas)?s.sel:-1,s.format||0);
      if(live.has(c.canvas)&&s.grid){
        c.save();c.strokeStyle='#3284f89a';c.lineWidth=.8;c.beginPath();
        for(let j=0;j<=s.cols;j++){const x=36+j*528/s.cols;c.moveTo(x,0);c.lineTo(x,360);}
@@ -333,9 +356,9 @@
      const refresh=t=>{render();commit(t);};
      const grid=button(bar,'Mreža',()=>{s.grid=!s.grid;refresh('Tipografska mreža');});
      const out=(data,type,name)=>download(new Blob([data],{type}),name);
-     button(bar,'Preuzmi SVG',()=>out(draw(page()),'image/svg+xml','Stranica-'+(s.page+1)+'.svg'));
+     button(bar,'Preuzmi SVG',()=>out(draw(page(),null,-1,s.format||0,true),'image/svg+xml','Stranica-'+(s.page+1)+'.svg'));
      button(bar,'Sve stranice',()=>{
-       const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Grafički rad</title><style>body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}@media print{@page{size:landscape;margin:0}svg{max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}</style></head><body>'+s.pages.map(p=>draw(p)).join('')+'</body></html>';
+       const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Grafički rad</title><style>body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}@media print{@page{size:'+(formats[s.format||0][3]?formats[s.format||0][3]+'mm '+formats[s.format||0][4]+'mm':'landscape')+';margin:0}svg{max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}'+(formats[s.format||0][3]?'svg{width:'+formats[s.format||0][3]+'mm;height:'+formats[s.format||0][4]+'mm;max-width:none}':'')+'</style></head><body>'+s.pages.map(p=>draw(p,null,-1,s.format||0,true)).join('')+'</body></html>';
        out(html,'text/html;charset=utf-8','Graficki-rad.html');
      });
      let shape={type:0};
@@ -343,6 +366,7 @@
        control.replaceChildren();grid.setAttribute('aria-pressed',String(s.grid));
        const p=page(),arr=p.items,sel=arr[s.sel];
        const a=row();
+       s.format??=0;select('Format papira',s,'format',formats.map(f=>f[0]),()=>{},a);
        select('Stranica',s,'page',s.pages.map((_,j)=>(j+1)+' / '+s.pages.length),()=>{s.sel=-1;render();},a);
        input('Papir','color',p,'bg',a);
        const b=row();
@@ -368,7 +392,7 @@
        if(!sel)return;
        if(sel.type===4){
          input('Tekst','text',sel,'text',control,{maxLength:120});
-         select('Pismo',sel,'font',['Arial','Georgia','Jednaka širina']);
+         select('Pismo',sel,'font',['Arial','Georgia','Jednaka širina','DM Sans (ugrađen)','Literata (ugrađen)']);
        }
        const look=row();
        input('Boja','color',sel,'fill',look);
@@ -412,4 +436,5 @@
    }
  };
  registerStudio10('graphic',graphic);
+ if(typeof module!=='undefined')module.exports={graphic,art,board,formats,draw};
 })();
