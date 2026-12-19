@@ -3,7 +3,8 @@
 // bodies so the list never decodes every version. A deleted id carries no name
 // or content; it prevents a delayed writer in another tab from recreating it.
 const Recovery11=(()=>{
- const cap=128*1024*1024,max=8;
+ // Jedinice su decimalne kao u cijelom Studiju: 1 MB = 1 000 000 B.
+ const cap=128*1000*1000,max=8;
  const blocked=new Set(),waiting=new Map();
  const dbName=()=>session+'.recovery.v11';
  let warned=false;
@@ -218,10 +219,10 @@ function recovery11(d=doc,all=false,feedback=''){
  const list=el('div','',box,'rcList11');
  const foot=el('details','',box,'rcFoot11');el('summary','Gdje su kopije i koliko se čuvaju?',foot);
  el('p','U istom profilu preglednika, u zasebnoj lokalnoj bazi. Svatko s pristupom tom profilu može ih otvoriti. Uključuju i ranije obrisan sadržaj, komentare i povijest. Brisanje podataka preglednika uklanja i kopije. Za čuvanje izvan uređaja napravi šifrirani izvoz.',foot);
- el('p','Nakon prvog spremanja radimo kopiju, zatim nakon 40 spremanja ili 90 sekundi od izmjene, uz najmanje 15 sekundi razmaka. Čuvamo do 8 kopija po radu unutar ukupno 128 MiB. Kad ponestane prostora, starije kopije, uključujući ručne, mogu se ukloniti. Trajnim brisanjem rada brišu se i njegove kontrolne kopije.',foot);
+ el('p','Nakon prvog spremanja radimo kopiju, zatim nakon 40 spremanja ili 90 sekundi od izmjene, uz najmanje 15 sekundi razmaka. Čuvamo do 8 kopija po radu unutar ukupno 128 MB. Kad ponestane prostora, starije kopije, uključujući ručne, mogu se ukloniti. Trajnim brisanjem rada brišu se i njegove kontrolne kopije.',foot);
  btn('Početna',()=>home11(),'minor',box);
  const when=ms=>new Date(ms).toLocaleString('hr-HR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
- const size=n=>n<1048576?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(1).replace('.',',')+' MiB';
+ const size=n=>n<1e6?Math.ceil(n/1000)+' kB':(n/1e6).toFixed(1).replace('.',',')+' MB';
  const back=msg=>{if(active())recovery11(d,all,msg);};
  async function show(row){
    list.replaceChildren();status.textContent='Provjeravam kontrolnu kopiju…';top.hidden=true;
