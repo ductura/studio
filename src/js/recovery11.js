@@ -4,7 +4,7 @@
 // or content; it prevents a delayed writer in another tab from recreating it.
 const Recovery11=(()=>{
  // Jedinice su decimalne kao u cijelom Studiju: 1 MB = 1 000 000 B.
- const cap=128*1000*1000,max=8;
+ let cap=128*1000*1000;const max=8,CAP=128*1000*1000;
  const blocked=new Set(),waiting=new Map();
  const dbName=()=>session+'.recovery.v11';
  let warned=false;
@@ -169,10 +169,25 @@ const Recovery11=(()=>{
      entry.timer=setTimeout(save,delay(entry.first,entry.last,entry.count,now));
    }catch{failure();}
  }
+ // Granica kopija vezana uz stvarnu kvotu preglednika: najviše petina kvote, između 16 i 128 MB.
+ function limit(quota){if(Number.isFinite(quota)&&quota>0)cap=Math.max(16e6,Math.min(CAP,Math.floor(quota*.2)));return cap;}
+ // Za oslobađanje prostora: ostaje samo najnovija kopija svakog rada.
+ async function trim(){
+   const rows=await catalog(),seen=new Set();let freed=0;
+   for(const r of rows){if(!seen.has(r.project)){seen.add(r.project);continue;}await discard(r.key);freed+=r.size;}
+   return freed;
+ }
+ // Brisanje rada u dva koraka (P-015): prvo oznaka u Oporavku, zatim rad, zatim kopije.
+ function mark(id){cancel(id);blocked.add(id);return transaction(true,(l,d,removed,done)=>{removed.put(true,id);done(true);});}
+ async function sweep(exists){
+   const gone=await transaction(false,(l,d,removed,done)=>{const q=removed.getAllKeys();q.onsuccess=()=>done(q.result);}).catch(()=>[]);
+   for(const id of gone){if(exists(id))await revive(id);else await purge(id);}
+   return gone.length;
+ }
  function flush(){
    for(const e of waiting.values())if(e.count&&!e.busy){clearTimeout(e.timer);e.flush();}
  }
- return {saved,purge,revive,snapshot,catalog,read,eviction,eligible,discard,delay,flush,stillHere:key=>lookup(key,false)};
+ return {limit,trim,mark,sweep,saved,purge,revive,snapshot,catalog,read,eviction,eligible,discard,delay,flush,stillHere:key=>lookup(key,false)};
 })();
 if(typeof module!=='undefined')module.exports=Recovery11;
 if(typeof window!=='undefined'){
@@ -216,10 +231,12 @@ function recovery11(d=doc,all=false,feedback=''){
    if(!demo)btn('Šifrirani izvoz',()=>lockedCopy8(d),'minor',top);
  }
  btn('Otvori prijenos',receive7,'minor',top);
+ btn('Kopija bilježnice',()=>Bilj13.menu(),'minor',top);
+ if(storage11.failed)btn('Nečitljivi zapisi ('+storage11.failed+')',()=>Bilj13.quarantine(),'minor',top);
  const list=el('div','',box,'rcList11');
  const foot=el('details','',box,'rcFoot11');el('summary','Gdje su kopije i koliko se čuvaju?',foot);
  el('p','U istom profilu preglednika, u zasebnoj lokalnoj bazi. Svatko s pristupom tom profilu može ih otvoriti. Uključuju i ranije obrisan sadržaj, komentare i povijest. Brisanje podataka preglednika uklanja i kopije. Za čuvanje izvan uređaja napravi šifrirani izvoz.',foot);
- el('p','Nakon prvog spremanja radimo kopiju, zatim nakon 40 spremanja ili 90 sekundi od izmjene, uz najmanje 15 sekundi razmaka. Čuvamo do 8 kopija po radu unutar ukupno 128 MB. Kad ponestane prostora, starije kopije, uključujući ručne, mogu se ukloniti. Trajnim brisanjem rada brišu se i njegove kontrolne kopije.',foot);
+ el('p','Nakon prvog spremanja radimo kopiju, zatim nakon 40 spremanja ili 90 sekundi od izmjene, uz najmanje 15 sekundi razmaka. Čuvamo do 8 kopija po radu unutar ukupno do 128 MB (manje ako preglednik dopušta manje prostora). Kad ponestane prostora, starije kopije, uključujući ručne, mogu se ukloniti. Trajnim brisanjem rada brišu se i njegove kontrolne kopije.',foot);
  btn('Početna',()=>home11(),'minor',box);
  const when=ms=>new Date(ms).toLocaleString('hr-HR',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
  const size=n=>n<1e6?Math.ceil(n/1000)+' kB':(n/1e6).toFixed(1).replace('.',',')+' MB';

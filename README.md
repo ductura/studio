@@ -32,3 +32,11 @@ node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti 
 - Novi kôd ide u modul kojem pripada. Ne dodaju se datoteke koje nadjačavaju ranije (`twelve.css` i slično).
 - Svaka izmjena prolazi `npm test` i dimni test na mobilnoj i stolnoj veličini.
 - Ništa iz Studija ne smije se slati na mrežu bez izričite radnje studenta.
+
+## Pohrana radova
+
+- Rad bez medija sprema se kao glava (store `pages`, polje `_log13`) i segmenti poteza (store `strokes13`, ključ `[id, početak]`). Novi potez zapisuje samo mali segment, točke su bez gubitka u `Uint8Array` (`src/js/pohrana13.js`). U memoriji, izvozu i otiscima rad je isti kao prije. Radovi s medijima i studij `art` i dalje se spremaju kao cijeli zapis, a stari zapisi se čitaju bez izmjena.
+- Zapis nosi `schemaVersion` (bez oznake je Studio 11). Koraci migracije su u `src/js/migracije13.js`; izvorni zapis ostaje u `backup13` dok se novi ne potvrdi ponovnim čitanjem. Nečitljivi zapisi idu u `quarantine13` i vide se u Oporavku.
+- Baza `ductura.skice.v1` je verzije 3 (pages, strokes13, quarantine13, backup13).
+- Kopija cijele bilježnice je šifrirana datoteka `.dkopija` (`Devices8.wrap`, zaglavlje DUCTURA7); `src/js/bilj13.js`.
+- Provjere: `npm test`, `node test/e2e/podaci.mjs` (traži `npm run build` i Chrome).
