@@ -128,28 +128,34 @@ const codeStarter=()=>({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
 ]});
+// Pregled prelama dugačke retke na 56 znakova (nastavak je označen), pa se ništa ne reže.
+const codeRows=body=>body.split('\n').flatMap((raw,i)=>{
+ const line=raw.replaceAll('\t','    ');
+ const rows=[{i,text:line.slice(0,56),cont:false}];
+ for(let k=56;k<line.length;k+=56)rows.push({i,text:line.slice(k,k+56),cont:true});
+ return rows;
+});
 const validFile=f=>txt(f.name,55)&&txt(f.body,50000)&&integer(f.line,0,50000);
 register('code',codeStarter,s=>list(s,'files',12,validFile),
 (c,s)=>{
- const {rect,label,dot}=draw(c,'#13181f'),f=s.files[s.i],a=f.body.split('\n'),mono='ui-monospace, Menlo, monospace';
- const start=cap(f.line-6,0,Math.max(0,a.length-11));
+ const {rect,label,dot}=draw(c,'#13181f'),f=s.files[s.i],a=f.body.split('\n'),mono='ui-monospace, Menlo, monospace',rows=codeRows(f.body);
+ const first=Math.max(0,rows.findIndex(r=>r.i>=f.line)),start=cap(first-6,0,Math.max(0,rows.length-11));
  rect(0,0,600,41,'#202732');dot(24,21,5,mint);
  label(f.name||'Bez naziva',41,21,15,fg,'left',340,mono);
  label((s.i+1)+' / '+s.files.length+'   ·   '+a.length+' red.',582,21,13,dim,'right',165);
- for(let j=0;j<11&&j+start<a.length;j++){
-  const i=start+j,y=61+j*27;
-  if(i===f.line){rect(0,y-13,600,26,'#242f39');rect(0,y-13,3,26,gold);}
-  label(i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
+ for(let j=0;j<11&&j+start<rows.length;j++){
+  const {i,text,cont}=rows[j+start],y=61+j*27;
+  if(i===f.line){rect(0,y-13,600,26,'#242f39');if(!cont)rect(0,y-13,3,26,gold);}
+  label(cont?'↳':i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
   let x=66;
-  const line=a[i].replaceAll('\t','    '),chunks=line.slice(0,56).split(/(#[^\n]*|\/\/.*|"(?:[^"]*)"|'(?:[^']*)'|\b(?:import|def|from|return|for|in|while|if|else|function|const|let|print|var|class|public|int|void)\b|\b\d+\b)/);
+  const chunks=text.split(/(#[^\n]*|\/\/.*|"(?:[^"]*)"|'(?:[^']*)'|\b(?:import|def|from|return|for|in|while|if|else|function|const|let|print|var|class|public|int|void)\b|\b\d+\b)/);
   for(const token of chunks){
    label(token,x,y,15,/^(#|\/\/)/.test(token)?dim:/^['"]/.test(token)?mint:/^\d/.test(token)?gold:/^[a-z]+$/.test(token)?blue:fg,'left',555,mono);
    x+=c.measureText(token).width;
   }
-  if(line.length>56)label('…',587,y,15,dim,'right');
  }
 },ui=>{
- const {panel,tools,s,action,select,title,commit,report,row,alive}=ui;
+ const {panel,tools,s,action,select,title,commit,report,row,alive,refresh}=ui;
  const add=file=>{if(s.files.length>=12){report('Projekt već ima 12 datoteka.');return;}s.files.push(file);s.i=s.files.length-1;commit('Dodana datoteka');build();};
  function build(){
   panel.replaceChildren();tools.replaceChildren();
@@ -164,6 +170,13 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
    commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+' · '+f.name+' · redak '+(f.line+1));
   };
   area.oninput=sync;
+  const lines=f.body.split('\n').length;
+  if(lines>11){
+   const scroll=el('label','',panel,'f10field'),label=el('span','Pomak pregleda · redak '+(f.line+1)+' od '+lines,scroll),r=el('input','',scroll);
+   r.type='range';r.min=1;r.max=lines;r.step=1;r.value=f.line+1;r.setAttribute('aria-label','Pomak pregleda');
+   r.oninput=()=>{f.line=+r.value-1;label.textContent='Pomak pregleda · redak '+r.value+' od '+lines;refresh();};
+   r.onchange=()=>commit('Pregled · redak '+r.value);
+  }
   area.onkeydown=e=>{
    if(e.key==='Tab'&&!e.shiftKey){
     e.preventDefault();if(area.value.length+4-(area.selectionEnd-area.selectionStart)>50000)return;
@@ -453,4 +466,5 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
+if(typeof module!=='undefined')module.exports={codeRows};
 })();

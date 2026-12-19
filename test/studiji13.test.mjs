@@ -180,3 +180,20 @@ test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
   t.pages[0].items[3].font = 5;
   assert.ok(!va.graphic.valid(t));
 });
+
+test('programiranje: pregled ne reže retke (P-065)', () => {
+  const f = load('fields10.js', { registerStudio10() {} });
+  const body = Array.from({ length: 200 }, (_, i) => String(i % 10).repeat(120)).join('\n');
+  const rows = f.codeRows(body);
+  assert.equal(rows.length, 200 * 3);
+  for (let i = 0; i < 200; i++) {
+    const joined = rows.filter((r) => r.i === i).map((r) => r.text).join('');
+    assert.equal(joined, String(i % 10).repeat(120));
+  }
+  assert.equal(rows.filter((r) => r.cont).length, 400);
+  // kratki retci: isti broj redaka kao prije, bez nastavaka
+  const short = f.codeRows('a\n\tb\n');
+  assert.equal(short.length, 3);
+  assert.equal(short[1].text, '    b');
+  assert.ok(short.every((r) => !r.cont));
+});
