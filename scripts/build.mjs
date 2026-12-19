@@ -12,14 +12,15 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
 const dist = join(root, 'dist');
 
-export function buildStandalone(html, read) {
+export function buildStandalone(html, read, readBin = (p) => readFileSync(join(src, p))) {
   // Licence ugrađenih fontova (DM Sans, Literata) idu uz fonts.css.
   const ofl = ['fonts/OFL.txt', 'fonts/OFL-Literata.txt'].map((p) => read(p).trim()).join('\n\n');
   let out = html.replace(/<html lang="hr">/, '<html lang="hr" data-portable>');
   // PWA veze nemaju smisla u samostalnoj datoteci.
   out = out.replace(/<link rel="manifest"[^>]*>\n?/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/g, '');
   out = out.replace(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">/g, (_, path) => {
-    const css = read(path);
+    // Fontovi su u PWA-u zasebne datoteke; u samostalnom HTML-u idu kao base64 WOFF2.
+    const css = read(path).replace(/url\((\.\.\/fonts\/[^)]+\.woff2)\)/g, (_u, rel) => `url(data:font/woff2;base64,${readBin(join(dirname(path), rel).split('\\').join('/')).toString('base64')})`);
     const lead = path === 'css/fonts.css' ? `<!--\n${ofl}\n-->\n` : '';
     return `${lead}<style>${css}</style>`;
   });

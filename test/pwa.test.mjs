@@ -44,7 +44,7 @@ test('popis service workera sadrži samo postojeće datoteke, bez ponavljanja', 
   assert.equal(VERSION, 'dev');
   assert.equal(new Set(SHELL).size, SHELL.length);
   for (const f of SHELL) if (f !== './') assert.ok(existsSync(src(f)), `nema datoteke ${f}`);
-  const extra = SHELL.filter((f) => !['./', 'index.html'].includes(f) && !f.startsWith('icons/') && !referenced().includes(f));
+  const extra = SHELL.filter((f) => !['./', 'index.html'].includes(f) && !f.startsWith('icons/') && !f.startsWith('fonts/') && !referenced().includes(f));
   assert.equal(extra.join(', '), '', 'u SHELL su datoteke koje index.html ne koristi');
 });
 
