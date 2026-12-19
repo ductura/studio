@@ -69,7 +69,10 @@ export default [
       ecmaVersion: 'latest',
       sourceType: 'script',
       // portableApp: notebook.js ga provjerava typeof-om, nigdje se ne definira (mrtva grana, vidi izvještaj P-051).
-      globals: { ...globals.browser, module: 'readonly', portableApp: 'readonly', ...topLevelNames() },
+      globals: { ...globals.browser, module: 'readonly', portableApp: 'readonly',
+        // ux13.js ih postavlja na window (pretraga i oznake), home11.js ih koristi.
+        searchText13: 'readonly', hit13: 'readonly', snippet13: 'readonly', parseTags13: 'readonly', tagList13: 'readonly',
+        ...topLevelNames() },
     },
     linterOptions: { reportUnusedDisableDirectives: true },
     // Deklaracije na vrhu su same globalna imena, pa se ne smiju javljati kao ponovne deklaracije ni kao neiskorištene.
@@ -84,5 +87,10 @@ export default [
     files: ['scripts/**/*.mjs', 'test/**/*.mjs', 'eslint.config.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
     rules: shared,
+  },
+  {
+    // E2E testovi šalju kod u preglednik (page.evaluate), gdje vrijede globalna imena aplikacije.
+    files: ['test/e2e/**/*.mjs'],
+    rules: { 'no-undef': 'off' },
   },
 ];

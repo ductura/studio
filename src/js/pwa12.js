@@ -64,7 +64,6 @@ const Pwa12=(()=>{
    let box=anchor.nextElementSibling;
    if(!box?.classList.contains('storage12')){box=document.createElement('div');box.className='storage12';anchor.after(box);}
    box.replaceChildren();
-   if(!anchor.parentNode.querySelector('.about13')&&typeof Pogreske13!=='undefined'){const b=document.createElement('button');b.className='about13';b.textContent='O aplikaciji';b.onclick=()=>Pogreske13.show();box.after(b);}
    box.hidden=state.persisted===null&&!!store?.persisted;
    if(box.hidden)return;
    const safe=state.persisted===true;

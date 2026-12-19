@@ -98,4 +98,6 @@ function onama12(){
  el('small','Fontovi su ugrađeni u aplikaciju. Puni tekst licence OFL 1.1 priložen je u datoteci THIRD-PARTY-NOTICES.md i u zaglavlju samostalnog HTML-a. Ostalih biblioteka trećih strana nema.',box);
  const actions=el('div','',box,'priv12Actions');
  btn('Privatnost',privatnost12,'minor',actions);
+ if(typeof Pogreske13!=='undefined')btn('Zapis pogrešaka',()=>Pogreske13.show(),'minor',actions);
+ if(typeof Ux13!=='undefined'&&Ux13.aboutExtras)Ux13.aboutExtras(box);
 }

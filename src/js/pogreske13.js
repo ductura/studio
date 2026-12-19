@@ -55,7 +55,7 @@ const Pogreske13=(()=>{
  // "O aplikaciji": prikaz, kopiranje, spremanje i brisanje zapisa. Poziva se tek kad su učitani studio.js i ostali.
  function env(){return {agent:navigator.userAgent,screen:screen.width+'x'+screen.height};}
  function show(){
-   const area=modal('O aplikaciji','about13');
+   const area=modal('Zapis pogrešaka','about13');
    el('p','Ductura Studio sprema sve samo na ovom uređaju. Kad se nešto pokvari, ovdje ostaje kratak zapis pogrešaka bez teksta i poteza iz tvojih radova. Ništa se ne šalje: ako želiš pomoć, sam kopiraj ili spremi izvještaj.',area);
    const box=el('pre','',area,'errlog13');
    const paint=()=>{box.textContent=report(env());};

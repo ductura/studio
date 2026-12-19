@@ -8,7 +8,8 @@ const Ux13=(()=>{
  const read=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');return o&&typeof o==='object'?o:{};}catch{return {};}};
  const get=(k,def)=>{const v=read()[k];return v===undefined?def:v;};
  const set=(k,v)=>{try{const o=read();o[k]=v;localStorage.setItem(KEY,JSON.stringify(o));}catch{}};
- const VERSION='13.0';
+ const VERSION=typeof Privatnost12!=='undefined'?Privatnost12.VERSION:'12.0.0-dev';
+ const NEWS=['Naredbe na Ctrl+K, prečaci na tipkovnici i popis tipkom ?','Pretraga projekata uključuje sadržaj, a projekte možeš označiti oznakama','Ispis bilješke, dijeljenje izvoza i otvaranje datoteka .ductura i .dkopija'];
  const hide=new Set();
  const on=(target,type,fn,opt)=>target.addEventListener(type,fn,opt);
  const typing=t=>!!t&&(t.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t.tagName));
@@ -84,25 +85,24 @@ const Ux13=(()=>{
 
  // ---------- P-071 (dio): O aplikaciji ----------
  const build={value:''};
- function aboutApp(){
-  const box=modal('O aplikaciji','about13');
-  el('h3','Ductura Studio',box);
-  el('p','Verzija '+VERSION+(build.value?' · izdanje '+build.value:'')+'.',box);
-  el('p','Lokalna bilježnica za skice i bilješke. Sve ostaje na tvom uređaju, bez prijave i bez poslužitelja.',box);
+ // Jedan dijalog "O aplikaciji" je onama12 (sigurnost12.js); ovdje su samo dodaci: izdanje,
+ // način rada, Što je novo, prvi koraci, prečaci i provjera nove verzije.
+ function aboutExtras(box){
+  if(build.value)el('small','Izdanje '+build.value+'.',box);
   el('small',window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone?'Instalirana aplikacija.':'Radi u pregledniku. Za instalaciju koristi izbornik preglednika (Instaliraj ili Dodaj na početni zaslon).',box);
-  el('h3','Što je novo',box);
+  el('strong','Što je novo',box);
   const news=el('ul','',box);
-  for(const t of ['Naredbe na Ctrl+K, prečaci na tipkovnici i popis tipkom ?','Pretraga projekata uključuje sadržaj, a projekte možeš označiti oznakama','Ispis bilješke, dijeljenje izvoza i otvaranje datoteka .ductura i .dkopija'])el('li',t,news);
-  btn('Prvi koraci',()=>firstSteps(true),'minor',box);
-  btn('Prečaci na tipkovnici',()=>shortcuts(),'minor',box);
-  const upd=btn('Provjeri novu verziju',()=>{
+  for(const t of NEWS)el('li',t,news);
+  const row=el('div','',box,'priv12Actions');
+  btn('Prvi koraci',()=>firstSteps(true),'minor',row);
+  btn('Prečaci na tipkovnici',()=>shortcuts(),'minor',row);
+  const note=el('small','',box);note.setAttribute('role','status');
+  btn('Provjeri novu verziju',()=>{
    if(typeof Pwa12!=='undefined'&&Pwa12.checkUpdate)Pwa12.checkUpdate().then(r=>{note.textContent=r;});
    else note.textContent='Provjera nije dostupna u ovoj datoteci.';
-  },'minor',box);
-  const note=el('small','',box);note.setAttribute('role','status');
-  btn('Gotovo',close,'primary',box);
-  return upd;
+  },'minor',row);
  }
+ function aboutApp(){if(typeof onama12==='function')return onama12();}
 
  // ---------- P-040: povratak u dijalogu (stog prikaza + history) ----------
  const OPENERS=['home11','studios','library','exportNote','connectMenu','deviceMenu','fileMenu','portfolio','templates','settingsMenu','project11','roadmap10','defenseMenu8','mentorIntro9','sync11','share11','tree11','recovery11','receive7','lockedCopy8','privacy7','bridge10','handoff7','integrity7','editProject11','dir11','aboutApp13'];
@@ -508,5 +508,5 @@ const Ux13=(()=>{
  };
 
  applySpell();applyFaculty();maybeFirstSteps();
- return {openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ return {openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
 })();

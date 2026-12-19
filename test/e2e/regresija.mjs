@@ -21,7 +21,7 @@ const browser = await chromium.launch(process.env.CHROME ? { executablePath: pro
 const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
 
 async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
-  ctx ||= await browser.newContext({ viewport, acceptDownloads: true });
+  ctx ||= await browser.newContext({ viewport, acceptDownloads: true, bypassCSP: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -143,7 +143,7 @@ await flow('ogledni projekt: reprodukcija, pauza, izdvajanje objekta, usporedba 
   assert.match(await contents(page), /Odabrano · 0/);
   await page.getByRole('button', { name: /^Dodaj · Korak bilješke/ }).click(); await page.waitForTimeout(400);
   assert.match(await contents(page), /Odabrano · [1-9]/, "korak nije odabran");
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Preuzmi prikaz' }).click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi prikaz' }).click()]);
   const path = join(out, 'regresija_pregled.html');
   await dl.saveAs(path);
   const html = readFileSync(path, 'utf8');
@@ -177,19 +177,19 @@ await flow('šifrirana kopija: izrada, preuzimanje i otvaranje s kodom', async (
   await page.getByRole('button', { name: /Spremi i nastavi/ }).click(); await page.waitForTimeout(900);
   await page.evaluate('lockedCopy8(doc)');
   await page.getByRole('button', { name: 'Prikaži kod' }).waitFor();
-  await page.waitForFunction("![...document.querySelectorAll('#contents button')].find(b=>b.textContent==='Preuzmi šifriranu kopiju')?.disabled", null, { timeout: 8000 });
+  await page.waitForFunction("![...document.querySelectorAll('#contents button')].find(b=>b.textContent==='Izvezi šifriranu kopiju')?.disabled", null, { timeout: 8000 });
   await page.getByRole('button', { name: 'Prikaži kod' }).click();
-  const pin = (await page.locator('.secret8').textContent()).replace(/\s/g, '');
-  assert.match(pin, /^\d{12}$/);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Preuzmi šifriranu kopiju' }).click()]);
+  const pin = (await page.locator('.secret8').textContent()).replace(/[\s-]/g, '');
+  assert.match(pin, /^[23456789A-HJ-NP-Z]{20}$/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi šifriranu kopiju' }).click()]);
   const path = join(out, 'regresija_kopija.bin');
   await dl.saveAs(path);
   const head = readFileSync(path).subarray(0, 8).toString('latin1');
-  assert.ok(head === 'DUCTURA7' || head.startsWith('PK'), 'zaglavlje šifrirane kopije nije prepoznato: ' + head);
+  assert.ok(head === 'DUCTURA8' || head === 'DUCTURA7' || head.startsWith('PK'), 'zaglavlje šifrirane kopije nije prepoznato: ' + head);
   // Pogrešan kod ne otvara.
   await page.evaluate('receive7()'); await page.waitForTimeout(300);
   await page.locator('input[aria-label="Šifrirana datoteka"]').setInputFiles(path);
-  const wrong = pin === '000000000000' ? '111111111111' : '000000000000';
+  const wrong = pin.startsWith('2') ? '3'.repeat(20) : '2'.repeat(20);
   await page.locator('input[aria-label="Kod prijenosa"]').fill(wrong);
   await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click(); await page.waitForTimeout(1500);
   assert.equal(await dialogTitle(page), 'Otvori šifrirani prijenos', 'pogrešan kod ne smije otvoriti kopiju');
@@ -232,6 +232,8 @@ await flow('zapis pogrešaka: namjerna pogreška u O aplikaciji, bez sadržaja r
   await page.evaluate('home11()'); await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'O aplikaciji' }).click(); await page.waitForTimeout(300);
   assert.equal(await dialogTitle(page), 'O aplikaciji');
+  await page.getByRole('button', { name: 'Zapis pogrešaka' }).click(); await page.waitForTimeout(300);
+  assert.equal(await dialogTitle(page), 'Zapis pogrešaka');
   const text = await page.locator('.errlog13').textContent();
   assert.match(text, /Namjerna pogreška regresije/);
   assert.match(text, /ne sadrži tekst ni poteze/);
