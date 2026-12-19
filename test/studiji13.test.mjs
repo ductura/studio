@@ -220,3 +220,18 @@ test('modni dizajn: krojni arak u mjerilu 1:1, kontrolni kvadrat 10 cm (P-067)',
   assert.ok(pages.cols * 190 >= pat.W && pages.rows * 277 >= pat.H);
   assert.doesNotMatch(svg, /—|–/);
 });
+
+test('medicina: provjera znanja broji točne odgovore, više oznaka, vlastita slika (P-068)', () => {
+  const f = load('fields10.js', { registerStudio10() {} });
+  const names = ['Lubanja', 'Rebra', 'Kralježnica', 'Zdjelica', 'Bedrena kost', 'Podlaktica', 'Ključna kost', 'Lopatica', 'Nadlaktična kost', 'Goljenična kost'];
+  const points = names.map((name, i) => ({ name, x: 100 + i, y: 100 }));
+  const answers = ['lubanja', ' REBRA ', 'kralješnica', 'zdjelica', 'bedrena  kost', 'Podlaktica', 'kljucna kost', '', 'nadlakticna kost', 'goljenicna kost'];
+  // netočni: 'kralješnica', ''
+  assert.equal(f.quizScore(points, answers), 8);
+  assert.equal(f.quizScore(points, []), 0);
+  assert.equal(f.quizScore(points, names), 10);
+  assert.ok(f.validBg(undefined));
+  assert.ok(f.validBg('data:image/jpeg;base64,/9j/4AAQ'));
+  assert.ok(!f.validBg('data:text/html;base64,AAAA'));
+  assert.ok(!f.validBg('data:image/jpeg;base64,' + 'A'.repeat(70001)));
+});

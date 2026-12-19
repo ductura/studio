@@ -110,7 +110,7 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
  }
  renderInk(c,g,s.ink);
 },ui=>{
- const {s,select,panel,range,commit,tools}=ui;let mode=0;
+ const {s,select,panel,range,commit,tools,action,report}=ui;let mode=0;
  function build(){
   panel.replaceChildren();
   select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
@@ -169,18 +169,17 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
    f.body=area.value;f.line=f.body.slice(0,area.selectionStart).split('\n').length-1;
    commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+' · '+f.name+' · redak '+(f.line+1));
   };
-  area.oninput=sync;
-  const lines=f.body.split('\n').length;
-  if(lines>11){
-   const scroll=el('label','',panel,'f10field'),label=el('span','Pomak pregleda · redak '+(f.line+1)+' od '+lines,scroll),r=el('input','',scroll);
-   r.type='range';r.min=1;r.max=lines;r.step=1;r.value=f.line+1;r.setAttribute('aria-label','Pomak pregleda');
-   r.oninput=()=>{f.line=+r.value-1;label.textContent='Pomak pregleda · redak '+r.value+' od '+lines;refresh();};
-   r.onchange=()=>commit('Pregled · redak '+r.value);
-  }
+  const scroll=el('label','',panel,'f10field'),scrollText=el('span','',scroll),r=el('input','',scroll);
+  r.type='range';r.step=1;r.setAttribute('aria-label','Pomak pregleda');
+  const syncScroll=()=>{const n=f.body.split('\n').length;r.min=1;r.max=Math.max(1,n);r.value=f.line+1;r.disabled=n<=11;scrollText.textContent='Pomak pregleda · redak '+(f.line+1)+' od '+n;};
+  r.oninput=()=>{f.line=+r.value-1;syncScroll();refresh();};
+  r.onchange=()=>commit('Pregled · redak '+r.value);
+  syncScroll();
+  area.oninput=e=>{sync(e);syncScroll();};
   area.onkeydown=e=>{
    if(e.key==='Tab'&&!e.shiftKey){
     e.preventDefault();if(area.value.length+4-(area.selectionEnd-area.selectionStart)>50000)return;
-    area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();
+    area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();syncScroll();
    }
   };
   const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
@@ -428,16 +427,35 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  }
  gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
 });
+// Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
+const bgPictures=new Map();
+function backdrop(src){
+ if(!src)return null;
+ let e=bgPictures.get(src);
+ if(!e){
+  const img=new Image();e={img,ok:false};bgPictures.set(src,e);
+  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
+ }
+ return e.ok?e.img:null;
+}
+const validBg=b=>b===undefined||typeof b==='string'&&b.length<=70000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b);
 const atlas=()=>({i:0,layer:0,hide:false,points:[
  {name:'Lubanja',x:300,y:41},{name:'Rebra',x:277,y:106},{name:'Kralježnica',x:300,y:143},{name:'Zdjelica',x:320,y:170},{name:'Bedrena kost',x:276,y:216},{name:'Podlaktica',x:371,y:171}
 ]});
-register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,600)&&inRange(p.y,0,360))&&integer(s.layer,0,1)&&typeof s.hide==='boolean',
+register('anatomy',atlas,s=>list(s,'points',18,p=>txt(p.name,38)&&inRange(p.x,0,600)&&inRange(p.y,0,360))&&integer(s.layer,0,2)&&typeof s.hide==='boolean'&&validBg(s.bg),
 (c,s)=>{
  const {path,dot,rect,label}=draw(c,'#12191f'),skin='#365263',bone='#ebd9b7';
- for(let i=0;i<34;i++)rect(294,i*10+12,12,1,rule);
- label('01   /   '+(s.layer?'Obris':'Kostur'),18,20,13,dim);
- label('Prednja strana',582,20,13,dim,'right');
- dot(300,39,23,skin,27);path([[300,58],[300,84]],skin,24);
+ const photo=s.layer===2?backdrop(s.bg):null;
+ if(s.layer!==2)for(let i=0;i<34;i++)rect(294,i*10+12,12,1,rule);
+ label('01   /   '+(['Kostur','Obris','Vlastita slika'][s.layer]),18,20,13,dim);
+ label(s.layer===2?'Vlastita podloga':'Prednja strana',582,20,13,dim,'right');
+ if(s.layer===2){
+  if(photo){const k=Math.min(600/photo.width,360/photo.height);c.drawImage(photo,(600-photo.width*k)/2,(360-photo.height*k)/2,photo.width*k,photo.height*k);}
+  else label(s.bg?'Slika se učitava':'Odaberi sliku za označavanje',300,180,15,dim,'center');
+ }
+ else{dot(300,39,23,skin,27);path([[300,58],[300,84]],skin,24);
  const silhouette=[[300,74],[341,78],[343,102],[329,140],[336,176],[320,193],[280,193],[264,176],[271,140],[257,102],[259,78]];
  path(silhouette,skin,1,true);
  for(const dir of [-1,1]){
@@ -465,12 +483,14 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   for(const x of [293,307])dot(x,42,4,skin,3);
   dot(300,49,2,skin,3);rect(293,54,14,1,skin);
  }
+ }
  // Distribute connected callouts independently on both sides.
  for(const right of [false,true]){
   const group=s.points.map((p,j)=>({...p,j})).filter(p=>(p.x>=300)===right).sort((a,b)=>a.y-b.y);
   let y=25;
   group.forEach((p,j)=>{
-   y=Math.min(334-(group.length-j-1)*21,Math.max(p.y,y+21));
+   const step=Math.min(21,309/group.length);
+   y=Math.min(334-(group.length-j-1)*step,Math.max(p.y,y+step));
    const col=s.i===p.j?gold:mint,end=right?439:161;
    path([[p.x,p.y],[right?422:178,y],[end,y]],col,1.3);
    dot(p.x,p.y,5,dark);dot(p.x,p.y,3.8,col);
@@ -479,19 +499,54 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   });
  }
 },ui=>{
- const {s,panel,tools,select,title,action,commit,refresh,gestures}=ui;
+ const {s,panel,tools,select,title,action,commit,refresh,gestures,report}=ui;
+ let answers=[],checked=false;
+ const onRepaint=()=>refresh();window.addEventListener('studio13-repaint',onRepaint);
+ async function pickPhoto(file){
+  if(!file||file.size>12e6)return report('Odaberi sliku do 12 MB.');
+  try{
+   const bitmap=await createImageBitmap(file);
+   for(const [max,q] of [[600,.72],[480,.6],[360,.5],[280,.45]]){
+    const k=Math.min(1,max/bitmap.width,max*.6/bitmap.height),cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(bitmap.width*k));cv.height=Math.max(1,Math.round(bitmap.height*k));
+    const g=cv.getContext('2d');g.fillStyle='#12191f';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bitmap,0,0,cv.width,cv.height);
+    const url=cv.toDataURL('image/jpeg',q);
+    if(url.length<=70000){s.bg=url;s.layer=2;commit('Vlastita slika');build();return;}
+   }
+   report('Slika je prevelika za spremanje u radu. Smanji je ili izreži.');
+  }catch{report('Slika se ne može otvoriti.');}
+ }
  function build(){
   panel.replaceChildren();tools.replaceChildren();
-  select('Prikaz',['Kostur','Obris'],s.layer,i=>{s.layer=i;commit('Prikaz tijela');},tools);
+  select('Prikaz',['Kostur','Obris','Vlastita slika'],s.layer,i=>{s.layer=i;commit('Prikaz tijela');build();},tools);
+  if(s.layer===2){
+   const file=el('input','',panel);file.type='file';file.accept='image/*';file.hidden=true;file.onchange=()=>{const f=file.files[0];file.value='';pickPhoto(f);};
+   action(tools,s.bg?'Zamijeni sliku':'Odaberi sliku',()=>file.click());
+   if(s.bg)action(tools,'Ukloni sliku',()=>{delete s.bg;commit('Uklonjena slika');build();});
+  }
   action(tools,s.hide?'Otkrij nazive':'Sakrij nazive',()=>{s.hide=!s.hide;commit('Oznake za vježbu');build();});
   const p=s.points[s.i];
   const options=select('Struktura',s.points.map((q,i)=>s.hide?'Oznaka '+(i+1):(i+1)+'. '+q.name),s.i,i=>{s.i=i;commit('Aktivna struktura');build();});
   if(!s.hide){
    title('Naziv strukture',p,'name',38,()=>options.options[s.i].textContent=(s.i+1)+'. '+p.name);
-   action(panel,'Dodaj oznaku',()=>{s.points.push({name:'Nova oznaka',x:300,y:115});s.i=s.points.length-1;commit('Nova oznaka');build();}).disabled=s.points.length>=14;
+   action(panel,'Dodaj oznaku',()=>{s.points.push({name:'Nova oznaka',x:300,y:115});s.i=s.points.length-1;commit('Nova oznaka');build();}).disabled=s.points.length>=18;
    action(panel,'Ukloni oznaku',()=>{s.points.splice(s.i,1);s.i=Math.min(s.i,s.points.length-1);commit('Uklonjena oznaka');build();}).disabled=s.points.length===1;
   }
-  el('small',s.hide?'Pokušaj imenovati svaku označenu strukturu prije otkrivanja naziva. Skriveni nazivi ostaju u privatnoj bilješci.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Prikaz je pojednostavnjen za vježbu.',panel);
+ if(s.hide){
+   const box=el('div','',panel,'f10quiz');
+   s.points.forEach((q,i)=>{
+    const l=el('label','Oznaka '+(i+1),box,'f10field'),f=el('input','',l);f.type='text';f.maxLength=38;f.value=answers[i]||'';f.autocomplete='off';
+    f.setAttribute('aria-label','Naziv za oznaku '+(i+1));
+    if(checked)f.setAttribute('aria-invalid',String(fold(f.value)!==fold(q.name)));
+    f.oninput=()=>{answers[i]=f.value;checked=false;result.textContent='';};
+   });
+   var result=el('strong','',panel);
+   if(checked)result.textContent='Točno '+quizScore(s.points,answers)+' od '+s.points.length;
+   const row=el('div','',panel,'f10row');
+   action(row,'Provjeri odgovore',()=>{checked=true;build();});
+   action(row,'Počni ispočetka',()=>{answers=[];checked=false;build();});
+  }
+  el('small',s.hide?'Upiši naziv uz svaku oznaku i provjeri. Razlika u velikim slovima i kvačicama se ne računa. Odgovori se ne spremaju.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Obrazovna shema za vježbu, nije za kliničku uporabu.',panel);
  }build();
  let dirty=false;
  function move([x,y]){if(!s.hide){Object.assign(s.points[s.i],{x,y});dirty=true;refresh();}}
@@ -499,6 +554,7 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11);
   if(i>=0){s.i=i;dirty=true;refresh();}else move(p);
  },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}});
+ return ()=>window.removeEventListener('studio13-repaint',onRepaint);
 });
 const finance=s=>{
  let cash=s.start,net=0,rev=0,expenses=0;
@@ -562,5 +618,5 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
-if(typeof module!=='undefined')module.exports={codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
+if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
 })();
