@@ -50,5 +50,39 @@ const aktivni = (page) => page.evaluate("(document.activeElement.id||document.ac
   console.log('P-024/025 ok');
   await ctx.close();
 }
+// P-026: platno samo tipkovnicom: dodaj tekst, pomakni, obriši.
+{
+  const { ctx, page } = await nova({ width: 1280, height: 800 });
+  await page.goto(file); await page.waitForTimeout(1000);
+  await page.evaluate('boardOpen(true)'); await page.waitForTimeout(1200);
+  await page.evaluate("document.querySelector('.boardStage canvas').focus()");
+  const log = () => page.evaluate('doc.board.length');
+  const n0 = await log();
+  await page.keyboard.press('Tab'); await page.waitForTimeout(100);
+  const sr = await page.evaluate("document.querySelector('.boardStage [role=status]').textContent");
+  assert.match(sr, /objekt 1 od/, 'Tab ne bira objekt: ' + sr);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+  assert.equal(await log(), n0 + 1, 'strelica ne pomiče objekt');
+  const last = await page.evaluate("doc.board.at(-1).op");
+  assert.equal(last, 'move');
+  await page.keyboard.press('Delete'); await page.waitForTimeout(100);
+  assert.equal(await page.evaluate("doc.board.at(-1).op"), 'drop', 'Delete ne briše');
+  console.log('P-026 platno ok');
+  await ctx.close();
+}
+// P-026: studiji imaju tekstualni ekvivalent (ekonomija kao tablica).
+{
+  const { ctx, page } = await nova({ width: 1280, height: 800 });
+  await page.goto(file); await page.waitForTimeout(1000);
+  await page.evaluate("startPro10('economy')"); await page.waitForTimeout(800);
+  const rows = await page.evaluate("document.querySelectorAll('#dialog canvas[aria-describedby] + .srOnly13 table tbody tr').length");
+  assert.ok(rows >= 6, 'nema tablice ekonomije: ' + rows);
+  const rol = await page.evaluate("document.querySelector('#dialog canvas[aria-describedby]').getAttribute('role')");
+  assert.equal(rol, 'img');
+  await page.evaluate("close();startPro10('math')"); await page.waitForTimeout(800);
+  assert.ok(await page.evaluate("!!document.querySelector('#dialog canvas[aria-describedby] + .srOnly13 table')"), 'nema tablice grafa');
+  console.log('P-026 studiji ok');
+  await ctx.close();
+}
 await browser.close();
 if (greske.length) { console.error(greske); process.exit(1); }

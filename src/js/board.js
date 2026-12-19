@@ -669,6 +669,44 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    }
    redraw();
  };
+ // P-026: tipkovnica na platnu. Tab bira objekte, strelice pomiču, Shift+strelice mijenjaju veličinu, R rotira, Delete briše.
+ const live=el('span','',stage,'srOnly13');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
+ const say=t=>{live.textContent='';setTimeout(()=>{live.textContent=t;},30);};
+ const describe=(p,n,total)=>{
+   const what=p.kind==='text'?'Tekst: '+String(p.text).slice(0,80):summary(p);
+   return what+', objekt '+n+' od '+total+', položaj '+Math.round(p.x)+', '+Math.round(p.y);
+ };
+ canvas.addEventListener('keydown',e=>{
+   if(e.altKey||e.ctrlKey||e.metaKey)return;
+   const past=idx!==log.length||raf||filter||held;
+   const items=Board.visible(log),ids=[...items.keys()],at=ids.indexOf(focus);
+   const k=e.key;
+   if(k==='Tab'){
+     if(past||!ids.length)return;
+     const next=e.shiftKey?at-1:at+1;
+     if(next<0||next>=ids.length){if(focus){focus='';redraw();}return;}
+     e.preventDefault();if(mode!=='select')mode='select',Object.entries(modes).forEach(([m,b])=>b.setAttribute('aria-pressed',String(m==='select')));
+     focus=ids[next];redraw();say(describe(items.get(focus),next+1,ids.length));return;
+   }
+   if(past)return;
+   const p=focus&&items.get(focus);
+   const step=(e.shiftKey?1:10)/z;
+   const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];
+   if(dir){
+     e.preventDefault();
+     if(!p){cx+=dir[0]*step*3;cy+=dir[1]*step*3;redraw();return;}
+     if(e.shiftKey&&dir[1]){const f=dir[1]<0?1.1:1/1.1;transform({k:Ink.clamp(p.k*f,.025,80)});say('Veličina '+Math.round(Board.visible(log).get(focus).k*100)+' posto');return;}
+     transform({x:p.x+dir[0]*step*(e.shiftKey?1:1),y:p.y+dir[1]*step});
+     const q=Board.visible(log).get(focus);if(q)say('Položaj '+Math.round(q.x)+', '+Math.round(q.y));return;
+   }
+   if((k==='r'||k==='R')&&p){e.preventDefault();transform({r:p.r+(e.shiftKey?-1:1)*Math.PI/12});say('Zakrenuto');return;}
+   if((k==='Delete'||k==='Backspace')&&p){e.preventDefault();const id=focus;focus='';if(act({op:'drop',id}))say('Objekt uklonjen');return;}
+   if(k==='Escape'&&focus){e.preventDefault();e.stopPropagation();focus='';redraw();say('Odabir poništen');return;}
+   if(k==='+'||k==='='){e.preventDefault();zoom(1.25);return;}
+   if(k==='-'){e.preventDefault();zoom(.8);return;}
+ });
+ canvas.setAttribute('aria-describedby','boardHelp13');
+ el('span','Tab bira objekt, strelice ga pomiču, Shift i strelica gore ili dolje mijenjaju veličinu, R zakreće, Delete uklanja.',stage,'srOnly13').id='boardHelp13';
  const obs=new ResizeObserver(()=>layout(false));
  function layout(first){
    if(!active())return;

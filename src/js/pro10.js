@@ -101,6 +101,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const repaint=()=>{
    if(disposed||!canvas)return;
    const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);Pro10.paint(c,key,reviewing?frames[cursor].media.state:state);
+   if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,key,reviewing?frames[cursor].media.state:state);
  };
  function sync(){
     const h=stack;undo.disabled=reviewing||h.kept.length<2;redo.disabled=reviewing||!h.redo.length;

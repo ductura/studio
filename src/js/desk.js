@@ -103,6 +103,7 @@ function openDesk(){
  let preview=()=>{},sound=null;
  function paint(){
    context.setTransform(density,0,0,density,300*density,180*density);context.clearRect(-300,-180,600,360);Media.draw(context,m);preview();
+   if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,kind,m,titleFor[kind]);
  }
  function record(){
    report('');if(kind==='music')silence();
