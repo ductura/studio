@@ -15,12 +15,12 @@
 #contents .rView11 .rSheet11{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:pan-y;cursor:pointer}
 .rCaption11{min-width:0;max-height:clamp(265px,calc(100dvh - 542px),555px);overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:12px;padding:8px 0}
 .rInfo11{justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#adafb2;font-variant-numeric:tabular-nums}
-.rCaption11 h3,.rPaper11 h3{margin:0;font:normal clamp(27px,2.65vw,43px)/1.1 Georgia,serif;letter-spacing:-.035em}
+.rCaption11 h3,.rPaper11 h3{margin:0;font:normal clamp(27px,2.65vw,43px)/1.1 Literata,Georgia,serif;letter-spacing:-.035em}
 #contents .rCaption11 p{margin:0;color:#e5e3df;line-height:1.55}
 #contents .rCaption11 small{margin:0;font-size:14px;line-height:1.44}
 .rCaption11 .rButtons11{flex-wrap:wrap;margin-top:3px}
 #contents .rCaption11 .rButtons11 .rBtn11:first-child{color:#e6cc98;background:#dec18a14}
-.rPaper11{position:absolute;inset:0;font:normal clamp(18px,1.6vw,24px)/1.55 Georgia,serif;overflow:auto;scrollbar-width:thin;color:#ece9df;white-space:pre-wrap;overflow-wrap:anywhere;padding:clamp(17px,4vw,82px);user-select:text;-webkit-user-select:text}
+.rPaper11{position:absolute;inset:0;font:normal clamp(18px,1.6vw,24px)/1.55 Literata,Georgia,serif;overflow:auto;scrollbar-width:thin;color:#ece9df;white-space:pre-wrap;overflow-wrap:anywhere;padding:clamp(17px,4vw,82px);user-select:text;-webkit-user-select:text}
 #contents .rPaper11 .rParagraph11{font:inherit;white-space:pre-wrap;display:block;text-align:left;width:100%;border-radius:8px;padding:8px 14px;color:#bababa;min-width:0;overflow-wrap:anywhere}
 #contents .rPaper11 .rParagraph11[aria-current]{background:#dec18a13;color:#fff4d8;box-shadow:inset 3px 0 #dec18a}
 .rPaper11 h3{margin:20px 0}.rPaper11>.ic{width:32px;height:32px;color:#dec18a}

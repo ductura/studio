@@ -218,10 +218,10 @@ function showGrid(){
  const guide=$('guides');
  guide.hidden=!['tech','arch'].includes(doc.studio)||options.grid==='blank';
  if(guide.hidden)return;
- const g=20*scale;
+ const g=20*viewScale();
  const step=g<6?g*Math.pow(5,Math.ceil(Math.log(6/g)/Math.log(5))):g;
  guide.style.backgroundSize=step+'px '+step+'px,'+step+'px '+step+'px,'+step*5+'px '+step*5+'px,'+step*5+'px '+step*5+'px';
- const origin=k=>(width/2-k/2)+'px '+(height/2-k/2)+'px';
+ const origin=k=>(originX()-k/2)+'px '+(originY()-offset-k/2)+'px';
  guide.style.backgroundPosition=origin(step)+','+origin(step)+','+origin(5*step)+','+origin(5*step);
 }
 $('studios').onclick=studios;

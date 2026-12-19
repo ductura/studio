@@ -188,10 +188,10 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  const playbar=el('div','',box,'boardPlay');
  const deck=el('div','',box,'boardDeck');deck.hidden=!showTracks;
  const no=el('span','',playbar,'timeCount');
- const c=canvas.getContext('2d'),pointers=new Map(),{undos,redos}=Board.history(log);
+ const c=canvas.getContext('2d',{desynchronized:true}),pointers=new Map(),{undos,redos}=Board.history(log);
  let mode='select',focus='',w=0,h=0,z=1,cx=0,cy=0,drag=null,ghost=null,pts=null,measure=null,idx=log.length,filter='',raf=0,partial=null;
  let color='#e8ca90',fitNext=false,rate=1,held=null,page=0,visibleRange=null;
- let inspect=null,currentStep=-1,seekTrack=null;
+ let inspect=null,currentStep=-1,seekTrack=null,moveFrame=0,snap=null,pred=null;
  let cache=null,replayFromStart=false;
  function visibleNow(){
    if(cache?.idx!==idx||cache?.filter!==filter){
@@ -335,7 +335,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  button(brush,'Povećaj objekt','plus',()=>transform({k:Math.min(80,Board.visible(log).get(focus).k*1.2)}),'iconOnly');
  button(brush,'Kopiraj objekt','copy',()=>{const p=Board.visible(log).get(focus);add({...p,x:p.x+26/z,y:p.y+26/z});},'iconOnly');
  button(brush,'Ukloni objekt','trash',()=>{const id=focus;focus='';act({op:'drop',id});},'iconOnly');
- function zoom(rel,x=w/2,y=h/2){const next=Ink.clamp(z*rel,.025,24);cx+=(x-w/2)*(1/z-1/next);cy+=(y-h/2)*(1/z-1/next);z=next;redraw();}
+ function zoom(rel,x=w/2,y=h/2,defer=false){const next=Ink.clamp(z*rel,.025,24);cx+=(x-w/2)*(1/z-1/next);cy+=(y-h/2)*(1/z-1/next);z=next;if(defer)soon();else redraw();}
  button(zoomer,'Umanji','minus7',()=>zoom(.8),'iconOnly');
  const fit=button(zoomer,'Prikaži sve','',()=>frame());
  button(zoomer,'Uvećaj','plus',()=>zoom(1.25),'iconOnly');
@@ -557,8 +557,10 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const size=Math.pow(2,Math.ceil(Math.log2(19/z)))*z;
    canvas.style.backgroundSize=size+'px '+size+'px';canvas.style.backgroundPosition=(w/2-cx*z-size/2)+'px '+(h/2-cy*z-size/2)+'px';
    c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);c.scale(canvas.width/w,canvas.height/h);c.translate(w/2,h/2);c.scale(z,z);c.translate(-cx,-cy);
-   drawBoard(c,items,focus,z,partial);
-   if(pts?.length)drawBoard(c,new Map([['draft',Board.pen(pts,color)]]),'',z);
+   // While a line is drawn the rest of the board is a cached bitmap; only the line is redrawn.
+   if(pts?.length&&snap){c.save();c.resetTransform();c.drawImage(snap,0,0);c.restore();}
+   else drawBoard(c,items,focus,z,partial);
+   if(pts?.length){const line=pred?.length?pts.concat(pred):pts;drawBoard(c,new Map([['draft',Board.pen(line,color)]]),'',z);}
    const total=filter?entries().length:log.length;
    fit.textContent=Math.round(z*100)+' %';seek.max=Math.max(1,total);seek.value=cache.progress;
    seek.disabled=!total;seek.setAttribute('aria-valuetext',(filter?'Objekt':'Platno')+' · '+cache.progress+' / '+total);
@@ -596,8 +598,19 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      if(p)transform({r:p.r+Math.sign(e.deltaY||e.deltaX)*Math.PI/36});
    }else zoom(Math.exp(-e.deltaY*.002),...local(e));
  };
+ // Redraw at most once per frame while a finger or pen moves.
+ function soon(){if(!moveFrame)moveFrame=requestAnimationFrame(()=>{moveFrame=0;redraw();});}
+ function grabBoard(){
+   snap??=document.createElement('canvas');
+   if(snap.width!==canvas.width||snap.height!==canvas.height){snap.width=canvas.width;snap.height=canvas.height;}
+   const g=snap.getContext('2d');g.clearRect(0,0,snap.width,snap.height);g.drawImage(canvas,0,0);
+ }
  canvas.onpointerdown=e=>{
-   if(e.button!==0||pointers.size>=2)return;
+   if(e.button!==0)return;
+   const role=Ink.input.role(e);
+   if(role==='ignore'){e.preventDefault();return;}
+   if(e.pointerType==='pen'&&pointers.size&&drag?.type!=='draw'){pointers.clear();measure=null;drag=pts=null;}
+   if(pointers.size>=2)return;
    if(e.pointerType==='touch'&&drag?.type==='draw'&&drag.pen)return;
    e.preventDefault();canvas.setPointerCapture(e.pointerId);
    const a=local(e);pointers.set(e.pointerId,a);
@@ -609,8 +622,9 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    }
    const [x,y]=world(a);
    const past=idx!==log.length||raf||filter||held;
-   if(!past&&mode==='draw'&&!(options.penOnly&&e.pointerType==='touch')){
-     pts=[[x,y,1,0]];drag={type:'draw',start:e.timeStamp,pen:e.pointerType==='pen'};
+   if(!past&&mode==='draw'&&role==='draw'){
+     redraw();grabBoard();pred=null;
+     pts=[[x,y,Ink.width(e,0,.32,.98),0]];drag={type:'draw',start:e.timeStamp,pen:e.pointerType==='pen'};
    }else{
      const items=Board.visible(log),old=focus,p=items.get(focus);
      const handle=!past&&mode==='select'&&p?grip(p,x,y):'';
@@ -625,25 +639,30 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  };
  canvas.onpointermove=e=>{
    if(!pointers.has(e.pointerId))return;const a=local(e);pointers.set(e.pointerId,a);
+   if(drag?.type==='draw'&&pointers.size===1){
+     e.preventDefault();
+     for(const ev of Ink.samples(e)){const [x,y]=world(local(ev));pts.push([x,y,Ink.width(ev,pts.at(-1)[2],.32,.98),Math.max(pts.at(-1)[3],ev.timeStamp-drag.start)]);}
+     pred=Ink.predicted(e).slice(0,4).map(ev=>{const [x,y]=world(local(ev));return [x,y,pts.at(-1)[2],pts.at(-1)[3]];});
+     soon();return;
+   }
    if(pointers.size===2&&measure){
      const q=multi();
-     if(drag?.type==='multi'){ghost=Board.around(drag.p,drag.start,toWorld(q));redraw();}
-     else{cx-=(q.x-measure.x)/z;cy-=(q.y-measure.y)/z;zoom(q.len/measure.len,q.x,q.y);}
+     if(drag?.type==='multi'){ghost=Board.around(drag.p,drag.start,toWorld(q));soon();}
+     else{cx-=(q.x-measure.x)/z;cy-=(q.y-measure.y)/z;zoom(q.len/measure.len,q.x,q.y,true);}
      measure=q;return;
    }
    if(!drag)return;
    const [x,y]=world(a);
    if(drag.type==='pan'){cx=drag.cx-(a[0]-drag.a[0])/z;cy=drag.cy-(a[1]-drag.a[1])/z;}
-   else if(drag.type==='draw'){pts.push([x,y,e.pointerType==='pen'?.32+.98*e.pressure:1,e.timeStamp-drag.start]);}
    else if(drag.type==='rotate')ghost={...drag.p,r:drag.p.r+Math.atan2(y-drag.p.y,x-drag.p.x)-drag.angle};
    else if(drag.type==='scale')ghost={...drag.p,k:Ink.clamp(drag.p.k*Math.hypot(y-drag.p.y,x-drag.p.x)/drag.len,.025,80)};
    else ghost={...drag.p,x:drag.p.x+x-drag.x,y:drag.p.y+y-drag.y};
-   redraw();
+   soon();
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
    if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
-   measure=null;
-   const line=pts,q=ghost;drag=pts=ghost=null;
+   measure=null;cancelAnimationFrame(moveFrame);moveFrame=0;
+   const line=pts,q=ghost;drag=pts=ghost=pred=null;
    if(e.type==='pointerup'){
      if(line){add(Board.pen(line,color));switchMode('draw');}
      if(q){const orig=Board.visible(log).get(focus);if(orig&&['x','y','k','r'].some(t=>Math.abs(q[t]-orig[t])>.0001))transform({x:q.x,y:q.y,k:q.k,r:q.r});}
@@ -658,7 +677,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const k=Math.min(devicePixelRatio||1,2);canvas.width=w*k;canvas.height=h*k;
    if(first||fitNext){fitNext=false;frame();}else redraw();
  }
- const cleanup=()=>{if(active()){dialog.addEventListener('close',cleanup,{once:true});return;}cancelAnimationFrame(raf);obs.disconnect();};
+ const cleanup=()=>{if(active()){dialog.addEventListener('close',cleanup,{once:true});return;}cancelAnimationFrame(raf);cancelAnimationFrame(moveFrame);obs.disconnect();};
  dialog.addEventListener('close',cleanup,{once:true});
 
  await warmBoard(log);

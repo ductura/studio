@@ -103,7 +103,7 @@ function lockedCopy8(d){
      const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin);
      if(!show.isConnected||!dialog.open)return;
      file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.ductura',{type:blob.type});
-     status.textContent='Spremno · '+Math.ceil(file.size/1024)+' kB';show.disabled=false;dl.disabled=false;
+     status.textContent='Spremno · '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
      if(navigator.canShare?.({files:[file]}))btn('Podijeli datoteku',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')status.textContent='Podijeli preuzetu kopiju s uređaja.';}},'minor',step);
    }catch(e){if(!file)status.textContent=e.message==='limit'?'Privatna kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
  })();

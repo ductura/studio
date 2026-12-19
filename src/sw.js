@@ -1,0 +1,138 @@
+'use strict';
+// Service worker Ductura Studija: predmemorira ljusku aplikacije da Studio radi i bez mreže.
+// Ne šalje ništa na mrežu osim zahtjeva za vlastite datoteke i ne dira ništa izvan svog scopea.
+// VERSION mijenja build (scripts/build.mjs) prema sadržaju ljuske; u src/ ostaje 'dev'.
+// Popis SHELL drži usklađenim test/pwa.test.mjs: svaka datoteka iz index.html mora biti ovdje.
+const VERSION = 'dev';
+const PREFIX = 'ductura-studio-';
+const CACHE = PREFIX + VERSION;
+const SHELL = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
+  'css/fonts.css',
+  'css/studio.css',
+  'css/notebook.css',
+  'css/shelf.css',
+  'css/sheets.css',
+  'css/workshop.css',
+  'css/campus.css',
+  'css/seven.css',
+  'css/eight.css',
+  'css/nine.css',
+  'css/ten.css',
+  'css/engineering10.css',
+  'css/visualarts10.css',
+  'css/signals10.css',
+  'css/fields10.css',
+  'css/canvas10.css',
+  'css/bridge10.css',
+  'css/peer10.css',
+  'css/curate10.css',
+  'css/home11.css',
+  'css/replay11.css',
+  'css/tree11.css',
+  'css/sync11.css',
+  'css/share11.css',
+  'css/recovery11.css',
+  'css/izvoz12.css',
+  'js/labs.js',
+  'js/board.js',
+  'js/mesh.js',
+  'js/media.js',
+  'js/design.js',
+  'js/ink.js',
+  'js/example.js',
+  'js/draft.js',
+  'js/word.js',
+  'js/versions.js',
+  'js/papers.js',
+  'js/studio.js',
+  'js/shelf.js',
+  'js/sheets-ui.js',
+  'js/studies.js',
+  'js/desk.js',
+  'js/imports.js',
+  'js/profiles.js',
+  'js/moments.js',
+  'js/hub.js',
+  'js/connect.js',
+  'js/viewer.js',
+  'js/defense.js',
+  'js/devices.js',
+  'js/mentor.js',
+  'js/compact11.js',
+  'js/pro10.js',
+  'js/engineering10.js',
+  'js/visualarts10.js',
+  'js/signals10.js',
+  'js/fields10.js',
+  'js/bridge10.js',
+  'js/revise.js',
+  'js/projects10.js',
+  'js/peer10.js',
+  'js/curate10.js',
+  'js/home11.js',
+  'js/replay11.js',
+  'js/tree11.js',
+  'js/sync11.js',
+  'js/share11.js',
+  'js/recovery11.js',
+  'js/notebook.js',
+  'js/paket12.js',
+  'js/izvoz12.js',
+  'js/pwa12.js',
+];
+
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  const scope = new URL(self.registration ? self.registration.scope : './', self.location.href).href;
+
+  self.addEventListener('install', (event) => {
+    // cache: 'reload' zaobilazi HTTP predmemoriju preglednika da ljuska bude svježa.
+    event.waitUntil(
+      caches.open(CACHE)
+        .then((cache) => cache.addAll(SHELL.map((path) => new Request(new URL(path, scope), { cache: 'reload' }))))
+        .then(() => self.skipWaiting()),
+    );
+  });
+
+  self.addEventListener('activate', (event) => {
+    event.waitUntil(
+      caches.keys()
+        .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+        .then(() => self.clients.claim()),
+    );
+  });
+
+  self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET' || !req.url.startsWith(scope)) return;
+    const url = new URL(req.url);
+    const path = url.pathname.slice(new URL(scope).pathname.length);
+    const navigate = req.mode === 'navigate';
+    if (!navigate && !SHELL.includes(path)) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      // Otvaranje Studija (i s ?primjer=...) uvijek dobiva index.html iz predmemorije.
+      const hit = navigate && (path === '' || path === 'index.html')
+        ? await cache.match(new URL('index.html', scope).href)
+        : await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      try {
+        return await fetch(req);
+      } catch (e) {
+        if (navigate) {
+          const shell = await cache.match(new URL('index.html', scope).href);
+          if (shell) return shell;
+        }
+        throw e;
+      }
+    })());
+  });
+}
+
+if (typeof module !== 'undefined') module.exports = { SHELL, VERSION };

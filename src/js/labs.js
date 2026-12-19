@@ -209,7 +209,7 @@ const Labs=(()=>{
    return JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{name:lang,display_name:lang,language:lang}},cells});
  }
  function output(m){
-   if(m.kind==='code'){const b=new Blob([ipynb(m.files)],{type:'application/x-ipynb+json'});if(b.size>1048576){alert('Izvoz prelazi 1 MB. Smanji broj datoteka.');return;}download(b,'Ductura.ipynb');}
+   if(m.kind==='code'){const b=new Blob([ipynb(m.files)],{type:'application/x-ipynb+json'});if(b.size>1e6){alert('Izvoz prelazi 1 MB. Smanji broj datoteka.');return;}download(b,'Ductura.ipynb');}
    else if(m.kind==='economy')download(new Blob(['\ufeffBroj,Prihodi,Rashodi,Rezultat\r\n'+budget(m).map(row=>row.map(n=>Math.round(n*100)/100).join(',')).join('\r\n')],{type:'text/csv'}),'Scenariji.csv');
    else{const cv=sketchCanvas([Media.stamp(m,0)],0,1700);cv.toBlob(b=>download(b,'Studio.png'));}
  }

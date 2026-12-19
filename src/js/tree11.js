@@ -177,7 +177,20 @@ function tree11(d=doc,mode=''){
    s.hidden=parts.length<2;return s;
  }
  function art(view,cv){cv.setAttribute('role','img');cv.setAttribute('aria-label',view.title||'Prikaz rada');view.appendChild(cv);}
- async function preview(view,p,part,base=''){
+ // Mali prikaz modela: slika bez natpisa, natpisi ispod nje čitljivom veličinom.
+ function smallModel(view,mode,state){
+   const spec=Pro10.get(mode);
+   if(!spec?.plain||!spec.caption||view.clientWidth>=560)return false;
+   const cv=document.createElement('canvas');cv.width=1150;cv.height=690;
+   const c=cv.getContext('2d');c.scale(1150/600,1150/600);
+   c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.fillStyle='#131517';c.fillRect(0,0,600,360);spec.plain(c,state);c.restore();
+   const lines=spec.caption(state).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean);
+   art(view,cv);cv.setAttribute('aria-label',(view.title||'Prikaz rada')+(lines.length?' · '+lines.join(' · '):''));
+   const note=document.createElement('p');note.className='trCaption11';
+   for(const t of lines)el('span',t,note);
+   view.after(note);return true;
+ }
+ async function preview(view,p,part,base='',compact=false){
    view.title=p.name;
    try{
     if(part==='board'){
@@ -210,7 +223,7 @@ function tree11(d=doc,mode=''){
       if(!strokes.length)return blank(view,'Bez skice');
       const last=strokes.at(-1)?.media;
       if(last?.kind==='pro10'&&strokes.every(s=>s.media?.kind==='pro10')){
-        if(view.isConnected)art(view,canvas10(last.mode,last.state,1150));return;
+        if(view.isConnected&&!(compact&&smallModel(view,last.mode,last.state)))art(view,canvas10(last.mode,last.state,1150));return;
       }
       await Media.load({strokes});if(view.isConnected)art(view,sketchCanvas(strokes,0,1150));return;
     }
@@ -256,7 +269,7 @@ function tree11(d=doc,mode=''){
      picker.onchange=()=>{focus=list[+picker.value];Tree11.choose(selected,i,focus);draw();};
      const shown=el('div','',col,'trCanvas11');
      const has=Tree11.channels([p]).some(([key])=>key===channel);
-     if(has)preview(shown,p,channel,channel==='text'&&i?plain7(selected[0]):'');
+     if(has)preview(shown,p,channel,channel==='text'&&i?plain7(selected[0]):'',true);
      else blank(shown,'Nema odgovarajućeg prikaza');
      el('strong',p.name,col,'trColName11');
      const counts=el('small',summary(p),col);counts.title=p.lineage11?.label||'';

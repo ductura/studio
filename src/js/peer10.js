@@ -166,11 +166,11 @@ function peer10(){
      }else label('Čekam da na prvom uređaju ponudiš verziju.');
      if(copied)label('Za sljedeću verziju ponovno otvori Izravnu vezu na oba uređaja. Veza se zatvara nakon pet minuta neaktivnosti. Slanje je uvijek ručno.');
    }else if(stage==='request'){
-     el('strong','Ponuđena je privatna kopija · '+Math.ceil(incoming.size/1024)+' kB',root);
+     el('strong','Ponuđena je privatna kopija · '+Math.ceil(incoming.size/1000)+' kB',root);
      label('Primit ćeš i obrisane dijelove, radne verzije i privatne komentare. Nakon prijenosa odlučuješ o uvozu.');
      btn('Prihvati prijenos',()=>{try{incoming.accept();stage='receiving';render();later();control('accept');}catch{error();}},'primary',root);
    }else if(stage==='ready'){
-     el('strong','Kopija je stigla · '+Math.ceil(blob.size/1024)+' kB',root);
+     el('strong','Kopija je stigla · '+Math.ceil(blob.size/1000)+' kB',root);
      label('Otisak prijenosa se podudara. U pregledu provjeri sadržaj i lokalne varijante. Postojeći rad ostaje sačuvan.');
      const l=el('label','',root),keep=el('input','',l);keep.type='checkbox';
      l.append(document.createTextNode('Zadrži vezu još 5 min za sljedeću verziju'));

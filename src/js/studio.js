@@ -5,22 +5,25 @@ document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];
 const toolNames={pen:'Olovka',marker:'Marker',eraser:'Gumica'};
-const options={grid:'dots',light:false,penOnly:false,shorten:true,widths:{pen:3.3,marker:18,eraser:29},colors:{pen:0,marker:1}};
+const options={grid:'dots',light:false,input:'auto',shorten:true,widths:{pen:3.3,marker:18,eraser:29},colors:{pen:0,marker:1}};
 const surface=$('surface'), active=$('active'),paper=$('paper'),wave=$('wave'),dialog=$('dialog');
-const ctx=surface.getContext('2d'),live=active.getContext('2d'),wctx=wave.getContext('2d');
+// The live overlay only shows the stroke in progress, so it may skip compositor sync.
+const ctx=surface.getContext('2d'),live=active.getContext('2d',{desynchronized:true}),wctx=wave.getContext('2d');
 const sample=example(),docs=new Map();
 let doc=sample,redo=[],tool='pen',draft=null,rate=1,repeat=false,playing=false,review=false,position=0,frame=0,last=0;
-let width=0,height=0,scale=1,ratio=1,offset=0,timeline=Ink.schedule(doc.strokes),completed=0;
+let width=0,height=0,scale=1,ratio=1,offset=0,sheetView={k:1,x:0,y:0},timeline=Ink.schedule(doc.strokes),completed=0;
 let seekPointer=false,wasPlaying=false,toastTimer,db=null,changed=false;
 const memory=new Set(),pending=new Map(),session='ductura.skice.v1';
 try{
   const prefs=JSON.parse(localStorage.getItem(session+'.settings')||'{}');
   if(['dots','lines','blank','squares'].includes(prefs.grid))options.grid=prefs.grid;
   for(const key of ['light','shorten'])if(typeof prefs[key]==='boolean')options[key]=prefs[key];
+  if(['auto','pen','touch'].includes(prefs.input))options.input=prefs.input;
 }catch{}
+Ink.input.mode=options.input;
 function savePreferences(){
-  const {grid,light,shorten}=options;
-  try{localStorage.setItem(session+'.settings',JSON.stringify({grid,light,shorten}));}catch{}
+  const {grid,light,shorten,input}=options;
+  try{localStorage.setItem(session+'.settings',JSON.stringify({grid,light,shorten,input}));}catch{}
 }
 const colors=()=>palette[+options.light];
 const speedLabel=v=>String(v).replace('.',',')+'×';
@@ -81,8 +84,10 @@ function applyTools(){
  $('focus').innerHTML=icon(document.body.classList.contains('focus')?'shrink':'expand');
 }
 function resizeCanvas(c,w,h,r){c.width=Math.max(1,Math.round(w*r));c.height=Math.max(1,Math.round(h*r));}
+// Paper to screen: the fitted scale times the finger zoom, around a movable origin.
+const viewScale=()=>scale*sheetView.k,originX=()=>width/2+sheetView.x,originY=()=>height/2+offset+sheetView.y;
 function prepare(c){
- c.setTransform(ratio*scale,0,0,ratio*scale,ratio*width/2,ratio*(height/2+offset));
+ const k=viewScale();c.setTransform(ratio*k,0,0,ratio*k,ratio*originX(),ratio*originY());
 }
 function clear(c){
  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
@@ -108,11 +113,12 @@ function strokePreview(s,t){
  }
  const tip=doc.studio==='art'?previewLayers(s,t):Ink.paint(live,s,colors(),t);
  if(review&&tip){
-   $('nib').hidden=false;$('nib').style.left=width/2+tip[0]*scale+'px';$('nib').style.top=height/2+offset+tip[1]*scale+'px';
+   $('nib').hidden=false;$('nib').style.left=originX()+tip[0]*viewScale()+'px';$('nib').style.top=originY()+tip[1]*viewScale()+'px';
  }
 }
 function useScale(id){
  const isSample=doc===sample;
+ sheetView={k:1,x:0,y:0};
  const small=height<220;
  scale=isSample?Math.min(width*(width<650?.88:.65)/820,Math.max(.05,(height-(small?44:80))/255),1.12):Ink.fit(Papers.strokes(doc,id),width,height);
  if((doc.studio&&doc.edits?.[0]?.kind==='example')||bySheet.get(id)?.some(part=>part.s.media)){
@@ -126,8 +132,8 @@ function useScale(id){
  $('tip').style.top=Math.min(height-40,height/2+offset+scale*112+Math.min(38,height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }
-function render(reset=false){
- renderWriting(reset);
+function render(reset=false,writing=true){
+ if(writing)renderWriting(reset);
  const t=review?position:timeline.end;
  const id=screenSheet();
  if(paintedID!==id){paintedID=id;useScale(id);reset=true;syncSheets();}
@@ -250,27 +256,91 @@ function change(action){
  if(action==='redo'&&redo.length){const s=redo.pop();Papers.put(doc,s);recordUndo7('redo',s);}
  plan();render(true);refreshArt();storeDoc();
 }
-let liveFrame=0;
+let liveFrame=0,incCanvas=null;
 const round2=x=>Math.round(x*100)/100;
-function samplePoint(ev){
- const {rect,stroke,start}=draft;
- let x=(ev.clientX-rect.left-width/2)/scale,y=(ev.clientY-rect.top-height/2-offset)/scale;
+// One sample in paper coordinates: [x,y,ms,width]. Pressure and tilt change only the width.
+function toPoint(ev){
+ const {rect,stroke,start}=draft,k=viewScale(),ox=originX(),oy=originY();
  const lastPoint=stroke.p.at(-1),elapsed=Math.max(0,Math.round(ev.timeStamp-start),lastPoint?.[2]||0);
- let pressure=(ev.pointerType==='pen'&&ev.pressure>0) ? .36+ev.pressure*1.14 : lastPoint?.[3]||1;
- if(stroke.tool!=='pen')pressure=1;
- x=Ink.clamp(x,-width/(2*scale),width/(2*scale));
- y=Ink.clamp(y,-height/(2*scale),height/(2*scale));
- if(stroke.g){updateShape(stroke,x,y,elapsed);return;}
- if(lastPoint&&Math.hypot(lastPoint[0]-x,lastPoint[1]-y)*scale<.22)return;
- stroke.p.push([round2(x),round2(y),elapsed,round2(pressure)]);
+ const w=stroke.tool==='pen'?Ink.width(ev,lastPoint?.[3]):1;
+ const x=Ink.clamp((ev.clientX-rect.left-ox)/k,-ox/k,(width-ox)/k);
+ const y=Ink.clamp((ev.clientY-rect.top-oy)/k,-oy/k,(height-oy)/k);
+ return [round2(x),round2(y),elapsed,w];
+}
+function samplePoint(ev){
+ const {stroke}=draft,p=toPoint(ev),lastPoint=stroke.p.at(-1);
+ if(stroke.g){updateShape(stroke,p[0],p[1],p[2]);return;}
+ if(lastPoint&&Math.hypot(lastPoint[0]-p[0],lastPoint[1]-p[1])*viewScale()<.22)return;
+ stroke.p.push(p);
+}
+// A plain pen stroke is drawn incrementally: finished segments go to a cached
+// plane once, and each frame only adds the tail and the predicted points.
+function startIncremental(){
+ const s=draft.stroke;
+ if(!Ink.plainPen(s)||doc.studio==='art'||!s.p.length)return;
+ if(!incCanvas)incCanvas=document.createElement('canvas');
+ if(incCanvas.width!==active.width||incCanvas.height!==active.height){incCanvas.width=active.width;incCanvas.height=active.height;}
+ const c=incCanvas.getContext('2d');c.resetTransform();c.clearRect(0,0,incCanvas.width,incCanvas.height);prepare(c);
+ draft.inc={c,st:{j:1,x:s.p[0][0],y:s.p[0][1]}};
+}
+function drawLive(){
+ if(!draft)return;
+ const s=draft.stroke,pred=draft.pred||[],inc=draft.inc;
+ if(inc){
+   inc.st=Ink.penRun(inc.c,s,colors(),s.p,inc.st,false);
+   resetActive();dirtyOverlay=true;
+   live.save();live.resetTransform();live.drawImage(incCanvas,0,0);live.restore();
+   Ink.penRun(live,s,colors(),pred.length?s.p.concat(pred):s.p,inc.st,true);
+ }else strokePreview(pred.length&&!s.g?{...s,p:s.p.concat(pred)}:s,Infinity);
+}
+// Finger navigation once a pen has been used (or in "pen only" mode):
+// one finger moves the sketch, two fingers move and zoom, a double tap fits it again.
+const nav={pts:new Map(),last:null,moved:false,start:null,t0:0,lastTap:-1e9,frame:0};
+function navMeasure(){
+ const a=[...nav.pts.values()];
+ if(a.length<2)return {x:a[0][0],y:a[0][1],d:0};
+ return {x:(a[0][0]+a[1][0])/2,y:(a[0][1]+a[1][1])/2,d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};
+}
+function navStart(e){
+ if(nav.pts.size>=2)return;
+ try{surface.setPointerCapture(e.pointerId);}catch{}
+ nav.pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(nav.pts.size===1){nav.moved=false;nav.start=[e.clientX,e.clientY];nav.t0=e.timeStamp;}else nav.moved=true;
+ nav.last=navMeasure();
+}
+function navMove(e){
+ if(!nav.pts.has(e.pointerId))return false;
+ nav.pts.set(e.pointerId,[e.clientX,e.clientY]);
+ if(!nav.moved&&Math.hypot(e.clientX-nav.start[0],e.clientY-nav.start[1])<10)return true;
+ nav.moved=true;
+ const m=navMeasure(),l=nav.last,rect=surface.getBoundingClientRect();
+ let f=m.d&&l.d?m.d/l.d:1;
+ f=Ink.clamp(sheetView.k*f,.4,8)/sheetView.k;
+ const mx=m.x-rect.left,my=m.y-rect.top,ox=originX()+m.x-l.x,oy=originY()+m.y-l.y;
+ sheetView.k*=f;sheetView.x=mx-(mx-ox)*f-width/2;sheetView.y=my-(my-oy)*f-height/2-offset;
+ nav.last=m;scheduleView();return true;
+}
+function navEnd(e){
+ if(!nav.pts.delete(e.pointerId))return false;
+ if(nav.pts.size){nav.last=navMeasure();return true;}
+ if(e.type==='pointerup'&&!nav.moved&&e.timeStamp-nav.t0<300){
+   if(e.timeStamp-nav.lastTap<350){nav.lastTap=-1e9;sheetView={k:1,x:0,y:0};scheduleView();}
+   else nav.lastTap=e.timeStamp;
+ }
+ return true;
+}
+function scheduleView(){
+ if(nav.frame)return;
+ nav.frame=requestAnimationFrame(()=>{nav.frame=0;prepare(ctx);prepare(live);showGrid();render(true,false);});
 }
 function startDraw(e){
  if(e.pointerType==='mouse'&&e.button!==0)return;
+ const role=Ink.input.role(e);
+ if(role==='ignore'){e.preventDefault();return;}
+ if(role==='navigate'){e.preventDefault();if(!draft||draft.stroke.input==='touch')navStart(e);return;}
+ if(e.pointerType==='pen'&&nav.pts.size){nav.pts.clear();}
  if(doc===sample&&tool==='eraser'){toast('Za prvu crtu odaberi olovku ili marker.');return;}
- if(e.pointerType==='touch'&&(options.penOnly||!e.isPrimary)){
-   if(options.penOnly&&!draft)toast('Uključen je unos samo olovkom.');
-   return;
- }
+ if(e.pointerType==='touch'&&!e.isPrimary)return;
  if(draft){
    if(e.pointerType!=='pen'||draft.stroke.input!=='touch')return;
    draft=null;cancelAnimationFrame(liveFrame);liveFrame=0;resetActive();
@@ -283,21 +353,23 @@ function startDraw(e){
    toEdit();
  }
  const mode=e.pointerType==='pen'&&(e.button===5||e.buttons===32)?'eraser':tool;
- const stroke={sheet:paperID,tool:mode,c:options.colors[mode]||0,w:round2(options.widths[mode]/scale),at:Date.now(),input:e.pointerType||'mouse',p:[]};
+ const stroke={sheet:paperID,tool:mode,c:options.colors[mode]||0,w:round2(options.widths[mode]/viewScale()),at:Date.now(),input:e.pointerType||'mouse',p:[]};
  styleStroke(stroke);
- draft={pointer:e.pointerId,start:e.timeStamp,stroke,rect:surface.getBoundingClientRect()};
+ draft={pointer:e.pointerId,start:e.timeStamp,stroke,rect:surface.getBoundingClientRect(),pred:[]};
  surface.setPointerCapture(e.pointerId);
- samplePoint(e);strokePreview(stroke,Infinity);
+ samplePoint(e);startIncremental();drawLive();
 }
 function move(e){
+ if(navMove(e)){e.preventDefault();return;}
  if(!draft||draft.pointer!==e.pointerId)return;
  e.preventDefault();
- const samples=e.getCoalescedEvents?.();
- if(samples?.length)for(const ev of samples)samplePoint(ev);
- samplePoint(e);
- if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;if(draft)strokePreview(draft.stroke,Infinity);});
+ for(const ev of Ink.samples(e))samplePoint(ev);
+ // Predicted samples are shown for this frame only and never stored.
+ draft.pred=draft.stroke.g?[]:Ink.predicted(e).slice(0,4).map(toPoint);
+ if(!liveFrame)liveFrame=requestAnimationFrame(()=>{liveFrame=0;drawLive();});
 }
 function finish(e){
+ if(e&&navEnd(e))return;
  if(!draft||(e&&draft.pointer!==e.pointerId))return;
  if(e?.type==='pointerup')samplePoint(e);
  const s=draft.stroke,short=draft.short;draft=null;$('measureRead').hidden=true;
@@ -305,7 +377,8 @@ function finish(e){
  if(!s.p.length||short)return;
  doc.strokes.push(s);redo.length=0;
  plan();
- if(s.g&&s.p.some(p=>Math.abs(p[0])*scale>width/2||Math.abs(p[1])*scale>height/2))resize();else render();
+ const k=viewScale(),ox=originX(),oy=originY();
+ if(s.g&&s.p.some(p=>ox+p[0]*k<0||ox+p[0]*k>width||oy+p[1]*k<0||oy+p[1]*k>height))resize();else render();
  refreshArt(paperID);storeDoc();
 }
 surface.addEventListener('pointerdown',startDraw);
@@ -447,8 +520,13 @@ function settingsMenu(){
  }
  }else if(doc.studio!=='art')toggle('Prikaži mrežu',options.grid!=='blank',v=>{options.grid=v?'squares':'blank';applyTools();});
  toggle('Svijetli papir',options.light,v=>{options.light=v;savePreferences();applyTools();render(true);refreshArt();});
- toggle('Na dodirnom zaslonu piši samo olovkom',options.penOnly,v=>{options.penOnly=v;});
- el('small','Uključi ako se dlanom oslanjaš na tablet. Miš ostaje dostupan.');
+ el('div','Unos prstom',$('contents'),'label');
+ const inputs=el('div','',$('contents'),'group');
+ for(const [key,name] of Object.entries({auto:'Automatski',pen:'Crtaj samo olovkom',touch:'Prst uvijek crta'})){
+   const b=btn(name,()=>{options.input=Ink.input.mode=key;savePreferences();settingsMenu();},'choice',inputs);
+   b.setAttribute('aria-pressed',String(options.input===key));
+ }
+ el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, dva prsta pomiču i povećavaju, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče i povećava skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]);
  toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();plan();render(true);});
  btn('Gotovo',close);
 }

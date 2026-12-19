@@ -11,6 +11,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | `src/index.html` | Ulaz aplikacije |
 | `src/css/`, `src/js/` | Moduli Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a) |
 | `src/fonts/OFL.txt` | Licenca ugrađenog fonta DM Sans |
+| `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
 | `scripts/serve.mjs` | Lokalni poslužitelj za razvoj (`127.0.0.1`) |
 | `baseline/Ductura-Studio-v11.html` | Polazni Studio 11, za usporedbu |
@@ -23,6 +24,7 @@ npm test                 # jedinični testovi, bez ovisnosti
 npm run build            # dist/app i dist/ductura-studio.html
 npm run serve            # http://127.0.0.1:5180/
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
+node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
 ```
 
 ## Pravila za izmjene

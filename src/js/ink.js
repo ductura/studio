@@ -120,7 +120,73 @@ const Ink = (() => {
    }
    return true;
  }
+ // Pen input shared by every drawing surface. Stored points keep the four field
+ // format [x,y,ms,width]; pressure and tilt only change the width, so older
+ // records and replays stay valid.
+ const HALF_PI=Math.PI/2;
+ function altitude(e){
+   if(Number.isFinite(e.altitudeAngle))return clamp(e.altitudeAngle,0,HALF_PI);
+   const tx=Number.isFinite(e.tiltX)?e.tiltX:0,ty=Number.isFinite(e.tiltY)?e.tiltY:0;
+   if(!tx&&!ty)return HALF_PI;
+   const r=Math.PI/180,t=Math.atan(Math.hypot(Math.tan(clamp(tx,-89,89)*r),Math.tan(clamp(ty,-89,89)*r)));
+   return clamp(HALF_PI-t,0,HALF_PI);
+ }
+ // Relative width for one sample. Pen: pressure (lo..lo+span), a slight widening
+ // when the pen is tilted, light smoothing against the previous width.
+ // Mouse and touch: unchanged behaviour, previous width or 1.
+ function width(e,prev,lo=.36,span=1.14){
+   if(e.pointerType!=='pen'||!(e.pressure>0))return prev||1;
+   let w=lo+span*clamp(e.pressure,0,1);
+   w*=1+.2*(1-altitude(e)/HALF_PI);
+   if(prev)w=prev*.3+w*.7;
+   return Math.round(clamp(w,.1,3)*100)/100;
+ }
+ // Who may draw. mode: 'auto' (finger draws until a pen is seen, then the finger
+ // moves the view), 'pen' (only pen and mouse draw) or 'touch' (finger always
+ // draws). A finger never draws while the pen is down or was used in the last
+ // `palm` ms. Returns 'draw', 'navigate' or 'ignore'.
+ // Once a pen is in use, a very large contact (`size`, CSS px) is treated as a palm too.
+ function decide({type,mode='auto',penSeen=false,penDown=0,lastPen=-Infinity,now=0,palm=500,size=0}){
+   if(type!=='touch')return 'draw';
+   if(penDown>0||now-lastPen<palm)return 'ignore';
+   if((penSeen||mode==='pen')&&size>=70)return 'ignore';
+   if(mode==='touch')return 'draw';
+   if(mode==='pen'||penSeen)return 'navigate';
+   return 'draw';
+ }
+ const input={mode:'auto',penSeen:false,lastPen:-Infinity,down:new Set(),
+   note(e){
+     if(e.pointerType!=='pen')return;
+     input.penSeen=true;input.lastPen=e.timeStamp;
+     if(e.type==='pointerdown')input.down.add(e.pointerId);
+     else if(e.type==='pointerup'||e.type==='pointercancel')input.down.delete(e.pointerId);
+   },
+   role(e){return decide({type:e.pointerType,mode:input.mode,penSeen:input.penSeen,penDown:e.timeStamp-input.lastPen<5000?input.down.size:0,lastPen:input.lastPen,now:e.timeStamp,size:Math.max(e.width||0,e.height||0)});},
+   // Surfaces without a view to move: a finger draws unless it is a palm.
+   accept(e){const r=input.role(e);return r==='draw'||(r==='navigate'&&input.mode==='auto'&&!input.penSeen);}
+ };
+ if(typeof window!=='undefined')for(const t of ['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(t,input.note,{capture:true,passive:true});
+ // Coalesced samples of a move (all of them, ending with the event itself) and
+ // predicted samples for display only.
+ function samples(e){const a=e.getCoalescedEvents?.();return a?.length?a:[e];}
+ function predicted(e){try{return e.getPredictedEvents?.()||[];}catch{return [];}}
+ // Incremental preview of a plain pen stroke: segments that can no longer change
+ // go to `ctx` once; the tail (with predicted points) is drawn separately.
+ function penRun(ctx,s,colors,pts,st,final){
+   ctx.save();ctx.strokeStyle=ctx.fillStyle=s.rgb||colors[s.c];ctx.globalAlpha=s.alpha??1;ctx.lineJoin=ctx.lineCap='round';
+   let {j,x,y}=st;
+   if(final&&pts.length===1){const p=pts[0];ctx.beginPath();ctx.arc(p[0],p[1],s.w*p[3]/2,0,Math.PI*2);ctx.fill();ctx.restore();return st;}
+   for(;j<pts.length;j++){
+     const u=pts[j-1],v=pts[j],ex=(u[0]+v[0])/2,ey=(u[1]+v[1])/2;
+     ctx.lineWidth=s.w*u[3];ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(u[0],u[1],ex,ey);ctx.stroke();x=ex;y=ey;
+   }
+   if(final&&pts.length>1){const u=pts.at(-1);ctx.lineWidth=s.w*u[3];ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(u[0],u[1],u[0],u[1]);ctx.stroke();}
+   ctx.restore();return {j,x,y};
+ }
+ const plainPen=s=>s.tool==='pen'&&!s.g&&!s.brush&&!s.media;
+ // Old and new point lists are checked by the same rule as validate().
+ const validPoint=(p,t=0)=>Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)&&Math.abs(p[0])<=1e6&&Math.abs(p[1])<=1e6&&p[2]>=t&&p[2]<=86400000&&p[3]>=.1&&p[3]<=3;
  function clock(ms){const t=Math.floor(ms/1000);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
- return {schedule,fit,tipAt,paint,compose,validate,clock,clamp,duration};
+ return {schedule,fit,tipAt,paint,compose,validate,clock,clamp,duration,altitude,width,decide,input,samples,predicted,penRun,plainPen,validPoint};
 })();
 if(typeof module!=='undefined')module.exports=Ink;

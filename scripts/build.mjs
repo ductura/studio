@@ -5,6 +5,7 @@
 // Bez ovisnosti. Drugi prolaz daje iste bajtove.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,7 +13,8 @@ const src = join(root, 'src');
 const dist = join(root, 'dist');
 
 export function buildStandalone(html, read) {
-  const ofl = read('fonts/OFL.txt').trim();
+  // Licence ugrađenih fontova (DM Sans, Literata) idu uz fonts.css.
+  const ofl = ['fonts/OFL.txt', 'fonts/OFL-Literata.txt'].map((p) => read(p).trim()).join('\n\n');
   let out = html.replace(/<html lang="hr">/, '<html lang="hr" data-portable>');
   // PWA veze nemaju smisla u samostalnoj datoteci.
   out = out.replace(/<link rel="manifest"[^>]*>\n?/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/g, '');
@@ -26,12 +28,28 @@ export function buildStandalone(html, read) {
   return out;
 }
 
+// Predmemorija service workera dobiva ime po sadržaju ljuske, pa svaka izmjena
+// datoteke iz popisa SHELL u src/sw.js znači novu predmemoriju kod korisnika.
+export function stampServiceWorker(sw, read) {
+  const list = sw.match(/const SHELL = \[([\s\S]*?)\];/);
+  if (!list) throw new Error('U sw.js nema popisa SHELL');
+  const files = [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((p) => p !== './');
+  const hash = createHash('sha256');
+  for (const f of files) hash.update(f + '\0').update(read(f)).update('\0');
+  hash.update(sw);
+  const version = hash.digest('hex').slice(0, 12);
+  const out = sw.replace("const VERSION = 'dev';", `const VERSION = '${version}';`);
+  if (out === sw) throw new Error('U sw.js nema oznake VERSION');
+  return out;
+}
+
 export function build() {
   const read = (p) => readFileSync(join(src, p), 'utf8');
   const html = read('index.html');
   if (existsSync(dist)) rmSync(dist, { recursive: true });
   mkdirSync(dist, { recursive: true });
   cpSync(src, join(dist, 'app'), { recursive: true });
+  writeFileSync(join(dist, 'app', 'sw.js'), stampServiceWorker(read('sw.js'), (p) => readFileSync(join(src, p))));
   const standalone = buildStandalone(html, read);
   writeFileSync(join(dist, 'ductura-studio.html'), standalone);
   return { bytes: Buffer.byteLength(standalone) };

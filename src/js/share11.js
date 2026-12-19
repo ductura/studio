@@ -261,7 +261,7 @@ function share11(d=doc){
      for(const [name,n] of archive.counts){el('span',name,list);el('strong',String(n),list);}
      el('small','Otisak sadržaja · SHA-256',page);el('code',archive.sha,page);
      const details=el('details','',page);
-     el('summary','Cijeli JSON izvoza · '+Math.ceil(archive.file.size/1024)+' kB',details);
+     el('summary','Cijeli JSON izvoza · '+Math.ceil(archive.file.size/1000)+' kB',details);
      const raw=el('textarea','',details);raw.readOnly=true;raw.wrap='off';raw.setAttribute('aria-label','Potpuni sadržaj datoteke');
      details.ontoggle=()=>raw.value=details.open?archive.raw:'';
      const actions=el('div','',controls,'shFlow11');

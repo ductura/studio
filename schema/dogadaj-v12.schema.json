@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ductura.hr/schema/dogadaj-v12.schema.json",
+  "title": "Ductura događaj, shema v12",
+  "description": "Jedan zapis za Studio, Connect i reprodukciju. Vidi STUDIO-V12-CONNECT.md, odjeljak 4.4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "id", "project", "source", "type", "at", "timing", "granularity", "privacy"],
+  "properties": {
+    "v": { "const": 12 },
+    "id": { "type": "string", "pattern": "^evt_[A-Za-z0-9_-]{1,80}$" },
+    "project": { "type": "string", "pattern": "^prj_[A-Za-z0-9_-]{1,80}$" },
+    "variant": { "type": ["string", "null"], "pattern": "^var_[A-Za-z0-9_-]{1,80}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["studio", "word", "autocad", "blender", "photoshop", "illustrator", "revit", "import"] },
+        "app": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Naziv i verzija programa ako je poznata" },
+        "file": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^/\\\\]+$", "description": "Naziv praćene datoteke, bez putanje" }
+      }
+    },
+    "type": { "enum": ["edit", "save", "snapshot", "import", "comment", "revision", "share", "export"] },
+    "at": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2})$" },
+    "timing": { "enum": ["recorded", "file-mtime", "estimated", "sample"], "description": "Obavezno. Ogledna vremena imaju sample, vrijeme izmjene datoteke file-mtime." },
+    "granularity": { "enum": ["action", "save"], "description": "action: potez u Studiju; save: spremljena verzija iz vanjskog programa" },
+    "hash": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$", "description": "SHA-256 sadržaja ili snimke" },
+    "parent": { "type": ["string", "null"], "pattern": "^evt_[A-Za-z0-9_-]{1,80}$" },
+    "group": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
+    "payload": { "type": ["string", "null"], "minLength": 1, "maxLength": 255, "description": "Referenca na blob u pohrani. U paketu .ductura je null." },
+    "privacy": { "enum": ["private", "phase", "final"] }
+  }
+}
