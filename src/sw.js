@@ -147,4 +147,30 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
   });
 }
 
+// P-072: primanje dijeljenja iz sustavnog izbornika (share_target). Datoteke ostaju u predmemoriji
+// preglednika samo dok ih Studio ne preuzme; ništa ne ide na mrežu.
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'POST') return;
+    const scope = new URL(self.registration ? self.registration.scope : './', self.location.href).href;
+    if (req.url !== new URL('dijeli', scope).href) return;
+    event.respondWith((async () => {
+      const cache = await caches.open('ductura-share');
+      for (const key of await cache.keys()) await cache.delete(key);
+      try {
+        const form = await req.formData();
+        let i = 0;
+        for (const f of form.getAll('datoteke')) {
+          if (typeof f === 'string' || i >= 5 || f.size > 20000000) continue;
+          await cache.put(new URL('dijeljeno/' + i++, scope).href, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'datoteka') } }));
+        }
+        const text = ['title', 'text', 'url'].map((k) => form.get(k)).filter((v) => typeof v === 'string' && v).join('\n');
+        if (text) await cache.put(new URL('dijeljeno/tekst', scope).href, new Response(text.slice(0, 20000)));
+      } catch (e) { /* prazno dijeljenje: Studio se otvara normalno */ }
+      return Response.redirect(new URL('./?podijeljeno=1', scope).href, 303);
+    })());
+  });
+}
+
 if (typeof module !== 'undefined') module.exports = { SHELL, VERSION };

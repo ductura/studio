@@ -34,3 +34,15 @@ test('P-037: pojmovnik postoji i zabranjene inačice naziva se ne koriste', () =
   ];
   for (const re of forbidden) assert.deepEqual(scan(re), [], String(re));
 });
+
+test('P-072: manifest ima file_handlers, launch_handler i share_target', () => {
+  const m = JSON.parse(read('src/manifest.webmanifest'));
+  const ext = m.file_handlers.flatMap((h) => Object.values(h.accept).flat());
+  assert.ok(ext.includes('.ductura') && ext.includes('.dkopija'));
+  assert.ok(m.launch_handler.client_mode.length > 0);
+  assert.equal(m.share_target.method, 'POST');
+  assert.equal(m.share_target.enctype, 'multipart/form-data');
+  assert.ok(m.share_target.params.files[0].accept.includes('image/png'));
+  const sw = read('src/sw.js');
+  assert.ok(sw.includes("'dijeli'"), 'service worker obrađuje share_target');
+});

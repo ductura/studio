@@ -208,6 +208,49 @@ await check('P-071: nova verzija ne osvježava stranicu bez potvrde; osvježava 
   } finally { await ctx.close(); server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
+await check('P-072: otvaranje datoteka i primanje dijeljenja (share_target)', async () => {
+  const { createServer } = await import('node:http');
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { extname } = await import('node:path');
+  const dir = join(root, 'dist', 'app');
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const server = createServer((req, res) => {
+    const p = new URL(req.url, 'http://x').pathname; const f = join(dir, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(dir) || !existsSync(f)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }).end(readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(base + '?prikaz=studiji'); await page.waitForTimeout(1200);
+    await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForTimeout(1000);
+    // dijeljena slika dolazi kroz POST na /dijeli
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 20, 20);
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const fd = new FormData(); fd.append('datoteke', new File([blob], 'galerija.png', { type: 'image/png' }));
+      const res = await fetch('dijeli', { method: 'POST', body: fd, redirect: 'manual' });
+      window.__postStatus = res.type;
+    });
+    await page.evaluate(() => Ux13.takeShared(true)); await page.waitForTimeout(800);
+    assert.equal(await page.locator('#modalName').textContent(), 'Provjeri uvoz');
+    assert.equal(await page.locator('#contents .externalTitle').textContent(), 'galerija.png');
+    // šifrirana kopija: zaglavlje DUCTURA7 otvara unos koda s već odabranom datotekom
+    await page.evaluate(async () => {
+      const bytes = new Uint8Array(60); bytes.set(new TextEncoder().encode('DUCTURA7'));
+      await Ux13.openFile(new File([bytes], 'Ductura-2026.dkopija'));
+    });
+    assert.equal(await page.locator('#modalName').textContent(), 'Otvori šifrirani prijenos');
+    assert.equal(await page.evaluate(() => document.querySelector('#contents input[type=file]').files[0].name), 'Ductura-2026.dkopija');
+    // ZIP paket: poruka, bez pogreške
+    await page.evaluate(async () => { dialog.close(); await Ux13.openFile(new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0])], 'rad.ductura')); });
+    assert.match(await page.locator('#toast').textContent(), /paket za glavnu Ducturu/);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); server.close(); }
+});
+
 await browser.close();
 for (const r of results) console.log(r.join(' · '));
 process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0);

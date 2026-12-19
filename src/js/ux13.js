@@ -347,6 +347,59 @@ const Ux13=(()=>{
  });
  window.aboutApp13=aboutApp;
 
+ // ---------- P-072: otvaranje datoteka (launchQueue) i primanje dijeljenja ----------
+ function feed(file,kind){
+  // Koristi postojeći tijek uvoza (pickFile) s već odabranom datotekom.
+  const input=$('externalFile');
+  input.click=()=>{};
+  try{pickFile(kind);}finally{delete input.click;}
+  const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;
+  input.onchange();
+ }
+ async function openFile(file){
+  const head=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const ascii=String.fromCharCode(...head);
+  const name=(file.name||'').toLowerCase();
+  if(ascii.startsWith('DUCTURA7')){
+   receive7();
+   const picker=document.querySelector('#contents input[type=file]');
+   if(picker){const dt=new DataTransfer();dt.items.add(file);picker.files=dt.files;}
+   toast('Upiši kod prijenosa da otključaš kopiju.');
+  }else if(ascii.startsWith('PK')){
+   toast('Ovo je paket za glavnu Ducturu. Uvezi ga u Ducturi.');
+  }else if(ascii.trimStart().startsWith('{')||name.endsWith('.json')){
+   await inspectCopy8(file);
+  }else if(ascii.startsWith('\x89PNG')||(head[0]===255&&head[1]===216)||(ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WEBP')){
+   feed(file,'image');
+  }else if(/\.(txt|md|c|h|cpp|py|js)$/.test(name)){
+   feed(file,'text');
+  }else toast('Studio ne može otvoriti ovu datoteku. Uvezi je preko Uvezi datoteku.');
+ }
+ async function takeShared(force=false){
+  if(!force&&new URLSearchParams(location.search).get('podijeljeno')!=='1')return;
+  try{history.replaceState(null,'',location.pathname);}catch{}
+  if(!window.caches)return;
+  const cache=await caches.open('ductura-share');
+  const keys=await cache.keys();
+  const files=[];let text='';
+  for(const req of keys){
+   const res=await cache.match(req);
+   if(req.url.endsWith('/tekst'))text=await res.text();
+   else{const blob=await res.blob();files.push(new File([blob],decodeURIComponent(res.headers.get('x-name')||'datoteka'),{type:blob.type}));}
+  }
+  for(const req of keys)await cache.delete(req);
+  if(files.length){close();await openFile(files[0]);return;}
+  if(text){
+   close();useDoc(studioSheet(null),'text');
+   $('editor').focus();document.execCommand('insertText',false,text);
+   toast('Podijeljeni tekst je u novoj bilješci.');
+  }
+ }
+ if('launchQueue' in window)launchQueue.setConsumer(async params=>{
+  for(const handle of params.files||[]){try{await openFile(await handle.getFile());}catch{toast('Datoteku nije moguće otvoriti.');}}
+ });
+ takeShared();
+
  // ---------- P-073: izvoz kroz sustavno dijeljenje gdje postoji ----------
  const MIME={png:'image/png',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',mid:'audio/midi',ipynb:'application/x-ipynb+json',json:'application/json',html:'text/html',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',obj:'text/plain',txt:'text/plain',ductura:'application/zip',dkopija:'application/octet-stream'};
  const touchLike=()=>!!window.matchMedia?.('(pointer: coarse)').matches||/Android|iPhone|iPad|iPod/.test(navigator.userAgent||'');
@@ -384,5 +437,5 @@ const Ux13=(()=>{
  };
 
  applySpell();applyFaculty();maybeFirstSteps();
- return {share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ return {openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
 })();
