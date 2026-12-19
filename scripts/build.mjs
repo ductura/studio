@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } fr
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { transformSync } from 'esbuild';
+import { transformSync, buildSync } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
@@ -95,6 +95,22 @@ export function minify(path, text) {
   return transformSync(text, { loader, minify: true, charset: 'utf8', legalComments: 'none', logLevel: 'silent' }).code;
 }
 
+// ES moduli (P-048): ulaz src/js/main.mjs sklapa se esbuildom u jednu klasičnu (IIFE) skriptu js/main.js,
+// koja u index.html stoji na mjestu prve skripte i izvršava se sinkrono, pa klasične skripte vide
+// module kao globale. Isti tekst ide u dist/app i, umetnut, u samostalni HTML (CSP otisak se računa u buildu).
+// Izvorne datoteke modula (src/js/main.mjs, src/js/podaci/) ne idu u dist/app: nijedna stranica ih ne učitava.
+export const BUNDLES = { 'js/main.js': 'js/main.mjs' };
+export const MODULE_SOURCES = ['js/main.mjs', 'js/podaci'];
+export function bundle(entry, { debug = false, sourcemap = false } = {}) {
+  const r = buildSync({
+    entryPoints: [join(src, entry)], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'esnext',
+    minify: !debug, charset: 'utf8', legalComments: 'none', logLevel: 'silent', sourcemap: sourcemap ? 'inline' : false, banner: { js: "'use strict';" },
+  });
+  return r.outputFiles[0].text;
+}
+// Tekst datoteke iz src/ kakav je u izgrađenom izlazu: paketi iz modula ili izvorna datoteka.
+export const sourceText = (p, { debug = false } = {}) => (BUNDLES[p] ? bundle(BUNDLES[p], { debug }) : readFileSync(join(src, p), 'utf8'));
+
 const sha = (data) => createHash('sha256').update(data).digest('hex');
 
 // Otisak svake datoteke ide u ?v= u index.html (promijeni se samo kad se ta datoteka promijeni).
@@ -104,12 +120,13 @@ export function stampAssets(html, hashOf) {
 
 export function build({ debug = process.env.BUILD_DEBUG === '1' } = {}) {
   const raw = (p) => readFileSync(join(src, p));
-  const text = (p) => (debug ? raw(p).toString('utf8') : minify(p, raw(p).toString('utf8')));
+  const text = (p) => (BUNDLES[p] ? bundle(BUNDLES[p], { debug }) : debug ? raw(p).toString('utf8') : minify(p, raw(p).toString('utf8')));
   const html = raw('index.html').toString('utf8');
   if (existsSync(dist)) rmSync(dist, { recursive: true });
   mkdirSync(dist, { recursive: true });
   const app = join(dist, 'app');
   cpSync(src, app, { recursive: true });
+  for (const m of MODULE_SOURCES) rmSync(join(app, m), { recursive: true });
   // Sažete (ili izvorne) inačice JS-a i CSS-a, i iste bajtove u samostalnom HTML-u.
   const built = new Map();
   const assets = [...html.matchAll(/(?:href|src)="((?:css|js)\/[^"?]+)/g)].map((m) => m[1]).concat(lazyFiles(html));

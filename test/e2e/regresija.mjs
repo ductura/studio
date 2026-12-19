@@ -38,6 +38,7 @@ const names = (page) => page.evaluate('[...docs.values()].map(d=>d.name)');
 
 let failed = 0;
 async function flow(name, fn) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const t0 = Date.now();
   let s;
   try {
@@ -237,6 +238,76 @@ await flow('zapis pogrešaka: namjerna pogreška u O aplikaciji, bez sadržaja r
   const text = await page.locator('.errlog13').textContent();
   assert.match(text, /Namjerna pogreška regresije/);
   assert.match(text, /ne sadrži tekst ni poteze/);
+});
+
+await flow('oblikovanje teksta bez execCommand: podebljano, kurziv, popis, citat, odlomci, lijepljenje', async ({ page }) => {
+  await page.evaluate("if(dialog.open)close();useDoc(newDoc(false),'text')"); await page.waitForTimeout(300);
+  const html = () => page.evaluate("document.querySelector('#editor').innerHTML");
+  const body = () => page.evaluate('doc.body');
+  const pressed = (cmd) => page.evaluate((c) => document.querySelector(`#format [data-cmd=${c}]`).getAttribute('aria-pressed'), cmd);
+  const btn = (cmd) => page.locator(`#format [data-cmd=${cmd}]`).click();
+  const reset = async () => { await page.evaluate("editor.innerHTML='<p><br></p>';focusAtEnd()"); };
+  await page.locator('#editor').click();
+  // odlomci: Enter daje p, ne div
+  await page.keyboard.type('Prvi'); await page.keyboard.press('Enter'); await page.keyboard.type('Drugi');
+  assert.match(await body(), /^<p>Prvi<\/p><p>Drugi<\/p>$/);
+  // podebljano na cijelom odabiru i povratak
+  await page.keyboard.press('ControlOrMeta+A'); await btn('bold');
+  assert.match(await body(), /<p><b>Prvi<\/b><\/p><p><b>Drugi<\/b><\/p>/);
+  assert.equal(await pressed('bold'), 'true');
+  await btn('bold');
+  assert.equal(await body(), '<p>Prvi</p><p>Drugi</p>');
+  assert.equal(await pressed('bold'), 'false');
+  // djelomičan odabir
+  await reset(); await page.keyboard.type('abcdef');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await btn('bold'); await btn('italic');
+  assert.equal(await body(), '<p>abc<b><i>def</i></b></p>');
+  await btn('bold');
+  assert.equal(await body(), '<p>abc<i>def</i></p>');
+  // podcrtano, pa zajedno s prethodnim tekstom (miješano stanje ne daje pritisnuto)
+  await page.keyboard.press('ControlOrMeta+A'); await btn('underline');
+  assert.equal(await body(), '<p><u>abc</u><i><u>def</u></i></p>');
+  assert.equal(await pressed('underline'), 'true');
+  await btn('underline');
+  assert.equal(await body(), '<p>abc<i>def</i></p>');
+  assert.equal(await pressed('italic'), 'false'); // mješoviti odabir
+  await btn('italic');
+  assert.equal(await body(), '<p><i>abcdef</i></p>');
+  await btn('italic');
+  assert.equal(await body(), '<p>abcdef</p>');
+  // podebljano na točki umetanja: ostaje do pomaka, bez nevidljivih znakova u zapisu
+  await reset(); await page.keyboard.type('ab'); await btn('bold'); await page.keyboard.type('cd');
+  assert.equal(await body(), '<p>ab<b>cd</b></p>');
+  await btn('bold'); await page.keyboard.type('ef');
+  assert.equal(await body(), '<p>ab<b>cd</b>ef</p>');
+  // popis i citat
+  await reset(); await page.keyboard.type('stavka'); await btn('insertUnorderedList');
+  assert.equal(await body(), '<ul><li>stavka</li></ul>');
+  assert.equal(await pressed('insertUnorderedList'), 'true');
+  await page.keyboard.press('Enter'); await page.keyboard.type('druga');
+  assert.equal(await body(), '<ul><li>stavka</li><li>druga</li></ul>');
+  await btn('insertUnorderedList');
+  assert.equal(await body(), '<ul><li>stavka</li></ul><p>druga</p>');
+  await reset(); await page.keyboard.type('misao'); await page.locator('#quote').click();
+  assert.equal(await body(), '<blockquote>misao</blockquote>');
+  assert.equal(await page.locator('#quote').getAttribute('aria-pressed'), 'true');
+  await page.locator('#quote').click();
+  assert.equal(await body(), '<p>misao</p>');
+  await page.evaluate("focusSaved();Rich.format(editor,'formatBlock','h1');recordText('format')");
+  assert.equal(await body(), '<h1>misao</h1>');
+  assert.equal(await page.evaluate("document.querySelector('#blockStyle').firstElementChild.textContent"), 'Naslov');
+  // lijepljenje običnog teksta: novi redovi postaju odlomci, oznake se ne lijepe
+  await reset();
+  await page.evaluate(() => {
+    const dt = new DataTransfer(); dt.setData('text/plain', 'jedan\ndva'); dt.setData('text/html', '<script>x</script><b>ne</b>');
+    document.querySelector('#editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  assert.equal(await body(), '<p>jedan</p><p>dva</p>');
+  // umetanje oznake skice usred teksta
+  await reset(); await page.keyboard.type('ab');
+  await page.evaluate("Rich.insertHTML(editor,Draft.figure(1)+'<br>')");
+  assert.match(await html(), /ab<span data-fig="1" contenteditable="false">/);
 });
 
 await browser.close();

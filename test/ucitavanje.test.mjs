@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import * as espree from 'espree';
 import * as eslintScope from 'eslint-scope';
-import { buildStandalone, lazyGroups, lazyFiles, stampLazy, embedLazy, build } from '../scripts/build.mjs';
+import { buildStandalone, lazyGroups, lazyFiles, stampLazy, embedLazy, build, sourceText } from '../scripts/build.mjs';
 import { loadModules, EAGER, LAZY } from './pomocno/moduli.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,7 +40,8 @@ test('skupine: datoteke postoje, nisu u index.html kao skripte i nemaju ponavlja
   for (const f of files) assert.ok(existsSync(src(f)), `nema datoteke ${f}`);
   const scripts = [...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map((m) => cleanName(m[1]));
   for (const f of files) assert.ok(!scripts.includes(f), `${f} je i u skupini i u index.html`);
-  assert.equal(scripts[0], 'js/ucitavanje.js', 'loader mora biti prva skripta (zamjene se definiraju prije ostalih)');
+  assert.equal(scripts[0], 'js/main.js', 'js/main.js je prva skripta');
+  assert.equal(scripts[1], 'js/ucitavanje.js', 'loader je odmah iza js/main.js (zamjene se definiraju prije ostalih)');
   assert.ok(html.indexOf('id="skupine17"') < html.indexOf('js/ucitavanje.js'), 'popis skupina ide prije loadera');
   for (const [dep, list] of Object.entries(Ucitavanje.OVISNOSTI)) for (const n of [dep, ...list]) assert.ok(groups[n], `ovisnost na nepoznatu skupinu ${n}`);
   for (const [k, g] of Object.entries(Ucitavanje.STUDIJI)) assert.ok(groups[g], `studio ${k} upućuje na nepoznatu skupinu`);
@@ -168,7 +169,7 @@ test('neuspjelo učitavanje ne ostavlja skupinu označenu učitanom i javlja se 
 });
 
 test('samostalni HTML: skupine su ugrađene kao tekst koji se ne izvršava, svaka s hashem u CSP-u', () => {
-  const out = buildStandalone(html, read);
+  const out = buildStandalone(html, sourceText);
   assert.ok(!/<script[^>]* src=/.test(out));
   const csp = out.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)[1];
   assert.doesNotMatch(csp, /unsafe-eval/);
@@ -207,4 +208,24 @@ test('build: dist/app sadrži sažete datoteke skupina s otiscima u otisci.json'
   }
   assert.ok(files);
   for (const list of Object.values(lazyGroups(idx))) for (const p of list) assert.match(p, /\?v=[0-9a-f]{10}$/);
+});
+
+test('Studiji.exportLegacy: izvoznik još nije registriran, skupina se učita pa izvoz teče', async () => {
+  // samo registar, bez skupina: izvoznici se registriraju tek kad se skupina učita
+  const ctx = vm.createContext({ setTimeout, Promise });
+  const Studiji = vm.runInContext(read('js/studiji.js') + '\n;Studiji', ctx);
+  const m = { units: 100, price: 5, cost: 2, fixed: 10 };
+  // bez loadera i bez izvoznika izvoz se ne obavlja
+  assert.equal(Studiji.exportLegacy('economy', m), false);
+  // s loaderom: skupina 'polja' registrira izvoznik, izvoz dobiva stanje iz zapisa
+  let got = null, loaded = 0;
+  ctx.Ucitavanje = { neucitan: (k) => k === 'economy', studio: async () => { loaded++; Studiji.exporter('economy', (s) => { got = s; }); } };
+  try {
+    assert.equal(Studiji.exportLegacy('economy', m), true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(loaded, 1);
+    assert.equal(got.rows.length, 3);
+    assert.equal(Studiji.exportLegacy('economy', m), true, 'registriran izvoznik radi odmah');
+    assert.equal(loaded, 1);
+  } finally { delete ctx.Ucitavanje; }
 });

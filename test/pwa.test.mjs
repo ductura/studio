@@ -5,11 +5,12 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { buildStandalone, stampServiceWorker } from '../scripts/build.mjs';
+import { buildStandalone, stampServiceWorker, BUNDLES } from '../scripts/build.mjs';
+import { readSrc } from './pomocno/izvori.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (p) => join(root, 'src', p);
-const read = (p) => readFileSync(src(p), 'utf8');
+const read = readSrc;
 const html = read('index.html');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 
@@ -45,7 +46,7 @@ test('popis service workera sadrži samo postojeće datoteke, bez ponavljanja', 
   const { SHELL, VERSION } = loadSw();
   assert.equal(VERSION, 'dev');
   assert.equal(new Set(SHELL).size, SHELL.length);
-  for (const f of SHELL) if (f !== './') assert.ok(existsSync(src(f)), `nema datoteke ${f}`);
+  for (const f of SHELL) if (f !== './') assert.ok(BUNDLES[f] ? existsSync(src(BUNDLES[f])) : existsSync(src(f)), `nema datoteke ${f}`);
   const extra = SHELL.filter((f) => !['./', 'index.html'].includes(f) && !f.startsWith('icons/') && !f.startsWith('fonts/') && !referenced().includes(f));
   assert.equal(extra.join(', '), '', 'u SHELL su datoteke koje index.html ne koristi');
 });
@@ -93,10 +94,10 @@ test('samostalni HTML nema manifest ni apple-touch-icon, ali ima pwa12', () => {
 
 test('build upisuje verziju predmemorije prema sadržaju ljuske', () => {
   const sw = read('sw.js');
-  const a = stampServiceWorker(sw, (p) => readFileSync(src(p)));
+  const a = stampServiceWorker(sw, readSrc);
   assert.match(a, /const VERSION = '[0-9a-f]{12}';/);
-  assert.equal(a, stampServiceWorker(sw, (p) => readFileSync(src(p))));
-  const b = stampServiceWorker(sw, (p) => (p === 'js/pwa12.js' ? Buffer.from('promjena') : readFileSync(src(p))));
+  assert.equal(a, stampServiceWorker(sw, readSrc));
+  const b = stampServiceWorker(sw, (p) => (p === 'js/pwa12.js' ? Buffer.from('promjena') : readSrc(p)));
   assert.notEqual(a, b);
 });
 

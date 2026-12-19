@@ -1,7 +1,7 @@
 // Učitava globalne skripte iz src/js u zajednički vm kontekst (kao preglednik, redom iz index.html),
 // ali samo one koje se izvoze za Node. Vraća njihove module.exports po nazivu datoteke.
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
@@ -12,6 +12,8 @@ const indexHtml = readFileSync(join(root, 'src', 'index.html'), 'utf8');
 export const EAGER = [...indexHtml.matchAll(/<script[^>]* src="js\/([^"?]+)\.js/g)].map((m) => m[1]);
 export const LAZY = Object.values(JSON.parse(indexHtml.match(/id="skupine17">([^<]*)</)[1])).flat().map((p) => p.replace(/^js\//, '').replace(/\.js.*$/, ''));
 export const ORDER = [...EAGER, ...LAZY];
+// Klasične skripte koje se izvoze za Node (module.exports). Sklopljeni ES moduli (js/main.js) nemaju datoteku u src/ i testiraju se uvozom.
+const classic = ORDER.filter((n) => existsSync(join(root, 'src', 'js', n + '.js')));
 
 export function loadModules() {
   const ctx = vm.createContext({
@@ -21,7 +23,7 @@ export function loadModules() {
   });
   const exports = {};
   const skipped = {};
-  for (const name of ORDER) {
+  for (const name of classic) {
     const code = readFileSync(join(root, 'src', 'js', name + '.js'), 'utf8');
     if (!/module\.exports/.test(code)) continue;
     ctx.module = { exports: {} };

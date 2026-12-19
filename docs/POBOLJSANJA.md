@@ -1000,6 +1000,8 @@ Redoslijed po valovima iz P-052, s mjerljivim ciljem u svakom: broj globalnih im
 
 Prije promjene koda napisati po jedan regresijski tok za svaki od 12 studija (sada ih test/e2e/regresija.mjs samo otvara, a snimanje nota i kat u arhitekturi su jedini dublji tokovi). Migracija spremljenih stanja ide kroz `Pro10.valid` i `Media.validate`; test za svaki stari oblik (Labs, specialistFields, Pro10) mora ostati.
 
+**Stanje (prvi korak).** `src/js/studiji.js` (`Studiji`) je jedini izvor naziva, ikona, sažetaka, skupina, primjera i izvoza 12 studija; `Labs.fields`, `specialistFields`, tablice naziva i redoslijed kartica izvedeni su iz njega. Nova bilješka za šest studija iz Labsa otvara Pro10; stari zapisi (`kind: math` itd.) i dalje se čitaju kroz Media i Labs. Ekonomija ima jedan CSV izvoz (`Plan-radionice.csv`, fields10.js); stari zapis se pretvara u stanje Pro10. Preostalo: krug, glazba i grafika još otvaraju dijalog (desk.js) iz „Nova bilješka”, što regresija traži; prebacivanje na Pro10 i uklanjanje Labs.attach traži migraciju starih zapisa u stanja Pro10.
+
 ### P-050: CSS
 
 Dodati skriptu koja iz izgrađenog CSS-a ispisuje svojstva istog selektora definirana u više datoteka, kao test; prije spajanja slojeva snimiti snimke (mobilno 390x844, stolno 1440x900) svih 12 studija iz regresije i usporediti piksele nakon svakog spajanja. Sažimanje (P-055) već hvata pogreške sintakse CSS-a.
@@ -1013,3 +1015,7 @@ Pozive (notebook.js 4, sheets-ui.js 1) prvo izolirati u jednu funkciju, a test o
 Izvedeno (djelomično): popis skupina je JSON u `index.html` (`#skupine17`), loader je `src/js/ucitavanje.js`. Ljuska imena iz skupina zove preko zamjena (`GLOBALI`): prvi poziv učita skupinu pa pozove pravu funkciju. Zapis rada koji koristi studio, obranu ili mentorstvo prolazi `Ucitavanje.zaDokument` prije provjere (pohrana pri pokretanju, uvoz, oporavak, sinkronizacija), pa se skupina učita prije prikaza. Ogledni projekti na početnom zaslonu čekaju kraj učitavanja stranice. Mjerenje i nalazi su u opisu PR-a; `node test/e2e/mjerenje.mjs`.
 
 Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju ostati u SHELL popisu service workera (inače ne rade izvan mreže), a u samostalnom HTML-u ostaju umetnuti. Mjerenje prije i poslije: DOMContentLoaded uz četverostruko usporen CPU (kriterij ispod 1.000 ms). Zasebne fontove (P-018) već učitava preglednik tek kad zatreba.
+
+### P-048 i P-052: stanje nakon vala podataka
+
+Val 1 (sloj podataka) je napravljen: pogreške, format, pohrana, migracije i radnik su ES moduli u `src/js/podaci/`, sklopljeni u `js/main.js` (prva skripta), s mostom od 5 imena. Plan sljedećih valova i popis mosta su u [MODULI.md](MODULI.md).

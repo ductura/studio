@@ -5,9 +5,10 @@ import { readFileSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildStandalone } from '../scripts/build.mjs';
+import { readSrc } from './pomocno/izvori.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(join(root, 'src', p), 'utf8');
+const read = readSrc;
 
 test('fonts.css ispod 70 KB i bez base64 TTF-a', () => {
   const css = read('css/fonts.css');

@@ -1,13 +1,13 @@
 // Samostalni HTML izgrađen iz src/: build radi, deterministički je i ne ostavlja vanjske poveznice.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildStandalone } from '../scripts/build.mjs';
+import { readSrc } from './pomocno/izvori.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(join(root, 'src', p), 'utf8');
+const read = readSrc;
 
 test('build ne ostavlja vanjske skripte ni stilove', () => {
   const out = buildStandalone(read('index.html'), read);

@@ -1,11 +1,13 @@
 // P-051: ESLint samo za prave greške, bez pravila o stilu.
-// Skripte u src/js su globalne (bez modula), pa se popis globalnih imena računa iz
-// deklaracija na vrhu svih datoteka src/js (isti pristup vrijedi do prelaska na ES module, P-048).
+// Klasične skripte u src/js/*.js su globalne, pa se popis globalnih imena računa iz deklaracija na vrhu
+// svih tih datoteka, uz prijelazni most ES modula (src/js/podaci/most.js, P-048). Moduli (src/js/podaci/**, main.mjs)
+// uvoze međusobno izričito; klasična imena koja još čitaju (db, digest, toast...) dolaze iz istog popisa.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as espree from 'espree';
 import globals from 'globals';
+import { MOST } from './src/js/podaci/most.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const jsDir = join(root, 'src', 'js');
@@ -21,7 +23,7 @@ function patternNames(p, out) {
 
 function topLevelNames() {
   const names = new Set();
-  for (const f of readdirSync(jsDir).filter((n) => n.endsWith('.js'))) {
+  for (const f of readdirSync(jsDir).filter((n) => n.endsWith('.js'))) { // samo klasične skripte, ne podmape
     const ast = espree.parse(readFileSync(join(jsDir, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'script' });
     for (const n of ast.body) {
       const out = [];
@@ -32,6 +34,8 @@ function topLevelNames() {
   }
   return Object.fromEntries([...names].map((n) => [n, 'readonly']));
 }
+const classicGlobals = topLevelNames();
+const bridged = Object.fromEntries(Object.keys(MOST).map((n) => [n, 'readonly']));
 
 const shared = {
   'no-undef': 'error',
@@ -64,7 +68,7 @@ const shared = {
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'baseline/**', 'test/e2e/out/**'] },
   {
-    files: ['src/js/**/*.js'],
+    files: ['src/js/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'script',
@@ -72,11 +76,18 @@ export default [
       globals: { ...globals.browser, module: 'readonly', portableApp: 'readonly',
         // ux13.js ih postavlja na window (pretraga i oznake), home11.js ih koristi.
         searchText13: 'readonly', hit13: 'readonly', snippet13: 'readonly', parseTags13: 'readonly', tagList13: 'readonly',
-        ...topLevelNames() },
+        ...classicGlobals, ...bridged },
     },
     linterOptions: { reportUnusedDisableDirectives: true },
     // Deklaracije na vrhu su same globalna imena, pa se ne smiju javljati kao ponovne deklaracije ni kao neiskorištene.
     rules: { ...shared, 'no-redeclare': 'off', 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', vars: 'local' }] },
+  },
+  {
+    // ES moduli: izričiti import/export; klasična imena su samo za čitanje i svako je zapis u docs/MODULI.md.
+    files: ['src/js/podaci/**/*.js', 'src/js/main.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals } },
+    linterOptions: { reportUnusedDisableDirectives: true },
+    rules: shared,
   },
   {
     files: ['src/sw.js'],

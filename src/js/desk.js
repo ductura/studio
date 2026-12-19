@@ -1,9 +1,4 @@
 'use strict';
-const specialistFields={
- circuit:{title:'Elektrotehnika',icon:'circuit',summary:'Strujni krug, izračun struje i primjer u C-u.',sample:'Dva otpornika',tools:[]},
- music:{title:'Glazba',icon:'music',summary:'Note, ritam, slušanje i izvoz u MIDI.',sample:'Mala etida',tools:[]},
- graphic:{title:'Grafički dizajn',icon:'graphic',summary:'Plakat, tipografija, paleta i vektorski izvoz.',sample:'Plima',tools:[]}
-};
 function specialExample(d,mode){
  if(typeof Labs!=='undefined'&&Labs.kinds.includes(mode))return Labs.demo(d,mode);
  const texts={
@@ -11,7 +6,7 @@ function specialExample(d,mode){
    music:['Mala etida','Počinjem uzlaznim motivom koji se zaustavlja na višem tonu.','Odgovor','Druga fraza spušta se prema početku.','Završetak','Vraćam se na C. Posljednjem tonu ostavljam dva otkucaja.'],
    graphic:['Plima','Postavljam naslov festivala i provjeravam kontrast.','Ritam','Ponavljam krug u nekoliko veličina.','Završna inačica','Toplu paletu povezujem s motivom mora i zalaska sunca.']
  }[mode];
- d.studio=mode;d.name=specialistFields[mode].sample;
+ d.studio=mode;d.name=Studiji.get(mode).sample;
  let t=Date.now()-4000000;
  const set=(html,step=47)=>{d.edits.push(Draft.delta(d.body,html,t,'example'));d.body=html;t+=step;};
  const type=(tag,txt)=>{const prev=d.body;let partial='';for(const c of txt){partial+=c;set(prev+'<'+tag+'>'+partial+'</'+tag+'>');}};
@@ -32,9 +27,8 @@ function specialExample(d,mode){
 }
 function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media).at(-1)?.media;}
 function objectType(mode){return Media.fields.includes(mode)?mode:'model';}
-const titleFor={circuit:'Strujni krug',music:'Notni zapis',graphic:'Uredi plakat',model:'3D model'};
-const exportsFor={circuit:'Primjer u C-u',music:'MIDI',graphic:'SVG',model:'OBJ'};
-for(const [k,f] of Object.entries(Labs.fields)){titleFor[k]=f.task;exportsFor[k]=k==='code'?'IPYNB':k==='economy'?'CSV':'PNG';}
+const titleFor={},exportsFor={};
+for(const k of [...Studiji.mediaFields(),'model']){titleFor[k]=Studiji.desk(k).task;exportsFor[k]=Studiji.desk(k).out;}
 function saveItem(m){
  if(Labs.kinds.includes(m.kind))return Labs.output(m);
  const out=(data,type,name)=>download(new Blob([data],{type}),name);
