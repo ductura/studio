@@ -1,8 +1,0 @@
-#dialog[data-page=peer10]{width:min(560px,calc(100vw - 22px));scrollbar-width:thin}
-#dialog[data-page=peer10] #contents{grid-template-columns:minmax(0,1fr)}
-.peerBox10{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
-.peerBox10 textarea{resize:vertical;min-height:84px;max-height:24dvh;background:var(--base);padding:11px 13px;color:var(--text);border-radius:11px;border:1px solid #ffffff27;font:16px/1.35 monospace;user-select:text;-webkit-user-select:text}
-.peerBox10 textarea[readonly]{font-size:13px;color:#b1b8bf}
-#contents .peerBox10 small{line-height:1.55}
-.peerBox10 progress{width:100%;accent-color:var(--gold)}
-.peerBox10 .peerCode10{padding:18px 6px;color:var(--gold);font-size:clamp(24px,6.8vw,40px);font-variant-numeric:tabular-nums;letter-spacing:.1em;background:var(--c-121314);border-radius:13px;text-align:center}

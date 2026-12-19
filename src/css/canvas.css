@@ -1,3 +1,4 @@
+/* ==== canvas10 ==== */
 #dialog[data-page=board] #contents{position:relative}
 #dialog[data-page=board] .boardDeck{grid-template-columns:minmax(0,1fr);padding:0 3px 4px;max-height:min(41dvh,310px);scrollbar-width:thin}
 #contents .boardDeck .tools7{gap:4px}

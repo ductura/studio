@@ -978,6 +978,7 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 | P-056 | riješeno | src/js/pogreske13.js, prikaz u "O aplikaciji" (bočna traka početnog zaslona) |
 | P-057 | riješeno | docs/MODEL-PODATAKA.md; JSON shema lokalnog zapisa nije napisana (vidi dolje) |
 | P-018 | riješeno | zasebne WOFF2 datoteke, fonts.css 200.392 B na 825 B |
+| P-050 | riješeno uz iznimke | 30 CSS datoteka spojeno u 9 istim redoslijedom kaskade (fonts, tokens, base, notebook, studios, canvas, projects, data, access); 104 ponovljene boje su tokeni u tokens.css; 96 nadjačanih deklaracija obrisano; `!important` sa 36 na 27 deklaracija (13 u ispisu i uz reduced motion, jedna za hidden, 13 opravdanih iznimki s razlogom u komentaru: dodirni minimum, prsten fokusa, sr-only, virtualna tipkovnica, vodoravna traka, status brojača, gumb dorade); test/css.test.mjs čuva te tri granice |
 
 Neriješeno unutar P-057: dokument je prikaz za čitanje; strojna JSON shema lokalnog zapisa nije izrađena jer ju je razumno izvesti iz `Papers.validate` tek nakon P-052 (čisti moduli), da se ne održavaju dvije istine.
 

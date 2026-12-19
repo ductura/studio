@@ -10,6 +10,10 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | --- | --- |
 | `src/index.html` | Ulaz aplikacije |
 | `src/css/`, `src/js/` | Moduli Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a) |
+| `src/css/fonts.css`, `tokens.css` | Fontovi i tokeni (jedino mjesto za boje i zajedničke varijable) |
+| `src/css/base.css`, `notebook.css` | Ljuska i osnovne kontrole; bilježnica, polica i skice |
+| `src/css/studios.css`, `canvas.css` | Studiji i dijalozi radionice (hub, mentorstvo, obrana, profesionalni studiji); platno |
+| `src/css/projects.css`, `data.css`, `access.css` | Projekti, povezivanje i početni zaslon; reprodukcija, razvoj ideja, sinkronizacija, dijeljenje, oporavak, izvoz, privatnost; pristupačnost, ispis i trake |
 | `src/fonts/OFL.txt` | Licenca ugrađenog fonta DM Sans |
 | `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
