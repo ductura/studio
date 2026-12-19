@@ -124,7 +124,7 @@ function insertSketch(n){
  focusSaved();
  // An image insertion never consumes the student's selected text.
  const sel=getSelection();if(sel?.rangeCount&&!sel.isCollapsed)sel.collapseToEnd();
- document.execCommand('insertHTML',false,Draft.figure(n)+'<br>');
+ changed=true;Rich.insertHTML(editor,Draft.figure(n)+'<br>');
  recordText('figure');refreshArt(n);syncSheets();
  const fig=editor.querySelector('[data-fig="'+n+'"]');
  if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.');}

@@ -391,7 +391,7 @@ const Ux13=(()=>{
   if(files.length){close();await openFile(files[0]);return;}
   if(text){
    close();useDoc(studioSheet(null),'text');
-   $('editor').focus();document.execCommand('insertText',false,text);
+   const ed=$('editor');ed.focus();changed=true;Rich.insertText(ed,text);recordText('paste');
    toast('Podijeljeni tekst je u novoj bilješci.');
   }
  }
