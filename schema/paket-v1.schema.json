@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ductura.hr/schema/paket-v1.schema.json",
+  "title": "manifest.json paketa .ductura, verzija 1",
+  "description": "Manifest ZIP arhive koju Ductura Studio izvozi za uvoz u Ducturu. packageHash je SHA-256 (mala heksadecimalna slova) UTF-8 bajtova kanonskog JSON-a manifesta bez polja packageHash: ključevi objekata poredani po kodnim jedinicama UTF-16, bez razmaka, nizovi u izvornom redoslijedu, brojevi i nizovi znakova kao u JSON.stringify. Vidi docs/PAKET.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "v", "exportedAt", "studio", "blocks", "packageHash"],
+  "properties": {
+    "format": { "const": "ductura-studio-paket" },
+    "v": { "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2})$" },
+    "studio": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Verzija Studija" },
+    "blocks": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/block" } },
+    "packageHash": { "$ref": "#/$defs/sha256" }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "title", "file", "hash", "size", "assets", "fromVariant", "history", "historyHash"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^blk_[a-f0-9]{32}$", "description": "blk_ i prva 32 heksadecimalna znaka SHA-256 kanonskog JSON-a {assets:[{hash,name,type}] poredano po name, data, kind}. Isti sadržaj daje isti id." },
+        "kind": { "enum": ["text", "sketch", "ink", "model", "code", "image"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Naziv koji student vidi" },
+        "file": { "type": "string", "pattern": "^blocks/blk_[a-f0-9]{32}\\.json$", "description": "Uvijek blocks/<id>.json" },
+        "hash": { "$ref": "#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 0 },
+        "assets": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/asset" } },
+        "fromVariant": { "type": ["string", "null"], "pattern": "^var_[A-Za-z0-9_-]{1,80}$" },
+        "history": { "type": ["string", "null"], "pattern": "^history/blk_[a-f0-9]{32}\\.json$", "description": "Samo ako je student izričito uključio povijest; inače null" },
+        "historyHash": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "hash", "size", "type"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^blocks/blk_[a-f0-9]{32}/[a-z0-9][a-z0-9._-]{0,63}$" },
+        "hash": { "$ref": "#/$defs/sha256" },
+        "size": { "type": "integer", "minimum": 0 },
+        "type": { "enum": ["image/png", "image/svg+xml", "application/json", "application/x-ipynb+json", "text/plain"] }
+      }
+    }
+  }
+}
