@@ -1,0 +1,11 @@
+/* Pristupačnost i raspored (V13: P-023 do P-035). Učitava se zadnji. */
+:root{--hit:44px;--ring:var(--gold);--ring-w:2px}
+
+/* P-023: dodirni ciljevi najmanje 44 x 44 px samo na dodirnim uređajima. */
+@media (pointer:coarse){
+ button,[role=button],summary,select,input[type=button],input[type=submit]{min-width:var(--hit)!important;min-height:var(--hit)!important}
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]),select,textarea{min-height:var(--hit)!important}
+ input[type=checkbox],input[type=radio]{min-width:24px;min-height:24px}
+ label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:var(--hit)}
+ .track{min-height:var(--hit)}
+}

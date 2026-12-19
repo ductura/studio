@@ -40,6 +40,7 @@ const SHELL = [
   'css/share11.css',
   'css/recovery11.css',
   'css/izvoz12.css',
+  'css/pristup13.css',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',
@@ -85,6 +86,7 @@ const SHELL = [
   'js/notebook.js',
   'js/paket12.js',
   'js/izvoz12.js',
+  'js/pristup13.js',
   'js/pwa12.js',
 ];
 
