@@ -104,8 +104,8 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
   path(Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)]),mint,3);
   c.setLineDash([4,5]);path([[x,180],[x,y],[300,y]],gold,1.5);c.setLineDash([]);
   dot(x,y,7,dark);dot(x,y,4.5,gold);
-  const a=num(s.a),b=num(s.b),k=num(s.c),form=[a+'x² + '+b+'x + '+k,a+'x + '+b,a+' sin('+b+'x) + '+k][s.fn].replaceAll('+ -','− ');
-  rect(12,12,260,36,'#12161bf5');label('f(x) = '+form,23,29,18,fg,'left',238,'Georgia');
+  const form=Format13.equation(s.fn,s.a,s.b,s.c,'f(x)');
+  rect(12,12,260,36,'#12161bf5');label(form,23,29,18,fg,'left',238,'Georgia');
   rect(405,310,180,36,dark);label('f('+num(s.x)+') = '+num(f),574,328,16,gold,'right',164);
  }
  renderInk(c,g,s.ink);
@@ -118,6 +118,7 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
    for(const k of s.fn===1?['a','b']:['a','b','c'])range('Koeficijent '+k,s,k,-10,10,.1);
    range('Vrijednost x',s,'x',-10,10,.1);
   }
+  action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
@@ -401,7 +402,7 @@ const finance=s=>{
 };
 const money=v=>num(v)+' €';
 register('economy',()=>({rows:[[18,35,11,600],[28,35,12,630],[42,35,12,630],[55,38,12,700],[56,38,13,700],[64,39,14,700]],start:1000,volume:100,chart:0}),
-s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
+s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
 (c,s)=>{
  const {rect,label,dot,path}=draw(c),{calc,net,cash,rev,expenses}=finance(s);
  const values=s.chart?calc.map(q=>q.cash):calc.flatMap(q=>[q.income,q.expense]);
@@ -418,7 +419,7 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  calc.forEach((v,i)=>{
   if(s.chart)dot(x(i),y(v.cash),4.5,v.cash<0?red:blue);
   else{const bw=Math.min(28,w*.33);rect(x(i)-bw-1,y(v.income),bw,y(0)-y(v.income),mint);rect(x(i)+1,y(v.expense),bw,y(0)-y(v.expense),gold);}
-  label(i+1,x(i),302,13,dim,'center');
+  if(calc.length<=12||i%3===0)label(i+1,x(i),302,13,dim,'center');
  });
  label(s.chart?'Stanje na kraju mjeseca':'Prihodi i rashodi po mjesecima',22,335,15,s.chart?blue:fg);
  label('Završno stanje  '+money(cash),578,335,15,cash<0?red:blue,'right',280);
@@ -428,8 +429,8 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
   action(tools,'Preuzmi CSV',()=>{
-   const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash].map(x=>Number(x.toFixed(2))).join(','));
-   download(new Blob(['\ufeffMjesec,Količina,Cijena,Trošak po jedinici,Stalni troškovi,Prilagođena količina,Prihodi,Rashodi,Rezultat,Stanje\r\n'+lines.join('\r\n')],{type:'text/csv'}),'Plan-radionice.csv');
+   const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash]);
+   download(new Blob([Format13.csv(['Mjesec','Količina','Cijena','Trošak po jedinici','Stalni troškovi','Prilagođena količina','Prihodi','Rashodi','Rezultat','Stanje'],lines)],{type:'text/csv;charset=utf-8'}),'Plan-radionice.csv');
   });
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
@@ -446,7 +447,7 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
    r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01));
   });
   const buttons=row();
-  action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===12;
+  action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===36;
   action(buttons,'Ukloni zadnji',()=>{s.rows.pop();commit('Uklonjen mjesec');build();}).disabled=s.rows.length===1;
   input(el('label','Početno stanje (€)',panel,'f10field'),s,'start','Početno stanje',.01);
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
