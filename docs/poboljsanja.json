@@ -1,0 +1,872 @@
+[
+ {
+  "id": "P-001",
+  "prioritet": "P0",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Ekstenzija .ductura već je zauzeta šifriranom kopijom",
+  "opis": "Arhitektura (STUDIO-V12-CONNECT.md, 4.5) uvodi paket .ductura kao ZIP za uvoz u Ducturu. Ista ekstenzija već postoji za drugi, nespojiv format: šifrirana kopija sa zaglavljem DUCTURA7 (src/js/devices.js:105 sprema \"Ductura-GGGG-MM-DD.ductura\"; src/js/connect.js:291 \"Odaberi datoteku .ductura\"; src/js/sync11.js:363 i 379 \"Biljeska.ductura\"; src/js/bridge10.js:83 i 114 \"Projekt.ductura\" iz dodatka Connect). Student koji šifriranu kopiju pokuša uvesti u Ducturu, ili paket za Ducturu otvori u \"Otvori šifrirani prijenos\", dobit će nejasnu pogrešku.",
+  "prijedlog": "Odlučiti prije spajanja paketa 0 i 3: paket za Ducturu ostaje .ductura, a šifrirana kopija između uređaja dobiva vlastitu ekstenziju (npr. .ducturakopija) i MIME tip. Čitač prepoznaje vrstu po magičnim bajtovima (DUCTURA7 ili PK\\x03\\x04), a ne po ekstenziji, i nudi pravi tijek za obje. Uskladiti s dodatkom Connect (Projekt.ductura) i shemom u ductura/.github.",
+  "prihvat": "Šifrirana kopija i paket imaju različite ekstenzije; stare .ductura šifrirane kopije i dalje se otvaraju; pogrešno odabrana datoteka daje poruku koja kaže što je datoteka i kamo s njom; test pokriva oba magična zaglavlja.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-002",
+  "prioritet": "P0",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Aplikacija nema Content-Security-Policy",
+  "opis": "src/index.html (redci 1 do 32) nema CSP ni meta referrer. Aplikacija ne koristi mrežu: grep za fetch, XMLHttpRequest, WebSocket, EventSource i sendBeacon daje 0 pogodaka, a WebRTC koristi iceServers:[] (src/js/peer10.js:267). Zato je stroga politika moguća bez gubitka funkcija, a sprječila bi izvlačenje podataka ako se ikad pojavi XSS. Izvezeni HTML-ovi već imaju CSP (curate10.js:204, share11.js:38, defense.js:18), sama aplikacija nema.",
+  "prijedlog": "PWA: <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'\">. style-src 'unsafe-inline' je potreban zbog <style> u body (index.html:35) i atributa style. Samostalni HTML: scripts/build.mjs računa sha256 svakog umetnutog <script> i upisuje 'sha256-...' u script-src umjesto 'unsafe-inline'. Uz to meta referrer no-referrer.",
+  "prihvat": "Dimni test na mobilnoj i stolnoj veličini prolazi bez pogrešaka CSP-a; test u test/build.test.mjs provjerava da oba izlaza sadrže CSP; fetch() iz konzole prema vanjskoj adresi blokiran je.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-003",
+  "prioritet": "P1",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "HTML se slaže iz nizova; sigurnost ovisi o udaljenoj validaciji",
+  "opis": "Ima 76 innerHTML, 4 insertAdjacentHTML i 2 outerHTML. Većina umeće ikone, ali icon(id) spaja id bez provjere (src/js/studio.js:3), a home11.js:252 poziva hico11(d.studio||'book'), gdje d.studio dolazi iz pohrane ili uvoza. Danas je to sigurno samo zato što Papers.validate (src/js/papers.js:33) dopušta poznate studije. Provjereno: uvoz JSON-a s HTML-om u nazivu, projektu, mapi i kolegiju nije izvršio skriptu (Playwright, window.__x ostao 0). Draft.safe (draft.js:28) dobro propušta samo zatvoreni popis oznaka bez atributa.",
+  "prijedlog": "icon() gradi SVG preko createElementNS i baca pogrešku za id koji ne odgovara /^[A-Za-z0-9]+$/. Lint pravilo (ESLint no-restricted-properties) zabranjuje innerHTML i insertAdjacentHTML osim u jednoj pomoćnoj funkciji. U Chromiumu dodati Trusted Types (require-trusted-types-for 'script') kad CSP bude uveden.",
+  "prihvat": "Grep innerHTML vraća samo dopuštena mjesta; test s uvezenim zapisom koji ima HTML u svim tekstualnim poljima prolazi bez izvršavanja; icon('\"><img>') baca pogrešku.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-004",
+  "prioritet": "P1",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Dva izvezena HTML-a nemaju CSP",
+  "opis": "Portfelj (src/js/hub.js:34, portfolioHtml) nema <head>, CSP ni referrer, a ima CSS za gumb koji ne postoji. \"Sve stranice\" grafičkog dizajna (src/js/visualarts10.js:327, Graficki-rad.html) također nema CSP. Sadržaj je escapiran (esc7, safe), ali ostali izvozi imaju CSP pa je ovo nedosljedno.",
+  "prijedlog": "Jedna funkcija za omotnicu izvezenog HTML-a s CSP-om (default-src 'none'; img-src data:; style-src 'unsafe-inline'), meta referrer i lang=\"hr\". Koriste je svi izvozi: portfelj, odabrani radovi, završni rezultat, obrana, grafički rad.",
+  "prihvat": "Svi izvezeni HTML-ovi prolaze isti test omotnice; otvoreni izvoz nema pogrešaka u konzoli.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-005",
+  "prioritet": "P1",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Kod šifrirane kopije ima oko 40 bita; zaglavlje nije vezano uz šifrat",
+  "opis": "Kod je 12 nasumičnih znamenki (src/js/devices.js:4 do 8), oko 40 bita. Ključ se izvodi PBKDF2-SHA-256 s 310.000 iteracija i solju od 16 bajtova, IV od 12 bajtova je nasumičan (devices.js:13 do 16), što je ispravno. Ali kopija sadrži cijelu povijest, obrisane dijelove i privatne komentare, a 40 bita uz PBKDF2 ne štiti dugotrajno od napada izvan mreže s GPU-ima (procjena: mjeseci na jednom GPU-u, dani na većem klasteru; za provjeru). Zaglavlje (DUCTURA7, sol, IV) nije autentificirano kao additionalData, a nema ni polja za verziju parametara, pa se iteracije ne mogu podići bez novog formata.",
+  "prijedlog": "Novi format zaglavlja s verzijom i parametrima KDF-a, zaglavlje kao additionalData u AES-GCM, kod od 20 znakova base32 u grupama (oko 100 bita) ili zadržati 12 znamenki samo za izravni prijenos uz QR. PBKDF2 podići na 600.000 iteracija (preporuka OWASP za SHA-256). Stari format i dalje se čita.",
+  "prihvat": "Round-trip test novog i starog formata; izmijenjen bajt u zaglavlju odbija se; vrijeme otključavanja na iPhoneu ispod 2 s (izmjereno na uređaju).",
+  "velicina": "M"
+ },
+ {
+  "id": "P-006",
+  "prioritet": "P2",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Neobavezno zaključavanje Studija na dijeljenom uređaju",
+  "opis": "Sve bilješke stoje nešifrirane u IndexedDB-u (baza ductura.skice.v1, src/js/studio.js:362). Aplikacija to iskreno piše (\"Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke\"), ali na zajedničkom tabletu ili računalu u učionici nema zaštite.",
+  "prijedlog": "Neobavezna lozinka za Studio: ključ iz lozinke (PBKDF2) šifrira zapise u mirovanju, ključ se drži samo u memoriji sesije. Jasno upozorenje da zaboravljena lozinka znači gubitak podataka.",
+  "prihvat": "Uz uključeno zaključavanje zapisi u IndexedDB-u nisu čitljivi bez lozinke; isključivanje vraća nešifrirane zapise bez gubitka.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-007",
+  "prioritet": "P2",
+  "podrucje": "Sigurnost i privatnost",
+  "naslov": "Nešifrirani JSON kao zadani oblik privatne kopije",
+  "opis": "Izvoz privatne kopije (src/js/notebook.js:366, .json) i \"Podijeli nešifrirani JSON\" (connect.js:133) daju datoteku s obrisanim dijelovima, nacrtima i privatnim komentarima. Upozorenje postoji, ali šifrirana kopija nije zadana.",
+  "prijedlog": "Šifrirana kopija postaje zadana za \"Sigurnosna kopija\"; nešifrirani JSON ostaje pod \"Napredno\" uz potvrdu.",
+  "prihvat": "Zadani izvoz je šifriran; nešifrirani traži izričitu potvrdu.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-008",
+  "prioritet": "P0",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Nema okvira za migracije formata zapisa",
+  "opis": "Arhitektura (4.4) traži jednosmjernu migraciju zapisa V11 u shemu v12 uz test podudaranja otisaka i broja događaja. U kodu postoje samo verzija baze 2 (studio.js:362), oznaka kodeka ductura-local-11.1 (compact11.js:5) i polja s nastavcima verzija (revision8, lineage11, folder11). Nema popisa migracija, nema kopije prije migracije i nema testa.",
+  "prijedlog": "Modul migracija: zapis nosi schemaVersion; niz koraka v11 -> v12 koji su idempotentni; prije migracije Recovery11 sprema kontrolnu kopiju; pri pogrešci zapis ostaje u starom obliku i prikazuje se u Oporavku. Testovi na stvarnim V11 zapisima (ogledni projekti i sintetički s 4.668 događaja).",
+  "prihvat": "Svi ogledni V11 zapisi prolaze migraciju s istim brojem događaja i otiskom sadržaja; ponovno pokretanje migracije ne mijenja ništa; namjerno oštećen zapis ne ruši pokretanje.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-009",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Svaki potez sprema cijeli zapis rada",
+  "opis": "finish() (src/js/studio.js:300 do 310) nakon svakog poteza zove storeDoc(), a commit8 (src/js/devices.js:37 do 81) radi put cijelog zapisa. Izmjereno u Chromeu na računalu bez usporavanja: rad s 4.668 poteza (218.301 točka, 5,19 MB JSON-a) daje dugi zadatak od 304 ms pri spremanju. Na mobitelu je to višestruko dulje (za provjeru na uređaju), a trošak raste sa svakim potezom.",
+  "prijedlog": "Odvojiti dnevnik događaja: object store events s ključem [projekt, redni broj] u koji se dodaje samo novi potez, uz povremenu snimku stanja. Kao prvi korak: odgoda spremanja 500 do 1.000 ms uz obavezno spremanje na visibilitychange i pagehide.",
+  "prihvat": "Na radu s 5.000 poteza spremanje jednog poteza traje ispod 16 ms glavne niti; nakon prisilnog zatvaranja kartice usred crtanja izgubljen je najviše zadnji potez.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-010",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Dvije kartice istog projekta stvaraju neočekivanu varijantu",
+  "opis": "Sukob se otkriva optimistički preko revision8 (devices.js:70 do 76). Provjereno u Playwrightu: kartica A spremi izmjenu, kartica B zatim spremi svoju; B dobiva novi rad \"Dvije kartice · druga kartica\" i poruku, a A uopće ne vidi B-ove izmjene dok se ne osvježi. Podaci se ne gube, ali nastaju kopije. Nema BroadcastChannela ni Web Locks (grep: 0). S instaliranom PWA i karticom u pregledniku to će biti češće.",
+  "prijedlog": "BroadcastChannel(\"ductura-studio\") javlja spremanja; kartica bez nespremljenih izmjena tiho učita novu verziju. navigator.locks po projektu: druga kartica otvara projekt samo za čitanje uz gumb \"Preuzmi uređivanje\".",
+  "prihvat": "Dvije kartice istog projekta: druga prikazuje stanje \"otvoreno drugdje\", nakon preuzimanja nema nove varijante; izmjene iz jedne kartice vidljive su u drugoj unutar 1 s.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-011",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "QuotaExceededError i stanje prostora nisu obrađeni",
+  "opis": "Nijedna datoteka ne spominje QuotaExceededError ni navigator.storage.estimate. Kad transakcija padne, korisnik dobiva opću poruku \"Spremanje nije dostupno. Izvezi bilješku prije zatvaranja.\" (devices.js:59). Oporavak ima fiksnu granicu 128 MiB (recovery11.js:6) bez obzira na stvarnu kvotu. U testnom Chromeu kvota je 10.240 MB, na iPhoneu je znatno manja (za provjeru).",
+  "prijedlog": "Prepoznati QuotaExceededError (tx.error.name), prikazati zauzeće (estimate) po projektu, ponuditi brisanje starih kontrolnih kopija, pražnjenje koša i izvoz. Granicu Oporavka vezati uz dostupnu kvotu.",
+  "prihvat": "U testu s CDP Storage.overrideQuotaForOrigin pun disk daje točnu poruku, rad ostaje u memoriji i može se izvesti; nakon oslobađanja prostora sprema se bez ponovnog pokretanja.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-012",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Zatvaranje kartice ne upozorava na nespremljeni rad",
+  "opis": "Kad spremanje ne uspije, rad ostaje u skupu memory (studio.js:15 i 43, devices.js:59) i prikazuje se \"Samo u ovoj kartici\". beforeunload postoji samo u viewer.js:208, ne u glavnom editoru, pa zatvaranje kartice briše rad bez pitanja.",
+  "prijedlog": "beforeunload kad je memory.size ili pending.size veći od nule; uz to trajno vidljiva oznaka u traci stanja.",
+  "prihvat": "Kad je pohrana isključena, pokušaj zatvaranja kartice traži potvrdu; kad je sve spremljeno, ne traži.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-013",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Nečitljivi zapisi pri pokretanju samo se broje",
+  "opis": "Pri učitavanju (studio.js:369 do 377) zapis koji ne prođe Compact11.unpack ili osnovnu provjeru samo povećava storage11.failed. Korisnik ne može doći do tih podataka ni izvesti ih. Učitani zapisi se ne provjeravaju Papers.validate, za razliku od uvoza.",
+  "prijedlog": "Nečitljive zapise premjestiti u karantenu (zaseban store) i prikazati u Oporavku s mogućnošću izvoza sirovog zapisa. Lijena provjera Papers.validate pri otvaranju rada.",
+  "prihvat": "Ručno oštećen zapis pojavljuje se u Oporavku s izvozom; ostali radovi otvaraju se normalno.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-014",
+  "prioritet": "P1",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Prijelaz sa samostalnog HTML-a na instaliranu aplikaciju gubi radove",
+  "opis": "Samostalni HTML (file://) i PWA imaju različita ishodišta, pa i različite pohrane. Plan to sam navodi (\"Privatna stranica i preuzeta datoteka mogu koristiti različite lokalne pohrane\"). Student koji je radio u ductura-studio.html neće vidjeti radove u instaliranoj aplikaciji.",
+  "prijedlog": "Čarobnjak \"Prenesi radove\": u izvoru jedna šifrirana arhiva svih radova (vidi stavku o izvozu cijele bilježnice), u odredištu uvoz uz pregled. Na prvom pokretanju PWA pitanje \"Imaš li radove u samostalnoj datoteci?\".",
+  "prihvat": "Radovi iz samostalnog HTML-a prenose se u PWA u tri koraka bez gubitka povijesti; broj događaja i otisci se podudaraju.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-015",
+  "prioritet": "P2",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Brisanje projekta i njegovih kopija nije atomarno",
+  "opis": "Trajno brisanje briše zapis u bazi stranica (shelf.js:88 do 91), a kontrolne kopije su u zasebnoj bazi Oporavka (recovery11.js). Prekid između dvaju koraka može ostaviti kopije bez projekta (za provjeru).",
+  "prijedlog": "Brisanje kopija prvo označiti u Oporavku, zatim obrisati projekt, a pri pokretanju počistiti siročad.",
+  "prihvat": "Test s prekidom nakon prvog koraka: nakon ponovnog pokretanja nema kopija bez projekta.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-016",
+  "prioritet": "P2",
+  "podrucje": "Pouzdanost podataka",
+  "naslov": "Nema podsjetnika na kopiju izvan uređaja",
+  "opis": "Gubitak uređaja ili brisanje podataka preglednika briše sve. Aplikacija to piše, ali ne pomaže redovitom navikom.",
+  "prijedlog": "Nenametljiv podsjetnik nakon 7 dana rada bez izvezene kopije, s gumbom za šifriranu arhivu svih radova.",
+  "prihvat": "Podsjetnik se pojavljuje jednom tjedno dok nema kopije i nestaje nakon izvoza.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-017",
+  "prioritet": "P1",
+  "podrucje": "Performanse",
+  "naslov": "Sve skripte i stilovi učitavaju se odmah",
+  "opis": "index.html učitava 24 CSS datoteke (redci 9 do 32) i 43 skripte bez defer (redak 219): 670 KB JS-a (237 KB gzip) i 310 KB CSS-a. Samostalni HTML ima 1.004.422 B (349.842 B gzip). Izmjereno (file://, Playwright): DOMContentLoaded 437 ms na računalu, 774 ms u emulaciji mobitela, 1.827 ms uz četverostruko usporen CPU; zaslon \"Ductura\" nestaje nakon 2.116 ms. Svih 12 studija, obrana, mentorstvo, portfelj, Connect i sinkronizacija parsiraju se i kad se ne koriste.",
+  "prijedlog": "Ljuska (projekti, bilježnica, platno, pohrana) učitava se odmah; studiji (engineering10, visualarts10, signals10, fields10, labs, desk), Connect (bridge10, connect), dijeljenje (share11, curate10, peer10, sync11), obrana, mentorstvo i dorada učitavaju se pri prvom otvaranju. U samostalnom HTML-u moduli ostaju umetnuti, ali se izvršavaju lijeno.",
+  "prihvat": "Uz četverostruko usporen CPU DOMContentLoaded ispod 1.000 ms; početni JS ispod 250 KB; svaki studio otvara se bez pogreške pri prvom pozivu.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-018",
+  "prioritet": "P1",
+  "podrucje": "Performanse",
+  "naslov": "Font je ugrađen kao TTF base64",
+  "opis": "src/css/fonts.css ima 150.336 B: dvije težine DM Sans (400 i 700) kao data:font/ttf. CSS traži i težine 500, 600 i 650 (26 pravila), koje preglednik umjetno izvodi. U PWA-u base64 dodaje oko trećine veličine i ne može se zasebno spremiti u predmemoriju.",
+  "prijedlog": "WOFF2 s podskupom Latin i Latin Extended-A (hrvatski znakovi), po mogućnosti varijabilni DM Sans. U PWA-u zasebna datoteka u predmemoriji service workera, u samostalnom HTML-u base64 WOFF2. Isto primijeniti na serifni font koji se upravo dodaje.",
+  "prihvat": "fonts.css ispod 70 KB (za provjeru nakon podskupa); č, ć, đ, š, ž ispravno se prikazuju u svim težinama.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-019",
+  "prioritet": "P1",
+  "podrucje": "Performanse",
+  "naslov": "Premotavanje unatrag crta sve poteze od početka",
+  "opis": "render() (src/js/studio.js:129 do 150) kod pomaka unatrag briše platno i ponovno crta sve poteze. Izmjereno na radu s 4.668 poteza: useDoc 560 ms, pomak na sredinu i crtanje 482 ms, skok na početak pa na kraj jedan dugi zadatak od 1.054 ms (računalo, bez usporavanja).",
+  "prijedlog": "Ključne sličice (ImageBitmap) svakih N poteza po skici; pomak crta od najbliže sličice. Dulje crtanje razbiti po rAF-u, a u podržanim preglednicima prebaciti na OffscreenCanvas u Workeru.",
+  "prihvat": "Na radu s 5.000 poteza pomak klizača ne stvara zadatak dulji od 50 ms; slika nakon pomaka podudara se s crtanjem od početka (usporedba piksela).",
+  "velicina": "M"
+ },
+ {
+  "id": "P-020",
+  "prioritet": "P1",
+  "podrucje": "Performanse",
+  "naslov": "Točke rukopisa spremaju se kao JSON brojevi",
+  "opis": "Compact11 sažima snimke studija, ali ne poteze: na radu s 4.668 poteza pack daje 5.444.473 B prema 5.444.392 B bez sažimanja. Smanjenje s 30,7 MB na 673 KB iz plana odnosi se na snimke studija, ne na rukopis.",
+  "prijedlog": "Kodirati točke delta zapisom i kvantizirati (npr. Int16 u desetinama piksela) u Uint8Array koji IndexedDB sprema binarno. Izvoz i otisci i dalje koriste prošireni oblik.",
+  "prihvat": "Zapis s 5.000 poteza u pohrani je barem 4 puta manji (za provjeru); round-trip daje iste točke unutar kvantizacije i isti otisak izvoza.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-021",
+  "prioritet": "P1",
+  "podrucje": "Performanse",
+  "naslov": "Velik uvoz parsira se na glavnoj niti",
+  "opis": "inspectCopy8 (devices.js:116) radi JSON.parse, Ink.validate, Papers.validate i Draft.validate na glavnoj niti za datoteke do 48 MB. Na radu od 5,19 MB samo JSON.stringify traje 39 ms, a Ink.validate 11 ms; za 48 MB i mobitel to je više sekundi blokiranog sučelja (za provjeru).",
+  "prijedlog": "Parsiranje i provjeru prebaciti u Worker (moduli Draft, Papers i Ink već nemaju DOM ovisnosti) uz traku napretka.",
+  "prihvat": "Uvoz datoteke od 40 MB ne blokira glavnu nit dulje od 100 ms; pogreška u Workeru daje istu poruku kao danas.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-022",
+  "prioritet": "P2",
+  "podrucje": "Performanse",
+  "naslov": "Potrošnja memorije na iPhoneu nije izmjerena",
+  "opis": "Na računalu je nakon rada s 4.668 poteza zauzeto 48,1 MB JS hrpe. Prijem izravnom vezom alocira cijeli Uint8Array do 48 MB (peer10.js:31), a uvoz drži cijelu datoteku i njezin JSON istodobno. iOS Safari ruši kartice pri manjem zauzeću (za provjeru).",
+  "prijedlog": "Mjerenje na iPhoneu i iPadu (Safari Web Inspector) za velik rad, prijem 40 MB i reprodukciju; po potrebi strujanje prijema u Blob dijelove.",
+  "prihvat": "Zapis mjerenja s modelom uređaja i verzijom iOS-a; nema rušenja kartice u tri scenarija.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-023",
+  "prioritet": "P1",
+  "podrucje": "Pristupačnost",
+  "naslov": "Dodirni ciljevi manji od 44 px",
+  "opis": "Izmjereno na 390 × 844: od 46 vidljivih kontrola na početnoj i u editoru 31 je uža ili niža od 44 px, npr. Navigacija 36 × 38, Zakreni ulijevo i udesno 35 × 33, Varijante 90 × 30, Svih 12 studija 86 × 30, reprodukcija na karticama 29 × 29, Tekst, Skica i Oboje 115 × 32, Nova bilješka 36 × 36, boje 34 × 44, Otvori platno 35 × 34. U dijalogu Studiji 41 od 54 kontrole je ispod 44 px.",
+  "prijedlog": "Token --hit: 44px; u @media (pointer: coarse) min-width i min-height za sve gumbe, a ikonama proširiti područje dodira preko ::before bez promjene izgleda.",
+  "prihvat": "Skripta iz dimnog testa na 390 × 844 i 820 × 1180 ne nalazi vidljivu kontrolu ispod 44 × 44 px (iznimke popisane i obrazložene).",
+  "velicina": "M"
+ },
+ {
+  "id": "P-024",
+  "prioritet": "P1",
+  "podrucje": "Pristupačnost",
+  "naslov": "Fokus pri zamjeni sadržaja dijaloga",
+  "opis": "Jedan <dialog> služi za sve (modal(), studio.js:402 do 407). Pri prvom otvaranju fokus ide na Zatvori, a nakon zatvaranja vraća se na pokretač (provjereno). Kad se sadržaj zamijeni unutar otvorenog dijaloga (replaceChildren), fokusirani element nestaje i fokus pada na body (za provjeru čitačem zaslona). Čitač ne najavljuje novi naslov.",
+  "prijedlog": "Nakon svake zamjene sadržaja fokus na naslov (tabindex=-1) ili prvu glavnu radnju; naslov u aria-live=polite; stog povratka fokusa.",
+  "prihvat": "Tipkovnicom: Studiji, zatim Connect, zatim Moji uređaji: fokus je uvijek unutar dijaloga i čitač najavljuje naslov svakog koraka.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-025",
+  "prioritet": "P1",
+  "podrucje": "Pristupačnost",
+  "naslov": "Vidljiv fokus nije dosljedan",
+  "opis": "U 24 CSS datoteke :focus-visible se pojavljuje 6 puta, outline: 0 ili none 6 puta. Pri prolazu tipkovnicom polje \"Pretraži projekte\" nema ni outline ni box-shadow (izmjereno, vizualno za provjeru).",
+  "prijedlog": "Jedan globalni :focus-visible prsten (token boje i debljine) u temeljnom CSS-u; ukloniti lokalna outline: none.",
+  "prihvat": "Svaka kontrola dostupna tipkovnicom ima vidljiv fokus kontrasta barem 3:1 prema pozadini.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-026",
+  "prioritet": "P1",
+  "podrucje": "Pristupačnost",
+  "naslov": "Platno i studiji ne mogu se koristiti tipkovnicom",
+  "opis": "board.js obrađuje tipkovnicu samo za Escape u uređivanju teksta (board.js:387). Kanvasi studija imaju samo aria-label \"… · pregled\" (npr. \"Graf i geometrija · pregled\"), bez tekstualnog ekvivalenta. Odabir, pomak, rotacija i brisanje objekata na platnu traže pokazivač.",
+  "prijedlog": "Platno: Tab kroz objekte, strelice pomiču, Shift i strelice mijenjaju veličinu, R rotira, Delete briše, uz najavu u aria-live. Studiji: svaka radnja na kanvasu ima ekvivalent u obrascu (dio već postoji u matematici i ekonomiji), a pregled ima tekstualni opis ili tablicu.",
+  "prihvat": "Cijeli tijek \"dodaj tekst na platno, pomakni ga, obriši ga\" moguć je samo tipkovnicom; čitač zaslona čita sadržaj grafa u ekonomiji kao tablicu.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-027",
+  "prioritet": "P2",
+  "podrucje": "Pristupačnost",
+  "naslov": "Reprodukcija nema tekstualni ekvivalent",
+  "opis": "Povijest je kanvas s valnim prikazom (studio.js paintWave) i klizač s oznakom \"Položaj u reprodukciji\". Čitač zaslona ne zna što se dogodilo u kojem trenutku.",
+  "prijedlog": "Popis događaja (vrijeme, vrsta, skica) kao <ol> uz klizač; aria-valuetext na klizaču s vremenom i vrstom događaja.",
+  "prihvat": "Čitač zaslona na klizaču čita npr. \"00:12, potez olovkom, skica 1\".",
+  "velicina": "M"
+ },
+ {
+  "id": "P-028",
+  "prioritet": "P2",
+  "podrucje": "Pristupačnost",
+  "naslov": "prefers-reduced-motion pokriva samo prijelaze",
+  "opis": "studio.css:170 gasi transition, ali ne i animation; ostala pravila su lokalna (home11.css:211, sheets.css:28). U mirovanju aplikacija ne troši animacijske sličice (izmjereno: 0 rAF u sekundi na početnoj i u editoru).",
+  "prijedlog": "Globalno pravilo za animation-duration i animation-iteration-count u reduce, i provjera da se pregledi studija ne pokreću sami.",
+  "prihvat": "Uz reduce nema pokrenutih CSS animacija (document.getAnimations() prazan) ni samopokretnih pregleda.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-029",
+  "prioritet": "P2",
+  "podrucje": "Pristupačnost",
+  "naslov": "Sitan tekst u karticama studija i na kanvasima",
+  "opis": "Na 1280 × 800 dijalog Studiji ima 12 tekstualnih elemenata ispod 12 px, Reprodukcija 10 (dio pokriva popravak odrezanih oznaka). Studiji crtaju na 600 × 360 pa skaliraju: na mobitelu je tekst osi u matematici oko 55 % izvorne veličine (snimka na 390 px).",
+  "prijedlog": "Najmanje 12 px u CSS-u; tekst na kanvasu crtati s minimalnom veličinom u CSS pikselima neovisno o skaliranju.",
+  "prihvat": "Nijedan tekst sučelja ispod 12 px; oznake osi čitljive na 390 px.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-030",
+  "prioritet": "P2",
+  "podrucje": "Pristupačnost",
+  "naslov": "Kontrast je dobar, osim razdjelnika",
+  "opis": "Izračun kontrasta na 12 zaslona (početna, studiji, Connect, privatnost, uređaji, oporavak, reprodukcija, stablo, plan, postavke, editor, platno) nalazi samo znak \"/\" u vremenu reprodukcije s 3,44:1 (14 px).",
+  "prijedlog": "Razdjelnik označiti aria-hidden i posvijetliti; izračun kontrasta dodati u dimni test.",
+  "prihvat": "Dimni test ne nalazi tekst ispod 4,5:1 (ili 3:1 za velik tekst).",
+  "velicina": "S"
+ },
+ {
+  "id": "P-031",
+  "prioritet": "P1",
+  "podrucje": "Mobitel i tablet",
+  "naslov": "68 različitih prijeloma rasporeda",
+  "opis": "CSS ima 68 različitih @media upita (najčešći max-width: 735, 710, 380 px, uz 740, 730, 680, 600, 500, 360…). Rasporedi su ugođeni na pojedine uređaje, pa iPad Split View, Slide Over i Stage Manager daju neprovjerene širine. Na 320 px nema vodoravnog prelijevanja (izmjereno).",
+  "prijedlog": "Svesti na 3 do 4 prijeloma uz container queries za ploče; dimni test na 320, 375, 390, 507, 694, 768, 820, 1024, 1180 i 1440 px u obje orijentacije.",
+  "prihvat": "Nema vodoravnog prelijevanja ni preklapanja na svim širinama iz popisa; provjera na stvarnom iPadu u Split Viewu i Stage Manageru zapisana s modelom i verzijom.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-032",
+  "prioritet": "P1",
+  "podrucje": "Mobitel i tablet",
+  "naslov": "Virtualna tipkovnica obrađena samo u editoru teksta",
+  "opis": "notebook.js:219 do 227 prati visualViewport samo za editor (klasa keyboard). Polja u dijalozima (naziv rada, mapa, pretraga, brojevi u studijima, kod prijenosa) nemaju prilagodbu, a viewport meta nema interactive-widget.",
+  "prijedlog": "interactive-widget=resizes-content u viewport meta (Chrome Android), dijalozi visine 100dvh s pomakom aktivnog polja u vidljivi dio, iste provjere na iOS-u.",
+  "prihvat": "Na iPhoneu i Android mobitelu aktivno polje u svakom dijalogu ostaje vidljivo iznad tipkovnice (zapis s uređaja).",
+  "velicina": "M"
+ },
+ {
+  "id": "P-033",
+  "prioritet": "P1",
+  "podrucje": "Mobitel i tablet",
+  "naslov": "Platno i studiji na mobitelu otvaraju se kao kartica s rubovima",
+  "opis": "Na 390 × 844 Platno je kartica u dijalogu s kanvasom od oko 334 × 684 px (snimka), studiji isto. Na malom zaslonu rubovi i zaglavlje kartice uzimaju površinu za crtanje.",
+  "prijedlog": "Na uskim zaslonima prikaz preko cijelog zaslona (sheet) uz safe-area umetke; zaglavlje se skuplja tijekom crtanja.",
+  "prihvat": "Na 390 px površina za crtanje na Platnu barem 95 % širine; ništa nije ispod ureza ni trake za početni zaslon.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-034",
+  "prioritet": "P2",
+  "podrucje": "Mobitel i tablet",
+  "naslov": "Vodoravna orijentacija na mobitelu",
+  "opis": "Na 844 × 390 radi bez prelijevanja (snimka), ali traka reprodukcije i alati uzimaju oko polovice visine.",
+  "prijedlog": "U vodoravnom položaju na niskim zaslonima sakriti traku reprodukcije dok se crta i prikazati je dodirom.",
+  "prihvat": "Na 844 × 390 površina za crtanje ima barem 60 % visine.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-035",
+  "prioritet": "P2",
+  "podrucje": "Mobitel i tablet",
+  "naslov": "Geste za poništavanje",
+  "opis": "Poništavanje i ponavljanje dostupni su gumbima i Ctrl+Z (studio.js:343), ali ne i gestama koje studenti poznaju iz aplikacija za bilješke na tabletu.",
+  "prijedlog": "Dodir s dva prsta poništava, s tri ponavlja (samo kad olovka nije aktivna), uz isključivanje u postavkama. Uskladiti s paketom olovke i odbacivanja dlana.",
+  "prihvat": "Na iPadu dodir s dva prsta poništava zadnji potez i ne pomiče platno.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-036",
+  "prioritet": "P0",
+  "podrucje": "UX i tekstovi",
+  "naslov": "U sučelju su interni nazivi verzija i riječ \"prototip\"",
+  "opis": "Naslov kartice \"Ductura Studio 11 · Projekti\" (index.html:7), oznaka \"Studio 11\" u bočnoj traci (home11.js:300), naslovi dijaloga \"Ductura Studio 11\" (home11.js:279, profiles.js:33), \"Plan razvoja Studija\" s karticama V7 do V12 i tekstom \"Radni prototip V11\" (projects10.js:41 do 56), \"Prototip ih ne šalje nastavniku\" (studio.js, privatnost) i \"Prototip ne šalje sadržaj\" (connect.js).",
+  "prijedlog": "Naziv \"Ductura Studio\" bez broja; verzija samo u \"O aplikaciji\". \"Plan razvoja\" pretvoriti u \"Vodič\" bez oznaka verzija ili ukloniti. Rečenice s \"prototip\" zamijeniti stvarnim tvrdnjama (\"Studio ne šalje ništa bez tvoje radnje\").",
+  "prihvat": "Grep za \"Studio 11\", \"V7\" do \"V12\" i \"rototip\" u src/js i src/index.html ne nalazi tekst u sučelju.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-037",
+  "prioritet": "P1",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Isti pojam ima više naziva",
+  "opis": "\"Nova bilješka\" (zaglavlje, 7 puta), \"Novi projekt\" (početna, 3), \"Novi rad\" (studiji, 2), \"Prazna bilješka\" (2); \"Moja bilježnica\" i \"Moji projekti\"; \"Uvezi kopiju\", \"Uvezi bilješku\", \"Otvori kopiju s uređaja\", \"Privatna kopija bilježnice\"; \"Preuzmi\" (33) i \"Izvezi\" (10) za istu radnju.",
+  "prijedlog": "Pojmovnik u docs/ (projekt, bilješka, skica, varijanta, kopija, paket) i zamjena u svim tekstovima; jedna riječ po radnji (npr. \"Izvezi\" za datoteku, \"Preuzmi\" samo kad se nešto skida).",
+  "prihvat": "Pojmovnik postoji; provjera teksta (skripta) ne nalazi zabranjene inačice.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-038",
+  "prioritet": "P1",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Funkcije glavne Ducture u samostalnom Studiju",
+  "opis": "Studio i dalje nudi Obranu (defense.js), Mentorstvo s oglednim komentarima (mentor.js), Pristup nastavnika i Predloške za nastavnike, a traka dijaloga Studiji ima 8 kartica (Projekti, Studiji, Platno, Obrana, Mentorstvo, Portfelj, Predlošci, Connect). Arhitektura (2.2 i 2.3) kaže da mentor vidi samo ono što student uveze u Ducturu.",
+  "prijedlog": "Vlasnička odluka: što ostaje u Studiju (skice, varijante, reprodukcija, dijeljenje uz suglasnost), što se seli u Ducturu (obrana, mentorski uvid), što se skriva iza \"Više\". Zatim pojednostaviti navigaciju na Projekti, Studiji, Platno i Više.",
+  "prihvat": "Odluka zapisana u DECISIONS.md; navigacija ima najviše 4 glavne stavke; nijedan tekst ne obećava mentorski uvid izvan Ducture.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-039",
+  "prioritet": "P1",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Nema vođenja za novog korisnika",
+  "opis": "Pri prvom otvaranju korisnik vidi dijalog s oglednom \"Kućom na obali\" i ispod njega editor s primjerom \"Prva skica\" (snimke na 390 i 1440 px). Nigdje se ne objašnjava da sve ostaje na uređaju, da treba dopustiti trajnu pohranu i raditi kopije, ni kako instalirati aplikaciju.",
+  "prijedlog": "Tri koraka pri prvom pokretanju, uz preskakanje: (1) što je Studio, (2) sve ostaje ovdje, trajna pohrana i kopije, (3) odaberi studio ili praznu bilješku. Zastavica u localStorage; ponovno dostupno iz \"O aplikaciji\".",
+  "prihvat": "Novi korisnik u najviše tri dodira od prvog otvaranja crta u praznoj bilješci (izmjereno u testu); vodič se ne prikazuje drugi put.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-040",
+  "prioritet": "P1",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Jedan dijalog bez povratka i bez tipke Natrag",
+  "opis": "modal() zamjenjuje sadržaj istog dijaloga (studio.js:402 do 407). Dublji tijekovi (Connect, Moji uređaji, Šifrirana kopija) nemaju stog povratka, Escape zatvara sve, a tipka Natrag na Androidu i gesta na iOS-u nisu povezane s dijalogom (za provjeru u instaliranoj PWA).",
+  "prijedlog": "Stog prikaza u dijalogu s gumbom \"Natrag\" i history.pushState po koraku, tako da Natrag na Androidu vraća korak, a ne izlazi iz aplikacije.",
+  "prihvat": "Na Androidu u instaliranoj PWA Natrag u trećem koraku Connecta vraća na drugi korak; Escape zatvara samo dijalog.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-041",
+  "prioritet": "P2",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Poruke pogrešaka pri otključavanju su opće",
+  "opis": "Otključavanje šifrirane kopije za svaku pogrešku piše \"Provjeri kod i datoteku te koristi sigurnu stranicu ili lokalnu verziju.\" (connect.js:304). Uvoz JSON-a ima razlikovane poruke (devices.js:160), što je dobro.",
+  "prijedlog": "Razlikovati pogrešan kod (AES-GCM ne prolazi), pogrešnu vrstu datoteke (magični bajtovi), preveliku datoteku i nedostupan WebCrypto.",
+  "prihvat": "Svaki od četiri slučaja ima vlastitu poruku i sljedeći korak.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-042",
+  "prioritet": "P2",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Prazno stanje kad student nema vlastitih projekata",
+  "opis": "\"Moji projekti\" bez vlastitih radova prikazuje ogledne projekte kao glavni sadržaj (home11.js:335 do 337), pa nije jasno da korisnik još nema ništa svoje.",
+  "prijedlog": "Jasna kartica \"Još nemaš projekata\" s gumbima Prazna bilješka i Odaberi studio, a ogledni projekti ispod pod naslovom \"Primjeri\".",
+  "prihvat": "Novi profil preglednika prikazuje prazno stanje s dvije radnje.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-043",
+  "prioritet": "P2",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Provjera pravopisa isključena u editoru",
+  "opis": "Editor ima spellcheck=\"false\" i autocorrect=\"off\" (index.html, #editor), vjerojatno zbog čistoće zapisa povijesti. Student koji piše bilješke ne dobiva provjeru hrvatskog pravopisa.",
+  "prijedlog": "Postavka \"Provjera pravopisa\" (zadano uključeno), uz napomenu da ispravci preglednika ulaze u povijest kao obične izmjene.",
+  "prihvat": "Uključena postavka podcrtava pogreške; povijest ispravno reproducira ispravke.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-044",
+  "prioritet": "P2",
+  "podrucje": "UX i tekstovi",
+  "naslov": "Otkrivanje funkcija",
+  "opis": "Mnoge radnje dostupne su samo kroz dijalog Studiji i njegove kartice ili kroz \"Plan razvoja\". Nema pretrage radnji.",
+  "prijedlog": "Paleta naredbi (Ctrl+K i gumb na tabletu) s pretragom radnji i studija.",
+  "prihvat": "Svaka glavna radnja dostupna je iz palete; test otvara tri radnje kroz paletu.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-045",
+  "prioritet": "P0",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "CI ne pokreće ni testove ni build",
+  "opis": ".github/workflows/ci.yml ima samo secret-scan, dependency-review i ci-ok. npm test, npm run build i test/e2e/smoke.mjs pokreću se samo ručno, pa paralelni PR-ovi mogu pokvariti aplikaciju bez crvenog CI-ja.",
+  "prijedlog": "Novi posao: npm ci, npm test, npm run build, npx playwright install --with-deps chromium, node test/e2e/smoke.mjs; snimke kao artefakt; neuspjeh na svaku pogrešku u konzoli. Dodati ga u needs posla ci-ok.",
+  "prihvat": "PR s namjernom pogreškom u JS-u pada na CI-ju; snimke mob i desk dostupne kao artefakt.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-046",
+  "prioritet": "P0",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Test zaključavanja polazišta pada pri prvoj izmjeni koda",
+  "opis": "test/build.test.mjs:27 do 33 traži da build bude jednak baseline/Ductura-Studio-v11.html. Prvi PR koji mijenja kôd mora ga ukloniti, a usporedni paketi (PWA, paket, olovka, popravci) sudarit će se na tom testu.",
+  "prijedlog": "Jedan mali PR koji uklanja test zaključavanja i istodobno uvodi regresijski skup V11 (sljedeća stavka); ostali paketi se na njega nadograđuju.",
+  "prihvat": "Test zaključavanja uklonjen u jednom PR-u; svi paketi prolaze npm test bez lokalnog brisanja testova.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-047",
+  "prioritet": "P0",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Regresijski skup V11 nije u repou",
+  "opis": "Repo ima 3 testa, svi za build. Plan navodi programske provjere V10 i V11 (15.001 promjena sinkronizacije, 5.000 radnji na platnu, kompakcija 4.668 događaja, otisci, 3D izvoz, krugovi, višeglasje), a arhitektura (3.4) traži \"cijeli regresijski skup V11\" nakon svakog spajanja. 28 modula već se izvozi za Node (module.exports: board, bridge10, compact11, curate10, defense, design, devices, draft, engineering10, ink, labs, media, mentor, mesh, moments, papers, peer10, pro10, recovery11, replay11, revise, share11, signals10, sync11, tree11, versions, viewer, word).",
+  "prijedlog": "node:test skupovi: Draft.safe i validate, Papers.validate, Compact11 round-trip, Devices8.wrap i decrypt7, Peer10.signal i receive, Mesh.read granice, docxXML7 (zip bomba), Pro10.valid po studiju, Recovery11, sync11 s 15.001 promjenom. Dimni test proširiti na otvaranje svih 12 studija.",
+  "prihvat": "npm test pokriva barem navedene module; svaki ima test granica i odbijanja; vrijeme izvođenja ispod 60 s.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-048",
+  "prioritet": "P1",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Oko 370 globalnih imena i ovisnost o redoslijedu skripti",
+  "opis": "Na vrhu 43 skripte deklarirano je oko 370 imena; 119 nosi nastavak verzije (7: 28, 8: 15, 9: 6, 10: 25, 11: 45), npr. commit8, privacy7, home11. Redoslijed iz index.html:219 je ugovor, a 60 provjera typeof X==='function' prikriva ovisnosti (npr. storeDoc zove syncChanged11 samo ako postoji, studio.js:356). Mrtvih funkcija po imenu nije nađeno.",
+  "prijedlog": "Prelazak na ES module u valovima (vidi stavku o planu objedinjavanja) uz popis globalnih imena u ESLint konfiguraciji kao prijelazni korak, tako da no-undef otkrije skrivene ovisnosti.",
+  "prihvat": "ESLint s popisom globala prolazi bez no-undef; broj globalnih imena pada po valu.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-049",
+  "prioritet": "P1",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Ista vrsta studija implementirana dvaput",
+  "opis": "Matematika, programiranje, film, moda, medicina i ekonomija postoje i u Labs (labs.js, Labs.kinds) i kao Pro10 registracije u fields10.js. Krug, glazba i grafika imaju specialistFields (desk.js) i Pro10 (signals10.js, visualarts10.js). Postoje četiri registra: Design.modes, Media.fields, Labs.fields i Pro10. Dva CSV izvoza ekonomije: labs.js:213 (Scenariji.csv) i fields10.js:430.",
+  "prijedlog": "Jedno sučelje studija {id, naslov, initial, validate, paint, mount, export, migrate} i jedan registar; studije prebacivati jedan po jedan, uz migraciju spremljenih stanja.",
+  "prihvat": "Jedan registar; svaki od 12 studija ima jednu implementaciju; stari zapisi oba oblika otvaraju se.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-050",
+  "prioritet": "P1",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "CSS: 24 sloja koji se nadjačavaju",
+  "opis": "Mjerenje točnih selektora: 57 svojstava nadjačano je u kasnijoj datoteci, najviše workshop.css -> campus.css (30), studio.css -> notebook.css (13), workshop.css -> seven.css (7). Primjeri: #dialog[data-page=studios] width u campus.css pa seven.css, background u workshop.css pa seven.css; @media(max-width:735px) #app #studios padding, min-width i font-size u workshop.css pa seven.css; .studioCards max-height u seven.css pa eight.css; #contents .showExample padding u seven.css pa ten.css. ten.css ima 7 od 13 !important u projektu (npr. min-height:46px!important;font-size:16px!important i max-width:37%;font-size:12px!important). #contents se stilizira u 24 datoteke, #dialog u 18. Ukupno 361 različita heksadecimalna boja i samo 32 CSS varijable.",
+  "prijedlog": "Tokeni (boje, razmaci, radijusi, veličina dodira, tipografija) u jednoj datoteci; @layer base, components, studios kao prijelaz; zatim spajanje seven do ten u module kojima pripadaju (dialog, studios, editor), uz snimke prije i poslije.",
+  "prihvat": "Nema !important osim za [hidden] i reduce; nijedno svojstvo istog selektora nije definirano u dvije datoteke (skripta iz analize u CI-ju); vizualna regresija bez razlike.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-051",
+  "prioritet": "P1",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Lint i pravila koda",
+  "opis": "Nema ESLinta ni formatera; kôd je zbijen (jednoslovna imena, više naredbi u retku), što otežava pregled PR-ova i sigurnosnu provjeru innerHTML-a.",
+  "prijedlog": "ESLint (flat config) s no-undef uz popis globala, no-restricted-properties za innerHTML, eqeqeq, no-implicit-globals; formatiranje novih modula.",
+  "prihvat": "npm run lint prolazi u CI-ju; novi kôd formatiran.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-052",
+  "prioritet": "P1",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Plan objedinjavanja u module",
+  "opis": "Arhitektura (4.1) traži module home, notebook, canvas, replay, tree, share, sync, recovery i studios/*. Inline obrađivača događaja u HTML-u nema (0), što olakšava prelazak; rizik su skrivene veze preko globala i typeof provjera.",
+  "prijedlog": "Valovi: (1) čisti moduli bez DOM-a: draft, papers, ink, mesh, versions, compact11, peer10, kripto iz devices, uz testove; (2) sloj pohrane: initStorage i storeDoc iz studio.js, commit8 iz devices.js, recovery11, migracije; (3) ljuska: studio, notebook, sheets-ui, shelf, home11; (4) studiji jedan po jedan uz lijeno učitavanje; (5) dijeljenje, sinkronizacija i Connect. Build sklapa ES module u jedan samostalni HTML (esbuild kao razvojna ovisnost ili vlastiti mali sklapač).",
+  "prihvat": "Nakon svakog vala npm test, dimni test i regresija V11 prolaze; samostalni HTML i PWA rade iz istih izvora.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-053",
+  "prioritet": "P2",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Udvostručeni SVG id-ovi u index.html",
+  "opis": "<symbol id=\"i-arrow10\"> pojavljuje se 4 puta: jednom u glavnom spremniku ikona i po jednom unutar <defs> olovke, markera i gumice (index.html, alati). Gumica koristi gradijent url(#barrel) iz SVG-a markera. To je ostatak ranijeg krpanja.",
+  "prijedlog": "Ukloniti tri suvišna simbola i premjestiti gradijente u zajednički <defs>.",
+  "prihvat": "Nema udvostručenih id-ova u dokumentu (provjera u testu).",
+  "velicina": "S"
+ },
+ {
+  "id": "P-054",
+  "prioritet": "P2",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "document.execCommand u editoru",
+  "opis": "notebook.js (4 puta) i sheets-ui.js (1) koriste zastarjeli document.execCommand za oblikovanje teksta.",
+  "prijedlog": "Dugoročno vlastiti model teksta preko beforeinput; kratkoročno izolirati sve pozive u jednu funkciju.",
+  "prihvat": "Svi pozivi kroz jednu funkciju; test oblikovanja (podebljano, popis, citat) prolazi.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-055",
+  "prioritet": "P2",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Build bez sažimanja i bez otisaka datoteka",
+  "opis": "scripts/build.mjs samo kopira i umeće; nema sažimanja ni otisaka u nazivima, a verzija je ručni ?v=12 na svakoj poveznici (index.html). Za service worker i ažuriranja potrebni su nazivi s otiskom ili popis za predmemoriju.",
+  "prijedlog": "Build računa sha256 svake datoteke, upisuje ga u popis za service worker (kad paket PWA bude spojen) i po želji sažima JS i CSS.",
+  "prihvat": "Dva builda daju iste bajtove; izmjena jedne datoteke mijenja samo njezin otisak.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-056",
+  "prioritet": "P2",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Lokalni zapis pogrešaka",
+  "opis": "Nema window.onerror ni unhandledrejection. Kad se nešto pokvari na studentovu uređaju, ne postoji trag koji bi on mogao poslati.",
+  "prijedlog": "Lokalni prsten zadnjih 50 pogrešaka (bez sadržaja rada) i gumb \"Kopiraj izvještaj o pogrešci\" u \"O aplikaciji\". Ništa se ne šalje automatski.",
+  "prihvat": "Namjerna pogreška pojavljuje se u izvještaju; izvještaj ne sadrži tekst ni poteze.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-057",
+  "prioritet": "P2",
+  "podrucje": "Arhitektura koda i testovi",
+  "naslov": "Dokumentacija modela podataka",
+  "opis": "Polja zapisa (revision8, lineage11, folder11, course11, exampleOrigin11, retakes, editions, mentoring, audit, links…) definirana su samo u Papers.validate i pack (papers.js:13 do 46).",
+  "prijedlog": "Dokument modela podataka uz JSON shemu lokalnog zapisa, povezan sa shemom v12 u ductura/.github.",
+  "prihvat": "Svako polje iz Papers.pack ima opis, vrstu i granice.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-058",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Tehničko crtanje: tri dijela i ručne tolerancije",
+  "opis": "Granica iz plana: parametarski primjer s tri dijela i ručnim tolerancijama; alati free, line, rect, circle, measure (profiles.js:3); izvoz OBJ i SVG u milimetrima (notebook.js:383).",
+  "prijedlog": "Tablice dosjeda ISO 286 umjesto ručnog unosa, hvatanje na krajeve i sjecišta, izvoz DXF za AutoCAD.",
+  "prihvat": "Odabir dosjeda H7/g6 daje granice iz tablice; DXF se otvara u besplatnom pregledniku DXF-a.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-059",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Arhitektura: obilazak prolazi kroz zidove",
+  "opis": "Granica iz plana: obilazak dopušta prolaz kroz zidove; najviše 4 etaže i 16 komada namještaja po etaži (engineering10.js:350).",
+  "prijedlog": "Sudar s zidovima u načinu obilaska (vrata ostaju prolazna), izvoz tlocrta u mjerilu kao PDF kroz ispis, izvoz OBJ cijele kuće.",
+  "prihvat": "U obilasku se ne može proći kroz zid, a kroz vrata može; test s oglednom kućom.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-060",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Likovna umjetnost: RGB miješanje i tri sloja",
+  "opis": "Granica iz plana: miješanje boja koristi RGB, pa plava i žuta ne daju zelenu kao boje. Tri sloja: Podloga, Motiv, Detalji (profiles.js:9).",
+  "prijedlog": "Suptraktivno miješanje (aproksimacija Kubelka-Munk ili vlastiti model; pripaziti na licence gotovih biblioteka), dodavanje slojeva, izvoz PNG-a po slojevima.",
+  "prihvat": "Plava i žuta daju zelenkast ton; moguće je barem 8 slojeva.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-061",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Elektrotehnika: jedan idealni izvor i DC",
+  "opis": "Granica iz plana: jedan idealni izvor, linearni otpori, pojednostavljena žaruljica (signals10.js, solve).",
+  "prijedlog": "Više izvora, kondenzator i zavojnica u ustaljenom stanju, kasnije AC; izvoz netliste SPICE.",
+  "prihvat": "Krug s dva izvora daje struje kao referentni proračun (test u Node-u).",
+  "velicina": "L"
+ },
+ {
+  "id": "P-062",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Glazba: sintetizirani zvuk i četiri instrumenta",
+  "opis": "Granica iz plana: snimaju se odsvirane note, reprodukcija koristi sintetizirani zvuk; izvoz MIDI (signals10.js, toMidi). Na iOS-u AudioContext traži dodir korisnika (za provjeru).",
+  "prijedlog": "Metronom i kvantizacija, uvoz MIDI-ja, kompenzacija kašnjenja pri snimanju.",
+  "prihvat": "Snimka uz metronom poravnava note na mrežu; uvezeni MIDI se reproducira.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-063",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Grafički dizajn: format 5:3 i sistemski fontovi",
+  "opis": "Platno je 600 × 360 (visualarts10.js:266), a fontovi su Arial, Georgia i monospace (visualarts10.js:242). Izvezeni SVG ovisi o fontovima primatelja pa izgleda drukčije na drugom računalu.",
+  "prijedlog": "Formati A4, A3, kvadrat i 16:9; tekst u SVG-u pretvoriti u putanje ili ugraditi font; ispis u PDF kroz pregled ispisa.",
+  "prihvat": "SVG izgleda jednako na računalu bez DM Sansa; A4 ispis u mjerilu.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-064",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Matematika: neuređen zapis jednadžbe",
+  "opis": "Snimka na 390 px pokazuje \"y = 1x² + 0x − 2\" umjesto \"y = x² − 2\". Koeficijenti su ograničeni na -10 do 10 (fields10.js:96), a rukopis ostaje crtež.",
+  "prijedlog": "Uredno oblikovanje (bez 1x, bez + 0x, minus umjesto + -), više funkcija (eksponencijalna, logaritamska, trigonometrijske), izvoz u LaTeX.",
+  "prihvat": "Za a=1, b=0, c=-2 prikaz je \"y = x² − 2\"; test oblikovanja za 20 slučajeva.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-065",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Programiranje: kôd se ne izvršava, pregled reže retke",
+  "opis": "Granica iz plana: kôd se ne izvršava. Pregled crta samo 11 redaka i najviše 56 znakova po retku (fields10.js:138 do 147); do 12 datoteka (fields10.js:131).",
+  "prijedlog": "Pregled s pomicanjem i prelamanjem; neobavezno izvršavanje JavaScripta u izoliranom Workeru bez mreže; Python kroz Pyodide samo kao dodatak koji se preuzima na zahtjev (velik paket).",
+  "prihvat": "Datoteka od 200 redaka i 120 znakova vidljiva je u pregledu; tekst \"ne izvršava se\" ostaje točan dok izvršavanje nije uključeno.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-066",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Film i animacija: bez zvuka i izvoza videa",
+  "opis": "Kadrovi, redoslijed i trajanje postoje (fields10.js:216), ali sekvenca se ne može izvesti kao video ni uz zvuk.",
+  "prijedlog": "Izvoz animatika u WebM preko canvas.captureStream i MediaRecorder; dodavanje zvučne podloge.",
+  "prihvat": "Sekvenca od tri kadra izvozi se kao WebM jednakog trajanja.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-067",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Modni dizajn: kroj nije u mjerilu",
+  "opis": "Do 12 komada s cjelobrojnim parametrima (fields10.js:273); kroj se prikazuje kao ilustracija, ne kao krojni arak.",
+  "prijedlog": "Izvoz krojnog arka u stvarnom mjerilu (SVG u milimetrima, ispis A4 s oznakama spajanja).",
+  "prihvat": "Ispisan kontrolni kvadrat od 10 cm mjeri 10 cm.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-068",
+  "prioritet": "P2",
+  "podrucje": "Studiji",
+  "naslov": "Medicina: 14 oznaka na jednoj shemi",
+  "opis": "Najviše 14 oznaka (fields10.js:324) na obrazovnoj shemi tijela; postoji prikaz bez oznaka.",
+  "prijedlog": "Način provjere znanja (skrivene oznake, upiši naziv), vlastita slika kao podloga, jasna napomena da nije za kliničku uporabu.",
+  "prihvat": "Kviz s 10 oznaka broji točne odgovore; vlastita slika može se označiti.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-069",
+  "prioritet": "P1",
+  "podrucje": "Studiji",
+  "naslov": "Ekonomija: CSV se u hrvatskom Excelu otvara u jednom stupcu",
+  "opis": "Oba izvoza (fields10.js:430 i labs.js:213) koriste zarez kao razdjelnik i točku kao decimalni znak. Hrvatske postavke Excela očekuju točku sa zarezom i decimalni zarez. Granica iz plana: do 12 razdoblja.",
+  "prijedlog": "Razdjelnik ; i decimalni zarez (ili izbor pri izvozu), jedan izvoz umjesto dva, više od 12 razdoblja.",
+  "prihvat": "CSV se u Excelu s hrvatskim postavkama otvara u ispravnim stupcima s brojevima (provjera na računalu s Excelom).",
+  "velicina": "S"
+ },
+ {
+  "id": "P-070",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Izvoz i uvoz cijele bilježnice",
+  "opis": "Šifrirana kopija radi po radu (lockedCopy8, devices.js:83 i dalje). Nema jedne arhive svih radova, mapa, postavki i kontrolnih kopija, a bez nje promjena uređaja ili prelazak s HTML-a na PWA traži desetke koraka.",
+  "prijedlog": "Šifrirana arhiva cijele bilježnice (svi radovi, mape, prikvačeno, postavke; kontrolne kopije neobavezno), uvoz s pregledom i spajanjem po otiscima (Devices8.match već postoji).",
+  "prihvat": "Izvoz i uvoz 20 radova daje iste radove, otiske i broj događaja; ponovni uvoz ne stvara duplikate.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-071",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Ažuriranja aplikacije i verzija",
+  "opis": "Aplikacija nema vidljivu verziju osim \"Studio 11\" u nazivu, ni zapis promjena. Kad service worker bude spojen, nova verzija može se učitati usred crtanja.",
+  "prijedlog": "Na service worker (paket PWA) dodati: obavijest \"Nova verzija je spremna\" s osvježavanjem tek na potvrdu i nikad tijekom crtanja ili reprodukcije, pokretanje migracija prije prvog prikaza, verziju i kratke bilješke o izdanju u \"O aplikaciji\".",
+  "prihvat": "Nova verzija ne osvježava stranicu bez potvrde; nakon osvježavanja migracija prolazi i rad je netaknut.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-072",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Otvaranje datoteka i primanje dijeljenja",
+  "opis": "Paket PWA dodaje manifest, ali Studio ne može otvoriti .ductura ili .json dvoklikom niti primiti sliku iz sustavnog izbornika \"Podijeli\".",
+  "prijedlog": "U manifest dodati file_handlers (Chromium na računalu) i launch_handler, a za Android share_target za slike i tekst u novu bilješku. Na iOS-u to nije podržano, pa ostaje \"Uvezi datoteku\"; to napisati u pomoći.",
+  "prihvat": "Na Windowsima dvoklik na šifriranu kopiju otvara Studio s pregledom uvoza; na Androidu slika iz galerije stiže u novu bilješku.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-073",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Web Share API za sve izvoze",
+  "opis": "navigator.share koristi se samo za šifriranu datoteku i nešifrirani JSON (connect.js:133, devices.js:107). PNG, SVG, PDF, CSV, MIDI, IPYNB i paket za Ducturu samo se preuzimaju, što je na iPhoneu nespretno.",
+  "prijedlog": "Jedna funkcija izvoza: ako je canShare({files}) istinit, ponuditi \"Podijeli\" i \"Spremi\", inače preuzimanje.",
+  "prihvat": "Na iPhoneu svaki izvoz nudi sustavni izbornik dijeljenja.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-074",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Brisanje svih podataka",
+  "opis": "Nema radnje koja briše sve lokalne podatke Studija (grep deleteDatabase i localStorage.clear: 0). Za privatnost i predaju uređaja to je potrebno.",
+  "prijedlog": "\"Obriši sve podatke Studija\" u postavkama: dvostruka potvrda, ponuda izvoza prije brisanja, brisanje obje baze, ključeva u localStorage i predmemorije service workera.",
+  "prihvat": "Nakon brisanja IndexedDB i localStorage ishodišta su prazni, a aplikacija se otvara kao nova.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-075",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Pretraga sadržaja studija i platna",
+  "opis": "Pretraga projekata pretražuje naziv, kolegij, mapu, studio i tekst bilješke (home11.js:339), ali ne tekst na platnu, nazive kadrova, oznake u medicini ni kôd.",
+  "prijedlog": "Indeks teksta po projektu koji uključuje platno i stanja studija; isticanje pogotka i skok na mjesto.",
+  "prihvat": "Pretraga za riječ iz koda u studiju programiranja nalazi projekt i otvara datoteku.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-076",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Oznake uz mape",
+  "opis": "Projekt može biti u jednoj mapi (folder11, najviše 100 znakova, papers.js:28).",
+  "prijedlog": "Više oznaka po projektu i filtriranje po oznaci na početnoj.",
+  "prihvat": "Projekt s dvije oznake pojavljuje se pod obje.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-077",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Svijetla tema",
+  "opis": "Sučelje je samo tamno; \"Svijetli papir\" mijenja samo papir (studio.js:449). Nema prefers-color-scheme.",
+  "prijedlog": "Nakon uvođenja tokena (stavka o CSS-u) svijetla tema i praćenje sustavne postavke.",
+  "prihvat": "Obje teme prolaze provjeru kontrasta u dimnom testu.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-078",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Drugi jezici",
+  "opis": "Tekst sučelja zapisan je izravno u kodu (više od 500 poziva el, btn, opt i toast s tekstom), a datumi koriste hr-HR na 30 mjesta.",
+  "prijedlog": "Rječnik tekstova i pomoćna funkcija t(); engleski kao drugi jezik za studente na razmjeni.",
+  "prihvat": "Prebacivanje na engleski ne ostavlja hrvatski tekst u glavnim tijekovima.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-079",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Ispis bilješke",
+  "opis": "Glavna aplikacija nema @media print (postoji samo u izvezenim HTML-ovima), pa ispis daje snimku tamnog sučelja.",
+  "prijedlog": "Stil ispisa: tekst bilješke i umetnute skice na bijeloj podlozi, bez alata.",
+  "prihvat": "Ispis bilješke s dvije skice daje čitljiv dokument bez elemenata sučelja.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-080",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Prečaci na tipkovnici",
+  "opis": "Postoje Ctrl+Z, razmak, strelice i Escape (studio.js:337 do 348).",
+  "prijedlog": "Ctrl+Shift+Z ponovi, Ctrl+N nova bilješka, P, M i E za alate, [ i ] za debljinu, ? za popis prečaca.",
+  "prihvat": "Popis prečaca otvara se tipkom ?; svi rade izvan polja za unos.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-081",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "PDF kao podloga za bilješke",
+  "opis": "Uvoz prihvaća PNG, JPEG, WebP, OBJ i tekst (imports.js:8 do 12). Studenti na tabletu najčešće pišu po slajdovima predavanja u PDF-u.",
+  "prijedlog": "Uvoz PDF-a kao niza podloga (lokalno, npr. pdf.js uz provjeru licence Apache 2.0 i veličine), po stranicu jedna skica.",
+  "prihvat": "PDF od 20 stranica uvozi se kao 20 skica po kojima se može pisati olovkom.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-082",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Omot za računalo (Tauri ili Electron)",
+  "opis": "Connect za računalo trenutačno se pokreće skriptama Projekt.cmd i Projekt.command (bridge10.js:155).",
+  "prijedlog": "Odluka: Tauri (manji, sustavni WebView) koji objedinjuje Studio i Connect u jednu aplikaciju za Windows i macOS, ili zadržati PWA uz zaseban Connect. Zapis odluke s veličinom, potpisivanjem koda i ažuriranjem.",
+  "prihvat": "Zapis odluke u DECISIONS.md s usporedbom veličine, potpisivanja i ažuriranja.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-083",
+  "prioritet": "P2",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Trgovine aplikacija (Capacitor ili TWA)",
+  "opis": "Arhitektura spominje omot za trgovine kao kasniju mogućnost.",
+  "prijedlog": "Procjena: Android preko TWA (Bubblewrap) uz postojeću PWA; iOS preko Capacitora uz rizik smjernice 4.2 o minimalnoj funkcionalnosti, oznake privatnosti i trajnost pohrane u WKWebViewu.",
+  "prihvat": "Procjena s troškom, rizicima i preporukom zapisana prije bilo kakvog razvoja.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-084",
+  "prioritet": "P0",
+  "podrucje": "Usklađenost",
+  "naslov": "Izjava o privatnosti i popis lokalno spremljenih podataka",
+  "opis": "Studio obrađuje podatke samo na uređaju, ali izvozi mogu sadržavati osobne podatke: imena u komentarima i mentorstvu, nazive vanjskih datoteka (links[].name, papers.js:15), otiske izvornih datoteka i obrisane dijelove. Za pilot s fakultetom treba kratka izjava što se sprema, gdje, što ide u koji izvoz i kako se sve briše.",
+  "prijedlog": "Stranica \"Privatnost\" u aplikaciji i u repou: nema telemetrije ni mreže, popis pohrana (IndexedDB ductura.skice.v1, baza Oporavka, ključevi u localStorage), sadržaj svake vrste izvoza, brisanje (stavka \"Brisanje svih podataka\"). Pravna provjera teksta.",
+  "prihvat": "Izjava dostupna iz \"O aplikaciji\"; za svaki izvoz popisano što sadrži; pregledao odgovorni za zaštitu podataka (zapis).",
+  "velicina": "S"
+ },
+ {
+  "id": "P-085",
+  "prioritet": "P1",
+  "podrucje": "Usklađenost",
+  "naslov": "Licence i \"O aplikaciji\"",
+  "opis": "DM Sans je pod OFL-om i licenca se umeće u samostalni HTML (scripts/build.mjs:16 do 19, src/fonts/OFL.txt). Repo nema LICENSE za samu aplikaciju, nema popisa komponenti trećih strana, a u sučelju nema prikaza licenci. Serifni font koji se dodaje također traži svoju licencu.",
+  "prijedlog": "LICENSE (odluka vlasnika), THIRD-PARTY-NOTICES s fontovima i svakom budućom bibliotekom, prikaz u \"O aplikaciji\"; test da build uključuje sve licence.",
+  "prihvat": "Svaka ugrađena komponenta ima licencu u buildu i u sučelju.",
+  "velicina": "S"
+ },
+ {
+  "id": "P-086",
+  "prioritet": "P1",
+  "podrucje": "Usklađenost",
+  "naslov": "Zakonska pristupačnost za javna sveučilišta",
+  "opis": "Ako Studio nudi javno sveučilište, vjerojatno se primjenjuje Zakon o pristupačnosti mrežnih stranica i programskih rješenja za pokretne uređaje tijela javnog sektora (NN 17/19), tj. WCAG 2.1 AA prema EN 301 549, uz izjavu o pristupačnosti (pravna primjenjivost za provjeru).",
+  "prijedlog": "Pravna provjera; ako vrijedi, popraviti stavke iz područja Pristupačnost do razine AA i objaviti izjavu o pristupačnosti s poznatim ograničenjima (crtanje na kanvasu).",
+  "prihvat": "Zapis pravne provjere; izjava o pristupačnosti objavljena prije šireg uvođenja.",
+  "velicina": "M"
+ },
+ {
+  "id": "P-087",
+  "prioritet": "P2",
+  "podrucje": "Usklađenost",
+  "naslov": "Način za škole i maloljetne korisnike",
+  "opis": "Plan spominje kasnije uvođenje u škole. Tijekovi dijeljenja (Pristup nastavnika, puna reprodukcija, portfelj) za maloljetnike traže strože zadane postavke.",
+  "prijedlog": "Način \"škola\": dijeljenje isključeno ili samo prema nastavniku, bez vanjskih poveznica, jednostavniji tekstovi; procjena prema GDPR-u (čl. 8) prije uvođenja.",
+  "prihvat": "Način \"škola\" uključuje se jednom postavkom i skriva sve vanjsko dijeljenje.",
+  "velicina": "M"
+ }
+]
