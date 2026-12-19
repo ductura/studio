@@ -360,7 +360,7 @@ function sync11(d=doc){
  function qr(){
    const p=modal('Prijenos QR kodom','sync11');
    el('p','Na računalu preuzmi privatnu JSON kopiju i otvori je u dodatku Ductura Connect. Odaberi prijenos QR kodom i svoju privatnu Wi-Fi mrežu.',p);
-   el('p','Na drugom uređaju skeniraj QR kod i preuzmi datoteku Biljeska.ductura. Otvori je ovdje uz zaseban kod s računala.',p);
+   el('p','Na drugom uređaju skeniraj QR kod i preuzmi datoteku Biljeska.dkopija. Otvori je ovdje uz zaseban kod s računala.',p);
    el('small','Početna JSON kopija sadrži punu nešifriranu povijest. Privremena adresa na računalu nudi šifriranu datoteku za jedno preuzimanje unutar pet minuta.',p);
    if(hasData())offer('Preuzmi privatnu kopiju za Connect',()=>backup(real()),'primary',p);
    offer('Otvori šifriranu kopiju',()=>{real();receive7();},'minor',p);
@@ -376,7 +376,7 @@ function sync11(d=doc){
  paint();
  el('strong','Prijenos bez sinkronizacije',methods);
  if(hasData())opt('lock','Izradi šifriranu kopiju','Cijeli rad s odvojenim kodom',()=>lockedCopy8(real()),methods);
- opt('open','Otvori šifriranu kopiju','Odaberi .ductura i pregledaj prije uvoza',()=>{real();receive7();},methods);
+ opt('open','Otvori šifriranu kopiju','Odaberi .dkopija (ili staru .ductura) i pregledaj prije uvoza',()=>{real();receive7();},methods);
  opt('link7','Izravna veza','Poveži svoja dva uređaja na istoj mreži',()=>{real();peer10();},methods);
  opt('grid','QR prijenos','Pomoću dodatka na računalu',qr,methods);
  if($('private'))opt('file','Podaci o bilješci','Lokalna pohrana i otisak trenutačnog rada',()=>{real();$('private').click();},methods);

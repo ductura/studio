@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-function icon(id){return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
+function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];

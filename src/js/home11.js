@@ -306,6 +306,8 @@ function home11(page=desk11.view,filter=desk11.filter){
    sideButton('Portfelj','book',portfolio);
    sideButton('Predlošci','copy',()=>templates());
    sideButton('Connect','link7',connectMenu);
+   sideButton('Privatnost','lock',()=>privatnost12());
+   sideButton('O aplikaciji','file',()=>onama12());
    const section=el('div','',side,'sideTag11');el('span','Mape',section);
    hb11(section,'Nova mapa','plus',dir11,'',true);
    const folders=folderList11();

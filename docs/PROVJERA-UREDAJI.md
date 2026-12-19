@@ -28,6 +28,6 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 
 ## Prijenos između uređaja
 
-1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka i QR kod.
+1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka (.dkopija) i QR kod; kod ima 20 znakova. Provjeri i da se stara kopija .ductura s kodom od 12 znamenki još otvara, i da otključavanje na iPhoneu traje ispod 2 s (600.000 iteracija, P-005).
 2. Izravna veza na istoj mreži: provjera broja na oba uređaja, prijenos prolazi.
 3. Prekid veze usred prijenosa: rad ostaje netaknut na obje strane.
