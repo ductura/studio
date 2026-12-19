@@ -30,3 +30,25 @@
 
 /* P-030: razdjelnik u vremenu reprodukcije dovoljnog kontrasta (nije nosiv sadržaj, aria-hidden). */
 .slash{color:#9d9d9d}
+
+/* P-033: na uskim zaslonima platno i studiji preko cijelog zaslona uz safe-area umetke. */
+@media (max-width:700px){
+ #dialog:is([data-page=board],[data-page=pro10],[data-page=desk]){width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+ #dialog[data-page=board] #contents{height:calc(100% - 52px);min-height:0}
+}
+
+/* P-032: dok je virtualna tipkovnica otvorena, dijalog zauzima samo vidljivi dio (visualViewport). */
+html.kbd13 dialog[open]{margin:auto;max-height:calc(var(--vvh13,100dvh) - 12px)!important}
+
+/* P-034: vodoravno na niskom zaslonu: traka reprodukcije, skice i status skriveni dok se crta, prikazuju se dodirom. */
+#traka13{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ body:not(.traka13) :is(footer#player,#sketchBar,#statusLine){display:none!important}
+ body.traka13 :is(footer#player,#sketchBar:not([hidden]),#statusLine){position:fixed;left:0;right:0;z-index:5;background:#101112f5;margin:0}
+ body.traka13 footer#player{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+ body.traka13 #statusLine{bottom:var(--t13f,90px);height:auto;min-height:44px}
+ body.traka13 #sketchBar:not([hidden]){bottom:calc(var(--t13f,90px) + var(--t13s,44px))}
+ #traka13{display:inline-flex;position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));z-index:6;background:#1d1e20e6;border:1px solid var(--border);border-radius:22px;padding:0 14px;font-size:14px}
+ body.traka13 #traka13{bottom:calc(var(--t13f,90px) + var(--t13s,44px) + var(--t13k,0px) + 8px)}
+}

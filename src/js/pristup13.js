@@ -1,6 +1,6 @@
 'use strict';
 // Pristupačnost V13 (P-024 do P-035). Učitava se pred pwa12.js.
-const Pristup13=(()=>{
+var Pristup13=(()=>{
  const broj=n=>Number(Number(n).toFixed(2)).toLocaleString('hr-HR');
  // P-026: tekstualni ekvivalent studija (tablica ili sažetak) uz platno.
  function tablica(opis,naslov,zaglavlje,redovi){
@@ -134,4 +134,86 @@ const Pristup13=(()=>{
  timeUI=function(){izvTime.apply(this,arguments);aktiviraj();};
  plan=function(){izvPlan.apply(this,arguments);izgradi();aktiviraj();};
  izgradi();aktiviraj();
+})();
+
+// P-034: u vodoravnom položaju na niskom zaslonu traka reprodukcije se prikazuje dodirom.
+(function(){
+ const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';gumb.textContent='Reprodukcija';
+ gumb.setAttribute('aria-controls','player');gumb.setAttribute('aria-expanded','false');
+ document.body.append(gumb);
+ const mjeri=()=>{
+  const f=document.getElementById('player'),s=document.getElementById('statusLine');
+  document.body.style.setProperty('--t13f',(f?f.offsetHeight:90)+'px');
+  document.body.style.setProperty('--t13s',(s?s.offsetHeight:44)+'px');
+  const k=document.getElementById('sketchBar');document.body.style.setProperty('--t13k',(k&&!k.hidden?k.offsetHeight:0)+'px');
+ };
+ gumb.onclick=()=>{
+  const otvoreno=document.body.classList.toggle('traka13');
+  gumb.setAttribute('aria-expanded',String(otvoreno));gumb.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
+  if(otvoreno)requestAnimationFrame(mjeri);
+ };
+})();
+
+// P-032: virtualna tipkovnica u dijalozima. Na iOS-u se raspored ne smanjuje, pa dijalog slijedi visualViewport;
+// aktivno polje se pomiče u vidljivi dio. (Chrome na Androidu to radi sam preko interactive-widget=resizes-content.)
+var Tipkovnica13=(()=>{
+ const dlg=document.getElementById('dialog'),vv=()=>window.visualViewport;
+ const polje=e=>!!e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]):not([type=file]),textarea,select,[contenteditable=true],[contenteditable=""]');
+ function otvorena(visina,unutarnja,aktivni){return polje(aktivni)&&unutarnja-visina>115;}
+ function primijeni(){
+  const v=vv();if(!v||!dlg.open){ocisti();return;}
+  const a=document.activeElement;
+  if(!dlg.contains(a)||!otvorena(v.height,innerHeight,a)){ocisti();return;}
+  document.documentElement.classList.add('kbd13');
+  document.documentElement.style.setProperty('--vvh13',Math.round(v.height)+'px');
+  dlg.style.top=Math.round(v.offsetTop)+'px';dlg.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
+  requestAnimationFrame(()=>a.scrollIntoView({block:'center',inline:'nearest'}));
+ }
+ function ocisti(){
+  if(!document.documentElement.classList.contains('kbd13'))return;
+  document.documentElement.classList.remove('kbd13');
+  document.documentElement.style.removeProperty('--vvh13');dlg.style.top='';dlg.style.bottom='';
+ }
+ document.addEventListener('focusin',e=>{if(dlg.open&&dlg.contains(e.target)&&polje(e.target))setTimeout(primijeni,320);});
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(!polje(document.activeElement))ocisti();},60));
+ if(vv()){vv().addEventListener('resize',primijeni);vv().addEventListener('scroll',primijeni);}
+ dlg.addEventListener('close',ocisti);
+ return {otvorena,primijeni};
+})();
+
+// P-035: geste za poništavanje. Dodir s dva prsta poništava, s tri ponavlja; samo kad olovka nije aktivna.
+// Isključuje se u postavkama (localStorage: studio13.geste = '0').
+var Geste13=(()=>{
+ const KLJUC='studio13.geste';
+ const ukljucene=()=>{try{return localStorage.getItem(KLJUC)!=='0';}catch{return true;}};
+ const postavi=v=>{try{localStorage.setItem(KLJUC,v?'1':'0');}catch{}};
+ const povrsina=document.getElementById('surface');
+ if(!povrsina)return {ukljucene,postavi};
+ const dodiri=new Map();let pocetak=0,najvise=0,pomak=0,olovka=0,tocka=new Map(),smije=true;
+ const ide=()=>ukljucene()&&!document.getElementById('dialog').open&&!document.body.classList.contains('keyboard');
+ povrsina.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen'){olovka=performance.now();dodiri.clear();najvise=0;return;}
+  if(e.pointerType!=='touch')return;
+  if(dodiri.size===0){pocetak=performance.now();najvise=0;pomak=0;tocka.clear();smije=true;}
+  // Gesta vrijedi samo kad prst ne crta (olovka je aktivna ili je prst postavljen na pomicanje).
+  if(typeof Ink!=='undefined'&&Ink.input.role(e)!=='navigate')smije=false;
+  dodiri.set(e.pointerId,1);tocka.set(e.pointerId,[e.clientX,e.clientY]);najvise=Math.max(najvise,dodiri.size);
+ },true);
+ povrsina.addEventListener('pointermove',e=>{
+  const t=tocka.get(e.pointerId);if(t)pomak=Math.max(pomak,Math.hypot(e.clientX-t[0],e.clientY-t[1]));
+ },true);
+ const kraj=e=>{
+  if(!dodiri.has(e.pointerId))return;
+  dodiri.delete(e.pointerId);
+  if(dodiri.size)return;
+  const trajanje=performance.now()-pocetak,n=najvise;najvise=0;
+  const nedavnaOlovka=performance.now()-olovka<800;
+  if(e.type==='pointerup'&&ide()&&smije&&!nedavnaOlovka&&trajanje<350&&pomak<12&&(n===2||n===3)){
+   const a=document.getElementById(n===2?'undo':'redo');
+   if(a&&!a.disabled){a.click();const t=document.getElementById('toast');if(!t)announce(n===2?'Poništeno':'Ponovljeno');}
+  }
+ };
+ povrsina.addEventListener('pointerup',kraj,true);povrsina.addEventListener('pointercancel',kraj,true);
+ function announce(t){let r=document.getElementById('geste13live');if(!r){r=document.createElement('div');r.id='geste13live';r.className='srOnly13';r.setAttribute('role','status');document.body.append(r);}r.textContent='';setTimeout(()=>{r.textContent=t;},30);}
+ return {ukljucene,postavi};
 })();

@@ -527,6 +527,7 @@ function settingsMenu(){
    b.setAttribute('aria-pressed',String(options.input===key));
  }
  el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, dva prsta pomiču i povećavaju, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče i povećava skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]);
+ if(typeof Geste13!=='undefined')toggle('Geste: dva prsta poništavaju, tri ponavljaju',Geste13.ukljucene(),v=>Geste13.postavi(v));
  toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();plan();render(true);});
  btn('Gotovo',close);
 }
