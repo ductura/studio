@@ -137,3 +137,22 @@ test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE net
   assert.match(net, /\.op\n\.end\n$/);
   assert.equal((net.match(/^V\d/gm) || []).length, 2);
 });
+
+test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
+  const sig = load('signals10.js', { registerStudio10() {} });
+  const q = sig.quantize([[0.07, 3, 0.9, 0], [1.46, 5, 0.1, 1], [2.26, 7, 1.6, 2]], 0.5);
+  assert.deepEqual(JSON.parse(JSON.stringify(q)), [[0, 3, 1, 0], [1.5, 5, 0.5, 1], [2.5, 7, 1.5, 2]]);
+  assert.equal(sig.quantize([[1.3, 0, 1, 0]], 0)[0][0], 1.3);
+  // Povratni put: nastali MIDI se uvozi s istim bilješkama i tempom
+  const m = sig.keyboard.initial();
+  const back = sig.parseMidi(sig.toMidi(m));
+  assert.equal(back.bpm, m.bpm);
+  const want = m.notes.map(([t, p]) => [t, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const got = back.notes.map(([t, p]) => [t, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  assert.deepEqual(got, want);
+  assert.ok(sig.keyboard.valid({ bpm: back.bpm, instrument: 0, notes: back.notes }));
+  assert.throws(() => sig.parseMidi(new Uint8Array(30)));
+  // šest instrumenata je valjano, sedmi nije
+  assert.ok(sig.keyboard.valid({ bpm: 90, instrument: 5, notes: [[0, 3, 1, 5]] }));
+  assert.ok(!sig.keyboard.valid({ bpm: 90, instrument: 6, notes: [] }));
+});
