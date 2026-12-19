@@ -101,3 +101,9 @@ test('build upisuje verziju predmemorije prema sadržaju ljuske', () => {
 test('tekstovi PWA dijela nemaju duge crtice', () => {
   for (const f of ['js/pwa12.js', 'sw.js', 'manifest.webmanifest']) assert.ok(!/[\u2013\u2014]/.test(read(f)), f);
 });
+
+test('P-053: index.html nema udvostručenih id-ova', () => {
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+  assert.deepEqual([...new Set(dup)], []);
+});
