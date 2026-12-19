@@ -148,6 +148,9 @@ await shot('4b_platno');
 await page.keyboard.press('Escape');
 
 // 6. Ogledni tijek: reprodukcija do kraja bez pogrešaka
+// Spremanje poteza mora završiti prije odlaska sa stranice: inače beforeunload (kartice13.js)
+// s pravom traži potvrdu, Playwright je odbije i navigacija završi s ERR_ABORTED.
+await page.waitForFunction('pending.size===0&&memory.size===0', null, { timeout: 10000 });
 await page.goto(file + '?primjer=tijek');
 await page.waitForTimeout(1500);
 if (await page.locator('#dialog[open]').count()) await page.keyboard.press('Escape');
