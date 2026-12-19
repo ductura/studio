@@ -12,6 +12,7 @@ function draw(c,bg=dark){
  function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h);}
  function dot(x,y,r,fill,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fillStyle=fill;c.fill();}
  function label(text,x,y,size=14,color=fg,align='left',max=555,font='DM, sans-serif'){
+  if(typeof Pristup13!=='undefined')size=Math.max(size,Pristup13.najmanjiTekst());
   c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.font=size+'px '+font;c.fillText(String(text),x,y,max);
  }
  function path(points,col,w=2,fill=false){

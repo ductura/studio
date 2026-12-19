@@ -43,7 +43,16 @@ const Pristup13=(()=>{
    }else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
   }catch{o.textContent='';}
  }
- return {opisi,broj};
+ // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
+ let skala=1;
+ function skalaTeksta(canvas,vrati){
+  const prije=skala;
+  if(canvas===null){skala=vrati||1;return prije;}
+  const w=canvas&&canvas.isConnected?canvas.clientWidth:0;
+  skala=w>0&&w<600?600/w:1;return prije;
+ }
+ const najmanjiTekst=()=>Math.min(24,12*skala);
+ return {opisi,broj,skalaTeksta,najmanjiTekst};
 })();
 
 

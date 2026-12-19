@@ -24,3 +24,9 @@
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
 }
+
+/* P-029: nijedan tekst sučelja ispod 12 px. */
+.flag11,.sampleChip,.baseExample10,#app #statusLine #saveState,.rRuler11,.trace7 code,#contents .deskEnd small,#dialog[data-page=studios] #contents .studioCard .studioInner .baseExample10{font-size:12px!important}
+
+/* P-030: razdjelnik u vremenu reprodukcije dovoljnog kontrasta (nije nosiv sadržaj, aria-hidden). */
+.slash{color:#9d9d9d}

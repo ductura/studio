@@ -11,7 +11,8 @@ const Pro10=(()=>{
  function paint(c,key,s){
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
-   try{modules.get(key).paint(c,s);}finally{c.restore();}
+   const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
+   try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');

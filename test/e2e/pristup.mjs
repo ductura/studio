@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { KONTRAST } from './kontrast.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out'); mkdirSync(out, { recursive: true });
 const { chromium } = await import('playwright');
@@ -115,6 +116,31 @@ const aktivni = (page) => page.evaluate("(document.activeElement.id||document.ac
   }
   console.log('P-028 ok');
   await ctx.close();
+}
+// P-029 i P-030: najmanji tekst 12 px i kontrast teksta (4,5:1, velik 3:1).
+{
+  const MALO = `(()=>{const o={};const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(!n.textContent.trim())continue;const e=n.parentElement;if(!e||e.closest('script,style,.srOnly13'))continue;const r=e.getBoundingClientRect();if(r.width<1||r.height<1)continue;const cs=getComputedStyle(e);if(cs.visibility==='hidden')continue;const f=parseFloat(cs.fontSize);if(f>=1&&f<12)o[(e.className||e.tagName)+' '+f]=1;}return Object.keys(o);})()`;
+  for (const [ime, vp, mob] of [['mob', { width: 390, height: 844 }, true], ['desk', { width: 1280, height: 800 }, false]]) {
+    const { ctx, page } = await nova(vp, mob ? { hasTouch: true, isMobile: true } : {});
+    await page.goto(file); await page.waitForTimeout(1000);
+    // provjera samog mjerila: svjesno loš kontrast mora biti pronađen
+    await page.evaluate("document.body.insertAdjacentHTML('beforeend','<p id=lose style=\"position:fixed;top:0;color:#222;background:#111\">test</p>')");
+    assert.ok((await page.evaluate(KONTRAST)).some((x) => x.includes('test')), 'mjerilo kontrasta ne radi');
+    await page.evaluate("document.getElementById('lose').remove()");
+    const ekrani = [['pocetna', ''], ['studiji', 'studios()'], ['math', 'close();startPro10("math")'], ['reprodukcija', 'close();useDoc(sampleDoc?sampleDoc():doc);']];
+    for (const [e, js] of ekrani.slice(0, 3)) {
+      if (js) { await page.evaluate(js); await page.waitForTimeout(700); }
+      assert.deepEqual(await page.evaluate(MALO), [], `${ime} ${e}: tekst ispod 12 px`);
+      assert.deepEqual(await page.evaluate(KONTRAST), [], `${ime} ${e}: kontrast`);
+    }
+    await page.goto(file + '?primjer=kuca'); await page.waitForTimeout(1200);
+    await page.getByRole('button', { name: /Tekst i skice/ }).click().catch(() => {}); await page.waitForTimeout(500);
+    if (await page.locator('#dialog[open]').count()) await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(MALO), [], `${ime} editor: tekst ispod 12 px`);
+    assert.deepEqual(await page.evaluate(KONTRAST), [], `${ime} editor: kontrast`);
+    await ctx.close();
+  }
+  console.log('P-029/030 ok');
 }
 await browser.close();
 if (greske.length) { console.error(greske); process.exit(1); }
