@@ -175,3 +175,9 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
 @media(min-width:711px) and (max-width:980px) and (orientation:portrait){#tip{font-size:17px}}
 @media(max-height:360px) and (orientation:landscape){#toptools{margin-top:4px}#tools{height:42px}}
 @media(max-width:345px){#options #speed{min-width:52px;font-size:13px;padding:0 6px}#transport{gap:3px}}
+/* Studio 12: stanje trajne pohrane ispod oznake lokalne pohrane na početnom zaslonu */
+.storage12{display:grid;gap:5px;margin:10px 6px 0;padding:0 8px;font-size:12.5px;line-height:1.45;color:#a6a8ac}
+.storage12 strong{font-size:13px;font-weight:600;color:#e7c98f}
+.storage12[data-safe=true] strong{color:#b7c8bd}
+.storage12 .tip12{color:#d6d7d9}
+#contents .storage12 .minor{justify-self:start;min-height:36px;margin-top:4px;padding:0 12px;border:1px solid #ffffff1f;border-radius:10px;color:var(--gold);font-size:13px}
