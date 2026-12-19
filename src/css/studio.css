@@ -181,3 +181,8 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
 .storage12[data-safe=true] strong{color:#b7c8bd}
 .storage12 .tip12{color:#d6d7d9}
 #contents .storage12 .minor{justify-self:start;min-height:36px;margin-top:4px;padding:0 12px;border:1px solid #ffffff1f;border-radius:10px;color:var(--gold);font-size:13px}
+
+/* P-056: O aplikaciji i zapis pogrešaka */
+.about13{display:block;margin:6px 6px 0;padding:6px 8px;background:none;border:0;color:#a6a8ac;font-size:12.5px;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.errlog13{max-height:42vh;overflow:auto;margin:12px 0;padding:12px;border:1px solid #ffffff1f;border-radius:10px;background:#0d0e10;color:#d6d7d9;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.row13{display:flex;flex-wrap:wrap;gap:8px}
