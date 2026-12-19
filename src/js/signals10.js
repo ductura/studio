@@ -41,53 +41,82 @@ const dc=()=>({
  wires:[[1,2],[3,4],[5,6],[5,8],[7,9],[9,0]],selected:2
 });
 function validDC(s){
- return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):['L','R'].includes(o.type)&&inRange(o.n,1,1e6)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
+ return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='V'?inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):['L','R'].includes(o.type)&&inRange(o.n,1,1e6)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
 }
-// One ideal source. Collapse wires and closed switches, then solve KCL on
-// reachable non-boundary nodes. A floating island has no defined voltage.
+// Idealni izvori (jedan ili više) i linearni otpori. Vodiči i zatvorene sklopke
+// spajaju čvorove, zatim modificirana analiza čvorova: naponi čvorova i struje
+// izvora. Prvi izvor određuje masu (njegov minus). Otok bez veze s masom nema
+// definiran napon. Proturječni izvori (npr. dva različita paralelno) daju kratki spoj.
 function solve(s){
  const parts=s.parts,ids=parts.flatMap((_,i)=>[i*2,i*2+1]);
  const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
  const merge=(i,j)=>{ids[root(i)]=root(j);};
  for(const [a,b] of s.wires)merge(a,b);
  parts.forEach((v,i)=>{if(v.type==='S'&&v.n)merge(2*i,2*i+1);});
- const pins=ids.map((_,i)=>root(i)),[lo,hi]=pins;
- if(lo===hi)return {short:true,pins,volts:[],readings:[],current:null};
- const U=parts[0].n,adj=parts.flatMap(()=>[[],[]]);
+ const pins=ids.map((_,i)=>root(i)),ground=pins[0];
+ const sources=parts.flatMap((o,i)=>o.type==='V'?[i]:[]);
+ const fail={short:true,pins,volts:[],readings:[],current:null,currents:[]};
+ if(sources.some(i=>pins[2*i]===pins[2*i+1]))return fail;
+ const edges=[];
  parts.forEach((v,i)=>{
    if(v.type!=='R'&&v.type!=='L')return;
-   const a=pins[i*2],b=pins[i*2+1];if(a===b)return;
-   adj[a].push([b,1/v.n]);adj[b].push([a,1/v.n]);
+   const a=pins[i*2],b=pins[i*2+1];if(a!==b)edges.push([a,b,1/v.n]);
  });
- const seen=new Set([lo,hi]);
- for(const x of seen)for(const [k] of adj[x])seen.add(k);
- const nodes=[...seen].slice(2),n=nodes.length;
- const matrix=nodes.map((k,i)=>{
-   const a=Array(n+1).fill(0);
-   for(const [j,g] of adj[k]){
-     a[i]+=g;
-     if(j===hi)a[n]+=g*U;
-     else if(j!==lo)a[nodes.indexOf(j)]-=g;
-   }
-   return a;
- });
- // This reduced conductance matrix is symmetric positive definite.
- for(let i=0;i<n;i++){
-   const pivot=matrix[i][i];
-   for(let j=i;j<=n;j++)matrix[i][j]/=pivot;
-   for(let k=0;k<n;k++)if(k!==i){
-     const f=matrix[k][i];if(f)for(let j=i;j<=n;j++)matrix[k][j]-=f*matrix[i][j];
-   }
+ for(const i of sources)edges.push([pins[2*i],pins[2*i+1],0]);
+ const seen=new Set([ground]);
+ for(let grow=true;grow;){grow=false;for(const [a,b] of edges){if(seen.has(a)!==seen.has(b)){seen.add(a);seen.add(b);grow=true;}}}
+ const nodes=[...seen].filter(k=>k!==ground),n=nodes.length;
+ const live=sources.filter(i=>seen.has(pins[2*i])),m=live.length,size=n+m;
+ const at=k=>k===ground?-1:nodes.indexOf(k);
+ const M=Array.from({length:size},()=>Array(size+1).fill(0));
+ for(const [a,b,g] of edges){
+   if(!g)continue;
+   const i=at(a),j=at(b);
+   if(i>=0)M[i][i]+=g;
+   if(j>=0)M[j][j]+=g;
+   if(i>=0&&j>=0){M[i][j]-=g;M[j][i]-=g;}
  }
- const known=new Map([[lo,0],[hi,U],...nodes.map((id,i)=>[id,clamp(matrix[i][n],0,U)])]);
+ live.forEach((si,k)=>{
+   const p=at(pins[2*si+1]),q=at(pins[2*si]),row=n+k;
+   if(p>=0){M[p][n+k]-=1;M[row][p]+=1;}
+   if(q>=0){M[q][n+k]+=1;M[row][q]-=1;}
+   M[row][size]=parts[si].n;
+ });
+ for(let i=0;i<size;i++){
+   let best=i;for(let r=i+1;r<size;r++)if(Math.abs(M[r][i])>Math.abs(M[best][i]))best=r;
+   if(Math.abs(M[best][i])<1e-12)return fail;
+   [M[i],M[best]]=[M[best],M[i]];
+   const pivot=M[i][i];for(let j=i;j<=size;j++)M[i][j]/=pivot;
+   for(let r=0;r<size;r++)if(r!==i){const f=M[r][i];if(f)for(let j=i;j<=size;j++)M[r][j]-=f*M[i][j];}
+ }
+ const known=new Map([[ground,0],...nodes.map((id,i)=>[id,M[i][size]])]);
  const volts=pins.map(x=>known.get(x)??null);
- const current=adj[hi].reduce((v,[j,g])=>v+g*(U-known.get(j)),0);
+ const flow=new Map(live.map((si,k)=>[si,M[n+k][size]]));
+ const currents=parts.map((_,i)=>flow.get(i)??0);
+ const current=Math.abs(currents[0])<1e-12?0:currents[0];
  const readings=parts.map((o,i)=>{
    const a=volts[i*2],b=volts[i*2+1],u=a===null||b===null?null:Math.abs(a-b);
-   const amp=i===0?current:o.type==='S'?(o.n?null:0):u===null?0:u/o.n;
+   const amp=o.type==='V'?currents[i]:o.type==='S'?(o.n?null:0):u===null?0:u/o.n;
    return {u,amp,p:amp===null?null:(u||0)*amp};
  });
- return {short:false,pins,volts,readings,current:current<1e-12?0:current};
+ return {short:false,pins,volts,readings,current,currents};
+}
+// Netlista u obliku SPICE (čvor 0 je masa). Zatvorena sklopka je otpor 1 mΩ, otvorena je komentar.
+function netlist(s){
+ const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
+ const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
+ for(const [a,b] of s.wires)ids[root(a)]=root(b);
+ const names=new Map([[root(0),'0']]);
+ const node=k=>{const r=root(k);if(!names.has(r))names.set(r,'N'+names.size);return names.get(r);};
+ const seq={V:0,R:0,L:0,S:0},out=['* Ductura Studio, istosmjerni krug'];
+ for(const [i,o] of s.parts.entries()){
+   const k=++seq[o.type],a=node(i*2),b=node(i*2+1),n=Number(Number(o.n).toPrecision(6));
+   if(o.type==='V')out.push('V'+k+' '+b+' '+a+' DC '+n);
+   else if(o.type==='S')out.push(o.n?'RS'+k+' '+a+' '+b+' 0.001':'* Sklopka '+k+' otvorena ('+a+' '+b+')');
+   else out.push((o.type==='L'?'RL':'R')+k+' '+a+' '+b+' '+n);
+ }
+ out.push('.op','.end');
+ return out.join('\n')+'\n';
 }
 const viewDC=new WeakMap();
 function pin(s,k){
@@ -108,7 +137,7 @@ function wire(s,[i,j]){
 function paintDC(c,s){
  c.save();const {rect,dot,label,path}=brush(c),res=solve(s),v=viewDC.get(s)||{};
  for(let y=42;y<=308;y+=16)for(let x=14;x<598;x+=16)dot(x,y,1,'#2a343c');
- const color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>s.parts[0].n-1e-8?gold:mint;
+ const top=Math.max(...s.parts.filter(o=>o.type==='V').map(o=>o.n)),color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>top-1e-8?gold:mint;
  s.wires.forEach((w,i)=>{const a=wire(s,w);path(a,bg,6);path(a,i===v.wire?coral:color(w[0]),i===v.wire?4:2.5);});
  const seq={V:0,R:0,L:0,S:0};
  for(const [i,o] of s.parts.entries()){
@@ -138,7 +167,7 @@ function paintDC(c,s){
    const [x,y]=pin(s,k);if(k===v.start)dot(x,y,13,'#ecce8d55');
    dot(x,y,6,color(k));dot(x,y,3.8,k===v.start?paper:bg);
  }
- rect(0,0,600,36,'#1b232a');label('DC   /   '+fmt(s.parts[0].n)+' V',16,19,15,gold);
+ rect(0,0,600,36,'#1b232a');label('DC   /   '+(s.parts.filter(o=>o.type==='V').length>1?s.parts.filter(o=>o.type==='V').length+' izvora':fmt(s.parts[0].n)+' V'),16,19,15,gold);
  label(res.short?'Kratki spoj':res.current===0?'Otvoren krug':'Zatvoren krug',584,19,15,res.short?coral:mint,'right');
  rect(0,318,600,42,'#1b232a');
  const read=res.readings[s.selected];
@@ -155,29 +184,30 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  const record=msg=>{reset();commit(msg);refresh();};
  function add(type){
    if(s.parts.length>=28)return report('Na ploči ima mjesta za 28 elemenata.');
-   const o={type,x:300,y:150,r:0,n:{R:220,L:100,S:0}[type]};
+   const o={type,x:300,y:150,r:0,n:{R:220,L:100,S:0,V:5}[type]};
    outer:for(const y of [170,242,80,132,285])for(const x of [190,288,420,72,525]){
      if(!s.parts.some(a=>Math.abs(a.x-x)<82&&Math.abs(a.y-y)<68)){o.x=x;o.y=y;break outer;}
    }
    s.parts.push(o);s.selected=s.parts.length-1;record('Dodano · '+names[type]);
  }
- for(const type of ['R','L','S'])button(tools,'+ '+names[type],()=>add(type));
+ for(const type of ['V','R','L','S'])button(tools,'+ '+names[type],()=>add(type));
+ button(tools,'SPICE',()=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
  const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
- el('small','Idealni izvor i sklopke. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
+ el('small','Idealni izvori (jedan ili više), otpornici i sklopke, istosmjerno. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
  function refresh(){
    edit.replaceChildren();
    const i=s.selected,o=s.parts[i],res=solve(s),r=res.readings[i];
    desc.textContent=v.start!=null?'Odaberi drugi priključak. Ponovni dodir prvoga prekida spajanje.':'Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.';
-   meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(i?'Struja izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+'   '+quantity(r.amp,'A')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
+   meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(o.type!=='V'?'Struja prvog izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+'   '+quantity(r.amp,'A')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
    if(v.wire!=null){
      el('strong','Vodič '+(v.wire+1),edit);
      button(edit,'Ukloni vodič',()=>{s.wires.splice(v.wire,1);record('Uklonjen vodič');});return;
    }
    el('strong',names[o.type]+' · '+o.type+s.parts.slice(0,i+1).filter(p=>p.type===o.type).length,edit);
    if(o.type==='S')button(edit,o.n?'Otvori sklopku':'Zatvori sklopku',()=>{o.n=1-o.n;record(o.n?'Zatvorena sklopka':'Otvorena sklopka');});
-   else number(edit,i?'Otpor u Ω':'Napon u V',o.n,i?1:.1,i?1e6:48,n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
+   else number(edit,o.type==='V'?'Napon u V':'Otpor u Ω',o.n,o.type==='V'?.1:1,o.type==='V'?48:1e6,n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
    const tools=row(edit);
    button(tools,'Zakreni 90°',()=>{o.r=(o.r+1)%4;record('Zakretanje');});
    if(i)button(tools,'Ukloni',()=>{
@@ -427,5 +457,5 @@ const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);
 }
-if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi};
+if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,validDC};
 })();

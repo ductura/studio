@@ -101,3 +101,39 @@ test('likovna: plava i žuta daju zelenkast ton (pigment), svjetlo ostaje RGB (P
   assert.equal(F.mixLight('#000000', '#ffffff', 50), '#808080');
   assert.equal(F.mixLight('#102030', '#102030', 0), '#102030');
 });
+
+test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE netlista (P-061)', () => {
+  const sig = load('signals10.js', { registerStudio10() {} });
+  // Referenca: V1=10 V (lijevo), V2=4 V (desno), R1=100 Ω, R2=200 Ω, R3=300 Ω (sredina).
+  // Čvor A spojen V1+ preko R1, čvor B V2+ preko R2, A i B preko R3? Jednostavnije: dva izvora u petlji s R1,R2:
+  // struja u petlji I = (10-4)/(100+200)=0,02 A; napon na R1 = 2 V.
+  const p = (type, n) => ({ type, x: 100, y: 100, r: 0, n });
+  const s = {
+    parts: [p('V', 10), p('R', 100), p('R', 200), p('V', 4)], selected: 0,
+    // pinovi: V1 (0 minus,1 plus), R1 (2,3), R2 (4,5), V2 (6 minus, 7 plus)
+    // V1+ -> R1; R1 -> R2; R2 -> V2+; V2- -> V1- (masa)
+    wires: [[1, 2], [3, 4], [5, 7], [6, 0]],
+  };
+  const r = sig.solve(s);
+  assert.equal(r.short, false);
+  assert.ok(Math.abs(r.currents[0] - 0.02) < 1e-9, 'I1=' + r.currents[0]);
+  assert.ok(Math.abs(r.currents[3] + 0.02) < 1e-9, 'I2=' + r.currents[3]);
+  assert.ok(Math.abs(r.readings[1].u - 2) < 1e-9 && Math.abs(r.readings[2].u - 4) < 1e-9);
+  // Dvije grane na zajedničku masu: V1=10 s R1=100, V2=5 s R2=50 -> 0,1 A svaka
+  const t = { parts: [p('V', 10), p('R', 100), p('V', 5), p('R', 50)], selected: 0,
+    wires: [[1, 2], [3, 0], [4, 0], [5, 6], [7, 0]] };
+  const q = sig.solve(t);
+  assert.ok(Math.abs(q.currents[0] - 0.1) < 1e-9 && Math.abs(q.currents[2] - 0.1) < 1e-9, JSON.stringify(q.currents));
+  // Protuslovni izvori paralelno (10 V i 5 V na istim čvorovima): kratki spoj/proturječje
+  const bad = { parts: [p('V', 10), p('V', 5)], selected: 0, wires: [[0, 2], [1, 3]] };
+  assert.equal(sig.solve(bad).short, true);
+  // Jedan izvor kao prije: dijelilo napona
+  const one = { parts: [p('V', 9), p('R', 100), p('R', 200)], selected: 0, wires: [[1, 2], [3, 4], [5, 0]] };
+  const o = sig.solve(one);
+  assert.ok(Math.abs(o.currents[0] - 0.03) < 1e-9 && Math.abs(o.volts[3] - 6) < 1e-9);
+  assert.ok(sig.validDC(s) && sig.validDC(one));
+  const net = sig.netlist(s);
+  assert.match(net, /^V1 N\d 0 DC 10$/m);
+  assert.match(net, /\.op\n\.end\n$/);
+  assert.equal((net.match(/^V\d/gm) || []).length, 2);
+});
