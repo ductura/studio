@@ -162,7 +162,7 @@ function share11(d=doc){
      el('small','Vrijedi do '+date(req.expires)+' · SHA-256',review);el('code',req.sha,review);
      const lab=el('label','',review,'shCheck11'),yes=el('input','',lab);yes.type='checkbox';
      el('span','Prihvaćam uvid u ovu verziju, uključujući nacrte, privatne komentare i obrisane dijelove.',lab);
-     const save=button(review,'Preuzmi prihvat',()=>{
+     const save=button(review,'Izvezi prihvat',()=>{
        if(!yes.checked||!review.isConnected)return;
        try{send(Share11.accept(req),'Prihvat.json');note.textContent='Vrati datoteku prihvata studentu. Ona ne sadrži rad i ne provjerava identitet osobe.';}
        catch{note.textContent='Zahtjev je istekao. Zatraži novi.';}
@@ -180,7 +180,7 @@ function share11(d=doc){
    const choices=[],sets=new Map();
    const area=el('div','',controls,'shList11');
    const counter=el('small','',controls);
-   const get=button(controls,'Preuzmi prikaz',()=>{},true);get.disabled=true;
+   const get=button(controls,'Izvezi prikaz',()=>{},true);get.disabled=true;
    const warn=el('small','',controls);warn.setAttribute('role','status');
    function row(item,parent,start){
       const o={...item,chosen:start};choices.push(o);
@@ -293,7 +293,7 @@ function share11(d=doc){
          }catch{state.textContent='Zahtjev nije spremljen. Provjeri lokalnu pohranu i podršku preglednika.';}
        }
        if(!waiting){
-         button(actions,d.demo11===true?'Spremi primjer i preuzmi zahtjev':'Preuzmi zahtjev',create,true);
+         button(actions,d.demo11===true?'Spremi primjer i izvezi zahtjev':'Izvezi zahtjev',create,true);
        }else{
          el('strong','Čeka se prihvat',actions);
          el('small','Vrijedi do '+date(saved.expires),actions);
@@ -305,7 +305,7 @@ function share11(d=doc){
            el('strong','Prihvat odgovara ovoj verziji',actions);
            const lab=el('label','',actions,'shCheck11'),yes=el('input','',lab);yes.type='checkbox';
            el('span','Pristajem izvesti cijeli prikazani sadržaj, uključujući privatne i uklonjene podatke. Poslanu kopiju ne mogu povući.',lab);
-           const save=button(actions,'Preuzmi punu povijest',()=>{
+           const save=button(actions,'Izvezi punu povijest',()=>{
              if(!live(id)||!save.isConnected)return;
              if(!Share11.approved(archive,pending(),ack,d,yes.checked)||!revoke()){stale();return;}
              save.disabled=true;download(archive.file,'Puna-povijest.json');

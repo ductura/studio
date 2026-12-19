@@ -8,7 +8,7 @@ function noteSummary(d){
  const parts=[];if(d.board?.length)parts.push('Platno · '+d.board.length);
  if(d.body)parts.push(countWords(Draft.words(textOf(d.body))));
  if(d.strokes.length){const num=Papers.ids(d).length;parts.push(num>1?num+' '+(num%10>=2&&num%10<=4&&!([12,13,14].includes(num%100))?'skice':'skica'):d.strokes.some(s=>s.media)?'promjene '+d.strokes.length:displayCount(d.strokes.length));}
- return parts.join(' · ')||'Prazna bilješka';
+ return parts.join(' · ')||'Bez sadržaja';
 }
 function changeView(name){
  if(view===name)return;
@@ -323,12 +323,12 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
       thumb.appendChild(sketchCanvas(Papers.strokes(source,n),1,170));
       pictures.push({include,n});
       const dl=btn('',()=>png(source,n),'saveArt',artList);dl.innerHTML=icon('image')+'PNG';
-      dl.setAttribute('aria-label','Preuzmi skicu '+n+' kao PNG');
+      dl.setAttribute('aria-label','Izvezi skicu '+n+' kao PNG');
     }
   }
   const tally=el('small','',box,'totalWords');tally.setAttribute('role','status');
   const actions=el('div','',box,'group actions');
-  const saveButton=btn('Preuzmi DOCX',()=>{
+  const saveButton=btn('Izvezi DOCX',()=>{
     const art=[];
     for(const {include,n} of pictures){
       if(!include.checked)continue;
@@ -353,7 +353,7 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
   sync();
   el('p',artIds.length?'Word zadržava crteže. U Ducturi uvezi tekst iz DOCX-a, a crteže umetni zasebno kao PNG.':'U editoru odaberi „Uvezi tekst iz datoteke” i pregledaj odlomke prije potvrde.',box,'fine');
  }else{
-   for(const n of artIds)opt('image','Preuzmi skicu '+n+' (.png)','Za umetanje putem opcije „Slika…”',()=>png(source,n));
+   for(const n of artIds)opt('image','Izvezi skicu '+n+' (.png)','Za umetanje putem opcije „Slika…”',()=>png(source,n));
  }
  el('small','Ništa se ne šalje automatski.');
 }
@@ -384,18 +384,18 @@ function exportNote(){
  }
  if(doc.body||doc.strokes.length||doc.edits?.length||doc.board?.length||doc.links?.length||doc.audit?.length){
    opt('lock','Šifrirana kopija','Cijeli rad s privatnim komentarima i odvojenim kodom',()=>lockedCopy8(doc));
-   opt('wave','Privatna kopija (.json)','Cijela bilješka i sve izmjene',()=>{close();backup();});
-   el('small','Privatna kopija obuhvaća i izmjene poslije pauze te obrisani tekst, poteze, obrane, komentare i cijeli tijek mentorstva s nacrtima odgovora.');
+   opt('wave','Nešifrirana kopija (.json)','Cijela bilješka i sve izmjene',()=>{close();backup();});
+   el('small','Nešifrirana kopija obuhvaća i izmjene poslije pauze te obrisani tekst, poteze, obrane, komentare i cijeli tijek mentorstva s nacrtima odgovora.');
  }
  if(doc!==sample)opt('play','Obrana rada','Odaberi faze za prezentaciju i komentare',()=>defenseMenu8());
  opt('link7','Ductura Connect','Uvoz u rad, privatnost i prijenos',()=>connectMenu());
  opt('open','Uvezi datoteku','Slika, 3D model, tekst ili izvorni kod',fileMenu);
- opt('open','Uvezi bilješku','Otvori privatnu kopiju s drugog uređaja',()=>{close();$('upload').click();});
+ opt('open','Uvezi kopiju','Kopija s drugog uređaja',()=>{close();$('upload').click();});
  if(!document.documentElement.hasAttribute('data-portable')){
     const button=opt('book','Rad bez interneta','Preuzmi praznu bilježnicu za računalo',()=>{
       modal('Rad bez interneta');
       el('p','Spremi aplikaciju kao HTML datoteku i otvori je u pregledniku na računalu. Za pisanje i reprodukciju nije potrebna veza.');
-      el('p','Datoteka ne sadržava tvoje bilješke. Za prijenos izvezi privatnu kopiju (.json) i uvezi je u lokalnu bilježnicu.');
+      el('p','Datoteka ne sadržava tvoje bilješke. Za prijenos izvezi nešifriranu kopiju (.json) i uvezi je u lokalnu bilježnicu.');
       el('small','Lokalna pohrana ovisi o pregledniku i mjestu datoteke. Sačuvaj zasebnu kopiju važnih bilježaka.');
       btn('Preuzmi aplikaciju (.html)',()=>{
         if(typeof portableApp!=='string'){el('small','Pričekaj da se bilježnica učita pa pokušaj ponovno.');return;}

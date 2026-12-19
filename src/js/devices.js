@@ -139,7 +139,7 @@ function lockedCopy8(d){
  const show=btn('Prikaži kod',()=>{digits.textContent=show.textContent==='Prikaži kod'?Devices8.group(pin):'•••••-•••••-•••••-•••••';show.textContent=show.textContent==='Prikaži kod'?'Sakrij kod':'Prikaži kod';},'minor',codeArea);
  show.disabled=true;
  dialog.addEventListener('close',()=>{if(!dialog.open||!show.isConnected){pin='';file=null;digits.textContent='';}},{once:true});
- const dl=btn('Preuzmi šifriranu kopiju',()=>download(file,file.name),'primary',step);dl.disabled=true;
+ const dl=btn('Izvezi šifriranu kopiju',()=>download(file,file.name),'primary',step);dl.disabled=true;
  btn('Povratak',deviceMenu,'minor');
  (async()=>{
    try{
@@ -150,7 +150,7 @@ function lockedCopy8(d){
      file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.dkopija',{type:blob.type});
      status.textContent='Spremno · '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
      if(navigator.canShare?.({files:[file]}))btn('Podijeli datoteku',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')status.textContent='Podijeli preuzetu kopiju s uređaja.';}},'minor',step);
-   }catch(e){if(!file)status.textContent=e.message==='limit'?'Privatna kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
+   }catch(e){if(!file)status.textContent=e.message==='limit'?'Kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
  })();
 }
 async function inspectCopy8(file){
@@ -178,7 +178,7 @@ async function inspectCopy8(file){
    const page=newDoc(false);page.name=d.name.trim().slice(0,60)||page.name;
    page.strokes=d.strokes;
    if(imported.format!=='ductura-ink-1'){page.body=d.body;page.edits=d.edits;}
-   for(const k of ['pages','studio','ratio','board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','exampleOrigin11'])if(d[k]!==undefined)page[k]=d[k];
+   for(const k of ['pages','studio','ratio','board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','tags13','exampleOrigin11'])if(d[k]!==undefined)page[k]=d[k];
    await Media.load(page);if(page.board)await warmBoard(page.board);
    if(!state.isConnected||!dialog.open)return;
    state.textContent=imported.proof?'Otisak i lanac promjena podudaraju se.':imported.sha256?'Otisak kopije se podudara.':'Starija kopija nema otisak za provjeru.';

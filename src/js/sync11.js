@@ -228,7 +228,7 @@ function sync11(d=doc){
  function offer(label,action,style='minor',parent=main){return btn(label,action,style,parent);}
  async function pick(create){
    try{
-     const options={types:[{description:'Privatna kopija Studija',accept:{'application/json':['.json']}}]};
+     const options={types:[{description:'Nešifrirana kopija Studija',accept:{'application/json':['.json']}}]};
      const file=create?await window.showSaveFilePicker({...options,suggestedName:'Ductura-rad.json'}):(await window.showOpenFilePicker({...options,multiple:false}))[0];
      if(!active()||!file)return;
      const test=await file.getFile();
@@ -342,7 +342,7 @@ function sync11(d=doc){
      el('p','Studio će spremati izmjene dok je rad otvoren. Prije uvoza s drugog uređaja uvijek ćeš pregledati kopiju. Prelaskom na drugi rad veza prestaje.',main);
      el('small','Datoteka sadrži punu povijest, obrisani tekst, skice, ranije faze i privatne komentare. Mapa u oblaku može imati vlastita pravila prijenosa i dijeljenja.',main);
      const label=el('label','',main);const box=el('input','',label);box.type='checkbox';
-     el('span','Želim spremati nešifriranu privatnu kopiju u ovu datoteku.',label);
+     el('span','Želim spremati nešifriranu kopiju u ovu datoteku.',label);
      const start=offer('Uključi automatsku sinkronizaciju',()=>enable(x),'primary');
      start.disabled=true;box.onchange=()=>start.disabled=!box.checked;
    }else if(v.stage==='error'){
@@ -362,7 +362,7 @@ function sync11(d=doc){
    el('p','Na računalu preuzmi privatnu JSON kopiju i otvori je u dodatku Ductura Connect. Odaberi prijenos QR kodom i svoju privatnu Wi-Fi mrežu.',p);
    el('p','Na drugom uređaju skeniraj QR kod i preuzmi datoteku Biljeska.dkopija. Otvori je ovdje uz zaseban kod s računala.',p);
    el('small','Početna JSON kopija sadrži punu nešifriranu povijest. Privremena adresa na računalu nudi šifriranu datoteku za jedno preuzimanje unutar pet minuta.',p);
-   if(hasData())offer('Preuzmi privatnu kopiju za Connect',()=>backup(real()),'primary',p);
+   if(hasData())offer('Izvezi nešifriranu kopiju za Connect',()=>backup(real()),'primary',p);
    offer('Otvori šifriranu kopiju',()=>{real();receive7();},'minor',p);
    offer('Natrag',()=>sync11(d),'minor',p);
  }

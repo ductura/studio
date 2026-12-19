@@ -133,7 +133,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
     size+=len;latestText=json;
     Pro10.advance(stack,frames.length,row.media.op);
     frames.push(row);d.strokes.push(row);cursor=frames.length-1;persist();
-    if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi privatnu kopiju.');
+    if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi kopiju.');
     return true;
  }
  function commit(label='Izmjena',op='change'){

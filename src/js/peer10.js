@@ -181,7 +181,7 @@ function peer10(){
      },'primary',root);
      label('Ako zadržiš vezu, za novi prijenos ponovno otvori Izravnu vezu. Svaka kopija traži zasebnu potvrdu.');
    }else{
-     const status=el('strong',({making:'Pripremam vezu…',waiting:'Čekam izravnu vezu…',sealing:'Pripremam privatnu kopiju…',offered:'Čekam prihvat na drugom uređaju…',sending:'Šaljem kopiju…',receiving:'Primam kopiju…',checking:'Provjeravam otisak…',ack:'Čekam potvrdu primitka…'})[stage],root);
+     const status=el('strong',({making:'Pripremam vezu…',waiting:'Čekam izravnu vezu…',sealing:'Pripremam kopiju…',offered:'Čekam prihvat na drugom uređaju…',sending:'Šaljem kopiju…',receiving:'Primam kopiju…',checking:'Provjeravam otisak…',ack:'Čekam potvrdu primitka…'})[stage],root);
      status.setAttribute('role','status');
      if(stage==='sending'||stage==='receiving'){progress=el('progress','',root);progress.value=0;progress.max=blob?.size||incoming.size;}
    }

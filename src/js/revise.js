@@ -275,7 +275,7 @@ async function openRetake10(d,q,example=false,previous=null){
      flush();Revise10.apply(d,q,r,v,resolve.checked);storeDoc(d);
      if(example)useDoc(d,'both');
      showMentor9(d,{topic:q.id,index:Mentor9.filtered(d,q.id).findIndex(e=>e.kind==='revision'&&e.edition===v.id)});
-   }catch(e){status.textContent=e.message==='size'?'Nema mjesta za još jedno izdanje. Spremi privatnu kopiju.':'Provjeri sadržaj dorade pa pokušaj ponovno.';}
+   }catch(e){status.textContent=e.message==='size'?'Nema mjesta za još jedno izdanje. Spremi kopiju.':'Provjeri sadržaj dorade pa pokušaj ponovno.';}
  }
  stopRevise10=()=>{live=false;cancelAnimationFrame(raf);flush();window.removeEventListener('pagehide',flush);};
  window.addEventListener('pagehide',flush);

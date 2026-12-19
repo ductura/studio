@@ -4,7 +4,7 @@
 function setParent11(copy,source,point=Date.now(),label='Cijeli rad'){
  if(!copy||!source?.id||copy===source||copy.id===source.id)return copy;
  copy.family=source.family||source.id;
- for(const field of ['course11','folder11','exampleOrigin11'])if(source[field]!==undefined&&copy[field]===undefined)copy[field]=source[field];
+ for(const field of ['course11','folder11','tags13','exampleOrigin11'])if(source[field]!==undefined&&copy[field]===undefined)copy[field]=source[field];
  const now=Date.now();
  copy.lineage11={parent:source.id,at:now,point:Number.isFinite(point)?Math.min(8.64e15,Math.max(0,Math.round(point))):now,label:String(label||'Cijeli rad').slice(0,80)};
  delete copy.preferred10;

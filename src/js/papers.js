@@ -26,6 +26,7 @@ const Papers=(()=>{
      if(!moment(x)||typeof x.parent!=='string'||x.parent.length>128||!moment({at:x.point})||typeof x.label!=='string'||x.label.length>80)throw Error('branch');
    }
    for(const name of ['course11','folder11'])if(d[name]!==undefined&&(typeof d[name]!=='string'||d[name].length>100))throw Error('folder');
+   if(d.tags13!==undefined&&(!Array.isArray(d.tags13)||d.tags13.length>12||!d.tags13.every(t=>typeof t==='string'&&t.length>0&&t.length<=40)))throw Error('tags');
    if(d.exampleOrigin11!==undefined&&typeof d.exampleOrigin11!=='boolean')throw Error('origin');
    if(d.board!==undefined)Board.check(d.board);
    if(d.bookmarks!==undefined&&(!Array.isArray(d.bookmarks)||!d.bookmarks.every(x=>Number.isSafeInteger(x?.at)&&x.at>=0&&x.at<=(d.board?.length||0)&&typeof x.name==='string'&&x.name.length<=65)))throw Error('marks');
@@ -38,7 +39,7 @@ const Papers=(()=>{
  }
  function pack(d){
    const data={name:d.name,strokes:d.strokes,body:d.body||'',edits:d.edits||[]};
-   for(const k of ['board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','exampleOrigin11'])if(d[k]!==undefined)data[k]=d[k];
+   for(const k of ['board','bookmarks','family','project','links','audit','editions','mentoring','demo9','retakes','lineage11','folder11','course11','tags13','exampleOrigin11'])if(d[k]!==undefined)data[k]=d[k];
    if(d.pages?.length)data.pages=[...d.pages];
    if(d.studio)data.studio=d.studio;
    if(d.ratio)data.ratio=d.ratio;

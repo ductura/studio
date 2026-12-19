@@ -39,7 +39,7 @@ function updateInfo(){
  $('undo').disabled=doc===sample||!doc.strokes.some(s=>Papers.key(s)===paperID&&(doc.studio!=='art'||(s.layer??1)===level));
  $('redo').disabled=doc===sample||!redo.length;
  $('export').disabled=false;
- $('docTitle').textContent=doc===sample?'Moja bilježnica':doc.name;
+ $('docTitle').textContent=doc===sample?'Moji projekti':doc.name;
  $('trackTitle').textContent=solo?'Samo skica '+solo:doc===sample?'Reprodukcija primjera':doc.edits?.length&&doc.strokes.length?'Tekst i skica':doc.edits?.length?'Reprodukcija teksta':'Reprodukcija';
  const events=solo?timeline.parts.length:doc.strokes.length;
  $('count').textContent=doc===sample?'':doc.strokes.some(s=>s.media)?'Promjene · '+events:displayCount(events);
@@ -349,7 +349,7 @@ function startDraw(e){
  if(doc===sample){
    let keep=tool;useDoc(newDoc(false),'ink');tool=keep;applyTools();
  }else if(review){
-   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova kopija”.');return;}
+   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
    toEdit();
  }
  const mode=e.pointerType==='pen'&&(e.button===5||e.buttons===32)?'eraser':tool;
@@ -545,7 +545,7 @@ async function digest(str){
 function payload(d){return Papers.pack(d);}
 $('private').onclick=async()=>{
  modal('Privatna bilješka');
- el('p','Tekst i rukopis ostaju u ovom pregledniku. Prototip ih ne šalje nastavniku ni poslužitelju. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
+ el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
  el('p','Sigurnosna kopija (.json) uključuje i obrisani tekst i poteze. Brisanjem podataka preglednika gubiš lokalne bilješke. Za prijenos odabranih odlomaka koristi „U rad”.');
  if(doc===sample){el('small','Trenutačno gledaš pripremljeni primjer. Počni pisati za svoju skicu.');}
  else if(timeline.end){

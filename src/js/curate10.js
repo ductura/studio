@@ -263,7 +263,7 @@ function curate10(docs){
        else el('p','Za pregled i slušanje ili okretanje modela otvori preuzeti HTML u pregledniku.',box);
      }
      warn.textContent='Ovo je cijeli sadržaj izvoza. Svatko tko dobije datoteku može ga vidjeti i proslijediti. Za modele i zvuk otvori HTML u pregledniku.';
-     preview.textContent='Preuzmi HTML';preview.disabled=false;preview.onclick=()=>download(new Blob([content],{type:'text/html;charset=utf-8'}),'Odabrani-radovi.html');
+     preview.textContent='Izvezi HTML';preview.disabled=false;preview.onclick=()=>download(new Blob([content],{type:'text/html;charset=utf-8'}),'Odabrani-radovi.html');
      back.textContent='Uredi izbor';
      back.onclick=()=>{
        viewer.replaceChildren();viewer.hidden=true;zone.hidden=false;warn.textContent='';

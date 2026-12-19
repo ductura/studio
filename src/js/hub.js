@@ -114,7 +114,7 @@ async function curate(rows){
    for(const cv of await images7(d,620))still7(area,cv);
  }
  if(dialog.dataset.page!=='curate')return;
- btn('Preuzmi portfelj',async()=>download(new Blob([await portfolioHtml(rows)],{type:'text/html;charset=utf-8'}),'Portfelj.html'));
+ btn('Izvezi portfelj',async()=>download(new Blob([await portfolioHtml(rows)],{type:'text/html;charset=utf-8'}),'Portfelj.html'));
  btn('Odaberi ponovno',portfolio,'minor');
 }
 const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija'};

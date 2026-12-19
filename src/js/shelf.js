@@ -15,10 +15,10 @@ function uniqueTitle(label){
  return name;
 }
 function makeCopy(suggestion,source,fromTime=false){
- const choice=modal(fromTime?'Nastavi odavde':'Kopiraj bilješku','copy');
+ const choice=modal(fromTime?'Nastavi odavde':'Nova varijanta','copy');
  if(fromTime)el('div','Do '+displayTime(position)+' · '+noteSummary(source),choice,'momentLabel');
- el('p',fromTime?'U kopiji možeš nastaviti pisati i crtati od ovog trenutka. Izvornik sa svim kasnijim promjenama ostaje u bilježnici.':'Kopija ima vlastiti tekst, skicu i reprodukciju. Izvornik ostaje sačuvan.');
- const title=el('input');title.type='text';title.value=uniqueTitle(suggestion);title.maxLength=60;title.setAttribute('aria-label','Naziv kopije');
+ el('p',fromTime?'U varijanti možeš nastaviti pisati i crtati od ovog trenutka. Izvornik sa svim kasnijim promjenama ostaje u bilježnici.':'Varijanta ima vlastiti tekst, skicu i reprodukciju. Izvornik ostaje sačuvan.');
+ const title=el('input');title.type='text';title.value=uniqueTitle(suggestion);title.maxLength=60;title.setAttribute('aria-label','Naziv varijante');
  const accept=async()=>{
    if(!title.value.trim()){title.focus();return;}
    const copy=newDoc(false);
@@ -26,13 +26,13 @@ function makeCopy(suggestion,source,fromTime=false){
    copy.family=source.family||source.id||doc.family||doc.id;
    const ancestor=fromTime?doc:source;
    const point=fromTime?Math.max(source.edits?.at(-1)?.at||0,source.strokes?.at(-1)?.at||0):Date.now();
-   setParent11(copy,ancestor,point,fromTime?'Trenutak u bilježnici':'Kopija');
+   setParent11(copy,ancestor,point,fromTime?'Trenutak u bilježnici':'Varijanta');
    if(fromTime&&solo)for(const s of copy.strokes)s.sheet=1;
    if(fromTime&&doc!==sample&&!docs.has(doc.id))storeDoc();
    await Media.load(copy);close();useDoc(copy,copy.edits.length&&copy.strokes.length?'both':copy.edits.length?'text':'ink');
-   storeDoc();toast('Otvorena je kopija. Izvornik je sačuvan.');
+   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.');
  };
- title.onkeydown=e=>{if(e.key==='Enter')accept();};btn('Otvori kopiju',accept);
+ title.onkeydown=e=>{if(e.key==='Enter')accept();};btn('Otvori varijantu',accept);
  btn('Odustani',close,'minor');
 }
 $('fork').onclick=()=>{
@@ -54,7 +54,7 @@ function editItem(d){
  opt('pin',d.pinned?'Otkvači':'Prikvači na vrh','',()=>{d.pinned=!d.pinned;storeDoc(d,false);library(true);});
  opt('copy','Napravi kopiju','',()=>makeCopy(d.name.slice(0,49)+' · kopija',d));
  opt('lock','Šifrirana kopija','Datoteka i odvojeni kod za drugi uređaj',()=>lockedCopy8(d));
- opt('wave','Privatna kopija (.json)','Uključuje i obrisani tekst i poteze',()=>{close();backup(d);});
+ opt('wave','Nešifrirana kopija (.json)','Uključuje i obrisani tekst i poteze',()=>{close();backup(d);});
  const remove=opt('trash','Premjesti u koš','Bilješku možeš vratiti iz koša.',()=>{
     if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);
     if(doc===d)useDoc(sample);
@@ -115,7 +115,7 @@ function makeThumb(d,holder){
 }
 function library(keep=false){
  if(!keep){shelfSearch='';shelfMode='all';}
- const cont=modal('Moja bilježnica','shelf');
+ const cont=modal('Moji projekti','shelf');
  btn('Moji projekti',()=>home11(),'subbtn',cont);
  const top=el('div','',cont,'findRow');
  const search=el('div','',top,'findNote');search.innerHTML=icon('search');
@@ -132,7 +132,7 @@ function library(keep=false){
    opt('book','Let papirnatog aviona','Dva poglavlja i dvije skice',()=>{close();useDoc(flightExample(newDoc(false)),'both');});
    opt('split','Od ideje do rada','Zajednička reprodukcija teksta i crteža',()=>{close();useDoc(notebookDemo(newDoc(false),sample),'both');});
    opt('wave','Prva skica','Reprodukcija rukopisa',()=>{close();useDoc(sample);});
-   btn('Moja bilježnica',()=>library(true),'minor');
+   btn('Moji projekti',()=>library(true),'minor');
  },'flat',bottom);stock.innerHTML=icon('wave')+'Primjeri';
  const allTabs=[['all','Sve'],['pinned','Prikvačeno'],['trash','Koš']];
  const ui=allTabs.map(([key,label])=>{

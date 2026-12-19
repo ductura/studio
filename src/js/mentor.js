@@ -356,7 +356,7 @@ function reviewMentor9(d,q,example){
    if(!selected.length||selected.length>80)return;
    const pub=Defense8.clean({id:crypto.randomUUID?.()||'s-'+Date.now(),title:'Sažetak dorade',slides:selected});
    const box=modal('Sažetak dorade','show8'),host=el('div','',box,'screen8');
-   stopDefense8=viewDefense(host,pub,{help:'Pregled odabranih faza. Preuzmi datoteku ako želiš podijeliti prikaz.',readOnly:true,
+   stopDefense8=viewDefense(host,pub,{help:'Pregled odabranih faza. Izvezi datoteku ako želiš podijeliti prikaz.',readOnly:true,
       close:()=>reviewMentor9(d,q,example),
       download:()=>download(new Blob([Defense8.html(pub,viewDefense,true)],{type:'text/html;charset=utf-8'}),'Sazetak-dorade.html')});
  });

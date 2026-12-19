@@ -27,12 +27,12 @@ function chooseStudy(mode,example=false){
  d.name=uniqueTitle(d.name);
  useDoc(d,mode?'ink':'both');
  if(!example&&Media.fields.includes(mode))openDesk();
- else if(!example)toast(mode?fields[mode].title+' · novi rad':'Nova bilješka');
+ else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
 }
 function studios(){
- const box=modal('Ductura Studio 11','studios');hubNav(box,'Studiji');
+ const box=modal('Ductura Studio','studios');hubNav(box,'Studiji');
  const groups=el('div','',box,'groups7');
- const versions=btn('Plan razvoja',roadmap10,'filter7 versions9',groups);
+ const versions=btn('Vodič',roadmap10,'filter7 versions9',groups);
 
  const list=el('div','',box,'studioCards');
  for(const [group,keys] of [['Sve',[]],['Tehnički',['tech','arch','math','circuit','code']],['Umjetnički',['art','graphic','music','cinema','fashion']],['Ostali',['anatomy','economy']]]){
@@ -50,14 +50,14 @@ function studios(){
   const title=el('h3',name10(key),inner);title.insertAdjacentHTML('afterbegin',icon(key));
   el('p',studioCopy10[key]||f.summary,inner);
   const start=btn('',()=>chooseStudy(key),'startStudy',inner);
-  start.innerHTML=icon('plus')+'Novi rad';start.setAttribute('aria-label','Novi rad · '+f.title);start.title='Nova bilježnica';
+  start.innerHTML=icon('plus')+'Nova bilješka';start.setAttribute('aria-label','Nova bilješka · '+f.title);start.title='Nova bilješka';
   const base=btn('Ogledni rad',()=>chooseStudy(key,true),'baseExample10',inner);base.setAttribute('aria-label','Primjer · '+f.sample);
  }
  const actions=el('div','',box,'studioActions');
  btn('Primjer dorade',()=>example10(),'plainNote',actions);
  const viewBoard=btn('',()=>boardOpen(true,true),'plainNote',actions);viewBoard.innerHTML=icon('board7')+'Primjer platna';
  const enter=btn('',fileMenu,'plainNote',actions);enter.innerHTML=icon('open')+'Uvezi datoteku';
- const general=btn('',()=>chooseStudy(null),'plainNote',actions);general.innerHTML=icon('book')+'Prazna bilješka';
+ const general=btn('',()=>chooseStudy(null),'plainNote',actions);general.innerHTML=icon('book')+'Nova bilješka';
  el('small','Odaberi sliku za rad u studiju ili + za praznu bilježnicu. Radovi se čuvaju na uređaju.',box);
 }
 function setInstrument(name){
@@ -91,7 +91,7 @@ function syncProfile(){
    return b;
  };
  const type=objectType(m);
- if(Pro10.get(m))action(m,'Otvori napredne alate',()=>openPro10(m),'Studio 11').classList.add('editDesk');
+ if(Pro10.get(m))action(m,'Otvori napredne alate',()=>openPro10(m),'Napredno').classList.add('editDesk');
  function addDesk(){
    const edit=action(type,titleFor[type],openDesk,titleFor[type]);edit.classList.add('editDesk');
  }
@@ -184,8 +184,8 @@ function measureMenu(){
    close();doc.strokes.push(s);redo.length=0;plan();resize();refreshArt(paperID);storeDoc();toast(Design.details(s));
  });
  el('small','Linija se umeće u sredinu papira. Na zaslonu se nacrt prilagođava prostoru.');
- if(Papers.strokes(doc,paperID).some(s=>s.tool==='eraser')){el('small','Nakon uporabe gumice spremi PNG. Tako obrisane linije ostaju izvan datoteke.');btn('Preuzmi PNG',()=>{close();png();},'option');}
- else if(Papers.strokes(doc,paperID).length)btn('Preuzmi SVG',()=>{close();saveVector(doc,paperID);},'option');
+ if(Papers.strokes(doc,paperID).some(s=>s.tool==='eraser')){el('small','Nakon uporabe gumice spremi PNG. Tako obrisane linije ostaju izvan datoteke.');btn('Izvezi PNG',()=>{close();png();},'option');}
+ else if(Papers.strokes(doc,paperID).length)btn('Izvezi SVG',()=>{close();saveVector(doc,paperID);},'option');
  btn('Gotovo',close,'minor');
 }
 function saveVector(source,n){

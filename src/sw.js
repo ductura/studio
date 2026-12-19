@@ -47,6 +47,7 @@ const SHELL = [
   'css/privacy12.css',
   'js/pogreske13.js',
   'css/pristup13.css',
+  'css/ux13.css',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',
@@ -94,6 +95,7 @@ const SHELL = [
   'js/izvoz12.js',
   'js/sigurnost12.js',
   'js/pristup13.js',
+  'js/ux13.js',
   'js/pwa12.js',
 ];
 
@@ -105,7 +107,8 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
     event.waitUntil(
       caches.open(CACHE)
         .then((cache) => cache.addAll(SHELL.map((path) => new Request(new URL(path, scope), { cache: 'reload' }))))
-        .then(() => self.skipWaiting()),
+        // Nova verzija čeka potvrdu korisnika (poruka SKIP_WAITING), ne zamjenjuje se usred rada (P-071).
+        .then(() => (self.registration && self.registration.active ? undefined : self.skipWaiting())),
     );
   });
 
@@ -140,6 +143,41 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
         }
         throw e;
       }
+    })());
+  });
+}
+
+// P-071: osvježavanje tek na potvrdu i prijava verzije stranici.
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type === 'SKIP_WAITING') self.skipWaiting();
+    else if (data.type === 'VERSION' && event.ports && event.ports[0]) event.ports[0].postMessage({ version: VERSION });
+  });
+}
+
+// P-072: primanje dijeljenja iz sustavnog izbornika (share_target). Datoteke ostaju u predmemoriji
+// preglednika samo dok ih Studio ne preuzme; ništa ne ide na mrežu.
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'POST') return;
+    const scope = new URL(self.registration ? self.registration.scope : './', self.location.href).href;
+    if (req.url !== new URL('dijeli', scope).href) return;
+    event.respondWith((async () => {
+      const cache = await caches.open('ductura-share');
+      for (const key of await cache.keys()) await cache.delete(key);
+      try {
+        const form = await req.formData();
+        let i = 0;
+        for (const f of form.getAll('datoteke')) {
+          if (typeof f === 'string' || i >= 5 || f.size > 20000000) continue;
+          await cache.put(new URL('dijeljeno/' + i++, scope).href, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'datoteka') } }));
+        }
+        const text = ['title', 'text', 'url'].map((k) => form.get(k)).filter((v) => typeof v === 'string' && v).join('\n');
+        if (text) await cache.put(new URL('dijeljeno/tekst', scope).href, new Response(text.slice(0, 20000)));
+      } catch (e) { /* prazno dijeljenje: Studio se otvara normalno */ }
+      return Response.redirect(new URL('./?podijeljeno=1', scope).href, 303);
     })());
   });
 }

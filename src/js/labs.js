@@ -177,7 +177,7 @@ const Labs=(()=>{
      area.oninput=()=>{f.body=area.value;paint();};area.onchange=record;
      addRemove(m.files,()=>({name:'kod'+(m.files.length+1)+'.py',body:''}),12);
      statement.textContent='Pregled početka datoteke. Kod se ne izvršava. IPYNB uključuje sve datoteke.';
-     btn('Preuzmi otvorenu datoteku',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'),'minor',form);
+     btn('Izvezi otvorenu datoteku',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'),'minor',form);
    }
    if(m.kind==='cinema'){
      pick('Kadar',m.shots.map(q=>q.name),update);

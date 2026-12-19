@@ -282,7 +282,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const frame=el('div','',p,'thumb');frame.appendChild(cv);
    if(idx===log.length&&!filter)btn('Sastavi obranu',()=>compose8(d),'minor',p);
    if(idx===log.length&&!filter)btn('Spremi u portfelj',()=>{storeDoc(d);p.remove();close();portfolio();},'minor',p);
-   btn('Preuzmi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
+   btn('Izvezi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
    btn('Umetni kao novu skicu',async()=>{
      const media={kind:'image',src:cv.toDataURL()};await Media.prepare(media);
      if(!active())return;
