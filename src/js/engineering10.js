@@ -240,7 +240,7 @@
  // Natpisi prikaza (gornji i donji). Male usporedbe ih prikazuju ispod slike, čitljivom veličinom.
  function caption(s,room){
    const walk=room&&s.inside,F=room?null:fit(s);
-   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A–A':'Sklop')+'   /   Ø '+s.bore+' mm',
+   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A-A':'Sklop')+'   /   Ø '+s.bore+' mm',
     room?(walk?'Visina   '+fmt(s.z/1000,2)+' m':'8,20 × 5,80 m    /    '+fmt(8.2*5.8,2)+' m² bruto po etaži'):(F.type+'    /    Δ ⌀ od '+F.min+' do '+F.max+' μm')];
  }
  const levelName=i=>i?i+'. kat':'Prizemlje';
