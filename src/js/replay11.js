@@ -490,9 +490,7 @@ async function replay11(d=doc,options={}){
  resize.observe(plots);
  const target=options.objectId&&all.find(r=>r.key==='object:'+options.objectId);
  if(target)focus(target.key);
- else{
-   const first=d.demo11?all.findLast(r=>r.kind==='ink'&&r.v.media?.mode==='arch'):null;
-   choose(all,'',first||all.at(-1));
- }
+ // Bez konkretnog događaja reprodukcija se otvara na početku (prvi događaj, vrijeme 0).
+ else{choose(all,'',all[0]);ms=0;render(true);}
 }
 
