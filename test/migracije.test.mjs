@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { Migracije13 } from '../src/js/podaci/migracije13.js';
 import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,7 +17,9 @@ function load(name, extra = {}) {
   return ctx.module.exports;
 }
 const Papers = load('papers.js');
-const M = load('migracije13.js', { Papers, digest, structuredClone, Error });
+// Migracije13 čita Papers i digest kao globalna imena klasičnih skripti (studio.js, papers.js).
+globalThis.Papers = Papers; globalThis.digest = digest;
+const M = Migracije13;
 const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'v11-zapisi.json'), 'utf8'));
 const json = (v) => JSON.stringify(v);
 

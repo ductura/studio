@@ -1,0 +1,62 @@
+# Prelazak na ES module (P-048, P-052)
+
+Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redoslijedu skripti, izričiti `import` i `export`, bez promjene ponašanja i zapisa (baza `ductura.skice.v1` ostaje verzije 3, migracije idu istim putem).
+
+## Kako radi sada (val 1: sloj podataka)
+
+- Ulaz je `src/js/main.mjs`. Build (`scripts/build.mjs`, funkcija `bundle`) sklapa ga esbuildom u jednu klasičnu IIFE skriptu `js/main.js`.
+- `js/main.js` je **prva** skripta u `src/index.html` (na mjestu bivše `pogreske13.js`) i izvršava se sinkrono, pa klasične skripte vide module kao globale čak i na vrhu datoteke. Ne koristi se `type="module"` jer su takve skripte odgođene i prekinule bi jamstva iz `docs/HANDOFF.md` (podaci prije `notebook.js`, `pogreske13` i `format13` prije `labs.js`).
+- Isti tekst ide u `dist/app/js/main.js` i, umetnut, u `dist/ductura-studio.html`; CSP otisak umetnute skripte računa build kao i za ostale. Nema inline obrađivača, `worker-src blob:` je nepromijenjen. Izvorni `main.mjs` i `podaci/` ne ulaze u `dist/app`.
+- Worker za velik uvoz (`Radnik13`) i dalje se izrađuje iz `workerMain.toString()` u Blob URL-u; funkcija je samostalna, pa je sklapanje ne mijenja.
+- Razvoj: `npm run serve` sklapa `js/main.js` u hodu pri svakom zahtjevu (nesažeto, s izvornom mapom); ostale datoteke idu nesklopljene, pa je osvježavanje stranice dovoljno. `npm run serve -- --dist` poslužuje gotov izlaz builda.
+- Testovi uvoze module izravno (`import { Pohrana13 } from '../src/js/podaci/pohrana13.js'`). Klasične skripte i dalje se učitavaju u `vm` iz `index.html`; `js/main.js` nema datoteku u `src/`, pa pomoćnici (`test/pomocno/izvori.mjs`, `readSrc`) vraćaju sklopljeni tekst.
+
+### Preseljeno u `src/js/podaci/`
+
+| Modul | Izvoz | Napomena |
+| --- | --- | --- |
+| `pogreske13.js` | `Pogreske13` | `install()` zove `main.mjs` kao prvu naredbu |
+| `format13.js` | `Format13` | čista logika |
+| `pohrana13.js` | `Pohrana13` | čita `IDBKeyRange` (globalno ime preglednika) |
+| `migracije13.js` | `Migracije13` | uvozi `Pohrana13` izričito |
+| `radnik13.js` | `Radnik13` | |
+
+Nisu preseljeni, uz razlog:
+
+- `paket12.js`: `docs/PAKET.md` jamči Connectu uvoz u Nodeu kroz `new Function('module', ...)`; ostaje klasična dvonamjenska skripta dok se taj ugovor ne promijeni.
+- `snimke13.js`: nije sloj podataka, nego stanje platna (`doc`, `ctx`, `scale`, `sheetView`...); ide s valom platna.
+- `bilj13.js` i `sigurnost12.js`: miješaju podatke i sučelje (34 odnosno 33 poziva `el`, dijalozi `modal`); ideju čistog sloja treba razdvojiti prije selidbe (val ljuske).
+- `kartice13.js`: sučelje.
+
+### Popis mosta (jedan izvor: `src/js/podaci/most.js`)
+
+Prijelazno se na `globalThis` postavlja 5 imena (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
+
+| Ime | Klasični korisnici |
+| --- | --- |
+| `Pogreske13` | `sigurnost12.js` |
+| `Format13` | `labs.js`, `fields10.js`, `visualarts10.js` |
+| `Pohrana13` | `studio.js`, `devices.js`, `bilj13.js`, `kartice13.js` |
+| `Migracije13` | `studio.js`, `devices.js` |
+| `Radnik13` | `devices.js`, `bilj13.js` |
+
+### Obratni most: klasična imena koja moduli još čitaju
+
+Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal`, `el`, `btn`, `toast` (`Pogreske13.show`, `Migracije13.confirm`); `Papers`, `digest`, `db`, `Compact11` (`Migracije13`); `digest`, `verifyProof`, `Ink` (`Radnik13`). Ukupno 10 imena; nestaju kad `studio.js`, `papers.js`, `compact11.js`, `ink.js` i `connect.js` postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
+
+### Provjere `typeof X === 'function'`
+
+U ovom valu nije uklonjena nijedna: oba preostala čuvara imena iz mosta (`devices.js`: `Migracije13`, `sigurnost12.js`: `Pogreske13`) stoje u klasičnim skriptama koje ime i dalje čitaju kao globalno, a ne uvoze. Brišu se kad se ta skripta pretvori u modul s izričitim `import`.
+
+## Sljedeći valovi
+
+Redoslijed je isti kao u P-052; svaki val ostavlja `npm test`, `npm run lint`, `npm run test:e2e`, `node test/e2e/podaci.mjs` i `node test/e2e/csp.mjs` zelenima, a broj imena u mostu pada.
+
+1. **Bilježnica** (`notebook.js`, `sheets-ui.js`, `shelf.js`, `draft.js`, `word.js`, `papers.js`, `compact11.js`, `versions.js`): `papers` i `draft` su čisti i već imaju testove granica; `notebook.js` ovisi o `storeDoc` i `db`, pa se prije njega seli `studio.js` (pohrana: `initStorage`, `storeDoc`, `digest`, `db`) i `bilj13.js`. Ovdje nestaju `Papers`, `digest`, `db`, `Compact11` iz obratnog mosta. Koordinirati s poslom oko zamjene `execCommand` i lijenog učitavanja.
+2. **Platno** (`ink.js`, `snimke13.js`, `board.js`, `mesh.js`, `design.js`, `media.js`): stanje platna (`doc`, `ctx`, `scale`, `sheetView`) postaje izričit objekt konteksta umjesto globala; `Ink` nestaje iz obratnog mosta.
+3. **Reprodukcija i stablo** (`replay11.js`, `tree11.js`, `moments.js`, `versions.js`): ovise o platnu, pa nakon vala 2.
+4. **Dijeljenje i sinkronizacija** (`share11.js`, `sync11.js`, `peer10.js`, `curate10.js`, `recovery11.js`, `devices.js`, `connect.js`, `bridge10.js`, `izvoz12.js`, `paket12.js`): `verifyProof` i `connect.js` ovdje; odluka o ugovoru `paket12.js` (Connect u Nodeu) donosi se prije selidbe.
+5. **Studiji** (`labs.js`, `fields10.js`, `desk.js`, `signals10.js`, `visualarts10.js`, `engineering10.js`, `pro10.js`): jedan po jedan, uz jedinstveni registar (P-049) i lijeno učitavanje (P-017); `Format13` iz mosta nestaje čim ih sve uvoze izričito.
+6. **Ljuska** (`home11.js`, `ux13.js`, `pristup13.js`, `sigurnost12.js`, `pwa12.js`, `profiles.js`, `hub.js`...): zadnje; kad nema klasičnih skripti, `main.mjs` postaje jedini ulaz, a most se briše.
+
+Tek tada vrijedi prijelaz na `type="module"` s odgodom i zamjena statičnog popisa globala u ESLintu (`topLevelNames`) praznim.

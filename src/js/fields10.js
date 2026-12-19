@@ -567,6 +567,11 @@ const finance=s=>{
  return {calc,net,cash,rev,expenses};
 };
 const money=v=>num(v)+' €';
+// The only economics CSV export: the open studio and legacy scenario records (Studiji.exportLegacy) both end here.
+Studiji.exporter('economy',s=>{
+ const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash]);
+ download(new Blob([Format13.csv(['Mjesec','Količina','Cijena','Trošak po jedinici','Stalni troškovi','Prilagođena količina','Prihodi','Rashodi','Rezultat','Stanje'],lines)],{type:'text/csv;charset=utf-8'}),'Plan-radionice.csv');
+});
 register('economy',()=>({rows:[[18,35,11,600],[28,35,12,630],[42,35,12,630],[55,38,12,700],[56,38,13,700],[64,39,14,700]],start:1000,volume:100,chart:0}),
 s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
 (c,s)=>{
@@ -594,10 +599,7 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Izvezi CSV',()=>{
-   const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash]);
-   download(new Blob([Format13.csv(['Mjesec','Količina','Cijena','Trošak po jedinici','Stalni troškovi','Prilagođena količina','Prihodi','Rashodi','Rezultat','Stanje'],lines)],{type:'text/csv;charset=utf-8'}),'Plan-radionice.csv');
-  });
+  action(tools,'Izvezi CSV',()=>Studiji.exportState('economy',s));
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
   function input(parent,obj,key,title,step){

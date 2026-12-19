@@ -1,19 +1,12 @@
 // Zapis točaka i dnevnik poteza (P-009, P-020): bez gubitka, isti otisak, zapisi starog oblika.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
+import { Pohrana13 } from '../src/js/podaci/pohrana13.js';
 import { createHash } from 'node:crypto';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-function load(name, extra = {}) {
-  const ctx = { module: { exports: {} }, ...extra };
-  vm.runInNewContext(readFileSync(join(root, 'src', 'js', name), 'utf8'), ctx);
-  return ctx.module.exports;
-}
-const P = load('pohrana13.js', { Uint8Array, IDBKeyRange: { bound: (a) => ({ rangeOf: a[0] }) } });
+// range() čita IDBKeyRange kao globalno ime preglednika.
+globalThis.IDBKeyRange = { bound: (a) => ({ rangeOf: a[0] }) };
+const P = Pohrana13;
 const round2 = (x) => Math.round(x * 100) / 100;
 const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 

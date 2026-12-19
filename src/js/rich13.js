@@ -1,0 +1,300 @@
+'use strict';
+// Rich text editing on Selection and Range, without document.execCommand (P-054).
+// Every call takes the contenteditable root. Undo is not handled here: the notebook keeps its own history,
+// so nothing depends on the browser's native undo stack. The only legacy call left is copy(), which is the
+// last-resort clipboard fallback and has no Range-based equivalent.
+const Rich=(()=>{
+ const BLOCK=new Set(['P','DIV','H1','H2','H3','LI','BLOCKQUOTE','UL','OL']);
+ const MARKS={bold:{tags:['B','STRONG'],make:'b'},italic:{tags:['I','EM'],make:'i'},underline:{tags:['U'],make:'u'}};
+ const INLINE=new Set(['B','I','U','STRONG','EM']);
+ const ZW='\u200b';
+ // Elements replaced during one operation, so saved selection points can follow their content.
+ const moved=new Map();
+
+ // Text as stored in a note: caret placeholders and emptied marks never reach the saved body.
+ function stored(html){
+   html=String(html).replace(/\u200b/g,'');
+   let prev;
+   do{prev=html;html=html.replace(/<(b|i|u|em|strong)><\/\1>/g,'');}while(html!==prev);
+   return html;
+ }
+
+ function rangeIn(root){
+   const s=getSelection();
+   if(!s||!s.rangeCount)return null;
+   const r=s.getRangeAt(0);
+   return root.contains(r.startContainer)&&root.contains(r.endContainer)?r.cloneRange():null;
+ }
+ function select(r){const s=getSelection();s.removeAllRanges();s.addRange(r);}
+ const inFig=n=>!!n.parentElement?.closest('[data-fig]');
+ function markOf(node,root,kind){
+   for(let n=node;n&&n!==root;n=n.parentNode)if(n.nodeType===1&&kind.tags.includes(n.nodeName))return n;
+   return null;
+ }
+ function blockOf(node,root){
+   for(let n=node;n&&n!==root;n=n.parentNode)if(n.nodeType===1&&BLOCK.has(n.nodeName))return n;
+   return null;
+ }
+ function reveal(r){
+   const rect=r.getClientRects()[0]||(r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement)?.getBoundingClientRect();
+   if(!rect)return;
+   for(let n=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;n;n=n.parentElement){
+     if(n.scrollHeight<=n.clientHeight||!/auto|scroll/.test(getComputedStyle(n).overflowY))continue;
+     const box=n.getBoundingClientRect();
+     if(rect.bottom>box.bottom-8)n.scrollTop+=rect.bottom-box.bottom+8;
+     else if(rect.top<box.top)n.scrollTop-=box.top-rect.top;
+     return;
+   }
+ }
+
+ // Splits the ancestors of node up to and including top, so top ends up holding only the chain down to node.
+ function splitOut(node,top){
+   let cur=node;
+   while(cur!==top){
+     const p=cur.parentNode;
+     if(cur.previousSibling){const a=p.cloneNode(false);while(p.firstChild!==cur)a.appendChild(p.firstChild);p.parentNode.insertBefore(a,p);}
+     if(cur.nextSibling){const z=p.cloneNode(false);while(cur.nextSibling)z.appendChild(cur.nextSibling);p.parentNode.insertBefore(z,p.nextSibling);}
+     cur=p;
+   }
+ }
+ function mergeInline(el){
+   let c=el.firstChild;
+   while(c){
+     const n=c.nextSibling;
+     if(c.nodeType===1&&!c.hasAttribute('data-fig')){
+       if(INLINE.has(c.nodeName)){
+         if(!c.firstChild){c.remove();c=n;continue;}
+         if(n&&n.nodeType===1&&n.nodeName===c.nodeName&&!c.attributes.length&&!n.attributes.length){
+           while(n.firstChild)c.appendChild(n.firstChild);n.remove();continue;
+         }
+       }
+       mergeInline(c);
+     }
+     c=n;
+   }
+ }
+
+ // Text nodes inside the range. With split, the edge nodes are cut so the result is exactly the selected text.
+ function texts(r,root,split){
+   if(split){
+     const e=r.endContainer;if(e.nodeType===3&&r.endOffset>0&&r.endOffset<e.length)e.splitText(r.endOffset);
+     const s=r.startContainer;if(s.nodeType===3&&r.startOffset>0&&r.startOffset<s.length)s.splitText(r.startOffset);
+   }
+   const a=r.cloneRange();a.collapse(true);const b=r.cloneRange();b.collapse(false);
+   const ok=t=>t.length&&!inFig(t)&&a.comparePoint(t,t.length)>0&&b.comparePoint(t,0)<0
+     &&!(/^\s*$/.test(t.data)&&(t.parentNode===root||/^[UO]L$/.test(t.parentNode.nodeName)));
+   const c=r.commonAncestorContainer,out=[];
+   if(c.nodeType===3)return ok(c)?[c]:[];
+   const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);
+   for(let t;t=w.nextNode();)if(ok(t))out.push(t);
+   return out;
+ }
+
+ function toggleMark(root,kind){
+   const r=rangeIn(root);if(!r)return false;
+   if(r.collapsed){
+     const m=markOf(r.startContainer,root,kind),z=document.createTextNode(ZW);
+     if(m){r.insertNode(z);splitOut(z,m);while(m.firstChild)m.parentNode.insertBefore(m.firstChild,m);m.remove();}
+     else{const w=document.createElement(kind.make);w.appendChild(z);r.insertNode(w);}
+     r.setStart(z,1);r.collapse(true);select(r);return true;
+   }
+   const list=texts(r,root,true);
+   if(!list.length)return false;
+   if(list.every(t=>markOf(t,root,kind))){
+     for(const t of list)for(let m;m=markOf(t,root,kind);){
+       splitOut(t,m);while(m.firstChild)m.parentNode.insertBefore(m.firstChild,m);m.remove();
+     }
+   }else for(const t of list)if(!markOf(t,root,kind)){
+     const w=document.createElement(kind.make);t.parentNode.insertBefore(w,t);w.appendChild(t);
+   }
+   for(const b of new Set(list.map(t=>blockOf(t,root)||root)))mergeInline(b);
+   r.setStart(list[0],0);r.setEnd(list.at(-1),list.at(-1).length);select(r);return true;
+ }
+
+ // Saved selection points that survive moving content between elements.
+ function points(r){
+   return [[r.startContainer,r.startOffset],[r.endContainer,r.endOffset]].map(([n,o])=>n.nodeType===3?{n,o}:{n,o,c:n.childNodes[o]||null});
+ }
+ function at(q){
+   const n=moved.get(q.n)||q.n;
+   if(q.c===undefined)return [n,Math.min(q.o,n.length)];
+   if(q.c===null)return [n,n.childNodes.length];
+   const p=q.c.parentNode;
+   return p?[p,[...p.childNodes].indexOf(q.c)]:[n,Math.min(q.o,n.childNodes.length)];
+ }
+ function restore(r,p){r.setStart(...at(p[0]));r.setEnd(...at(p[1]));}
+ function convert(el,tag){
+   const n=document.createElement(tag);
+   while(el.firstChild)n.appendChild(el.firstChild);
+   el.parentNode.replaceChild(n,el);moved.set(el,n);return n;
+ }
+ function wrapLoose(root){
+   let run=[];
+   const flush=()=>{
+     if(run.some(n=>n.nodeType===1||(n.nodeType===3&&n.data.trim()))){
+       const p=document.createElement('p');root.insertBefore(p,run[0]);for(const n of run)p.appendChild(n);
+     }
+     run=[];
+   };
+   for(const n of [...root.childNodes]){if(n.nodeType===1&&BLOCK.has(n.nodeName))flush();else run.push(n);}
+   flush();
+ }
+ function overlaps(r,n){
+   const a=r.cloneRange();a.collapse(true);const b=r.cloneRange();b.collapse(false);
+   return a.comparePoint(n,n.childNodes.length)>0&&b.comparePoint(n,0)<0;
+ }
+ // Top-level blocks (list items for lists) touched by the selection.
+ function unitsOf(root,r){
+   let hit;
+   if(r.collapsed){
+     let n=r.startContainer===root?root.childNodes[Math.min(r.startOffset,root.childNodes.length-1)]:r.startContainer;
+     while(n&&n.parentNode!==root)n=n.parentNode;
+     hit=n&&n.nodeType===1?[n]:[];
+   }else hit=[...root.children].filter(c=>overlaps(r,c));
+   const out=[];
+   for(const c of hit){
+     if(c.nodeName==='UL'||c.nodeName==='OL'){
+       const items=[...c.children].filter(l=>l.nodeName==='LI');
+       out.push(...items.filter(l=>r.collapsed?l.contains(r.startContainer):overlaps(r,l)));
+     }else out.push(c);
+   }
+   return out;
+ }
+ function blockOp(root,fn){
+   let r=rangeIn(root);if(!r)return false;
+   if(!root.firstChild){root.innerHTML='<p><br></p>';r.setStart(root.firstChild,0);r.collapse(true);}
+   moved.clear();
+   const p=points(r);
+   wrapLoose(root);restore(r,p);
+   fn(unitsOf(root,r));
+   restore(r,p);select(r);moved.clear();return true;
+ }
+ // Takes one list item out of its list as a block with the given tag.
+ function lift(li,tag){
+   const list=li.parentNode;splitOut(li,list);
+   const n=convert(li,tag);list.parentNode.insertBefore(n,list);list.remove();
+ }
+ function mergeLists(root){
+   let c=root.firstElementChild;
+   while(c){
+     const n=c.nextElementSibling;
+     if(n&&/^[UO]L$/.test(c.nodeName)&&n.nodeName===c.nodeName){while(n.firstChild)c.appendChild(n.firstChild);n.remove();}
+     else c=n;
+   }
+ }
+ function setList(root,tag){
+   return blockOp(root,units=>{
+     if(!units.length)return;
+     if(units.every(u=>u.nodeName==='LI'&&u.parentNode.nodeName===tag)){for(const li of units)lift(li,'p');return;}
+     for(const u of units){
+       if(u.nodeName==='LI'){
+         if(u.parentNode.nodeName===tag)continue;
+         const old=u.parentNode;splitOut(u,old);
+         const l=document.createElement(tag);old.parentNode.replaceChild(l,old);l.appendChild(u);
+       }else{
+         const li=convert(u,'li'),l=document.createElement(tag);
+         li.parentNode.insertBefore(l,li);l.appendChild(li);
+       }
+     }
+     mergeLists(root);
+   });
+ }
+ function setBlock(root,value){
+   const tag=String(value||'p').replace(/[<>]/g,'').toUpperCase();
+   if(!['P','H1','H2','H3','BLOCKQUOTE'].includes(tag))return false;
+   return blockOp(root,units=>{
+     for(const u of units){
+       if(u.nodeName==='LI')lift(u,tag);
+       else if(u.nodeName!==tag)convert(u,tag);
+     }
+   });
+ }
+
+ // Formatting entry point; names follow the old command names used by the toolbar.
+ function format(root,cmd,value){
+   if(MARKS[cmd])return toggleMark(root,MARKS[cmd]);
+   if(cmd==='insertUnorderedList')return setList(root,'UL');
+   if(cmd==='insertOrderedList')return setList(root,'OL');
+   if(cmd==='formatBlock')return setBlock(root,value);
+   return false;
+ }
+ function state(root,cmd){
+   const r=rangeIn(root);if(!r)return false;
+   if(cmd==='insertUnorderedList'||cmd==='insertOrderedList'){
+     const tag=cmd==='insertUnorderedList'?'UL':'OL';
+     for(let n=r.startContainer;n&&n!==root;n=n.parentNode)if(n.nodeName===tag)return true;
+     return false;
+   }
+   const kind=MARKS[cmd];if(!kind)return false;
+   if(r.collapsed)return !!markOf(r.startContainer,root,kind);
+   const list=texts(r,root,false);
+   return list.length>0&&list.every(t=>markOf(t,root,kind));
+ }
+ // Block style at the caret: h1, h2, h3, blockquote or p.
+ function block(root){
+   const r=rangeIn(root);if(!r)return 'p';
+   for(let n=r.startContainer;n&&n!==root;n=n.parentNode)if(/^(H[123]|BLOCKQUOTE)$/.test(n.nodeName))return n.nodeName.toLowerCase();
+   return 'p';
+ }
+
+ // A caret placed directly in the root moves into the neighbouring block, so text never ends up loose.
+ function settle(r,root){
+   if(r.startContainer!==root||!r.collapsed)return;
+   const prev=root.childNodes[r.startOffset-1],next=root.childNodes[r.startOffset];
+   if(next&&next.nodeType===1&&BLOCK.has(next.nodeName)&&!/^[UO]L$/.test(next.nodeName))r.setStart(next,0);
+   else if(prev&&prev.nodeType===1&&BLOCK.has(prev.nodeName)&&!/^[UO]L$/.test(prev.nodeName)){
+     const k=prev.childNodes.length;r.setStart(prev,k&&prev.lastChild.nodeName==='BR'?k-1:k);
+   }
+   r.collapse(true);
+ }
+ // Splits the block at the caret, like Enter; marks are carried over to the new block.
+ function splitBlock(r,root){
+   const b=blockOf(r.startContainer,root);
+   if(!b){const br=document.createElement('br');r.insertNode(br);r.setStartAfter(br);r.collapse(true);return;}
+   const tail=document.createRange();tail.setStart(r.startContainer,r.startOffset);tail.setEnd(b,b.childNodes.length);
+   const frag=tail.extractContents();
+   const nb=document.createElement(/^H[123]$/.test(b.nodeName)?'p':b.nodeName);
+   nb.appendChild(frag);b.parentNode.insertBefore(nb,b.nextSibling);
+   for(const x of [b,nb]){
+     const empty=!x.textContent.replace(/\u200b/g,'')&&!x.querySelector('[data-fig]');
+     if(empty){if(!x.querySelector('br'))x.appendChild(document.createElement('br'));}
+     else if(x.lastChild.nodeName==='BR'&&x.lastChild.previousSibling)x.lastChild.remove();
+   }
+   let n=nb;while(n.firstChild&&n.firstChild.nodeType===1&&n.firstChild.nodeName!=='BR'&&!n.firstChild.hasAttribute('data-fig'))n=n.firstChild;
+   r.setStart(n,0);r.collapse(true);
+ }
+ // Plain text at the caret or over the selection; line breaks become new paragraphs.
+ function insertText(root,text){
+   const r=rangeIn(root);if(!r)return false;
+   r.deleteContents();settle(r,root);
+   String(text).replace(/\r\n?/g,'\n').split('\n').forEach((line,i)=>{
+     if(i)splitBlock(r,root);
+     if(line){const t=document.createTextNode(line);r.insertNode(t);r.setStartAfter(t);r.collapse(true);}
+   });
+   const b=blockOf(r.startContainer,root);
+   if(b&&b.lastChild.nodeName==='BR'&&b.lastChild.previousSibling&&b.textContent)b.lastChild.remove();
+   select(r);reveal(r);return true;
+ }
+ // Trusted markup only (the app's own figure placeholder); parsed inertly.
+ function insertHTML(root,html){
+   const r=rangeIn(root);if(!r)return false;
+   r.deleteContents();settle(r,root);
+   const t=document.createElement('template');t.innerHTML=html;
+   const last=t.content.lastChild;if(!last)return false;
+   r.insertNode(t.content);r.setStartAfter(last);r.collapse(true);
+   select(r);reveal(r);return true;
+ }
+ // After Enter the browser may leave loose text or div blocks; keep the document in paragraphs.
+ function paragraphs(root){
+   const r=rangeIn(root);if(!r)return;
+   moved.clear();const p=points(r);
+   wrapLoose(root);
+   for(const el of [...root.querySelectorAll(':scope>div,:scope>blockquote>div')])if(!el.attributes.length)convert(el,'p');
+   restore(r,p);select(r);moved.clear();
+ }
+ // Legacy fallback for copying text selected in a textarea when the async clipboard is unavailable.
+ function copy(){try{return document.execCommand('copy');}catch{return false;}}
+
+ return {format,state,block,insertText,insertHTML,paragraphs,copy,stored};
+})();
+if(typeof module!=='undefined')module.exports=Rich;

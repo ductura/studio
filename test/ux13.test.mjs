@@ -1,13 +1,14 @@
 // UX (P-036 do P-080): nazivi u sučelju, rječnik, manifest, datoteke modula.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { jsSources } from './pomocno/izvori.mjs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const jsFiles = readdirSync(join(root, 'src/js')).map((f) => 'src/js/' + f);
+const jsFiles = jsSources();
 const sources = [...jsFiles, 'src/index.html', 'src/manifest.webmanifest'];
 // Samo tekst izvan komentara u retku (grubo: retke koji počinju s // preskačemo).
 const lines = (file) => read(file).split('\n').map((t, i) => [i + 1, t]).filter(([, t]) => !/^\s*\/\//.test(t));

@@ -1,11 +1,7 @@
 // P-056: lokalni zapis pogrešaka, s granicom i bez sadržaja rada.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
-const ctx = { module: { exports: {} } };
-vm.runInNewContext(readFileSync(new URL('../src/js/pogreske13.js', import.meta.url), 'utf8'), ctx);
-const P = ctx.module.exports;
+import { Pogreske13 as P } from '../src/js/podaci/pogreske13.js';
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
 test('prsten čuva zadnjih 50 pogrešaka', () => {

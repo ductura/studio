@@ -1,9 +1,9 @@
-'use strict';
 // Okvir za migracije zapisa rada (P-008). Zapis nosi schemaVersion; zapis bez te oznake
 // je Studio 11 (verzija 11). Koraci su čisti i idempotentni: primaju rad i vraćaju rad,
 // nikad ne mijenjaju sadržaj koji ulazi u otisak (Papers.pack). Izvorni zapis ostaje u
 // pohrani (store backup13) dok nova verzija nije potvrđena ponovnim čitanjem.
-const Migracije13=(()=>{
+import { Pohrana13 } from './pohrana13.js';
+export const Migracije13=(()=>{
  const CURRENT=12;
  const steps=[
    // 11 -> 12: oznaka verzije i obavezna polja. Potezi, tekst i ploča ostaju bajt po bajt isti.
@@ -65,4 +65,3 @@ const Migracije13=(()=>{
  }
  return {CURRENT,steps,version,needs,run,fingerprint,same,backup,expect,confirm,expected};
 })();
-if(typeof module!=='undefined')module.exports=Migracije13;
