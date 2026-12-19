@@ -71,25 +71,15 @@ function inTrash(d){
    modal('Trajno izbrisati bilješku?');
    el('p','Bilješka „'+d.name+'” i njezina reprodukcija te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
    const clear=btn('Trajno izbriši',async()=>{
-     const success=()=>{docs.delete(d.id);pending.delete(d.id);memory.delete(d.id);
-        try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
-        library(true);
-     };
-     const failure=()=>{close();toast('Brisanje nije uspjelo. Bilješka je još u košu.');};
-     if(pending.has(d.id)){failure();return;}
+     if(pending.has(d.id)){close();toast('Brisanje nije uspjelo. Bilješka je još u košu.');return;}
      clear.disabled=true;
-     if(!await Recovery11.purge(d.id).catch(()=>false)){
+     const result=await Bilj13.remove(d);
+     if(result==='ok')library(true);
+     else if(result==='prekinuto')return;
+     else{
        clear.disabled=false;clear.textContent='Pokušaj ponovno';
-       el('p','Kontrolne kopije nije moguće ukloniti. Rad ostaje u košu.');
-       return;
+       el('p','Brisanje nije uspjelo. Rad ostaje u košu, a kontrolne kopije su sačuvane.');
      }
-     if(!db){if(memory.has(d.id))success();else failure();return;}
-     try{
-        const t=db.transaction('pages','readwrite');
-        const set=t.objectStore('pages'),get=set.get(d.id);
-        get.onsuccess=()=>{if(get.result?.trashed&&Devices8.stamp(get.result)===saved8.get(d))set.delete(d.id);else t.abort();};
-        t.oncomplete=success;t.onabort=failure;
-     }catch{failure();}
    },'warn primary');btn('Odustani',()=>library(true),'minor');
  },'warn');btn('Natrag u koš',()=>library(true),'minor');
 }

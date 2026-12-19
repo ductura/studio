@@ -21,7 +21,11 @@ function still7(parent,cv){const frame=el('span','',parent,'still7');frame.appen
 function thumb7(parent,d){
  const v=el('span','',parent,'still7 mini7');
  if(d.board?.length)warmBoard(d.board).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
- else if(d.strokes.length)v.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,340));
+ else if(d.strokes.length){
+   // Veliki rad: pregled crta svaki n-ti potez (najviše 200), da uvoz ne blokira sučelje.
+   const all=Papers.strokes(d,Papers.firstWithInk(d)),step=Math.ceil(all.length/200);
+   v.appendChild(sketchCanvas(step>1?all.filter((_,i)=>i%step===0):all,0,340));
+ }
  else v.innerHTML=icon('file');
 }
 function esc7(s){return String(s||'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[x]);}

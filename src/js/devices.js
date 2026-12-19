@@ -81,49 +81,59 @@ function rememberRevision8(d){saved8.set(d,Devices8.stamp(d));}
 // tab receives its own version rather than replacing the first tab's record.
 function commit8(d){
  if(saving8.has(d))return;
+ if(typeof Kartice13!=='undefined'&&Kartice13.readOnly(d)){pending.delete(d.id);updateInfo();return;}
  const mark=pending.get(d.id);if(!mark)return;
- const key=d.id;let target=key,previous=null,rev,record;
+ const key=d.id;let target=key,previous=null,previousSegs=[],rev,record,plan,failure=null;
  const done=ok=>{
    saving8.delete(d);
    if(ok){
-     d.revision8=rev;rememberRevision8(d);
+     d.revision8=rev;rememberRevision8(d);plan?.commit();
      if(target!==key){
        const event=pending.get(key);pending.delete(key);memory.delete(key);docs.delete(key);
-       if(previous)try{previous=Compact11.unpack(previous);docs.set(key,previous);rememberRevision8(previous);Media.load(previous).catch(()=>{});}catch{storage11.failed++;}
+       if(previous)try{previous=Pohrana13.assemble(previous,previousSegs,Compact11.unpack);docs.set(key,previous);rememberRevision8(previous);Media.load(previous).catch(()=>{});}catch{storage11.failed++;}
        d.id=target;d.name=record.name;d.family=record.family;docs.set(target,d);pending.set(target,event);
        if(doc===d){stopConnect();remember();}
        toast('Druga je kartica promijenila rad. Tvoje su izmjene u zasebnoj varijanti.');
      }
+     if(typeof Kartice13!=='undefined')Kartice13.saved(d);
    }
    if(pending.get(d.id)!==mark){if(pending.has(d.id))commit8(d);return;}
    pending.delete(d.id);
    if(ok){
      memory.delete(d.id);
      if(!d.trashed&&typeof Recovery11!=='undefined')Recovery11.saved(d);
+     if(typeof Migracije13!=='undefined')Migracije13.confirm(d);
    }
-   else{if(!memory.has(d.id))toast('Spremanje nije dostupno. Izvezi bilješku prije zatvaranja.');memory.add(d.id);}
+   else{
+     const full=failure&&Pohrana13.quota(failure);
+     if(full)Kartice13.quota(d);
+     else if(!memory.has(d.id))toast('Spremanje nije dostupno. Izvezi bilješku prije zatvaranja.');
+     memory.add(d.id);
+   }
    updateInfo();statusHome11();
  };
  if(!db){done(false);return;}
  saving8.add(d);
  try{
-   const tx=db.transaction('pages','readwrite'),set=tx.objectStore('pages');
+   const tx=db.transaction(['pages','strokes13'],'readwrite'),set=tx.objectStore('pages');
    const get=set.get(key);
    get.onsuccess=()=>{
      try{
        previous=get.result;
        rev=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
-       record={...d,revision8:rev};
+       record={...d,revision8:rev,schemaVersion:Migracije13.CURRENT};
        if(Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
          target=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
          record.id=target;record.family=d.family||key;
          record.name=uniqueTitle(d.name.slice(0,39)+' · druga kartica');
-         set.add(Compact11.pack(record));
-       }else set.put(Compact11.pack(record));
-     }catch{tx.abort();}
+         if(previous?._log13){const q=tx.objectStore('strokes13').getAll(Pohrana13.range(key));q.onsuccess=()=>{previousSegs=q.result;};}
+         plan=Pohrana13.write(tx,d,record,Compact11.pack,{fresh:true});
+       }else plan=Pohrana13.write(tx,d,record,Compact11.pack,{hadLog:!!previous?._log13});
+     }catch(e){failure=e;tx.abort();}
    };
-   tx.oncomplete=()=>done(true);tx.onabort=()=>done(false);
- }catch{done(false);}
+   tx.oncomplete=()=>done(true);tx.onabort=()=>{failure??=tx.error;done(false);};
+   tx.onerror=()=>{failure??=tx.error;};
+ }catch(e){failure=e;done(false);}
 }
 function lockedCopy8(d){
  const b=modal('Šifrirana kopija','send8');
@@ -169,12 +179,14 @@ async function inspectCopy8(file){
      btn('Natrag na uređaje',deviceMenu,'minor',area);return;
    }
    if(file.size>48000000)throw Error('size');
-   const imported=JSON.parse(await file.text());
+   const parsed=await Radnik13.parse(file,f=>{if(state.isConnected)state.textContent='Provjeravam sadržaj i otiske… '+Math.round(f*100)+' %';});
+   const imported=parsed.imported,check=parsed.checks[0];
    if(!['ductura-ink-1','ductura-note-2','ductura-note-3'].includes(imported.format))throw Error('file');
-   const d=imported.data;Ink.validate(d);Papers.validate(d);
+   const d=imported.data;await Radnik13.validateInk(d);Papers.validate(d);
    if(imported.format!=='ductura-ink-1')Draft.validate(d.body,d.edits);
-   if(imported.sha256&&imported.sha256!==await digest(JSON.stringify(d)))throw Error('hash');
-   if(imported.proof&&!(await verifyProof(d,imported.proof)))throw Error('hash');
+   if(imported.sha256&&imported.sha256!==check.sha)throw Error('hash');
+   if(imported.proof&&!check.proofOk)throw Error('hash');
+   await Radnik13.yieldNow();
    const page=newDoc(false);page.name=d.name.trim().slice(0,60)||page.name;
    page.strokes=d.strokes;
    if(imported.format!=='ductura-ink-1'){page.body=d.body;page.edits=d.edits;}
@@ -187,7 +199,7 @@ async function inspectCopy8(file){
    const count=page.editions?.length||0;
    el('small','Zapisi izmjena · '+(page.edits.length+page.strokes.length+(page.board?.length||0)+(page.audit?.length||0))+'   /   Obrane · '+count,box);
    if(page.body){const words=plain7(page);el('p',words.slice(0,260)+(words.length>260?'…':''),box);}
-   if(page.board?.length||page.strokes.length)thumb7(box,page);
+   if(page.board?.length||page.strokes.length){await Radnik13.yieldNow();thumb7(box,page);await Radnik13.yieldNow();}
    const matches=allNotes7().map(item=>[item,Devices8.match(page,item)]);
    const same=matches.find(x=>x[1]==='same')?.[0],local=same||matches.find(x=>x[1]==='related')?.[0];
    if(local){

@@ -322,6 +322,7 @@ function home11(page=desk11.view,filter=desk11.filter){
    const lower=el('div','',side,'sideSpacer11');
    sideButton('Ogledni projekti','play',()=>move('examples'),'examples');
    sideButton('Oporavak','restore',()=>recovery11(null));
+   sideButton('Kopija bilježnice','copy',()=>Bilj13.menu());
    sideButton('Koš','trash',()=>{shelfMode='trash';shelfSearch='';library(true);});
    const privacy=el('div','',side,'homePrivacy11');privacy.innerHTML=hico11('lock');el('span','Lokalna pohrana',privacy);
    desk11.status=()=>{

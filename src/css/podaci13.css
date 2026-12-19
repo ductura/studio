@@ -1,0 +1,7 @@
+/* Trake za pohranu, više kartica i podsjetnik (Studio 13). */
+.traka13{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:min(94vw,640px);padding:10px 14px;border-radius:12px;background:#26292e;color:#f2efe8;border:1px solid #ffffff2e;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px #0006}
+.traka13[hidden]{display:none}
+#kartica13{top:max(8px,env(safe-area-inset-top));bottom:auto}
+.traka13--upozorenje{border-color:#e9c27c}
+.traka13 button{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff40;background:#ffffff14;color:inherit;font:inherit;cursor:pointer}
+body.citanje13 #surface,body.citanje13 [contenteditable]{pointer-events:none;-webkit-user-modify:read-only}

@@ -48,7 +48,9 @@ export function withHashedCsp(html) {
     .replace(/script-src [^;]*/, `script-src ${[...new Set(scripts)].join(' ')}`)
     .replace(/style-src [^;]*/, "style-src 'unsafe-inline'")
     .replace(/(img-src|font-src) 'self' /g, '$1 ')
-    .replace(/(connect-src|worker-src|manifest-src) 'self'/g, "$1 'none'");
+    .replace(/(connect-src|manifest-src) 'self'/g, "$1 'none'")
+    // Uvoz velikih datoteka radi u Workeru iz Blob URL-a (P-021), i u samostalnom HTML-u.
+    .replace(/worker-src [^;]*/, 'worker-src blob:');
   return html.replace(csp, `<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
