@@ -45,6 +45,7 @@ const SHELL = [
   'css/recovery11.css',
   'css/izvoz12.css',
   'css/privacy12.css',
+  'js/ucitavanje.js',
   'js/pogreske13.js',
   'css/pristup13.css',
   'css/ux13.css',

@@ -978,6 +978,7 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 | P-056 | riješeno | src/js/pogreske13.js, prikaz u "O aplikaciji" (bočna traka početnog zaslona) |
 | P-057 | riješeno | docs/MODEL-PODATAKA.md; JSON shema lokalnog zapisa nije napisana (vidi dolje) |
 | P-018 | riješeno | zasebne WOFF2 datoteke, fonts.css 200.392 B na 825 B |
+| P-017 | djelomično | `src/js/ucitavanje.js` i popis skupina `#skupine17` u `index.html`: studiji (četiri skupine), obrana i mentorstvo, veza i sinkronizacija, pregled izbora i izvoz paketa učitavaju se pri prvom otvaranju (PWA: `<script src>`, samostalni HTML: ugrađeni `text/plain` blokovi s hashem u CSP-u, bez `unsafe-eval`). Početni JS 622 KB na 402 KB; uz četverostruko usporen CPU DOMContentLoaded se prepolovio (vidi `test/e2e/mjerenje.mjs`). Cilj od 250 KB i 1.000 ms na usporenom CPU-u nije dosegnut: ljuska (platno, pohrana, početni zaslon, povijest) je međusobno povezana pa tek moduli (P-048) omogućuju daljnje odgađanje |
 
 Neriješeno unutar P-057: dokument je prikaz za čitanje; strojna JSON shema lokalnog zapisa nije izrađena jer ju je razumno izvesti iz `Papers.validate` tek nakon P-052 (čisti moduli), da se ne održavaju dvije istine.
 
@@ -1008,5 +1009,7 @@ Dodati skriptu koja iz izgrađenog CSS-a ispisuje svojstva istog selektora defin
 Pozive (notebook.js 4, sheets-ui.js 1) prvo izolirati u jednu funkciju, a test oblikovanja (podebljano, popis, citat) dodati u regresiju prije prelaska na `beforeinput`.
 
 ### P-017: lijeno učitavanje
+
+Izvedeno (djelomično): popis skupina je JSON u `index.html` (`#skupine17`), loader je `src/js/ucitavanje.js`. Ljuska imena iz skupina zove preko zamjena (`GLOBALI`): prvi poziv učita skupinu pa pozove pravu funkciju. Zapis rada koji koristi studio, obranu ili mentorstvo prolazi `Ucitavanje.zaDokument` prije provjere (pohrana pri pokretanju, uvoz, oporavak, sinkronizacija), pa se skupina učita prije prikaza. Ogledni projekti na početnom zaslonu čekaju kraj učitavanja stranice. Mjerenje i nalazi su u opisu PR-a; `node test/e2e/mjerenje.mjs`.
 
 Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju ostati u SHELL popisu service workera (inače ne rade izvan mreže), a u samostalnom HTML-u ostaju umetnuti. Mjerenje prije i poslije: DOMContentLoaded uz četverostruko usporen CPU (kriterij ispod 1.000 ms). Zasebne fontove (P-018) već učitava preglednik tek kad zatreba.

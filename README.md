@@ -9,7 +9,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | Putanja | Što je |
 | --- | --- |
 | `src/index.html` | Ulaz aplikacije |
-| `src/css/`, `src/js/` | Moduli Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a) |
+| `src/css/`, `src/js/` | Moduli Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a). Ljuska se učitava odmah, a skupine studija, obrane i mentorstva, veze s uređajima, pregleda izbora i izvoza pri prvom otvaranju (`src/js/ucitavanje.js`, popis `#skupine17` u `index.html`) |
 | `src/fonts/OFL.txt` | Licenca ugrađenog fonta DM Sans |
 | `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
@@ -29,6 +29,7 @@ npm run test:e2e         # build, pa smoke, olovka i regresija u pregledniku
 npm run serve            # http://127.0.0.1:5180/
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
 node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
+node test/e2e/mjerenje.mjs [n] # DOMContentLoaded i nestanak zaslona uz 1x i 4x usporen CPU (razvoj, dist/app, samostalni HTML)
 ```
 
 ## Pravila za izmjene

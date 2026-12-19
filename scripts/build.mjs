@@ -16,6 +16,24 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
 const dist = join(root, 'dist');
 
+// P-017: skupine skripti koje se učitavaju pri prvom otvaranju. Popis je JSON u index.html (#skupine17):
+// PWA dobiva otiske datoteka (?v=), a samostalni HTML ugrađuje sadržaj kao tekst koji se ne izvršava
+// (<script type="text/plain" data-skripta="js/x.js">); loader ga izvršava na zahtjev, a CSP ima hash svakog bloka.
+const LAZY_LIST = /(<script type="application\/json" id="skupine17">)([\s\S]*?)(<\/script>)/;
+export const lazyGroups = (html) => { const m = html.match(LAZY_LIST); return m ? JSON.parse(m[2]) : {}; };
+export const lazyFiles = (html) => [...new Set(Object.values(lazyGroups(html)).flat().map((p) => p.replace(/\?.*$/, '')))];
+export function stampLazy(html, hashOf) {
+  return html.replace(LAZY_LIST, (_m, open, json, close) => open + json.replace(/"(js\/[^"?]+)\?v=[^"]*"/g, (_x, p) => `"${p}?v=${hashOf(p).slice(0, 10)}"`) + close);
+}
+export function embedLazy(html, read) {
+  const blocks = lazyFiles(html).map((p) => {
+    const code = read(p);
+    if (/<\/script|<!--/i.test(code)) throw new Error(`${p} sadrži niz koji bi prekinuo ugrađeni blok skripte`);
+    return `<script type="text/plain" data-skripta="${p}">${code}</script>`;
+  });
+  return html.replace(LAZY_LIST, (m) => `${m}\n${blocks.join('\n')}`);
+}
+
 export function buildStandalone(html, read, readBin = (p) => readFileSync(join(src, p))) {
   // Licence ugrađenih fontova (DM Sans, Literata) idu uz fonts.css.
   const ofl = ['fonts/OFL.txt', 'fonts/OFL-Literata.txt'].map((p) => read(p).trim()).join('\n\n');
@@ -30,7 +48,7 @@ export function buildStandalone(html, read, readBin = (p) => readFileSync(join(s
   });
   out = out.replace(/<script( defer)? src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (_, _d, path) => `<script>${read(path)}</script>`);
   if (/<(link rel="stylesheet"|script[^>]* src=)/.test(out)) throw new Error('Ostala je vanjska poveznica u samostalnom HTML-u');
-  return withHashedCsp(out);
+  return withHashedCsp(embedLazy(out, read));
 }
 
 // CSP samostalnog HTML-a: umjesto 'self' sha256 svakog umetnutog <script> bloka (skripte su strogo
@@ -39,7 +57,7 @@ export function buildStandalone(html, read, readBin = (p) => readFileSync(join(s
 // i img-src bez mreže stil ne može izvući podatke.
 const cspSha = (t) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
 export function withHashedCsp(html) {
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => cspSha(m[1]));
+  const scripts = [...html.matchAll(/<script(?: type="text\/plain" data-skripta="[^"]*")?>([\s\S]*?)<\/script>/g)].map((m) => cspSha(m[1]));
   if (!scripts.length) throw new Error('Samostalni HTML nema umetnutih skripti');
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/;
   const m = html.match(csp);
@@ -94,17 +112,18 @@ export function build({ debug = process.env.BUILD_DEBUG === '1' } = {}) {
   cpSync(src, app, { recursive: true });
   // Sažete (ili izvorne) inačice JS-a i CSS-a, i iste bajtove u samostalnom HTML-u.
   const built = new Map();
-  for (const m of html.matchAll(/(?:href|src)="((?:css|js)\/[^"?]+)/g)) {
-    const content = text(m[1]);
-    built.set(m[1], content);
-    writeFileSync(join(app, m[1]), content);
+  const assets = [...html.matchAll(/(?:href|src)="((?:css|js)\/[^"?]+)/g)].map((m) => m[1]).concat(lazyFiles(html));
+  for (const path of assets) {
+    const content = text(path);
+    built.set(path, content);
+    writeFileSync(join(app, path), content);
   }
   const hashes = new Map();
   const hashOf = (p) => {
     if (!hashes.has(p)) hashes.set(p, sha(built.has(p) ? built.get(p) : raw(p)));
     return hashes.get(p);
   };
-  const stamped = stampAssets(html, hashOf);
+  const stamped = stampLazy(stampAssets(html, hashOf), hashOf);
   writeFileSync(join(app, 'index.html'), stamped);
   const swSource = raw('sw.js').toString('utf8');
   const sw = stampServiceWorker(swSource, (p) => readFileSync(join(app, p)));

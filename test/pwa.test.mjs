@@ -22,6 +22,8 @@ const clean = (p) => p.replace(/[?#].*$/, '');
 const referenced = () => [
   ...[...html.matchAll(/<link rel="(?:stylesheet|manifest|apple-touch-icon)" href="([^"]+)"/g)].map((m) => m[1]),
   ...[...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map((m) => m[1]),
+  // P-017: skupine koje se učitavaju na zahtjev moraju biti u SHELL (rad bez mreže)
+  ...Object.values(JSON.parse(html.match(/id="skupine17">([^<]*)</)[1])).flat(),
 ].map(clean);
 
 function pngSize(file) {

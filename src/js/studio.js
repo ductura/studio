@@ -253,6 +253,7 @@ function useDoc(d,mode){
  if(draft)finish(null);
  if(doc.studio!=='art')freeWidth=options.widths.pen;
  pause();clip=null;doc=d;review=false;position=0;resetField();resetSheets(d);
+ Ucitavanje.zaDokument(d).catch(()=>{});// studiji i obrana koje ovaj rad koristi (P-017), u pozadini
  bySheet=Papers.group(Ink.schedule(d.strokes).parts);
  loadWriting(d,mode);
  tool='pen';plan();resize();applyTools();if(d===sample||docs.has(d.id))remember();else changed=true;
@@ -460,6 +461,7 @@ function initStorage(){
          try{
             let entry=Pohrana13.assemble(raw,segsOf.get(raw.id)||[],Compact11.unpack);
             if(!Array.isArray(entry.strokes)||typeof entry.name!=='string')throw Error('entry');
+            await Ucitavanje.zaDokument(entry);
             Papers.validate(entry);
             if(docs.has(entry.id))continue;
             let moved=false;

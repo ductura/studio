@@ -139,6 +139,7 @@ const Recovery11=(()=>{
    if(meta.hash&&await digest(json)!==meta.hash)throw Error('digest');
    const d=Compact11.unpack(JSON.parse(json));
    if(!eligible(d)||d.id!==meta.project)throw Error('wrong');
+   await Ucitavanje.zaDokument(d);
    Ink.validate(d);Papers.validate(d);Draft.validate(d.body,d.edits);
    return {d,meta};
  }

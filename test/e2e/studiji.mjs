@@ -27,7 +27,8 @@ await page.waitForTimeout(1200);
 const dir = cmd === 'dump' ? b : c;
 mkdirSync(dir, { recursive: true });
 const states = cmd === 'paint' ? JSON.parse(readFileSync(join(b, 'stanja.json'), 'utf8')) : null;
-const result = await page.evaluate((states) => {
+const result = await page.evaluate(async (states) => {
+  if (typeof Ucitavanje !== 'undefined') await Ucitavanje.treba('studiji'); // P-017: studiji se učitavaju pri prvom otvaranju (stariji izgradnji ih nemaju)
   const out = {};
   const shot = (fn) => { const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 720; const g = cv.getContext('2d'); g.scale(2, 2); fn(g); return cv.toDataURL('image/png'); };
   const keys = states ? Object.keys(states) : [
