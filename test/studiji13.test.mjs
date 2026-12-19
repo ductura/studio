@@ -59,3 +59,45 @@ test('ekonomija u labs.js izvozi s razdjelnikom ; i do 36 razdoblja se prihvaća
   const labs = readFileSync(join(root, 'src', 'js', 'labs.js'), 'utf8');
   assert.match(labs, /Format13\.csv/);
 });
+
+test('arhitektura: obilazak ne prolazi kroz zid, a kroz vrata prolazi (P-059)', () => {
+  const eng = load('engineering10.js', { registerStudio10() {} });
+  const s = eng.arch.initial();
+  Object.assign(s, { inside: true, x: 0, y: -2360, z: 1550 });
+  // Prema stražnjem zidu: zaustavlja se ispred zida (y < 2760 - 250).
+  let p = { ...s };
+  for (let i = 0; i < 40; i++) { [p.x, p.y] = eng.walk(p, p.x, p.y + 340); }
+  assert.ok(p.y < 2760 && p.y > 2000, 'y=' + p.y);
+  // Prema desnom zidu
+  p = { ...s };
+  for (let i = 0; i < 40; i++) { [p.x, p.y] = eng.walk(p, p.x + 340, p.y); }
+  assert.ok(p.x < 3960 && p.x > 3300, 'x=' + p.x);
+  // Kroz vrata u prednjem zidu (x u [-560, 540]) prema van
+  p = { ...s };
+  for (let i = 0; i < 12; i++) { [p.x, p.y] = eng.walk(p, p.x, p.y - 340); }
+  assert.ok(p.y < -3000, 'kroz vrata y=' + p.y);
+  // Pored vrata (x=2000) kroz prednji zid ne
+  p = { ...s, x: 2000 };
+  for (let i = 0; i < 12; i++) { [p.x, p.y] = eng.walk(p, p.x, p.y - 340); }
+  assert.ok(p.y > -2760 + 200, 'kroz zid y=' + p.y);
+  // Klizanje uz zid: kosi pomak ne zaglavljuje
+  p = { ...s, y: 2400 };
+  [p.x, p.y] = eng.walk(p, p.x + 340, p.y + 340);
+  assert.ok(p.x === 340 && p.y === 2400);
+  // Iznad krova nema sudara
+  p = { ...s, z: 5000, y: 2700 };
+  assert.deepEqual([...eng.walk(p, 0, 3300)], [0, 3300]);
+  // Stari zapis unutar zida ostaje pomičan
+  p = { ...s, y: 2850 };
+  assert.deepEqual([...eng.walk(p, 0, 2900)], [0, 2900]);
+});
+
+test('likovna: plava i žuta daju zelenkast ton (pigment), svjetlo ostaje RGB (P-060)', () => {
+  const mix = F.mixPigment('#0000ff', '#ffff00', 50);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(mix.slice(i, i + 2), 16));
+  assert.ok(g > r + 40 && g > b + 40, mix);
+  assert.equal(F.mixPigment('#e55842', '#e55842', 37), '#e55842');
+  assert.equal(F.mixPigment('#fff1bf', '#e55842', 0), '#fff1bf');
+  assert.equal(F.mixLight('#000000', '#ffffff', 50), '#808080');
+  assert.equal(F.mixLight('#102030', '#102030', 0), '#102030');
+});
