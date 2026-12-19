@@ -46,7 +46,8 @@ test('P-002: samostalni HTML ima CSP s hashem svake umetnute skripte', () => {
   assert.doesNotMatch(csp, /unsafe-eval|'self'|https?:/);
   assert.doesNotMatch(csp.match(/script-src [^;]*/)[0], /unsafe-inline/);
   assert.match(csp, /style-src 'unsafe-inline'/);
-  const blocks = [...out.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  // uključuje i skupine koje se učitavaju na zahtjev (P-017): ugrađene kao text/plain, hash u CSP-u
+  const blocks = [...out.matchAll(/<script(?: type="text\/plain" data-skripta="[^"]*")?>([\s\S]*?)<\/script>/g)];
   assert.ok(blocks.length > 40);
   for (const [, body] of blocks) assert.ok(csp.includes(sha(body)), 'nedostaje hash umetnute skripte');
 });

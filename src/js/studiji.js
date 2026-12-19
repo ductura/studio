@@ -63,7 +63,14 @@ const Studiji=(()=>{
   exportState:(id,state)=>exporters.get(id)(state),
   convert:(kind,m)=>converters[kind]?.(m),
   // Export of a legacy record: converted to the current state, then the single exporter of that studio.
-  exportLegacy:(kind,m)=>{const state=converters[kind]?.(m);if(state===undefined||!exporters.has(kind))return false;exporters.get(kind)(state);return true;}
+  // The exporter belongs to a studio script that loads on demand (P-017): when it is not registered yet the group loads first, then the export runs (true means exported or started).
+  exportLegacy:(kind,m)=>{
+   const state=converters[kind]?.(m);if(state===undefined)return false;
+   if(exporters.has(kind)){exporters.get(kind)(state);return true;}
+   if(typeof Ucitavanje==='undefined'||!Ucitavanje.neucitan(kind))return false;
+   Ucitavanje.studio(kind).then(()=>{if(exporters.has(kind))exporters.get(kind)(state);},()=>{});
+   return true;
+  }
  };
 })();
 if(typeof module!=='undefined')module.exports=Studiji;

@@ -13,6 +13,7 @@ const Sync11=(()=>{
    if(a?.format!=='ductura-note-3'||!a.data||!a.proof||!a.sha256)throw Error('format');
    const d=a.data;
    if(await digest(JSON.stringify(d))!==a.sha256)throw Error('hash');
+   await Ucitavanje.zaDokument(d);
    Ink.validate(d);Papers.validate(d);Draft.validate(d.body,d.edits);
    if(!await verifyProof(d,a.proof))throw Error('hash');
    return d;

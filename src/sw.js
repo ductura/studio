@@ -28,6 +28,7 @@ const SHELL = [
   'css/data.css',
   'css/access.css',
   'js/main.js',
+  'js/ucitavanje.js',
   'js/studiji.js',
   'js/labs.js',
   'js/board.js',

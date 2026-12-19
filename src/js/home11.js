@@ -183,6 +183,7 @@ function editProject11(d=null){
  const submit=()=>{
    if(!name.value.trim()){error.textContent='Upiši naziv projekta.';name.focus();return;}
    const mode=space?.value;
+   if(Ucitavanje.neucitan(mode))return Ucitavanje.studio(mode).then(submit);
    const row=d||studioSheet(Pro10.get(mode)?mode:null);if(name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
    row.folder11=folder.value.trim();row.course11=course.value.trim();
    const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(parsed.length)row.tags13=parsed;else delete row.tags13;
@@ -343,6 +344,12 @@ function home11(page=desk11.view,filter=desk11.filter){
    const {view,filter,word}=desk11,local=files11(),term=Versions.fold(word.trim());
    const demo=view==='examples'||view==='all'&&!local.length;
    let all=local;
+   if(demo&&!Ucitavanje.spremno('studiji','obrana')){
+     // Ogledni projekti trebaju studije i mentorstvo (P-017): prikaži ih kad se učitaju.
+     el('p','Učitavanje…',container,'loading17');
+     Ucitavanje.kasnije().then(()=>Ucitavanje.treba('studiji','obrana')).then(()=>{if(container.isConnected)populate();},()=>{});
+     return;
+   }
    if(demo){house11();all=desk11.demos.filter(d=>!d.lineage11);}
    title.textContent=({all:'Moji projekti',examples:'Ogledni projekti',pin:'Prikvačeno'})[view]||filter;title.title=title.textContent;
    const rows=all.filter(d=>(view!=='pin'||d.pinned)&&(view!=='folder'||d.folder11===filter)&&(view!=='course'||course11(d)===filter)&&(view!=='tag'||(d.tags13||[]).some(t=>Versions.fold(t)===Versions.fold(filter)))&&(!term||Versions.fold(typeof searchText13==='function'?searchText13(d):[d.name,course11(d),d.folder11,cat11(d),plain7(d)].join(' ')).includes(term)));

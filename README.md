@@ -9,7 +9,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | Putanja | Što je |
 | --- | --- |
 | `src/index.html` | Ulaz aplikacije |
-| `src/css/`, `src/js/` | Stilovi i klasične skripte Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a) |
+| `src/css/`, `src/js/` | Stilovi i klasične skripte Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a). Ljuska se učitava odmah, a skupine studija, obrane i mentorstva, veze s uređajima, pregleda izbora i izvoza pri prvom otvaranju (`src/js/ucitavanje.js`, popis `#skupine17` u `index.html`) |
 | `src/js/main.mjs`, `src/js/podaci/` | ES moduli (sloj podataka); build ih sklapa u `js/main.js`, prvu skriptu. Plan i popis mosta: [docs/MODULI.md](docs/MODULI.md) |
 | `src/css/fonts.css`, `tokens.css` | Fontovi i tokeni (jedino mjesto za boje i zajedničke varijable) |
 | `src/css/base.css`, `notebook.css` | Ljuska i osnovne kontrole; bilježnica, polica i skice |
@@ -34,6 +34,7 @@ npm run test:e2e         # build, pa smoke, olovka i regresija u pregledniku
 npm run serve            # http://127.0.0.1:5180/ (src/ nesklopljen, js/main.js se sklapa u hodu)
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
 node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
+node test/e2e/mjerenje.mjs [n] # DOMContentLoaded i nestanak zaslona uz 1x i 4x usporen CPU (razvoj, dist/app, samostalni HTML)
 ```
 
 ## Pravila za izmjene

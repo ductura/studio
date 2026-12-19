@@ -102,6 +102,7 @@ export const Radnik13=(()=>{
  // Ink.validate po dijelovima: ista pravila, ali bez dugog zadatka. Ukupan broj točaka kao u Ink.validate.
  async function validateInk(d,slice=250){
    if(!d||typeof d.name!=='string'||!Array.isArray(d.strokes)||d.strokes.length>50000)throw Error('format');
+   await Ucitavanje.zaDokument(d);
    let points=0;
    for(const s of d.strokes){if(!Array.isArray(s?.p))throw Error('stroke');points+=s.p.length;if(points>1200000)throw Error('point');}
    for(let i=0;i<d.strokes.length;i+=slice){

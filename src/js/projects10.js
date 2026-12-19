@@ -45,7 +45,7 @@ function roadmap10(){
    row(group,title,'Otvori ogledni projekt, promijeni parametre i reproduciraj promjene.',keys.map(key=>[name10(key),()=>startPro10(key)]));
  }
  row('Fakultet','Dorada uz komentar','Na izvornoj fazi dodaj oznake, promijeni tekst i spremi novo izdanje. Potezi ostaju u privatnoj povijesti.',[['Isprobaj doradu',example10],['Mentorstvo',mentorIntro9.bind(null,doc)]]);
- row('Projekti','Projekti i reprodukcija','Istraži kako su povezani skica, 3D model, komentar i varijante iste kuće.',[['Projekti',()=>home11()],['Reprodukcija',()=>replay11(house11())],['Stablo',()=>tree11(house11())]]);
+ row('Projekti','Projekti i reprodukcija','Istraži kako su povezani skica, 3D model, komentar i varijante iste kuće.',[['Projekti',()=>home11()],['Reprodukcija',()=>Ucitavanje.treba('studiji','obrana').then(()=>replay11(house11()))],['Stablo',()=>Ucitavanje.treba('studiji','obrana').then(()=>tree11(house11()))]]);
  row('Privatnost','Privatnost, uređaji i portfelj','Privatni rad, rezultat, izbor faza ili puna reprodukcija uz razmjenu suglasnosti. Lokalni otisci i priprema vremenskog žiga. Identitet sudionika nije potvrđen.',[['Pristup',privacy7],['Moji uređaji',deviceMenu],['Provjera',integrity7]]);
  row('Fakultet','Predlošci za kolegije','Nastavnik može izabrati studio, vrstu zadatka i početni radni prostor. Student može preuzeti predložak i prilagoditi ga.',[['Predlošci',()=>templates()]]);
  row('Ductura','Ductura Connect','Uvezi evidenciju odabranih datoteka iz vanjskih programa. Praćenje bilježi spremljene verzije i ne vidi naredbe drugih programa.',[['Vanjski projekti',()=>bridge10()],['Uvoz u rad',handoff7]]);

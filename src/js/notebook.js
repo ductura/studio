@@ -411,14 +411,14 @@ startStudio();
 if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get('primjer')==='studio11'){
  home11(requestedView.get('primjer')==='studio11'?'examples':'all');
 }else if(['kuca','tijek','stablo','privatnost'].includes(requestedView.get('primjer'))){
- ({kuca:project11,tijek:replay11,stablo:tree11,privatnost:share11})[requestedView.get('primjer')](house11());
+ Ucitavanje.treba('studiji','obrana').then(()=>({kuca:project11,tijek:replay11,stablo:tree11,privatnost:share11})[requestedView.get('primjer')](house11()));
 }else if(requestedView.get('prikaz')==='oporavak'){
  recovery11(null);
 }else if(requestedView.get('prikaz')==='uredaji'){
  deviceMenu();if(!doc.body&&!doc.strokes.length)changed=false;
 }else if(requestedView.get('primjer')==='dorada'||!location.search&&document.documentElement.hasAttribute('data-revise-demo')){
  example10();try{history.replaceState(null,'',location.pathname);}catch{}
-}else if(Pro10.get(requestedView.get('studio'))){
+}else if(Pro10.get(requestedView.get('studio'))||Ucitavanje.neucitan(requestedView.get('studio'))){
  startPro10(requestedView.get('studio'));try{history.replaceState(null,'',location.pathname);}catch{}
 }else if(requestedView.get('prikaz')==='projekt'){
  bridge10();

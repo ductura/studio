@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// P-017: odgođeno učitavanje skupina. Provjerava u pregledniku (samostalni HTML i dist/app):
+//  1. na početku (bez oglednih projekata) nijedna skupina nije učitana, a zamjene postoje; ogledni projekti učitavaju studije i obranu;
+//  2. otvaranje studija učita samo njegovu skupinu;
+//  3. ponovno otvaranje Studija s radom koji koristi studio i obranu učita ih prije prikaza i ne baca rad u karantenu;
+//  4. uvoz zapisa (Radnik13.validateInk) koji koristi studio ili obranu radi i kad skupina nije bila učitana;
+//  5. reprodukcija i početni zaslon s takvim radom bez pogrešaka.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs
+import assert from 'node:assert/strict';
+import { launch, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
+
+const browser = await launch();
+const server = await serve();
+const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']];
+let failed = 0;
+const ready = (page) => page.waitForFunction(() => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(engineering10|visualarts10|signals10|fields10|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12)\.js/.test(s)));
+
+for (const [name, url] of targets) {
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push('pageerror ' + e));
+  page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push('console ' + m.text().slice(0, 200)); });
+  try {
+    // 0. novi korisnik: ogledni projekti čekaju studije i obranu
+    {
+      const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const first = await fresh.newPage();
+      const firstErrors = [];
+      first.on('pageerror', (e) => firstErrors.push(String(e)));
+      await first.goto(url);
+      // zaslon dobrodošlice i ogledni projekti učitavaju studije i obranu u pozadini; ogledni projekti se prikažu kad su spremni
+      await first.waitForFunction(() => Ucitavanje.spremno('studiji', 'obrana'), null, { timeout: 20000 });
+      await first.evaluate(() => home11('examples'));
+      await first.waitForFunction(() => document.querySelector('.homeContent11 .cardsHead11') && !document.querySelector('.homeContent11 .loading17'), null, { timeout: 20000 });
+      await first.waitForFunction(() => document.querySelectorAll('.homeContent11 button').length > 3, null, { timeout: 40000 });
+      assert.deepEqual(firstErrors, []);
+      await fresh.close();
+    }
+    // Početni zaslon novog korisnika prikazuje ogledne projekte i učitava studije i obranu, pa počinjemo od plana (bez oglednih projekata).
+    await page.goto(url + '?prikaz=plan');
+    await ready(page);
+    await waitStorage(page);
+    // 1. početak: ništa nije učitano
+    let s = await page.evaluate(() => ({
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana', 'veza', 'pregled', 'izvoz'].filter((n) => Ucitavanje.spremno(n)),
+      arch: typeof Pro10.get('arch'), mentor: typeof Mentor9, defense: typeof Defense8, stub: typeof defenseMenu8 + typeof deviceMenu + typeof izvoz12 + typeof curate10,
+    }));
+    assert.deepEqual(s.skupine, [], `${name}: na početku ne smije biti učitana nijedna skupina`);
+    assert.equal(s.arch, 'undefined'); assert.equal(s.mentor, 'undefined'); assert.equal(s.defense, 'undefined');
+    assert.equal(s.stub, 'functionfunctionfunctionfunction');
+    if (name === 'dist/app') assert.deepEqual(await lazyScripts(page), [], 'skripte skupina se ne preuzimaju pri pokretanju');
+    // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
+    await page.evaluate(() => startPro10('arch'));
+    await page.waitForSelector('.proTop10', { timeout: 10000 });
+    s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
+    assert.deepEqual(s.skupine, ['tehnicki'], `${name}: otvoren je samo tehnički studio`);
+    assert.deepEqual([...s.keys].sort(), ['arch', 'tech']);
+    await page.keyboard.press('Escape');
+    // studio iz druge skupine i rad s obranom (sprema se u bazu)
+    await page.evaluate(() => startPro10('music'));
+    await page.waitForSelector('.proTop10', { timeout: 10000 });
+    await page.evaluate(() => { storeDoc(doc); });
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => sampleDefense8());
+    await page.waitForFunction(() => Ucitavanje.spremno('obrana') && typeof Defense8 !== 'undefined', null, { timeout: 10000 });
+    await page.keyboard.press('Escape');
+    // rad koji koristi obranu: izdanje i mentorstvo u zapisu
+    const studioDocs = await page.evaluate(async () => {
+      const a = study(newDoc(false), 'arch'); a.name = 'Probni tlocrt'; storeDoc(a);
+      const m = newDoc(false); m.name = 'Probna obrana'; m.editions = [{ id: 'o1', title: 'Izdanje', comments: [], slides: [{ label: 'List', text: 'Tekst.', png: 'data:image/png;base64,iVBORw0KGgo=' }] }];
+      Papers.validate(m); storeDoc(m);
+      return [...docs.values()].filter((d) => d.studio || d.editions).map((d) => d.name);
+    });
+    assert.ok(studioDocs.includes('Probni tlocrt') && studioDocs.includes('Probna obrana'), 'radovi su spremljeni');
+    await wait(1500);
+    // izvadi zapis za uvoz kasnije
+    const sample = await page.evaluate(() => {
+      const d = [...docs.values()].find((x) => x.strokes.some((s) => s.media?.kind === 'pro10' && s.media.mode === 'music'));
+      return { name: 'Uvoz glazbe', strokes: structuredClone(d.strokes), editions: [{ id: 'o2', title: 'Izdanje', comments: [], slides: [{ label: 'List', text: 'Tekst.', png: 'data:image/png;base64,iVBORw0KGgo=' }] }] };
+    });
+    assert.ok(sample.strokes.length, 'glazbeni studio ima korake');
+
+    // 3. ponovno otvaranje: skupine se učitavaju prije prikaza, rad nije u karantenu
+    errors.length = 0;
+    await page.reload();
+    await ready(page);
+    await waitStorage(page);
+    s = await page.evaluate(() => ({
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana'].filter((n) => Ucitavanje.spremno(n)), failed: storage11.failed,
+      imena: [...docs.values()].map((d) => d.name), music: typeof Pro10.get('music'), arch: typeof Pro10.get('arch'),
+    }));
+    assert.equal(s.failed, 0, `${name}: nijedan rad ne smije u karantenu`);
+    assert.ok(s.skupine.includes('signali') && s.skupine.includes('obrana') && s.skupine.includes('tehnicki'), `${name}: učitane skupine ${s.skupine}`);
+    assert.ok(!s.skupine.includes('polja') && !s.skupine.includes('likovni'), `${name}: neiskorištene skupine se ne učitavaju`);
+    assert.ok(s.imena.includes('Probna obrana') && s.imena.includes('Probni tlocrt'));
+    // 5. početni zaslon (naslovnice radova sa studijima) i reprodukcija
+    await page.evaluate(() => home11('all'));
+    await wait(800);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { const d = [...docs.values()].find((x) => x.strokes.some((s) => s.media?.kind === 'pro10' && s.media.mode === 'music')); useDoc(d, 'ink'); return replay11(d); });
+    await wait(1200);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors, [], `${name}: pogreške nakon ponovnog otvaranja: ${errors.join(' | ')}`);
+
+    // 4. uvoz zapisa u novoj kartici bez učitanih skupina
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page2 = await ctx2.newPage();
+    const errors2 = [];
+    page2.on('pageerror', (e) => errors2.push('pageerror ' + e));
+    await page2.goto(url + '?prikaz=plan');
+    await ready(page2);
+    const before = await page2.evaluate(() => Ucitavanje.spremno('signali') || Ucitavanje.spremno('obrana'));
+    assert.equal(before, false, 'nov profil nema učitane skupine');
+    // povratak u dijalogu (P-040) radi i za odgođene izbornike: prvi poziv (učitava skupinu) i svaki sljedeći
+    const stog = await page2.evaluate(async () => {
+      const out = [];
+      await defenseMenu8(); out.push([Ux13.stack(), Ucitavanje.spremno('obrana')]);
+      await deviceMenu(); out.push([Ux13.stack(), Ucitavanje.spremno('veza')]);
+      await defenseMenu8(); out.push([Ux13.stack(), Ucitavanje.spremno('obrana')]);
+      return out;
+    });
+    assert.deepEqual(stog, [[1, true], [2, true], [3, true]], `${name}: izbornici iz odgođenih skupina grade stog povratka (prvi i sljedeći pozivi)`);
+    const ok = await page2.evaluate(async (d) => {
+      await Radnik13.validateInk(d);
+      Papers.validate(d);
+      return { signali: Ucitavanje.spremno('signali'), obrana: Ucitavanje.spremno('obrana'), music: Pro10.valid('music', d.strokes.find((x) => x.media?.kind === 'pro10').media.state) };
+    }, sample);
+    assert.deepEqual(ok, { signali: true, obrana: true, music: true }, `${name}: uvoz učita skupine prije provjere`);
+    assert.deepEqual(errors2, []);
+    await ctx2.close();
+    console.log(`ok   ${name}`);
+  } catch (e) {
+    failed++;
+    console.error(`FAIL ${name}:`, e.message, errors.length ? errors : '');
+  }
+  await ctx.close();
+}
+server.stop();
+await browser.close();
+if (failed) process.exit(1);
+console.log('ucitavanje: svi tokovi prošli');

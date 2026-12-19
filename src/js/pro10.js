@@ -9,6 +9,8 @@ const Pro10=(()=>{
  }
  function valid(key,s){try{return !!modules.get(key)?.valid(s);}catch{return false;}}
  function paint(c,key,s){
+   // Studio čija skripta još nije učitana (P-017): ne crta, učita je u pozadini; sljedeće crtanje je prikazuje.
+   if(!modules.has(key)){if(typeof Ucitavanje!=='undefined')Ucitavanje.studio(key).catch(()=>{});return;}
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
@@ -52,9 +54,11 @@ function canvas10(key,s,width=1200){
  const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
 }
 function startPro10(key){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
  const d=studioSheet(key);d.name=uniqueTitle(fields[key].sample);useDoc(d,'ink');openPro10(key,d);
 }
 function openPro10(key,d=doc,seedState=null,boardId=''){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
  const spec=Pro10.get(key);if(!spec)return;
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');

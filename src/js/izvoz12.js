@@ -39,7 +39,7 @@ const Izvoz12=(()=>{
    if(m?.kind==='circuit')return [{name:'krug.c',body:Media.code(m)}];
    return null;
  }
- function geometry(m){try{return Curate10.geometry(m);}catch{return null;}}
+ async function geometry(m){try{await Ucitavanje.treba('pregled');return Curate10.geometry(m);}catch{return null;}}
  function source(m){const {label,op,...rest}=structuredClone(m);return rest;}
  async function mediaShot(m){
    const stamp=Media.stamp(m,0);await Media.load({strokes:[stamp]});
@@ -74,7 +74,7 @@ const Izvoz12=(()=>{
        add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':''),
          async()=>{
            const data={source:source(media)};
-           if(model){const g=geometry(media);if(g)data.geometry=g;}
+           if(model){const g=await geometry(media);if(g)data.geometry=g;}
            return {kind:model?'model':'image',title:(model?'Model':'Studio')+' · list '+n,data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
          },events);
      }else{
@@ -108,7 +108,7 @@ const Izvoz12=(()=>{
        }else if(p.pro){
          const m={kind:'pro10',mode:p.pro.mode,state:p.pro.state};
          add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async()=>{
-           const data={source:source(m)},g=geometry(m);if(g)data.geometry=g;
+           const data={source:source(m)},g=await geometry(m);if(g)data.geometry=g;
            return {kind:'model',title:name10(p.pro.mode)+' · model',data,assets:[pngAsset('snimka.png',p.src)]};
          },ops(id));
        }else if(p.src){

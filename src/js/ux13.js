@@ -108,13 +108,17 @@ const Ux13=(()=>{
  const OPENERS=['home11','studios','library','exportNote','connectMenu','deviceMenu','fileMenu','portfolio','templates','settingsMenu','project11','roadmap10','defenseMenu8','mentorIntro9','sync11','share11','tree11','recovery11','receive7','lockedCopy8','privacy7','bridge10','handoff7','integrity7','editProject11','dir11','aboutApp13'];
  let cur=null,curTitle='',curPage='',curOpener=null,restoring=false,skipPop=0;
  const stack=[];let depth=0;
- for(const name of OPENERS){
-  const fn=window[name];if(typeof fn!=='function')continue;
-  window[name]=function(...args){
+ const omotano=new WeakSet();
+ // P-017: kad se odgođena skripta izvrši, njezina deklaracija zamjenjuje omot, pa se ime ponovno omota (Ucitavanje).
+ function omotaj(name){
+  const fn=window[name];if(!OPENERS.includes(name)||typeof fn!=='function'||omotano.has(fn))return;
+  const omot=window[name]=function(...args){
    const outer=!cur;if(outer)cur={fn:name,args};
    try{return fn.apply(this,args);}finally{if(outer)cur=null;}
   };
+  omotano.add(omot);
  }
+ for(const name of OPENERS)omotaj(name);
  const modalOriginal=window.modal;
  const backBtn=document.createElement('button');
  backBtn.id='back13';backBtn.className='back13';backBtn.type='button';backBtn.hidden=true;
@@ -508,5 +512,5 @@ const Ux13=(()=>{
  };
 
  applySpell();applyFaculty();maybeFirstSteps();
- return {openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ return {omotaj,openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
 })();
