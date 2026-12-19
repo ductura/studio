@@ -199,6 +199,38 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
  }build();
 });
 const filmTime=s=>s.shots.reduce((t,q)=>t+q.sec,0);
+// Izvoz animatika u WebM: kadrovi se crtaju u stvarnom vremenu na skriveno platno, a MediaRecorder
+// snima tok platna (i neobaveznu zvučnu podlogu). Traje koliko i film.
+function filmWebm(s,sound,progress){
+ return new Promise((resolve,reject)=>{
+  const mime=typeof MediaRecorder!=='undefined'&&HTMLCanvasElement.prototype.captureStream&&['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)return reject(Error('support'));
+  const cv=document.createElement('canvas');cv.width=1200;cv.height=720;
+  const c=cv.getContext('2d'),total=filmTime(s),stream=cv.captureStream(30),parts=[];
+  let ctx=null,src=null;
+  try{
+   if(sound){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();const dest=ctx.createMediaStreamDestination();
+    src=ctx.createBufferSource();src.buffer=sound;src.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   }
+  }catch{ctx=src=null;}
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4e6});
+  rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+  rec.onstop=()=>{ctx?.close().catch(()=>{});resolve(new Blob(parts,{type:'video/webm'}));};
+  rec.onerror=()=>reject(Error('rec'));
+  const frame=sec=>{
+   let i=0,t=sec;while(i+1<s.shots.length&&t>=s.shots[i].sec)t-=s.shots[i++].sec;
+   c.setTransform(2,0,0,2,0,0);filmFrame(c,s,i,Math.min(1,t/s.shots[i].sec));
+  };
+  frame(0);rec.start(250);
+  if(src){src.start();try{src.stop(ctx.currentTime+total);}catch{}}
+  const t0=performance.now();
+  (function loop(now){
+   const sec=Math.min(total,(now-t0)/1000);frame(sec);progress?.(sec,total);
+   if(sec>=total)setTimeout(()=>rec.stop(),300);else requestAnimationFrame(loop);
+  })(t0);
+ });
+}
 function filmFrame(c,s,i,t){
  const {rect,label,path,dot}=draw(c,'#101418'),q=s.shots[i];
  const [top,bottom,water,cliff,sun]=[['#526488','#ffd2ac','#56828a','#273c50','#fff1ce'],['#5395ba','#d2e6df','#368190','#173e51','#fff9ec'],['#33334d','#eb8a75','#384c6a','#1c2338','#ffc392']][q.sky];
@@ -230,8 +262,8 @@ function filmFrame(c,s,i,t){
 register('cinema',()=>({i:0,shots:['Svjetionik','Prelazak','Zadnji brod'].map((name,i)=>({name,sec:i+2,zoom:100+20*i,sky:i,motion:i,blank:false,ink:[]}))}),
 s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1,20)&&integer(q.motion,0,2)&&integer(q.sky,0,2)&&typeof q.blank==='boolean'&&validInk(q.ink)),
 (c,s)=>filmFrame(c,s,s.i,.5),ui=>{
- const {canvas,panel,tools,action,range,select,title,s,commit,row,refresh}=ui;
- let raf=0,play,startTime,offset=0;
+ const {canvas,panel,tools,action,range,select,title,s,commit,row,refresh,report}=ui;
+ let raf=0,play,startTime,offset=0,sound=null,soundName='';
  const stop=()=>{cancelAnimationFrame(raf);raf=0;play.textContent='Pokreni film';offset=0;refresh();};
  function show(seconds){
   let i=0,t=seconds;
@@ -252,6 +284,26 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
     raf=requestAnimationFrame(loop);
    }raf=requestAnimationFrame(loop);
   });
+  const exp=action(tools,'Izvezi WebM',async()=>{
+   stop();exp.disabled=true;
+   try{
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
+    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
+   }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
+   exp.textContent='Izvezi WebM';exp.disabled=false;
+  });
+  const audio=el('input','',panel);audio.type='file';audio.accept='audio/*';audio.hidden=true;
+  const soundBtn=action(tools,sound?'Ukloni zvuk':'Zvučna podloga',()=>{if(sound){sound=null;soundName='';build();}else audio.click();});
+  if(soundName)el('small','Zvučna podloga za izvoz: '+soundName+' (ne sprema se u rad).',panel);
+  audio.onchange=async()=>{
+   const f=audio.files[0];audio.value='';if(!f)return;
+   try{
+    if(f.size>15e6)throw Error();
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    try{sound=await ctx.decodeAudioData(await f.arrayBuffer());}finally{ctx.close().catch(()=>{});}
+    soundName=f.name.slice(0,60);build();
+   }catch{report('Odaberi zvučnu datoteku do 15 MB (MP3, WAV, OGG).');}
+  };
   const slider=el('input','',bar);slider.type='range';slider.min=0;slider.max=total;slider.step=.01;slider.value=0;slider.setAttribute('aria-label','Vrijeme filma');
   slider.oninput=()=>{cancelAnimationFrame(raf);raf=0;offset=+slider.value;play.textContent='Nastavi';show(offset);};
   el('span',total+' s',bar);
@@ -276,7 +328,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   }
   action(buttons,'Dupliciraj',()=>{s.shots.splice(++s.i,0,structuredClone(q));change('Novi kadar');}).disabled=s.shots.length>=16;
   action(buttons,'Ukloni',()=>{s.shots.splice(s.i,1);s.i=Math.min(s.i,s.shots.length-1);change('Uklonjen kadar');}).disabled=s.shots.length===1;
-  el('small','Odaberi kadar u nizu i skiciraj po slici. Izbor praznog kadra uklanja pozadinu.',panel);
+  el('small','Odaberi kadar u nizu i skiciraj po slici. Izbor praznog kadra uklanja pozadinu. Izvoz WebM traje koliko i film.',panel);
   writer({...ui,commit:l=>{commit(l);update();}},()=>q.ink,()=>0,()=>{stop();slider.value=0;return true;});
   panel.oninput=()=>{if(raf||offset){stop();slider.value=0;}};
  }build();return ()=>cancelAnimationFrame(raf);
@@ -466,5 +518,5 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
-if(typeof module!=='undefined')module.exports={codeRows};
+if(typeof module!=='undefined')module.exports={codeRows,filmWebm};
 })();
