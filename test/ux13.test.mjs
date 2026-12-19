@@ -1,0 +1,27 @@
+// UX (P-036 do P-080): nazivi u sučelju, rječnik, manifest, datoteke modula.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+const jsFiles = readdirSync(join(root, 'src/js')).map((f) => 'src/js/' + f);
+const sources = [...jsFiles, 'src/index.html', 'src/manifest.webmanifest'];
+// Samo tekst izvan komentara u retku (grubo: retke koji počinju s // preskačemo).
+const lines = (file) => read(file).split('\n').map((t, i) => [i + 1, t]).filter(([, t]) => !/^\s*\/\//.test(t));
+
+function scan(re, allow = () => false) {
+  const hits = [];
+  for (const f of sources) for (const [n, t] of lines(f)) if (re.test(t) && !allow(t, f)) hits.push(`${f}:${n}`);
+  return hits;
+}
+
+test('P-036: u sučelju nema internih naziva verzija ni riječi prototip', () => {
+  assert.deepEqual(scan(/Studio 1\d/), []);
+  assert.deepEqual(scan(/'V(7|8|9|1[0-2])'/), []);
+  assert.deepEqual(scan(/[Pp]rototip/), []);
+  assert.deepEqual(scan(/Plan razvoja/), []);
+});
+

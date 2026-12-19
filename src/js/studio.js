@@ -544,7 +544,7 @@ async function digest(str){
 function payload(d){return Papers.pack(d);}
 $('private').onclick=async()=>{
  modal('Privatna bilješka');
- el('p','Tekst i rukopis ostaju u ovom pregledniku. Prototip ih ne šalje nastavniku ni poslužitelju. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
+ el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
  el('p','Sigurnosna kopija (.json) uključuje i obrisani tekst i poteze. Brisanjem podataka preglednika gubiš lokalne bilješke. Za prijenos odabranih odlomaka koristi „U rad”.');
  if(doc===sample){el('small','Trenutačno gledaš pripremljeni primjer. Počni pisati za svoju skicu.');}
  else if(timeline.end){

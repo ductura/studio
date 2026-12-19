@@ -30,9 +30,9 @@ function chooseStudy(mode,example=false){
  else if(!example)toast(mode?fields[mode].title+' · novi rad':'Nova bilješka');
 }
 function studios(){
- const box=modal('Ductura Studio 11','studios');hubNav(box,'Studiji');
+ const box=modal('Ductura Studio','studios');hubNav(box,'Studiji');
  const groups=el('div','',box,'groups7');
- const versions=btn('Plan razvoja',roadmap10,'filter7 versions9',groups);
+ const versions=btn('Vodič',roadmap10,'filter7 versions9',groups);
 
  const list=el('div','',box,'studioCards');
  for(const [group,keys] of [['Sve',[]],['Tehnički',['tech','arch','math','circuit','code']],['Umjetnički',['art','graphic','music','cinema','fashion']],['Ostali',['anatomy','economy']]]){
@@ -91,7 +91,7 @@ function syncProfile(){
    return b;
  };
  const type=objectType(m);
- if(Pro10.get(m))action(m,'Otvori napredne alate',()=>openPro10(m),'Studio 11').classList.add('editDesk');
+ if(Pro10.get(m))action(m,'Otvori napredne alate',()=>openPro10(m),'Napredno').classList.add('editDesk');
  function addDesk(){
    const edit=action(type,titleFor[type],openDesk,titleFor[type]);edit.classList.add('editDesk');
  }

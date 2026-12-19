@@ -210,7 +210,7 @@ async function integrity7(){
 }
 function privacy7(){
  const d=doc;const box=modal('Pristup nastavnika','connect');
- el('p','Zadano je privatno. Prototip ne šalje sadržaj nastavniku. Razmjena suglasnosti radi putem datoteka i ne provjerava identitet potpisnika.');
+ el('p','Zadano je privatno. Studio ne šalje sadržaj nastavniku. Razmjena suglasnosti radi putem datoteka i ne provjerava identitet potpisnika.');
  opt('lock','Privatno','Zadrži bilješku na uređaju i opozovi otvoreni zahtjev',()=>{try{localStorage.removeItem('req7.'+d.id);}catch{}close();toast('Bilješka je privatna.');});
  if(d!==sample){
    opt('file','Završni rezultat','Prvo pregledaj tekst i slike bez povijesti.',()=>curate([d]));

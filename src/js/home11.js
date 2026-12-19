@@ -278,7 +278,7 @@ function home11(page=desk11.view,filter=desk11.filter){
  if(typeof page!=='string')page='all';
  if(page==='all'){leaveDemo11();if(desk11.view!=='all')desk11.word='';}
  desk11.view=page;desk11.filter=filter;
- const area=modal('Ductura Studio 11','home11');
+ const area=modal('Ductura Studio','home11');
  const shell=el('div','',area,'homeShell11');
  const side=el('aside','',shell,'homeSide11'),main=el('div','',shell,'homeMain11');
  const scrim=btn('',()=>toggle(false),'shade11',shell);scrim.setAttribute('aria-label','Sakrij navigaciju');scrim.tabIndex=-1;
@@ -299,7 +299,7 @@ function home11(page=desk11.view,filter=desk11.filter){
  function fillSide(){
    side.replaceChildren();
    const brand=el('div','',side,'houseLogo11');brand.appendChild(document.querySelector('#homeKey11 svg').cloneNode(true));
-   el('strong','Ductura',brand);el('span','Studio 11',brand);hb11(brand,'Zatvori navigaciju','close',()=>toggle(false),'hideMenu11',true);
+   el('strong','Ductura',brand);el('span','Studio',brand);hb11(brand,'Zatvori navigaciju','close',()=>toggle(false),'hideMenu11',true);
    sideButton('Moji projekti','tiles',()=>move('all'),'all');
    sideButton('Prikvačeno','pin',()=>move('pin'),'pin');
    sideButton('Studiji','studios',studios);
