@@ -25,7 +25,26 @@ export function buildStandalone(html, read) {
   });
   out = out.replace(/<script( defer)? src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (_, _d, path) => `<script>${read(path)}</script>`);
   if (/<(link rel="stylesheet"|script[^>]* src=)/.test(out)) throw new Error('Ostala je vanjska poveznica u samostalnom HTML-u');
-  return out;
+  return withHashedCsp(out);
+}
+
+// CSP samostalnog HTML-a: umjesto 'self' sha256 svakog umetnutog <script> bloka (skripte su strogo
+// ograničene). Stilovi ostaju 'unsafe-inline' (samo style-src): okviri srcdoc (pregled "Što vidi nastavnik")
+// nasljeđuju CSP aplikacije i njihovi umetnuti <style> blokovi ne bi radili uz hashove; uz default-src 'none'
+// i img-src bez mreže stil ne može izvući podatke.
+const sha = (t) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
+export function withHashedCsp(html) {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => sha(m[1]));
+  if (!scripts.length) throw new Error('Samostalni HTML nema umetnutih skripti');
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/;
+  const m = html.match(csp);
+  if (!m) throw new Error('index.html nema meta Content-Security-Policy');
+  const policy = m[1]
+    .replace(/script-src [^;]*/, `script-src ${[...new Set(scripts)].join(' ')}`)
+    .replace(/style-src [^;]*/, "style-src 'unsafe-inline'")
+    .replace(/(img-src|font-src) 'self' /g, '$1 ')
+    .replace(/(connect-src|worker-src|manifest-src) 'self'/g, "$1 'none'");
+  return html.replace(csp, `<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
 // Predmemorija service workera dobiva ime po sadržaju ljuske, pa svaka izmjena
