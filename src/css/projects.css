@@ -17,7 +17,7 @@
 #contents .b10List,#contents .b10Summary{max-height:23dvh;overflow:auto;white-space:pre-wrap;scrollbar-width:thin;margin:0}
 #contents .b10Summary{font-size:14px;font-family:inherit;background:var(--c-121314);color:#e3ddca;padding:12px;border-radius:12px;user-select:text;-webkit-user-select:text}
 #contents .b10Body input[type=password]{border-radius:8px;padding:8px;width:62%;font-size:16px;user-select:text;-webkit-user-select:text}
-@media(max-width:500px){
+@media(max-width:380px){
  #dialog[data-page=bridge10]{padding:10px 12px 15px}
  #contents .b10Actions{gap:6px}
  #contents .b10Frame{padding:10px}
@@ -44,7 +44,7 @@
 #contents .curateCard10 input[type=text]{font-size:16px}
 .curateCard10:first-of-type{margin-top:12px}
 .curatePreview10 iframe{border:1px solid #ffffff24;background:var(--c-121416);border-radius:16px;width:100%;height:57dvh}
-@media(max-width:680px){
+@media(max-width:735px){
  .curateCard10{grid-template-columns:minmax(0,1fr) 98px}
  .curateCard10 label{grid-column:1/-1}
  .curateActions10 button{font-size:14px}
@@ -173,18 +173,15 @@
 #dialog[data-page=hForm11] select{appearance:none;background:var(--c-111214) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='16' height='16'%3E%3Cpath fill='none' stroke='%23eee' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 13px center no-repeat;padding:10px 40px 10px 13px;border:1px solid var(--white-33);border-radius:10px;color:var(--white);min-height:46px;font:16px DM,sans-serif;width:100%}
 #dialog[data-page=hForm11] small:empty{display:none}
 #contents .shade11,#contents button.hBtn11:is(.hideMenu11,.menuIcon11){display:none}
-@media(min-width:1000px){#dialog[data-page=project11] .feature11{min-height:325px}}
+@media(min-width:1051px){#dialog[data-page=project11] .feature11{min-height:325px}}
 @media(max-width:1050px){
  .homeMain11{padding-inline:26px}
- .homeSide11{padding-inline:11px}
  .houseLogo11{padding-left:0;gap:5px}
  .houseLogo11 strong{font-size:21px}
  #dialog .focusInfo11 h2{font-size:38px}
  .focusInfo11{padding-left:23px}
  #contents .heroActions11 button.hBtn11{padding:0 13px;font-size:14px}
  .homeDesc11{padding-left:12px}
-}
-@media(max-width:935px){
  .homeShell11{display:block;position:relative}
  .homeMain11{height:100%;padding:max(22px,env(safe-area-inset-top)) max(23px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(23px,env(safe-area-inset-left))}
  .homeSide11{position:absolute;inset:0 auto 0 0;width:min(327px,88%);z-index:5;transform:translateX(-104%);visibility:hidden;transition:transform .26s,visibility .26s;padding-inline:16px}
@@ -200,7 +197,7 @@
  .hProjectGrid11{grid-template-columns:repeat(2,minmax(0,1fr))}
  .hPath11>.hBtn11:not(:first-child),.hPath11>.ic{display:none}
 }
-@media(max-width:720px){
+@media(max-width:735px){
  .homeMain11{padding:max(13px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
  .homeHead11{display:grid;grid-template-columns:36px minmax(0,1fr) max-content;gap:10px 6px;margin-bottom:15px}
  .homeHead11 h1{font-size:clamp(21px,5.9vw,28px)}
@@ -243,7 +240,7 @@
  .hObjects11{gap:6px}
  #contents .hObjects11 button.hBtn11{font-size:13px;padding:0 10px;min-height:37px}
 }
-@media(max-width:399px){
+@media(max-width:380px){
  #contents .homeHead11 .new11 span{display:none}
  .homeCards11{grid-template-columns:minmax(0,1fr)}
  #contents .homeCard11 button.openCard11{flex-direction:row;align-items:center;justify-content:flex-start;padding:8px}
@@ -254,12 +251,8 @@
  #contents .heroActions11 button.hBtn11{font-size:13px}
  .focusInfo11{padding-inline:12px}
  #contents .hPath11 .hBtn11.quiet11{gap:5px}
-}
-@media(max-width:375px){
  #contents .heroActions11 button.hBtn11{padding:0 4px;gap:4px}
  #contents .heroActions11 button.gold11 .ic{display:none}
-}
-@media(max-width:338px){
  #contents .heroActions11 button.hBtn11{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){.homeSide11{transition:none}}

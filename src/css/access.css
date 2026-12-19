@@ -35,7 +35,7 @@
 .slash{color:#9d9d9d}
 
 /* P-033: na uskim zaslonima platno i studiji preko cijelog zaslona uz safe-area umetke. */
-@media (max-width:700px){
+@media (max-width:735px){
  #dialog:is([data-page=board],[data-page=pro10],[data-page=desk]){width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;box-shadow:none;
   padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
  #dialog[data-page=board] #contents{height:calc(100% - 52px);min-height:0}

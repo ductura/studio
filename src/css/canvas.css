@@ -50,7 +50,7 @@
  .panelB10{padding-top:0}
  .headB10{position:sticky;top:0;background:var(--c-171819);z-index:2}
 }
-@media(max-height:550px){
+@media(max-height:500px){
  #dialog[data-page=board] .boardDeck{max-height:34dvh}
  .lanesB10 .lane7{height:23px}
  #dialog[data-page=board] #contents{gap:3px}

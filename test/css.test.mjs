@@ -28,7 +28,7 @@ const FALLBACK_PAIRS = new Set([
   '|#contents .showExample|height',
   '@media(max-width:735px)|#dialog[data-page=studios] .studioCards|max-height',
   '|.range8 img|height',
-  '@media(max-height:500px) and (min-width:650px)|.mStage9|height',
+  '@media(max-height:500px) and (min-width:736px)|.mStage9|height',
 ]);
 
 test('P-050: nijedno svojstvo istog selektora nije definirano u dva pravila', () => {
