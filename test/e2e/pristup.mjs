@@ -84,5 +84,21 @@ const aktivni = (page) => page.evaluate("(document.activeElement.id||document.ac
   console.log('P-026 studiji ok');
   await ctx.close();
 }
+// P-027: aria-valuetext i popis događaja reprodukcije.
+{
+  const { ctx, page } = await nova({ width: 1280, height: 800 });
+  await page.goto(file + '?primjer=kuca'); await page.waitForTimeout(1200);
+  const t = page.getByRole('button', { name: /Tekst i skice/ });
+  if (await t.count()) { await t.click(); await page.waitForTimeout(600); }
+  if (await page.locator('#dialog[open]').count()) await page.keyboard.press('Escape');
+  const n = await page.evaluate("document.querySelectorAll('#popisDogadaja13 li').length");
+  assert.ok(n > 0, 'popis događaja je prazan');
+  await page.evaluate("pause();seekTo(Math.round(timeline.end/2))"); await page.waitForTimeout(200);
+  const vt = await page.getAttribute('#seek', 'aria-valuetext');
+  assert.match(vt, /^\d\d:\d\d.*(potez olovkom|tekst|gumica|studio).*od \d\d:\d\d/, 'valuetext: ' + vt);
+  assert.equal(await page.evaluate("document.querySelectorAll('#popisDogadaja13 [aria-current]').length"), 1);
+  console.log('P-027 ok:', vt);
+  await ctx.close();
+}
 await browser.close();
 if (greske.length) { console.error(greske); process.exit(1); }

@@ -76,3 +76,53 @@ const Pristup13=(()=>{
   });
  });
 })();
+
+// P-027: tekstualni ekvivalent reprodukcije. Popis događaja uz klizač, aria-valuetext s vremenom i vrstom događaja.
+(function(){
+ const seek=document.getElementById('seek');
+ if(!seek||typeof timeUI!=='function'||typeof plan!=='function')return;
+ const popis=document.createElement('ol');popis.className='srOnly13';popis.id='popisDogadaja13';popis.setAttribute('aria-label','Događaji u reprodukciji');
+ seek.parentNode.after(popis);seek.setAttribute('aria-describedby','popisDogadaja13');
+ let redovi=[];
+ const vrsta=s=>{
+  if(s.e||s.tool==='text')return s.e&&s.e.kind==='paste'?'lijepljenje teksta':s.e&&s.e.kind==='undo'?'poništen tekst':s.e&&s.e.kind==='redo'?'ponovljen tekst':'tekst';
+  if(s.media)return 'studio '+((s.media.label||'').slice(0,40)||'');
+  if(s.tool==='eraser')return 'gumica';
+  return 'potez olovkom';
+ };
+ const opis=r=>{const v=vrsta(r.s).trim();let k='';try{k=Papers.key(r.s);}catch{}return v+(k!==''?', skica '+k:'');};
+ function izgradi(){
+  const dijelovi=(timeline.ordered||timeline.parts||[]).slice().sort((a,b)=>a.start-b.start);
+  redovi=[];
+  for(const p of dijelovi){
+   const o=opis(p),z=redovi.at(-1);
+   if(z&&z.opis===o&&p.start-z.kraj<1500){z.kraj=p.end;z.n++;continue;}
+   redovi.push({start:p.start,kraj:p.end,opis:o,n:1});
+  }
+  while(redovi.length>300){ // spoji najbliže susjedne redove da popis ostane čitljiv
+   const m=[];for(let i=0;i<redovi.length;i+=2){const a=redovi[i],b=redovi[i+1];m.push(b?{start:a.start,kraj:b.kraj,opis:a.opis===b.opis?a.opis:a.opis+' i dalje',n:a.n+b.n}:a);}
+   redovi=m;
+  }
+  popis.replaceChildren(...redovi.map(r=>{const li=document.createElement('li');li.textContent=displayTime(r.start)+', '+r.opis+(r.n>1?' ('+r.n+' radnji)':'');return li;}));
+  aktiviraj.zadnji=-2;
+ }
+ function trenutni(t){
+  let lo=0,hi=redovi.length-1,i=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(redovi[m].start<=t){i=m;lo=m+1;}else hi=m-1;}
+  return i;
+ }
+ function aktiviraj(){
+  const t=review?position:0,i=trenutni(t);
+  seek.setAttribute('aria-valuetext',displayTime(t)+(i>=0?', '+redovi[i].opis:'')+' od '+displayTime(timeline.end));
+  if(aktiviraj.zadnji!==i){
+   popis.children[aktiviraj.zadnji]?.removeAttribute('aria-current');
+   if(i>=0)popis.children[i]?.setAttribute('aria-current','step');
+   aktiviraj.zadnji=i;
+  }
+ }
+ aktiviraj.zadnji=-2;
+ const izvTime=timeUI,izvPlan=plan;
+ timeUI=function(){izvTime.apply(this,arguments);aktiviraj();};
+ plan=function(){izvPlan.apply(this,arguments);izgradi();aktiviraj();};
+ izgradi();aktiviraj();
+})();
