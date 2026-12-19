@@ -100,5 +100,21 @@ const aktivni = (page) => page.evaluate("(document.activeElement.id||document.ac
   console.log('P-027 ok:', vt);
   await ctx.close();
 }
+// P-028: uz reduce nema CSS animacija ni samopokretnih pregleda (rAF u mirovanju).
+{
+  const { ctx, page } = await nova({ width: 1280, height: 800 }, { reducedMotion: 'reduce' });
+  await page.addInitScript("window.__raf=0;const o=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>{window.__raf++;return o(f);}");
+  for (const [ime, prije] of [['pocetna', ''], ['studiji', 'studios()'], ['editor', '']]) {
+    await page.goto(file + (ime === 'editor' ? '?primjer=kuca' : '')); await page.waitForTimeout(1200);
+    if (prije) { await page.evaluate(prije); await page.waitForTimeout(1200); }
+    const a = await page.evaluate('document.getAnimations().filter(x=>x.playState==="running"&&x.effect.getComputedTiming().iterations===Infinity).length');
+    assert.equal(a, 0, ime + ': beskonačne CSS animacije');
+    await page.evaluate('window.__raf=0'); await page.waitForTimeout(1000);
+    const r = await page.evaluate('window.__raf');
+    assert.ok(r <= 2, ime + ': samopokretni pregled, rAF u sekundi ' + r);
+  }
+  console.log('P-028 ok');
+  await ctx.close();
+}
 await browser.close();
 if (greske.length) { console.error(greske); process.exit(1); }
