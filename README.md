@@ -9,8 +9,12 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | Putanja | Što je |
 | --- | --- |
 | `src/index.html` | Ulaz aplikacije |
-| `src/css/`, `src/js/` | Klasične skripte Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a). Ljuska se učitava odmah, a skupine studija, obrane i mentorstva, veze s uređajima, pregleda izbora i izvoza pri prvom otvaranju (`src/js/ucitavanje.js`, popis `#skupine17` u `index.html`) |
+| `src/css/`, `src/js/` | Stilovi i klasične skripte Studija (polazište: Studio 11, razdvojen iz samostalnog HTML-a). Ljuska se učitava odmah, a skupine studija, obrane i mentorstva, veze s uređajima, pregleda izbora i izvoza pri prvom otvaranju (`src/js/ucitavanje.js`, popis `#skupine17` u `index.html`) |
 | `src/js/main.mjs`, `src/js/podaci/` | ES moduli (sloj podataka); build ih sklapa u `js/main.js`, prvu skriptu. Plan i popis mosta: [docs/MODULI.md](docs/MODULI.md) |
+| `src/css/fonts.css`, `tokens.css` | Fontovi i tokeni (jedino mjesto za boje i zajedničke varijable) |
+| `src/css/base.css`, `notebook.css` | Ljuska i osnovne kontrole; bilježnica, polica i skice |
+| `src/css/studios.css`, `canvas.css` | Studiji i dijalozi radionice (hub, mentorstvo, obrana, profesionalni studiji); platno |
+| `src/css/projects.css`, `data.css`, `access.css` | Projekti, povezivanje i početni zaslon; reprodukcija, razvoj ideja, sinkronizacija, dijeljenje, oporavak, izvoz, privatnost; pristupačnost, ispis i trake |
 | `src/fonts/OFL.txt` | Licenca ugrađenog fonta DM Sans |
 | `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |

@@ -41,7 +41,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 1. Pregledati i spojiti `ductura/studio` #89 (CI mora biti zelen; posao `e2e` traje nekoliko minuta).
 2. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u).
 3. Val 2, jedan agent i redom, ne paralelno (dira sve datoteke):
-   - P-050 spajanje 24 CSS sloja (i uklanjanje `!important` iz `pristup13.css`),
+   - P-050 je riješen (9 CSS datoteka, tokeni, test `test/css.test.mjs`); preostali `!important` su opravdane iznimke s komentarom,
    - P-048 i P-052 moduli umjesto ~370 globalnih imena,
    - P-049 dupli registri studija (Labs i Pro10),
    - P-017 odgođeno učitavanje studija,
