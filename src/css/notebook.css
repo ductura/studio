@@ -1,5 +1,5 @@
 header{position:relative;z-index:3}
-#modes{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:4px;background:#1a1b1d;border:1px solid var(--border);border-radius:16px}
+#modes{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;padding:4px;background:var(--c-1a1b1d);border:1px solid var(--border);border-radius:16px}
 #modes button{min-height:36px;font-size:14px;padding:0 16px;color:#b1b2b5;gap:8px;font-weight:400}
 #modes button[aria-pressed=true]{color:#fff7e6;background:#353431;box-shadow:0 1px 5px #0002,inset 0 0 0 1px #ffffff0a}
 #modes .ic{width:17px}
@@ -8,9 +8,9 @@ header{position:relative;z-index:3}
 #workspace{display:flex;flex:1;min-height:0;position:relative;background:var(--paper)}
 #app[data-view=ink] #writing,#app[data-view=text] #paper{display:none}
 #paper,#writing{flex:1;min-height:0;min-width:0}
-#writing{display:flex;flex-direction:column;background:#151617;--ink:#f3f1ea;--goldink:#dec18a;--sub:#939598}
-.light #writing{background:#fbfaf6;--ink:#222326;--sub:#666;--goldink:#815b1d}
-#app[data-view=both] #writing{border-right:1px solid #ffffff20}
+#writing{display:flex;flex-direction:column;background:var(--c-151617);--ink:#f3f1ea;--goldink:var(--gold);--sub:#939598}
+.light #writing{background:var(--c-fbfaf6);--ink:var(--c-222326);--sub:#666;--goldink:#815b1d}
+#app[data-view=both] #writing{border-right:1px solid var(--white-20)}
 #writingTools{display:flex;align-items:center;justify-content:center;flex:none;margin:23px 10px 0;z-index:1;height:62px}
 #format{height:56px;padding:0 8px;max-width:100%;gap:3px}
 #format button{width:41px;min-width:0;font:19px Literata,Georgia,serif;height:42px}
@@ -18,11 +18,11 @@ header{position:relative;z-index:3}
 #format .ic{width:19px}
 #format #blockStyle{font:14px DM,system-ui;width:106px;justify-content:space-between;padding:0 7px;gap:3px;white-space:nowrap;overflow:hidden}
 #format #blockStyle .ic{width:13px}
-#format button[aria-pressed=true],#format button.on{background:#dec18a24;color:var(--gold)}
+#format button[aria-pressed=true],#format button.on{background:var(--gold-24);color:var(--gold)}
 #scrollText{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#7775 transparent;cursor:text;position:relative}
 #writingPage{margin:0 auto;width:min(100%,830px);padding:clamp(22px,6.6vh,75px) clamp(28px,5vw,75px) 25px;min-height:100%;display:flex;flex-direction:column}
 .prose{font-family:Literata,Georgia,'Times New Roman',serif;color:var(--ink);font-size:21px;line-height:1.75;letter-spacing:.002em;position:relative;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;flex:1;cursor:text;min-height:6rem;caret-color:var(--goldink)}
-.prose::selection,.prose *::selection{background:#dec18a4d}
+.prose::selection,.prose *::selection{background:var(--gold-4d)}
 .prose :is(p,div,h1,h2,h3,ul,ol,blockquote){padding:0;margin:0 0 .76em}
 .prose h1,.prose h2,.prose h3{line-height:1.24;font-weight:normal;letter-spacing:-.035em;margin:.9em 0 .55em}
 .prose h1{font-size:2em}.prose h2{font-size:1.45em}.prose h3{font-size:1.15em;font-weight:700}
@@ -38,8 +38,8 @@ header{position:relative;z-index:3}
 #transfer{color:var(--goldink);font-size:14px;min-height:40px;padding:0 11px;background:#dec18a0e;border:1px solid #dec18a42}
 #statusLine{margin:0;padding:0 var(--margin);background:var(--paper);height:36px}
 #app[data-view=ink] #statusLine{background-color:var(--paper)}
-#app:not([data-view=ink]) #statusLine{border-top:1px solid #8882;height:37px}
-#app[data-view=text] #statusLine{background:#151617}
+#app:not([data-view=ink]) #statusLine{border-top:1px solid var(--c-88888822);height:37px}
+#app[data-view=text] #statusLine{background:var(--c-151617)}
 .light #app[data-view=text] #statusLine{background:var(--paper)}
 #resume{bottom:3px;min-height:32px}
 #app[data-view=both] #toptools{height:114px;margin:20px 14px 0;flex-direction:column;justify-content:flex-start}
@@ -59,12 +59,12 @@ header{position:relative;z-index:3}
 #replayText{cursor:default}
 #replayText .cursor{border-left:2px solid var(--goldink);position:absolute;pointer-events:none}
 #contents{grid-template-columns:minmax(0,1fr)}
-#contents .listbox{min-width:0;min-height:60px;max-height:34vh;overflow:auto;overscroll-behavior:contain;border-block:1px solid #ffffff1a}
-#contents .para{justify-content:flex-start;align-items:flex-start;width:100%;padding:11px 1px;display:flex;gap:11px;text-align:left;overflow-wrap:anywhere;line-height:1.46;white-space:pre-wrap;min-height:0;border-bottom:1px solid #ffffff0e}
+#contents .listbox{min-width:0;min-height:60px;max-height:34vh;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--white-1a)}
+#contents .para{justify-content:flex-start;align-items:flex-start;width:100%;padding:11px 1px;display:flex;gap:11px;text-align:left;overflow-wrap:anywhere;line-height:1.46;white-space:pre-wrap;min-height:0;border-bottom:1px solid var(--white-0e)}
 .para span{min-width:0}
 .para input{margin:3px 0 0}
 #contents .subbtn{color:var(--gold);font-size:14px;min-height:34px}
-#contents .fine{font-size:14px;line-height:1.4;color:#c3c4c6}
+#contents .fine{font-size:14px;line-height:1.4;color:var(--c-c3c4c6)}
 #contents .row{min-width:0}
 #contents .row .option{min-width:0}
 #contents .group.actions button{font-size:14px;flex:auto;min-width:0;padding:0 9px;margin:0}
@@ -89,7 +89,7 @@ header{position:relative;z-index:3}
  #modes{left:var(--margin);right:var(--margin);transform:none;top:auto;bottom:8px;padding:3px;border-radius:14px;height:40px}
  #modes button{flex:1;min-height:32px;gap:7px;border-radius:10px;font-size:14px}
  #workspace{flex-direction:column}
- #app[data-view=both] #writing{border-right:0;border-bottom:1px solid #8884}
+ #app[data-view=both] #writing{border-right:0;border-bottom:1px solid var(--c-88888844)}
  #app[data-view=both] #paper{flex:.94}
  #app[data-view=both] #toptools{margin:6px 12px 0;height:49px;flex-direction:row;align-items:center;justify-content:center}
  #app[data-view=both] #tools{height:46px;max-width:370px;width:calc(100% - 78px)}
@@ -155,4 +155,4 @@ header{position:relative;z-index:3}
 @media(max-height:450px){.keyboard #writingFoot,.keyboard #writingTools,.keyboard #app[data-view=both] #writingTools{display:none}}
 @media(max-width:370px){#saveState{max-width:62%}}
 @media(min-width:1051px) and (max-width:1320px){#docTitle{max-width:12vw}.brandsep{margin-left:7px}.brand{gap:4px}#modes button{padding:0 12px}}
-#contents .listbox{scrollbar-color:#ffffff30 transparent}
+#contents .listbox{scrollbar-color:var(--white-30) transparent}

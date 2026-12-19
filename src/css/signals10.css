@@ -2,9 +2,9 @@
 .sigEdit10{display:grid;gap:10px}
 .sigEdit10 strong{font-size:17px}
 #contents .sigRow10 .sigBtn10{flex:1;min-width:40%;white-space:nowrap}
-#contents .sigBtn10[aria-pressed=true]:not(.sigRecord10){color:var(--tone);border-color:var(--tone);background:#ffffff06}
-#contents .sigRecord10:before{content:'';border-radius:50%;width:9px;height:9px;background:#ff867c}
-#contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:#ff867c;background:#ff867c10}
+#contents .sigBtn10[aria-pressed=true]:not(.sigRecord10){color:var(--tone);border-color:var(--tone);background:var(--white-06)}
+#contents .sigRecord10:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--c-ff867c)}
+#contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:var(--c-ff867c);background:#ff867c10}
 .sigRead10{padding:10px 12px;background:#101314;color:#a6e2d2;border-radius:10px;font-size:14px;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
 #contents label.sigValue10{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}
 #contents .sigValue10 input[type=number]{width:118px}

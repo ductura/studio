@@ -1,5 +1,4 @@
 /* Pristupačnost i raspored (V13: P-023 do P-035). Učitava se zadnji. */
-:root{--hit:44px;--ring:var(--gold);--ring-w:2px}
 
 /* P-023: dodirni ciljevi najmanje 44 x 44 px samo na dodirnim uređajima. */
 @media (pointer:coarse){

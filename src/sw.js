@@ -15,6 +15,7 @@ const SHELL = [
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
   'css/fonts.css',
+  'css/tokens.css',
   'fonts/dm-sans-400.woff2',
   'fonts/dm-sans-700.woff2',
   'fonts/literata-400.woff2',

@@ -4,7 +4,7 @@
 #dialog[data-page=shelf] .dialogHead{margin-bottom:20px}
 .findRow,.findNote,.shelfTabs,.shelfBottom,.noteRow,#contents .readNote,.thumb,.summaryNote strong,.blankShelf,#reviewActions{display:flex;align-items:center}
 .findRow{justify-content:space-between;gap:12px}
-.findNote{min-width:0;gap:11px;background:#131416;border:1px solid #ffffff19;border-radius:12px;padding:0 12px;flex:1}
+.findNote{min-width:0;gap:11px;background:var(--c-131416);border:1px solid var(--white-19);border-radius:12px;padding:0 12px;flex:1}
 .findNote:focus-within{border-color:var(--gold)}
 .findNote .ic{width:18px;color:var(--muted)}
 #contents .findNote input{margin:0;background:transparent;color:var(--text);border:0;min-width:0;width:100%;height:44px;font:16px DM,system-ui;user-select:text;-webkit-user-select:text;outline:0}
@@ -16,11 +16,11 @@
 .shelfTabs .tab span{color:var(--gold);font-variant-numeric:tabular-nums}
 #contents .shelfTabs button[aria-pressed=true]{color:var(--text)}
 .shelfTabs button[aria-pressed=true]::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--gold)}
-#contents .shelfList{max-height:min(432px,calc(100dvh - 320px));min-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior:contain}
+#contents .shelfList{max-height:min(432px,calc(100dvh - 320px));min-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--c-555555) transparent;overscroll-behavior:contain}
 .noteRow{justify-content:space-between;border-bottom:1px solid var(--border);gap:1px;padding:4px 0}
 .noteRow:last-child{border:0}
 #contents .readNote{flex:1;min-width:0;padding:10px 6px;gap:15px;text-align:left;justify-content:flex-start}
-.thumb{position:relative;overflow:hidden;background:#121314;border:1px solid #ffffff1a;border-radius:12px;color:var(--gold);min-height:58px;width:77px;flex:none;justify-content:center}
+.thumb{position:relative;overflow:hidden;background:var(--c-121314);border:1px solid var(--white-1a);border-radius:12px;color:var(--gold);min-height:58px;width:77px;flex:none;justify-content:center}
 .thumb .ic{width:24px;height:24px;stroke-width:1.55}
 .thumb canvas{object-fit:contain;pointer-events:none}
 .current .thumb{border-color:#dec18acc}
@@ -40,8 +40,8 @@
 #contents .minor{color:var(--muted);font-size:14px}
 #contents .momentLabel{color:var(--gold);font-size:14px}
 #reviewActions{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);pointer-events:auto;gap:8px;white-space:nowrap}
-#reviewActions #resume,#reviewActions #fork{position:static;transform:none;padding:0 13px;border:1px solid #ffffff20;background:#242527;color:#ececed;box-shadow:none;border-radius:18px;font-size:14px;min-height:33px;gap:6px}
-#reviewActions #fork{background:#dec18a;color:#151414}
+#reviewActions #resume,#reviewActions #fork{position:static;transform:none;padding:0 13px;border:1px solid var(--white-20);background:var(--c-242527);color:#ececed;box-shadow:none;border-radius:18px;font-size:14px;min-height:33px;gap:6px}
+#reviewActions #fork{background:var(--gold);color:#151414}
 #reviewActions button:active{opacity:.76}
 #reviewActions .ic{width:16px;height:16px}
 #statusLine.paused{height:42px}

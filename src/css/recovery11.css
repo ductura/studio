@@ -12,7 +12,7 @@
 .rcRow11 span:first-of-type{flex:1;min-width:0}
 .rcRow11 strong{display:block;color:var(--text);overflow-wrap:anywhere;font-size:15px}
 .rcPreview11{padding-block:12px;overflow-wrap:anywhere;gap:6px}
-.rcPic11{position:relative;height:min(27dvh,225px);overflow:hidden;background:#121314;border-radius:12px}
+.rcPic11{position:relative;height:min(27dvh,225px);overflow:hidden;background:var(--c-121314);border-radius:12px}
 .rcPic11 canvas{object-fit:contain;touch-action:pan-y;pointer-events:none}
 .rcFoot11 summary{padding:10px 0;font-size:14px;color:#dfdbd4;cursor:pointer}
 #contents .rcFoot11 p{font-size:14px}

@@ -3,14 +3,14 @@
 #sketchBar #newSheet{min-width:36px;padding:0 5px}
 #sketchBar .ic{width:17px}
 #sketchBar .down{width:13px}
-#sketchBar #insertSheet{background:#dec18a14;border:1px solid #dec18a33;color:var(--gold)}
+#sketchBar #insertSheet{background:var(--gold-14);border:1px solid #dec18a33;color:var(--gold)}
 .light #sketchBar #insertSheet{color:#714f1f;border-color:#80663755}
 #sheetList{display:flex;align-items:center;gap:4px;position:relative;max-width:40%;overflow-x:auto;min-width:0;overscroll-behavior:contain;scrollbar-width:none;scroll-snap-type:x proximity}
 #sheetList:empty,#sketchBar .space{display:none}
 #sketchBar .sheetDot{width:33px;height:33px;min-height:33px;min-width:33px;border-radius:20px;scroll-snap-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
-#sketchBar .sheetDot[aria-pressed=true]{background:var(--gold);color:#171410;font-weight:700;opacity:1}
+#sketchBar .sheetDot[aria-pressed=true]{background:var(--gold);color:var(--c-171410);font-weight:700;opacity:1}
 #sketchBar .sheetDot:not([aria-pressed=true]){background:#8881}
-#app[data-view=both] #sketchBar{border-top:1px solid #8882}
+#app[data-view=both] #sketchBar{border-top:1px solid var(--c-88888822)}
 #app[data-view=both] #sketchBar .space{display:block;flex:1}
 #app[data-view=both] #currentSheet{white-space:nowrap}
 #findHere{border-radius:11px}
@@ -28,10 +28,10 @@
 @media(prefers-reduced-motion:reduce){.located{animation:none;outline:1px solid var(--gold)}}
 #dialog[data-page=sheets],#dialog[data-page=outline]{width:min(590px,calc(100% - 24px))}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;overflow:auto;max-height:min(58dvh,520px);padding:3px}
-.sketchItem{border:1px solid #ffffff20;background:#161719;overflow:hidden;border-radius:16px;min-width:0}
+.sketchItem{border:1px solid var(--white-20);background:var(--c-161719);overflow:hidden;border-radius:16px;min-width:0}
 .sketchItem.current{border-color:var(--gold)}
 #contents .sketchTile{display:block;width:100%;padding:0;text-align:left}
-.drawPreview{display:flex;align-items:center;justify-content:center;position:relative;width:100%;height:clamp(90px,18vw,138px);background:#121314;color:#aaa}
+.drawPreview{display:flex;align-items:center;justify-content:center;position:relative;width:100%;height:clamp(90px,18vw,138px);background:var(--c-121314);color:var(--c-aaaaaa)}
 .drawPreview canvas{object-fit:contain;pointer-events:none}
 .sketchDesc{display:block;padding:11px 14px}
 .sketchDesc b{display:flex;align-items:center;gap:9px;font-size:15px}
@@ -40,12 +40,12 @@
 #contents .miniAct{font-size:13px;color:var(--gold);padding:0 10px}
 .miniAct .ic,.saveArt .ic{width:16px}
 .outlineList{height:min(390px,48dvh);overflow:auto;scrollbar-width:thin}
-.outlineRow{display:flex;gap:5px;align-items:center;min-height:57px;border-bottom:1px solid #ffffff17}
+.outlineRow{display:flex;gap:5px;align-items:center;min-height:57px;border-bottom:1px solid var(--border)}
 #contents .outlineRow .jump{justify-content:flex-start;flex:1;min-width:0;gap:12px;text-align:left;padding:10px 6px}
 #contents .jumpText{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.4;font-size:15px}
 #contents .level{width:26px;flex:none;color:var(--gold);font-size:14px;font-weight:700;text-align:center}
 .level .ic{width:18px;margin:auto}
-#contents mark{background:#dec18a4d;color:#fff4d8;border-radius:3px}
+#contents mark{background:var(--gold-4d);color:var(--c-fff4d8);border-radius:3px}
 #contents .sectionAction,#contents .saveArt{font-size:14px;color:var(--gold);padding:0 10px;min-width:56px;gap:6px}
 .noResults{padding:24px 12px;text-align:center}
 #dialog[data-page=outline].finding{margin-top:12px;max-height:var(--visible-dialog,90dvh)}
@@ -99,7 +99,7 @@
  #sketchBar button,#app[data-view=both] #sketchBar button,#findHere{min-height:32px;font-size:13px}
  #findHere span{display:none}
 }
-#contents .outlineRow .fromHere{min-width:40px;height:40px;min-height:40px;padding:0;color:var(--gold);background:#dec18a12;border-radius:50%}
+#contents .outlineRow .fromHere{min-width:40px;height:40px;min-height:40px;padding:0;color:var(--gold);background:var(--gold-12);border-radius:50%}
 #contents .outlineRow .fromHere:hover{background:#dec18a28}
 .fromHere .ic{width:16px;height:16px}
 @media(max-width:440px){
