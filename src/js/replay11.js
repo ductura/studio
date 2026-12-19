@@ -292,9 +292,26 @@ async function replay11(d=doc,options={}){
      c.fill();
      if(width>=65){
        c.save();c.clip();c.globalAlpha=1;c.fillStyle='#fff';c.font='12px DM,sans-serif';c.textBaseline='middle';
-       c.fillText(R.label(e).slice(0,Math.floor(width/6)),x+7,h/2);c.restore();
+       const text=fit(c,R.label(e),width-11);if(text)c.fillText(text,x+7,h/2);c.restore();
      }
    }
+   for(const box of boxes){
+     const seen=[...new Set(line.rows.slice(begin,finish+1).filter(e=>e.lane===box.j).map(e=>R.label(e)))];
+     box.cv.setAttribute('aria-label',box.title+(seen.length?': '+seen.join(', '):''));
+   }
+ }
+ // Natpis koji ne stane skraćuje se s trotočkom, po mogućnosti na granici riječi; puni naziv je u title i aria-label.
+ function fit(c,text,max){
+   if(c.measureText(text).width<=max)return text;
+   let s=text;while(s&&c.measureText(s+'…').width>max)s=s.slice(0,-1);
+   const space=s.lastIndexOf(' ');if(space>0&&s.length-space<5)s=s.slice(0,space);
+   s=s.trimEnd();return s.length>1?s+'…':'';
+ }
+ function under(x,y){
+   const r=plots.getBoundingClientRect(),box=boxes.find(b=>{const q=b.cv.getBoundingClientRect();return y>=q.top&&y<=q.bottom;});
+   if(!box||!r.width)return null;
+   const t=origin+(x-r.left)/r.width*span,j=line.find(t),e=line.rows[j];
+   return e&&e.lane===box.j&&t>=line.start(j)&&t<=line.ends[j]?e:null;
  }
  const maxZoom=()=>Math.min(256,2**Math.max(0,Math.floor(Math.log2(line.end/900))));
  function scale(k){zoom=Math.max(1,Math.min(maxZoom(),zoom*k));chart();render();}
@@ -314,7 +331,10 @@ async function replay11(d=doc,options={}){
    if(e.button!==0)return;
    dragging={id:e.pointerId,x:e.clientX};plots.setPointerCapture(e.pointerId);pause();first=false;scrub(e.clientX);
  };
- plots.onpointermove=e=>{if(dragging?.id===e.pointerId)scrub(e.clientX);};
+ plots.onpointermove=e=>{
+   if(dragging?.id===e.pointerId)return scrub(e.clientX);
+   if(e.pointerType==='mouse'){const r=under(e.clientX,e.clientY),label=r?R.lanes[r.lane][0]+' · '+R.label(r):'';if(plots.title!==label)plots.title=label;}
+ };
  plots.onpointerup=plots.onlostpointercapture=plots.onpointercancel=e=>{
    if(dragging?.id!==e.pointerId)return;
    const click=e.type==='pointerup'&&Math.abs(dragging.x-e.clientX)<5;dragging=null;
