@@ -35,7 +35,7 @@ const Labs=(()=>{
  function budget(m){return [.75,1,1.25].map(f=>{const n=Math.round(m.units*f),a=n*m.price,b=m.fixed+m.cost*n;return [n,a,b,a-b];});}
  function math(m,x){return [m.a*x*x+m.b*x+m.c,m.a*x+m.b,m.a*Math.sin(m.b*x)+m.c,0][m.fn];}
  function equation(m){
-  return ['y = '+m.a+'x² + '+m.b+'x + '+m.c,'y = '+m.a+'x + '+m.b,'y = '+m.a+' sin('+m.b+'x) + '+m.c,'P = '+Design.nice(Math.abs(m.a*m.b)/2)+'  ·  c = '+Design.nice(Math.hypot(m.a,m.b))][m.fn].replaceAll('+ -','− ');
+  return m.fn===3?'P = '+Design.nice(Math.abs(m.a*m.b)/2)+'  ·  c = '+Design.nice(Math.hypot(m.a,m.b)):Format13.equation(m.fn,m.a,m.b,m.c);
  }
  const timed=(m,phase)=>{
   if(m.kind==='math'){m.a=[1,-1,.45][phase];m.b=[0,0,-.8][phase];m.c=[0,2,-1][phase];}
@@ -177,7 +177,7 @@ const Labs=(()=>{
      area.oninput=()=>{f.body=area.value;paint();};area.onchange=record;
      addRemove(m.files,()=>({name:'kod'+(m.files.length+1)+'.py',body:''}),12);
      statement.textContent='Pregled početka datoteke. Kod se ne izvršava. IPYNB uključuje sve datoteke.';
-     btn('Preuzmi otvorenu datoteku',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'),'minor',form);
+     btn('Izvezi otvorenu datoteku',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'),'minor',form);
    }
    if(m.kind==='cinema'){
      pick('Kadar',m.shots.map(q=>q.name),update);
@@ -210,7 +210,7 @@ const Labs=(()=>{
  }
  function output(m){
    if(m.kind==='code'){const b=new Blob([ipynb(m.files)],{type:'application/x-ipynb+json'});if(b.size>1e6){alert('Izvoz prelazi 1 MB. Smanji broj datoteka.');return;}download(b,'Ductura.ipynb');}
-   else if(m.kind==='economy')download(new Blob(['\ufeffBroj,Prihodi,Rashodi,Rezultat\r\n'+budget(m).map(row=>row.map(n=>Math.round(n*100)/100).join(',')).join('\r\n')],{type:'text/csv'}),'Scenariji.csv');
+   else if(m.kind==='economy')download(new Blob([Format13.csv(['Broj','Prihodi','Rashodi','Rezultat'],budget(m))],{type:'text/csv;charset=utf-8'}),'Scenariji.csv');
    else{const cv=sketchCanvas([Media.stamp(m,0)],0,1700);cv.toBlob(b=>download(b,'Studio.png'));}
  }
  return {fields,kinds,initial,validate,paint,demo,attach,output,ipynb,budget,equation};

@@ -1,0 +1,219 @@
+'use strict';
+// Pristupačnost V13 (P-024 do P-035). Učitava se pred pwa12.js.
+var Pristup13=(()=>{
+ const broj=n=>Number(Number(n).toFixed(2)).toLocaleString('hr-HR');
+ // P-026: tekstualni ekvivalent studija (tablica ili sažetak) uz platno.
+ function tablica(opis,naslov,zaglavlje,redovi){
+  const t=document.createElement('table'),c=document.createElement('caption');c.textContent=naslov;t.append(c);
+  const h=t.createTHead().insertRow();for(const x of zaglavlje){const th=document.createElement('th');th.scope='col';th.textContent=x;h.append(th);}
+  const b=t.createTBody();for(const r of redovi){const tr=b.insertRow();r.forEach((x,i)=>{const td=document.createElement(i?'td':'th');if(!i)td.scope='row';td.textContent=x;tr.append(td);});}
+  opis.replaceChildren(t);
+ }
+ function sazetak(s){
+  const d=[];
+  for(const [k,v] of Object.entries(s||{})){
+   if(typeof v==='number')d.push(k+' '+broj(v));
+   else if(typeof v==='boolean')d.push(k+' '+(v?'da':'ne'));
+   else if(typeof v==='string'&&v.length<=60)d.push(k+' '+v);
+   else if(Array.isArray(v))d.push(k+': '+v.length+' stavki');
+  }
+  return d.slice(0,24).join(', ');
+ }
+ function opisi(canvas,key,s,naslov){
+  if(!canvas||!canvas.isConnected||!s)return;
+  let o=canvas.__opis13;
+  if(!o||!o.isConnected){o=document.createElement('div');o.className='srOnly13';o.id='opis13_'+Math.random().toString(36).slice(2,8);canvas.after(o);canvas.__opis13=o;canvas.setAttribute('aria-describedby',o.id);}
+  canvas.setAttribute('role','img');
+  try{
+   if(key==='economy'&&Array.isArray(s.rows)){
+    let saldo=+s.start||0;
+    const redovi=s.rows.map((r,i)=>{
+     const q=Math.round(r[0]*(s.volume??100)/100),prihod=q*r[1],rashod=r[3]+r[2]*q,rez=prihod-rashod;saldo+=rez;
+     return [(i+1)+'. mjesec',broj(prihod)+' €',broj(rashod)+' €',broj(rez)+' €',broj(saldo)+' €'];
+    });
+    tablica(o,'Prihodi, rashodi i stanje novca po mjesecima',['Mjesec','Prihodi','Rashodi','Rezultat','Stanje'],redovi);
+   }else if(key==='math'&&typeof s.a==='number'){
+    const f=x=>[s.a*x*x+s.b*x+s.c,s.a*x+s.b,s.a*Math.sin(s.b*x)+s.c][s.fn];
+    if(s.fn===3)o.textContent='Prazna koordinatna mreža.';
+    else{
+     const ime=['parabola','pravac','sinusoida'][s.fn],red=[];
+     for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+broj(f(x))]);
+     tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+broj(f(s.x)),['Točka','Vrijednost'],red);
+    }
+   }else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
+  }catch{o.textContent='';}
+ }
+ // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
+ let skala=1;
+ function skalaTeksta(canvas,vrati){
+  const prije=skala;
+  if(canvas===null){skala=vrati||1;return prije;}
+  const w=canvas&&canvas.isConnected?canvas.clientWidth:0;
+  skala=w>0&&w<600?600/w:1;return prije;
+ }
+ const najmanjiTekst=()=>Math.min(24,12*skala);
+ return {opisi,broj,skalaTeksta,najmanjiTekst};
+})();
+
+
+// Fokus u dijalogu (P-024, P-025).
+(function(){
+ const dlg=document.getElementById('dialog'),naslov=document.getElementById('modalName');
+ if(!dlg||!naslov||typeof modal!=='function')return;
+ naslov.tabIndex=-1;naslov.setAttribute('aria-live','polite');
+ // Stog pokretača: fokus se nakon zatvaranja vraća na element koji je otvorio dijalog.
+ let pokretac=null;
+ const izvorni=modal;
+ modal=function(title,page){
+  const bioOtvoren=dlg.open;
+  if(!bioOtvoren){const a=document.activeElement;pokretac=a&&a!==document.body?a:null;}
+  const r=izvorni.apply(this,arguments);
+  // Sadržaj se gradi nakon povratka iz modal(); fokus ide na naslov čim je gotov.
+  const korak=(dlg.__korak=(dlg.__korak||0)+1);
+  requestAnimationFrame(()=>{
+   if(dlg.__korak!==korak||!dlg.open)return;
+   const a=document.activeElement;
+   if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren)naslov.focus({preventScroll:true});
+  });
+  return r;
+ };
+ dlg.addEventListener('close',()=>{
+  const p=pokretac;pokretac=null;
+  requestAnimationFrame(()=>{
+   const a=document.activeElement;
+   if((!a||a===document.body)&&p&&p.isConnected&&!p.disabled&&!p.closest('[hidden]'))p.focus({preventScroll:true});
+  });
+ });
+})();
+
+// P-027: tekstualni ekvivalent reprodukcije. Popis događaja uz klizač, aria-valuetext s vremenom i vrstom događaja.
+(function(){
+ const seek=document.getElementById('seek');
+ if(!seek||typeof timeUI!=='function'||typeof plan!=='function')return;
+ const popis=document.createElement('ol');popis.className='srOnly13';popis.id='popisDogadaja13';popis.setAttribute('aria-label','Događaji u reprodukciji');
+ seek.parentNode.after(popis);seek.setAttribute('aria-describedby','popisDogadaja13');
+ let redovi=[];
+ const vrsta=s=>{
+  if(s.e||s.tool==='text')return s.e&&s.e.kind==='paste'?'lijepljenje teksta':s.e&&s.e.kind==='undo'?'poništen tekst':s.e&&s.e.kind==='redo'?'ponovljen tekst':'tekst';
+  if(s.media)return 'studio '+((s.media.label||'').slice(0,40)||'');
+  if(s.tool==='eraser')return 'gumica';
+  return 'potez olovkom';
+ };
+ const opis=r=>{const v=vrsta(r.s).trim();let k='';try{k=Papers.key(r.s);}catch{}return v+(k!==''?', skica '+k:'');};
+ function izgradi(){
+  const dijelovi=(timeline.ordered||timeline.parts||[]).slice().sort((a,b)=>a.start-b.start);
+  redovi=[];
+  for(const p of dijelovi){
+   const o=opis(p),z=redovi.at(-1);
+   if(z&&z.opis===o&&p.start-z.kraj<1500){z.kraj=p.end;z.n++;continue;}
+   redovi.push({start:p.start,kraj:p.end,opis:o,n:1});
+  }
+  while(redovi.length>300){ // spoji najbliže susjedne redove da popis ostane čitljiv
+   const m=[];for(let i=0;i<redovi.length;i+=2){const a=redovi[i],b=redovi[i+1];m.push(b?{start:a.start,kraj:b.kraj,opis:a.opis===b.opis?a.opis:a.opis+' i dalje',n:a.n+b.n}:a);}
+   redovi=m;
+  }
+  popis.replaceChildren(...redovi.map(r=>{const li=document.createElement('li');li.textContent=displayTime(r.start)+', '+r.opis+(r.n>1?' ('+r.n+' radnji)':'');return li;}));
+  aktiviraj.zadnji=-2;
+ }
+ function trenutni(t){
+  let lo=0,hi=redovi.length-1,i=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(redovi[m].start<=t){i=m;lo=m+1;}else hi=m-1;}
+  return i;
+ }
+ function aktiviraj(){
+  const t=review?position:0,i=trenutni(t);
+  seek.setAttribute('aria-valuetext',displayTime(t)+(i>=0?', '+redovi[i].opis:'')+' od '+displayTime(timeline.end));
+  if(aktiviraj.zadnji!==i){
+   popis.children[aktiviraj.zadnji]?.removeAttribute('aria-current');
+   if(i>=0)popis.children[i]?.setAttribute('aria-current','step');
+   aktiviraj.zadnji=i;
+  }
+ }
+ aktiviraj.zadnji=-2;
+ const izvTime=timeUI,izvPlan=plan;
+ timeUI=function(){izvTime.apply(this,arguments);aktiviraj();};
+ plan=function(){izvPlan.apply(this,arguments);izgradi();aktiviraj();};
+ izgradi();aktiviraj();
+})();
+
+// P-034: u vodoravnom položaju na niskom zaslonu traka reprodukcije se prikazuje dodirom.
+(function(){
+ const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';gumb.textContent='Reprodukcija';
+ gumb.setAttribute('aria-controls','player');gumb.setAttribute('aria-expanded','false');
+ document.body.append(gumb);
+ const mjeri=()=>{
+  const f=document.getElementById('player'),s=document.getElementById('statusLine');
+  document.body.style.setProperty('--t13f',(f?f.offsetHeight:90)+'px');
+  document.body.style.setProperty('--t13s',(s?s.offsetHeight:44)+'px');
+  const k=document.getElementById('sketchBar');document.body.style.setProperty('--t13k',(k&&!k.hidden?k.offsetHeight:0)+'px');
+ };
+ gumb.onclick=()=>{
+  const otvoreno=document.body.classList.toggle('traka13');
+  gumb.setAttribute('aria-expanded',String(otvoreno));gumb.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
+  if(otvoreno)requestAnimationFrame(mjeri);
+ };
+})();
+
+// P-032: virtualna tipkovnica u dijalozima. Na iOS-u se raspored ne smanjuje, pa dijalog slijedi visualViewport;
+// aktivno polje se pomiče u vidljivi dio. (Chrome na Androidu to radi sam preko interactive-widget=resizes-content.)
+var Tipkovnica13=(()=>{
+ const dlg=document.getElementById('dialog'),vv=()=>window.visualViewport;
+ const polje=e=>!!e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]):not([type=file]),textarea,select,[contenteditable=true],[contenteditable=""]');
+ function otvorena(visina,unutarnja,aktivni){return polje(aktivni)&&unutarnja-visina>115;}
+ function primijeni(){
+  const v=vv();if(!v||!dlg.open){ocisti();return;}
+  const a=document.activeElement;
+  if(!dlg.contains(a)||!otvorena(v.height,innerHeight,a)){ocisti();return;}
+  document.documentElement.classList.add('kbd13');
+  document.documentElement.style.setProperty('--vvh13',Math.round(v.height)+'px');
+  dlg.style.top=Math.round(v.offsetTop)+'px';dlg.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
+  requestAnimationFrame(()=>a.scrollIntoView({block:'center',inline:'nearest'}));
+ }
+ function ocisti(){
+  if(!document.documentElement.classList.contains('kbd13'))return;
+  document.documentElement.classList.remove('kbd13');
+  document.documentElement.style.removeProperty('--vvh13');dlg.style.top='';dlg.style.bottom='';
+ }
+ document.addEventListener('focusin',e=>{if(dlg.open&&dlg.contains(e.target)&&polje(e.target))setTimeout(primijeni,320);});
+ document.addEventListener('focusout',()=>setTimeout(()=>{if(!polje(document.activeElement))ocisti();},60));
+ if(vv()){vv().addEventListener('resize',primijeni);vv().addEventListener('scroll',primijeni);}
+ dlg.addEventListener('close',ocisti);
+ return {otvorena,primijeni};
+})();
+
+// P-035: geste za poništavanje. Dodir s dva prsta poništava, s tri ponavlja; samo kad olovka nije aktivna.
+// Isključuje se u postavkama (localStorage: studio13.geste = '0').
+var Geste13=(()=>{
+ const KLJUC='studio13.geste';
+ const ukljucene=()=>{try{return localStorage.getItem(KLJUC)!=='0';}catch{return true;}};
+ const postavi=v=>{try{localStorage.setItem(KLJUC,v?'1':'0');}catch{}};
+ const povrsina=document.getElementById('surface');
+ if(!povrsina)return {ukljucene,postavi};
+ const dodiri=new Map();let pocetak=0,najvise=0,pomak=0,olovka=0,tocka=new Map(),smije=true;
+ const ide=()=>ukljucene()&&!document.getElementById('dialog').open&&!document.body.classList.contains('keyboard');
+ povrsina.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen'){olovka=performance.now();dodiri.clear();najvise=0;return;}
+  if(e.pointerType!=='touch')return;
+  if(dodiri.size===0){pocetak=performance.now();najvise=0;pomak=0;tocka.clear();smije=true;}
+  // Gesta vrijedi samo kad prst ne crta (olovka je aktivna ili je prst postavljen na pomicanje).
+  if(typeof Ink!=='undefined'&&Ink.input.role(e)!=='navigate')smije=false;
+  dodiri.set(e.pointerId,1);tocka.set(e.pointerId,[e.clientX,e.clientY]);najvise=Math.max(najvise,dodiri.size);
+ },true);
+ povrsina.addEventListener('pointermove',e=>{
+  const t=tocka.get(e.pointerId);if(t)pomak=Math.max(pomak,Math.hypot(e.clientX-t[0],e.clientY-t[1]));
+ },true);
+ const kraj=e=>{
+  if(!dodiri.has(e.pointerId))return;
+  dodiri.delete(e.pointerId);
+  if(dodiri.size)return;
+  const trajanje=performance.now()-pocetak,n=najvise;najvise=0;
+  const nedavnaOlovka=performance.now()-olovka<800;
+  if(e.type==='pointerup'&&ide()&&smije&&!nedavnaOlovka&&trajanje<350&&pomak<12&&(n===2||n===3)){
+   const a=document.getElementById(n===2?'undo':'redo');
+   if(a&&!a.disabled){a.click();const t=document.getElementById('toast');if(!t)announce(n===2?'Poništeno':'Ponovljeno');}
+  }
+ };
+ povrsina.addEventListener('pointerup',kraj,true);povrsina.addEventListener('pointercancel',kraj,true);
+ function announce(t){let r=document.getElementById('geste13live');if(!r){r=document.createElement('div');r.id='geste13live';r.className='srOnly13';r.setAttribute('role','status');document.body.append(r);}r.textContent='';setTimeout(()=>{r.textContent=t;},30);}
+ return {ukljucene,postavi};
+})();

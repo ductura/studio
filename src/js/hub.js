@@ -21,17 +21,26 @@ function still7(parent,cv){const frame=el('span','',parent,'still7');frame.appen
 function thumb7(parent,d){
  const v=el('span','',parent,'still7 mini7');
  if(d.board?.length)warmBoard(d.board).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
- else if(d.strokes.length)v.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,340));
+ else if(d.strokes.length){
+   // Veliki rad: pregled crta svaki n-ti potez (najviše 200), da uvoz ne blokira sučelje.
+   const all=Papers.strokes(d,Papers.firstWithInk(d)),step=Math.ceil(all.length/200);
+   v.appendChild(sketchCanvas(step>1?all.filter((_,i)=>i%step===0):all,0,340));
+ }
  else v.innerHTML=icon('file');
 }
 function esc7(s){return String(s||'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[x]);}
+// Omotnica svakog izvezenog HTML-a: lang, meta (charset, viewport, referrer), CSP bez mreže i skripti
+// (samo slike iz data: i umetnuti stilovi). P-004. Izvozi sa skriptom (curate10) imaju vlastitu CSP.
+function exportHtml12(title,css,body){
+ return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="referrer" content="no-referrer"><title>'+esc7(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
+}
 async function portfolioHtml(rows){
  const sections=[];
  for(const d of rows){
    const images=await images7(d,1500);
    sections.push('<section><h2>'+esc7(d.name)+'</h2><p>'+esc7(plain7(d))+'</p>'+images.map(cv=>'<img alt="Prikaz rada" src="'+cv.toDataURL()+'">').join('')+'</section>');
  }
- return '<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portfelj · Ductura</title><style>body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}button{float:right;padding:10px}@media print{body{color:black;background:white}section{margin-top:0}}</style><header>Ductura · Portfelj</header>'+sections.join('')+'</html>';
+ return exportHtml12('Portfelj · Ductura','body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}@media print{body{color:black;background:white}section{margin-top:0}}','<header>Ductura · Portfelj</header>'+sections.join(''));
 }
 function allNotes7(){
  const list=[...docs.values()].filter(d=>!d.trashed);
@@ -109,7 +118,7 @@ async function curate(rows){
    for(const cv of await images7(d,620))still7(area,cv);
  }
  if(dialog.dataset.page!=='curate')return;
- btn('Preuzmi portfelj',async()=>download(new Blob([await portfolioHtml(rows)],{type:'text/html;charset=utf-8'}),'Portfelj.html'));
+ btn('Izvezi portfelj',async()=>download(new Blob([await portfolioHtml(rows)],{type:'text/html;charset=utf-8'}),'Portfelj.html'));
  btn('Odaberi ponovno',portfolio,'minor');
 }
 const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija'};

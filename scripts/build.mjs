@@ -2,30 +2,56 @@
 // Gradi Ductura Studio iz src/:
 //   dist/app/                 instalirana web-aplikacija (PWA), datoteke kako su u src/
 //   dist/ductura-studio.html  samostalni HTML: svi CSS i JS umetnuti, radi bez poslužitelja
-// Bez ovisnosti. Drugi prolaz daje iste bajtove.
+// Sažimanje JS-a i CSS-a radi esbuild (razvojna ovisnost); nesažeti način za otklanjanje grešaka:
+//   npm run build:debug  (ili BUILD_DEBUG=1)
+// Svaka datoteka PWA-a dobiva otisak (sha256): ?v=<otisak> u index.html i dist/app/otisci.json.
+// Drugi prolaz daje iste bajtove.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { transformSync } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
 const dist = join(root, 'dist');
 
-export function buildStandalone(html, read) {
+export function buildStandalone(html, read, readBin = (p) => readFileSync(join(src, p))) {
   // Licence ugrađenih fontova (DM Sans, Literata) idu uz fonts.css.
   const ofl = ['fonts/OFL.txt', 'fonts/OFL-Literata.txt'].map((p) => read(p).trim()).join('\n\n');
   let out = html.replace(/<html lang="hr">/, '<html lang="hr" data-portable>');
   // PWA veze nemaju smisla u samostalnoj datoteci.
   out = out.replace(/<link rel="manifest"[^>]*>\n?/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/g, '');
   out = out.replace(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">/g, (_, path) => {
-    const css = read(path);
+    // Fontovi su u PWA-u zasebne datoteke; u samostalnom HTML-u idu kao base64 WOFF2.
+    const css = read(path).replace(/url\(["']?(\.\.\/fonts\/[^)"']+\.woff2)["']?\)/g, (_u, rel) => `url(data:font/woff2;base64,${readBin(join(dirname(path), rel).split('\\').join('/')).toString('base64')})`);
     const lead = path === 'css/fonts.css' ? `<!--\n${ofl}\n-->\n` : '';
     return `${lead}<style>${css}</style>`;
   });
   out = out.replace(/<script( defer)? src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (_, _d, path) => `<script>${read(path)}</script>`);
   if (/<(link rel="stylesheet"|script[^>]* src=)/.test(out)) throw new Error('Ostala je vanjska poveznica u samostalnom HTML-u');
-  return out;
+  return withHashedCsp(out);
+}
+
+// CSP samostalnog HTML-a: umjesto 'self' sha256 svakog umetnutog <script> bloka (skripte su strogo
+// ograničene). Stilovi ostaju 'unsafe-inline' (samo style-src): okviri srcdoc (pregled "Što vidi nastavnik")
+// nasljeđuju CSP aplikacije i njihovi umetnuti <style> blokovi ne bi radili uz hashove; uz default-src 'none'
+// i img-src bez mreže stil ne može izvući podatke.
+const cspSha = (t) => `'sha256-${createHash('sha256').update(t, 'utf8').digest('base64')}'`;
+export function withHashedCsp(html) {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => cspSha(m[1]));
+  if (!scripts.length) throw new Error('Samostalni HTML nema umetnutih skripti');
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/;
+  const m = html.match(csp);
+  if (!m) throw new Error('index.html nema meta Content-Security-Policy');
+  const policy = m[1]
+    .replace(/script-src [^;]*/, `script-src ${[...new Set(scripts)].join(' ')}`)
+    .replace(/style-src [^;]*/, "style-src 'unsafe-inline'")
+    .replace(/(img-src|font-src) 'self' /g, '$1 ')
+    .replace(/(connect-src|manifest-src) 'self'/g, "$1 'none'")
+    // Uvoz velikih datoteka radi u Workeru iz Blob URL-a (P-021), i u samostalnom HTML-u.
+    .replace(/worker-src [^;]*/, 'worker-src blob:');
+  return html.replace(csp, `<meta http-equiv="Content-Security-Policy" content="${policy}">`);
 }
 
 // Predmemorija service workera dobiva ime po sadržaju ljuske, pa svaka izmjena
@@ -43,20 +69,56 @@ export function stampServiceWorker(sw, read) {
   return out;
 }
 
-export function build() {
-  const read = (p) => readFileSync(join(src, p), 'utf8');
-  const html = read('index.html');
+// Sažimanje jedne datoteke. Skripte su globalne (bez modula), pa se imena na vrhu ne smiju mijenjati:
+// esbuild u načinu transform ne preimenuje globalna imena. Hrvatski znakovi ostaju kao UTF-8.
+export function minify(path, text) {
+  const loader = path.endsWith('.js') ? 'js' : path.endsWith('.css') ? 'css' : null;
+  if (!loader) return text;
+  return transformSync(text, { loader, minify: true, charset: 'utf8', legalComments: 'none', logLevel: 'silent' }).code;
+}
+
+const sha = (data) => createHash('sha256').update(data).digest('hex');
+
+// Otisak svake datoteke ide u ?v= u index.html (promijeni se samo kad se ta datoteka promijeni).
+export function stampAssets(html, hashOf) {
+  return html.replace(/((?:href|src)="(?:css|js)\/[^"?]+)\?v=[^"]*"/g, (_m, head) => `${head}?v=${hashOf(head.replace(/^(?:href|src)="/, '')).slice(0, 10)}"`);
+}
+
+export function build({ debug = process.env.BUILD_DEBUG === '1' } = {}) {
+  const raw = (p) => readFileSync(join(src, p));
+  const text = (p) => (debug ? raw(p).toString('utf8') : minify(p, raw(p).toString('utf8')));
+  const html = raw('index.html').toString('utf8');
   if (existsSync(dist)) rmSync(dist, { recursive: true });
   mkdirSync(dist, { recursive: true });
-  cpSync(src, join(dist, 'app'), { recursive: true });
-  writeFileSync(join(dist, 'app', 'sw.js'), stampServiceWorker(read('sw.js'), (p) => readFileSync(join(src, p))));
-  const standalone = buildStandalone(html, read);
+  const app = join(dist, 'app');
+  cpSync(src, app, { recursive: true });
+  // Sažete (ili izvorne) inačice JS-a i CSS-a, i iste bajtove u samostalnom HTML-u.
+  const built = new Map();
+  for (const m of html.matchAll(/(?:href|src)="((?:css|js)\/[^"?]+)/g)) {
+    const content = text(m[1]);
+    built.set(m[1], content);
+    writeFileSync(join(app, m[1]), content);
+  }
+  const hashes = new Map();
+  const hashOf = (p) => {
+    if (!hashes.has(p)) hashes.set(p, sha(built.has(p) ? built.get(p) : raw(p)));
+    return hashes.get(p);
+  };
+  const stamped = stampAssets(html, hashOf);
+  writeFileSync(join(app, 'index.html'), stamped);
+  const swSource = raw('sw.js').toString('utf8');
+  const sw = stampServiceWorker(swSource, (p) => readFileSync(join(app, p)));
+  writeFileSync(join(app, 'sw.js'), sw);
+  const files = {};
+  for (const f of [...built.keys(), 'index.html'].sort()) files[f] = sha(readFileSync(join(app, f)));
+  writeFileSync(join(app, 'otisci.json'), JSON.stringify({ version: sw.match(/const VERSION = '([0-9a-f]+)'/)[1], debug, files }, null, 1) + '\n');
+  const standalone = buildStandalone(html, (p) => (built.has(p) ? built.get(p) : raw(p).toString('utf8')), (p) => raw(p));
   writeFileSync(join(dist, 'ductura-studio.html'), standalone);
-  return { bytes: Buffer.byteLength(standalone) };
+  return { bytes: Buffer.byteLength(standalone), debug, files };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { bytes } = build();
-  console.log(`dist/ductura-studio.html  ${bytes} B`);
+  const { bytes, debug } = build({ debug: process.argv.includes('--debug') || process.env.BUILD_DEBUG === '1' });
+  console.log(`dist/ductura-studio.html  ${bytes} B${debug ? ' (nesažeto)' : ''}`);
   console.log('dist/app/                 PWA');
 }

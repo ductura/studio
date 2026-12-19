@@ -192,7 +192,7 @@ function viewDefense(host,story,config={}){
  },'plain');
  const selectFile=add('input',tools);selectFile.type='file';selectFile.accept='.json,application/json';selectFile.hidden=true;
  button(tools,'Uvezi komentare','',()=>selectFile.click());
- const returnFile=button(tools,'Preuzmi komentare','save',()=>{
+ const returnFile=button(tools,'Izvezi komentare','save',()=>{
    const comments=marks.map(({id,slide,text,x,y})=>({id,slide,text,x,y}));
    unsaved=false;save({format:'ductura-feedback-1',edition:story.id,comments},'Komentari.json');report('Preuzeti su samo komentari i njihove oznake.');
  });
@@ -202,7 +202,7 @@ function viewDefense(host,story,config={}){
  function newId(){return crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);}
  function changed(mode='local'){
    const fresh=marks.map(m=>({...m}));if(config.memo)config.memo(fresh);
-   if(config.save)config.save(fresh,mode);else{unsaved=!!marks.length;report(unsaved?'Preuzmi komentare prije zatvaranja prikaza.':'');}
+   if(config.save)config.save(fresh,mode);else{unsaved=!!marks.length;report(unsaved?'Izvezi komentare prije zatvaranja prikaza.':'');}
  }
  const preventLoss=e=>{if(unsaved){e.preventDefault();e.returnValue=true;}};
  window.addEventListener('beforeunload',preventLoss);

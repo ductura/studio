@@ -11,6 +11,8 @@ Ovaj dokument je za tim glavne aplikacije. Ugovor čine:
 | `src/js/paket12.js` | Referentna provedba bez ovisnosti: `createPackage`, `readPackage`. Radi u pregledniku (`DucturaPaket`) i u Nodeu 20+ |
 | `test/paket.test.mjs` | Testovi formata, otisaka i granica |
 
+Razlikovanje od šifrirane kopije: šifrirana osobna kopija između uređaja ima nastavak `.dkopija` (zaglavlje `DUCTURA8`, a stare kopije `.ductura` sa zaglavljem `DUCTURA7` i dalje se otvaraju). Paket se prepoznaje po ZIP potpisu `PK`, kopija po zaglavlju, a ne po nastavku. Studio paket otvoren kao kopiju upućuje na Ducturu, a Ductura treba odbiti datoteke sa zaglavljem `DUCTURA7` ili `DUCTURA8` s porukom da je to šifrirana kopija za Studio.
+
 Specifikacija: `STUDIO-V12-CONNECT.md`, odjeljci 4.4, 4.5 i 6.2 (repo `ductura/.github`).
 
 ## Sadržaj arhive

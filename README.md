@@ -14,6 +14,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | `src/fonts/OFL-Literata.txt` | Licenca ugrađenog serifnog fonta Literata (podskup: latinica i hrvatski znakovi) |
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
 | `scripts/serve.mjs` | Lokalni poslužitelj za razvoj (`127.0.0.1`) |
+| `docs/MODEL-PODATAKA.md` | Opis lokalnog zapisa projekta |
 | `baseline/Ductura-Studio-v11.html` | Polazni Studio 11, za usporedbu |
 | `test/` | Testovi (`npm test`) i dimni test u pregledniku (`test/e2e/smoke.mjs`) |
 
@@ -21,7 +22,10 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 
 ```sh
 npm test                 # jedinični testovi, bez ovisnosti
-npm run build            # dist/app i dist/ductura-studio.html
+npm run lint             # ESLint: samo prave greške (no-undef, no-dupe-keys...)
+npm run build            # dist/app i dist/ductura-studio.html (sažeto, s otiscima datoteka)
+npm run build:debug      # isto, ali nesažeto za otklanjanje grešaka
+npm run test:e2e         # build, pa smoke, olovka i regresija u pregledniku
 npm run serve            # http://127.0.0.1:5180/
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
 node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
@@ -32,3 +36,11 @@ node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti 
 - Novi kôd ide u modul kojem pripada. Ne dodaju se datoteke koje nadjačavaju ranije (`twelve.css` i slično).
 - Svaka izmjena prolazi `npm test` i dimni test na mobilnoj i stolnoj veličini.
 - Ništa iz Studija ne smije se slati na mrežu bez izričite radnje studenta.
+
+## Pohrana radova
+
+- Rad bez medija sprema se kao glava (store `pages`, polje `_log13`) i segmenti poteza (store `strokes13`, ključ `[id, početak]`). Novi potez zapisuje samo mali segment, točke su bez gubitka u `Uint8Array` (`src/js/pohrana13.js`). U memoriji, izvozu i otiscima rad je isti kao prije. Radovi s medijima i studij `art` i dalje se spremaju kao cijeli zapis, a stari zapisi se čitaju bez izmjena.
+- Zapis nosi `schemaVersion` (bez oznake je Studio 11). Koraci migracije su u `src/js/migracije13.js`; izvorni zapis ostaje u `backup13` dok se novi ne potvrdi ponovnim čitanjem. Nečitljivi zapisi idu u `quarantine13` i vide se u Oporavku.
+- Baza `ductura.skice.v1` je verzije 3 (pages, strokes13, quarantine13, backup13).
+- Kopija cijele bilježnice je šifrirana datoteka `.dkopija` (`Devices8.wrap`, zaglavlje DUCTURA7); `src/js/bilj13.js`.
+- Provjere: `npm test`, `node test/e2e/podaci.mjs` (traži `npm run build` i Chrome).

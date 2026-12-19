@@ -12,6 +12,7 @@ function draw(c,bg=dark){
  function rect(x,y,w,h,fill){c.fillStyle=fill;c.fillRect(x,y,w,h);}
  function dot(x,y,r,fill,h=r){c.beginPath();c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fillStyle=fill;c.fill();}
  function label(text,x,y,size=14,color=fg,align='left',max=555,font='DM, sans-serif'){
+  if(typeof Pristup13!=='undefined')size=Math.max(size,Pristup13.najmanjiTekst());
   c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.font=size+'px '+font;c.fillText(String(text),x,y,max);
  }
  function path(points,col,w=2,fill=false){
@@ -104,13 +105,13 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
   path(Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)]),mint,3);
   c.setLineDash([4,5]);path([[x,180],[x,y],[300,y]],gold,1.5);c.setLineDash([]);
   dot(x,y,7,dark);dot(x,y,4.5,gold);
-  const a=num(s.a),b=num(s.b),k=num(s.c),form=[a+'x² + '+b+'x + '+k,a+'x + '+b,a+' sin('+b+'x) + '+k][s.fn].replaceAll('+ -','− ');
-  rect(12,12,260,36,'#12161bf5');label('f(x) = '+form,23,29,18,fg,'left',238,'Georgia');
+  const form=Format13.equation(s.fn,s.a,s.b,s.c,'f(x)');
+  rect(12,12,260,36,'#12161bf5');label(form,23,29,18,fg,'left',238,'Georgia');
   rect(405,310,180,36,dark);label('f('+num(s.x)+') = '+num(f),574,328,16,gold,'right',164);
  }
  renderInk(c,g,s.ink);
 },ui=>{
- const {s,select,panel,range,commit,tools}=ui;let mode=0;
+ const {s,select,panel,range,commit,tools,action,report}=ui;let mode=0;
  function build(){
   panel.replaceChildren();
   select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
@@ -118,6 +119,7 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
    for(const k of s.fn===1?['a','b']:['a','b','c'])range('Koeficijent '+k,s,k,-10,10,.1);
    range('Vrijednost x',s,'x',-10,10,.1);
   }
+  action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
@@ -127,28 +129,34 @@ const codeStarter=()=>({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
 ]});
+// Pregled prelama dugačke retke na 56 znakova (nastavak je označen), pa se ništa ne reže.
+const codeRows=body=>body.split('\n').flatMap((raw,i)=>{
+ const line=raw.replaceAll('\t','    ');
+ const rows=[{i,text:line.slice(0,56),cont:false}];
+ for(let k=56;k<line.length;k+=56)rows.push({i,text:line.slice(k,k+56),cont:true});
+ return rows;
+});
 const validFile=f=>txt(f.name,55)&&txt(f.body,50000)&&integer(f.line,0,50000);
 register('code',codeStarter,s=>list(s,'files',12,validFile),
 (c,s)=>{
- const {rect,label,dot}=draw(c,'#13181f'),f=s.files[s.i],a=f.body.split('\n'),mono='ui-monospace, Menlo, monospace';
- const start=cap(f.line-6,0,Math.max(0,a.length-11));
+ const {rect,label,dot}=draw(c,'#13181f'),f=s.files[s.i],a=f.body.split('\n'),mono='ui-monospace, Menlo, monospace',rows=codeRows(f.body);
+ const first=Math.max(0,rows.findIndex(r=>r.i>=f.line)),start=cap(first-6,0,Math.max(0,rows.length-11));
  rect(0,0,600,41,'#202732');dot(24,21,5,mint);
  label(f.name||'Bez naziva',41,21,15,fg,'left',340,mono);
  label((s.i+1)+' / '+s.files.length+'   ·   '+a.length+' red.',582,21,13,dim,'right',165);
- for(let j=0;j<11&&j+start<a.length;j++){
-  const i=start+j,y=61+j*27;
-  if(i===f.line){rect(0,y-13,600,26,'#242f39');rect(0,y-13,3,26,gold);}
-  label(i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
+ for(let j=0;j<11&&j+start<rows.length;j++){
+  const {i,text,cont}=rows[j+start],y=61+j*27;
+  if(i===f.line){rect(0,y-13,600,26,'#242f39');if(!cont)rect(0,y-13,3,26,gold);}
+  label(cont?'↳':i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
   let x=66;
-  const line=a[i].replaceAll('\t','    '),chunks=line.slice(0,56).split(/(#[^\n]*|\/\/.*|"(?:[^"]*)"|'(?:[^']*)'|\b(?:import|def|from|return|for|in|while|if|else|function|const|let|print|var|class|public|int|void)\b|\b\d+\b)/);
+  const chunks=text.split(/(#[^\n]*|\/\/.*|"(?:[^"]*)"|'(?:[^']*)'|\b(?:import|def|from|return|for|in|while|if|else|function|const|let|print|var|class|public|int|void)\b|\b\d+\b)/);
   for(const token of chunks){
    label(token,x,y,15,/^(#|\/\/)/.test(token)?dim:/^['"]/.test(token)?mint:/^\d/.test(token)?gold:/^[a-z]+$/.test(token)?blue:fg,'left',555,mono);
    x+=c.measureText(token).width;
   }
-  if(line.length>56)label('…',587,y,15,dim,'right');
  }
 },ui=>{
- const {panel,tools,s,action,select,title,commit,report,row,alive}=ui;
+ const {panel,tools,s,action,select,title,commit,report,row,alive,refresh}=ui;
  const add=file=>{if(s.files.length>=12){report('Projekt već ima 12 datoteka.');return;}s.files.push(file);s.i=s.files.length-1;commit('Dodana datoteka');build();};
  function build(){
   panel.replaceChildren();tools.replaceChildren();
@@ -162,11 +170,17 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
    f.body=area.value;f.line=f.body.slice(0,area.selectionStart).split('\n').length-1;
    commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+' · '+f.name+' · redak '+(f.line+1));
   };
-  area.oninput=sync;
+  const scroll=el('label','',panel,'f10field'),scrollText=el('span','',scroll),r=el('input','',scroll);
+  r.type='range';r.step=1;r.setAttribute('aria-label','Pomak pregleda');
+  const syncScroll=()=>{const n=f.body.split('\n').length;r.min=1;r.max=Math.max(1,n);r.value=f.line+1;r.disabled=n<=11;scrollText.textContent='Pomak pregleda · redak '+(f.line+1)+' od '+n;};
+  r.oninput=()=>{f.line=+r.value-1;syncScroll();refresh();};
+  r.onchange=()=>commit('Pregled · redak '+r.value);
+  syncScroll();
+  area.oninput=e=>{sync(e);syncScroll();};
   area.onkeydown=e=>{
    if(e.key==='Tab'&&!e.shiftKey){
     e.preventDefault();if(area.value.length+4-(area.selectionEnd-area.selectionStart)>50000)return;
-    area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();
+    area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();syncScroll();
    }
   };
   const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
@@ -179,12 +193,44 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
   };
   const controls=row();action(controls,'Uvezi kod',()=>entry.click()).disabled=s.files.length>=12;
   action(controls,'Ukloni datoteku',()=>{s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
-  action(tools,'Preuzmi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
+  action(tools,'Izvezi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
   action(tools,'IPYNB',()=>Labs.output({kind:'code',files:s.files}));
   el('small','Kod se ne izvršava. Reprodukcija prati izmjene u ovom editoru. Uvoz dodaje jednu zatečenu verziju.',panel);
  }build();
 });
 const filmTime=s=>s.shots.reduce((t,q)=>t+q.sec,0);
+// Izvoz animatika u WebM: kadrovi se crtaju u stvarnom vremenu na skriveno platno, a MediaRecorder
+// snima tok platna (i neobaveznu zvučnu podlogu). Traje koliko i film.
+function filmWebm(s,sound,progress){
+ return new Promise((resolve,reject)=>{
+  const mime=typeof MediaRecorder!=='undefined'&&HTMLCanvasElement.prototype.captureStream&&['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)return reject(Error('support'));
+  const cv=document.createElement('canvas');cv.width=1200;cv.height=720;
+  const c=cv.getContext('2d'),total=filmTime(s),stream=cv.captureStream(30),parts=[];
+  let ctx=null,src=null;
+  try{
+   if(sound){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();const dest=ctx.createMediaStreamDestination();
+    src=ctx.createBufferSource();src.buffer=sound;src.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+   }
+  }catch{ctx=src=null;}
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4e6});
+  rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
+  rec.onstop=()=>{ctx?.close().catch(()=>{});resolve(new Blob(parts,{type:'video/webm'}));};
+  rec.onerror=()=>reject(Error('rec'));
+  const frame=sec=>{
+   let i=0,t=sec;while(i+1<s.shots.length&&t>=s.shots[i].sec)t-=s.shots[i++].sec;
+   c.setTransform(2,0,0,2,0,0);filmFrame(c,s,i,Math.min(1,t/s.shots[i].sec));
+  };
+  frame(0);rec.start(250);
+  if(src){src.start();try{src.stop(ctx.currentTime+total);}catch{}}
+  const t0=performance.now();
+  (function loop(now){
+   const sec=Math.min(total,(now-t0)/1000);frame(sec);progress?.(sec,total);
+   if(sec>=total)setTimeout(()=>rec.stop(),300);else requestAnimationFrame(loop);
+  })(t0);
+ });
+}
 function filmFrame(c,s,i,t){
  const {rect,label,path,dot}=draw(c,'#101418'),q=s.shots[i];
  const [top,bottom,water,cliff,sun]=[['#526488','#ffd2ac','#56828a','#273c50','#fff1ce'],['#5395ba','#d2e6df','#368190','#173e51','#fff9ec'],['#33334d','#eb8a75','#384c6a','#1c2338','#ffc392']][q.sky];
@@ -216,8 +262,8 @@ function filmFrame(c,s,i,t){
 register('cinema',()=>({i:0,shots:['Svjetionik','Prelazak','Zadnji brod'].map((name,i)=>({name,sec:i+2,zoom:100+20*i,sky:i,motion:i,blank:false,ink:[]}))}),
 s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1,20)&&integer(q.motion,0,2)&&integer(q.sky,0,2)&&typeof q.blank==='boolean'&&validInk(q.ink)),
 (c,s)=>filmFrame(c,s,s.i,.5),ui=>{
- const {canvas,panel,tools,action,range,select,title,s,commit,row,refresh}=ui;
- let raf=0,play,startTime,offset=0;
+ const {canvas,panel,tools,action,range,select,title,s,commit,row,refresh,report}=ui;
+ let raf=0,play,startTime,offset=0,sound=null,soundName='';
  const stop=()=>{cancelAnimationFrame(raf);raf=0;play.textContent='Pokreni film';offset=0;refresh();};
  function show(seconds){
   let i=0,t=seconds;
@@ -238,6 +284,26 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
     raf=requestAnimationFrame(loop);
    }raf=requestAnimationFrame(loop);
   });
+  const exp=action(tools,'Izvezi WebM',async()=>{
+   stop();exp.disabled=true;
+   try{
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
+    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
+   }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
+   exp.textContent='Izvezi WebM';exp.disabled=false;
+  });
+  const audio=el('input','',panel);audio.type='file';audio.accept='audio/*';audio.hidden=true;
+  const soundBtn=action(tools,sound?'Ukloni zvuk':'Zvučna podloga',()=>{if(sound){sound=null;soundName='';build();}else audio.click();});
+  if(soundName)el('small','Zvučna podloga za izvoz: '+soundName+' (ne sprema se u rad).',panel);
+  audio.onchange=async()=>{
+   const f=audio.files[0];audio.value='';if(!f)return;
+   try{
+    if(f.size>15e6)throw Error();
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    try{sound=await ctx.decodeAudioData(await f.arrayBuffer());}finally{ctx.close().catch(()=>{});}
+    soundName=f.name.slice(0,60);build();
+   }catch{report('Odaberi zvučnu datoteku do 15 MB (MP3, WAV, OGG).');}
+  };
   const slider=el('input','',bar);slider.type='range';slider.min=0;slider.max=total;slider.step=.01;slider.value=0;slider.setAttribute('aria-label','Vrijeme filma');
   slider.oninput=()=>{cancelAnimationFrame(raf);raf=0;offset=+slider.value;play.textContent='Nastavi';show(offset);};
   el('span',total+' s',bar);
@@ -262,12 +328,54 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   }
   action(buttons,'Dupliciraj',()=>{s.shots.splice(++s.i,0,structuredClone(q));change('Novi kadar');}).disabled=s.shots.length>=16;
   action(buttons,'Ukloni',()=>{s.shots.splice(s.i,1);s.i=Math.min(s.i,s.shots.length-1);change('Uklonjen kadar');}).disabled=s.shots.length===1;
-  el('small','Odaberi kadar u nizu i skiciraj po slici. Izbor praznog kadra uklanja pozadinu.',panel);
+  el('small','Odaberi kadar u nizu i skiciraj po slici. Izbor praznog kadra uklanja pozadinu. Izvoz WebM traje koliko i film.',panel);
   writer({...ui,commit:l=>{commit(l);update();}},()=>q.ink,()=>0,()=>{stop();slider.value=0;return true;});
   panel.oninput=()=>{if(raf||offset){stop();slider.value=0;}};
  }build();return ()=>cancelAnimationFrame(raf);
 });
 const textiles=['#B8664C','#4D817D','#6177A1','#A17C99','#BB935A','#393E4E'];
+// Obris modela u jedinicama skice. Za krojni arak vrijedi 1 jedinica = 4 mm.
+function garmentOutline(p){
+ const {d:h,hem:w,waist:v,sleeve:n}=p;
+ const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
+ if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
+ if(p.neck===1)outline.push([0,44]);
+ if(p.neck===2)outline.push([29,26],[-29,26]);
+ outline.push(outline[0]);
+ return outline;
+}
+const MM=4,SHEET_BAND=115;
+// Krojni arak u stvarnom mjerilu: točke u milimetrima, pomaknute da je najmanji x i y 15 mm.
+function pattern(p){
+ const raw=garmentOutline(p).map(([x,y])=>[x*MM,y*MM]);
+ const minX=Math.min(...raw.map(q=>q[0])),maxX=Math.max(...raw.map(q=>q[0])),minY=Math.min(...raw.map(q=>q[1])),maxY=Math.max(...raw.map(q=>q[1]));
+ const pts=raw.map(([x,y])=>[+(x-minX+15).toFixed(1),+(y-minY+15).toFixed(1)]);
+ const W=Math.ceil(maxX-minX+30),H=Math.ceil(maxY-minY+30)+SHEET_BAND;
+ return {pts,W,H,body:H-SHEET_BAND};
+}
+const esc=t=>String(t).replace(/[<>&"]/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[x]);
+function patternContent(p,name){
+ const d='M'+p.pts.map(q=>q.join(' ')).join(' L')+' Z',y=p.body+10;
+ return '<path d="'+d+'" fill="none" stroke="#000" stroke-width="0.5"/>'
+  +'<rect x="15" y="'+y+'" width="100" height="100" fill="none" stroke="#000" stroke-width="0.5"/>'
+  +'<text x="65" y="'+(y+52)+'" font-family="Arial, sans-serif" font-size="9" text-anchor="middle">kontrola 10 × 10 cm</text>'
+  +'<text x="125" y="'+(y+14)+'" font-family="Arial, sans-serif" font-size="9">'+esc(name)+' · krojni dio u mjerilu 1:1</text>'
+  +'<text x="125" y="'+(y+28)+'" font-family="Arial, sans-serif" font-size="7">Linija je rub gotovog dijela, šavni dodatak dodaj sam.</text>'
+  +'<text x="125" y="'+(y+40)+'" font-family="Arial, sans-serif" font-size="7">Ispis bez prilagodbe veličine (100 %). Kvadrat mora mjeriti 10 cm.</text>';
+}
+// Cijeli arak: jedna SVG datoteka čije su jedinice milimetri.
+const patternSvg=(p,name)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+p.W+'mm" height="'+p.H+'mm" viewBox="0 0 '+p.W+' '+p.H+'">'+patternContent(p,name)+'</svg>';
+// Ispis na A4 list po list: svaka stranica pokriva 190 × 277 mm uz oznake kutova i broj stranice.
+function patternPages(p,name){
+ const cols=Math.ceil(p.W/190),rows=Math.ceil(p.H/277),pages=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const x=c*190,y=r*277,mark=(mx,my)=>'<path d="M'+(mx-6)+' '+my+'H'+(mx+6)+'M'+mx+' '+(my-6)+'V'+(my+6)+'" stroke="#000" stroke-width="0.3"/>';
+  pages.push({col:c,row:r,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="'+(x-10)+' '+(y-10)+' 210 297"><rect x="'+(x-10)+'" y="'+(y-10)+'" width="210" height="297" fill="#fff"/>'
+   +patternContent(p,name)+mark(x,y)+mark(x+190,y)+mark(x,y+277)+mark(x+190,y+277)
+   +'<text x="'+(x+4)+'" y="'+(y+8)+'" font-family="Arial, sans-serif" font-size="6">List '+(r*cols+c+1)+' / '+cols*rows+' · red '+(r+1)+', stupac '+(c+1)+'</text></svg>'});
+ }
+ return {cols,rows,pages};
+}
 const garment=i=>({name:['Lan','Val','Sol'][i],d:[199,255,225][i],sleeve:[68,110,38][i],hem:[94,70,102][i],waist:47,theme:[1,0,4][i],print:i+1,neck:i});
 register('fashion',()=>({i:1,pieces:[0,1,2].map(garment)}),
 s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,104)&&integer(p.sleeve,10,135)&&integer(p.waist,36,55)&&integer(p.theme,0,5)&&integer(p.print,0,4)&&integer(p.neck,0,2)),
@@ -278,11 +386,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   const {d:h,hem:w,waist:v,sleeve:n}=p;
   if(start+i===s.i){rect(x-94,4,188,352,'#ffffff08');rect(x-80,352,160,2,gold);}
   c.save();c.translate(x,42);c.scale(.75,.95);
-  const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
-  if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
-  if(p.neck===1)outline.push([0,44]);
-  if(p.neck===2)outline.push([29,26],[-29,26]);
-  outline.push(outline[0]);path(outline,textiles[p.theme],1,true);c.save();c.clip();
+  const outline=garmentOutline(p);path(outline,textiles[p.theme],1,true);c.save();c.clip();
   if(p.print===1||p.print===2)for(let j=-9;j<=9;j++)rect(j*14,0,2,280,'#fff5');
   if(p.print===2)for(let y=0;y<280;y+=14)rect(-130,y,260,3,'#2225');
   if(p.print===3)for(let j=-5;j<=5;j++)for(let y=0;y<14;y++)dot(j*23+(y%2?10:0),y*20,3,'#fff9');
@@ -298,7 +402,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   label(p.name,x,327,18,start+i===s.i?gold:fg,'center',174,'Georgia');
  }
 },ui=>{
- const {s,panel,tools,action,select,title,range,commit,row,gestures}=ui;
+ const {s,panel,tools,action,select,title,range,commit,row,gestures,report}=ui;
  function choose(i){s.i=i;commit('Odabir modela');build();}
  function build(){
   panel.replaceChildren();tools.replaceChildren();
@@ -314,20 +418,45 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   for(const [key,name,labels] of [['print','Tkanina',['Jednobojna','Pruge','Karirana','Točkice','Kose linije']],['neck','Ovratnik',['Okrugli','V izrez','Četvrtasti']]])
    select(name,labels,p[key],v=>{p[key]=v;commit(name);});
   for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max);
-  el('small','Dodirni model za odabir. Mjere su relativne proporcije skice.',panel);
+  action(tools,'Krojni arak (SVG, mm)',()=>download(new Blob([patternSvg(pattern(p),p.name)],{type:'image/svg+xml'}),'Kroj-'+(p.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'model')+'.svg'));
+  action(tools,'Ispis na A4 listove',()=>{
+   const sheets=patternPages(pattern(p),p.name);
+   const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Krojni arak</title><style>@page{size:210mm 297mm;margin:0}body{margin:0;background:#888}svg{display:block;width:210mm;height:297mm;margin:0 auto 6px;background:#fff;page-break-after:always}@media print{body{background:none}svg{margin:0}}</style></head><body>'+sheets.pages.map(q=>q.svg).join('')+'</body></html>';
+   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.');
+  });
+  el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
  gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
 });
+// Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
+const bgPictures=new Map();
+function backdrop(src){
+ if(!src)return null;
+ let e=bgPictures.get(src);
+ if(!e){
+  const img=new Image();e={img,ok:false};bgPictures.set(src,e);
+  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
+ }
+ return e.ok?e.img:null;
+}
+const validBg=b=>b===undefined||typeof b==='string'&&b.length<=70000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b);
 const atlas=()=>({i:0,layer:0,hide:false,points:[
  {name:'Lubanja',x:300,y:41},{name:'Rebra',x:277,y:106},{name:'Kralježnica',x:300,y:143},{name:'Zdjelica',x:320,y:170},{name:'Bedrena kost',x:276,y:216},{name:'Podlaktica',x:371,y:171}
 ]});
-register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,600)&&inRange(p.y,0,360))&&integer(s.layer,0,1)&&typeof s.hide==='boolean',
+register('anatomy',atlas,s=>list(s,'points',18,p=>txt(p.name,38)&&inRange(p.x,0,600)&&inRange(p.y,0,360))&&integer(s.layer,0,2)&&typeof s.hide==='boolean'&&validBg(s.bg),
 (c,s)=>{
  const {path,dot,rect,label}=draw(c,'#12191f'),skin='#365263',bone='#ebd9b7';
- for(let i=0;i<34;i++)rect(294,i*10+12,12,1,rule);
- label('01   /   '+(s.layer?'Obris':'Kostur'),18,20,13,dim);
- label('Prednja strana',582,20,13,dim,'right');
- dot(300,39,23,skin,27);path([[300,58],[300,84]],skin,24);
+ const photo=s.layer===2?backdrop(s.bg):null;
+ if(s.layer!==2)for(let i=0;i<34;i++)rect(294,i*10+12,12,1,rule);
+ label('01   /   '+(['Kostur','Obris','Vlastita slika'][s.layer]),18,20,13,dim);
+ label(s.layer===2?'Vlastita podloga':'Prednja strana',582,20,13,dim,'right');
+ if(s.layer===2){
+  if(photo){const k=Math.min(600/photo.width,360/photo.height);c.drawImage(photo,(600-photo.width*k)/2,(360-photo.height*k)/2,photo.width*k,photo.height*k);}
+  else label(s.bg?'Slika se učitava':'Odaberi sliku za označavanje',300,180,15,dim,'center');
+ }
+ else{dot(300,39,23,skin,27);path([[300,58],[300,84]],skin,24);
  const silhouette=[[300,74],[341,78],[343,102],[329,140],[336,176],[320,193],[280,193],[264,176],[271,140],[257,102],[259,78]];
  path(silhouette,skin,1,true);
  for(const dir of [-1,1]){
@@ -355,12 +484,14 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   for(const x of [293,307])dot(x,42,4,skin,3);
   dot(300,49,2,skin,3);rect(293,54,14,1,skin);
  }
+ }
  // Distribute connected callouts independently on both sides.
  for(const right of [false,true]){
   const group=s.points.map((p,j)=>({...p,j})).filter(p=>(p.x>=300)===right).sort((a,b)=>a.y-b.y);
   let y=25;
   group.forEach((p,j)=>{
-   y=Math.min(334-(group.length-j-1)*21,Math.max(p.y,y+21));
+   const step=Math.min(21,309/group.length);
+   y=Math.min(334-(group.length-j-1)*step,Math.max(p.y,y+step));
    const col=s.i===p.j?gold:mint,end=right?439:161;
    path([[p.x,p.y],[right?422:178,y],[end,y]],col,1.3);
    dot(p.x,p.y,5,dark);dot(p.x,p.y,3.8,col);
@@ -369,19 +500,54 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   });
  }
 },ui=>{
- const {s,panel,tools,select,title,action,commit,refresh,gestures}=ui;
+ const {s,panel,tools,select,title,action,commit,refresh,gestures,report}=ui;
+ let answers=[],checked=false;
+ const onRepaint=()=>refresh();window.addEventListener('studio13-repaint',onRepaint);
+ async function pickPhoto(file){
+  if(!file||file.size>12e6)return report('Odaberi sliku do 12 MB.');
+  try{
+   const bitmap=await createImageBitmap(file);
+   for(const [max,q] of [[600,.72],[480,.6],[360,.5],[280,.45]]){
+    const k=Math.min(1,max/bitmap.width,max*.6/bitmap.height),cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(bitmap.width*k));cv.height=Math.max(1,Math.round(bitmap.height*k));
+    const g=cv.getContext('2d');g.fillStyle='#12191f';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bitmap,0,0,cv.width,cv.height);
+    const url=cv.toDataURL('image/jpeg',q);
+    if(url.length<=70000){s.bg=url;s.layer=2;commit('Vlastita slika');build();return;}
+   }
+   report('Slika je prevelika za spremanje u radu. Smanji je ili izreži.');
+  }catch{report('Slika se ne može otvoriti.');}
+ }
  function build(){
   panel.replaceChildren();tools.replaceChildren();
-  select('Prikaz',['Kostur','Obris'],s.layer,i=>{s.layer=i;commit('Prikaz tijela');},tools);
+  select('Prikaz',['Kostur','Obris','Vlastita slika'],s.layer,i=>{s.layer=i;commit('Prikaz tijela');build();},tools);
+  if(s.layer===2){
+   const file=el('input','',panel);file.type='file';file.accept='image/*';file.hidden=true;file.onchange=()=>{const f=file.files[0];file.value='';pickPhoto(f);};
+   action(tools,s.bg?'Zamijeni sliku':'Odaberi sliku',()=>file.click());
+   if(s.bg)action(tools,'Ukloni sliku',()=>{delete s.bg;commit('Uklonjena slika');build();});
+  }
   action(tools,s.hide?'Otkrij nazive':'Sakrij nazive',()=>{s.hide=!s.hide;commit('Oznake za vježbu');build();});
   const p=s.points[s.i];
   const options=select('Struktura',s.points.map((q,i)=>s.hide?'Oznaka '+(i+1):(i+1)+'. '+q.name),s.i,i=>{s.i=i;commit('Aktivna struktura');build();});
   if(!s.hide){
    title('Naziv strukture',p,'name',38,()=>options.options[s.i].textContent=(s.i+1)+'. '+p.name);
-   action(panel,'Dodaj oznaku',()=>{s.points.push({name:'Nova oznaka',x:300,y:115});s.i=s.points.length-1;commit('Nova oznaka');build();}).disabled=s.points.length>=14;
+   action(panel,'Dodaj oznaku',()=>{s.points.push({name:'Nova oznaka',x:300,y:115});s.i=s.points.length-1;commit('Nova oznaka');build();}).disabled=s.points.length>=18;
    action(panel,'Ukloni oznaku',()=>{s.points.splice(s.i,1);s.i=Math.min(s.i,s.points.length-1);commit('Uklonjena oznaka');build();}).disabled=s.points.length===1;
   }
-  el('small',s.hide?'Pokušaj imenovati svaku označenu strukturu prije otkrivanja naziva. Skriveni nazivi ostaju u privatnoj bilješci.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Prikaz je pojednostavnjen za vježbu.',panel);
+ if(s.hide){
+   const box=el('div','',panel,'f10quiz');
+   s.points.forEach((q,i)=>{
+    const l=el('label','Oznaka '+(i+1),box,'f10field'),f=el('input','',l);f.type='text';f.maxLength=38;f.value=answers[i]||'';f.autocomplete='off';
+    f.setAttribute('aria-label','Naziv za oznaku '+(i+1));
+    if(checked)f.setAttribute('aria-invalid',String(fold(f.value)!==fold(q.name)));
+    f.oninput=()=>{answers[i]=f.value;checked=false;result.textContent='';};
+   });
+   var result=el('strong','',panel);
+   if(checked)result.textContent='Točno '+quizScore(s.points,answers)+' od '+s.points.length;
+   const row=el('div','',panel,'f10row');
+   action(row,'Provjeri odgovore',()=>{checked=true;build();});
+   action(row,'Počni ispočetka',()=>{answers=[];checked=false;build();});
+  }
+  el('small',s.hide?'Upiši naziv uz svaku oznaku i provjeri. Razlika u velikim slovima i kvačicama se ne računa. Odgovori se ne spremaju.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Obrazovna shema za vježbu, nije za kliničku uporabu.',panel);
  }build();
  let dirty=false;
  function move([x,y]){if(!s.hide){Object.assign(s.points[s.i],{x,y});dirty=true;refresh();}}
@@ -389,6 +555,7 @@ register('anatomy',atlas,s=>list(s,'points',14,p=>txt(p.name,38)&&inRange(p.x,0,
   const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11);
   if(i>=0){s.i=i;dirty=true;refresh();}else move(p);
  },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}});
+ return ()=>window.removeEventListener('studio13-repaint',onRepaint);
 });
 const finance=s=>{
  let cash=s.start,net=0,rev=0,expenses=0;
@@ -401,7 +568,7 @@ const finance=s=>{
 };
 const money=v=>num(v)+' €';
 register('economy',()=>({rows:[[18,35,11,600],[28,35,12,630],[42,35,12,630],[55,38,12,700],[56,38,13,700],[64,39,14,700]],start:1000,volume:100,chart:0}),
-s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
+s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
 (c,s)=>{
  const {rect,label,dot,path}=draw(c),{calc,net,cash,rev,expenses}=finance(s);
  const values=s.chart?calc.map(q=>q.cash):calc.flatMap(q=>[q.income,q.expense]);
@@ -418,7 +585,7 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  calc.forEach((v,i)=>{
   if(s.chart)dot(x(i),y(v.cash),4.5,v.cash<0?red:blue);
   else{const bw=Math.min(28,w*.33);rect(x(i)-bw-1,y(v.income),bw,y(0)-y(v.income),mint);rect(x(i)+1,y(v.expense),bw,y(0)-y(v.expense),gold);}
-  label(i+1,x(i),302,13,dim,'center');
+  if(calc.length<=12||i%3===0)label(i+1,x(i),302,13,dim,'center');
  });
  label(s.chart?'Stanje na kraju mjeseca':'Prihodi i rashodi po mjesecima',22,335,15,s.chart?blue:fg);
  label('Završno stanje  '+money(cash),578,335,15,cash<0?red:blue,'right',280);
@@ -427,9 +594,9 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Preuzmi CSV',()=>{
-   const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash].map(x=>Number(x.toFixed(2))).join(','));
-   download(new Blob(['\ufeffMjesec,Količina,Cijena,Trošak po jedinici,Stalni troškovi,Prilagođena količina,Prihodi,Rashodi,Rezultat,Stanje\r\n'+lines.join('\r\n')],{type:'text/csv'}),'Plan-radionice.csv');
+  action(tools,'Izvezi CSV',()=>{
+   const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash]);
+   download(new Blob([Format13.csv(['Mjesec','Količina','Cijena','Trošak po jedinici','Stalni troškovi','Prilagođena količina','Prihodi','Rashodi','Rezultat','Stanje'],lines)],{type:'text/csv;charset=utf-8'}),'Plan-radionice.csv');
   });
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
@@ -446,10 +613,11 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
    r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01));
   });
   const buttons=row();
-  action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===12;
+  action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===36;
   action(buttons,'Ukloni zadnji',()=>{s.rows.pop();commit('Uklonjen mjesec');build();}).disabled=s.rows.length===1;
   input(el('label','Početno stanje (€)',panel,'f10field'),s,'start','Početno stanje',.01);
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
+if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
 })();

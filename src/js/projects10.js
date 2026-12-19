@@ -39,24 +39,23 @@ function triple10(d,rows){
  btn('Natrag u portfelj',portfolio,'minor',box);
 }
 function roadmap10(){
- const area=modal('Plan razvoja Studija','plan10');
- el('small','Radni prototip V11 · Funkcije iz više razvojnih faza dostupne su u istom izdanju.',area);
+ const area=modal('Vodič kroz Studio','plan10');
+ el('small','Što sve možeš raditi u Studiju. Sve ostaje na tvom uređaju.',area);
  const list=el('div','',area,'road10');
- const row=(v,title,copy,actions)=>{
-   const card=el('section','',list);el('small',v,card);el('h3',title,card);el('p',copy,card);
-   const group=el('div','',card,'proButtons10');
-   for(const [name,fn] of actions)btn(name,fn,'',group);
+ const row=(group,title,copy,actions)=>{
+   const card=el('section','',list);el('small',group,card);el('h3',title,card);el('p',copy,card);
+   const buttons=el('div','',card,'proButtons10');
+   for(const [name,fn] of actions)btn(name,fn,'',buttons);
  };
- row('V7','Beskonačno platno','Prstima pomakni i povećaj prikaz. Rotiraj i spoji tekst, rukopis, fotografije, formule i modele.',[['Otvori platno',()=>boardOpen(true)]]);
- row('V8','Reprodukcija i varijante','Istraži zapise pojedinog objekta, četiri trake, brisanje, poništavanje, oznake i usporedbu. U portfelju usporedi tri varijante.',[['Tragovi',()=>boardOpen(true,true)],['Portfelj',portfolio]]);
- for(const [v,title,keys] of [['V9','Specijalizirani alati',['tech','arch','art','circuit','music','graphic']],['V10','Šest dodatnih studija',['math','code','cinema','fashion','anatomy','economy']]]){
-   row(v,title,'Otvori ogledni projekt, promijeni parametre i reproduciraj promjene.',keys.map(key=>[name10(key),()=>startPro10(key)]));
+ row('Crtanje','Beskonačno platno','Prstima pomakni i povećaj prikaz. Rotiraj i spoji tekst, rukopis, fotografije, formule i modele.',[['Otvori platno',()=>boardOpen(true)]]);
+ row('Povijest','Reprodukcija i varijante','Istraži zapise pojedinog objekta, četiri trake, brisanje, poništavanje, oznake i usporedbu. U portfelju usporedi tri varijante.',[['Tragovi',()=>boardOpen(true,true)],['Portfelj',portfolio]]);
+ for(const [group,title,keys] of [['Studiji','Specijalizirani alati',['tech','arch','art','circuit','music','graphic']],['Studiji','Dodatni studiji',['math','code','cinema','fashion','anatomy','economy']]]){
+   row(group,title,'Otvori ogledni projekt, promijeni parametre i reproduciraj promjene.',keys.map(key=>[name10(key),()=>startPro10(key)]));
  }
- row('V10','Dorada uz komentar','Na izvornoj fazi dodaj oznake, promijeni tekst i spremi novo izdanje. Potezi ostaju u privatnoj povijesti.',[['Isprobaj doradu',example10],['Mentorstvo',mentorIntro9.bind(null,doc)]]);
- row('V11','Projekti i reprodukcija','Istraži kako su povezani skica, 3D model, mentorov komentar i varijante iste kuće.',[['Projekti',()=>home11()],['Reprodukcija',()=>replay11(house11())],['Stablo',()=>tree11(house11())]]);
- row('V11','Privatnost, uređaji i portfelj','Privatni rad, rezultat, izbor faza ili puna reprodukcija uz razmjenu suglasnosti. Lokalni otisci i priprema vremenskog žiga. Identitet sudionika nije potvrđen.',[['Pristup',privacy7],['Moji uređaji',deviceMenu],['Provjera',integrity7]]);
- row('V11','Predlošci za kolegije','Nastavnik može izabrati studio, vrstu zadatka i početni radni prostor. Student može preuzeti predložak i prilagoditi ga.',[['Predlošci',()=>templates()]]);
- row('V12','Ductura Connect','Uvezi evidenciju odabranih datoteka iz vanjskih programa. Izravna integracija u studentski editor pripremljena je zasebno. Praćenje bilježi spremljene verzije i ne vidi naredbe drugih programa.',[['Vanjski projekti',()=>bridge10()],['Uvoz u rad',handoff7]]);
+ row('Fakultet','Dorada uz komentar','Na izvornoj fazi dodaj oznake, promijeni tekst i spremi novo izdanje. Potezi ostaju u privatnoj povijesti.',[['Isprobaj doradu',example10],['Mentorstvo',mentorIntro9.bind(null,doc)]]);
+ row('Projekti','Projekti i reprodukcija','Istraži kako su povezani skica, 3D model, komentar i varijante iste kuće.',[['Projekti',()=>home11()],['Reprodukcija',()=>replay11(house11())],['Stablo',()=>tree11(house11())]]);
+ row('Privatnost','Privatnost, uređaji i portfelj','Privatni rad, rezultat, izbor faza ili puna reprodukcija uz razmjenu suglasnosti. Lokalni otisci i priprema vremenskog žiga. Identitet sudionika nije potvrđen.',[['Pristup',privacy7],['Moji uređaji',deviceMenu],['Provjera',integrity7]]);
+ row('Fakultet','Predlošci za kolegije','Nastavnik može izabrati studio, vrstu zadatka i početni radni prostor. Student može preuzeti predložak i prilagoditi ga.',[['Predlošci',()=>templates()]]);
+ row('Ductura','Ductura Connect','Uvezi evidenciju odabranih datoteka iz vanjskih programa. Praćenje bilježi spremljene verzije i ne vidi naredbe drugih programa.',[['Vanjski projekti',()=>bridge10()],['Uvoz u rad',handoff7]]);
  btn('Natrag na studije',studios,'minor',area);
- if(location.protocol!=='file:'&&!document.documentElement.hasAttribute('data-portable')){const archive=el('a','Arhiva prethodnih verzija',area,'versions9');archive.href='Ductura-Verzije.html';archive.target='_blank';archive.rel='noopener';}
 }

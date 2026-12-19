@@ -3,10 +3,21 @@
   "private": true,
   "description": "Ductura Studio: lokalna bilježnica za skice (mobitel, tablet s olovkom, računalo); uvoz u Ducturu paketom .ductura",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:debug": "node scripts/build.mjs --debug",
     "test": "node --test test/*.test.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "lint": "eslint .",
+    "test:e2e": "npm run build && node test/e2e/smoke.mjs && node test/e2e/olovka.mjs && node test/e2e/regresija.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "playwright": "1.57.0"
   }
 }

@@ -2,9 +2,11 @@
 <html lang="hr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; media-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101112">
-<title>Ductura Studio 11 · Projekti</title>
+<title>Ductura Studio</title>
 <link rel="icon" href="data:,">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -37,14 +39,20 @@
 <link rel="stylesheet" href="css/share11.css?v=12">
 <link rel="stylesheet" href="css/recovery11.css?v=12">
 <link rel="stylesheet" href="css/izvoz12.css?v=12">
+<link rel="stylesheet" href="css/privacy12.css?v=12">
+<link rel="stylesheet" href="css/pristup13.css?v=12">
+<link rel="stylesheet" href="css/ux13.css?v=12">
+<link rel="stylesheet" href="css/podaci13.css?v=12">
 </head>
 <body class="boot11">
 <style>
 html{background:#101112}
 .boot11:after{content:"Ductura";position:fixed;inset:0;display:grid;place-items:center;z-index:10000;background:#101112;color:#e1c592;font:600 23px system-ui;letter-spacing:-.055em;pointer-events:none;animation:openStudio11 0s 8s forwards}
 @keyframes openStudio11{to{visibility:hidden}}
+.sprite12{position:absolute;width:0;height:0;overflow:hidden}
+.mul12{mix-blend-mode:multiply}
 </style>
-<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<svg class="sprite12" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.2" width="14.4" height="10.6" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -112,12 +120,17 @@ html{background:#101112}
 <symbol id="i-minus7" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
 <symbol id="i-board7" viewBox="0 0 24 24"><path d="M3 4h18v14H3z M9 22l3-4 3 4 M7 9h5m-5 4h10"/></symbol>
 <symbol id="i-link7" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l4-4a4 4 0 1 0-6-6l-2 2 M14 10a4 4 0 0 0-6 0l-4 4a4 4 0 1 0 6 6l2-2"/></symbol>
+<!-- Gradijenti alata za crtanje (olovka, marker, gumica) -->
+<linearGradient id="wood"><stop stop-color="#857666"/><stop offset=".29" stop-color="#f8e6d0"/><stop offset="1" stop-color="#997e65"/></linearGradient>
+<linearGradient id="pencil"><stop stop-color="#85888a"/><stop offset=".25" stop-color="#eee"/><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="#87888b"/></linearGradient>
+<linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient>
+<linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient>
 <symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs></svg>
 <div id="app" data-view="ink">
 <header>
  <button class="brand" id="homeKey11" aria-label="Moji projekti" title="Moji projekti"><svg class="logo" viewBox="0 0 38 38" fill="none" aria-hidden="true"><path d="M5 30 12 7c7-2 20-3 19 8-1 10-13 18-25 16" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 25C8 18 17 13 24 12c-6 2-13 8-18 17L2 25" fill="currentColor"/><path d="M10 32C15 26 19 19 20 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Ductura</span></button>
  <span class="sep brandsep"></span>
- <button id="library" class="textbtn" aria-label="Moja bilježnica"><span id="docTitle">Moja bilježnica</span><i data-icon="down"></i></button>
+ <button id="library" class="textbtn" aria-label="Moji projekti"><span id="docTitle">Moji projekti</span><i data-icon="down"></i></button>
  <div class="spacer"></div>
  <nav id="modes" aria-label="Način rada">
  <button id="modeText" data-view="text" aria-pressed="false"><i data-icon="letters"></i>Tekst</button>
@@ -157,22 +170,19 @@ html{background:#101112}
   <div class="dock" id="history"><button id="undo" title="Poništi" aria-label="Poništi"><i data-icon="undo"></i></button><button id="redo" title="Ponovi" aria-label="Ponovi"><i data-icon="redo"></i></button></div>
   <div class="dock" id="tools">
    <button id="pen" class="tool" aria-label="Olovka" title="Olovka" aria-pressed="true">
-   <svg viewBox="0 0 34 68"><defs>
-    <linearGradient id="wood"><stop stop-color="#857666"/><stop offset=".29" stop-color="#f8e6d0"/><stop offset="1" stop-color="#997e65"/></linearGradient>
-    <linearGradient id="pencil"><stop stop-color="#85888a"/><stop offset=".25" stop-color="#eee"/><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="#87888b"/></linearGradient>
-   <symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <path d="M9 68V26l6.9-23q1.1-3 2.2 0L25 26v42" fill="url(#wood)"/>
    <path d="M13.7 10.8 16 3Q17 0 18 3l2.4 7.8Q17 9 13.7 10.8" fill="var(--selectedInk)"/>
    <path d="M9 68V26q2-5 4.5-.6 3.5-6 7 0 2-4.4 4.5.6v42" fill="url(#pencil)"/>
-   <path d="M9 37h16v6H9z" fill="var(--selectedInk)" style="mix-blend-mode:multiply"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
+   <path d="M9 37h16v6H9z" fill="var(--selectedInk)" class="mul12"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
    </svg></button>
    <button id="marker" class="tool" title="Marker" aria-label="Marker" aria-pressed="false">
-   <svg viewBox="0 0 34 68"><defs><linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <path d="M11 18V8L23 2v16Z" fill="var(--markInk)"/><path d="M10 13h14v8l4 8v39H6V29l4-8Z" fill="url(#barrel)"/>
-   <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" style="mix-blend-mode:multiply"/>
+   <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" class="mul12"/>
    <path d="M6 29h22" stroke="#161515" opacity=".4"/></svg></button>
    <button id="eraser" class="tool" title="Gumica" aria-label="Gumica" aria-pressed="false">
-   <svg viewBox="0 0 34 68"><defs><linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
+   <svg viewBox="0 0 34 68">
    <rect x="6" y="6" width="22" height="56" rx="5" fill="url(#rubber)"/><path d="M6 24h22v44H6z" fill="url(#barrel)"/><path d="M6 26h22m-22 3h22" stroke="#252528" opacity=".3"/></svg></button>
    <span class="sep"></span>
    <button id="width" aria-label="Debljina poteza" title="Debljina poteza"><i data-icon="width"></i></button>
@@ -201,7 +211,7 @@ html{background:#101112}
    <div id="saveState"></div><div id="work7"><button id="board7" aria-label="Otvori platno"><i data-icon="board7"></i><span>Platno</span></button><button id="studios" aria-label="Odaberi studio">Studiji</button></div>
    <div id="reviewActions" hidden>
     <button id="resume"><i data-icon="pen"></i><span>Nastavi pisati</span></button>
-    <button id="fork"><i data-icon="copy"></i><span>Nova kopija</span></button>
+    <button id="fork"><i data-icon="copy"></i><span>Nova varijanta</span></button>
    </div>
    <div id="count"></div>
  </div>
@@ -212,7 +222,7 @@ html{background:#101112}
   <button id="next" title="Na kraj" aria-label="Na kraj"><i data-icon="next"></i></button>
  </div>
  <div class="trackArea">
-  <div class="trackText"><button class="trackLabel" id="journey" aria-label="Povijest i usporedba"><i data-icon="restore"></i> <span id="trackTitle">Povijest</span><i data-icon="down"></i></button><span id="times"><span id="now">00:00</span><span class="slash">/</span><span id="end">00:00</span></span></div>
+  <div class="trackText"><button class="trackLabel" id="journey" aria-label="Povijest i usporedba"><i data-icon="restore"></i> <span id="trackTitle">Povijest</span><i data-icon="down"></i></button><span id="times"><span id="now">00:00</span><span class="slash" aria-hidden="true">/</span><span id="end">00:00</span></span></div>
   <div class="track"><canvas id="wave"></canvas><div id="head"></div>
   <input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="Položaj u reprodukciji"></div>
  </div>
@@ -221,7 +231,7 @@ html{background:#101112}
 </div>
 <dialog id="dialog" aria-labelledby="modalName"><div class="dialogHead"><h2 id="modalName"></h2><button id="close" aria-label="Zatvori"><i data-icon="close"></i></button></div><div id="contents"></div></dialog>
 <input type="file" id="externalFile" hidden>
-<input type="file" id="upload" accept=".json,application/json" hidden>
+<input type="file" id="upload" accept=".json,.dkopija,.ductura,application/json" hidden>
 <div id="toast" role="status" hidden></div>
-<script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
+<script src="js/pogreske13.js?v=12"></script><script src="js/format13.js?v=12"></script><script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/snimke13.js?v=12"></script><script src="js/pohrana13.js?v=12"></script><script src="js/migracije13.js?v=12"></script><script src="js/radnik13.js?v=12"></script><script src="js/kartice13.js?v=12"></script><script src="js/bilj13.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/sigurnost12.js?v=12"></script><script src="js/pristup13.js?v=12"></script><script src="js/ux13.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
 </body></html>

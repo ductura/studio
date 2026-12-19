@@ -248,12 +248,22 @@ function curate10(docs){
  async function build(){
    preview.disabled=true;warn.textContent='Pripremam odabrane stavke…';zone.inert=true;
    try{
-     const content=Curate10.html(await Curate10.selected(rows.map(r=>({...r}))));
+     const output=await Curate10.selected(rows.map(r=>({...r})));
+     const content=Curate10.html(output);
      if(!zone.isConnected||!dialog.open)return;
      zone.hidden=true;viewer.hidden=false;
-     const frame=el('iframe','',viewer);frame.setAttribute('sandbox','allow-scripts');frame.title='Sadržaj za izvoz';frame.srcdoc=content;
+     // Pregled gradi sama aplikacija (bez iframea sa skriptom): CSP aplikacije ne dopušta izvršavanje skripte iz izvoza.
+     const list=el('div','',viewer,'curateView10');list.setAttribute('role','list');
+     for(const [i,item] of output.entries()){
+       const box=el('section','',list);box.setAttribute('role','listitem');
+       el('small',String(i+1).padStart(2,'0')+'   /   '+({text:'Tekst',image:'Prikaz',sound:'Skladba',mesh:'3D model'})[item.kind],box);
+       el('h3',item.title,box);
+       if(item.kind==='image'&&/^data:image\//.test(item.data)){const img=el('img','',box);img.alt=item.title;img.src=item.data;img.style.maxWidth='100%';}
+       else if(item.kind==='text')el('p',item.data,box);
+       else el('p','Za pregled i slušanje ili okretanje modela otvori preuzeti HTML u pregledniku.',box);
+     }
      warn.textContent='Ovo je cijeli sadržaj izvoza. Svatko tko dobije datoteku može ga vidjeti i proslijediti. Za modele i zvuk otvori HTML u pregledniku.';
-     preview.textContent='Preuzmi HTML';preview.disabled=false;preview.onclick=()=>download(new Blob([content],{type:'text/html;charset=utf-8'}),'Odabrani-radovi.html');
+     preview.textContent='Izvezi HTML';preview.disabled=false;preview.onclick=()=>download(new Blob([content],{type:'text/html;charset=utf-8'}),'Odabrani-radovi.html');
      back.textContent='Uredi izbor';
      back.onclick=()=>{
        viewer.replaceChildren();viewer.hidden=true;zone.hidden=false;warn.textContent='';

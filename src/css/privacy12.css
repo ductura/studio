@@ -1,0 +1,7 @@
+/* Privatnost i O aplikaciji (P-084, P-085) */
+[data-page=privatnost12] .priv12{display:grid;gap:2px;padding:10px 0;border-bottom:1px solid #ffffff1f}
+[data-page=privatnost12] .priv12 small{color:var(--muted,#afbabf);line-height:1.45}
+[data-page=privatnost12] #contents>strong{display:block;margin-top:18px}
+[data-page=privatnost12] .priv12Actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+[data-page=privatnost12] label{display:grid;gap:6px;margin:12px 0}
+[data-page=privatnost12] label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}

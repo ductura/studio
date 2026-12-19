@@ -11,7 +11,8 @@ const Pro10=(()=>{
  function paint(c,key,s){
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
-   try{modules.get(key).paint(c,s);}finally{c.restore();}
+   const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
+   try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
@@ -101,6 +102,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const repaint=()=>{
    if(disposed||!canvas)return;
    const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);Pro10.paint(c,key,reviewing?frames[cursor].media.state:state);
+   if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,key,reviewing?frames[cursor].media.state:state);
  };
  function sync(){
     const h=stack;undo.disabled=reviewing||h.kept.length<2;redo.disabled=reviewing||!h.redo.length;
@@ -131,7 +133,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
     size+=len;latestText=json;
     Pro10.advance(stack,frames.length,row.media.op);
     frames.push(row);d.strokes.push(row);cursor=frames.length-1;persist();
-    if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi privatnu kopiju.');
+    if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi kopiju.');
     return true;
  }
  function commit(label='Izmjena',op='change'){

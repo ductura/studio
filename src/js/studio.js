@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-function icon(id){return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
+function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];
@@ -39,7 +39,7 @@ function updateInfo(){
  $('undo').disabled=doc===sample||!doc.strokes.some(s=>Papers.key(s)===paperID&&(doc.studio!=='art'||(s.layer??1)===level));
  $('redo').disabled=doc===sample||!redo.length;
  $('export').disabled=false;
- $('docTitle').textContent=doc===sample?'Moja bilježnica':doc.name;
+ $('docTitle').textContent=doc===sample?'Moji projekti':doc.name;
  $('trackTitle').textContent=solo?'Samo skica '+solo:doc===sample?'Reprodukcija primjera':doc.edits?.length&&doc.strokes.length?'Tekst i skica':doc.edits?.length?'Reprodukcija teksta':'Reprodukcija';
  const events=solo?timeline.parts.length:doc.strokes.length;
  $('count').textContent=doc===sample?'':doc.strokes.some(s=>s.media)?'Promjene · '+events:displayCount(events);
@@ -142,11 +142,19 @@ function render(reset=false,writing=true){
    const count=Papers.upper(parts,t,'end');
    paintLayers(parts,count,t,reset||completed>count||!planes.length);timeUI();return;
  }
- if(reset||(completed>0&&(!parts[completed-1]||t<parts[completed-1].end))){clear(ctx);completed=0;}
+ const marks=Snimke13.sheet(id,parts);
+ if(reset||(completed>0&&(!parts[completed-1]||t<parts[completed-1].end))){clear(ctx);completed=marks?marks.restore(ctx,parts,t):0;}
+ else if(marks)completed=marks.ahead(ctx,parts,t,completed);
+ const began=performance.now();
  while(completed<parts.length&&parts[completed].end<=t){
    const s=parts[completed++].s;
    if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,completed).map(p=>p.s),colors());}
-   else Ink.paint(ctx,s,colors());
+   else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,completed);}
+   // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
+   if(marks&&completed%32===0)Snimke13.flush(ctx);
+   if(marks&&completed%32===0&&performance.now()-began>12&&completed<parts.length&&parts[completed].end<=t){
+     Snimke13.continueLater(()=>render(false,false));timeUI();return;
+   }
  }
  const next=parts[completed];
  if(next&&t>=next.start&&t>0&&next.s.media){
@@ -250,6 +258,7 @@ function useDoc(d,mode){
  tool='pen';plan();resize();applyTools();if(d===sample||docs.has(d.id))remember();else changed=true;
 }
 function change(action){
+ if(Kartice13.readOnly(doc)){toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');return;}
  if(draft||doc===sample||(review&&position<timeline.end))return;
  toEdit();
  if(action==='undo'){const removed=Papers.pull(doc,paperID,doc.studio==='art'?level:-1);if(removed){redo.push(removed);recordUndo7('undo',removed);}}
@@ -335,6 +344,7 @@ function scheduleView(){
 }
 function startDraw(e){
  if(e.pointerType==='mouse'&&e.button!==0)return;
+ if(Kartice13.readOnly(doc)){e.preventDefault();toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');return;}
  const role=Ink.input.role(e);
  if(role==='ignore'){e.preventDefault();return;}
  if(role==='navigate'){e.preventDefault();if(!draft||draft.stroke.input==='touch')navStart(e);return;}
@@ -349,7 +359,7 @@ function startDraw(e){
  if(doc===sample){
    let keep=tool;useDoc(newDoc(false),'ink');tool=keep;applyTools();
  }else if(review){
-   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova kopija”.');return;}
+   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
    toEdit();
  }
  const mode=e.pointerType==='pen'&&(e.button===5||e.buttons===32)?'eraser':tool;
@@ -432,25 +442,41 @@ function storeDoc(d=doc,stamp=true){
 function initStorage(){
  const demoRoute=['studio11','kuca','tijek','stablo','privatnost'].includes(requestedView.get('primjer'));
  try{
-   const req=indexedDB.open(session,2);
+   const req=indexedDB.open(session,3);
    req.onblocked=()=>{storage11.status='blocked';updateHome11();};
    req.onerror=()=>{storage11.status='memory';updateHome11();};
-   req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('pages'))req.result.createObjectStore('pages',{keyPath:'id'});};
+   req.onupgradeneeded=()=>Pohrana13.upgrade(req.result);
    req.onsuccess=()=>{
      db=req.result;
      db.onversionchange=()=>{db.close();db=null;storage11.status='memory';updateHome11();};
-     const all=db.transaction('pages').objectStore('pages').getAll();
+     const rtx=db.transaction(['pages','strokes13','quarantine13'],'readonly');
+     const all=rtx.objectStore('pages').getAll(),allSegs=rtx.objectStore('strokes13').getAll(),allQuarantine=rtx.objectStore('quarantine13').getAll();
      all.onerror=()=>{storage11.status='failed';updateHome11();};
-     all.onsuccess=async()=>{
-       const ready=[];
+     rtx.oncomplete=async()=>{
+       const ready=[],segsOf=new Map(),known=new Map((allQuarantine.result||[]).map(q=>[q.id,q]));
+       for(const g of allSegs.result){if(!segsOf.has(g.id))segsOf.set(g.id,[]);segsOf.get(g.id).push(g);}
+       const bad=[];
        for(const raw of all.result){
          try{
-            const entry=Compact11.unpack(raw);
+            let entry=Pohrana13.assemble(raw,segsOf.get(raw.id)||[],Compact11.unpack);
             if(!Array.isArray(entry.strokes)||typeof entry.name!=='string')throw Error('entry');
-            if(!docs.has(entry.id)){docs.set(entry.id,entry);rememberRevision8(entry);ready.push(entry);}
-         }catch{storage11.failed++;}
+            Papers.validate(entry);
+            if(docs.has(entry.id))continue;
+            let moved=false;
+            if(Migracije13.needs(entry)){
+              try{
+                const before=await Migracije13.fingerprint(entry),result=Migracije13.run(entry);
+                await Migracije13.backup(db,raw,segsOf.get(raw.id)||[],before);
+                Object.assign(entry,result.doc);moved=true;
+              }catch(e){throw Error(e.message==='novije'?'novije':'migracija');}
+            }
+            docs.set(entry.id,entry);rememberRevision8(entry);ready.push(entry);
+            if(moved)Migracije13.expect(entry);
+         }catch(e){storage11.failed++;bad.push({raw,reason:e.message==='entry'?'oblik':e.message});}
        }
-       storage11.status='ok';updateHome11();
+       Pohrana13.quarantine(db,bad,segsOf,known,ready).catch(()=>{});
+       for(const d of ready)if(Migracije13.expected.has(d.id))storeDoc(d,false);
+       storage11.status='ok';updateHome11();Bilj13.afterLoad();
        // Warm bitmap-dependent media only. Yield while loading a large collection.
        for(const entry of ready)if(entry.strokes.some(s=>s.media?.kind==='image')){
           try{await Media.load(entry);}catch{storage11.failed++;}
@@ -527,6 +553,7 @@ function settingsMenu(){
    b.setAttribute('aria-pressed',String(options.input===key));
  }
  el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, dva prsta pomiču i povećavaju, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče i povećava skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]);
+ if(typeof Geste13!=='undefined')toggle('Geste: dva prsta poništavaju, tri ponavljaju',Geste13.ukljucene(),v=>Geste13.postavi(v));
  toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();plan();render(true);});
  btn('Gotovo',close);
 }
@@ -544,7 +571,7 @@ async function digest(str){
 function payload(d){return Papers.pack(d);}
 $('private').onclick=async()=>{
  modal('Privatna bilješka');
- el('p','Tekst i rukopis ostaju u ovom pregledniku. Prototip ih ne šalje nastavniku ni poslužitelju. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
+ el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
  el('p','Sigurnosna kopija (.json) uključuje i obrisani tekst i poteze. Brisanjem podataka preglednika gubiš lokalne bilješke. Za prijenos odabranih odlomaka koristi „U rad”.');
  if(doc===sample){el('small','Trenutačno gledaš pripremljeni primjer. Počni pisati za svoju skicu.');}
  else if(timeline.end){

@@ -966,3 +966,47 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 - Funkcije: PDF kao podloga, pretraga sadržaja, prečaci, ispis, svijetla tema, jezici, oznake.
 - Odluke o omotima (Tauri, Capacitor, TWA) i način za škole tek nakon pilota.
 
+
+## Stanje stavki paketa Arhitektura (v13)
+
+| Stavka | Stanje | Što je napravljeno |
+| --- | --- | --- |
+| P-047 | riješeno | test/moduli.test.mjs (19 testova izvezenih modula u vm kontekstu, redom iz index.html), test/e2e/regresija.mjs (9 tokova u pregledniku), `npm run test:e2e`, CI posao `e2e` |
+| P-051 | riješeno | eslint.config.mjs, `npm run lint`, 0 pogrešaka, 18 upozorenja (neiskorištene varijable), CI korak |
+| P-053 | riješeno | nema udvostručenih id-ova, test u test/pwa.test.mjs |
+| P-055 | riješeno | esbuild sažima JS i CSS, otisci u `?v=` i `dist/app/otisci.json`, `npm run build:debug` za nesažeto |
+| P-056 | riješeno | src/js/pogreske13.js, prikaz u "O aplikaciji" (bočna traka početnog zaslona) |
+| P-057 | riješeno | docs/MODEL-PODATAKA.md; JSON shema lokalnog zapisa nije napisana (vidi dolje) |
+| P-018 | riješeno | zasebne WOFF2 datoteke, fonts.css 200.392 B na 825 B |
+
+Neriješeno unutar P-057: dokument je prikaz za čitanje; strojna JSON shema lokalnog zapisa nije izrađena jer ju je razumno izvesti iz `Papers.validate` tek nakon P-052 (čisti moduli), da se ne održavaju dvije istine.
+
+## Plan za velika preoblikovanja (bez izmjena koda)
+
+Što je u ovom paketu pripremljeno i što iz toga slijedi za stavke koje nisu dio paketa.
+
+### Zajednički temelj za sva preoblikovanja
+
+- Regresijski skup (P-047) je mreža sigurnosti: nakon svakog vala `npm test`, `npm run test:e2e` i `npm run lint` moraju proći. Testovi modula učitavaju skripte redom iz index.html pa pri prelasku na ES module treba samo zamijeniti učitavač u test/pomocno/moduli.mjs.
+- ESLint (P-051) računa popis globalnih imena iz deklaracija na vrhu svih datoteka u src/js. Time je `no-undef` već uključen, ali ne hvata ovisnost o redoslijedu skripti. Za P-048 popis treba zamijeniti statičnim, pa će svako novo globalno ime biti vidljivo u izmjeni.
+- Build (P-055) transformira svaku datoteku zasebno i ne preimenuje globalna imena. Za ES module treba prijeći na `bundle: true` s oblikom `iife`, uz zadržano `?v=` i otiske.
+
+### P-048 i P-052: globalna imena i moduli
+
+Redoslijed po valovima iz P-052, s mjerljivim ciljem u svakom: broj globalnih imena (`Object.keys` iz eslint.config.mjs) i broj provjera `typeof X==='function'` (sada 15 u datotekama src/js). Val 1 (čisti moduli: draft, papers, ink, mesh, versions, compact11, peer10) već ima testove granica u test/moduli.test.mjs, pa je rizik najmanji. Prvi korak je statični popis globala u ESLint konfiguraciji, drugi izvoz `export` uz zadržan `globalThis` alias dok se ne prebace svi korisnici.
+
+### P-049: jedan registar studija
+
+Prije promjene koda napisati po jedan regresijski tok za svaki od 12 studija (sada ih test/e2e/regresija.mjs samo otvara, a snimanje nota i kat u arhitekturi su jedini dublji tokovi). Migracija spremljenih stanja ide kroz `Pro10.valid` i `Media.validate`; test za svaki stari oblik (Labs, specialistFields, Pro10) mora ostati.
+
+### P-050: CSS
+
+Dodati skriptu koja iz izgrađenog CSS-a ispisuje svojstva istog selektora definirana u više datoteka, kao test; prije spajanja slojeva snimiti snimke (mobilno 390x844, stolno 1440x900) svih 12 studija iz regresije i usporediti piksele nakon svakog spajanja. Sažimanje (P-055) već hvata pogreške sintakse CSS-a.
+
+### P-054: document.execCommand
+
+Pozive (notebook.js 4, sheets-ui.js 1) prvo izolirati u jednu funkciju, a test oblikovanja (podebljano, popis, citat) dodati u regresiju prije prelaska na `beforeinput`.
+
+### P-017: lijeno učitavanje
+
+Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju ostati u SHELL popisu service workera (inače ne rade izvan mreže), a u samostalnom HTML-u ostaju umetnuti. Mjerenje prije i poslije: DOMContentLoaded uz četverostruko usporen CPU (kriterij ispod 1.000 ms). Zasebne fontove (P-018) već učitava preglednik tek kad zatreba.

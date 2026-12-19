@@ -9,7 +9,7 @@ function fileMenu(){
  opt('image','Slika iz drugog programa','PNG, JPEG ili WebP · primjerice iz Photoshopa ili AutoCAD-a',()=>pickFile('image'));
  opt('model','3D model','OBJ s plohama · primjerice iz Blendera',()=>pickFile('obj'));
  opt('file','Tekst ili izvorni kod','TXT, MD, C, Python ili JavaScript · bez pokretanja',()=>pickFile('text'));
- opt('book','Privatna kopija bilježnice','JSON s izvornom Ducturinom poviješću',()=>{close();$('upload').click();});
+ opt('book','Uvezi kopiju','Nešifrirana kopija (.json) s izvornom Ducturinom poviješću',()=>{close();$('upload').click();});
  el('small','Slike se prilagođavaju na najviše 2.000 px po duljoj strani. Za uvoz iz CAD-a izvezi prikaz u PNG. Podaci ostaju u pregledniku.');
 }
 function pickFile(kind){

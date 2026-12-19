@@ -171,6 +171,7 @@ function editProject11(d=null){
  const suggest=(field,items,key)=>{
    const list=el('datalist','',area);list.id=key;field.setAttribute('list',key);for(const n of items)el('option',n,list).value=n;
  };
+ const tagsField=input('tags','Oznake',(d?.tags13||[]).join(', '));tagsField.placeholder='Odvoji zarezom, npr. ispit, projekt';
  suggest(folder,folderList11(),'folders-h11');suggest(course,[...new Set(files11().map(course11).filter(Boolean))],'courses-h11');
  let space;
  if(!d){
@@ -184,6 +185,7 @@ function editProject11(d=null){
    const mode=space?.value;
    const row=d||studioSheet(Pro10.get(mode)?mode:null);if(name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
    row.folder11=folder.value.trim();row.course11=course.value.trim();
+   const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(parsed.length)row.tags13=parsed;else delete row.tags13;
    if(d){storeDoc(row);project11(row);return;}
    leaveDemo11();desk11.word='';desk11.view='all';close();useDoc(row,mode==='both'?'both':'ink');storeDoc(row);
    if(mode==='board')boardOpen();else if(Pro10.get(mode))openPro10(mode,row);
@@ -271,14 +273,14 @@ function feature11(parent,d,detail=false){
     hb11(row,'Reprodukcija','play',()=>replay11(d),'quiet11');
     hb11(row,'Pregled projekta','book',()=>project11(d),'quiet11');
  }
- if(d.demo11)el('small','Rad na primjeru sprema privatnu kopiju i pripadajuće varijante.',info,'heroHelp11');
+ if(d.demo11)el('small','Rad na primjeru sprema kopiju i pripadajuće varijante.',info,'heroHelp11');
  return box;
 }
 function home11(page=desk11.view,filter=desk11.filter){
  if(typeof page!=='string')page='all';
  if(page==='all'){leaveDemo11();if(desk11.view!=='all')desk11.word='';}
  desk11.view=page;desk11.filter=filter;
- const area=modal('Ductura Studio 11','home11');
+ const area=modal('Ductura Studio','home11');
  const shell=el('div','',area,'homeShell11');
  const side=el('aside','',shell,'homeSide11'),main=el('div','',shell,'homeMain11');
  const scrim=btn('',()=>toggle(false),'shade11',shell);scrim.setAttribute('aria-label','Sakrij navigaciju');scrim.tabIndex=-1;
@@ -299,13 +301,15 @@ function home11(page=desk11.view,filter=desk11.filter){
  function fillSide(){
    side.replaceChildren();
    const brand=el('div','',side,'houseLogo11');brand.appendChild(document.querySelector('#homeKey11 svg').cloneNode(true));
-   el('strong','Ductura',brand);el('span','Studio 11',brand);hb11(brand,'Zatvori navigaciju','close',()=>toggle(false),'hideMenu11',true);
+   el('strong','Ductura',brand);el('span','Studio',brand);hb11(brand,'Zatvori navigaciju','close',()=>toggle(false),'hideMenu11',true);
    sideButton('Moji projekti','tiles',()=>move('all'),'all');
    sideButton('Prikvačeno','pin',()=>move('pin'),'pin');
    sideButton('Studiji','studios',studios);
    sideButton('Portfelj','book',portfolio);
    sideButton('Predlošci','copy',()=>templates());
    sideButton('Connect','link7',connectMenu);
+   sideButton('Privatnost','lock',()=>privatnost12());
+   sideButton('O aplikaciji','file',()=>onama12());
    const section=el('div','',side,'sideTag11');el('span','Mape',section);
    hb11(section,'Nova mapa','plus',dir11,'',true);
    const folders=folderList11();
@@ -313,9 +317,12 @@ function home11(page=desk11.view,filter=desk11.filter){
    if(!folders.length)sideButton('Izradi mapu','folder',dir11);
    const courses=[...new Set(files11().map(course11).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
    if(courses.length){el('div','Kolegiji',side,'sideTag11');for(const course of courses)sideButton(course,'book',()=>move('course',course),'course',course);}
+   const tags=typeof tagList13==='function'?tagList13():[];
+   if(tags.length){el('div','Oznake',side,'sideTag11');for(const t of tags)sideButton(t,'pin',()=>move('tag',t),'tag',t);}
    const lower=el('div','',side,'sideSpacer11');
    sideButton('Ogledni projekti','play',()=>move('examples'),'examples');
    sideButton('Oporavak','restore',()=>recovery11(null));
+   sideButton('Kopija bilježnice','copy',()=>Bilj13.menu());
    sideButton('Koš','trash',()=>{shelfMode='trash';shelfSearch='';library(true);});
    const privacy=el('div','',side,'homePrivacy11');privacy.innerHTML=hico11('lock');el('span','Lokalna pohrana',privacy);
    desk11.status=()=>{
@@ -325,7 +332,7 @@ function home11(page=desk11.view,filter=desk11.filter){
      privacy.querySelector('span').textContent=label;
      let text=lost?'Neke radove nije moguće otvoriti. Provjeri lokalne kopije u Oporavku.':'';
      if(storage11.status==='blocked')text='Za prikaz spremljenih projekata zatvori stariju karticu Studija.';
-     else if(['memory','failed'].includes(storage11.status)||missing)text='Lokalno spremanje nije dostupno za sve radove. Prije zatvaranja izvezi privatnu kopiju.';
+     else if(['memory','failed'].includes(storage11.status)||missing)text='Lokalno spremanje nije dostupno za sve radove. Prije zatvaranja izvezi kopiju.';
      status.textContent=text;status.hidden=!text;
    };
    desk11.status();
@@ -338,13 +345,21 @@ function home11(page=desk11.view,filter=desk11.filter){
    let all=local;
    if(demo){house11();all=desk11.demos.filter(d=>!d.lineage11);}
    title.textContent=({all:'Moji projekti',examples:'Ogledni projekti',pin:'Prikvačeno'})[view]||filter;title.title=title.textContent;
-   const rows=all.filter(d=>(view!=='pin'||d.pinned)&&(view!=='folder'||d.folder11===filter)&&(view!=='course'||course11(d)===filter)&&(!term||Versions.fold([d.name,course11(d),d.folder11,cat11(d),plain7(d)].join(' ')).includes(term)));
+   const rows=all.filter(d=>(view!=='pin'||d.pinned)&&(view!=='folder'||d.folder11===filter)&&(view!=='course'||course11(d)===filter)&&(view!=='tag'||(d.tags13||[]).some(t=>Versions.fold(t)===Versions.fold(filter)))&&(!term||Versions.fold(typeof searchText13==='function'?searchText13(d):[d.name,course11(d),d.folder11,cat11(d),plain7(d)].join(' ')).includes(term)));
+   if(view==='all'&&!local.length&&!term){
+     const none=el('section','',container,'empty13');
+     el('h3','Još nemaš projekata',none);
+     el('p','Počni praznom bilješkom ili odaberi studio. Sve što napraviš ostaje na ovom uređaju.',none);
+     const row=el('div','',none,'empty13Actions');
+     hb11(row,'Nova bilješka','plus',()=>chooseStudy(null),'gold11');
+     hb11(row,'Odaberi studio','studios',studios,'quiet11');
+   }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
    }
    const head=el('div','',container,'cardsHead11');
    const left=el('div','',head,'cardsLabel11');
-   el('h3',term?'Rezultati pretraživanja':demo?'Istraži studije':view==='all'?'Svi projekti':'Projekti',left);
+   el('h3',term?'Rezultati pretraživanja':demo?(view==='all'?'Primjeri':'Istraži studije'):view==='all'?'Svi projekti':'Projekti',left);
    const list=demo&&!term?rows.slice(1):rows;
    if(!demo||term)el('span',String(list.length),left);
    const actions=el('div','',head,'cardsToggle11');
@@ -370,11 +385,12 @@ function home11(page=desk11.view,filter=desk11.filter){
    },{root:main,rootMargin:'110px'});
    for(const d of list){
      const card=el('article','',cards,'homeCard11');
-     const open=btn('',()=>project11(d),'openCard11',card);open.setAttribute('aria-label','Otvori projekt · '+d.name);
+     const open=btn('',()=>{if(term&&typeof hit13==='function')hit13(d,term)?.jump?.();project11(d);},'openCard11',card);open.setAttribute('aria-label','Otvori projekt · '+d.name);
      const pic=el('span','',open,'homePic11');sources.set(pic,d);
      if(observer&&!d.demo11)observer.observe(pic);else cover11(pic,d);
      const desc=el('span','',open,'homeDesc11');el('strong',d.name,desc);
      el('span',cat11(d)+' · '+when11(d),desc);
+     if(term&&typeof snippet13==='function')snippet13(desc,d,term);
      if(d.demo11)hb11(card,'Reproduciraj · '+d.name,'play',()=>replay11(d),'float11',true);
      else{
        hb11(card,'Uredi · '+d.name,'ellipsis',()=>editProject11(d),'float11',true);
