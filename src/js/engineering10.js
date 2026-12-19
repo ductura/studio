@@ -20,6 +20,17 @@
     &&typeof s.inside==='boolean'&&typeof s.single==='boolean'&&int(s.gap,0,2400)&&within(s.x,-9000,9000)&&within(s.y,-9000,9000)&&within(s.z,200,15000)
     &&s.levels.every(f=>f&&int(f.wall,0,2)&&int(f.finish,0,2)&&int(f.window,700,2450)&&Array.isArray(f.seats)&&f.seats.length<=16&&f.seats.every(q=>q&&int(q.type,0,3)&&within(q.x,-2400,3400)&&within(q.y,-2200,2200)&&int(q.turn,0,3)))
  };
+ // Sudar u obilasku: kružnica promatrača radijusa 250 mm prema zidovima (vrata u
+ // prednjem zidu ostaju prolazna). Iznad zidova (letenje) sudara nema.
+ const WALLS=[[-4100,-2900,-560,-2760],[540,-2900,4100,-2760],[-4100,2760,4100,2900],[3960,-2900,4100,2900],[-4100,-2900,-3960,2900]];
+ const hitsWall=(x,y,r=250)=>WALLS.some(([x0,y0,x1,y1])=>Math.hypot(x-clamp(x,x0,x1),y-clamp(y,y0,y1))<r);
+ function walk(s,x,y){
+   if(s.z>=s.levels.length*2800||hitsWall(s.x,s.y))return [x,y];
+   if(!hitsWall(x,y))return [x,y];
+   if(!hitsWall(x,s.y))return [x,s.y];
+   if(!hitsWall(s.x,y))return [s.x,y];
+   return [s.x,s.y];
+ }
  function fit(s){
    const min=s.hole-s.tolH-s.shaft-s.tolS,max=s.hole+s.tolH-s.shaft+s.tolS;
    return {min,max,type:min>=0?'Zračnost':max<=0?'Preklop':'Prijelazni dosjed'};
@@ -301,8 +312,8 @@
    }
    function move(x,y,z=0){
      const a=rad*s.yaw;
-     s.x=clamp(s.x+(x*Math.cos(a)+y*Math.sin(a))*340,-9000,9000);
-     s.y=clamp(s.y+(y*Math.cos(a)-x*Math.sin(a))*340,-9000,9000);
+     const step=(x||y)?Math.hypot(x,y):1,[nx,ny]=walk(s,clamp(s.x+(x*Math.cos(a)+y*Math.sin(a))*340/step,-9000,9000),clamp(s.y+(y*Math.cos(a)-x*Math.sin(a))*340/step,-9000,9000));
+     s.x=nx;s.y=ny;
      s.z=clamp(s.z+z*250,200,15000);commit('Položaj promatrača');
    }
    function enter(){
@@ -317,7 +328,7 @@
      action(tools,s.inside?'Pogled izvana':'Uđi u stan',()=>{s.inside=!s.inside;home();});
      if(s.inside){
        section('Slobodno kretanje');
-       el('small','Povuci pogled po slici. Kreći se gumbima ili tipkama W A S D. Q i E mijenjaju visinu. Prolaz kroz zidove je uključen.',panel);
+       el('small','Povuci pogled po slici. Kreći se gumbima ili tipkama W A S D. Q i E mijenjaju visinu. Zidovi su čvrsti, a kroz vrata se prolazi.',panel);
        const keys=row(panel);
        for(const [label,x,y,z] of [['Naprijed',0,1],['Natrag',0,-1],['Lijevo',-1,0],['Desno',1,0],['Više',0,0,1],['Niže',0,0,-1]])action(keys,label,()=>move(x,y,z));
      }else{
@@ -400,5 +411,5 @@
  tech.caption=s=>caption(s,false);arch.caption=s=>caption(s,true);
  tech.faces=s=>machine(s);arch.faces=s=>flat(s);
  registerStudio10('tech',tech);registerStudio10('arch',arch);
- if(typeof module!=='undefined')module.exports={tech,arch,fit,machine,flat,output};
+ if(typeof module!=='undefined')module.exports={tech,arch,fit,machine,flat,output,walk,hitsWall};
 })();

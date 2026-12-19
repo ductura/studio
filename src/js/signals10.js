@@ -41,53 +41,82 @@ const dc=()=>({
  wires:[[1,2],[3,4],[5,6],[5,8],[7,9],[9,0]],selected:2
 });
 function validDC(s){
- return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):['L','R'].includes(o.type)&&inRange(o.n,1,1e6)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
+ return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='V'?inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):['L','R'].includes(o.type)&&inRange(o.n,1,1e6)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
 }
-// One ideal source. Collapse wires and closed switches, then solve KCL on
-// reachable non-boundary nodes. A floating island has no defined voltage.
+// Idealni izvori (jedan ili više) i linearni otpori. Vodiči i zatvorene sklopke
+// spajaju čvorove, zatim modificirana analiza čvorova: naponi čvorova i struje
+// izvora. Prvi izvor određuje masu (njegov minus). Otok bez veze s masom nema
+// definiran napon. Proturječni izvori (npr. dva različita paralelno) daju kratki spoj.
 function solve(s){
  const parts=s.parts,ids=parts.flatMap((_,i)=>[i*2,i*2+1]);
  const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
  const merge=(i,j)=>{ids[root(i)]=root(j);};
  for(const [a,b] of s.wires)merge(a,b);
  parts.forEach((v,i)=>{if(v.type==='S'&&v.n)merge(2*i,2*i+1);});
- const pins=ids.map((_,i)=>root(i)),[lo,hi]=pins;
- if(lo===hi)return {short:true,pins,volts:[],readings:[],current:null};
- const U=parts[0].n,adj=parts.flatMap(()=>[[],[]]);
+ const pins=ids.map((_,i)=>root(i)),ground=pins[0];
+ const sources=parts.flatMap((o,i)=>o.type==='V'?[i]:[]);
+ const fail={short:true,pins,volts:[],readings:[],current:null,currents:[]};
+ if(sources.some(i=>pins[2*i]===pins[2*i+1]))return fail;
+ const edges=[];
  parts.forEach((v,i)=>{
    if(v.type!=='R'&&v.type!=='L')return;
-   const a=pins[i*2],b=pins[i*2+1];if(a===b)return;
-   adj[a].push([b,1/v.n]);adj[b].push([a,1/v.n]);
+   const a=pins[i*2],b=pins[i*2+1];if(a!==b)edges.push([a,b,1/v.n]);
  });
- const seen=new Set([lo,hi]);
- for(const x of seen)for(const [k] of adj[x])seen.add(k);
- const nodes=[...seen].slice(2),n=nodes.length;
- const matrix=nodes.map((k,i)=>{
-   const a=Array(n+1).fill(0);
-   for(const [j,g] of adj[k]){
-     a[i]+=g;
-     if(j===hi)a[n]+=g*U;
-     else if(j!==lo)a[nodes.indexOf(j)]-=g;
-   }
-   return a;
- });
- // This reduced conductance matrix is symmetric positive definite.
- for(let i=0;i<n;i++){
-   const pivot=matrix[i][i];
-   for(let j=i;j<=n;j++)matrix[i][j]/=pivot;
-   for(let k=0;k<n;k++)if(k!==i){
-     const f=matrix[k][i];if(f)for(let j=i;j<=n;j++)matrix[k][j]-=f*matrix[i][j];
-   }
+ for(const i of sources)edges.push([pins[2*i],pins[2*i+1],0]);
+ const seen=new Set([ground]);
+ for(let grow=true;grow;){grow=false;for(const [a,b] of edges){if(seen.has(a)!==seen.has(b)){seen.add(a);seen.add(b);grow=true;}}}
+ const nodes=[...seen].filter(k=>k!==ground),n=nodes.length;
+ const live=sources.filter(i=>seen.has(pins[2*i])),m=live.length,size=n+m;
+ const at=k=>k===ground?-1:nodes.indexOf(k);
+ const M=Array.from({length:size},()=>Array(size+1).fill(0));
+ for(const [a,b,g] of edges){
+   if(!g)continue;
+   const i=at(a),j=at(b);
+   if(i>=0)M[i][i]+=g;
+   if(j>=0)M[j][j]+=g;
+   if(i>=0&&j>=0){M[i][j]-=g;M[j][i]-=g;}
  }
- const known=new Map([[lo,0],[hi,U],...nodes.map((id,i)=>[id,clamp(matrix[i][n],0,U)])]);
+ live.forEach((si,k)=>{
+   const p=at(pins[2*si+1]),q=at(pins[2*si]),row=n+k;
+   if(p>=0){M[p][n+k]-=1;M[row][p]+=1;}
+   if(q>=0){M[q][n+k]+=1;M[row][q]-=1;}
+   M[row][size]=parts[si].n;
+ });
+ for(let i=0;i<size;i++){
+   let best=i;for(let r=i+1;r<size;r++)if(Math.abs(M[r][i])>Math.abs(M[best][i]))best=r;
+   if(Math.abs(M[best][i])<1e-12)return fail;
+   [M[i],M[best]]=[M[best],M[i]];
+   const pivot=M[i][i];for(let j=i;j<=size;j++)M[i][j]/=pivot;
+   for(let r=0;r<size;r++)if(r!==i){const f=M[r][i];if(f)for(let j=i;j<=size;j++)M[r][j]-=f*M[i][j];}
+ }
+ const known=new Map([[ground,0],...nodes.map((id,i)=>[id,M[i][size]])]);
  const volts=pins.map(x=>known.get(x)??null);
- const current=adj[hi].reduce((v,[j,g])=>v+g*(U-known.get(j)),0);
+ const flow=new Map(live.map((si,k)=>[si,M[n+k][size]]));
+ const currents=parts.map((_,i)=>flow.get(i)??0);
+ const current=Math.abs(currents[0])<1e-12?0:currents[0];
  const readings=parts.map((o,i)=>{
    const a=volts[i*2],b=volts[i*2+1],u=a===null||b===null?null:Math.abs(a-b);
-   const amp=i===0?current:o.type==='S'?(o.n?null:0):u===null?0:u/o.n;
+   const amp=o.type==='V'?currents[i]:o.type==='S'?(o.n?null:0):u===null?0:u/o.n;
    return {u,amp,p:amp===null?null:(u||0)*amp};
  });
- return {short:false,pins,volts,readings,current:current<1e-12?0:current};
+ return {short:false,pins,volts,readings,current,currents};
+}
+// Netlista u obliku SPICE (čvor 0 je masa). Zatvorena sklopka je otpor 1 mΩ, otvorena je komentar.
+function netlist(s){
+ const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
+ const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
+ for(const [a,b] of s.wires)ids[root(a)]=root(b);
+ const names=new Map([[root(0),'0']]);
+ const node=k=>{const r=root(k);if(!names.has(r))names.set(r,'N'+names.size);return names.get(r);};
+ const seq={V:0,R:0,L:0,S:0},out=['* Ductura Studio, istosmjerni krug'];
+ for(const [i,o] of s.parts.entries()){
+   const k=++seq[o.type],a=node(i*2),b=node(i*2+1),n=Number(Number(o.n).toPrecision(6));
+   if(o.type==='V')out.push('V'+k+' '+b+' '+a+' DC '+n);
+   else if(o.type==='S')out.push(o.n?'RS'+k+' '+a+' '+b+' 0.001':'* Sklopka '+k+' otvorena ('+a+' '+b+')');
+   else out.push((o.type==='L'?'RL':'R')+k+' '+a+' '+b+' '+n);
+ }
+ out.push('.op','.end');
+ return out.join('\n')+'\n';
 }
 const viewDC=new WeakMap();
 function pin(s,k){
@@ -108,7 +137,7 @@ function wire(s,[i,j]){
 function paintDC(c,s){
  c.save();const {rect,dot,label,path}=brush(c),res=solve(s),v=viewDC.get(s)||{};
  for(let y=42;y<=308;y+=16)for(let x=14;x<598;x+=16)dot(x,y,1,'#2a343c');
- const color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>s.parts[0].n-1e-8?gold:mint;
+ const top=Math.max(...s.parts.filter(o=>o.type==='V').map(o=>o.n)),color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>top-1e-8?gold:mint;
  s.wires.forEach((w,i)=>{const a=wire(s,w);path(a,bg,6);path(a,i===v.wire?coral:color(w[0]),i===v.wire?4:2.5);});
  const seq={V:0,R:0,L:0,S:0};
  for(const [i,o] of s.parts.entries()){
@@ -138,7 +167,7 @@ function paintDC(c,s){
    const [x,y]=pin(s,k);if(k===v.start)dot(x,y,13,'#ecce8d55');
    dot(x,y,6,color(k));dot(x,y,3.8,k===v.start?paper:bg);
  }
- rect(0,0,600,36,'#1b232a');label('DC   /   '+fmt(s.parts[0].n)+' V',16,19,15,gold);
+ rect(0,0,600,36,'#1b232a');label('DC   /   '+(s.parts.filter(o=>o.type==='V').length>1?s.parts.filter(o=>o.type==='V').length+' izvora':fmt(s.parts[0].n)+' V'),16,19,15,gold);
  label(res.short?'Kratki spoj':res.current===0?'Otvoren krug':'Zatvoren krug',584,19,15,res.short?coral:mint,'right');
  rect(0,318,600,42,'#1b232a');
  const read=res.readings[s.selected];
@@ -155,29 +184,30 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  const record=msg=>{reset();commit(msg);refresh();};
  function add(type){
    if(s.parts.length>=28)return report('Na ploči ima mjesta za 28 elemenata.');
-   const o={type,x:300,y:150,r:0,n:{R:220,L:100,S:0}[type]};
+   const o={type,x:300,y:150,r:0,n:{R:220,L:100,S:0,V:5}[type]};
    outer:for(const y of [170,242,80,132,285])for(const x of [190,288,420,72,525]){
      if(!s.parts.some(a=>Math.abs(a.x-x)<82&&Math.abs(a.y-y)<68)){o.x=x;o.y=y;break outer;}
    }
    s.parts.push(o);s.selected=s.parts.length-1;record('Dodano · '+names[type]);
  }
- for(const type of ['R','L','S'])button(tools,'+ '+names[type],()=>add(type));
+ for(const type of ['V','R','L','S'])button(tools,'+ '+names[type],()=>add(type));
+ button(tools,'SPICE',()=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
  const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
- el('small','Idealni izvor i sklopke. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
+ el('small','Idealni izvori (jedan ili više), otpornici i sklopke, istosmjerno. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
  function refresh(){
    edit.replaceChildren();
    const i=s.selected,o=s.parts[i],res=solve(s),r=res.readings[i];
    desc.textContent=v.start!=null?'Odaberi drugi priključak. Ponovni dodir prvoga prekida spajanje.':'Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.';
-   meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(i?'Struja izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+'   '+quantity(r.amp,'A')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
+   meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(o.type!=='V'?'Struja prvog izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+'   '+quantity(r.amp,'A')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
    if(v.wire!=null){
      el('strong','Vodič '+(v.wire+1),edit);
      button(edit,'Ukloni vodič',()=>{s.wires.splice(v.wire,1);record('Uklonjen vodič');});return;
    }
    el('strong',names[o.type]+' · '+o.type+s.parts.slice(0,i+1).filter(p=>p.type===o.type).length,edit);
    if(o.type==='S')button(edit,o.n?'Otvori sklopku':'Zatvori sklopku',()=>{o.n=1-o.n;record(o.n?'Zatvorena sklopka':'Otvorena sklopka');});
-   else number(edit,i?'Otpor u Ω':'Napon u V',o.n,i?1:.1,i?1e6:48,n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
+   else number(edit,o.type==='V'?'Napon u V':'Otpor u Ω',o.n,o.type==='V'?.1:1,o.type==='V'?48:1e6,n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
    const tools=row(edit);
    button(tools,'Zakreni 90°',()=>{o.r=(o.r+1)%4;record('Zakretanje');});
    if(i)button(tools,'Ukloni',()=>{
@@ -224,7 +254,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  refresh();paint();
  return ()=>{canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;};
 }
-const instruments=['Klavir','Flauta','Orgulje','Sintetizator'],inks=[mint,gold,blue,'#d4adff'];
+const instruments=['Klavir','Flauta','Orgulje','Sintetizator','Gitara','Bas'],inks=[mint,gold,blue,'#d4adff','#f0a678','#9fd36b'];
 const keys=Array.from({length:25},(_,i)=>i),white=keys.filter(i=>![1,3,6,8,10].includes(i%12)),black=keys.filter(i=>!white.includes(i));
 const position=p=>white.filter(n=>n<p).length*38+15;
 const letters='asdfghjkl';
@@ -234,7 +264,7 @@ const music=()=>{
  [12,16,19,23,21,19,17,14,17,21,17,14,12,16,19,12].forEach((p,i)=>notes.push([i,p,i===15?.98:.78,0]));
  return {bpm:98,instrument:0,notes};
 };
-const validMusic=s=>!!s&&inRange(s.bpm,30,240)&&int(s.instrument,0,3)&&Array.isArray(s.notes)&&s.notes.length<=1024&&s.notes.every(v=>Array.isArray(v)&&v.length===4&&inRange(v[0],0,1024)&&int(v[1],0,24)&&inRange(v[2],.01,1024-v[0])&&int(v[3],0,3));
+const validMusic=s=>!!s&&inRange(s.bpm,30,240)&&int(s.instrument,0,5)&&Array.isArray(s.notes)&&s.notes.length<=1024&&s.notes.every(v=>Array.isArray(v)&&v.length===4&&inRange(v[0],0,1024)&&int(v[1],0,24)&&inRange(v[2],.01,1024-v[0])&&int(v[3],0,5));
 const lengthOf=s=>Math.max(0,...s.notes.map(a=>a[0]+a[2]));
 const live=new WeakMap();
 function paintMusic(c,s){
@@ -272,11 +302,61 @@ function paintMusic(c,s){
  }
  c.restore();
 }
+// Poravnanje nota na mrežu (u dobama): početak se zaokružuje, trajanje je barem jedna mrežna jedinica.
+function quantize(notes,grid){
+ if(!(grid>0))return notes.map(n=>n.slice());
+ return notes.map(([t,p,d,i])=>{
+   const a=Math.min(1023.5,Math.round(t/grid)*grid),len=Math.max(grid,Math.round(d/grid)*grid);
+   return [a,p,Math.min(len,1024-a),i];
+ }).sort((x,y)=>x[0]-y[0]);
+}
+// Uvoz standardne MIDI datoteke (format 0 i 1, PPQ). Note se slažu u raspon od dvije oktave (C4 do C6).
+function parseMidi(bytes){
+ const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+ if(b.length<22||b.length>2e6)throw Error('midi');
+ const u32=i=>((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0,u16=i=>(b[i]<<8)|b[i+1];
+ const tag=i=>String.fromCharCode(b[i],b[i+1],b[i+2],b[i+3]);
+ if(tag(0)!=='MThd'||u32(4)<6)throw Error('midi');
+ const division=u16(12),tracks=u16(10);
+ if(division&0x8000||!division)throw Error('ppq');
+ let at=8+u32(4),tempo=500000,tempoSet=false;const notes=[];
+ for(let tr=0;tr<tracks&&at+8<=b.length;tr++){
+   const end=Math.min(b.length,at+8+u32(at+4));
+   if(tag(at)!=='MTrk'){at=end;continue;}
+   let i=at+8,tick=0,status=0;const open=new Map();
+   const vlq=()=>{let v=0;for(let k=0;k<4;k++){const c=b[i++];if(c===undefined)throw Error('midi');v=(v<<7)|(c&127);if(!(c&128))break;}return v;};
+   while(i<end){
+     tick+=vlq();let s=b[i];
+     if(s===0xff){
+       const type=b[i+1];i+=2;const len=vlq();
+       if(type===0x51&&len===3&&!tempoSet){tempo=(b[i]<<16)|(b[i+1]<<8)|b[i+2];tempoSet=true;}
+       i+=len;if(type===0x2f)break;continue;
+     }
+     if(s===0xf0||s===0xf7){i++;i+=vlq();continue;}
+     if(s&128){status=s;i++;}else s=status;
+     const kind=status>>4,ch=status&15,a=b[i];
+     if(kind===0xc||kind===0xd){i+=1;continue;}
+     const c=b[i+1];i+=2;
+     const id=ch*128+a;
+     if(kind===9&&c>0){if(!open.has(id))open.set(id,tick);}
+     else if(kind===8||kind===9){
+       const from=open.get(id);
+       if(from!==undefined&&ch!==9){notes.push([from/division,a,Math.max(.05,(tick-from)/division)]);open.delete(id);}
+       else open.delete(id);
+     }
+   }
+   at=end;
+ }
+ notes.sort((x,y)=>x[0]-y[0]);
+ const fold=p=>{while(p<60)p+=12;while(p>84)p-=12;return p-60;};
+ const out=notes.filter(n=>n[0]<1023).slice(0,1024).map(([t,p,d])=>[Math.round(t*1000)/1000,fold(p),Math.round(Math.min(d,1024-t)*1000)/1000,0]);
+ return {bpm:clamp(Math.round(6e7/tempo),30,240),notes:out};
+}
 function toMidi(s){
  const bytes=str=>Array.from(str,x=>x.charCodeAt(0));
  const events=[];
  const q=Math.round(6e7/s.bpm),track=[0,255,81,3,q>>16,q>>8&255,q&255];
- [0,73,19,88].forEach((program,i)=>track.push(0,192+i,program));
+ [0,73,19,88,24,33].forEach((program,i)=>track.push(0,192+i,program));
  for(const [t,p,d,i] of s.notes){
    events.push([Math.round(t*480),1,i,p+60],[Math.round((t+d)*480),0,i,p+60]);
  }
@@ -296,6 +376,8 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
  let audio,node,start,offset=0,raf=0,sequence=[],pos=0;
  const sec=()=>60/s.bpm,now=()=>performance.now()/1000;
  const active=new Set(),pending=[];
+ let nextTick=0,grid=0,latency=Number(localStorage.getItem('studio13.latencija'))||0;
+ const grids=[['Bez poravnanja',0],['Šesnaestinka',.25],['Osminka',.5],['Četvrtina',1]];
  function init(){
    try{
      if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();node=audio.createDynamicsCompressor();node.connect(audio.destination);}
@@ -306,21 +388,34 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
    if(!audio||!node||active.size>=72)return ()=>{};
    const at=audio.currentTime+delay;
    const amp=audio.createGain(),o=audio.createOscillator();
-   o.type=['triangle','sine','square','sawtooth'][i];o.frequency.value=440*2**((p+60-69)/12);
-   const vol=[.14,.12,.038,.045][i],attack=[.008,.055,.014,.086][i];
+   o.type=['triangle','sine','square','sawtooth','sawtooth','triangle'][i];
+   const freq=440*2**((p+60-69)/12)/(i===5?4:1);o.frequency.value=freq;
+   const vol=[.14,.12,.038,.045,.05,.2][i],attack=[.008,.055,.014,.086,.004,.01][i];
    amp.gain.setValueAtTime(.0001,at);amp.gain.exponentialRampToValueAtTime(vol,at+attack);
-   amp.gain.setTargetAtTime(i===0?.0001:.63*vol,at+attack,i===0?.41:.14);
-   o.connect(amp);amp.connect(node);o.start(at);
+   // Klavir, gitara i bas jenjaju kao trzani ili udareni zvuk, ostali drže razinu.
+   amp.gain.setTargetAtTime([.0001,.63*vol,.63*vol,.63*vol,.0001,.05*vol][i],at+attack,[.41,.14,.14,.14,.55,.9][i]);
+   // Dodatni sloj: svjetliji prizvuk za klavir, oktava iznad za orgulje, nisko propusni filter za gitaru.
+   const extra=[];let head=amp;
+   if(i===0||i===2){const h=audio.createOscillator(),g=audio.createGain();h.type='sine';h.frequency.value=freq*2;g.gain.value=i===0?.35:.5;h.connect(g);g.connect(amp);h.start(at);extra.push(h,g);}
+   if(i===4){const f=audio.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(3200,at);f.frequency.exponentialRampToValueAtTime(700,at+.5);f.connect(amp);head=f;extra.push(f);}
+   o.connect(head);amp.connect(node);o.start(at);
    const release=(end=audio.currentTime)=>{
      amp.gain.cancelScheduledValues(end);amp.gain.setTargetAtTime(.0001,end,.023);o.stop(end+.14);
+     for(const x of extra)if(x.stop)x.stop(end+.14);
    };
-   active.add(release);o.onended=()=>{active.delete(release);o.disconnect();amp.disconnect();};
+   active.add(release);o.onended=()=>{active.delete(release);o.disconnect();amp.disconnect();for(const x of extra)x.disconnect();};
    if(duration)release(at+duration);
    return release;
  }
+function click(delay,accent){
+   if(!audio||!node)return;
+   const at=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
+   o.frequency.value=accent?1600:1100;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(accent?.16:.09,at+.002);g.gain.exponentialRampToValueAtTime(.0001,at+.05);
+   o.connect(g);g.connect(node);o.start(at);o.stop(at+.06);o.onended=()=>{o.disconnect();g.disconnect();};
+ }
  function take(){
    if(!pending.length)return;
-   s.notes.push(...pending);s.notes.sort((a,b)=>a[0]-b[0]);
+   s.notes.push(...quantize(pending,grid));s.notes.sort((a,b)=>a[0]-b[0]);
    const n=pending.length;pending.length=0;
    commit('Izvedba · '+n+' nota');
  }
@@ -338,7 +433,7 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
    if(!int(p,0,24)||v.down.has(id))return;
    init();const on=now(),i=s.instrument;
    if(v.record&&start==null)start=on;
-   const beat=offset+(on-start)/sec();
+   const beat=Math.max(offset,offset+(on-start)/sec()-latency/1000/sec());
    const t=v.record&&beat<=1023.9&&s.notes.length+pending.length+v.down.size<1024?beat:null;
    if(v.record&&t===null)report('Dostignuta je granica snimke. Zaustavi i preuzmi MIDI.');
    v.down.set(id,{p,i,on,t,release:voice(p,i)});paint();
@@ -363,16 +458,17 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
      if(v.time>lengthOf(s)+.1){stop();return;}
    }
    if(v.time>=1024){stop();return;}
+   if(start!=null&&metro.checked)while(nextTick<=v.time+.12){click(Math.max(0,(nextTick-v.time)*sec()),nextTick%4===0);nextTick++;}
    if(start!=null)info.textContent=(v.play?'Reprodukcija':'Snimanje')+' · '+v.time.toFixed(1)+' doba';
    paint();raf=requestAnimationFrame(frame);
  }
  const play=button(tools,'Sviraj',()=>{
    if(v.play)return stop();
-   init();sequence=s.notes.slice().sort((a,b)=>a[0]-b[0]);pos=0;offset=0;v.play=true;start=now();refresh();frame();
+   init();sequence=s.notes.slice().sort((a,b)=>a[0]-b[0]);pos=0;offset=0;nextTick=0;v.play=true;start=now();refresh();frame();
  });
  const record=button(tools,'Snimi',()=>{
    if(v.record)return stop();
-   init();offset=layer.checked?0:Math.ceil(lengthOf(s));v.record=true;start=null;refresh();frame();
+   init();offset=layer.checked?0:Math.ceil(lengthOf(s));nextTick=offset;v.record=true;start=metro.checked?now():null;refresh();frame();
  });
  record.classList.add('sigRecord10');
  const clear=button(tools,'Očisti',()=>{s.notes=[];commit('Prazna skladba');refresh();});
@@ -381,14 +477,30 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
  });
  const tempo=el('div','',panel);number(tempo,'Tempo u BPM',s.bpm,30,240,n=>{s.bpm=n;commit('Tempo');});
  const lab=el('label','Snimi novi glas od početka',panel),layer=el('input','',lab);layer.type='checkbox';lab.prepend(layer);
+ const metroLab=el('label','Metronom',panel),metro=el('input','',metroLab);metro.type='checkbox';metroLab.prepend(metro);
+ const gridLab=el('label','Poravnanje snimljenih nota',panel),gridPick=el('select','',gridLab);
+ grids.forEach(([n],i)=>{el('option',n,gridPick).value=i;});gridPick.onchange=()=>{grid=grids[+gridPick.value][1];};
+ number(el('div','',panel),'Kašnjenje zvuka u ms',latency,0,400,n=>{latency=n;localStorage.setItem('studio13.latencija',String(n));});
  const info=el('div','',panel,'sigRead10');
+ const align=button(panel,'Poravnaj sve note',()=>{if(!grid)return report('Odaberi poravnanje (šesnaestinka, osminka ili četvrtina).');s.notes=quantize(s.notes,grid);commit('Poravnanje nota');refresh();});
+ const importMidi=button(panel,'Uvezi MIDI',()=>file.click()),file=el('input','',panel);file.type='file';file.accept='.mid,.midi,audio/midi';file.hidden=true;
+ file.onchange=async()=>{
+   const f=file.files[0];file.value='';if(!f)return;
+   try{
+     const m=parseMidi(new Uint8Array(await f.arrayBuffer()));
+     if(!m.notes.length)return report('U datoteci nema nota.');
+     const base=s.notes.length?Math.ceil(lengthOf(s)):0,fresh=m.notes.map(([t,p,d,i])=>[t+base,p,Math.min(d,1024-t-base),i]).filter(n=>n[0]<1023&&n[2]>0).slice(0,1024-s.notes.length);
+     if(!s.notes.length)s.bpm=m.bpm;
+     s.notes.push(...fresh);s.notes.sort((a,b)=>a[0]-b[0]);commit('Uvezen MIDI · '+fresh.length+' nota');refresh();
+   }catch{report('Datoteka nije valjan MIDI (podržani su formati 0 i 1).');}
+ };
  const downloadMidi=button(panel,'Izvezi MIDI',()=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
  el('small','Sviraj dodirom ili tipkama A do L. Snimanje nota počinje prvom tipkom. Za spremanje otpusti tipke i završi snimanje. Novi glas se slaže na postojeće note, inače se izvedba dodaje na kraj.',panel);
  function refresh(){
    record.textContent=v.record?'Završi snimanje':'Snimi';record.setAttribute('aria-pressed',String(v.record));
    play.textContent=v.play?'Zaustavi':'Sviraj';
    play.disabled=v.record||!s.notes.length;record.disabled=v.play||(!v.record&&(s.notes.length>=1024||(!layer.checked&&Math.ceil(lengthOf(s))>=1024)));
-   clear.disabled=downloadMidi.disabled=v.play||v.record||!s.notes.length;
+   clear.disabled=downloadMidi.disabled=align.disabled=v.play||v.record||!s.notes.length;importMidi.disabled=v.play||v.record;
    layer.disabled=tempo.querySelector('input').disabled=v.play||v.record;
    picks.forEach((b,i)=>{b.setAttribute('aria-pressed',String(s.instrument===i));b.disabled=v.play||v.record;});
    info.textContent=v.record?'Spremno · odsviraj prvu notu':'Nota · '+s.notes.length+'     Trajanje · '+(lengthOf(s)*sec()).toFixed(1)+' s';
@@ -427,5 +539,5 @@ const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);
 }
-if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi};
+if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,validDC,quantize,parseMidi};
 })();

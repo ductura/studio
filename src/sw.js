@@ -48,6 +48,7 @@ const SHELL = [
   'js/pogreske13.js',
   'css/pristup13.css',
   'css/ux13.css',
+  'js/format13.js',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',

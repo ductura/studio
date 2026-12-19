@@ -130,7 +130,7 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /localStorage/);
   assert.match(names, /service worker/i);
   const code = readdirSync(join(root, 'src/js')).map((f) => rd('src/js/' + f)).join('\n');
-  for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.equal(m[1], 'req7');
+  for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
   assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
 });
 
