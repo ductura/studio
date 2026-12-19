@@ -146,6 +146,21 @@
  }
  const blends=['source-over','multiply','screen','overlay'];
  const layer=(name,part=0)=>({name,part,visible:true,lock:false,alpha:100,blend:0,ink:[]});
+ const renderLayer=(t,l)=>{
+ t.setTransform(2,0,0,2,0,0);t.clearRect(0,0,600,360);
+ if(l.part)harbor(t,l.part);
+ for(const a of l.ink){
+   t.save();t.strokeStyle=t.fillStyle=a.color;t.lineCap=t.lineJoin='round';
+   if(a.tool===2)t.globalCompositeOperation='destination-out';
+   const [x,y,z]=a.p[0];
+   if(a.tool===1){t.globalAlpha=.38;t.lineWidth=a.w;t.beginPath();for(const p of a.p)t.lineTo(p[0],p[1]);t.stroke();}
+   if(a.p.length===1){t.beginPath();t.arc(x,y,a.w*(.25+z*.5),0,two);t.fill();}
+   if(a.tool!==1)for(let i=1;i<a.p.length;i++){
+     const p=a.p[i],q=a.p[i-1];t.lineWidth=a.w*(.5+p[2]);t.beginPath();t.moveTo(q[0],q[1]);t.lineTo(p[0],p[1]);t.stroke();
+   }
+   t.restore();
+ }
+ };
  const art={
    initial:()=>({layers:[layer('Nebo i more',1),layer('Riva',2),layer('Jedrilice i bor',3),layer('Moj crtež')],idx:3,texture:2,grid:0,horizon:202,vp:332}),
    valid:s=>!!s&&Array.isArray(s.layers)&&index(s.idx,s.layers)&&index(s.grid,[0,1,2])&&index(s.texture,[0,1,2])&&numeric(s.horizon,0,360)&&numeric(s.vp,0,600)&&s.layers.every(l=>
@@ -157,19 +172,7 @@
      const t=cv.getContext('2d');
      for(const l of s.layers){
        if(!l.visible||!l.alpha||!l.part&&!l.ink.length)continue;
-       t.setTransform(2,0,0,2,0,0);t.clearRect(0,0,600,360);
-       if(l.part)harbor(t,l.part);
-       for(const a of l.ink){
-         t.save();t.strokeStyle=t.fillStyle=a.color;t.lineCap=t.lineJoin='round';
-         if(a.tool===2)t.globalCompositeOperation='destination-out';
-         const [x,y,z]=a.p[0];
-         if(a.tool===1){t.globalAlpha=.38;t.lineWidth=a.w;t.beginPath();for(const p of a.p)t.lineTo(p[0],p[1]);t.stroke();}
-         if(a.p.length===1){t.beginPath();t.arc(x,y,a.w*(.25+z*.5),0,two);t.fill();}
-         if(a.tool!==1)for(let i=1;i<a.p.length;i++){
-           const p=a.p[i],q=a.p[i-1];t.lineWidth=a.w*(.5+p[2]);t.beginPath();t.moveTo(q[0],q[1]);t.lineTo(p[0],p[1]);t.stroke();
-         }
-         t.restore();
-       }
+       renderLayer(t,l);
        c.globalAlpha=l.alpha/100;c.globalCompositeOperation=blends[l.blend];c.drawImage(cv,0,0,600,360);
      }
      c.restore();grain(c,s.texture);
@@ -184,8 +187,8 @@
    },
    mount(api){
      const s=api.state,{commit,report,paint}=api,ui=tools(api),{button,select,input,row,bar,control}=ui;
-     const b={tool:0,w:6,color:'#fff1bf',other:'#e55842',mix:0};
-     const mix=()=> '#'+[1,3,5].map(i=>Math.round((parseInt(b.color.slice(i,i+2),16)*(100-b.mix)+parseInt(b.other.slice(i,i+2),16)*b.mix)/100).toString(16).padStart(2,'0')).join('');
+     const b={tool:0,w:6,color:'#fff1bf',other:'#e55842',mix:0,model:0};
+     const mix=()=>b.model?Format13.mixLight(b.color,b.other,b.mix):Format13.mixPigment(b.color,b.other,b.mix);
      const choices=['Kist','Marker','Gumica','Nedogled'].map((name,i)=>button(bar,name,()=>{b.tool=i;sync();}));
      function sync(){choices.forEach((v,i)=>v.setAttribute('aria-pressed',String(i===b.tool)));}
      sync();
@@ -195,6 +198,7 @@
        const f=input(title,'color',b,key,well,{},update);f.onchange=f.oninput;
      }
      well.append(chip);update();
+     select('Miješanje boja',b,'model',['Boja (pigment)','Svjetlo (RGB)'],update,well);
      const sliders=row();
      for(const [title,key,min,max] of [['Omjer boja','mix',0,100],['Veličina kista','w',1,60]]){
        const f=input(title,'range',b,key,sliders,{min,max},update);f.onchange=f.oninput;
@@ -209,8 +213,8 @@
        select('Aktivni sloj',s,'idx',s.layers.map((o,i)=>(i+1)+' · '+(o.name||'Sloj')+(o.visible?'':' (skriven)')),render,stack);
        const a=row(stack);
        const action=(title,fn)=>button(a,title,()=>{fn();render();commit(title);});
-       action('Dodaj',()=>{s.layers.splice(++s.idx,0,layer('Sloj '+(s.layers.length+1)));});
-       action('Dupliciraj',()=>{s.layers.splice(++s.idx,0,structuredClone(l));});
+       action('Dodaj',()=>{s.layers.splice(++s.idx,0,layer('Sloj '+(s.layers.length+1)));}).disabled=s.layers.length>=24;
+       action('Dupliciraj',()=>{s.layers.splice(++s.idx,0,structuredClone(l));}).disabled=s.layers.length>=24;
        action('Iznad',()=>{s.layers.splice(s.idx,1);s.layers.splice(++s.idx,0,l);}).disabled=l.lock||s.idx===s.layers.length-1;
        action('Ispod',()=>{s.layers.splice(s.idx,1);s.layers.splice(--s.idx,0,l);}).disabled=l.lock||!s.idx;
        action(l.visible?'Sakrij':'Prikaži',()=>l.visible=!l.visible);
@@ -222,6 +226,13 @@
        const rename=input('Ime sloja','text',l,'name',stack,{maxLength:60});rename.disabled=l.lock;rename.onchange=()=>{commit('Ime sloja');render();};
      }
      render();
+     button(bar,'PNG po slojevima',()=>{
+       s.layers.forEach((l,i)=>{
+         if(!l.visible||!l.part&&!l.ink.length)return;
+         const cv=document.createElement('canvas');cv.width=1200;cv.height=720;renderLayer(cv.getContext('2d'),l);
+         cv.toBlob(blob=>blob&&download(blob,'Sloj-'+(i+1)+'-'+(l.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'sloj')+'.png'));
+       });
+     });
      button(bar,'Prazna podloga',()=>{for(const l of s.layers)l.visible=false;s.idx=s.layers.push(layer('Novi crtež'))-1;render();commit('Prazna podloga');});
      let ink=null;
      function point(p,e){return [...p,e.pointerType==='pen'?Math.round(e.pressure*100)/100:.5];}

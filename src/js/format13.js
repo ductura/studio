@@ -37,6 +37,29 @@ const Format13=(()=>{
  const equation=(fn,a,b,c,lhs='y')=>lhs+' = '+(fn===0?power(a,b,c):fn===1?line(a,b):sine(a,b,c));
  // LaTeX za iste jednadžbe, npr. y = x^{2} - 2.
  const latex=(fn,a,b,c,lhs='y')=>equation(fn,a,b,c,lhs).replaceAll(MINUS,'-').replace(/(\d),(\d)/g,'$1.$2').replace('x²','x^{2}').replace(/sin\(([^)]*)\)/,'\\sin($1)');
- return {latex,csv,csvCell,csvNumber,equation,power,line,sine,round};
+ // Miješanje boja. Pigment: model crvena-žuta-plava (RYB), pa plava i žuta daju zelenu,
+ // kao u stvarnoj boji; svjetlo: obično RGB miješanje. Ulaz i izlaz su "#rrggbb".
+ const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+ const tohex=v=>'#'+v.map(x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0')).join('');
+ function rgb2ryb([r,g,b]){
+  const w=Math.min(r,g,b);r-=w;g-=w;b-=w;const mg=Math.max(r,g,b);
+  let y=Math.min(r,g);r-=y;g-=y;
+  if(b&&g){b/=2;g/=2;}
+  y+=g;b+=g;
+  const my=Math.max(r,y,b);if(my){const n=mg/my;r*=n;y*=n;b*=n;}
+  return [r+w,y+w,b+w];
+ }
+ function ryb2rgb([r,y,b]){
+  const w=Math.min(r,y,b);r-=w;y-=w;b-=w;const my=Math.max(r,y,b);
+  let g=Math.min(y,b);y-=g;b-=g;
+  if(b&&g){b*=2;g*=2;}
+  r+=y;g+=y;
+  const mg=Math.max(r,g,b);if(mg){const n=my/mg;r*=n;g*=n;b*=n;}
+  return [r+w,g+w,b+w];
+ }
+ const lerp=(p,q,t)=>p.map((v,i)=>v*(1-t)+q[i]*t);
+ const mixLight=(a,b,pct)=>tohex(lerp(unhex(a),unhex(b),pct/100));
+ const mixPigment=(a,b,pct)=>tohex(ryb2rgb(lerp(rgb2ryb(unhex(a)),rgb2ryb(unhex(b)),pct/100)));
+ return {mixLight,mixPigment,latex,csv,csvCell,csvNumber,equation,power,line,sine,round};
 })();
 if(typeof module!=='undefined')module.exports=Format13;
