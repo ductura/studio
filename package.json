@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
     "serve": "node scripts/serve.mjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:e2e": "npm run build && node test/e2e/smoke.mjs && node test/e2e/olovka.mjs && node test/e2e/regresija.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
