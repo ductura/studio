@@ -197,3 +197,26 @@ test('programiranje: pregled ne reže retke (P-065)', () => {
   assert.equal(short[1].text, '    b');
   assert.ok(short.every((r) => !r.cont));
 });
+
+test('modni dizajn: krojni arak u mjerilu 1:1, kontrolni kvadrat 10 cm (P-067)', () => {
+  const f = load('fields10.js', { registerStudio10() {} });
+  const piece = { name: 'Lan', d: 199, sleeve: 68, hem: 94, waist: 47, theme: 1, print: 1, neck: 0 };
+  const out = f.garmentOutline(piece);
+  const pat = f.pattern(piece);
+  // razlika dvaju točaka na arku = 4 mm po jedinici skice
+  const dx = pat.pts[7][0] - pat.pts[6][0], dy = pat.pts[7][1] - pat.pts[2][1];
+  assert.ok(Math.abs(dx - (out[7][0] - out[6][0]) * 4) < 0.2);
+  assert.ok(Math.abs(dy - (out[7][1] - out[2][1]) * 4) < 0.2);
+  const svg = f.patternSvg(pat, 'Lan');
+  assert.match(svg, new RegExp(`width="${pat.W}mm" height="${pat.H}mm" viewBox="0 0 ${pat.W} ${pat.H}"`));
+  assert.match(svg, /<rect x="15" y="\d+" width="100" height="100"/);
+  const pages = f.patternPages(pat, 'Lan');
+  assert.equal(pages.pages.length, pages.cols * pages.rows);
+  for (const p of pages.pages) {
+    assert.match(p.svg, /width="210mm" height="297mm" viewBox="-?\d+ -?\d+ 210 297"/);
+    assert.match(p.svg, /width="100" height="100"/);
+  }
+  // pokrivenost: stranice zajedno obuhvaćaju cijeli arak
+  assert.ok(pages.cols * 190 >= pat.W && pages.rows * 277 >= pat.H);
+  assert.doesNotMatch(svg, /—|–/);
+});

@@ -334,6 +334,48 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
  }build();return ()=>cancelAnimationFrame(raf);
 });
 const textiles=['#B8664C','#4D817D','#6177A1','#A17C99','#BB935A','#393E4E'];
+// Obris modela u jedinicama skice. Za krojni arak vrijedi 1 jedinica = 4 mm.
+function garmentOutline(p){
+ const {d:h,hem:w,waist:v,sleeve:n}=p;
+ const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
+ if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
+ if(p.neck===1)outline.push([0,44]);
+ if(p.neck===2)outline.push([29,26],[-29,26]);
+ outline.push(outline[0]);
+ return outline;
+}
+const MM=4,SHEET_BAND=115;
+// Krojni arak u stvarnom mjerilu: točke u milimetrima, pomaknute da je najmanji x i y 15 mm.
+function pattern(p){
+ const raw=garmentOutline(p).map(([x,y])=>[x*MM,y*MM]);
+ const minX=Math.min(...raw.map(q=>q[0])),maxX=Math.max(...raw.map(q=>q[0])),minY=Math.min(...raw.map(q=>q[1])),maxY=Math.max(...raw.map(q=>q[1]));
+ const pts=raw.map(([x,y])=>[+(x-minX+15).toFixed(1),+(y-minY+15).toFixed(1)]);
+ const W=Math.ceil(maxX-minX+30),H=Math.ceil(maxY-minY+30)+SHEET_BAND;
+ return {pts,W,H,body:H-SHEET_BAND};
+}
+const esc=t=>String(t).replace(/[<>&"]/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'})[x]);
+function patternContent(p,name){
+ const d='M'+p.pts.map(q=>q.join(' ')).join(' L')+' Z',y=p.body+10;
+ return '<path d="'+d+'" fill="none" stroke="#000" stroke-width="0.5"/>'
+  +'<rect x="15" y="'+y+'" width="100" height="100" fill="none" stroke="#000" stroke-width="0.5"/>'
+  +'<text x="65" y="'+(y+52)+'" font-family="Arial, sans-serif" font-size="9" text-anchor="middle">kontrola 10 × 10 cm</text>'
+  +'<text x="125" y="'+(y+14)+'" font-family="Arial, sans-serif" font-size="9">'+esc(name)+' · krojni dio u mjerilu 1:1</text>'
+  +'<text x="125" y="'+(y+28)+'" font-family="Arial, sans-serif" font-size="7">Linija je rub gotovog dijela, šavni dodatak dodaj sam.</text>'
+  +'<text x="125" y="'+(y+40)+'" font-family="Arial, sans-serif" font-size="7">Ispis bez prilagodbe veličine (100 %). Kvadrat mora mjeriti 10 cm.</text>';
+}
+// Cijeli arak: jedna SVG datoteka čije su jedinice milimetri.
+const patternSvg=(p,name)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+p.W+'mm" height="'+p.H+'mm" viewBox="0 0 '+p.W+' '+p.H+'">'+patternContent(p,name)+'</svg>';
+// Ispis na A4 list po list: svaka stranica pokriva 190 × 277 mm uz oznake kutova i broj stranice.
+function patternPages(p,name){
+ const cols=Math.ceil(p.W/190),rows=Math.ceil(p.H/277),pages=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const x=c*190,y=r*277,mark=(mx,my)=>'<path d="M'+(mx-6)+' '+my+'H'+(mx+6)+'M'+mx+' '+(my-6)+'V'+(my+6)+'" stroke="#000" stroke-width="0.3"/>';
+  pages.push({col:c,row:r,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="'+(x-10)+' '+(y-10)+' 210 297"><rect x="'+(x-10)+'" y="'+(y-10)+'" width="210" height="297" fill="#fff"/>'
+   +patternContent(p,name)+mark(x,y)+mark(x+190,y)+mark(x,y+277)+mark(x+190,y+277)
+   +'<text x="'+(x+4)+'" y="'+(y+8)+'" font-family="Arial, sans-serif" font-size="6">List '+(r*cols+c+1)+' / '+cols*rows+' · red '+(r+1)+', stupac '+(c+1)+'</text></svg>'});
+ }
+ return {cols,rows,pages};
+}
 const garment=i=>({name:['Lan','Val','Sol'][i],d:[199,255,225][i],sleeve:[68,110,38][i],hem:[94,70,102][i],waist:47,theme:[1,0,4][i],print:i+1,neck:i});
 register('fashion',()=>({i:1,pieces:[0,1,2].map(garment)}),
 s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,104)&&integer(p.sleeve,10,135)&&integer(p.waist,36,55)&&integer(p.theme,0,5)&&integer(p.print,0,4)&&integer(p.neck,0,2)),
@@ -344,11 +386,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   const {d:h,hem:w,waist:v,sleeve:n}=p;
   if(start+i===s.i){rect(x-94,4,188,352,'#ffffff08');rect(x-80,352,160,2,gold);}
   c.save();c.translate(x,42);c.scale(.75,.95);
-  const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
-  if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
-  if(p.neck===1)outline.push([0,44]);
-  if(p.neck===2)outline.push([29,26],[-29,26]);
-  outline.push(outline[0]);path(outline,textiles[p.theme],1,true);c.save();c.clip();
+  const outline=garmentOutline(p);path(outline,textiles[p.theme],1,true);c.save();c.clip();
   if(p.print===1||p.print===2)for(let j=-9;j<=9;j++)rect(j*14,0,2,280,'#fff5');
   if(p.print===2)for(let y=0;y<280;y+=14)rect(-130,y,260,3,'#2225');
   if(p.print===3)for(let j=-5;j<=5;j++)for(let y=0;y<14;y++)dot(j*23+(y%2?10:0),y*20,3,'#fff9');
@@ -364,7 +402,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   label(p.name,x,327,18,start+i===s.i?gold:fg,'center',174,'Georgia');
  }
 },ui=>{
- const {s,panel,tools,action,select,title,range,commit,row,gestures}=ui;
+ const {s,panel,tools,action,select,title,range,commit,row,gestures,report}=ui;
  function choose(i){s.i=i;commit('Odabir modela');build();}
  function build(){
   panel.replaceChildren();tools.replaceChildren();
@@ -380,7 +418,13 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   for(const [key,name,labels] of [['print','Tkanina',['Jednobojna','Pruge','Karirana','Točkice','Kose linije']],['neck','Ovratnik',['Okrugli','V izrez','Četvrtasti']]])
    select(name,labels,p[key],v=>{p[key]=v;commit(name);});
   for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max);
-  el('small','Dodirni model za odabir. Mjere su relativne proporcije skice.',panel);
+  action(tools,'Krojni arak (SVG, mm)',()=>download(new Blob([patternSvg(pattern(p),p.name)],{type:'image/svg+xml'}),'Kroj-'+(p.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'model')+'.svg'));
+  action(tools,'Ispis na A4 listove',()=>{
+   const sheets=patternPages(pattern(p),p.name);
+   const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Krojni arak</title><style>@page{size:210mm 297mm;margin:0}body{margin:0;background:#888}svg{display:block;width:210mm;height:297mm;margin:0 auto 6px;background:#fff;page-break-after:always}@media print{body{background:none}svg{margin:0}}</style></head><body>'+sheets.pages.map(q=>q.svg).join('')+'</body></html>';
+   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.');
+  });
+  el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
  gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
 });
@@ -518,5 +562,5 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
-if(typeof module!=='undefined')module.exports={codeRows,filmWebm};
+if(typeof module!=='undefined')module.exports={codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
 })();
