@@ -2,6 +2,8 @@
 <html lang="hr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101112">
 <title>Ductura Studio 11 · Projekti</title>
@@ -37,14 +39,17 @@
 <link rel="stylesheet" href="css/share11.css?v=12">
 <link rel="stylesheet" href="css/recovery11.css?v=12">
 <link rel="stylesheet" href="css/izvoz12.css?v=12">
+<link rel="stylesheet" href="css/privacy12.css?v=12">
 </head>
 <body class="boot11">
 <style>
 html{background:#101112}
 .boot11:after{content:"Ductura";position:fixed;inset:0;display:grid;place-items:center;z-index:10000;background:#101112;color:#e1c592;font:600 23px system-ui;letter-spacing:-.055em;pointer-events:none;animation:openStudio11 0s 8s forwards}
 @keyframes openStudio11{to{visibility:hidden}}
+.sprite12{position:absolute;width:0;height:0;overflow:hidden}
+.mul12{mix-blend-mode:multiply}
 </style>
-<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<svg class="sprite12" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.8" y="10.2" width="14.4" height="10.6" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -164,12 +169,12 @@ html{background:#101112}
    <path d="M9 68V26l6.9-23q1.1-3 2.2 0L25 26v42" fill="url(#wood)"/>
    <path d="M13.7 10.8 16 3Q17 0 18 3l2.4 7.8Q17 9 13.7 10.8" fill="var(--selectedInk)"/>
    <path d="M9 68V26q2-5 4.5-.6 3.5-6 7 0 2-4.4 4.5.6v42" fill="url(#pencil)"/>
-   <path d="M9 37h16v6H9z" fill="var(--selectedInk)" style="mix-blend-mode:multiply"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
+   <path d="M9 37h16v6H9z" fill="var(--selectedInk)" class="mul12"/><path d="M9 37h16" stroke="#181818" opacity=".22"/>
    </svg></button>
    <button id="marker" class="tool" title="Marker" aria-label="Marker" aria-pressed="false">
    <svg viewBox="0 0 34 68"><defs><linearGradient id="barrel"><stop stop-color="#9d9c97"/><stop offset=".32" stop-color="#faf9f2"/><stop offset=".7" stop-color="#deddd8"/><stop offset="1" stop-color="#848684"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
    <path d="M11 18V8L23 2v16Z" fill="var(--markInk)"/><path d="M10 13h14v8l4 8v39H6V29l4-8Z" fill="url(#barrel)"/>
-   <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" style="mix-blend-mode:multiply"/>
+   <path d="M10 13h14v8H10ZM6 32h22v11H6Z" fill="var(--markInk)" class="mul12"/>
    <path d="M6 29h22" stroke="#161515" opacity=".4"/></svg></button>
    <button id="eraser" class="tool" title="Gumica" aria-label="Gumica" aria-pressed="false">
    <svg viewBox="0 0 34 68"><defs><linearGradient id="rubber"><stop stop-color="#bb7a76"/><stop offset=".33" stop-color="#ffc0b7"/><stop offset="1" stop-color="#c28482"/></linearGradient><symbol id="i-arrow10" viewBox="0 0 24 24"><path d="M4 20 20 4 M8 4h12v12"/></symbol></defs>
@@ -223,5 +228,5 @@ html{background:#101112}
 <input type="file" id="externalFile" hidden>
 <input type="file" id="upload" accept=".json,.dkopija,.ductura,application/json" hidden>
 <div id="toast" role="status" hidden></div>
-<script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
+<script src="js/labs.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/draft.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/papers.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/studies.js?v=12"></script><script src="js/desk.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/connect.js?v=12"></script><script src="js/viewer.js?v=12"></script><script src="js/defense.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/mentor.js?v=12"></script><script src="js/compact11.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/engineering10.js?v=12"></script><script src="js/visualarts10.js?v=12"></script><script src="js/signals10.js?v=12"></script><script src="js/fields10.js?v=12"></script><script src="js/bridge10.js?v=12"></script><script src="js/revise.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/peer10.js?v=12"></script><script src="js/curate10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/replay11.js?v=12"></script><script src="js/tree11.js?v=12"></script><script src="js/sync11.js?v=12"></script><script src="js/share11.js?v=12"></script><script src="js/recovery11.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/izvoz12.js?v=12"></script><script src="js/sigurnost12.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
 </body></html>

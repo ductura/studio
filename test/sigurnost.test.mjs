@@ -1,7 +1,7 @@
 // Sigurnost: šifrirana kopija (.dkopija, DUCTURA8 i stari DUCTURA7), prepoznavanje vrste datoteke.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -75,4 +75,96 @@ test('P-001: izvorni kod ne sprema šifriranu kopiju kao .ductura', () => {
   assert.doesNotMatch(read('sync11.js'), /Biljeska\.ductura/);
   assert.match(read('izvoz12.js'), /'\.ductura'/); // paket za Ducturu ostaje .ductura
   assert.ok(P.FORMAT);
+});
+
+// P-003: icon() ne smije prihvatiti id koji izlazi iz atributa.
+import vm from 'node:vm';
+test('P-003: icon() baca pogrešku za id s posebnim znakovima', () => {
+  const src = readFileSync(join(root, 'src/js/studio.js'), 'utf8').split('\n').find((l) => l.startsWith('function icon('));
+  const icon = vm.runInNewContext(`(${src.replace(/^function icon/, 'function')})`);
+  assert.match(icon('book'), /<use href="#i-book"\/>/);
+  for (const bad of ['"><img src=x onerror=alert(1)>', 'a b', 'a-b', '', undefined, 5, 'x"y']) assert.throws(() => icon(bad), /icon/);
+});
+
+test('P-003: svi literalni id-jevi ikona u kodu su alfanumerički', () => {
+  for (const f of readdirSync(join(root, 'src/js'))) {
+    const t = readFileSync(join(root, 'src/js', f), 'utf8');
+    for (const m of t.matchAll(/\bicon\('([^']*)'\)/g)) assert.match(m[1], /^[A-Za-z0-9]+$/, `${f}: ${m[1]}`);
+  }
+});
+
+// P-004: omotnica izvezenog HTML-a.
+test('P-004: portfelj i grafički rad koriste omotnicu s CSP-om, referrerom i lang', () => {
+  const hub = readFileSync(join(root, 'src/js/hub.js'), 'utf8');
+  const fn = hub.match(/function exportHtml12[\s\S]*?\n}\n/)[0];
+  const esc = hub.split('\n').find((l) => l.startsWith('function esc7('));
+  const { exportHtml12 } = vm.runInNewContext(`${esc}\n${fn}\n({exportHtml12})`);
+  const h = exportHtml12('Naslov <b>', 'body{margin:0}', '<p>x</p>');
+  assert.match(h, /<html lang="hr"><head><meta charset="utf-8">/);
+  assert.match(h, /Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'/);
+  assert.match(h, /<meta name="referrer" content="no-referrer">/);
+  assert.match(h, /<title>Naslov &lt;b&gt;<\/title>/);
+  assert.doesNotMatch(h, /<script/);
+  assert.match(hub, /exportHtml12\('Portfelj/);
+  assert.match(readFileSync(join(root, 'src/js/visualarts10.js'), 'utf8'), /exportHtml12\('Grafički rad'/);
+});
+
+// P-084, P-085: privatnost i licence.
+import { buildStandalone } from '../scripts/build.mjs';
+import { existsSync } from 'node:fs';
+const P12 = load('sigurnost12.js');
+const rd = (p) => readFileSync(join(root, p), 'utf8');
+
+test('P-084: docs/PRIVATNOST.md sadrži svaku pohranu i svaki izvoz iz aplikacije', () => {
+  const doc = rd('docs/PRIVATNOST.md');
+  for (const [name, text] of [...P12.stores, ...P12.exports]) {
+    assert.ok(doc.includes(`| ${name} | ${text} |`), `nedostaje u PRIVATNOST.md: ${name}`);
+  }
+  assert.doesNotMatch(doc, /[—–]/);
+});
+
+test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () => {
+  const names = P12.stores.map((s) => s[0]).join(' ');
+  assert.match(names, /ductura\.skice\.v1/);
+  assert.match(names, /recovery\.v11/);
+  assert.match(names, /localStorage/);
+  assert.match(names, /service worker/i);
+  const code = readdirSync(join(root, 'src/js')).map((f) => rd('src/js/' + f)).join('\n');
+  for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.equal(m[1], 'req7');
+  assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
+});
+
+test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu', () => {
+  assert.match(rd('src/js/izvoz12.js'), new RegExp(`STUDIO='${P12.VERSION.replace(/\./g, '\\.')}'`), 'verzija mora biti ista kao u paketu');
+  assert.deepEqual(P12.fonts.map((f) => f[0]), ['DM Sans', 'Literata']);
+  assert.match(P12.ownLicence, /odluka vlasnika/);
+  const notices = rd('THIRD-PARTY-NOTICES.md');
+  for (const [name] of P12.fonts) assert.ok(notices.includes(name));
+  assert.ok(notices.includes(rd('src/fonts/OFL.txt').trim()) && notices.includes(rd('src/fonts/OFL-Literata.txt').trim()));
+  const out = buildStandalone(rd('src/index.html'), (p) => rd('src/' + p));
+  assert.ok(out.includes('The DM Sans Project Authors') && out.includes('The Literata Project Authors'));
+  assert.ok(existsSync(join(root, 'docs/SKOLE.md')) && existsSync(join(root, 'docs/ZAKLJUCAVANJE.md')));
+});
+
+test('P-074: brisanje briše baze, localStorage i predmemoriju (lažna okolina)', async () => {
+  const deleted = [], cachesDeleted = [];
+  let cleared = false, unregistered = 0;
+  const g = {
+    session: 'ductura.skice.v1', db: null,
+    indexedDB: { databases: async () => [{ name: 'ductura.skice.v1' }, { name: 'ductura.skice.v1.recovery.v11' }, { name: 'neka.druga' }],
+      deleteDatabase(n) { deleted.push(n); const r = {}; setTimeout(() => r.onsuccess?.(), 0); return r; } },
+    localStorage: { length: 3, clear() { cleared = true; } }, sessionStorage: { clear() {} },
+    caches: { keys: async () => ['ductura-studio-abc', 'ostalo'], delete: async (k) => { cachesDeleted.push(k); return true; } },
+    navigator: { serviceWorker: { getRegistrations: async () => [{ unregister: async () => { unregistered++; } }] } },
+    setTimeout, self: null,
+  };
+  g.self = g;
+  const src = rd('src/js/sigurnost12.js').split('\nfunction privatnost12')[0];
+  const P = vm.runInNewContext(`${src}\nPrivatnost12`, g);
+  const r = await P.wipe();
+  assert.ok(deleted.includes('ductura.skice.v1') && deleted.includes('ductura.skice.v1.recovery.v11'));
+  assert.equal(cleared, true);
+  assert.deepEqual(cachesDeleted.sort(), ['ductura-studio-abc', 'ostalo']);
+  assert.equal(unregistered, 1);
+  assert.equal(r.caches, 2);
 });
