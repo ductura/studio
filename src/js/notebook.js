@@ -119,15 +119,15 @@ function focusSaved(){
 }
 function syncFormat(){
  if(review)return;
- let style=(document.queryCommandValue('formatBlock')||'p').toLowerCase();
+ let style=Rich.block(editor);
  $('blockStyle').firstElementChild.textContent=({h1:'Naslov',h2:'Podnaslov',h3:'Naslov 3',blockquote:'Citat'})[style]||'Odlomak';
- for(const b of document.querySelectorAll('#format [data-cmd]'))b.setAttribute('aria-pressed',String(document.queryCommandState(b.dataset.cmd)&&editor.contains(getSelection()?.anchorNode)));
+ for(const b of document.querySelectorAll('#format [data-cmd]'))b.setAttribute('aria-pressed',String(editor.contains(getSelection()?.anchorNode)&&Rich.state(editor,b.dataset.cmd)));
  $('quote').setAttribute('aria-pressed',String(style==='blockquote'));
 }
 document.addEventListener('selectionchange',()=>{if(editor.contains(getSelection()?.anchorNode)){keepRange();syncFormat();}});
 function recordText(kind='typing',history=true){
  if(doc===sample||review||composing)return;
- let html=Draft.clean(editor);
+ let html=Rich.stored(Draft.clean(editor));
  const old=doc.body||'';
  if(old===html){updateWriting();return;}
  if(watcher?.word){stopConnect();toast("Praćenje Worda zaustavljeno je zbog izmjene u Studiju.");}
@@ -156,13 +156,13 @@ editor.onbeforeinput=e=>{
  changed=true;
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
-editor.oninput=e=>{if(!e.isComposing)recordText(pasting?'paste':e.inputType||'typing');};
+editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(pasting?'paste':e.inputType||'typing');};
 editor.oncompositionstart=()=>{composing=true;};
 editor.oncompositionend=()=>{composing=false;recordText('composition');};
 editor.onblur=()=>{if(composing){composing=false;recordText('composition');}keepRange();};
 editor.onpaste=e=>{
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
- pasting=true;document.execCommand('insertText',false,plain);recordText('paste');pasting=false;
+ pasting=true;changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
 };
 editor.ondrop=e=>e.preventDefault();
 editor.onkeydown=e=>{
@@ -179,7 +179,7 @@ $('format').onmousedown=e=>e.preventDefault();
 $('writingFoot').onmousedown=e=>e.preventDefault();
 function format(cmd,value=null){
  if(review)return;
- focusSaved();document.execCommand(cmd,false,value);recordText('format');keepRange();syncFormat();
+ focusSaved();changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
 }
 for(const b of document.querySelectorAll('#format [data-cmd]'))b.onclick=()=>format(b.dataset.cmd);
 $('quote').onclick=()=>format('formatBlock',$('quote').getAttribute('aria-pressed')==='true'?'p':'blockquote');
@@ -225,7 +225,6 @@ function keyboard(){
 }
 window.visualViewport?.addEventListener('resize',keyboard);window.visualViewport?.addEventListener('scroll',keyboard);
 editor.addEventListener('focus',keyboard);editor.addEventListener('blur',()=>requestAnimationFrame(keyboard));
-document.execCommand('defaultParagraphSeparator',false,'p');
 function blocksOf(html){
  const root=document.createElement('section');root.innerHTML=Draft.safe(html);
  return Draft.blocks(root).filter(b=>b.style!=='art');
@@ -276,7 +275,7 @@ async function copyBlocks(snapshot,tally,wrap){
  }catch{
    wrap.querySelector('textarea')?.remove();
    const box=el('textarea','',wrap);box.value=text;box.readOnly=true;box.style.width='100%';box.focus();box.select();
-   const done=document.execCommand('copy');if(done)box.remove();
+   const done=Rich.copy();if(done)box.remove();
    tally.textContent=done?'Odabrani tekst je kopiran.':'Odaberi Kopiraj na označenom tekstu.';
  }
 }

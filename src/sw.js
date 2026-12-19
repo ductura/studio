@@ -62,6 +62,7 @@ const SHELL = [
   'js/papers.js',
   'js/studio.js',
   'js/shelf.js',
+  'js/rich13.js',
   'js/sheets-ui.js',
   'js/studies.js',
   'js/desk.js',

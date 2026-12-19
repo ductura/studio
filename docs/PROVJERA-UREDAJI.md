@@ -63,3 +63,13 @@ Za svaki korak zapiši uređaj, model i verziju sustava (npr. iPad Air M2, iPadO
 2. Na klizaču reprodukcije čitač govori npr. "00:12, potez olovkom, skica 1".
 3. Ekonomija: čitač pročita graf kao tablicu (mjesec, prihodi, rashodi, rezultat, stanje). Matematika: tablica vrijednosti funkcije.
 4. Platno tipkovnicom (iPad s vanjskom tipkovnicom): Tab bira objekt, strelice ga pomiču, R zakreće, Delete uklanja, a čitač najavljuje svaku radnju.
+
+## Vizualna usporedba prije i poslije (alat `snimci`)
+
+Ručni alat za provjeru da preuređenje CSS-a nije promijenilo izgled. Nije dio `npm run test:e2e` ni CI-ja.
+
+1. Prije promjene: `npm run snimci -- --snimi /tmp/prije` (gradi aplikaciju i snima početnu, bilježnicu, platno, svih 12 studija te dijaloge Postavke, Izvoz i Privatnost na širinama 320, 768, 1024 i 1366 px).
+2. Napravi promjenu, pa: `npm run snimci -- --snimi /tmp/poslije`.
+3. Usporedi: `node test/e2e/snimci.mjs --usporedi /tmp/prije /tmp/poslije`. Izvještaj navodi broj i postotak različitih piksela po slici; izlaz je 1 ako neka slika prelazi prag.
+
+Mogućnosti: `--prag <postotak>` (zadano 0.1), `--tolerancija <0 do 255>` razlika po kanalu (zadano 3: zamućena pozadina dijaloga daje šum od 1 do 3 razine), `--samo <dio imena>` (npr. `studio-math` ili `1366`). Za vlastiti preglednik postavi `CHROME=/put/do/chrome`. Sat, slučajni brojevi, animacije i kursor su zamrznuti, pa dva snimanja iste izvedbe daju praktički 0 različitih piksela (najviše nekoliko piksela).
