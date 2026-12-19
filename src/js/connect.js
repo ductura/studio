@@ -53,7 +53,7 @@ function mirrorChange(d){
  },1200);
 }
 async function addFingerprint(d,file){
- if(file.size>256e6)throw Error('size');
+ if(file.size>256*1024*1024)throw Error('size');
  const sha256=await fingerprint7(file);if(d!==doc||d.trashed)return false;d.links??=[];
  if(d.links.at(-1)?.sha256===sha256&&d.links.at(-1)?.name===file.name.slice(0,200))return false;
  d.links.push({at:Date.now(),sha256,size:file.size,name:file.name.slice(0,200)});
@@ -109,7 +109,7 @@ function watchMenu(){
          if(task!==watcher||task.checking)return;task.checking=true;
          try{
            const f=await handle.getFile();
-           if(f.size>256e6)throw Error('size');
+           if(f.size>256*1024*1024)throw Error('size');
            if(f.lastModified!==task.lastModified||f.size!==task.size){
              await save(f);task.lastModified=f.lastModified;task.size=f.size;
            }
@@ -175,7 +175,7 @@ function handoff7(){
      const selected=flags.filter(p=>p.flag.checked).map(p=>p.q);
      const data=Labs.ipynb(selected.filter(p=>p.name),selected.filter(p=>!p.name).map(p=>p.text));
      const blob=new Blob([data],{type:'application/x-ipynb+json'});
-     if(blob.size>1e6||JSON.parse(data).cells.length>200){state.textContent='Odaberi manje sadržaja za uvoz do 1 MB i 200 ćelija.';return;}
+     if(blob.size>1048576||JSON.parse(data).cells.length>200){state.textContent='Odaberi manje sadržaja za uvoz do 1 MB i 200 ćelija.';return;}
      download(blob,'Za-Ducturu.ipynb');
    });
    out.disabled=true;

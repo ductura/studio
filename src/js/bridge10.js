@@ -179,7 +179,7 @@ function bridge10(){
    const preview=el('pre','',body,'b10Summary');
    const out=btn('Preuzmi IPYNB',()=>{
      const json=Labs.ipynb([],selection());
-     if(!picked.size||picked.size>200||new Blob([json]).size>1e6)return;
+     if(!picked.size||picked.size>200||new Blob([json]).size>1048576)return;
      download(new Blob([json],{type:'application/x-ipynb+json'}),'Izvadak.ipynb');
    },'primary',body);
    const selection=()=>B.rows(m,[...picked].sort((a,b)=>a-b),...flags.map(x=>x.checked));
@@ -219,7 +219,7 @@ function bridge10(){
      const f=original.files[0],entry=m.entries[current];original.value='';if(!f)return;
      drawing.replaceChildren();result.textContent='Računam otisak…';
      try{
-       if(f.size>256e6)throw Error();
+       if(f.size>256*1024*1024)throw Error();
        const sha=await fingerprint7(f);
        if(entry===m.entries[current])result.textContent=sha===entry.sha256&&f.size===entry.size?'Sadržaj odgovara ovom zapisu.':'Sadržaj se razlikuje od ovog zapisa.';
        if(entry===m.entries[current]&&sha===entry.sha256&&f.size===entry.size&&/\.dxf$/i.test(entry.name)&&f.size<3000000){
