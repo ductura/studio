@@ -1,0 +1,8 @@
+/* Studio 13 (UX): navigacija Više, povratak u dijalogu, prvi koraci, paleta, prečaci, ispis. */
+.hubList13{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.hubList13[hidden]{display:none}
+#contents .hubList13 .hubTab{flex:none;padding:0 10px;color:#b8b8b9;font-size:14px;min-height:36px;border-radius:18px;background:#ffffff0d}
+#contents .hubList13 .hubTab[aria-pressed=true]{color:var(--gold)}
+.back13{display:inline-flex;align-items:center;gap:4px;min-height:40px;margin-right:auto;padding:0 10px 0 4px;color:#d9d9da;background:none;border:0;font:inherit;font-size:14px}
+.back13[hidden]{display:none}
+.back13 .ic{width:16px;height:16px;stroke:currentColor;fill:none}

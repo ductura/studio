@@ -1,0 +1,178 @@
+'use strict';
+// Studio 13 (UX): postavke sučelja, navigacija, povratak u dijalozima, prvi koraci,
+// paleta naredbi, pretraga sadržaja, oznake, ispis i prečaci.
+// Nema inline skripti ni on* atributa: sve se veže iz JS-a. Sve ostaje lokalno.
+const Ux13=(()=>{
+ const root=document.documentElement;
+ const KEY='ductura.studio.ux13';
+ const read=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');return o&&typeof o==='object'?o:{};}catch{return {};}};
+ const get=(k,def)=>{const v=read()[k];return v===undefined?def:v;};
+ const set=(k,v)=>{try{const o=read();o[k]=v;localStorage.setItem(KEY,JSON.stringify(o));}catch{}};
+ const VERSION='13.0';
+ const hide=new Set();
+ const on=(target,type,fn,opt)=>target.addEventListener(type,fn,opt);
+ const typing=t=>!!t&&(t.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t.tagName));
+
+ // ---------- P-038: alati za fakultet mogu se sakriti ----------
+ const FACULTY=/^(Obrana|Mentorstvo|Predlošci)(?![a-zčćšđž])/u;
+ const faculty=()=>get('fakultet',true)!==false;
+ let sweeping=false;
+ function sweep(){
+  if(sweeping)return;sweeping=true;
+  try{
+   const off=!faculty();
+   for(const b of document.querySelectorAll('#contents button')){
+    const text=(b.textContent||'').trim();
+    if(FACULTY.test(text)||b.dataset.faculty13){
+     if(off){b.hidden=true;b.dataset.faculty13='1';}else if(b.dataset.faculty13){b.hidden=false;delete b.dataset.faculty13;}
+    }
+   }
+   for(const card of document.querySelectorAll('#contents .road10 section')){
+    const group=card.querySelector('small')?.textContent;
+    card.hidden=off&&group==='Fakultet';
+   }
+  }finally{sweeping=false;}
+ }
+ function applyFaculty(){
+  root.dataset.fakultet=faculty()?'on':'off';
+  sweep();
+ }
+ on(document,'DOMContentLoaded',()=>{});
+ const contents=$('contents');
+ new MutationObserver(()=>{if(!faculty())sweep();}).observe(contents,{childList:true,subtree:true});
+
+ // ---------- P-038: glavna navigacija u dijalozima: Projekti, Studiji, Platno, Više ----------
+ const MORE=[['Obrana',()=>defenseMenu8(),true],['Mentorstvo',()=>mentorIntro9(),true],['Portfelj',()=>portfolio(),false],['Predlošci',()=>templates(),true],['Connect',()=>connectMenu(),false]];
+ window.hubNav=function(box,current){
+  const nav=el('nav','',box,'hubNav');
+  nav.setAttribute('aria-label','Glavna navigacija');
+  const tabs=[['Projekti',()=>home11()],['Studiji',()=>studios()],['Platno',()=>{close();boardOpen();}]];
+  for(const [name,fn] of tabs){const b=btn(name,()=>fn(),'hubTab',nav);b.setAttribute('aria-pressed',String(name===current));}
+  const rows=MORE.filter(([,,fac])=>!fac||faculty());
+  const inMore=rows.some(([name])=>name===current);
+  const more=btn('Više',()=>{const open=list.hidden;list.hidden=!open;more.setAttribute('aria-expanded',String(open));},'hubTab hubMore13',nav);
+  more.setAttribute('aria-pressed',String(inMore));more.setAttribute('aria-expanded',String(inMore));more.setAttribute('aria-controls','hubMore13');
+  const list=el('div','',box,'hubList13');list.id='hubMore13';list.hidden=!inMore;
+  for(const [name,fn] of rows){const b=btn(name,()=>fn(),'hubTab',list);b.setAttribute('aria-pressed',String(name===current));}
+ };
+
+ // ---------- Postavke: pravopis, alati za fakultet, O aplikaciji ----------
+ function applySpell(){
+  const ed=$('editor');
+  const spell=get('pravopis',true)!==false;
+  ed.spellcheck=spell;ed.setAttribute('spellcheck',String(spell));
+  if(spell)ed.removeAttribute('autocorrect');else ed.setAttribute('autocorrect','off');
+  ed.lang='hr';
+ }
+ const settingsOriginal=window.settingsMenu;
+ window.settingsMenu=function(){
+  settingsOriginal.apply(this,arguments);
+  const box=$('contents'),done=box.lastElementChild;
+  const put=node=>box.insertBefore(node,done);
+  const flag=(label,key,value,after,note)=>{
+   toggle(label,value,v=>{set(key,v);after();});
+   const l=box.lastElementChild;put(l);
+   if(note){const s=el('small',note);put(s);}
+  };
+  el('div','Studio',box,'label');put(box.lastElementChild);
+  flag('Provjera pravopisa','pravopis',get('pravopis',true)!==false,applySpell,'Hrvatski pravopis u tekstu bilješke. Ispravci preglednika ulaze u povijest kao obične izmjene.');
+  flag('Prikaži alate za fakultet','fakultet',faculty(),applyFaculty,'Obrana, Mentorstvo i Predlošci. Isključi ako Studio koristiš samo za skice i bilješke.');
+  const about=btn('O aplikaciji',()=>aboutApp(),'minor');put(about);
+  const keys=btn('Prečaci na tipkovnici',()=>shortcuts(),'minor');put(keys);
+ };
+ $('settings').onclick=()=>window.settingsMenu();
+
+ // ---------- P-071 (dio): O aplikaciji ----------
+ const build={value:''};
+ function aboutApp(){
+  const box=modal('O aplikaciji','about13');
+  el('h3','Ductura Studio',box);
+  el('p','Verzija '+VERSION+(build.value?' · izdanje '+build.value:'')+'.',box);
+  el('p','Lokalna bilježnica za skice i bilješke. Sve ostaje na tvom uređaju, bez prijave i bez poslužitelja.',box);
+  el('small',window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone?'Instalirana aplikacija.':'Radi u pregledniku. Za instalaciju koristi izbornik preglednika (Instaliraj ili Dodaj na početni zaslon).',box);
+  btn('Prvi koraci',()=>firstSteps(true),'minor',box);
+  btn('Prečaci na tipkovnici',()=>shortcuts(),'minor',box);
+  const upd=btn('Provjeri novu verziju',()=>{
+   if(typeof Pwa12!=='undefined'&&Pwa12.checkUpdate)Pwa12.checkUpdate().then(r=>{note.textContent=r;});
+   else note.textContent='Provjera nije dostupna u ovoj datoteci.';
+  },'minor',box);
+  const note=el('small','',box);note.setAttribute('role','status');
+  btn('Gotovo',close,'primary',box);
+  return upd;
+ }
+
+ // ---------- P-040: povratak u dijalogu (stog prikaza + history) ----------
+ const OPENERS=['home11','studios','library','exportNote','connectMenu','deviceMenu','fileMenu','portfolio','templates','settingsMenu','project11','roadmap10','defenseMenu8','mentorIntro9','sync11','share11','tree11','recovery11','receive7','lockedCopy8','privacy7','bridge10','handoff7','integrity7','editProject11','dir11','aboutApp13'];
+ let cur=null,curTitle='',curPage='',curOpener=null,restoring=false,skipPop=0;
+ const stack=[];let depth=0;
+ for(const name of OPENERS){
+  const fn=window[name];if(typeof fn!=='function')continue;
+  window[name]=function(...args){
+   const outer=!cur;if(outer)cur={fn:name,args};
+   try{return fn.apply(this,args);}finally{if(outer)cur=null;}
+  };
+ }
+ const modalOriginal=window.modal;
+ const backBtn=document.createElement('button');
+ backBtn.id='back13';backBtn.className='back13';backBtn.type='button';backBtn.hidden=true;
+ backBtn.setAttribute('aria-label','Natrag');backBtn.title='Natrag';
+ backBtn.innerHTML=icon('back')+'<span>Natrag</span>';
+ document.querySelector('#dialog .dialogHead').prepend(backBtn);
+ function paintBack(){backBtn.hidden=!stack.length;}
+ function push(){
+  try{history.pushState({ux13:++depth},'');}catch{depth--;return false;}
+  return true;
+ }
+ window.modal=function(title,page=''){
+  const wasOpen=dialog.open;
+  let entry=null;
+  if(wasOpen&&!restoring&&(title!==curTitle||page!==curPage)){
+   const frag=document.createDocumentFragment();
+   frag.append(...$('contents').childNodes);
+   entry={title:curTitle,page:curPage,opener:curOpener,frag};
+  }
+  const out=modalOriginal.apply(this,arguments);
+  curTitle=title;curPage=page;curOpener=cur?{fn:cur.fn,args:cur.args}:null;
+  if(!wasOpen){stack.length=0;push();}
+  else if(entry){if(push())stack.push(entry);if(stack.length>30)stack.shift();}
+  paintBack();
+  if(!faculty())sweep();
+  return out;
+ };
+ function restore(entry){
+  restoring=true;
+  try{
+   if(entry.opener&&typeof window[entry.opener.fn]==='function')window[entry.opener.fn](...entry.opener.args);
+   else{const c=modalOriginal(entry.title,entry.page);c.append(entry.frag);curTitle=entry.title;curPage=entry.page;curOpener=null;}
+  }catch{try{window.home11();}catch{}}
+  finally{restoring=false;}
+  paintBack();
+ }
+ function goBack(){
+  if(!stack.length){return;}
+  if(depth>1){history.back();return;}
+  restore(stack.pop());
+ }
+ on(window,'popstate',()=>{
+  if(skipPop>0){skipPop--;return;}
+  if(!dialog.open||depth<1)return;
+  depth--;
+  if(stack.length)restore(stack.pop());
+  else{depth=0;dialog.close();}
+ });
+ on(dialog,'close',()=>{
+  const n=depth;depth=0;stack.length=0;paintBack();curTitle=curPage='';curOpener=null;
+  if(n>0){skipPop++;try{history.go(-n);}catch{skipPop--;}}
+ });
+ backBtn.onclick=goBack;
+ // Dijalog je možda već otvoren (početni zaslon se otvara prije ove skripte).
+ if(dialog.open){curTitle=$('modalName').textContent;curPage=dialog.dataset.page||'';push();}
+
+ // ---------- stub za kasnije dijelove ----------
+ function shortcuts(){}
+ function firstSteps(){}
+ window.aboutApp13=aboutApp;
+
+ applySpell();applyFaculty();
+ return {get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+})();
