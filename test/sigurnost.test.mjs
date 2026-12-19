@@ -1,7 +1,8 @@
 // Sigurnost: šifrirana kopija (.dkopija, DUCTURA8 i stari DUCTURA7), prepoznavanje vrste datoteke.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { jsSources, readSrc } from './pomocno/izvori.mjs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -87,8 +88,8 @@ test('P-003: icon() baca pogrešku za id s posebnim znakovima', () => {
 });
 
 test('P-003: svi literalni id-jevi ikona u kodu su alfanumerički', () => {
-  for (const f of readdirSync(join(root, 'src/js'))) {
-    const t = readFileSync(join(root, 'src/js', f), 'utf8');
+  for (const f of jsSources()) {
+    const t = readFileSync(join(root, f), 'utf8');
     for (const m of t.matchAll(/\bicon\('([^']*)'\)/g)) assert.match(m[1], /^[A-Za-z0-9]+$/, `${f}: ${m[1]}`);
   }
 });
@@ -129,7 +130,7 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /recovery\.v11/);
   assert.match(names, /localStorage/);
   assert.match(names, /service worker/i);
-  const code = readdirSync(join(root, 'src/js')).map((f) => rd('src/js/' + f)).join('\n');
+  const code = jsSources().map((f) => rd(f)).join('\n');
   for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
   assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
 });
@@ -141,7 +142,7 @@ test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu
   const notices = rd('THIRD-PARTY-NOTICES.md');
   for (const [name] of P12.fonts) assert.ok(notices.includes(name));
   assert.ok(notices.includes(rd('src/fonts/OFL.txt').trim()) && notices.includes(rd('src/fonts/OFL-Literata.txt').trim()));
-  const out = buildStandalone(rd('src/index.html'), (p) => rd('src/' + p));
+  const out = buildStandalone(rd('src/index.html'), readSrc);
   assert.ok(out.includes('The DM Sans Project Authors') && out.includes('The Literata Project Authors'));
   assert.ok(existsSync(join(root, 'docs/SKOLE.md')) && existsSync(join(root, 'docs/ZAKLJUCAVANJE.md')));
 });

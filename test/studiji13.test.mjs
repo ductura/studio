@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { Format13 } from '../src/js/podaci/format13.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const load = (f, extra = {}) => {
@@ -12,7 +13,7 @@ const load = (f, extra = {}) => {
   vm.runInNewContext(readFileSync(join(root, 'src', 'js', f), 'utf8'), ctx);
   return ctx.module.exports;
 };
-const F = load('format13.js');
+const F = Format13;
 
 test('jednadžba: a=1, b=0, c=-2 daje "y = x² − 2"', () => {
   assert.equal(F.equation(0, 1, 0, -2), 'y = x² − 2');

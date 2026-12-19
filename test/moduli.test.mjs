@@ -3,7 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
+import { join } from 'node:path';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
+import { jsSources, root } from './pomocno/izvori.mjs';
+import { bundle } from '../scripts/build.mjs';
+import { MOST } from '../src/js/podaci/most.js';
 
 const { ctx, exports: X, skipped } = loadModules();
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -12,8 +18,30 @@ const throws = (fn, msg) => assert.throws(fn, msg ? new RegExp(msg) : undefined)
 test('svi izvezeni moduli se učitavaju u Nodeu', () => {
   assert.deepEqual(plain(skipped), {});
   for (const n of ['draft', 'papers', 'compact11', 'devices', 'peer10', 'mesh', 'sync11', 'recovery11', 'versions', 'ink', 'board', 'pro10']) assert.ok(X[n], n);
-  assert.ok(Object.keys(X).length >= 28, 'izvozi: ' + Object.keys(X).length);
-  assert.ok(ORDER.includes('pogreske13'));
+  assert.ok(Object.keys(X).length >= 23, 'izvozi: ' + Object.keys(X).length);
+});
+
+// P-048/P-052, val podataka: ES moduli idu kroz paket js/main.js, koji je prva skripta u index.html.
+test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
+  assert.equal(ORDER[0], 'main');
+  for (const later of ['labs', 'notebook', 'studio', 'devices']) assert.ok(ORDER.indexOf(later) > 0, later);
+});
+
+test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
+  assert.deepEqual(Object.keys(MOST).sort(), ['Format13', 'Migracije13', 'Pogreske13', 'Pohrana13', 'Radnik13']);
+  const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
+  vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
+  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), 'object', name);
+  assert.equal(run(g, 'Pohrana13.VERSION'), MOST.Pohrana13.VERSION);
+  // Klasična skripta ne smije ponovno deklarirati most (const/let/function/class na vrhu datoteke).
+  for (const f of jsSources().filter((x) => /^src\/js\/[^/]+\.js$/.test(x))) {
+    const t = readFileSync(join(root, f), 'utf8');
+    for (const name of Object.keys(MOST)) assert.ok(!new RegExp(`^(?:const|let|var|function|class)\\s+${name}\\b`, 'm').test(t), `${f} deklarira ${name}`);
+  }
+});
+
+test('moduli podataka nemaju CommonJS izvoz ni "use strict" (ES moduli su strogi)', () => {
+  for (const f of jsSources('src/js/podaci')) assert.ok(!/module\.exports|^'use strict'/m.test(readFileSync(join(root, f), 'utf8')), f);
 });
 
 test('Draft.safe: zatvoreni rječnik oznaka', () => {

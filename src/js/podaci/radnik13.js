@@ -1,10 +1,9 @@
-'use strict';
 // Velik uvoz bez blokiranja sučelja (P-021). Čitanje, JSON.parse, SHA-256 otisak i lanac
 // promjena rade u Web Workeru (Blob URL, pa isto u samostalnom HTML-u i u PWA).
 // Potezi se vraćaju u dijelovima, pa glavna nit nikad ne prima jednu golemu poruku.
 // Provjera poteza (Ink.validate) ide na glavnoj niti po dijelovima uz predah.
 // Gdje Worker nije moguć, isti se posao radi na glavnoj niti, ali provjera ostaje u dijelovima.
-const Radnik13=(()=>{
+export const Radnik13=(()=>{
  // Izvršava se unutar Workera: nema pristupa ničemu izvan ove funkcije.
  function workerMain(){
    const hex=buf=>Array.from(new Uint8Array(buf),n=>n.toString(16).padStart(2,'0')).join('');
@@ -113,4 +112,3 @@ const Radnik13=(()=>{
  }
  return {parse,validateInk,inline,yieldNow};
 })();
-if(typeof module!=='undefined')module.exports=Radnik13;

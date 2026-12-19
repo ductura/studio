@@ -1,8 +1,7 @@
-'use strict';
 // Lokalni zapis pogrešaka. Zadnjih 50 pogrešaka sprema se samo u localStorage ovog uređaja,
 // bez sadržaja rada (bez teksta i poteza). Ništa se ne šalje: student sam kopira ili sprema izvještaj.
-// Učitava se prvi da uhvati i pogreške pri pokretanju.
-const Pogreske13=(()=>{
+// Hvatanje pogrešaka uključuje main.mjs prvom naredbom, prije svih klasičnih skripti.
+export const Pogreske13=(()=>{
  const KEY='ductura.studio.pogreske13';
  const MAX=50;
  const LEN={message:200,stack:600,source:80};
@@ -73,7 +72,5 @@ const Pogreske13=(()=>{
    btn('Obriši zapis',()=>{clear();paint();toast('Zapis je obrisan');},'minor',row);
  }
  const api={KEY,MAX,read,record,entry,fromError,fromRejection,clear,report,install,show};
- install();
- if(typeof module!=='undefined'&&module.exports)module.exports=api;
  return api;
 })();

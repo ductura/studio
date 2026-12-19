@@ -2,8 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadModules, run } from './pomocno/moduli.mjs';
+import { Format13 } from '../src/js/podaci/format13.js';
 
 const { ctx, exports: X, skipped } = loadModules();
+// Format13 je ES modul (P-048); u aplikaciji ga na globalThis stavlja most iz js/main.js.
+ctx.Format13 = Format13;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const S = X.studiji;
 const IDS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];

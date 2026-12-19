@@ -1,4 +1,3 @@
-'use strict';
 // Pohrana radova u IndexedDB-u (Studio 13): dnevnik poteza umjesto zapisa cijelog rada.
 //
 // Rad bez medija zapisuje se kao "glava" (rad bez poteza, store pages, polje _log13)
@@ -9,7 +8,7 @@
 // iste poteze, istim redom ključeva, pa JSON.stringify daje iste bajtove i isti otisak.
 // Zapisi starog oblika (potezi unutar zapisa) i dalje se čitaju; radovi s medijima
 // i dalje se spremaju kao cijeli zapis.
-const Pohrana13=(()=>{
+export const Pohrana13=(()=>{
  const VERSION=1,SEAL=256,MERGE=32,SMALL=16;
  const fail=()=>{throw Error('Oštećen lokalni zapis Studija.');};
 
@@ -240,4 +239,3 @@ const Pohrana13=(()=>{
  return {reminderDue,quarantine,encodePoints,decodePoints,encodeStroke,decodeStroke,eligible,canAppend,write,assemble,remove,upgrade,range,quota,
    state,VERSION,SEAL,MERGE};
 })();
-if(typeof module!=='undefined')module.exports=Pohrana13;

@@ -1012,3 +1012,7 @@ Pozive (notebook.js 4, sheets-ui.js 1) prvo izolirati u jednu funkciju, a test o
 ### P-017: lijeno učitavanje
 
 Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju ostati u SHELL popisu service workera (inače ne rade izvan mreže), a u samostalnom HTML-u ostaju umetnuti. Mjerenje prije i poslije: DOMContentLoaded uz četverostruko usporen CPU (kriterij ispod 1.000 ms). Zasebne fontove (P-018) već učitava preglednik tek kad zatreba.
+
+### P-048 i P-052: stanje nakon vala podataka
+
+Val 1 (sloj podataka) je napravljen: pogreške, format, pohrana, migracije i radnik su ES moduli u `src/js/podaci/`, sklopljeni u `js/main.js` (prva skripta), s mostom od 5 imena. Plan sljedećih valova i popis mosta su u [MODULI.md](MODULI.md).
