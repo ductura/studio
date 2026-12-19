@@ -322,7 +322,7 @@
      const refresh=t=>{render();commit(t);};
      const grid=button(bar,'Mreža',()=>{s.grid=!s.grid;refresh('Tipografska mreža');});
      const out=(data,type,name)=>download(new Blob([data],{type}),name);
-     button(bar,'Preuzmi SVG',()=>out(draw(page()),'image/svg+xml','Stranica-'+(s.page+1)+'.svg'));
+     button(bar,'Izvezi SVG',()=>out(draw(page()),'image/svg+xml','Stranica-'+(s.page+1)+'.svg'));
      button(bar,'Sve stranice',()=>{
        const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Grafički rad</title><style>body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}@media print{@page{size:landscape;margin:0}svg{max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}</style></head><body>'+s.pages.map(p=>draw(p)).join('')+'</body></html>';
        out(html,'text/html;charset=utf-8','Graficki-rad.html');

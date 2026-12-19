@@ -271,7 +271,7 @@ function feature11(parent,d,detail=false){
     hb11(row,'Reprodukcija','play',()=>replay11(d),'quiet11');
     hb11(row,'Pregled projekta','book',()=>project11(d),'quiet11');
  }
- if(d.demo11)el('small','Rad na primjeru sprema privatnu kopiju i pripadajuće varijante.',info,'heroHelp11');
+ if(d.demo11)el('small','Rad na primjeru sprema kopiju i pripadajuće varijante.',info,'heroHelp11');
  return box;
 }
 function home11(page=desk11.view,filter=desk11.filter){
@@ -325,7 +325,7 @@ function home11(page=desk11.view,filter=desk11.filter){
      privacy.querySelector('span').textContent=label;
      let text=lost?'Neke radove nije moguće otvoriti. Provjeri lokalne kopije u Oporavku.':'';
      if(storage11.status==='blocked')text='Za prikaz spremljenih projekata zatvori stariju karticu Studija.';
-     else if(['memory','failed'].includes(storage11.status)||missing)text='Lokalno spremanje nije dostupno za sve radove. Prije zatvaranja izvezi privatnu kopiju.';
+     else if(['memory','failed'].includes(storage11.status)||missing)text='Lokalno spremanje nije dostupno za sve radove. Prije zatvaranja izvezi kopiju.';
      status.textContent=text;status.hidden=!text;
    };
    desk11.status();

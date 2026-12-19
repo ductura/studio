@@ -25,3 +25,12 @@ test('P-036: u sučelju nema internih naziva verzija ni riječi prototip', () =>
   assert.deepEqual(scan(/Plan razvoja/), []);
 });
 
+test('P-037: pojmovnik postoji i zabranjene inačice naziva se ne koriste', () => {
+  assert.ok(existsSync(join(root, 'docs/RJECNIK.md')));
+  const forbidden = [
+    /Novi rad/, /Prazna bilješka/, /Nova bilježnica/, /Moja bilježnica/, /Uvezi bilješku/, /Otvori kopiju/,
+    /Privatna kopija/, /privatnu kopiju/, /privatne kopije/, /Privatnu kopiju/,
+    /Preuzmi (?!aplikaciju|praznu bilježnicu)/, /Nova kopija/,
+  ];
+  for (const re of forbidden) assert.deepEqual(scan(re), [], String(re));
+});

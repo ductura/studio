@@ -177,7 +177,7 @@ function bridge10(){
    }
    append();
    const preview=el('pre','',body,'b10Summary');
-   const out=btn('Preuzmi IPYNB',()=>{
+   const out=btn('Izvezi IPYNB',()=>{
      const json=Labs.ipynb([],selection());
      if(!picked.size||picked.size>200||new Blob([json]).size>1048576)return;
      download(new Blob([json],{type:'application/x-ipynb+json'}),'Izvadak.ipynb');

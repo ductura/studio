@@ -105,7 +105,7 @@ function openSheets(inserting=false){
      preview.setAttribute('aria-label','Reproduciraj skicu '+n);preview.disabled=!drawings.length;
    }
    const save=btn('',()=>png(source,n),'miniAct',actions);save.innerHTML=icon('image')+'PNG';save.disabled=!drawings.length;
-   save.setAttribute('aria-label','Preuzmi skicu '+n+' kao PNG');
+   save.setAttribute('aria-label','Izvezi skicu '+n+' kao PNG');
    if(review)card.disabled=true;
  }
  if(!gallery.children.length)el('p','U ovom trenutku još nema poteza.');

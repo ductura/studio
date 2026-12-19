@@ -39,7 +39,7 @@ function updateInfo(){
  $('undo').disabled=doc===sample||!doc.strokes.some(s=>Papers.key(s)===paperID&&(doc.studio!=='art'||(s.layer??1)===level));
  $('redo').disabled=doc===sample||!redo.length;
  $('export').disabled=false;
- $('docTitle').textContent=doc===sample?'Moja bilježnica':doc.name;
+ $('docTitle').textContent=doc===sample?'Moji projekti':doc.name;
  $('trackTitle').textContent=solo?'Samo skica '+solo:doc===sample?'Reprodukcija primjera':doc.edits?.length&&doc.strokes.length?'Tekst i skica':doc.edits?.length?'Reprodukcija teksta':'Reprodukcija';
  const events=solo?timeline.parts.length:doc.strokes.length;
  $('count').textContent=doc===sample?'':doc.strokes.some(s=>s.media)?'Promjene · '+events:displayCount(events);
@@ -349,7 +349,7 @@ function startDraw(e){
  if(doc===sample){
    let keep=tool;useDoc(newDoc(false),'ink');tool=keep;applyTools();
  }else if(review){
-   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova kopija”.');return;}
+   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
    toEdit();
  }
  const mode=e.pointerType==='pen'&&(e.button===5||e.buttons===32)?'eraser':tool;

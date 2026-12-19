@@ -382,7 +382,7 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
  const tempo=el('div','',panel);number(tempo,'Tempo u BPM',s.bpm,30,240,n=>{s.bpm=n;commit('Tempo');});
  const lab=el('label','Snimi novi glas od početka',panel),layer=el('input','',lab);layer.type='checkbox';lab.prepend(layer);
  const info=el('div','',panel,'sigRead10');
- const downloadMidi=button(panel,'Preuzmi MIDI',()=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
+ const downloadMidi=button(panel,'Izvezi MIDI',()=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
  el('small','Sviraj dodirom ili tipkama A do L. Snimanje nota počinje prvom tipkom. Za spremanje otpusti tipke i završi snimanje. Novi glas se slaže na postojeće note, inače se izvedba dodaje na kraj.',panel);
  function refresh(){
    record.textContent=v.record?'Završi snimanje':'Snimi';record.setAttribute('aria-pressed',String(v.record));

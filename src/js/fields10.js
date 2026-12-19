@@ -179,7 +179,7 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
   };
   const controls=row();action(controls,'Uvezi kod',()=>entry.click()).disabled=s.files.length>=12;
   action(controls,'Ukloni datoteku',()=>{s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
-  action(tools,'Preuzmi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
+  action(tools,'Izvezi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
   action(tools,'IPYNB',()=>Labs.output({kind:'code',files:s.files}));
   el('small','Kod se ne izvršava. Reprodukcija prati izmjene u ovom editoru. Uvoz dodaje jednu zatečenu verziju.',panel);
  }build();
@@ -427,7 +427,7 @@ s=>arr(s.rows,12,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Preuzmi CSV',()=>{
+  action(tools,'Izvezi CSV',()=>{
    const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash].map(x=>Number(x.toFixed(2))).join(','));
    download(new Blob(['\ufeffMjesec,Količina,Cijena,Trošak po jedinici,Stalni troškovi,Prilagođena količina,Prihodi,Rashodi,Rezultat,Stanje\r\n'+lines.join('\r\n')],{type:'text/csv'}),'Plan-radionice.csv');
   });

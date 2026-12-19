@@ -125,16 +125,16 @@ function watchMenu(){
 function deviceMenu(){
  const d=chooseWork7();const b=modal('Moji uređaji','connect');
  opt('link7','Izravna veza','Poveži dva svoja uređaja na istoj mreži',()=>peer10(),b);
- el('p','Privatna kopija sadrži cijelu bilješku, izvorne skice, platno, obrisani tekst i privatnu povijest mentorstva s uklonjenim komentarima. Koristi je samo na svojim uređajima.');
+ el('p','Nešifrirana kopija sadrži cijelu bilješku, izvorne skice, platno, obrisani tekst i privatnu povijest mentorstva s uklonjenim komentarima. Koristi je samo na svojim uređajima.');
  if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length)btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));
  btn('Otvori šifrirani prijenos',receive7,'minor');
- btn('Preuzmi privatnu kopiju (.json)',()=>backup(d),'minor');
- opt('open','Otvori kopiju s uređaja','Najprije pregledaj sadržaj i usporedi kopije',()=>{close();$('upload').click();});
+ btn('Izvezi nešifriranu kopiju (.json)',()=>backup(d),'minor');
+ opt('open','Uvezi kopiju','Najprije pregledaj sadržaj i usporedi kopije',()=>{close();$('upload').click();});
  if(typeof navigator.share==='function')btn('Podijeli nešifrirani JSON',async()=>{
    try{
      const file=new File([await sealedNote(d)],'Ductura.json',{type:'application/json'});
      if(!navigator.canShare?.({files:[file]}))throw Error();await navigator.share({files:[file]});
-   }catch(e){if(e.name!=='AbortError')el('small','Preuzmi datoteku i prenesi je preko izbornika uređaja.',b);}
+   }catch(e){if(e.name!=='AbortError')el('small','Izvezi datoteku i prenesi je preko izbornika uređaja.',b);}
  },'minor');
  if(window.showSaveFilePicker&&window.top===window)btn('Održavaj kopiju u mapi',async()=>{
    try{
@@ -171,7 +171,7 @@ function handoff7(){
  }
  if(flags.length){
    const state=el('small','Odaberi odlomke ili datoteke.');
-   const out=btn('Preuzmi IPYNB',()=>{
+   const out=btn('Izvezi IPYNB',()=>{
      const selected=flags.filter(p=>p.flag.checked).map(p=>p.q);
      const data=Labs.ipynb(selected.filter(p=>p.name),selected.filter(p=>!p.name).map(p=>p.text));
      const blob=new Blob([data],{type:'application/x-ipynb+json'});
@@ -201,10 +201,10 @@ async function integrity7(){
    }catch{msg.textContent='Kopija se ne podudara ili provjera nije dostupna.';root.textContent='';}
  };
  el('small','Lanac povezuje skupine do 64 promjene. Vrijeme dolazi s uređaja. Otisci sami ne potvrđuju autora, stvarno vrijeme ni potpunost povijesti.');
- el('p','Za neovisnu vremensku potvrdu preuzmi privatnu kopiju i u dodatku Connect pripremi zahtjev za vremenski žig. Vanjskoj usluzi šalje se samo zahtjev koji biraš.');
+ el('p','Za neovisnu vremensku potvrdu izvezi kopiju i u dodatku Connect pripremi zahtjev za vremenski žig. Vanjskoj usluzi šalje se samo zahtjev koji biraš.');
  if(d!==sample)btn('Spremi kopiju za provjeru',()=>backup(d),'minor');
  btn('Povratak',connectMenu,'minor');
- if(d===sample){msg.textContent='Odaberi privatnu kopiju za provjeru.';return;}
+ if(d===sample){msg.textContent='Odaberi kopiju za provjeru.';return;}
  const proof=await proof7(structuredClone(payload(d)));
  if(proof){msg.textContent=proof.count+' zapisa · '+proof.checkpoints.length+' povezanih skupina';root.textContent=proof.root;}else msg.textContent='SHA-256 nije dostupan u ovom pregledniku.';
 }
@@ -246,7 +246,7 @@ async function consent7(d){
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
  const sha=await digest(JSON.stringify(payload(d)));if(!sha){el('p','Zahtjev nije dostupan bez SHA-256.',box);return;}
  const req={format:'ductura-consent-1',nonce:crypto.randomUUID(),sha,expires:Date.now()+604800000};
- const downloadReq=btn('Preuzmi zahtjev',()=>{
+ const downloadReq=btn('Izvezi zahtjev',()=>{
    try{localStorage.setItem('req7.'+d.id,JSON.stringify(req));download(new Blob([JSON.stringify(req)],{type:'application/json'}),'Zahtjev.json');}catch{el('small','Lokalna pohrana nije dostupna.',box);}
  },'primary',box);
  btn('Uvezi prihvat primatelja',()=>readConsent(d),'minor',box);
@@ -269,7 +269,7 @@ function readConsent(d){
        modal('Potvrda izvoza','connect');
        el('p','Prihvat odgovara ovom zahtjevu. Puna kopija sadrži i nacrte odgovora, sve korake dorade, obrisani tekst, skice, spremljene obrane, komentare i cijeli tijek mentorstva, nazive i otiske povezanih datoteka i ranije verzije. Datoteku nakon slanja nije moguće opozvati.');
        const check=el('label'),yes=el('input','',check);yes.type='checkbox';el('span','Pristajem izvesti punu povijest ove verzije.',check);
-       const save=btn('Preuzmi punu povijest',async()=>{
+       const save=btn('Izvezi punu povijest',async()=>{
           if(JSON.parse(localStorage.getItem('req7.'+d.id)||'null')?.nonce!==v.nonce){privacy7();return;}const frozen=structuredClone(payload(d));if(v.expires<Date.now()||await digest(JSON.stringify(frozen))!==v.sha){privacy7();return;}
           localStorage.removeItem('req7.'+d.id);close();await backup(frozen);
        });save.disabled=true;yes.onchange=()=>save.disabled=!yes.checked;
