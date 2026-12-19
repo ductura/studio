@@ -1,7 +1,6 @@
-'use strict';
 // Zajednički oblikovatelji za studije: CSV za hrvatski Excel (točka-zarez, BOM,
 // decimalni zarez) i uredan zapis jednadžbi. Čista logika, bez DOM-a.
-const Format13=(()=>{
+export const Format13=(()=>{
  const MINUS='\u2212';
  const round=(n,d=2)=>{const r=Number(Number(n).toFixed(d));return Object.is(r,-0)?0:r;};
  // Broj za CSV: decimalni zarez, bez razdvajanja tisućica.
@@ -62,4 +61,3 @@ const Format13=(()=>{
  const mixPigment=(a,b,pct)=>tohex(ryb2rgb(lerp(rgb2ryb(unhex(a)),rgb2ryb(unhex(b)),pct/100)));
  return {mixLight,mixPigment,latex,csv,csvCell,csvNumber,equation,power,line,sine,round};
 })();
-if(typeof module!=='undefined')module.exports=Format13;
