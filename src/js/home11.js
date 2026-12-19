@@ -266,10 +266,12 @@ function feature11(parent,d,detail=false){
     hb11(row,d.demo11?'Spremi i nastavi':'Nastavi rad','pen',()=>open11(d),'gold11');
     hb11(row,'Reprodukcija','play',()=>replay11(d),'quiet11');
  }else{
-    hb11(row,'Otvori projekt','',()=>project11(d),'gold11');
+    // Glavni gumb vodi ravno u editor (kao "Tekst i skice"); primjer se prije toga sprema kao privatna kopija.
+    hb11(row,d.demo11?'Spremi i nastavi':'Otvori projekt',d.demo11?'pen':'',()=>open11(d,'text'),'gold11');
     hb11(row,'Reprodukcija','play',()=>replay11(d),'quiet11');
+    hb11(row,'Pregled projekta','book',()=>project11(d),'quiet11');
  }
- if(detail&&d.demo11)el('small','Rad na primjeru sprema privatnu kopiju i pripadajuće varijante.',info,'heroHelp11');
+ if(d.demo11)el('small','Rad na primjeru sprema privatnu kopiju i pripadajuće varijante.',info,'heroHelp11');
  return box;
 }
 function home11(page=desk11.view,filter=desk11.filter){
