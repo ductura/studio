@@ -67,7 +67,7 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 
 ## Zamke
 
-- Nova JS ili CSS datoteka mora u `src/index.html` i u popis u `src/sw.js` (test to provjerava). `pwa12.js` je zadnja skripta; skripte podataka (`snimke13`…`bilj13`) moraju biti prije `notebook.js`; `pogreske13.js` i `format13.js` prije `labs.js`.
+- Nova JS ili CSS datoteka mora u `src/index.html` i u popis u `src/sw.js` (test to provjerava). `pwa12.js` je zadnja skripta; skripte podataka (`snimke13`…`bilj13`) moraju biti prije `notebook.js`; `pogreske13.js` i `format13.js` prije `studiji.js`, a `studiji.js` (registar studija) prije `labs.js`.
 - CSP: bez inline skripti i `on*` atributa. Samostalni HTML dobiva hashove skripti u buildu; `worker-src blob:` je potreban za uvoz u Workeru.
 - Tekstovi sučelja prate `docs/RJECNIK.md` (npr. „Izvezi”, ne „Preuzmi”); test to provjerava, a `test/e2e/regresija.mjs` traži gumbe po tekstu.
 - Baza `ductura.skice.v1` je verzija 3. Migracije idu kroz `migracije13.js`; izvorni zapis se ne briše dok nova verzija nije potvrđena.

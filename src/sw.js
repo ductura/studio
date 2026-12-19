@@ -50,6 +50,7 @@ const SHELL = [
   'css/ux13.css',
   'js/format13.js',
   'css/podaci13.css',
+  'js/studiji.js',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',

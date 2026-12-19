@@ -52,12 +52,14 @@ test('CSV: BOM, točka-zarez, decimalni zarez, CRLF', () => {
   assert.ok(lines.every((l, i) => i >= 5 || !l.includes('.')));
 });
 
-test('ekonomija u labs.js izvozi s razdjelnikom ; i do 36 razdoblja se prihvaća', () => {
+test('ekonomija izvozi CSV samo jednom (fields10.js) s razdjelnikom ; i do 36 razdoblja se prihvaća', () => {
   const src = readFileSync(join(root, 'src', 'js', 'fields10.js'), 'utf8');
   assert.match(src, /arr\(s\.rows,36/);
   assert.doesNotMatch(src, /join\(','\)/);
   const labs = readFileSync(join(root, 'src', 'js', 'labs.js'), 'utf8');
-  assert.match(labs, /Format13\.csv/);
+  assert.match(src, /Format13\.csv/);
+  assert.equal((src.match(/Plan-radionice\.csv/g) || []).length, 1);
+  assert.doesNotMatch(labs, /Format13\.csv|Scenariji\.csv/);
 });
 
 test('arhitektura: obilazak ne prolazi kroz zid, a kroz vrata prolazi (P-059)', () => {
@@ -182,7 +184,7 @@ test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
 });
 
 test('programiranje: pregled ne reže retke (P-065)', () => {
-  const f = load('fields10.js', { registerStudio10() {} });
+  const f = load('fields10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const body = Array.from({ length: 200 }, (_, i) => String(i % 10).repeat(120)).join('\n');
   const rows = f.codeRows(body);
   assert.equal(rows.length, 200 * 3);
@@ -199,7 +201,7 @@ test('programiranje: pregled ne reže retke (P-065)', () => {
 });
 
 test('modni dizajn: krojni arak u mjerilu 1:1, kontrolni kvadrat 10 cm (P-067)', () => {
-  const f = load('fields10.js', { registerStudio10() {} });
+  const f = load('fields10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const piece = { name: 'Lan', d: 199, sleeve: 68, hem: 94, waist: 47, theme: 1, print: 1, neck: 0 };
   const out = f.garmentOutline(piece);
   const pat = f.pattern(piece);
@@ -222,7 +224,7 @@ test('modni dizajn: krojni arak u mjerilu 1:1, kontrolni kvadrat 10 cm (P-067)',
 });
 
 test('medicina: provjera znanja broji točne odgovore, više oznaka, vlastita slika (P-068)', () => {
-  const f = load('fields10.js', { registerStudio10() {} });
+  const f = load('fields10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const names = ['Lubanja', 'Rebra', 'Kralježnica', 'Zdjelica', 'Bedrena kost', 'Podlaktica', 'Ključna kost', 'Lopatica', 'Nadlaktična kost', 'Goljenična kost'];
   const points = names.map((name, i) => ({ name, x: 100 + i, y: 100 }));
   const answers = ['lubanja', ' REBRA ', 'kralješnica', 'zdjelica', 'bedrena  kost', 'Podlaktica', 'kljucna kost', '', 'nadlakticna kost', 'goljenicna kost'];

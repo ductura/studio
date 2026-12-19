@@ -1,6 +1,6 @@
 'use strict';
 const Media=(()=>{
- const fields=['circuit','music','graphic',...(typeof Labs!=='undefined'?Labs.kinds:[])];
+ const fields=Studiji.mediaFields();
  const pitches=[60,62,64,65,67,69,71,72,74,76,77,79,81];
  const notes=['C4','D4','E4','F4','G4','A4','H4','C5','D5','E5','F5','G5','A5'];
  const melody=[0,2,4,7,6,4,5,3,2,1,0,2,4,3,1,0];
