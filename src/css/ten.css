@@ -56,11 +56,11 @@
 .revPic10 img{display:block;width:100%;height:100%;pointer-events:none}
 .revPic10 canvas{cursor:crosshair}
 .revPin10{position:absolute;background:var(--gold);width:15px;height:15px;box-shadow:0 0 0 6px #dec18a55;transform:translate(-50%,-50%);border-radius:100%;pointer-events:none}
-#dialog[data-page=rev10] textarea.revText10{width:100%;height:clamp(245px,44dvh,590px);padding:22px;font:20px/1.6 Georgia;resize:vertical}
+#dialog[data-page=rev10] textarea.revText10{width:100%;height:clamp(245px,44dvh,590px);padding:22px;font:20px/1.6 Literata,Georgia,serif;resize:vertical}
 .revEdit10 small{margin-left:auto;text-align:end}
 .revSide10{padding:clamp(8px,2.4vw,36px) 4px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #contents .revSide10>small:first-child{color:var(--gold);font-size:15px}
-.revSide10 h3{margin:0;font:clamp(26px,2.5vw,39px)/1.08 Georgia;letter-spacing:-.035em}
+.revSide10 h3{margin:0;font:clamp(26px,2.5vw,39px)/1.08 Literata,Georgia,serif;letter-spacing:-.035em}
 #contents .revSide10 .revQuote10{border-left:2px solid var(--gold);padding-left:14px;color:#e5e4df;font-size:17px;margin:6px 0 10px;overflow-wrap:anywhere}
 .revSide10 textarea{width:100%;height:124px;resize:vertical;line-height:1.45!important}
 #contents .revSide10 label{padding:2px 0;font-size:15px}

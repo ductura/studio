@@ -5,7 +5,7 @@
 .s11Head>span{font-size:14px;color:#eacb91}
 #contents .s11Main{padding:18px;border:1px solid #ffffff14;background:#101112;border-radius:16px}
 #contents .s11Main small{white-space:pre-line;line-height:1.5;margin:0}
-#contents .s11Main .s11Title{font:clamp(22px,3vw,30px)/1.14 Georgia,serif;letter-spacing:-.025em}
+#contents .s11Main .s11Title{font:clamp(22px,3vw,30px)/1.14 Literata,Georgia,serif;letter-spacing:-.025em}
 #contents .s11Root .primary,#contents .s11Root .minor{margin:0;padding:8px 14px;min-height:44px}
 #contents .s11Root button{white-space:normal;font-size:15px}
 #contents .s11Buttons button{flex:1 1 152px}

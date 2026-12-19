@@ -7,7 +7,7 @@
 #contents .b10Actions button{flex:1 1 auto;margin:0;font-size:14px;min-height:44px}
 #contents .b10Actions input[type=range]{flex:1 1 128px;min-width:0}
 #contents .b10Frame{background:#121314;border:1px solid #ffffff15;padding:15px 20px;border-radius:15px;gap:7px}
-#contents .b10Frame>strong{font:clamp(22px,4vw,36px)/1.2 Georgia,serif}
+#contents .b10Frame>strong{font:clamp(22px,4vw,36px)/1.2 Literata,Georgia,serif}
 #contents .b10Frame>small:first-child,#contents .b10Status{color:var(--gold)}
 #contents .b10Frame details{font-size:14px}
 #contents .b10Frame summary{cursor:pointer;line-height:2;color:#dadadc}

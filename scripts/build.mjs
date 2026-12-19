@@ -12,7 +12,8 @@ const src = join(root, 'src');
 const dist = join(root, 'dist');
 
 export function buildStandalone(html, read) {
-  const ofl = read('fonts/OFL.txt').trim();
+  // Licence ugrađenih fontova (DM Sans, Literata) idu uz fonts.css.
+  const ofl = ['fonts/OFL.txt', 'fonts/OFL-Literata.txt'].map((p) => read(p).trim()).join('\n\n');
   let out = html.replace(/<html lang="hr">/, '<html lang="hr" data-portable>');
   // PWA veze nemaju smisla u samostalnoj datoteci.
   out = out.replace(/<link rel="manifest"[^>]*>\n?/g, '').replace(/<link rel="apple-touch-icon"[^>]*>\n?/g, '');

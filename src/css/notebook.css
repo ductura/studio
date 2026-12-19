@@ -13,7 +13,7 @@ header{position:relative;z-index:3}
 #app[data-view=both] #writing{border-right:1px solid #ffffff20}
 #writingTools{display:flex;align-items:center;justify-content:center;flex:none;margin:23px 10px 0;z-index:1;height:62px}
 #format{height:56px;padding:0 8px;max-width:100%;gap:3px}
-#format button{width:41px;min-width:0;font:19px Georgia,serif;height:42px}
+#format button{width:41px;min-width:0;font:19px Literata,Georgia,serif;height:42px}
 #format .sep{margin:0 6px}
 #format .ic{width:19px}
 #format #blockStyle{font:14px DM,system-ui;width:106px;justify-content:space-between;padding:0 7px;gap:3px;white-space:nowrap;overflow:hidden}
@@ -21,7 +21,7 @@ header{position:relative;z-index:3}
 #format button[aria-pressed=true],#format button.on{background:#dec18a24;color:var(--gold)}
 #scrollText{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#7775 transparent;cursor:text;position:relative}
 #writingPage{margin:0 auto;width:min(100%,830px);padding:clamp(22px,6.6vh,75px) clamp(28px,5vw,75px) 25px;min-height:100%;display:flex;flex-direction:column}
-.prose{font-family:Georgia,'Times New Roman',serif;color:var(--ink);font-size:21px;line-height:1.75;letter-spacing:.002em;position:relative;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;flex:1;cursor:text;min-height:6rem;caret-color:var(--goldink)}
+.prose{font-family:Literata,Georgia,'Times New Roman',serif;color:var(--ink);font-size:21px;line-height:1.75;letter-spacing:.002em;position:relative;user-select:text;-webkit-user-select:text;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;flex:1;cursor:text;min-height:6rem;caret-color:var(--goldink)}
 .prose::selection,.prose *::selection{background:#dec18a4d}
 .prose :is(p,div,h1,h2,h3,ul,ol,blockquote){padding:0;margin:0 0 .76em}
 .prose h1,.prose h2,.prose h3{line-height:1.24;font-weight:normal;letter-spacing:-.035em;margin:.9em 0 .55em}
