@@ -49,7 +49,7 @@ function register(key,initial,valid,paint,mount){
    canvas.style.touchAction='none';canvas.style.cursor='crosshair';
    const xy=e=>api.point(e).map((v,i)=>cap(Math.round(v*10)/10,0,i?360:600));
    canvas.onpointerdown=e=>{
-    if(active!==null||e.button!==0)return;
+    if(active!==null||e.button!==0||!Ink.input.accept(e))return;
     e.preventDefault();active=e.pointerId;canvas.setPointerCapture(active);start(xy(e));
    };
    canvas.onpointermove=e=>{if(active===e.pointerId)move(xy(e));};

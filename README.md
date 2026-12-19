@@ -23,6 +23,7 @@ npm test                 # jedinični testovi, bez ovisnosti
 npm run build            # dist/app i dist/ductura-studio.html
 npm run serve            # http://127.0.0.1:5180/
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
+node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
 ```
 
 ## Pravila za izmjene

@@ -256,11 +256,11 @@ async function openRetake10(d,q,example=false,previous=null){
    p.push(next);
  }
  cv.onpointerdown=e=>{
-   if(!loaded||!working||drag||e.button!==0)return;
+   if(!loaded||!working||drag||e.button!==0||!Ink.input.accept(e))return;
    e.preventDefault();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,t:e.timeStamp};
    brush={op:mode,c:Revise10.colors[tone],w:width,p:[],at:Date.now()};addPt(e);draw();
  };
- cv.onpointermove=e=>{if(e.pointerId!==drag?.id)return;for(const m of e.getCoalescedEvents?.()||[])addPt(m);addPt(e);draw();};
+ cv.onpointermove=e=>{if(e.pointerId!==drag?.id)return;e.preventDefault();for(const m of Ink.samples(e))addPt(m);if(!drag.frame)drag.frame=requestAnimationFrame(()=>{if(drag)drag.frame=0;draw();});};
  cv.onpointerup=e=>{if(e.pointerId!==drag?.id)return;addPt(e);const s=brush;brush=drag=null;append(s);};
  cv.onpointercancel=cv.onlostpointercapture=e=>{if(e.pointerId===drag?.id){brush=drag=null;draw();}};
  function saveAll(){

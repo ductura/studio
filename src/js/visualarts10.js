@@ -36,10 +36,10 @@
      let active=null;
      const pos=e=>api.point(e).map((x,i)=>round(clamp(x,0,i?360:600)));
      canvas.onpointerdown=e=>{
-       if(active!==null||e.button!==0||begin(pos(e),e)===false)return;
+       if(active!==null||e.button!==0||!Ink.input.accept(e)||begin(pos(e),e)===false)return;
        active=e.pointerId;canvas.setPointerCapture(active);e.preventDefault();
      };
-     canvas.onpointermove=e=>{if(active===e.pointerId)move(pos(e),e);};
+     canvas.onpointermove=e=>{if(active===e.pointerId){e.preventDefault();move(pos(e),e,Ink.samples(e).map(ev=>[pos(ev),ev]));}};
      canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
        if(active!==e.pointerId)return;
        active=null;end();
@@ -231,7 +231,7 @@
        const l=s.layers[s.idx];
        if(l.lock||!l.visible||!l.alpha){report('Odaberi vidljiv, otključan sloj s neprozirnošću većom od nule.');return false;}
        ink={tool:b.tool,color:mix(),w:b.w,p:[point(p,e)]};l.ink.push(ink);paint();
-     },(p,e)=>{if(!ink)guide(p);else{ink.p.push(point(p,e));paint();}},()=>{commit(ink?'Potez · '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;});
+     },(p,e,all)=>{if(!ink)guide(p);else{for(const [q,ev] of all||[[p,e]])ink.p.push(point(q,ev));paint();}},()=>{commit(ink?'Potez · '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;});
      return ui.clear;
    }
  };

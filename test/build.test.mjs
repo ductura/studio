@@ -10,7 +10,6 @@ import { buildStandalone } from '../scripts/build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, 'src', p), 'utf8');
-const blocks = (html) => [...html.matchAll(/<(script|style)[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2]);
 
 test('build ne ostavlja vanjske skripte ni stilove', () => {
   const out = buildStandalone(read('index.html'), read);
@@ -21,13 +20,4 @@ test('build ne ostavlja vanjske skripte ni stilove', () => {
 
 test('build je deterministički', () => {
   assert.equal(buildStandalone(read('index.html'), read), buildStandalone(read('index.html'), read));
-});
-
-test('polazište V12: build sadrži točno kôd Studija 11 (zaključavanje polazišta)', () => {
-  // Ovaj test vrijedi samo za polazni commit. PR koji namjerno mijenja kôd Studija
-  // uklanja ga i oslanja se na test/e2e/smoke.mjs i vlastite testove.
-  const base = readFileSync(join(root, 'baseline', 'Ductura-Studio-v11.html'), 'utf8');
-  const built = buildStandalone(read('index.html'), read);
-  const flat = (html) => blocks(html).join('').replace(/\s+/g, '');
-  assert.equal(flat(built), flat(base));
 });

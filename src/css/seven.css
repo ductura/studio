@@ -41,8 +41,8 @@
 #contents .iconOnly{padding:0 5px}
 .iconOnly span{display:none}
 .tone7{width:31px;height:32px;padding:2px;flex:none;background:none;border:none}
-.boardStage{flex:1;min-height:0;position:relative;overflow:hidden;background:#101213;border-radius:14px;border:1px solid #ffffff12}
-.boardStage>canvas{cursor:crosshair;outline:none;touch-action:none;background-image:radial-gradient(circle,#34373b 1px,transparent 1.15px)}
+.boardStage{flex:1;min-height:0;position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;background:#101213;border-radius:14px;border:1px solid #ffffff12}
+.boardStage>canvas{cursor:crosshair;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background-image:radial-gradient(circle,#34373b 1px,transparent 1.15px)}
 .editBar,.zoomBar{position:absolute;background:#222428ed;box-shadow:0 4px 12px #0005;border:1px solid #ffffff14;padding:2px;gap:0;border-radius:12px}
 .editBar{left:50%;top:10px;transform:translateX(-50%)}
 .zoomBar{right:10px;bottom:10px}
