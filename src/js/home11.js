@@ -399,6 +399,7 @@ function project11(d=doc){
  if(d.folder11&&!d.demo11){path.insertAdjacentHTML('beforeend',hico11('slide'));hb11(path,d.folder11,'folder',()=>home11('folder',d.folder11),'inline11');}
  const options=el('div','',path,'pathOpt11');
  if(!d.demo11)hb11(options,'Uredi podatke','adjust',()=>editProject11(d),'quiet11');
+ hb11(options,'Izvezi za Ducturu','file',()=>izvoz12(d),'quiet11');
  hb11(options,'Dijeljenje','export',()=>share11(d),'quiet11');
  feature11(root,d,true);
  const rows=el('div','',root,'hProjectGrid11');
