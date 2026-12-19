@@ -98,7 +98,8 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
     event.waitUntil(
       caches.open(CACHE)
         .then((cache) => cache.addAll(SHELL.map((path) => new Request(new URL(path, scope), { cache: 'reload' }))))
-        .then(() => self.skipWaiting()),
+        // Nova verzija čeka potvrdu korisnika (poruka SKIP_WAITING), ne zamjenjuje se usred rada (P-071).
+        .then(() => (self.registration && self.registration.active ? undefined : self.skipWaiting())),
     );
   });
 
@@ -134,6 +135,15 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
         throw e;
       }
     })());
+  });
+}
+
+// P-071: osvježavanje tek na potvrdu i prijava verzije stranici.
+if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') {
+  self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type === 'SKIP_WAITING') self.skipWaiting();
+    else if (data.type === 'VERSION' && event.ports && event.ports[0]) event.ports[0].postMessage({ version: VERSION });
   });
 }
 

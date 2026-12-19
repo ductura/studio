@@ -90,6 +90,9 @@ const Ux13=(()=>{
   el('p','Verzija '+VERSION+(build.value?' · izdanje '+build.value:'')+'.',box);
   el('p','Lokalna bilježnica za skice i bilješke. Sve ostaje na tvom uređaju, bez prijave i bez poslužitelja.',box);
   el('small',window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone?'Instalirana aplikacija.':'Radi u pregledniku. Za instalaciju koristi izbornik preglednika (Instaliraj ili Dodaj na početni zaslon).',box);
+  el('h3','Što je novo',box);
+  const news=el('ul','',box);
+  for(const t of ['Naredbe na Ctrl+K, prečaci na tipkovnici i popis tipkom ?','Pretraga projekata uključuje sadržaj, a projekte možeš označiti oznakama','Ispis bilješke, dijeljenje izvoza i otvaranje datoteka .ductura i .dkopija'])el('li',t,news);
   btn('Prvi koraci',()=>firstSteps(true),'minor',box);
   btn('Prečaci na tipkovnici',()=>shortcuts(),'minor',box);
   const upd=btn('Provjeri novu verziju',()=>{

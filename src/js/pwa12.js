@@ -85,3 +85,56 @@ const Pwa12=(()=>{
  whenLoaded();
  return {state,ask,refresh,paint,portable};
 })();
+
+// P-071: obavijest o novoj verziji; osvježavanje samo na potvrdu i nikad usred crtanja ili reprodukcije.
+(()=>{
+ if(!('serviceWorker' in navigator)||Pwa12.portable||!/^https?:$/.test(location.protocol))return;
+ let banner=null,registration=null;
+ const busy=()=>(typeof draft!=='undefined'&&!!draft)||(typeof playing!=='undefined'&&!!playing);
+ function say(text){const n=banner?.querySelector('small');if(n)n.textContent=text;}
+ async function reload(){
+  if(busy()){say('Završi crtanje ili zaustavi reprodukciju, pa osvježi.');return;}
+  const waiting=registration?.waiting;if(!waiting)return;
+  for(let i=0;i<30&&typeof pending!=='undefined'&&pending.size;i++)await new Promise(r=>setTimeout(r,100));
+  navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+  waiting.postMessage({type:'SKIP_WAITING'});
+ }
+ function notify(){
+  if(banner?.isConnected)return;
+  // Otvoreni dijalog je modalan: obavijest se prikazuje kad se zatvori.
+  if(typeof dialog!=='undefined'&&dialog.open){dialog.addEventListener('close',notify,{once:true});return;}
+  banner=document.createElement('div');banner.id='update13';banner.setAttribute('role','status');
+  const text=document.createElement('span');text.textContent='Dostupna je nova verzija, osvježi.';
+  const note=document.createElement('small');
+  const go=document.createElement('button');go.type='button';go.textContent='Osvježi';go.onclick=reload;
+  const later=document.createElement('button');later.type='button';later.textContent='Kasnije';later.className='minor';later.onclick=()=>banner.remove();
+  banner.append(text,go,later,note);document.body.appendChild(banner);
+ }
+ function watch(reg){
+  registration=reg;
+  const check=()=>{if(reg.waiting&&navigator.serviceWorker.controller)notify();};
+  check();
+  reg.addEventListener('updatefound',()=>{
+   const worker=reg.installing;
+   worker?.addEventListener('statechange',()=>{if(worker.state==='installed')check();});
+  });
+ }
+ navigator.serviceWorker.getRegistration().then(reg=>{if(reg)watch(reg);}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{});
+ navigator.serviceWorker.ready.then(reg=>{
+  watch(reg);
+  const channel=new MessageChannel();
+  channel.port1.onmessage=e=>{if(typeof Ux13!=='undefined'&&e.data?.version)Ux13.build.value=String(e.data.version).slice(0,8);};
+  reg.active?.postMessage({type:'VERSION'},[channel.port2]);
+ }).catch(()=>{});
+ Pwa12.checkUpdate=async()=>{
+  try{
+   const reg=registration||await navigator.serviceWorker.getRegistration();
+   if(!reg)return 'Aplikacija još nije instalirana.';
+   await reg.update();await new Promise(r=>setTimeout(r,1500));
+   if(reg.waiting){notify();return 'Dostupna je nova verzija.';}
+   return 'Imaš najnoviju verziju.';
+  }catch{return 'Provjera nije uspjela. Pokušaj kad si na mreži.';}
+ };
+ Pwa12.notifyUpdate=notify;
+})();

@@ -168,6 +168,46 @@ await check('P-073: izvoz nudi Podijeli i Spremi gdje canShare postoji, inače p
   assert.deepEqual(errors, []); await ctx.close();
 });
 
+await check('P-071: nova verzija ne osvježava stranicu bez potvrde; osvježava se tek na Osvježi', async () => {
+  const { createServer } = await import('node:http');
+  const { cpSync, rmSync, readFileSync, appendFileSync, existsSync } = await import('node:fs');
+  const { extname } = await import('node:path');
+  const dir = '/tmp/ux13-app';
+  rmSync(dir, { recursive: true, force: true }); cpSync(join(root, 'dist', 'app'), dir, { recursive: true });
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const server = createServer((req, res) => {
+    const p = new URL(req.url, 'http://x').pathname; const f = join(dir, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(dir) || !existsSync(f)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}/?prikaz=studiji`;
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const page = await ctx.newPage();
+  try {
+    await page.goto(url); await page.waitForTimeout(1500);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); await page.waitForTimeout(1200);
+    await page.evaluate(() => { window.__marker = 1; });
+    appendFileSync(join(dir, 'sw.js'), '\n// nova verzija\n');
+    const msg = await page.evaluate(() => Pwa12.checkUpdate());
+    assert.equal(msg, 'Dostupna je nova verzija.');
+    assert.equal(await page.locator('#update13').count(), 0, 'obavijest ne smije preko otvorenog dijaloga');
+    await page.evaluate(() => dialog.close()); await page.waitForTimeout(200);
+    assert.ok(await page.locator('#update13').isVisible());
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => window.__marker), 1, 'stranica se osvježila bez potvrde');
+    await page.evaluate(() => { draft = {}; });
+    await page.locator('#update13 button', { hasText: 'Osvježi' }).click();
+    assert.match(await page.locator('#update13 small').textContent(), /crtanje/);
+    assert.equal(await page.evaluate(() => window.__marker), 1);
+    await page.evaluate(() => { draft = null; });
+    await Promise.all([page.waitForNavigation({ timeout: 8000 }), page.locator('#update13 button', { hasText: 'Osvježi' }).click()]);
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => window.__marker), undefined);
+  } finally { await ctx.close(); server.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
 await browser.close();
 for (const r of results) console.log(r.join(' · '));
 process.exit(results.some((r) => r[0] === 'FAIL') ? 1 : 0);
