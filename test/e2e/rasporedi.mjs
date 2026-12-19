@@ -6,7 +6,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const { chromium } = await import('playwright');
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-export const SIRINE = [320, 375, 390, 507, 694, 768, 820, 1024, 1180, 1440];
+export const SIRINE = [320, 375, 380, 390, 507, 694, 735, 768, 820, 981, 1024, 1180, 1440];
 const PRELIJEV = `(()=>{
  const W=innerWidth,out=[];
  if(document.scrollingElement.scrollWidth>W+1)out.push('dokument '+document.scrollingElement.scrollWidth);
