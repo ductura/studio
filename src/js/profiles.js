@@ -1,10 +1,5 @@
 'use strict';
-const fields={
- tech:{title:'Tehničko crtanje',icon:'tech',summary:'Pravci, kutovi, kružnice i kote u milimetrima.',sample:'Spojna ploča',tools:['free','line','rect','circle','measure']},
- arch:{title:'Arhitektura',icon:'arch',summary:'Zidovi, prostorije, vrata i površine u m².',sample:'Stan uz more',tools:['free','wall','room','door','measure']},
- art:{title:'Likovni atelje',icon:'art',summary:'Četiri kista, paleta boja i tri sloja slike.',sample:'Zadnje svjetlo',tools:['ink','graphite','wash','gouache']},
- ...specialistFields,...Labs.fields
-};
+const fields=Studiji.fields();
 const instrumentNames={free:'Slobodno',line:'Pravac',rect:'Pravokutnik',circle:'Kružnica',measure:'Kota',wall:'Zid',room:'Prostorija',door:'Vrata',ink:'Tuš',graphite:'Grafit',wash:'Akvarel',gouache:'Gvaš'};
 const layerNames=['Podloga','Motiv','Detalji'];
 let freeWidth=3.3;
@@ -17,7 +12,7 @@ function resetField(){
 }
 function studioSheet(mode){
  const d=newDoc(false);
- if(mode){d.studio=mode;d.name=uniqueTitle({tech:'Tehnički nacrt',arch:'Novi tlocrt',art:'Nova slika',circuit:'Novi strujni krug',music:'Nova skladba',graphic:'Novi plakat'}[mode]||fields[mode].title);}
+ if(mode){d.studio=mode;d.name=uniqueTitle(Studiji.fresh(mode));}
  if(mode==='arch')d.ratio=50;
  return d;
 }
@@ -26,7 +21,8 @@ function chooseStudy(mode,example=false){
  const d=example?study(newDoc(false),mode):studioSheet(mode);
  d.name=uniqueTitle(d.name);
  useDoc(d,mode?'ink':'both');
- if(!example&&Media.fields.includes(mode))openDesk();
+ if(!example&&Studiji.create(mode)==='desk')openDesk();
+ else if(!example&&Studiji.create(mode)==='pro10')openPro10(mode);
  else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
 }
 function studios(){
@@ -35,20 +31,20 @@ function studios(){
  const versions=btn('Vodič',roadmap10,'filter7 versions9',groups);
 
  const list=el('div','',box,'studioCards');
- for(const [group,keys] of [['Sve',[]],['Tehnički',['tech','arch','math','circuit','code']],['Umjetnički',['art','graphic','music','cinema','fashion']],['Ostali',['anatomy','economy']]]){
+ for(const [group,keys] of [['Sve',[]],...Studiji.groups]){
    const b=btn(group,()=>{for(const t of groups.children)t.setAttribute('aria-pressed',String(t===b));for(const row of list.children)row.hidden=keys.length>0&&!keys.includes(row.dataset.mode);},'filter7',groups);b.setAttribute('aria-pressed',String(!keys.length));
  }
  groups.append(versions);
- for(const key of ['math','code','cinema','fashion','anatomy','economy','tech','arch','art','circuit','music','graphic']){
+ for(const key of Studiji.ids()){
   const f=fields[key];
   const item=el('section','',list,'studioCard');item.dataset.mode=key;
   const panel=btn('',()=>startPro10(key),'showExample',item);
   panel.setAttribute('aria-label','Otvori studio · '+name10(key));
-  if(Pro10.get(key))panel.appendChild(canvas10(key,Pro10.get(key).initial(),540));
+  if(Studiji.module(key))panel.appendChild(canvas10(key,Studiji.initial(key),540));
   else {const draft=study({edits:[],strokes:[],body:''},key);panel.appendChild(sketchCanvas(draft.strokes,0,640));}
   const inner=el('div','',item,'studioInner');
   const title=el('h3',name10(key),inner);title.insertAdjacentHTML('afterbegin',icon(key));
-  el('p',studioCopy10[key]||f.summary,inner);
+  el('p',Studiji.copy(key)||f.summary,inner);
   const start=btn('',()=>chooseStudy(key),'startStudy',inner);
   start.innerHTML=icon('plus')+'Nova bilješka';start.setAttribute('aria-label','Nova bilješka · '+f.title);start.title='Nova bilješka';
   const base=btn('Ogledni rad',()=>chooseStudy(key,true),'baseExample10',inner);base.setAttribute('aria-label','Primjer · '+f.sample);
@@ -77,7 +73,7 @@ function syncProfile(){
  const m=doc.studio;
  $('work7').hidden=review&&!playing&&doc!==sample;
  $('studios').disabled=!!draft;
- const key=[m,tool,instrument,review,magnetic,angles,pigment,level,isolated,doc.ratio,options.light,options.colors.pen,view,doc===sample].join('|');
+ const key=[m,latestItem(doc,paperID)?.kind,tool,instrument,review,magnetic,angles,pigment,level,isolated,doc.ratio,options.light,options.colors.pen,view,doc===sample].join('|');
  if(profileKey===key)return;profileKey=key;
  $('studios').innerHTML=icon(m||'studios')+'<span>'+(fields[m]?.title||'Studiji')+'</span>'+icon('down');
  $('studios').title='Odaberi studio';
@@ -96,7 +92,8 @@ function syncProfile(){
    const edit=action(type,titleFor[type],openDesk,titleFor[type]);edit.classList.add('editDesk');
  }
  if(Media.fields.includes(m)){
-   addDesk();
+   // Studios with an advanced tool above open the dialog only for records saved in the older form.
+   if(Studiji.create(m)==='desk'||latestItem(doc,paperID)?.kind===m)addDesk();
    el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');
    return;
  }

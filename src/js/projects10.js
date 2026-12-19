@@ -1,17 +1,9 @@
 'use strict';
-const studioCopy10={
- tech:'Sklop, presjeci i tolerancije',arch:'Etaže, oprema i obilazak prostora',art:'Pigmenti, teksture i slojevi',
- graphic:'Vektori, logotipi i prijelom',music:'Klavijatura i snimanje izvedbe',circuit:'Slaganje i simulacija DC kruga',
- math:'Rukopis, grafovi i konstrukcije',code:'Datoteke i povijest koda',cinema:'Kadrovi, trajanje i montaža',fashion:'Krojevi, tkanine i kolekcije',
- anatomy:'Ilustracije i oznake struktura',economy:'Troškovi, prihodi i scenariji'
-};
-const names10={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna umjetnost',anatomy:'Medicina'};
-const name10=key=>names10[key]||fields[key]?.title||key;
+const name10=key=>Studiji.has(key)?Studiji.name(key):fields[key]?.title||key;
 function assigned10(d){
  if(d.project?.workspace==='board')return boardOpen();
  if(d.project?.workspace==='both')return changeView('both');
  if(Pro10.get(d.studio))return openPro10(d.studio,d);
- if(Media.fields.includes(d.studio))openDesk();
 }
 function triple10(d,rows){
  const box=modal('Tri varijante','tri10'),columns=el('div','',box,'tri10');

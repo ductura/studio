@@ -999,6 +999,8 @@ Redoslijed po valovima iz P-052, s mjerljivim ciljem u svakom: broj globalnih im
 
 Prije promjene koda napisati po jedan regresijski tok za svaki od 12 studija (sada ih test/e2e/regresija.mjs samo otvara, a snimanje nota i kat u arhitekturi su jedini dublji tokovi). Migracija spremljenih stanja ide kroz `Pro10.valid` i `Media.validate`; test za svaki stari oblik (Labs, specialistFields, Pro10) mora ostati.
 
+**Stanje (prvi korak).** `src/js/studiji.js` (`Studiji`) je jedini izvor naziva, ikona, sažetaka, skupina, primjera i izvoza 12 studija; `Labs.fields`, `specialistFields`, tablice naziva i redoslijed kartica izvedeni su iz njega. Nova bilješka za šest studija iz Labsa otvara Pro10; stari zapisi (`kind: math` itd.) i dalje se čitaju kroz Media i Labs. Ekonomija ima jedan CSV izvoz (`Plan-radionice.csv`, fields10.js); stari zapis se pretvara u stanje Pro10. Preostalo: krug, glazba i grafika još otvaraju dijalog (desk.js) iz „Nova bilješka”, što regresija traži; prebacivanje na Pro10 i uklanjanje Labs.attach traži migraciju starih zapisa u stanja Pro10.
+
 ### P-050: CSS
 
 Dodati skriptu koja iz izgrađenog CSS-a ispisuje svojstva istog selektora definirana u više datoteka, kao test; prije spajanja slojeva snimiti snimke (mobilno 390x844, stolno 1440x900) svih 12 studija iz regresije i usporediti piksele nakon svakog spajanja. Sažimanje (P-055) već hvata pogreške sintakse CSS-a.

@@ -49,6 +49,7 @@ const SHELL = [
   'css/pristup13.css',
   'css/ux13.css',
   'css/podaci13.css',
+  'js/studiji.js',
   'js/labs.js',
   'js/board.js',
   'js/mesh.js',

@@ -1,15 +1,6 @@
 'use strict';
 const Labs=(()=>{
- const fields={
-  math:{title:'Matematika',summary:'Grafovi funkcija i geometrijske konstrukcije.',sample:'Obitelj parabola',task:'Graf i geometrija',texts:['Prvo pratim graf osnovne funkcije.','Kako se oblik mijenja kada promijenim koeficijente?','Uspoređujem položaj krivulje i presjeke s osima.']},
-  code:{title:'Programiranje',summary:'Uređivanje datoteka i prijenos koda u rad.',sample:'Prosjek mjerenja',task:'Uredi kod',texts:['Odvajam ulazne podatke od izračuna.','Pomoćnu funkciju držim u posebnoj datoteci.','Dodajem provjeru praznog niza.']},
-  cinema:{title:'Film i animacija',summary:'Knjiga snimanja, kadrovi i pregled sekvence.',sample:'Preko otoka',task:'Knjiga snimanja',texts:['Opći plan uvodi otok u ranu zoru.','Kamera prati brod prema svjetioniku.','Završni kadar ostavljam dulje u slici.']},
-  fashion:{title:'Modni dizajn',summary:'Krojevi, uzorci tkanina i varijante kolekcije.',sample:'Kolekcija Lan',task:'Oblikuj kroj',texts:['Isprobavam nekoliko duljina rukava.','Podešavam širinu donjeg ruba.','Povezujem boju i uzorak tkanine.']},
-  anatomy:{title:'Anatomija',summary:'Označavanje struktura na shemi tijela.',sample:'Anatomske regije',task:'Označi strukture',texts:['Na shemi određujem položaj glave.','Uspoređujem lijevu i desnu stranu slike.','Dodajem oznake za ponavljanje gradiva.']},
-  economy:{title:'Ekonomija',summary:'Tablični izračuni, scenariji i grafikoni.',sample:'Plan radionice',task:'Tablica i graf',texts:['Procjenjujem broj sudionika radionice.','Mijenjam cijenu i trošak po sudioniku.','Uspoređujem tri scenarija prihoda i rashoda.']}
- };
- for(const [k,v] of Object.entries(fields)){v.icon=k;v.tools=[];}
- const kinds=Object.keys(fields);
+ const kinds=Studiji.labs();
  function initial(kind){
   switch(kind){
    case 'math':return {kind,fn:0,a:1,b:0,c:-2};
@@ -47,7 +38,7 @@ const Labs=(()=>{
   return m;
  };
  function demo(d,kind){
-   const f=fields[kind];d.studio=kind;d.name=f.sample;let now=Date.now()-4000000;
+   const f=Studiji.get(kind);d.studio=kind;d.name=f.sample;let now=Date.now()-4000000;
    function write(tag,s){const old=d.body;let cur='';for(const ch of s){cur+=ch;const html=old+'<'+tag+'>'+cur+'</'+tag+'>';d.edits.push(Draft.delta(d.body,html,now,'example'));d.body=html;now+=43;}}
    write('h1',d.name);
    for(let i=0;i<3;i++){if(i)now+=1800000;write('p',f.texts[i]);d.strokes.push(Media.stamp(timed(initial(kind),i),now));now+=700;}
@@ -210,9 +201,9 @@ const Labs=(()=>{
  }
  function output(m){
    if(m.kind==='code'){const b=new Blob([ipynb(m.files)],{type:'application/x-ipynb+json'});if(b.size>1e6){alert('Izvoz prelazi 1 MB. Smanji broj datoteka.');return;}download(b,'Ductura.ipynb');}
-   else if(m.kind==='economy')download(new Blob([Format13.csv(['Broj','Prihodi','Rashodi','Rezultat'],budget(m))],{type:'text/csv;charset=utf-8'}),'Scenariji.csv');
+   else if(m.kind==='economy')Studiji.exportLegacy('economy',m);
    else{const cv=sketchCanvas([Media.stamp(m,0)],0,1700);cv.toBlob(b=>download(b,'Studio.png'));}
  }
- return {fields,kinds,initial,validate,paint,demo,attach,output,ipynb,budget,equation};
+ return {kinds,initial,validate,paint,demo,attach,output,ipynb,budget,equation};
 })();
 if(typeof module!=='undefined')module.exports=Labs;
