@@ -119,7 +119,7 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
  #history,#view{padding:2px}#history button,#view button{min-width:40px}
  #transport{gap:2px}#options{gap:5px}#play{height:50px;width:50px}
 }
-@media(max-width:710px){
+@media(max-width:735px){
  :root{--margin:15px}
  header{height:61px;gap:1px}.brand{gap:5px;font-size:19px}.logo{width:29px}
  .brandsep{height:19px;margin:0 5px 0 10px}
@@ -147,13 +147,13 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
  .trackArea{grid-row:1;grid-column:1/-1}.trackText{margin-bottom:5px}.track{height:31px}
  #toast{bottom:calc(172px + env(safe-area-inset-bottom))}
 }
-@media(max-width:460px){
+@media(max-width:380px){
  .brand span,.brandsep{display:none}.brand{margin-right:5px}#docTitle{max-width:42vw}#library{font-weight:700;letter-spacing:-.045em;font-size:17px}
 }
-@media(max-height:670px) and (orientation:portrait){
+@media(max-height:700px) and (orientation:portrait){
  #toptools{margin-top:8px;height:96px}header{height:52px}footer{gap:8px;padding-top:10px;padding-bottom:8px}#statusLine{height:32px}.track{height:27px}#tip{top:73%}
 }
-@media(max-height:560px) and (orientation:landscape){
+@media(max-height:500px) and (orientation:landscape){
  .brand{font-size:19px}#new{min-height:34px}.logo{width:28px}
  #toptools{margin:7px 8px 0;height:45px;flex-wrap:nowrap;align-items:center;justify-content:center}
  #tools{height:45px;width:min(410px,65vw);margin:0;justify-content:space-evenly;border-radius:14px}
@@ -172,9 +172,9 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
 .track:focus-within:not(:has(:focus-visible)){outline:0}
 .light .swatch:first-child span{box-shadow:inset 0 0 0 1.5px var(--c-aaaaaa)}
 .light .swatch:first-child[aria-pressed=true] span{outline-color:#dadada}
-@media(min-width:711px) and (max-width:980px) and (orientation:portrait){#tip{font-size:17px}}
-@media(max-height:360px) and (orientation:landscape){#toptools{margin-top:4px}#tools{height:42px}}
-@media(max-width:345px){#options #speed{min-width:52px;font-size:13px;padding:0 6px}#transport{gap:3px}}
+@media(min-width:736px) and (max-width:1050px) and (orientation:portrait){#tip{font-size:17px}}
+@media(max-height:370px) and (orientation:landscape){#toptools{margin-top:4px}#tools{height:42px}}
+@media(max-width:380px){#options #speed{min-width:52px;font-size:13px;padding:0 6px}#transport{gap:3px}}
 /* Studio 12: stanje trajne pohrane ispod oznake lokalne pohrane na početnom zaslonu */
 .storage12{display:grid;gap:5px;margin:10px 6px 0;padding:0 8px;font-size:12.5px;line-height:1.45;color:var(--c-a6a8ac)}
 .storage12 strong{font-size:13px;font-weight:600;color:#e7c98f}

@@ -55,14 +55,14 @@
 .rPlots11 .rTrack11{position:static;width:100%;height:var(--height);background:var(--white-07);border-radius:5px}
 .rNeedle11{position:absolute;bottom:0;top:17px;width:2px;transform:translateX(-1px);background:#fce1ac;box-shadow:0 0 5px #000b;pointer-events:none}
 .rNeedle11:before{content:'';position:absolute;top:-2px;left:-4px;width:10px;height:8px;clip-path:polygon(0 0,100% 0,100% 43%,50% 100%,0 43%);background:inherit}
-@media(max-width:940px){
+@media(max-width:1050px){
  .rTitle11{flex-direction:column;align-items:start;gap:1px}
  .rTitle11 strong{max-width:100%}
  .rDisplay11{grid-template-columns:minmax(0,1.5fr) minmax(245px,1fr)}
  .rCaption11{gap:8px}
  #contents .rCaption11 .rBtn11{font-size:13px;padding:0 8px;min-height:34px}
 }
-@media(max-width:730px){
+@media(max-width:735px){
  #dialog[data-page=replay11]{padding:7px 11px 12px;width:calc(100% - 8px);max-width:100%;border-radius:16px;max-height:calc(100dvh - 10px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
  #dialog[data-page=replay11] #contents{gap:8px}
  #dialog[data-page=replay11] .dialogHead{margin:0}
@@ -91,7 +91,7 @@
  .rDeck11{gap:2px}
  .rPaper11{padding:12px}
 }
-@media(max-height:500px) and (min-width:630px){
+@media(max-height:500px) and (min-width:736px){
  #dialog[data-page=replay11]{padding:5px 12px 12px}
  .rDisplay11{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(230px,1fr)}
  .rView11{height:54dvh}
@@ -104,8 +104,8 @@
 }
 #contents .rMarks11{flex:none;appearance:none;border:1px solid var(--white-22);border-radius:8px;max-width:132px;color:#e3c88f;font:14px DM,system-ui;background:var(--c-1a1b1d) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='13' height='13'%3E%3Cpath fill='none' stroke='%23eee' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 7px center no-repeat;padding:0 24px 0 9px;min-height:33px}
 #contents .rRail11 .rMarks11+.rSymbol11{margin-left:auto}
-@media(max-width:940px){#contents .rRail11 small{display:none}}
-@media(max-width:730px){
+@media(max-width:1050px){#contents .rRail11 small{display:none}}
+@media(max-width:735px){
  .rCaption11{min-height:162px}
  #contents .rMarks11{width:36px;font-size:16px;color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16'%3E%3Cpath fill='none' stroke='%23e3c88f' stroke-width='2' d='M6 3H18V21L12 16L6 21Z'/%3E%3C/svg%3E");background-position:center}
  #contents .rMarks11 option{color:var(--c-eeeeee)}
@@ -188,20 +188,20 @@
 .trBranch11{margin-top:5px;padding-top:17px;border-top:1px solid var(--trRule)}
 #contents .trBranch11 small{margin:0;font-size:14px;line-height:1.55}
 #contents .trStatus11:empty{display:none}
-@media(max-width:1060px){
+@media(max-width:1050px){
  #dialog[data-page=tree11] #contents{grid-template-columns:220px minmax(0,1fr);gap:14px}
  .trCompare11{gap:7px}.trCol11{padding:7px}
  .trNodes11{--space:13px}.trRail11{padding-right:7px}
  .trLine11>strong{min-width:100%}
 }
-@media(max-width:900px){
+@media(max-width:850px){
  #dialog[data-page=tree11] #contents{display:block}
  .trCap11{margin:8px 3px}.trRail11{border:0;padding-right:0}
  .trNodes11{--row:58px;max-height:185px;border-bottom:1px solid var(--trRule);margin-bottom:13px}
  .trLabel11 strong{line-height:1.3}
  .trLine11>strong{min-width:90px}
 }
-@media(max-width:680px){
+@media(max-width:735px){
  #dialog[data-page=tree11]{width:calc(100vw - 12px);max-width:100vw;padding:9px 12px 17px;border-radius:16px}
  .trCompare11,.trWork11{grid-template-columns:minmax(0,1fr);gap:12px}
  .trCol11{padding:10px;gap:7px}
@@ -218,7 +218,7 @@
  .trProse11{font-size:16px}
  .trMain11{scroll-margin:10px}
 }
-@media(max-height:500px) and (min-width:681px){
+@media(max-height:500px) and (min-width:736px){
  #dialog[data-page=tree11] #contents{display:grid;grid-template-columns:200px minmax(0,1fr)}
  .trNodes11{max-height:230px;border-bottom:0}
  .trView11 .trCanvas11{height:220px}
@@ -250,15 +250,14 @@
 #syncBadge11[data-state=live]{color:#8ed6bc}
 #syncBadge11:is([data-state=queued],[data-state=writing]){color:var(--gold)}
 #syncBadge11:is([data-state=incoming],[data-state=conflict],[data-state=error]){color:#ffb39e}
-@media(max-width:1190px){#syncBadge11 span{display:none}}
-@media(max-width:530px){
+@media(max-width:1280px){#syncBadge11 span{display:none}}
+@media(max-width:380px){
  #dialog[data-page=sync11]{padding:10px 13px 15px}
  #contents .s11Main{padding:13px}
  .s11Pair{gap:6px}
  .s11Pair>div{padding:9px}
  #contents .s11Pair small{font-size:12px}
-}
-@media(max-width:365px){.s11Pair{grid-template-columns:minmax(0,1fr)}}
+.s11Pair{grid-template-columns:minmax(0,1fr)}}
 /* ==== share11 ==== */
 #dialog[data-page=share11]{width:min(1120px,calc(100% - 24px));background:#17191b;padding:15px clamp(15px,2.4vw,27px) 20px;scrollbar-width:thin}
 #dialog[data-page=share11] .dialogHead{margin-bottom:2px}
@@ -306,8 +305,8 @@
 .shGroup11{margin-top:5px;border-top:1px solid var(--white-1a);padding-top:6px;overflow-wrap:anywhere}
 .shGroup11 strong{color:#cdb283;font-size:14px}
 #contents .shCheck11{cursor:pointer;font-size:15px;line-height:1.45;min-height:40px}
-@media(min-width:741px){.shControls11,.shScreen11{max-height:59dvh;overflow:auto;scrollbar-width:thin}.shControls11{padding-right:7px}.shWork11[data-mode="2"] .shList11{max-height:none;overflow:visible}}
-@media(max-width:740px){
+@media(min-width:736px){.shControls11,.shScreen11{max-height:59dvh;overflow:auto;scrollbar-width:thin}.shControls11{padding-right:7px}.shWork11[data-mode="2"] .shList11{max-height:none;overflow:visible}}
+@media(max-width:735px){
  #dialog[data-page=share11]{width:calc(100% - 12px);max-width:100vw;padding:9px 12px 13px;border-radius:16px}
  .shLevels11{grid-template-columns:repeat(2,minmax(0,1fr))}
  #contents .shChoice11{font-size:14px;min-height:41px}
@@ -319,7 +318,7 @@
  .shScreen11 iframe{height:58dvh}
  .shWork11[data-mode="0"] .shScreen11{grid-row:1}
 }
-@media(max-width:412px){#contents .shChoice11 .ic{display:none}#contents .shChoice11{font-size:13px}}
+@media(max-width:380px){#contents .shChoice11 .ic{display:none}#contents .shChoice11{font-size:13px}}
 /* ==== recovery11 ==== */
 #dialog[data-page=recovery11]{width:min(660px,calc(100vw - 20px));scrollbar-width:thin}
 #dialog[data-page=recovery11] #contents,.rcBox11,.rcPreview11{display:grid;grid-template-columns:minmax(0,1fr)}#dialog[data-page=recovery11] #contents,.rcBox11{gap:10px}
@@ -340,7 +339,7 @@
 .rcFoot11 summary{padding:10px 0;font-size:14px;color:#dfdbd4;cursor:pointer}
 #contents .rcFoot11 p{font-size:14px}
 .rcList11 .rcActions11{padding-bottom:10px}
-@media(max-width:520px){
+@media(max-width:380px){
  #dialog[data-page=recovery11]{padding:10px 14px;border-radius:16px}
  .rcActions11{gap:4px}
  .rcActions11 button{flex:1}
@@ -373,7 +372,7 @@
 #contents .izBtn12{min-height:44px;padding:8px 16px;font-size:15px;margin-top:0;background:var(--white-08);border:1px solid var(--white-20)}
 #contents .izBtn12.primary{background:var(--c-e2c48e);color:var(--c-191611);font-weight:600;border-color:transparent}
 #contents .izBtn12:disabled{opacity:.45}
-@media(max-width:520px){
+@media(max-width:380px){
  .izActions12 .izBtn12{flex:1}
  .izHint12{padding-left:0}
 }

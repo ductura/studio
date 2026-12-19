@@ -72,8 +72,8 @@ header{position:relative;z-index:3}
 #contents .group.actions button:not(.primary){border:1px solid var(--border)}
 #contents .previewSelect{display:block;color:var(--gold);font-size:14px}
 #app[data-view=text] #count{display:none}
-@media(min-width:1051px) and (max-width:1200px){
- #private span,.rightsep{display:none}header{gap:4px}#modes button{padding:0 12px}#docTitle{max-width:13vw}
+@media(min-width:1051px) and (max-width:1280px){
+ #private span,.rightsep{display:none}header{gap:4px}
 }
 @media(max-width:1050px){
  .brand span,.brandsep,#private span,.rightsep{display:none}#docTitle{max-width:17vw}#library{font-size:16px;gap:4px;padding:0 6px}header{gap:4px}
@@ -81,11 +81,11 @@ header{position:relative;z-index:3}
  #app[data-view=both] #format{gap:0}#app[data-view=both] #format .sep{margin:0 3px}
  #app[data-view=both] .prose{font-size:18px}
 }
-@media(min-width:711px) and (max-width:899px){
+@media(min-width:736px) and (max-width:850px){
  #new span{display:none}#new{width:40px;min-width:40px;border-radius:50%;padding:0}
  #modes button{min-width:62px}#private{padding:0}#docTitle{max-width:15vw}
 }
-@media(max-width:710px) and (orientation:portrait), (max-width:619px) and (min-height:490px){
+@media(max-width:735px) and (orientation:portrait), (max-width:735px) and (min-height:501px){
  header{height:106px;padding-bottom:45px}#docTitle{max-width:38vw}#new{padding:0;margin-left:1px}#library{font-size:17px;font-weight:700}
  #modes{left:var(--margin);right:var(--margin);transform:none;top:auto;bottom:8px;padding:3px;border-radius:14px;height:40px}
  #modes button{flex:1;min-height:32px;gap:7px;border-radius:10px;font-size:14px}
@@ -117,7 +117,7 @@ header{position:relative;z-index:3}
  #app[data-view=both] #statusLine{border-top:0}
  footer{gap:8px;padding:11px 18px 9px}
 }
-@media(max-height:560px) and (orientation:landscape){
+@media(max-height:500px) and (orientation:landscape){
  #modes{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);padding:2px}
  #modes button{min-height:32px;font-size:13px;padding:0 10px}
  #new span,#modes .ic{display:none}#new{min-width:32px;width:32px;margin-left:0;padding:0}
@@ -137,7 +137,7 @@ header{position:relative;z-index:3}
  #statusLine,#app:not([data-view=ink]) #statusLine{height:22px}
  #resume{min-height:30px;bottom:1px}
 }
-@media(max-height:670px) and (orientation:portrait){
+@media(max-height:700px) and (orientation:portrait){
  #app[data-view=both] .trackText{display:none}
  #app[data-view=both] footer{display:flex;gap:10px;padding:6px 10px}
  #app[data-view=both] #transport{gap:0}#app[data-view=both] #back,#app[data-view=both] #next{display:none}
@@ -146,16 +146,16 @@ header{position:relative;z-index:3}
  #app[data-view=both] #options{display:flex;gap:0}
  #app[data-view=both] #loop{display:none}
 }
-@media(max-width:900px),(max-height:580px){
+@media(max-width:850px),(max-height:500px){
  .keyboard #player,.keyboard #statusLine,.keyboard #app[data-view=both] #paper{display:none}
  .keyboard #writingPage{padding:15px 19px 6px}
  .keyboard #writingTools,.keyboard #app[data-view=both] #writingTools{height:40px;margin-top:3px}
  .keyboard #format,.keyboard #app[data-view=both] #format{height:39px}
  .keyboard #writingFoot{height:35px}
 }
-@media(max-height:450px){.keyboard #writingFoot,.keyboard #writingTools,.keyboard #app[data-view=both] #writingTools{display:none}}
-@media(max-width:370px){#saveState{max-width:62%}}
-@media(min-width:1051px) and (max-width:1320px){#docTitle{max-width:12vw}.brandsep{margin-left:7px}.brand{gap:4px}#modes button{padding:0 12px}}
+@media(max-height:500px){.keyboard #writingFoot,.keyboard #writingTools,.keyboard #app[data-view=both] #writingTools{display:none}}
+@media(max-width:380px){#saveState{max-width:62%}}
+@media(min-width:1051px) and (max-width:1280px){#docTitle{max-width:12vw}.brandsep{margin-left:7px}.brand{gap:4px}#modes button{padding:0 12px}}
 #contents .listbox{scrollbar-color:var(--white-30) transparent}
 /* ==== shelf ==== */
 #dialog[data-page="shelf"]{width:min(580px,calc(100% - 24px));padding:20px 24px 12px;overflow:hidden}
@@ -212,7 +212,7 @@ header{position:relative;z-index:3}
 #app[data-view=both] .prose [data-fig]{cursor:default}
 #app[data-view=text] .prose [data-fig]{cursor:pointer}
 #transfer:disabled{opacity:.52}
-@media(max-width:710px){
+@media(max-width:735px){
  #dialog[data-page=shelf]{padding:14px 16px 9px;border-radius:22px}
  #dialog[data-page=shelf] .dialogHead{margin-bottom:12px}
  #dialog[data-page=shelf] h2{font-size:21px}
@@ -229,14 +229,14 @@ header{position:relative;z-index:3}
  #reviewActions #resume,#reviewActions #fork{min-height:36px;font-size:13px;padding:0 12px}
  #statusLine.paused #saveState,#statusLine.paused #count{visibility:hidden}
 }
-@media(max-width:355px){
+@media(max-width:380px){
  .shelfTabs{gap:10px}
  #contents .shelfTabs button{font-size:13px}
  #contents .shelfBottom .flat{padding:0;font-size:13px}
  #reviewActions .ic{display:none}
  #reviewActions #resume,#reviewActions #fork{padding:0 9px}
 }
-@media(max-height:550px){
+@media(max-height:500px){
  #dialog[data-page=shelf]{padding:10px 16px 8px;overflow:auto}
  #dialog[data-page=shelf] #contents{gap:3px}
  #dialog[data-page=shelf] .dialogHead{margin-bottom:6px}
@@ -255,7 +255,7 @@ header{position:relative;z-index:3}
 #app #statusLine,#app[data-view] #statusLine.paused{height:40px}
 #app[data-view] #statusLine #reviewActions{bottom:3px}
 #app[data-view] #statusLine:has(#reviewActions[hidden]) #saveState,#app[data-view] #statusLine:has(#reviewActions[hidden]) #count{visibility:visible}
-@media(max-width:710px){#app[data-view] #statusLine #reviewActions{bottom:2px}}
+@media(max-width:735px){#app[data-view] #statusLine #reviewActions{bottom:2px}}
 @media(max-height:500px){
  #app #statusLine,#app[data-view] #statusLine.paused{height:32px}
  #app[data-view] #statusLine #reviewActions{bottom:0}
@@ -267,7 +267,7 @@ header{position:relative;z-index:3}
 #contents .noteRow .readNote{padding:10px 6px}
 #contents .noteRow .summaryNote .hint{font-size:14px}
 #contents .noteRow .summaryNote small{line-height:1.35}
-@media(max-width:710px){
+@media(max-width:735px){
  #contents .shelfList{height:min(512px,calc(100dvh - 280px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))}
  #contents .noteRow .readNote{padding:10px 0}
  .findNote input::placeholder{font-size:14px}
@@ -280,7 +280,7 @@ header{position:relative;z-index:3}
  #dialog[data-page=shelf]{width:calc(100% - 14px);padding:11px 12px 8px}
  .noteRow .dots{min-width:36px}
 }
-@media(max-height:550px){
+@media(max-height:500px){
  #contents .shelfList{height:calc(100dvh - 256px);min-height:78px}
 }
 #dialog[data-page=shelf].finding{margin-top:max(12px,env(safe-area-inset-top));max-height:var(--visible-dialog,90dvh)}
@@ -344,14 +344,14 @@ header{position:relative;z-index:3}
 #contents .exportDrawings .thumb{width:86px}
 #contents .exportDrawings .artPick small{font-size:12px}
 #app[data-view=both] #writingFoot{padding:0 17px}
-@media(min-width:711px) and (max-width:965px){
+@media(min-width:736px) and (max-width:1050px){
  #app[data-view=both] #findHere span,#app[data-view=both] #sketchMenu .copy{display:none}
  #app[data-view=both] #sketchBar{gap:4px;padding:4px 8px}
  #app[data-view=both] #sketchBar button{padding:0 5px}
  #app[data-view=both] #writingFoot{gap:5px}
  #app[data-view=both] #sheetList{max-width:25%}
 }
-@media(max-width:710px){
+@media(max-width:735px){
  #sketchBar,#app[data-view=both] #sketchBar{min-height:41px;padding:1px 9px;gap:4px}
  #sketchBar button,#findHere{padding:0 6px;gap:5px;font-size:13px;min-height:36px}
  #sketchBar .sheetDot{width:31px;height:31px;min-height:31px;min-width:31px}
@@ -372,7 +372,7 @@ header{position:relative;z-index:3}
  #contents .exportDrawings .thumb{width:53px}
  #contents .exportDrawings .artPick{gap:7px}
 }
-@media(max-width:365px),(orientation:landscape) and (max-width:620px){
+@media(max-width:380px),(orientation:landscape) and (max-width:735px){
  #app[data-view=both] #insertSheet span{display:none}
  #app[data-view=both] #insertSheet .ic{display:block}
  #app[data-view=both] #insertSheet{min-width:33px}
@@ -380,10 +380,10 @@ header{position:relative;z-index:3}
  #app[data-view=both] #writingFoot #transfer{padding:0 8px}
  #app[data-view=both] #writingFoot #transfer .ic{display:none}
 }
-@media(max-height:610px) and (orientation:portrait){
+@media(max-height:700px) and (orientation:portrait){
  #app[data-view=both] #sketchBar,#app[data-view=both] #writingFoot{height:34px;min-height:34px}
 }
-@media(max-height:505px) and (orientation:landscape){
+@media(max-height:500px) and (orientation:landscape){
  #sketchBar,#app[data-view=both] #sketchBar{min-height:33px;padding:0 6px}
  #sketchBar button,#app[data-view=both] #sketchBar button,#findHere{min-height:32px;font-size:13px}
  #findHere span{display:none}
@@ -391,7 +391,7 @@ header{position:relative;z-index:3}
 #contents .outlineRow .fromHere{min-width:40px;height:40px;min-height:40px;padding:0;color:var(--gold);background:var(--gold-12);border-radius:50%}
 #contents .outlineRow .fromHere:hover{background:#dec18a28}
 .fromHere .ic{width:16px;height:16px}
-@media(max-width:440px){
+@media(max-width:380px){
  #dialog[data-page=outline]{padding:14px}
  #dialog[data-page=outline] h2{font-size:19px}
  #contents .outlineRow .jump{gap:6px;padding:9px 2px}
