@@ -9,3 +9,10 @@
  label:has(>input[type=checkbox]),label:has(>input[type=radio]){min-height:var(--hit)}
  .track{min-height:var(--hit)}
 }
+
+/* P-025: jedan prsten fokusa za sve kontrole (kontrast zlatne na tamnoj pozadini veći od 3:1). */
+:focus-visible{outline:var(--ring-w) solid var(--ring)!important;outline-offset:2px}
+#modalName:focus,#modalName:focus-visible{outline:0!important}
+.search11:has(input:focus-visible){outline:var(--ring-w) solid var(--ring);outline-offset:2px}
+.boardStage>canvas:focus-visible{outline-offset:-3px!important}
+#dialog:focus-visible{outline:0!important}
