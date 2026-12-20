@@ -4,9 +4,10 @@ const instrumentNames={free:'Slobodno',line:'Pravac',rect:'Pravokutnik',circle:'
 const layerNames=['Podloga','Motiv','Detalji'];
 let freeWidth=3.3;
 let instrument='free',magnetic=true,angles=true,level=1,isolated=false,pigment='',opacity=.95,profileKey='';
+let snapPoints=true,altHeld=false;
 function resetField(){
  instrument=doc.studio==='arch'?'wall':doc.studio==='tech'?'line':doc.studio==='art'?'ink':'free';
- magnetic=true;angles=doc.studio==='arch';level=1;isolated=false;pigment='';opacity=1;
+ magnetic=true;snapPoints=true;angles=doc.studio==='arch';level=1;isolated=false;pigment='';opacity=1;
  options.widths.pen=doc.studio==='art'?3:freeWidth;
  profileKey='';resetPlanes();
 }
@@ -75,7 +76,7 @@ function syncProfile(){
  const m=doc.studio;
  $('work7').hidden=review&&!playing&&doc!==sample;
  $('studios').disabled=!!draft;
- const key=[m,latestItem(doc,paperID)?.kind,tool,instrument,review,magnetic,angles,pigment,level,isolated,doc.ratio,options.light,options.colors.pen,view,doc===sample].join('|');
+ const key=[m,latestItem(doc,paperID)?.kind,tool,instrument,review,magnetic,angles,snapPoints,pigment,level,isolated,doc.ratio,options.light,options.colors.pen,view,doc===sample].join('|');
  if(profileKey===key)return;profileKey=key;
  $('studios').innerHTML=icon(m||'studios')+'<span>'+(fields[m]?.title||'Studiji')+'</span>'+icon('down');
  $('studios').title='Odaberi studio';
@@ -109,6 +110,10 @@ function syncProfile(){
  }else{
    const magnet=action('magnet','Hvatanje za mrežu',()=>{magnetic=!magnetic;syncProfile();toast(magnetic?'Hvatanje za mrežu uključeno':'Slobodan položaj');});
    magnet.setAttribute('aria-pressed',String(magnetic));
+   if(m==='tech'){
+     const point=action('pin','Hvatanje za krajeve i sjecišta (Alt isključuje)',()=>{snapPoints=!snapPoints;syncProfile();toast(snapPoints?'Hvatanje za krajeve i sjecišta uključeno':'Hvatanje za krajeve i sjecišta isključeno');});
+     point.setAttribute('aria-pressed',String(snapPoints));
+   }
    const adjust=action('measureSet','Mjere i mjerilo',()=>measureMenu(),m==='arch'?'1 : '+(doc.ratio||50):'mm');adjust.classList.add('units');
  }
  addDesk();
@@ -199,18 +204,104 @@ function styleStroke(s){
     s.w=({wall:6,room:5.5,measure:1.55,door:2})[instrument]||options.widths.pen*.7;
  }
 }
+// Snapping to existing endpoints, rectangle corners, circle centres and line intersections (P-058).
+// Pure geometry on stored strokes; it never changes the data format, only which coordinates get stored.
+const Hvatanje=(()=>{
+ const LINES=['line','measure'],BOXES=['rect'];
+ const valid=p=>Array.isArray(p)&&p.length>=2&&Number.isFinite(p[0])&&Number.isFinite(p[1]);
+ function keyPoints(s){
+  const p=s.p;
+  if(!s||!s.g||s.tool!=='pen'||!Array.isArray(p)||p.length<2||!p.every(valid))return [];
+  if(LINES.includes(s.g))return [{x:p[0][0],y:p[0][1],kind:'end'},{x:p.at(-1)[0],y:p.at(-1)[1],kind:'end'}];
+  if(BOXES.includes(s.g))return p.length<4?[]:p.slice(0,4).map(q=>({x:q[0],y:q[1],kind:'end'}));
+  if(s.g==='circle'&&p.length>=129){
+   const out=[{x:(p[0][0]+p[64][0])/2,y:(p[0][1]+p[64][1])/2,kind:'centre'}];
+   for(const i of [0,32,64,96])out.push({x:p[i][0],y:p[i][1],kind:'end'});
+   return out;
+  }
+  return [];
+ }
+ function segments(s){
+  const p=s.p;
+  if(!s||!s.g||s.tool!=='pen'||!Array.isArray(p)||!p.every(valid))return [];
+  if(LINES.includes(s.g)&&p.length>=2)return [[p[0],p.at(-1)]];
+  if(BOXES.includes(s.g)&&p.length>=4)return [[p[0],p[1]],[p[1],p[2]],[p[2],p[3]],[p[3],p[0]]];
+  return [];
+ }
+ // Proper crossing of two segments (parameters inside both), or null for parallel or disjoint ones.
+ function intersect(a,b,c,d){
+  const rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],den=rx*sy-ry*sx;
+  if(Math.abs(den)<1e-9)return null;
+  const t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/den,u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/den;
+  if(t<0||t>1||u<0||u>1)return null;
+  return [a[0]+t*rx,a[1]+t*ry];
+ }
+ function candidates(strokes,limit=300){
+  const points=[],segs=[];
+  for(const s of strokes){points.push(...keyPoints(s));segs.push(...segments(s));}
+  const n=Math.min(segs.length,limit);
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+   const x=intersect(segs[i][0],segs[i][1],segs[j][0],segs[j][1]);
+   if(x)points.push({x:x[0],y:x[1],kind:'cross'});
+  }
+  return points;
+ }
+ // Nearest candidate within the radius (same units as the points); ties favour the earlier one.
+ function nearest(points,x,y,radius){
+  let best=null,bd=radius*radius;
+  for(const q of points){
+   const d=(q.x-x)*(q.x-x)+(q.y-y)*(q.y-y);
+   if(d<=bd){best=q;bd=d;}
+  }
+  return best;
+ }
+ // Pointer radius in CSS px: a fingertip is less precise than a pen, a pen than a mouse.
+ const radius=input=>input==='touch'?18:input==='pen'?12:10;
+ return {keyPoints,segments,intersect,candidates,nearest,radius};
+})();
+// end of Hvatanje (test/hvatanje.test.mjs loads this block alone, because the rest of the file needs the browser)
 function updateShape(s,x,y,t){
- const a=magnetic?Design.snap(x,y,20):[x,y];
+ const tech=doc.studio==='tech';
+ let hit=null;
+ if(tech&&snapPoints&&!altHeld){
+   draft.snapPool??=Hvatanje.candidates(Papers.strokes(doc,paperID));
+   hit=Hvatanje.nearest(draft.snapPool,x,y,Hvatanje.radius(s.input)/viewScale());
+ }
+ draft.snapHit=hit;
+ const a=hit?[hit.x,hit.y]:magnetic?Design.snap(x,y,20):[x,y];
  if(!draft.startPoint)draft.startPoint=a;
  const first=draft.startPoint;
  let end=a;
- if(angles&&['line','wall','door','measure'].includes(s.g)){
+ if(angles&&!hit&&['line','wall','door','measure'].includes(s.g)){
    if(s.units==='arch'){
      end=Math.abs(a[0]-first[0])>=Math.abs(a[1]-first[1])?[a[0],first[1]]:[first[0],a[1]];
    }else end=Design.polar(first,a,Math.PI/12);
  }
  draft.short=Math.hypot(first[0]-end[0],first[1]-end[1])<.2||(['rect','room'].includes(s.g)&&(Math.abs(first[0]-end[0])<.2||Math.abs(first[1]-end[1])<.2));
  s.p=Design.geometry(s.g,first,end,t);$('measureRead').hidden=false;$('measureRead').textContent=Design.details(s);
+}
+// The snap marker is drawn on the live canvas after each preview: a ring, with a square for an end,
+// a cross for a centre and an X for an intersection. It is never stored.
+if(typeof strokePreview==='function'){// not defined when this file is loaded in Node tests
+const previewBase=strokePreview;
+strokePreview=function(s,t){
+ previewBase(s,t);
+ const m=draft?.stroke===s&&draft.snapHit;
+ if(!m)return;
+ const k=viewScale(),r=7/k;
+ live.save();live.lineJoin='round';live.lineCap='round';
+ for(const [color,width] of [['#ffffff',4.5],['#d9480f',2]]){
+   live.strokeStyle=color;live.lineWidth=width/k;live.beginPath();
+   if(m.kind==='cross'){live.moveTo(m.x-r,m.y-r);live.lineTo(m.x+r,m.y+r);live.moveTo(m.x+r,m.y-r);live.lineTo(m.x-r,m.y+r);}
+   else if(m.kind==='centre'){live.arc(m.x,m.y,r,0,Math.PI*2);live.moveTo(m.x-r*.45,m.y);live.lineTo(m.x+r*.45,m.y);live.moveTo(m.x,m.y-r*.45);live.lineTo(m.x,m.y+r*.45);}
+   else live.rect(m.x-r*.8,m.y-r*.8,r*1.6,r*1.6);
+   live.stroke();
+ }
+ live.restore();
+};
+addEventListener('keydown',e=>{if(e.key==='Alt'&&!altHeld){altHeld=true;}});
+addEventListener('keyup',e=>{if(e.key==='Alt')altHeld=false;});
+addEventListener('blur',()=>{altHeld=false;});
 }
 function showGrid(){
  const guide=$('guides');
