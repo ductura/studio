@@ -59,12 +59,11 @@ var Pristup13=(()=>{
 // Fokus u dijalogu (P-024, P-025).
 (function(){
  const dlg=document.getElementById('dialog'),naslov=document.getElementById('modalName');
- if(!dlg||!naslov||typeof modal!=='function')return;
+ if(!dlg||!naslov||typeof Kuke.modal!=='function')return;
  naslov.tabIndex=-1;naslov.setAttribute('aria-live','polite');
  // Stog pokretača: fokus se nakon zatvaranja vraća na element koji je otvorio dijalog.
  let pokretac=null;
- const izvorni=modal;
- modal=function(title,page){
+ Kuke.omotaj('modal',izvorni=>function(title,page){
   const bioOtvoren=dlg.open;
   if(!bioOtvoren){const a=document.activeElement;pokretac=a&&a!==document.body?a:null;}
   const r=izvorni.apply(this,arguments);
@@ -76,7 +75,7 @@ var Pristup13=(()=>{
    if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren)naslov.focus({preventScroll:true});
   });
   return r;
- };
+ });
  dlg.addEventListener('close',()=>{
   const p=pokretac;pokretac=null;
   requestAnimationFrame(()=>{
@@ -89,7 +88,7 @@ var Pristup13=(()=>{
 // P-027: tekstualni ekvivalent reprodukcije. Popis događaja uz klizač, aria-valuetext s vremenom i vrstom događaja.
 (function(){
  const seek=document.getElementById('seek');
- if(!seek||typeof timeUI!=='function'||typeof plan!=='function')return;
+ if(!seek||typeof Kuke.timeUI!=='function'||typeof Kuke.plan!=='function')return;
  const popis=document.createElement('ol');popis.className='srOnly13';popis.id='popisDogadaja13';popis.setAttribute('aria-label','Događaji u reprodukciji');
  seek.parentNode.after(popis);seek.setAttribute('aria-describedby','popisDogadaja13');
  let redovi=[];
@@ -130,9 +129,8 @@ var Pristup13=(()=>{
   }
  }
  aktiviraj.zadnji=-2;
- const izvTime=timeUI,izvPlan=plan;
- timeUI=function(){izvTime.apply(this,arguments);aktiviraj();};
- plan=function(){izvPlan.apply(this,arguments);izgradi();aktiviraj();};
+ Kuke.omotaj('timeUI',izvTime=>function(){izvTime.apply(this,arguments);aktiviraj();});
+ Kuke.omotaj('plan',izvPlan=>function(){izvPlan.apply(this,arguments);izgradi();aktiviraj();});
  izgradi();aktiviraj();
 })();
 

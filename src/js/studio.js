@@ -102,7 +102,7 @@ function resize(){
  ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((doc.studio==='art'?2600000:10000000)/Math.max(1,width*height)));
  for(const c of [surface,active])resizeCanvas(c,width,height,ratio);
  paintedID=0;resizeCanvas(wave,wave.clientWidth,wave.clientHeight,Math.min(devicePixelRatio||1,2));
- render(true);paintWave();updateInfo();
+ render(true);paintWave();Kuke.updateInfo();
 }
 let dirtyOverlay=false;
 function resetActive(){
@@ -144,7 +144,7 @@ function render(reset=false,writing=true){
  const parts=bySheet.get(id)||[];
  if(doc.studio==='art'){
    const count=Papers.upper(parts,t,'end');
-   paintLayers(parts,count,t,reset||completed>count||!planes.length);timeUI();return;
+   paintLayers(parts,count,t,reset||completed>count||!planes.length);Kuke.timeUI();return;
  }
  const marks=Snimke13.sheet(id,parts);
  if(reset||(completed>0&&(!parts[completed-1]||t<parts[completed-1].end))){clear(ctx);completed=marks?marks.restore(ctx,parts,t):0;}
@@ -157,15 +157,15 @@ function render(reset=false,writing=true){
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
    if(marks&&completed%32===0)Snimke13.flush(ctx);
    if(marks&&completed%32===0&&performance.now()-began>12&&completed<parts.length&&parts[completed].end<=t){
-     Snimke13.continueLater(()=>render(false,false));timeUI();return;
+     Snimke13.continueLater(()=>render(false,false));Kuke.timeUI();return;
    }
  }
  const next=parts[completed];
  if(next&&t>=next.start&&t>0&&next.s.media){
    resetActive();dirtyOverlay=true;surface.style.opacity='0';
    Ink.compose(live,parts.slice(0,completed+1).map(p=>p.s),colors());
- }else if(next&&t>=next.start&&t>0)strokePreview(next.s,t-next.start);else resetActive();
- timeUI();
+ }else if(next&&t>=next.start&&t>0)Kuke.strokePreview(next.s,t-next.start);else resetActive();
+ Kuke.timeUI();
 }
 function paintWave(){
  const w=wave.clientWidth,h=wave.clientHeight,end=timeline.end;
@@ -206,11 +206,11 @@ function timeUI(){
 }
 function plan(){
  timeline=solo?Ink.schedule(Papers.strokes(doc,solo),options.shorten):Draft.timing(doc,options.shorten);
- bySheet=Papers.group(timeline.parts);paintWave();updateInfo();timeUI();
+ bySheet=Papers.group(timeline.parts);paintWave();Kuke.updateInfo();Kuke.timeUI();
 }
 function pause(){
  playing=false;cancelAnimationFrame(frame);
- $('play').innerHTML=icon('play');$('play').setAttribute('aria-label',$('play').title='Pokreni reprodukciju');updateInfo();
+ $('play').innerHTML=icon('play');$('play').setAttribute('aria-label',$('play').title='Pokreni reprodukciju');Kuke.updateInfo();
 }
 function tick(t){
  if(!playing)return;
@@ -230,26 +230,26 @@ function play(){
  if(doc.studio==='art'&&isolated){isolated=false;render(true);}
  playing=review=true;last=performance.now();
  $('play').innerHTML=icon('pause');$('play').setAttribute('aria-label',$('play').title='Pauziraj');
- updateInfo();render();frame=requestAnimationFrame(tick);
+ Kuke.updateInfo();render();frame=requestAnimationFrame(tick);
 }
 function seekTo(t){
  clip=null;
  if(!timeline.end||draft)return;
  showReplayView();
- position=Ink.clamp(t,0,timeline.end);review=true;const restore=isolated;isolated=false;render(restore);updateInfo();
+ position=Ink.clamp(t,0,timeline.end);review=true;const restore=isolated;isolated=false;render(restore);Kuke.updateInfo();
 }
 function toEdit(){
  clip=null;
  if(review&&!solo&&position>=timeline.end&&timeline.parts.length)selectPaper(screenSheet());
  pause();review=false;position=0;
- if(solo){solo=0;plan();changeView(previousView);resize();}
- render();updateInfo();
+ if(solo){solo=0;Kuke.plan();changeView(previousView);resize();}
+ render();Kuke.updateInfo();
 }
 function newDoc(show=true){
  let n=1;const names=new Set([...docs.values()].map(d=>d.name));
  while(names.has('Bilješka '+n))n++;
  let d={id:crypto.randomUUID?.()||Date.now()+'-'+Math.random(),name:'Bilješka '+n,body:'',edits:[],strokes:[],last:Date.now()};
- if(show)useDoc(d);
+ if(show)Kuke.useDoc(d);
  return d;
 }
 function useDoc(d,mode){
@@ -260,7 +260,7 @@ function useDoc(d,mode){
  Ucitavanje.zaDokument(d).catch(()=>{});// studiji i obrana koje ovaj rad koristi (P-017), u pozadini
  bySheet=Papers.group(Ink.schedule(d.strokes).parts);
  loadWriting(d,mode);
- tool='pen';plan();resize();applyTools();if(d===sample||docs.has(d.id))remember();else changed=true;
+ tool='pen';Kuke.plan();resize();applyTools();if(d===sample||docs.has(d.id))remember();else changed=true;
 }
 function change(action){
  if(Kartice13.readOnly(doc)){toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');return;}
@@ -268,7 +268,7 @@ function change(action){
  toEdit();
  if(action==='undo'){const removed=Papers.pull(doc,paperID,doc.studio==='art'?level:-1);if(removed){redo.push(removed);recordUndo7('undo',removed);}}
  if(action==='redo'&&redo.length){const s=redo.pop();Papers.put(doc,s);recordUndo7('redo',s);}
- plan();render(true);refreshArt();storeDoc();
+ Kuke.plan();render(true);refreshArt();Kuke.storeDoc();
 }
 let liveFrame=0,incCanvas=null;
 const round2=x=>Math.round(x*100)/100;
@@ -305,7 +305,7 @@ function drawLive(){
    resetActive();dirtyOverlay=true;
    live.save();live.resetTransform();live.drawImage(incCanvas,0,0);live.restore();
    Ink.penRun(live,s,colors(),pred.length?s.p.concat(pred):s.p,inc.st,true);
- }else strokePreview(pred.length&&!s.g?{...s,p:s.p.concat(pred)}:s,Infinity);
+ }else Kuke.strokePreview(pred.length&&!s.g?{...s,p:s.p.concat(pred)}:s,Infinity);
 }
 // Two fingers always move and zoom. In navigation mode a single finger
 // also moves the sketch and a double tap fits it again.
@@ -373,7 +373,7 @@ function startDraw(e){
  }
  e.preventDefault();
  if(doc===sample){
-   let keep=tool;useDoc(newDoc(false),'ink');tool=keep;applyTools();
+   let keep=tool;Kuke.useDoc(newDoc(false),'ink');tool=keep;applyTools();
  }else if(review){
    if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
    toEdit();
@@ -403,10 +403,10 @@ function finish(e){
  const s=draft.stroke,short=draft.short;clearDraft();
  if(!s.p.length||short)return;
  doc.strokes.push(s);redo.length=0;
- plan();
+ Kuke.plan();
  const k=viewScale(),ox=originX(),oy=originY();
  if(s.g&&s.p.some(p=>ox+p[0]*k<0||ox+p[0]*k>width||oy+p[1]*k<0||oy+p[1]*k>height))resize();else render();
- refreshArt(paperID);storeDoc();
+ refreshArt(paperID);Kuke.storeDoc();
 }
 surface.addEventListener('pointerdown',startDraw);
 surface.addEventListener('pointermove',move);
@@ -493,15 +493,15 @@ function initStorage(){
          }catch(e){storage11.failed++;bad.push({raw,reason:e.message==='entry'?'oblik':e.message});}
        }
        Pohrana13.quarantine(db,bad,segsOf,known,ready).catch(()=>{});
-       for(const d of ready)if(Migracije13.expected.has(d.id))storeDoc(d,false);
+       for(const d of ready)if(Migracije13.expected.has(d.id))Kuke.storeDoc(d,false);
        storage11.status='ok';updateHome11();Bilj13.afterLoad();
        // Warm bitmap-dependent media only. Yield while loading a large collection.
        for(const entry of ready)if(entry.strokes.some(s=>s.media?.kind==='image')){
           try{await Media.load(entry);}catch{storage11.failed++;}
        }
        let recent='';try{recent=localStorage.getItem(session);}catch{}
-       if(!demoRoute&&!changed&&!draft&&!playing&&!review&&docs.get(recent)&&!docs.get(recent).trashed)useDoc(docs.get(recent),startBoth?'both':undefined);
-       for(const id of memory){const d=docs.get(id);if(d)storeDoc(d,false);}
+       if(!demoRoute&&!changed&&!draft&&!playing&&!review&&docs.get(recent)&&!docs.get(recent).trashed)Kuke.useDoc(docs.get(recent),startBoth?'both':undefined);
+       for(const id of memory){const d=docs.get(id);if(d)Kuke.storeDoc(d,false);}
        if(dialog.open&&dialog.dataset.page==='connect'&&$('modalName').textContent==='Moji uređaji')deviceMenu();
        statusHome11();if(dialog.open&&dialog.dataset.page==='shelf')refreshShelf();
        if(dialog.open&&dialog.dataset.page==='portfolio')portfolio();
@@ -518,7 +518,7 @@ Dijalog.prijeOtvaranja(()=>{if(playing)pause();});
 $('close').onclick=close;
 dialog.onclick=e=>{if(e.target===dialog){const a=dialog.getBoundingClientRect();if(e.clientX<a.left||e.clientY<a.top||e.clientX>a.right||e.clientY>a.bottom)close();}};
 function widthMenu(){
- modal('Debljina poteza');let line=el('div','',$('contents'),'row');el('span',toolNames[tool],line);
+ Kuke.modal('Debljina poteza');let line=el('div','',$('contents'),'row');el('span',toolNames[tool],line);
  let read=el('span','',line),input=el('input');input.type='range';input.min=tool==='pen'?1:4;input.max={pen:12,marker:48,eraser:68}[tool];input.step=tool==='pen'?.1:1;input.value=options.widths[tool];
  input.setAttribute('aria-label','Debljina poteza');
  const preview=el('div');preview.style.cssText='height:80px;background:var(--paper);border-radius:12px;display:grid;place-items:center';
@@ -532,11 +532,11 @@ function widthMenu(){
 }
 $('width').onclick=widthMenu;
 function settingsMenu(){
- modal('Papir i unos');
+ Kuke.modal('Papir i unos');
  if(!doc.studio){el('div','Podloga',$('contents'),'label');
  const papers=el('div','',$('contents'),'group');
  for(const [key,name] of Object.entries({dots:'Točke',squares:'Kvadrati',lines:'Crte',blank:'Prazno'})){
-   const b=btn(name,()=>{options.grid=key;savePreferences();applyTools();settingsMenu();},'choice',papers);
+   const b=btn(name,()=>{options.grid=key;savePreferences();applyTools();Kuke.settingsMenu();},'choice',papers);
    b.setAttribute('aria-pressed',String(options.grid===key));
  }
  }else if(doc.studio!=='art')toggle('Prikaži mrežu',options.grid!=='blank',v=>{options.grid=v?'squares':'blank';applyTools();});
@@ -544,22 +544,22 @@ function settingsMenu(){
  el('div','Unos prstom',$('contents'),'label');
  const inputs=el('div','',$('contents'),'group');
  for(const [key,name] of Object.entries({auto:'Automatski',pen:'Crtaj samo olovkom',touch:'Prst uvijek crta'})){
-   const b=btn(name,()=>{options.input=Ink.input.mode=key;savePreferences();settingsMenu();},'choice',inputs);
+   const b=btn(name,()=>{options.input=Ink.input.mode=key;savePreferences();Kuke.settingsMenu();},'choice',inputs);
    b.setAttribute('aria-pressed',String(options.input===key));
  }
  el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]+' S dva prsta pomiči, povećavaj ili smanjuj skicu.');
  if(typeof Geste13!=='undefined')toggle('Geste: dva prsta poništavaju, tri ponavljaju',Geste13.ukljucene(),v=>Geste13.postavi(v));
- toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();plan();render(true);});
+ toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();Kuke.plan();render(true);});
  btn('Gotovo',close);
 }
-$('settings').onclick=settingsMenu;
+$('settings').onclick=Kuke.settingsMenu;
 $('speed').onclick=()=>{
- const continuePlay=playing;modal('Brzina reprodukcije');
+ const continuePlay=playing;Kuke.modal('Brzina reprodukcije');
  for(const v of [.25,.5,1,1.5,2,4])opt(v===rate?'check':'play',speedLabel(v),v===1?'Izvorna brzina poteza':'',()=>{rate=v;applyTools();close();if(continuePlay)play();},$('contents'),rate===v);
 };
 $('library').onclick=()=>library();
 $('private').onclick=async()=>{
- modal('Privatna bilješka');
+ Kuke.modal('Privatna bilješka');
  el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
  el('p','Sigurnosna kopija (.json) uključuje i obrisani tekst i poteze. Brisanjem podataka preglednika gubiš lokalne bilješke. Za prijenos odabranih odlomaka koristi „U rad”.');
  if(doc===sample){el('small','Trenutačno gledaš pripremljeni primjer. Počni pisati za svoju skicu.');}
@@ -589,16 +589,16 @@ function png(source=doc,id=screenSheet()){
  const file='Skica-'+id+'.png';c.toBlob(blob=>{
   if(!blob)return toast('Izvoz nije uspio.');
   if(blob.size>5000000)return toast('Slika prelazi 5 MB.');
-  download(blob,file);
+  Kuke.download(blob,file);
  },'image/png');
 }
-$('export').onclick=()=>exportNote();
+$('export').onclick=()=>Kuke.exportNote();
 $('upload').onchange=async e=>{
  const file=e.target.files[0];e.target.value='';if(!file)return;
  await inspectCopy8(file);
 };
 function startStudio(){
- resetSheets(doc);plan();applyTools();resize();initStorage();
+ resetSheets(doc);Kuke.plan();applyTools();resize();initStorage();
  const observer=new ResizeObserver(()=>resize());observer.observe($('drawing'));observer.observe(wave);
  window.addEventListener('resize',()=>resize());
 }

@@ -282,9 +282,8 @@ function updateShape(s,x,y,t){
 }
 // The snap marker is drawn on the live canvas after each preview: a ring, with a square for an end,
 // a cross for a centre and an X for an intersection. It is never stored.
-if(typeof strokePreview==='function'){// not defined when this file is loaded in Node tests
-const previewBase=strokePreview;
-strokePreview=function(s,t){
+if(typeof Kuke!=='undefined'&&typeof Kuke.strokePreview==='function'){// not defined when this file is loaded in Node tests
+Kuke.omotaj('strokePreview',previewBase=>function(s,t){
  previewBase(s,t);
  const m=draft?.stroke===s&&draft.snapHit;
  if(!m)return;
@@ -298,7 +297,7 @@ strokePreview=function(s,t){
    live.stroke();
  }
  live.restore();
-};
+});
 addEventListener('keydown',e=>{if(e.key==='Alt'&&!altHeld){altHeld=true;}});
 addEventListener('keyup',e=>{if(e.key==='Alt')altHeld=false;});
 addEventListener('blur',()=>{altHeld=false;});

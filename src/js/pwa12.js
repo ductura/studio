@@ -35,14 +35,13 @@ const Pwa12=(()=>{
  }
 
  // Prvo spremanje projekta: storeDoc je jedino mjesto gdje rad ide u lokalnu bazu.
- if(typeof storeDoc==='function'){
-   const original=storeDoc;
-   window.storeDoc=function(d){
+ if(typeof Kuke.storeDoc==='function'){
+   Kuke.omotaj('storeDoc',original=>function(d){
      const out=original.apply(this,arguments);
      const note=d||(typeof doc!=='undefined'?doc:null);
      if(!state.asked&&note&&!note.demo11&&(typeof sample==='undefined'||note!==sample))ask();
      return out;
-   };
+   });
  }
  // Pri pokretanju, kad se bilježnica učita i već ima projekata.
  function whenLoaded(tries=0){

@@ -87,7 +87,7 @@ function analizirajDatoteku(ime, izvor) {
     },
     leave(n) { if (jeFunkcija(n) && n.__pushed) stog.pop(); },
   });
-  for (const w of pisanja) if (w.vrsta === 'dinamicki' && otvaraci && /(^|>)omotaj$/.test(w.kontekst)) w.imena = otvaraci;
+  for (const w of pisanja) if (w.vrsta === 'dinamicki' && otvaraci && /(^|>)omotaj(>postavi)?$/.test(w.kontekst)) w.imena = otvaraci;
   return { deklaracije, pisanja };
 }
 

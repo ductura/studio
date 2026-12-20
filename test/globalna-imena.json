@@ -5,10 +5,10 @@
   "pisanjaStudioBiljeznica": 0,
   "imenaOstalihPisanaIzTudeDatoteke": 11,
   "pisanjaOstalih": 17,
-  "omotanaImena": 8,
-  "omoti": 8,
+  "omotanaImena": 1,
+  "omoti": 1,
   "dinamickiOmoti": 5,
-  "dodaciWindow": 9
+  "dodaciWindow": 6
  },
  "pisanaImenaStudioBiljeznica": [],
  "pisanjaStudioBiljeznica": [],
@@ -141,62 +141,6 @@
    "kontekst": "(vrh)",
    "oblik": "window",
    "broj": 1
-  },
-  {
-   "ime": "plan",
-   "deklaracija": "studio.js",
-   "pisac": "pristup13.js",
-   "kontekst": "(vrh)",
-   "oblik": "golo",
-   "broj": 1
-  },
-  {
-   "ime": "settingsMenu",
-   "deklaracija": "studio.js",
-   "pisac": "ux13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
-   "ime": "storeDoc",
-   "deklaracija": "studio.js",
-   "pisac": "pwa12.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
-   "ime": "strokePreview",
-   "deklaracija": "studio.js",
-   "pisac": "profiles.js",
-   "kontekst": "(vrh)",
-   "oblik": "golo",
-   "broj": 1
-  },
-  {
-   "ime": "timeUI",
-   "deklaracija": "studio.js",
-   "pisac": "pristup13.js",
-   "kontekst": "(vrh)",
-   "oblik": "golo",
-   "broj": 1
-  },
-  {
-   "ime": "updateInfo",
-   "deklaracija": "studio.js",
-   "pisac": "kartice13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
-   "ime": "useDoc",
-   "deklaracija": "studio.js",
-   "pisac": "kartice13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
   }
  ],
  "dinamickiOmoti": [
@@ -209,7 +153,7 @@
   },
   {
    "datoteka": "ux13.js",
-   "kontekst": "omotaj",
+   "kontekst": "omotaj>postavi",
    "izraz": "name",
    "imena": "aboutApp13 bridge10 connectMenu defenseMenu8 deviceMenu dir11 editProject11 exportNote fileMenu handoff7 home11 integrity7 library lockedCopy8 mentorIntro9 portfolio privacy7 project11 receive7 recovery11 roadmap10 settingsMenu share11 studios sync11 templates tree11",
    "broj": 1
@@ -223,25 +167,7 @@
    "broj": 1
   },
   {
-   "ime": "download",
-   "datoteka": "bilj13.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  },
-  {
-   "ime": "download",
-   "datoteka": "ux13.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  },
-  {
    "ime": "hit13",
-   "datoteka": "ux13.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  },
-  {
-   "ime": "modal",
    "datoteka": "ux13.js",
    "kontekst": "(vrh)",
    "broj": 1

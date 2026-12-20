@@ -65,8 +65,7 @@ const Ux13=(()=>{
   if(spell)ed.removeAttribute('autocorrect');else ed.setAttribute('autocorrect','off');
   ed.lang='hr';
  }
- const settingsOriginal=window.settingsMenu;
- window.settingsMenu=function(){
+ Kuke.omotaj('settingsMenu',settingsOriginal=>function(){
   settingsOriginal.apply(this,arguments);
   const box=$('contents'),done=box.lastElementChild;
   const put=node=>box.insertBefore(node,done);
@@ -80,8 +79,8 @@ const Ux13=(()=>{
   flag('Prikaži alate za fakultet','fakultet',faculty(),applyFaculty,'Obrana, Mentorstvo i Predlošci. Isključi ako Studio koristiš samo za skice i bilješke.');
   const about=btn('O aplikaciji',()=>aboutApp(),'minor');put(about);
   const keys=btn('Prečaci na tipkovnici',()=>shortcuts(),'minor');put(keys);
- };
- $('settings').onclick=()=>window.settingsMenu();
+ });
+ $('settings').onclick=()=>Kuke.settingsMenu();
 
  // ---------- P-071 (dio): O aplikaciji ----------
  const build={value:''};
@@ -106,6 +105,7 @@ const Ux13=(()=>{
 
  // ---------- P-040: povratak u dijalogu (stog prikaza + history) ----------
  const OPENERS=['home11','studios','library','exportNote','connectMenu','deviceMenu','fileMenu','portfolio','templates','settingsMenu','project11','roadmap10','defenseMenu8','mentorIntro9','sync11','share11','tree11','recovery11','receive7','lockedCopy8','privacy7','bridge10','handoff7','integrity7','editProject11','dir11','aboutApp13'];
+ const KUKE13=['settingsMenu','exportNote'];// imena koja su u registru Kuke (ljuska/kuke.js); ostala se omataju kroz window
  let cur=null,curTitle='',curPage='',curOpener=null,restoring=0;
  const stack=[];
  // Povijest preglednika vodi Povijest13: ovdje se samo kaže koliko zapisa treba (1 + stog) i nikad se ne zove history izravno.
@@ -114,14 +114,15 @@ const Ux13=(()=>{
  // P-017: kad se odgođena skripta izvrši, njezina deklaracija zamjenjuje omot, pa se ime ponovno omota (Ucitavanje).
  function omotaj(name){
   const fn=window[name];if(!OPENERS.includes(name)||typeof fn!=='function'||omotano.has(fn))return;
-  const omot=window[name]=function(...args){
+  const postavi=v=>{if(KUKE13.includes(name))Kuke.omotaj(name,()=>v);else window[name]=v;return v;};
+  const omot=postavi(function(...args){
    const outer=!cur;if(outer)cur={fn:name,args};
    try{return fn.apply(this,args);}finally{if(outer)cur=null;}
-  };
+  });
   omotano.add(omot);
  }
  for(const name of OPENERS)omotaj(name);
- const modalOriginal=window.modal;
+ const modalOriginal=Kuke.modal;
  const backBtn=document.createElement('button');
  backBtn.id='back13';backBtn.className='back13';backBtn.type='button';backBtn.hidden=true;
  backBtn.setAttribute('aria-label','Natrag');backBtn.title='Natrag';
@@ -129,7 +130,7 @@ const Ux13=(()=>{
  document.querySelector('#dialog .dialogHead').prepend(backBtn);
  function paintBack(){backBtn.hidden=!stack.length;}
  const wantEntries=()=>hist.want(dialog.open?1+stack.length:0);
- window.modal=function(title,page=''){
+ Kuke.omotaj('modal',()=>function(title,page=''){
   const wasOpen=dialog.open;
   let entry=null;
   if(wasOpen&&!restoring&&(title!==curTitle||page!==curPage)){
@@ -145,7 +146,7 @@ const Ux13=(()=>{
   paintBack();
   if(!faculty())sweep();
   return out;
- };
+ });
  function restore(entry){
   // Opener iz odgođene skupine vraća obećanje i poziva modal kasnije: do tada to nije novi korak.
   restoring++;let async=false;
@@ -495,7 +496,7 @@ const Ux13=(()=>{
  const MIME={png:'image/png',svg:'image/svg+xml',pdf:'application/pdf',csv:'text/csv',mid:'audio/midi',ipynb:'application/x-ipynb+json',json:'application/json',html:'text/html',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',obj:'text/plain',txt:'text/plain',ductura:'application/zip',dkopija:'application/octet-stream'};
  const touchLike=()=>!!window.matchMedia?.('(pointer: coarse)').matches||/Android|iPhone|iPad|iPod/.test(navigator.userAgent||'');
  const share={force:false};
- const downloadOriginal=window.download;
+ const downloadOriginal=Kuke.download;
  const sheet=document.createElement('dialog');
  sheet.id='share13';sheet.setAttribute('aria-label','Izvoz datoteke');
  document.body.appendChild(sheet);
@@ -516,7 +517,7 @@ const Ux13=(()=>{
   if(!sheet.open)sheet.showModal();
   row.firstChild.focus();
  }
- window.download=function(blob,name){
+ Kuke.omotaj('download',()=>function(blob,name){
   try{
    if(blob instanceof Blob&&navigator.share&&navigator.canShare&&(share.force||touchLike())){
     const ext=String(name).split('.').pop().toLowerCase();
@@ -525,7 +526,7 @@ const Ux13=(()=>{
    }
   }catch{}
   return downloadOriginal.apply(this,arguments);
- };
+ });
 
  applySpell();applyFaculty();maybeFirstSteps();
  return {omotaj,openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>hist.state().want,povijest:()=>hist.state(),goBack,sweep};
