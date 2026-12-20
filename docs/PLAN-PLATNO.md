@@ -512,6 +512,14 @@ Plan ne odlučuje ništa što HANDOFF vodi kao odluku vlasnika. Ovdje su samo no
 3. **[ODLUKA VLASNIKA] Obrazloženje za veći PR kod K6 i K7** (preimenovanje 615 i 475 redaka). Pravilo „oko 400 redaka” računa li se uz otkrivanje preimenovanja (`git diff -M`)? Plan pretpostavlja da da; ako ne, K6 i K7 idu uz opis u PR-u.
 4. **[ODLUKA VLASNIKA, već otvoreno u HANDOFF-u] `paket12.js`** i ugovor s Connectom ostaju izvan ovog plana. Plan pretpostavlja da `paket12.js` ostaje klasična skripta; ako se ugovor promijeni, dobit od 17 KB pripada valu Dijeljenje.
 
+**Odluke (20. 12. 2026.).** Vlasnik je pitanja 1 do 3 prepustio Claudeu („provjeri što je najbolje, najlogičnije”). Usvojeno:
+
+1. Kriterij P-017 mjeri se nakon valova Ljuska i Dijeljenje, ne po valu. Svaki korak vala Platno u opisu PR-a navodi stvarni početni JS (isti način mjerenja kao #118: sve skripte izvan `#skupine17` u `dist/app`). Sam kriterij (250 KB, DOMContentLoaded ispod 1.000 ms) se ne mijenja.
+2. L4 se izvodi, uz dva uvjeta: (a) skupina uređivača učitava se u mirovanju odmah nakon pokretanja (`Ucitavanje.kasnije`), pa je u pravilu spremna prije prvog pisanja; (b) kad početni prikaz odmah otvara tekst (nastavak rada, adresa bilješke), skupina se traži odmah, a „Učitavanje…” je samo rezerva. Ako mjerenje uz 4x usporen CPU pokaže da je prvo pisanje vidljivo sporije (više od oko 100 ms do kursora), L4 se vraća i uređivač ostaje u početnom učitavanju.
+3. Pravilo „oko 400 redaka” za K6 i K7 broji se uz otkrivanje preimenovanja (`git diff -M`, sličnost barem 90 %). PR svejedno u opisu navodi broj redaka bez `-M` i kaže da je riječ o preimenovanju, kako traži opće pravilo o većem PR-u.
+
+Pitanje 4 ostaje otvoreno kod vlasnika (HANDOFF); plan i dalje pretpostavlja da `paket12.js` ostaje klasična skripta.
+
 ### 7.2 Tehnička pitanja (odlučuje implementator uz review; bez odluke vlasnika)
 
 1. Ostaje li izlazni naziv paketa `js/studio.js` i `js/notebook.js` (plan: da, zbog `index.html`, `sw.js` i otisaka) ili se uvode nova imena (`platno.js`, `biljeznica.js`) uz jednokratno ponovno preuzimanje školjke u PWA-u?
