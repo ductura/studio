@@ -428,6 +428,36 @@ await flow('P-003: HTML u svim tekstualnim poljima zapisa se ne izvršava, nepoz
   assert.equal(r.flag, 0, 'ugrađeni HTML se izvršio');
 });
 
+await flow('K1: lanac omota (pristup13, ux13, bilj13) preko modal() i download()', async ({ page }) => {
+  // pristup13: modal() prebacuje fokus na naslov; ux13: dijalog iz dijaloga dobiva #back13 koji vraća prethodni korak
+  await page.evaluate(() => connectMenu());
+  await page.waitForTimeout(300);
+  const prvi = await page.locator('#modalName').textContent();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'modalName', 'pristup13: fokus ide na naslov dijaloga');
+  await page.evaluate(() => deviceMenu());
+  await page.waitForTimeout(300);
+  assert.notEqual(await page.locator('#modalName').textContent(), prvi);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'modalName', 'pristup13: fokus i pri zamjeni sadržaja');
+  assert.ok(await page.locator('#back13').isVisible(), 'ux13: gumb Natrag u drugom koraku');
+  await page.locator('#back13').click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#modalName').textContent(), prvi, 'ux13: Natrag vraća prvi korak');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  // bilj13: izvoz .dkopija briše podsjetnik na kopiju (download je omotan u bilj13 i u ux13)
+  await page.evaluate(() => { const d = newDoc(false); useDoc(d); d.strokes.push({ sheet: 1, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[0, 0, 0, 1], [9, 9, 80, 1]] }); plan(); storeDoc(d); });
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => localStorage.setItem(session + '.start13', String(Date.now() - 8 * 864e5)));
+  await page.reload();
+  await page.waitForFunction(() => typeof storage11 !== 'undefined' && storage11.status !== 'loading', null, { timeout: 15000 });
+  await page.evaluate(() => { if (dialog.open) close(); });
+  await page.waitForTimeout(2200);
+  assert.ok(await page.locator('#podsjetnik13').isVisible(), 'bilj13: podsjetnik nakon 7 dana bez kopije');
+  await page.evaluate(() => download(new Blob(['{}']), 'Ductura-test.dkopija'));
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#podsjetnik13').count(), 0, 'bilj13: izvoz .dkopija briše podsjetnik');
+});
+
 await browser.close();
 if (failed) { console.error(`${failed} tok(ova) nije prošlo`); process.exit(1); }
 console.log('regresija: svi tokovi prošli');
