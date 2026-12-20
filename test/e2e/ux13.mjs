@@ -197,11 +197,20 @@ await check('P-071: nova verzija ne osvježava stranicu bez potvrde; osvježava 
     assert.ok(await page.locator('#update13').isVisible());
     await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => window.__marker), 1, 'stranica se osvježila bez potvrde');
-    await page.evaluate(() => { draft = {}; });
-    await page.locator('#update13 button', { hasText: 'Osvježi' }).click();
+    // Crtanje u tijeku: pravi potez mišem (od Platna K6 `draft` je privatan u paketu js/studio.js, pa se ne može dodijeliti izvana).
+    // Prvi potez pretvara primjer u bilješku i mijenja raspored (ResizeObserver prekida potez u tijeku), pa se drugi počinje tek nakon toga.
+    const box = await page.locator('#surface').boundingBox();
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 40, cy + 10, { steps: 3 }); await page.mouse.up();
+    await page.waitForTimeout(500);
+    await page.mouse.move(cx, cy + 60); await page.mouse.down(); await page.mouse.move(cx + 40, cy + 70, { steps: 3 });
+    await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => !!draft), true, 'potez nije u tijeku');
+    await page.locator('#update13 button', { hasText: 'Osvježi' }).evaluate((b) => b.click());
     assert.match(await page.locator('#update13 small').textContent(), /crtanje/);
     assert.equal(await page.evaluate(() => window.__marker), 1);
-    await page.evaluate(() => { draft = null; });
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => !!draft), false);
     await Promise.all([page.waitForNavigation({ timeout: 8000 }), page.locator('#update13 button', { hasText: 'Osvježi' }).click()]);
     await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => window.__marker), undefined);

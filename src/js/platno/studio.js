@@ -1,4 +1,7 @@
-'use strict';
+// Paket js/studio.js (P-048, Platno K6): ES modul, ulaz src/js/platno.mjs. Kod je isti kao u klasičnoj skripti; mijenja se samo
+// mjesto imena: ono što druge skripte čitaju izlaže platno/most.js (export niže), a zamjenjive funkcije žive u `Kuke`.
+// Druge skripte (ink.js, sheets-ui.js, profiles.js...) i pomoćnici iz js/main.js ostaju slobodni identifikatori (globali).
+Object.assign(Kuke,{updateInfo,useDoc,storeDoc,plan,timeUI,settingsMenu,strokePreview});
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];
@@ -602,3 +605,10 @@ function startStudio(){
  const observer=new ResizeObserver(()=>resize());observer.observe($('drawing'));observer.observe(wave);
  window.addEventListener('resize',()=>resize());
 }
+// Ono što druge (klasične) skripte čitaju: živi izvoz, a globalna imena postavlja platno/most.js. Popis mora biti jednak MOST_PLATNO
+// (osim kuka); test/moduli.test.mjs to provjerava.
+export {
+ Platno,palette,toolNames,options,surface,ctx,live,sample,docs,dialog,doc,redo,tool,draft,playing,review,position,timeline,completed,
+ scale,ratio,offset,sheetView,db,memory,pending,session,colors,displayCount,applyTools,viewScale,originX,originY,prepare,clear,resize,
+ resetActive,render,displayTime,pause,play,seekTo,toEdit,newDoc,finish,remember,png,startStudio
+};

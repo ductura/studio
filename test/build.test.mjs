@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { buildStandalone } from '../scripts/build.mjs';
 import { readSrc } from './pomocno/izvori.mjs';
 
@@ -85,5 +86,8 @@ test('dva builda daju iste bajtove, nesažeti način je veći i također determi
   assert.equal(otisci.debug, false); assert.ok(Object.keys(otisci.files).length > 60);
   assert.match(a.sw.toString(), /const VERSION = '[0-9a-f]{12}'/);
   assert.ok(!/\?v=12"/.test(a.idx.toString()));
+  // Izvorni moduli (ulazi paketa) ne idu u dist/app; paketi su na mjestu klasičnih skripti.
+  for (const m of ['js/main.mjs', 'js/podaci', 'js/ljuska', 'js/platno.mjs', 'js/platno']) assert.ok(!existsSync(join(root, 'dist', 'app', m)), m);
+  assert.ok(existsSync(join(root, 'dist', 'app', 'js', 'studio.js')));
   build({ debug: false });
 });
