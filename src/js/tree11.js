@@ -1,16 +1,4 @@
 'use strict';
-// The parent and its selected moment remain local. Public presentations
-// deliberately use rendered slides and never traverse these references.
-function setParent11(copy,source,point=Date.now(),label='Cijeli rad'){
- if(!copy||!source?.id||copy===source||copy.id===source.id)return copy;
- copy.family=source.family||source.id;
- for(const field of ['course11','folder11','tags13','exampleOrigin11'])if(source[field]!==undefined&&copy[field]===undefined)copy[field]=source[field];
- const now=Date.now();
- copy.lineage11={parent:source.id,at:now,point:Number.isFinite(point)?Math.min(8.64e15,Math.max(0,Math.round(point))):now,label:String(label||'Cijeli rad').slice(0,80)};
- delete copy.preferred10;
- return copy;
-}
-
 const Tree11=(()=>{
  const family=d=>d.family||d.id;
  function group(d,rows){
@@ -72,7 +60,7 @@ const Tree11=(()=>{
  }
  return {family,group,outline,choose,preferred,channels};
 })();
-if(typeof module!=='undefined')module.exports={Tree11,setParent11,tree11};
+if(typeof module!=='undefined')module.exports={Tree11,tree11};
 
 function tree11(d=doc,mode=''){
  const root=modal('Razvoj ideja','tree11');
