@@ -1,6 +1,7 @@
 // Lokalni zapis pogrešaka. Zadnjih 50 pogrešaka sprema se samo u localStorage ovog uređaja,
 // bez sadržaja rada (bez teksta i poteza). Ništa se ne šalje: student sam kopira ili sprema izvještaj.
 // Hvatanje pogrešaka uključuje main.mjs prvom naredbom, prije svih klasičnih skripti.
+import { el, btn, toast } from '../ljuska/dijalog.js';
 export const Pogreske13=(()=>{
  const KEY='ductura.studio.pogreske13';
  const MAX=50;

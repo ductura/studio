@@ -23,7 +23,8 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 | `papers.js` | `Papers` | val 2 (bilježnica): čisti zapis rada; čita `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` pri pozivu |
 | `draft.js` | `Draft` | val 2: zatvoreni rječnik teksta; uvozi `Papers` (kružni uvoz je siguran jer se koristi tek pri pozivu), čita `Ink` |
 | `compact11.js` | `Compact11` | val 2: lokalni kodek zapisa, bez ovisnosti |
-| `jezgra.js` | `icon`, `digest` | val 2: dvije čiste funkcije izvučene iz `studio.js` (tijela ista); `Migracije13` i `Radnik13` uvoze `digest` izričito |
+| `jezgra.js` | `icon`, `digest`, `payload` | val 2: čiste funkcije izvučene iz `studio.js` (tijela ista; `payload` je `Papers.pack`, Platno K2); `Migracije13` i `Radnik13` uvoze `digest` izričito |
+| `../ljuska/dijalog.js` | `$`, `el`, `btn`, `opt`, `toggle`, `toast` | Platno K2: pomoćnici dijaloga izvučeni iz `studio.js` (tijela ista, `toastTimer` je sada u modulu); `Pogreske13` i `Migracije13` uvoze `el`, `btn`, `toast` izričito |
 
 Testovi (`test/moduli.test.mjs`) učitavaju paket `js/main.js` u isti `vm` kontekst kao klasične skripte (`test/pomocno/moduli.mjs`), pa `Papers`, `Draft` i `Compact11` vide `Ink`, `Board`, `Design`... kao u pregledniku.
 
@@ -38,7 +39,7 @@ Nisu preseljeni, uz razlog:
 
 ### Popis mosta (jedan izvor: `src/js/podaci/most.js`)
 
-Prijelazno se na `globalThis` postavlja 10 imena (8 modula i 2 funkcije) (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
+Prijelazno se na `globalThis` postavlja 17 imena (8 modula i 9 funkcija) (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
 
 | Ime | Klasični korisnici |
 | --- | --- |
@@ -52,10 +53,12 @@ Prijelazno se na `globalThis` postavlja 10 imena (8 modula i 2 funkcije) (to je 
 | `Compact11` | `studio.js`, `devices.js`, `recovery11.js` |
 | `icon` (funkcija) | `board`, `home11`, `hub`, `mentor`, `moments`, `notebook`, `pro10`, `profiles`, `recovery11`, `replay11`, `revise`, `share11`, `sheets-ui`, `shelf`, `studiji`, `sync11`, `tree11`, `ux13`, `viewer`, `studio.js` |
 | `digest` (funkcija) | `bilj13`, `bridge10`, `connect`, `imports`, `notebook`, `recovery11`, `share11`, `sync11` |
+| `payload` (funkcija) | `studio.js`, `bridge10.js` |
+| `$`, `el`, `btn`, `opt`, `toggle`, `toast` (funkcije) | gotovo sve klasične skripte (`$` već pri učitavanju: `hub.js`, `shelf.js`, `sheets-ui.js`, `moments.js`, `profiles.js`, `home11.js`); nijedna ih ne zamjenjuje ni ne omata (`test/globalna-imena.json`) |
 
 ### Obratni most: klasična imena koja moduli još čitaju
 
-Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal`, `el`, `btn`, `toast` (`Pogreske13.show`, `Migracije13.confirm`); `db` (`Migracije13`); `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 13 različitih imena (`digest` otišao s `jezgra.js`; u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
+Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal` (`Pogreske13.show`); `db` (`Migracije13`); `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 10 različitih imena (`el`, `btn`, `toast` otišli s Platnom K2, uvoze se izričito; `digest` otišao s `jezgra.js`; u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
 
 ### Provjere `typeof X === 'function'`
 

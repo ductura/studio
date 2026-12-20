@@ -6,6 +6,7 @@ import { Pohrana13 } from './pohrana13.js';
 import { Papers } from './papers.js';
 import { Compact11 } from './compact11.js';
 import { digest } from './jezgra.js';
+import { toast } from '../ljuska/dijalog.js';
 export const Migracije13=(()=>{
  const CURRENT=12;
  const steps=[
@@ -63,7 +64,7 @@ export const Migracije13=(()=>{
        const t=db.transaction('backup13','readwrite');t.objectStore('backup13').delete(id);
        await new Promise(ok=>{t.oncomplete=ok;t.onabort=ok;});
        expected.delete(id);
-     }else{expected.set(id,'razlika');if(typeof toast==='function')toast('Migracija rada nije potvrđena. Izvorni zapis je sačuvan u Oporavku.');}
+     }else{expected.set(id,'razlika');toast('Migracija rada nije potvrđena. Izvorni zapis je sačuvan u Oporavku.');}
    }catch{expected.set(id,'greška');}
  }
  return {CURRENT,steps,version,needs,run,fingerprint,same,backup,expect,confirm,expected};
