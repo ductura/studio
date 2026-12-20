@@ -1,5 +1,4 @@
 'use strict';
-const $=id=>document.getElementById(id);
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];
@@ -11,7 +10,7 @@ const ctx=surface.getContext('2d'),live=active.getContext('2d',{desynchronized:t
 const sample=example(),docs=new Map();
 let doc=sample,redo=[],tool='pen',draft=null,rate=1,repeat=false,playing=false,review=false,position=0,frame=0,last=0;
 let width=0,height=0,scale=1,ratio=1,offset=0,sheetView={k:1,x:0,y:0},timeline=Ink.schedule(doc.strokes),completed=0;
-let seekPointer=false,wasPlaying=false,toastTimer,db=null,changed=false;
+let seekPointer=false,wasPlaying=false,db=null,changed=false;
 const memory=new Set(),pending=new Map(),session='ductura.skice.v1';
 try{
   const prefs=JSON.parse(localStorage.getItem(session+'.settings')||'{}');
@@ -26,10 +25,6 @@ function savePreferences(){
 }
 const colors=()=>palette[+options.light];
 const speedLabel=v=>String(v).replace('.',',')+'×';
-function toast(msg){
- $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);
- toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
-}
 function displayCount(n){
  const last=n%10;
  return n+' '+(last===1&&n%100!==11?'potez':'poteza');
@@ -518,21 +513,6 @@ function modal(title,page=''){
  $('contents').replaceChildren();if(!dialog.open)dialog.showModal();
  return $('contents');
 }
-function el(tag,text,parent=$('contents'),className=''){
- let n=document.createElement(tag);if(text)n.textContent=text;n.className=className;parent.appendChild(n);return n;
-}
-function btn(label,fn,cls='primary',parent=$('contents')){
- const b=el('button',label,parent,cls);b.onclick=fn;return b;
-}
-function opt(ic,name,sub,fn,parent=$('contents'),chosen=false){
- const b=btn('',fn,'option'+(chosen?' picked':''),parent);b.innerHTML=icon(ic);
- let span=el('span',name,b);if(sub)el('small',sub,span);
- return b;
-}
-function toggle(label,value,fn){
- const l=el('label');const input=el('input','',l);input.type='checkbox';input.checked=value;
- l.append(document.createTextNode(label));input.onchange=()=>fn(input.checked);
-}
 $('close').onclick=close;
 dialog.onclick=e=>{if(e.target===dialog){const a=dialog.getBoundingClientRect();if(e.clientX<a.left||e.clientY<a.top||e.clientX>a.right||e.clientY>a.bottom)close();}};
 function widthMenu(){
@@ -576,7 +556,6 @@ $('speed').onclick=()=>{
  for(const v of [.25,.5,1,1.5,2,4])opt(v===rate?'check':'play',speedLabel(v),v===1?'Izvorna brzina poteza':'',()=>{rate=v;applyTools();close();if(continuePlay)play();},$('contents'),rate===v);
 };
 $('library').onclick=()=>library();
-function payload(d){return Papers.pack(d);}
 $('private').onclick=async()=>{
  modal('Privatna bilješka');
  el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
