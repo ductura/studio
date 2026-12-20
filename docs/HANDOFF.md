@@ -16,6 +16,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | `ductura/studio` #90 do #96 (spojeni) | Val 2: alat za vizualne snimke (`npm run snimci`), P-054, P-049 (1. dio), P-048 (1. dio), P-050, P-017 (djelomično), P-031 |
 | `ductura/studio` #98 do #102 i #104 (spojeni) | Popravak testova u CI-ju, P-058 (ISO 286, DXF), P-007 i P-041 (šifrirana kopija zadana), P-049 (2. i 3. dio: svi studiji samo u Pro10), P-032 i povijest dijaloga (`povijest13.js`) |
 | `ductura/studio` #105 do #107 (spojeni) | P-048 val 2: `papers`, `draft`, `compact11`, `icon` i `digest` kao ES moduli; P-017 drugi dio: lijene skupine `tijek`, `oporavak`, `primjeri`, `labs` (početni JS 383 KB na 335 KB) |
+| `ductura/studio` #109 do #112 i #114 (spojeni) | Plan vala „Platno” (`docs/PLAN-PLATNO.md`, koraci K1 do K17); P-061 (strujni izvor, kondenzator, zavojnica, izvoz SPICE), P-064 (eksponencijalni, logaritamski i kosinusni graf, izvoz `.tex`), P-063 (fontovi ugrađeni u SVG kao base64, CSS ispisa po formatu papira), P-062 (kompenzacija kašnjenja iz `AudioContext`) |
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -44,11 +45,11 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
    - ostatak P-049: `Media.code` za stari zapis kruga u `connect.js` (`handoff7`) i `izvoz12.js` (`codeFiles`) prebaciti na izvoz iz `Studiji` (traži asinkroni tok zbog lijene skupine `signali`),
-   - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Sljedeće je val „Platno”: prvo kratki plan u dokumentu, zatim mali PR-ovi. Mali sigurni komadi do tada: `payload`, `$`. `paket12.js` čeka odluku o ugovoru s Connectom,
+   - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Plan vala „Platno” je u `docs/PLAN-PLATNO.md` (#109): koraci K1 do K17 kao mali PR-ovi; prije K1 vlasnik odgovara na pitanja iz §7.1 (kad se mjeri kriterij P-017, smije li uređivač teksta lijeno uz „Učitavanje…”, vrijedi li `git diff -M` za K6 i K7). Sam val daje oko 300 KB, pa za 250 KB treba i lijeni `boardOpen`. Mali sigurni komadi do tada: `payload`, `$`. `paket12.js` čeka odluku o ugovoru s Connectom,
    - P-017, nastavak: tree11, replay11, recovery11, labs, desk i studies su odgođeni (početni JS oko 335 KB, cilj 250 KB); ostatak (`board`, `studio`, `home11`, `notebook`, `ux13`, `paket12`) čeka module iz P-048; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
-4. Preostali zadaci: djelomični P-003 (prvo popis dopuštenih za `icon()`), P-061 (preostaje AC) do P-063; uz P-058 ostaje hvatanje točaka u `profiles.js`.
+4. Preostali zadaci: djelomični P-003 (prvo popis dopuštenih za `icon()`), P-061 (preostaje AC analiza); uz P-058 ostaje hvatanje točaka u `profiles.js`.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
 6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
 
@@ -69,6 +70,7 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ## Zamke
 
 - Nova JS ili CSS datoteka mora u `src/index.html` i u popis u `src/sw.js` (test to provjerava). `pwa12.js` je zadnja skripta; skripte podataka (`snimke13`, `kartice13`, `bilj13`) moraju biti prije `notebook.js`; `studiji.js` (registar studija) ide odmah nakon `js/main.js`, prije `labs.js`. Pogreške, format, pohranu, migracije i radnika (`src/js/podaci/`, ES moduli) build sklapa u `js/main.js`, koja je PRVA skripta (sinkrona, klasična, ne `type="module"`), pa vrijede prije svega ostalog; imena na `globalThis` postavlja jedino `src/js/podaci/most.js` (docs/MODULI.md). Nova datoteka modula ne ide u `index.html` ni `sw.js`, nego u import iz `main.mjs`. Skripte studija, obrane i mentorstva, veze s uređajima i sinkronizacije, pregleda izbora i izvoza paketa nisu u `<script>` redcima nego u popisu skupina `#skupine17` u `index.html`: učitava ih `src/js/ucitavanje.js` pri prvom otvaranju (P-017); `ucitavanje.js` ide odmah iza `js/main.js`. Ljuska ih zove samo kroz imena iz `GLOBALI` (zamjena učita skupinu pa pozove pravu funkciju); test `test/ucitavanje.test.mjs` ne dopušta novo takvo ime bez zamjene. Zapis rada koji koristi studio, obranu ili mentorstvo mora proći `Ucitavanje.zaDokument(d)` prije `Papers.validate` ili `Ink.validate`.
+- Kod nema mrežnih poziva (test P-084 u `test/sigurnost.test.mjs`). Jedina iznimka je jedan `fetch` u `visualarts10.js`: čita vlastitu datoteku fonta s adrese aplikacije (CSP `connect-src 'self'`) da bi je ugradio u izvezeni SVG (P-063, #112). Novi mrežni poziv ne dodavati.
 - CSP: bez inline skripti i `on*` atributa. Samostalni HTML dobiva hashove skripti u buildu; `worker-src blob:` je potreban za uvoz u Workeru.
 - Tekstovi sučelja prate `docs/RJECNIK.md` (npr. „Izvezi”, ne „Preuzmi”); test to provjerava, a `test/e2e/regresija.mjs` traži gumbe po tekstu.
 - Baza `ductura.skice.v1` je verzija 3. Migracije idu kroz `migracije13.js`; izvorni zapis se ne briše dok nova verzija nije potvrđena.
@@ -81,8 +83,8 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 i nastavak su spojeni (#90 do #102, #104 do #107). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
-(plan vala „Platno” za P-048 po docs/MODULI.md, P-061 do P-063) kao niz manjih PR-ova s regresijom i
-npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
+Val 2 i nastavak su spojeni (#90 do #102, #104 do #112, #114). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
+(val „Platno” po docs/PLAN-PLATNO.md nakon mojih odgovora na §7.1, ostatak P-049, P-003) kao niz manjih PR-ova
+s regresijom i npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
