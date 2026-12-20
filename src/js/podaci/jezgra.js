@@ -1,7 +1,9 @@
 // Dvije čiste pomoćne funkcije koje je definirao studio.js (P-048, val 2): ne dotiču stanje platna ni dokument.
 // `icon` gradi oznaku ikone iz sprite-a (id smije biti samo alfanumeričan, P-003); `digest` je SHA-256 teksta.
 // Klasične skripte ih i dalje zovu kao globale (most.js); tijela su ista kao u studio.js.
-export function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
+// Zatvoreni popis id-jeva sprite-a u src/index.html (test/sigurnost.test.mjs provjerava da se podudara).
+export const ICON_IDS=new Set('anatomy arch arrow10 art back board7 book check cinema circle circuit close code copy cursor7 door down economy expand export fashion file free gouache graphic graphite grid image ink layers letters line link7 list lock magnet math measure measureSet minus7 model more music next open pan7 pause pen pin play plus quote rect redo repeat restore room search shrink split studios tech trash undo wall wash wave width'.split(' '));
+export function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id)||!ICON_IDS.has(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
 export async function digest(str){
  if(!globalThis.crypto?.subtle)return null;
  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));

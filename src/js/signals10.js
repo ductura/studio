@@ -368,6 +368,8 @@ function quantize(notes,grid){
    return [a,p,Math.min(len,1024-a),i];
  }).sort((x,y)=>x[0]-y[0]);
 }
+// Čista funkcija kašnjenja: početak u dobama pomaknut unatrag za kašnjenje (s), ne manje od najranije doba.
+function compensate(elapsed,lagSeconds,bpm,floor=0){return Math.max(floor,floor+(elapsed-lagSeconds)*bpm/60);}
 // Uvoz standardne MIDI datoteke (format 0 i 1, PPQ). Note se slažu u raspon od dvije oktave (C4 do C6).
 function parseMidi(bytes){
  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
@@ -465,6 +467,11 @@ function mountMusic({state:s,canvas,panel,tools,point,commit,paint,report}){
    if(duration)release(at+duration);
    return release;
  }
+// Ukupno kašnjenje u sekundama: ručna postavka plus kašnjenje izlaza koje javlja preglednik (kad postoji).
+ function lag(){
+   const a=audio?(Number(audio.outputLatency)||0)+(Number(audio.baseLatency)||0):0;
+   return latency/1000+clamp(a,0,.5);
+ }
 function click(delay,accent){
    if(!audio||!node)return;
    const at=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain();
@@ -491,7 +498,7 @@ function click(delay,accent){
    if(!int(p,0,24)||v.down.has(id))return;
    init();const on=now(),i=s.instrument;
    if(v.record&&start==null)start=on;
-   const beat=Math.max(offset,offset+(on-start)/sec()-latency/1000/sec());
+   const beat=compensate(on-start,lag(),s.bpm,offset);
    const t=v.record&&beat<=1023.9&&s.notes.length+pending.length+v.down.size<1024?beat:null;
    if(v.record&&t===null)report('Dostignuta je granica snimke. Zaustavi i preuzmi MIDI.');
    v.down.set(id,{p,i,on,t,release:voice(p,i)});paint();
@@ -595,11 +602,12 @@ function click(delay,accent){
 const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
 // The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
+Studiji.program('circuit',cProgram);
 Studiji.exporter('circuit',s=>download(new Blob([cProgram(s)],{type:'text/plain;charset=utf-8'}),'Krug.c'));
 Studiji.exporter('circuit-spice',s=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
 Studiji.exporter('music',s=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);
 }
-if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,cProgram,validDC,quantize,parseMidi};
+if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,cProgram,validDC,quantize,parseMidi,compensate};
 })();

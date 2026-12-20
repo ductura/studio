@@ -86,11 +86,19 @@ test('P-003: icon() baca pogrešku za id s posebnim znakovima', async () => {
   for (const bad of ['"><img src=x onerror=alert(1)>', 'a b', 'a-b', '', undefined, 5, 'x"y']) assert.throws(() => icon(bad), /icon/);
 });
 
-test('P-003: svi literalni id-jevi ikona u kodu su alfanumerički', () => {
+test('P-003: svaki literalni id ikone u kodu postoji u popisu dopuštenih, a popis je jednak sprite-u', async () => {
+  const { icon, ICON_IDS } = await import('../src/js/podaci/jezgra.js');
+  const sprite = new Set([...readFileSync(join(root, 'src/index.html'), 'utf8').matchAll(/<symbol id="i-([A-Za-z0-9]+)"/g)].map((m) => m[1]));
+  assert.deepEqual([...ICON_IDS].sort(), [...sprite].sort(), 'ICON_IDS mora biti jednak simbolima u index.html');
+  let seen = 0;
   for (const f of jsSources()) {
     const t = readFileSync(join(root, f), 'utf8');
-    for (const m of t.matchAll(/\bicon\('([^']*)'\)/g)) assert.match(m[1], /^[A-Za-z0-9]+$/, `${f}: ${m[1]}`);
+    for (const m of t.matchAll(/\bicon\('([^']*)'\)/g)) { seen++; assert.ok(ICON_IDS.has(m[1]), `${f}: ${m[1]}`); }
   }
+  assert.ok(seen > 20, 'skeniranje mora naći pozive icon()');
+  assert.throws(() => icon('"><img>'), /icon/);
+  assert.throws(() => icon('nepostojeca'), /icon/);
+  assert.throws(() => icon('constructor'), /icon/);
 });
 
 // P-004: omotnica izvezenog HTML-a.
@@ -131,7 +139,15 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /service worker/i);
   const code = jsSources().map((f) => rd(f)).join('\n');
   for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
-  assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
+  // Jedina iznimka (P-063): čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
+  // Adresa je uvijek vlastita (URL iz pravila @font-face na vlastitim stilovima), a CSP connect-src 'self' zabranjuje tuđe.
+  const own = [...jsSources()].filter((f) => /\bfetch\(/.test(rd(f)));
+  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()), ['visualarts10.js']);
+  assert.equal((rd(own[0]).match(/\bfetch\(/g) || []).length, 1);
+  assert.match(rd(own[0]), /fetch\(new URL\(u,found\.base\)\)/);
+  const rest = jsSources().filter((f) => !own.includes(f)).map((f) => rd(f)).join('\n');
+  assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(rest), 'kod bi trebao biti bez mrežnih poziva');
+  assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
 });
 
 test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu', () => {

@@ -32,7 +32,7 @@ function esc7(s){return String(s||'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&g
 // Omotnica svakog izvezenog HTML-a: lang, meta (charset, viewport, referrer), CSP bez mreže i skripti
 // (samo slike iz data: i umetnuti stilovi). P-004. Izvozi sa skriptom (curate10) imaju vlastitu CSP.
 function exportHtml12(title,css,body){
- return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="referrer" content="no-referrer"><title>'+esc7(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
+ return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; font-src data:; base-uri \'none\'; form-action \'none\'"><meta name="referrer" content="no-referrer"><title>'+esc7(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
 }
 function portfolioHtml(rows){
  const sections=[];
