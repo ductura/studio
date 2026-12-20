@@ -58,19 +58,24 @@ export const Pohrana13=(()=>{
    const next=()=>{
      let z=0,m=1;
      for(;;){
-       if(i>=bytes.length)fail();
+       if(i>=bytes.length||m>2**42)fail();
        const b=bytes[i++];
+       if(m>1&&b===0)fail();
        z+=(b&127)*m;
        if(b<128)break;
        m*=128;
      }
      return z%2?-(z+1)/2:z/2;
    };
-   const n=next(),out=new Array(n);
+   const n=next();
+   // Svaka točka traži najmanje četiri bajta. Provjera prethodi alokaciji.
+   if(n<0||n>(bytes.length-i)/4)fail();
+   const out=new Array(n);
    let x=0,y=0,t=0,w=0,dx=0,dy=0;
    for(let k=0;k<n;k++){
      dx=order===2?dx+next():next();dy=order===2?dy+next():next();
      x+=dx;y+=dy;t+=next();w+=next();
+     if(Math.max(Math.abs(x),Math.abs(y),Math.abs(t),Math.abs(w))>=MAX)fail();
      out[k]=[x/100,y/100,t,w/100];
    }
    if(i!==bytes.length)fail();
@@ -115,6 +120,18 @@ export const Pohrana13=(()=>{
    return {id:d.id,n,refs:d.strokes.slice(),sigs:d.strokes.slice(from).map(sig),starts,small};
  }
  const range=id=>IDBKeyRange.bound([id,0],[id,Infinity]);
+ // FNV-1a otkriva slučajna oštećenja segmenta. Ne služi kao dokaz autorstva.
+ // Bajtove čitamo izravno da ih JSON ne proširi u objekt za svaku točku.
+ function checksum(k,rows){
+   let h=0x811c9dc5;
+   const meta=JSON.stringify([k,rows],(_,v)=>{
+     if(!(v instanceof Uint8Array))return v;
+     for(let i=0;i<v.length;i++)h=Math.imul(h^v[i],16777619);
+     return v.length;
+   });
+   for(let i=0;i<meta.length;i++)h=Math.imul(h^meta.charCodeAt(i),16777619);
+   return h>>>0;
+ }
  // Segment: tablica nizova ključeva (k) i redovi [indeks ključeva, vrijednosti...]. Imena ključeva ne
  // ponavljaju se uz svaki potez; poredak ključeva, a time i otisak, ostaje isti.
  function encodeRange(strokes,from,to){
@@ -127,7 +144,7 @@ export const Pohrana13=(()=>{
      if(at===undefined){at=k.length;index.set(joined,at);k.push(names);}
      rows.push([at,...names.map(n=>e[n])]);
    }
-   return {k,rows};
+   return {k,rows,checksum:checksum(k,rows)};
  }
  function decodeRows(seg){
    const out=[];
@@ -187,7 +204,10 @@ export const Pohrana13=(()=>{
    if(log.v!==VERSION||!Number.isSafeInteger(log.n)||log.n<0)fail();
    const list=[...segments].sort((a,b)=>a.start-b.start),strokes=[],starts=[];
    for(const seg of list){
-     if(seg.start!==strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
+     if(seg.id!==head.id||seg.start!==strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
+     if(seg.count!==seg.rows.length||!seg.count||seg.count>log.n-strokes.length)fail();
+     // Stari segmenti nemaju kontrolni zbroj i smiju ostati uz nove.
+     if(Object.hasOwn(seg,'checksum')&&seg.checksum!==checksum(seg.k,seg.rows))fail();
      starts.push(seg.start);
      for(const e of decodeRows(seg))strokes.push(e);
    }

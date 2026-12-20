@@ -333,3 +333,51 @@ test('medicina: provjera znanja broji točne odgovore, više oznaka, vlastita sl
   assert.ok(!f.validBg('data:text/html;base64,AAAA'));
   assert.ok(!f.validBg('data:image/jpeg;base64,' + 'A'.repeat(70001)));
 });
+
+test('matematika: žive nultočke, domena i jedan par LaTeX tipki nakon promjena grafa', () => {
+  let math, graph, info;
+  const inputs = {}, actions = [];
+  const el = (tag, text) => ({
+    textContent: text,
+    setAttribute(name, value) {
+      if (name === 'aria-live') info = this;
+      if (value === 'Graf') graph = this;
+      if (tag === 'input') inputs[value] = this;
+    },
+  });
+  load('fields10.js', {
+    registerStudio10(key, api) { if (key === 'math') math = api; },
+    Studiji: { exporter() {} }, Format13, el, btn: name => actions.push(name),
+  });
+  const state = { ...math.initial(), a: -1, b: 0, c: 4 };
+  const dispose = math.mount({
+    state, canvas: { style: {} }, panel: { replaceChildren() { info = null; } },
+    tools: {}, commit() {}, paint() {},
+  });
+  const set = (k, n) => {
+    const input = inputs['Koeficijent ' + k];
+    input.value = n;
+    input.oninput();
+  };
+  const choose = fn => { graph.value = fn; graph.onchange(); };
+  assert.equal(info.textContent, 'Nultočke · −2 i 2');
+  set('c', -1);
+  assert.equal(info.textContent, 'Nema realnih nultočaka.');
+  set('a', 0.1); set('b', 0.6); set('c', 0.9);
+  assert.equal(info.textContent, 'Dvostruka nultočka · −3');
+  set('a', 0);
+  assert.equal(info.textContent, 'Nultočka · −1,5');
+  choose(1);
+  assert.equal(info.textContent, 'Nema realnih nultočaka.');
+  set('b', 0);
+  assert.equal(info.textContent, 'Svaki realan broj je nultočka.');
+  set('a', 0.1); set('b', -5);
+  assert.equal(info.textContent, 'Nultočka · 50');
+  choose(5);
+  set('b', 2);
+  assert.equal(info.textContent, 'Definirano za ' + F.domain(5, 2) + '.');
+  choose(3);
+  assert.equal(info, null);
+  assert.deepEqual(actions.filter(x => /LaTeX|\.tex/.test(x)), ['Kopiraj LaTeX', 'Spremi .tex']);
+  dispose();
+});

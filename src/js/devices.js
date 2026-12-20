@@ -205,11 +205,11 @@ async function inspectCopy8(file){
  const area=modal('Pregled prije uvoza','verify8');
  const state=el('p','Provjeravam sadržaj i otiske…',area);state.setAttribute('role','status');
  try{
-   if(file.size>48000050)throw Error('size');
+   if(file.size>48000058)throw Error('size');
    const lead=Devices8.kind(new Uint8Array(await file.slice(0,8).arrayBuffer()));
    if(lead==='kopija'){
      state.textContent='Ovo je šifrirana kopija. Otvori je uz kod s izvornog uređaja.';
-     btn('Otvori šifriranu kopiju',receive7,'primary',area);btn('Natrag na uređaje',deviceMenu,'minor',area);return;
+     btn('Otvori šifriranu kopiju',()=>receive7(file),'primary',area);btn('Natrag na uređaje',deviceMenu,'minor',area);return;
    }
    if(lead==='paket'){
      let n='';try{const r=await DucturaPaket.readPackage(await file.arrayBuffer());if(r.ok)n=' Sadrži blokova: '+r.blocks.length+'.';}catch{}

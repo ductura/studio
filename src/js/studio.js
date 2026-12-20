@@ -302,8 +302,8 @@ function drawLive(){
    Ink.penRun(live,s,colors(),pred.length?s.p.concat(pred):s.p,inc.st,true);
  }else strokePreview(pred.length&&!s.g?{...s,p:s.p.concat(pred)}:s,Infinity);
 }
-// Finger navigation once a pen has been used (or in "pen only" mode):
-// one finger moves the sketch, two fingers move and zoom, a double tap fits it again.
+// Two fingers always move and zoom. In navigation mode a single finger
+// also moves the sketch and a double tap fits it again.
 const nav={pts:new Map(),last:null,moved:false,start:null,t0:0,lastTap:-1e9,frame:0};
 function navMeasure(){
  const a=[...nav.pts.values()];
@@ -342,18 +342,29 @@ function scheduleView(){
  if(nav.frame)return;
  nav.frame=requestAnimationFrame(()=>{nav.frame=0;prepare(ctx);prepare(live);showGrid();render(true,false);});
 }
+function clearDraft(){
+ draft=null;$('measureRead').hidden=true;
+ cancelAnimationFrame(liveFrame);liveFrame=0;resetActive();
+}
 function startDraw(e){
  if(e.pointerType==='mouse'&&e.button!==0)return;
  if(Kartice13.readOnly(doc)){e.preventDefault();toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');return;}
  const role=Ink.input.role(e);
  if(role==='ignore'){e.preventDefault();return;}
- if(role==='navigate'){e.preventDefault();if(!draft||draft.stroke.input==='touch')navStart(e);return;}
+ if(e.pointerType==='touch'&&draft?.touch&&draft.pointer!==e.pointerId){
+   // The first finger already has capture. Use its last screen position
+   // even for snapped shapes, then drop the preview without saving a mark.
+   nav.pts.set(draft.pointer,draft.touch);clearDraft();
+ }
+ if(role==='navigate'||(e.pointerType==='touch'&&nav.pts.size)){
+   e.preventDefault();if(!draft)navStart(e);return;
+ }
  if(e.pointerType==='pen'&&nav.pts.size){nav.pts.clear();}
  if(doc===sample&&tool==='eraser'){toast('Za prvu crtu odaberi olovku ili marker.');return;}
  if(e.pointerType==='touch'&&!e.isPrimary)return;
  if(draft){
    if(e.pointerType!=='pen'||draft.stroke.input!=='touch')return;
-   draft=null;cancelAnimationFrame(liveFrame);liveFrame=0;resetActive();
+   clearDraft();
  }
  e.preventDefault();
  if(doc===sample){
@@ -366,6 +377,7 @@ function startDraw(e){
  const stroke={sheet:paperID,tool:mode,c:options.colors[mode]||0,w:round2(options.widths[mode]/viewScale()),at:Date.now(),input:e.pointerType||'mouse',p:[]};
  styleStroke(stroke);
  draft={pointer:e.pointerId,start:e.timeStamp,stroke,rect:surface.getBoundingClientRect(),pred:[]};
+ if(e.pointerType==='touch')draft.touch=[e.clientX,e.clientY];
  surface.setPointerCapture(e.pointerId);
  samplePoint(e);startIncremental();drawLive();
 }
@@ -373,6 +385,7 @@ function move(e){
  if(navMove(e)){e.preventDefault();return;}
  if(!draft||draft.pointer!==e.pointerId)return;
  e.preventDefault();
+ if(draft.touch)draft.touch=[e.clientX,e.clientY];
  for(const ev of Ink.samples(e))samplePoint(ev);
  // Predicted samples are shown for this frame only and never stored.
  draft.pred=draft.stroke.g?[]:Ink.predicted(e).slice(0,4).map(toPoint);
@@ -382,8 +395,7 @@ function finish(e){
  if(e&&navEnd(e))return;
  if(!draft||(e&&draft.pointer!==e.pointerId))return;
  if(e?.type==='pointerup')samplePoint(e);
- const s=draft.stroke,short=draft.short;draft=null;$('measureRead').hidden=true;
- cancelAnimationFrame(liveFrame);liveFrame=0;resetActive();
+ const s=draft.stroke,short=draft.short;clearDraft();
  if(!s.p.length||short)return;
  doc.strokes.push(s);redo.length=0;
  plan();
@@ -553,7 +565,7 @@ function settingsMenu(){
    const b=btn(name,()=>{options.input=Ink.input.mode=key;savePreferences();settingsMenu();},'choice',inputs);
    b.setAttribute('aria-pressed',String(options.input===key));
  }
- el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, dva prsta pomiču i povećavaju, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče i povećava skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]);
+ el('small',{auto:'Prst crta dok ne upotrijebiš olovku. Nakon toga jedan prst pomiče skicu, a dvostruki dodir vraća prikaz.',pen:'Olovka i miš crtaju. Prst pomiče skicu, a dlan na zaslonu ne ostavlja trag.',touch:'Prst crta i nakon olovke. Dok olovka piše, dodir dlanom se zanemaruje.'}[options.input]+' S dva prsta pomiči, povećavaj ili smanjuj skicu.');
  if(typeof Geste13!=='undefined')toggle('Geste: dva prsta poništavaju, tri ponavljaju',Geste13.ukljucene(),v=>Geste13.postavi(v));
  toggle('Skrati duge stanke u reprodukciji',options.shorten,v=>{options.shorten=v;savePreferences();toEdit();plan();render(true);});
  btn('Gotovo',close);

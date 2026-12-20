@@ -280,17 +280,29 @@ function readConsent(d){
  input.click();
 }
 function decrypt7(bytes,code){return Devices8.unwrap(bytes,Devices8.normalize(code));}
-function receive7(){
+function receive7(chosen){
+ let selected=chosen instanceof File?chosen:null;
  const area=modal('Otvori šifrirani prijenos','connect');
  el('small','Odaberi šifriranu kopiju (.dkopija, ili staru .ductura) i upiši kod s izvornog uređaja. Otključavanje je lokalno. Prije uvoza pregledaj sadržaj.');
  const picker=el('input');picker.type='file';picker.setAttribute('aria-label','Šifrirana datoteka');
+ const label=el('small','');
+ function refreshFile(){
+   label.textContent=selected?'Odabrana kopija · '+selected.name:'';
+   picker.hidden=!!selected;
+   change.hidden=!selected;
+ }
+ const change=btn('Promijeni kopiju',()=>picker.click(),'minor',area);
+ picker.onchange=()=>{
+   selected=picker.files[0]||null;code.value='';msg.textContent='';refreshFile();
+ };
+ refreshFile();
  const code=el('input');code.type='password';code.maxLength=26;code.autocomplete='off';code.placeholder='XXXXX-XXXXX-XXXXX-XXXXX';code.setAttribute('aria-label','Kod prijenosa');
  const msg=el('small','');
  const open=btn('Otvori na ovom uređaju',async()=>{
-   const f=picker.files[0],pass=Devices8.normalize(code.value);
+   const f=selected,pass=Devices8.normalize(code.value);
    if(!f){msg.textContent='Odaberi datoteku kopije (.dkopija).';return;}
-   if(f.size>48000052){msg.textContent=Devices8.explain(Error('size'));return;}
-   open.disabled=true;let found='nepoznata';
+   if(f.size>48000058){msg.textContent=Devices8.explain(Error('size'));return;}
+   open.disabled=picker.disabled=change.disabled=code.disabled=true;let found='nepoznata';
    try{
      const raw=await f.arrayBuffer();
      found=Devices8.inspect(raw);
@@ -303,7 +315,7 @@ function receive7(){
      await $('upload').onchange({target:{files:[new File([clear],'Kopija.json')],value:''}});
      if(found==='DUCTURA7')toast('Otvorena je stara kopija (DUCTURA7). Nove kopije izvozi u novom obliku (.dkopija).');
    }catch(e){msg.textContent=Devices8.explain(e,found);}
-   finally{open.disabled=false;}
+   finally{open.disabled=picker.disabled=change.disabled=code.disabled=false;}
  });
  btn('Povratak',deviceMenu,'minor',area);
 }

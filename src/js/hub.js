@@ -34,13 +34,13 @@ function esc7(s){return String(s||'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&g
 function exportHtml12(title,css,body){
  return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="referrer" content="no-referrer"><title>'+esc7(title)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
 }
-async function portfolioHtml(rows){
+function portfolioHtml(rows){
  const sections=[];
- for(const d of rows){
-   const images=await images7(d,1500);
-   sections.push('<section><h2>'+esc7(d.name)+'</h2><p>'+esc7(plain7(d))+'</p>'+images.map(cv=>'<img alt="Prikaz rada" src="'+cv.toDataURL()+'">').join('')+'</section>');
+ for(const {publicTitle,text,images} of rows){
+   if(!text&&!images.length)continue;
+   sections.push('<section><h2>'+esc7(publicTitle)+'</h2>'+(text?'<p>'+esc7(text)+'</p>':'')+images.map(src=>'<img alt="Prikaz rada" src="'+esc7(src)+'">').join('')+'</section>');
  }
- return exportHtml12('Portfelj · Ductura','body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}@media print{body{color:black;background:white}section{margin-top:0}}','<header>Ductura · Portfelj</header>'+sections.join(''));
+ return exportHtml12('Portfelj · Ductura','body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}@media print{body{color:black;background:white}section{margin-top:0}}','<header>Ductura · Portfelj</header>'+sections.join(''));
 }
 function allNotes7(){
  const list=[...docs.values()].filter(d=>!d.trashed);
@@ -111,14 +111,55 @@ async function compare7(d,rows){
 }
 async function curate(rows){
  const b=modal('Pregled za izvoz','curate');
- el('p','Ove slike i tekst bit će u HTML datoteci. Otvori je u pregledniku za ispis ili spremanje u PDF. Povijest i obrisani sadržaj ostaju u privatnoj bilježnici.',b);
- const area=el('div','',b,'review7');
- for(const d of rows){
-   el('h3',d.name,area);el('p',plain7(d),area);
-   for(const cv of await images7(d,620))still7(area,cv);
+ el('p','Označi tekst i slike za ispis ili spremanje u PDF. U HTML ulaze samo označeni dijelovi s javnim naslovima. Provjeri sadrže li osobne podatke.',b);
+ const area=el('div','',b,'review7'),items=[];
+ const active=()=>area.isConnected&&dialog.open&&dialog.dataset.page==='curate';
+ const status=el('small','Pripremam pregled…',b);status.setAttribute('role','status');
+ const choices=[];
+ const update=()=>{
+   const count=choices.filter(c=>c.checked).length;
+   save.disabled=!count;
+   status.textContent=choices.length?'Odabrano za izvoz · '+count+' od '+choices.length:'Nema teksta ni slika za ispis.';
+ };
+ function choice(label){
+   const line=el('label','',area),c=el('input','',line);c.type='checkbox';
+   el('span',label,line);choices.push(c);return c;
  }
- if(dialog.dataset.page!=='curate')return;
- btn('Izvezi portfelj',async()=>download(new Blob([await portfolioHtml(rows)],{type:'text/html;charset=utf-8'}),'Portfelj.html'));
+ try{
+   for(const [index,d] of rows.entries()){
+     const text=plain7(d),canvases=await images7(d,1500);
+     if(!active())return;
+     el('h3',d.name,area);el('small','Privatni naziv · vidiš samo ti',area);
+     if(!text&&!canvases.length){el('p','Nema teksta ni slika za ispis.',area);continue;}
+     const fallback='Rad '+(index+1);
+     const title=el('input','',el('label','Javni naslov',area,'deskLabel'));title.type='text';title.maxLength=90;title.placeholder=fallback;
+     const includeText=text&&choice('Uključi tekst');
+     if(text)el('p',text,area);
+     const images=canvases.map((cv,i)=>{
+       const check=choice('Uključi sliku '+(i+1));still7(area,cv);
+       return {check,cv};
+     });
+     items.push({title,fallback,text,includeText,images});
+   }
+ }catch{
+   if(active()){status.textContent='Priprema pregleda nije uspjela. Pokušaj s manjim odabirom.';btn('Odaberi ponovno',portfolio,'minor');}
+   return;
+ }
+ if(!active())return;
+ // Izvoz čita samo prikazane snimke, čak i ako se projekt u međuvremenu promijeni.
+ const save=btn('Izvezi portfelj',()=>{
+   if(!active()||!choices.some(c=>c.checked))return;
+   try{
+     const selected=items.map(({title,fallback,text,includeText,images})=>({
+       publicTitle:title.value.trim()||fallback,
+       text:includeText?.checked?text:'',
+       images:images.filter(({check})=>check.checked).map(({cv})=>cv.toDataURL('image/png'))
+     }));
+     download(new Blob([portfolioHtml(selected)],{type:'text/html;charset=utf-8'}),'Portfelj.html');
+   }catch{status.textContent='Izvoz nije uspio. Pokušaj s manjim odabirom.';}
+ });
+ for(const c of choices)c.onchange=update;
+ update();
  btn('Odaberi ponovno',portfolio,'minor');
 }
 const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija'};
