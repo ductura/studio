@@ -22,8 +22,7 @@ function chooseStudy(mode,example=false){
  const d=example?study(newDoc(false),mode):studioSheet(mode);
  d.name=uniqueTitle(d.name);
  useDoc(d,mode?'ink':'both');
- if(!example&&Studiji.create(mode)==='desk')openDesk();
- else if(!example&&Studiji.create(mode)==='pro10')openPro10(mode);
+ if(!example&&Studiji.create(mode)==='pro10')openPro10(mode);
  else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
 }
 function studios(){
@@ -94,8 +93,8 @@ function syncProfile(){
    const edit=action(type,titleFor[type],openDesk,titleFor[type]);edit.classList.add('editDesk');
  }
  if(Media.fields.includes(m)){
-   // Studios with an advanced tool above open the dialog only for records saved in the older form.
-   if(Studiji.create(m)==='desk'||latestItem(doc,paperID)?.kind===m)addDesk();
+   // The dialog remains only for records of the older Labs form; circuit, music and graphic open the studio, which converts them.
+   if(!Studiji.migrated(m)&&latestItem(doc,paperID)?.kind===m)addDesk();
    el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');
    return;
  }

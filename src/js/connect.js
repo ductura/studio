@@ -125,17 +125,17 @@ function watchMenu(){
 function deviceMenu(){
  const d=chooseWork7();const b=modal('Moji uređaji','connect');
  opt('link7','Izravna veza','Poveži dva svoja uređaja na istoj mreži',()=>peer10(),b);
- el('p','Nešifrirana kopija sadrži cijelu bilješku, izvorne skice, platno, obrisani tekst i privatnu povijest mentorstva s uklonjenim komentarima. Koristi je samo na svojim uređajima.');
+ el('p','Za osobnu kopiju i prijenos na svoj drugi uređaj koristi šifriranu kopiju (.dkopija). Nešifrirana kopija (.json) dostupna je samo uz potvrdu sadržaja.');
  if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length)btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));
  btn('Otvori šifrirani prijenos',receive7,'minor');
- btn('Izvezi nešifriranu kopiju (.json)',()=>backup(d),'minor');
  opt('open','Uvezi kopiju','Najprije pregledaj sadržaj i usporedi kopije',()=>{close();$('upload').click();});
- if(typeof navigator.share==='function')btn('Podijeli nešifrirani JSON',async()=>{
+ btn('Nešifrirana kopija (.json)',()=>plainCopy8(d,deviceMenu),'minor');
+ if(typeof navigator.share==='function')btn('Podijeli nešifrirani JSON',()=>plainCopy8(d,deviceMenu,async()=>{
    try{
      const file=new File([await sealedNote(d)],'Ductura.json',{type:'application/json'});
-     if(!navigator.canShare?.({files:[file]}))throw Error();await navigator.share({files:[file]});
-   }catch(e){if(e.name!=='AbortError')el('small','Izvezi datoteku i prenesi je preko izbornika uređaja.',b);}
- },'minor');
+     if(!navigator.canShare?.({files:[file]}))throw Error();close();await navigator.share({files:[file]});
+   }catch(e){if(e.name!=='AbortError'){deviceMenu();el('small','Izvezi datoteku i prenesi je preko izbornika uređaja.');}}
+ }),'minor');
  if(window.showSaveFilePicker&&window.top===window)btn('Održavaj kopiju u mapi',async()=>{
    try{
      const handle=await showSaveFilePicker({suggestedName:'Ductura-'+Date.now()+'.json'});
@@ -288,16 +288,21 @@ function receive7(){
  const msg=el('small','');
  const open=btn('Otvori na ovom uređaju',async()=>{
    const f=picker.files[0],pass=Devices8.normalize(code.value);
-   if(!f||f.size>48000052||!Devices8.validCode(pass)){msg.textContent='Odaberi datoteku do 48 MB i upiši cijeli kod (20 znakova, ili 12 znamenki sa stare kopije).';return;}
-   open.disabled=true;
+   if(!f){msg.textContent='Odaberi datoteku kopije (.dkopija).';return;}
+   if(f.size>48000052){msg.textContent=Devices8.explain(Error('size'));return;}
+   open.disabled=true;let found='nepoznata';
    try{
      const raw=await f.arrayBuffer();
-     if(Devices8.kind(raw)==='paket'){msg.textContent='Ovo je paket za Ducturu, ne šifrirana kopija. Uvozi ga u glavnoj Ducturi.';return;}
+     found=Devices8.inspect(raw);
+     // Vrsta datoteke se provjerava prije koda: zaglavlje je javno, pa ništa ne otkriva.
+     if(!found.startsWith('DUCTURA')){msg.textContent=Devices8.explain(Error('format'),found);return;}
+     if(!Devices8.validCode(pass)){msg.textContent='Upiši cijeli kod (20 znakova, ili 12 znamenki sa stare kopije).';return;}
      const clear=await decrypt7(raw,pass);
      if(!dialog.open||!open.isConnected)return;
      code.value='';close();
      await $('upload').onchange({target:{files:[new File([clear],'Kopija.json')],value:''}});
-   }catch{msg.textContent='Provjeri kod i datoteku te koristi sigurnu stranicu ili lokalnu verziju.';}
+     if(found==='DUCTURA7')toast('Otvorena je stara kopija (DUCTURA7). Nove kopije izvozi u novom obliku (.dkopija).');
+   }catch(e){msg.textContent=Devices8.explain(e,found);}
    finally{open.disabled=false;}
  });
  btn('Povratak',deviceMenu,'minor',area);

@@ -63,7 +63,14 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
- const n=!seedState&&prior.length?Papers.key(prior.findLast(s=>Papers.key(s)===paperID)||prior.at(-1)):d.strokes.length?Papers.ids(d).at(-1)+1:1;
+ // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
+ // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
+ let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
+   const old=latestItem(d,paperID);
+   if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
+ }
+ const n=origin??(!seedState&&prior.length?Papers.key(prior.findLast(s=>Papers.key(s)===paperID)||prior.at(-1)):d.strokes.length?Papers.ids(d).at(-1)+1:1);
  if(!Papers.valid(n))return toast('Nema slobodne skice u ovom radu.');
  const frames=prior.filter(s=>Papers.key(s)===n);
  const latest=()=>frames.at(-1)?.media.state;
@@ -200,7 +207,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    toast('Varijanta je u portfelju. Izvornik je sačuvan.');
  }
  function hidden(){if(document.hidden)flush();}
- if(!frames.length&&!add(Pro10.record(key,state,seedState?'S platna':'Početni prikaz',n,'start'))){close();return;}
+ if(!frames.length&&!add(Pro10.record(key,state,firstLabel,n,'start'))){close();return;}
  if(!d.studio)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{

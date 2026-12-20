@@ -4,15 +4,9 @@
 const Curate10=(()=>{
  function sound(m){
    if(m.kind==='music'){
+     // A record of the older dialog: the notes are those of the converted studio state.
      Media.validate(m);
-     let t=0;const notes=[];
-     for(const [p,d] of m.seq){
-       if(p>=0)for(const degree of Media.chordNotes(m,p)){
-         notes.push([t,Media.midiNumber(degree),d,m.voice||0]);
-       }
-       t+=d;
-     }
-     return {bpm:m.bpm,notes};
+     m={kind:'pro10',mode:'music',state:Studiji.convert('music',m)};
    }
    if(m.kind==='pro10'&&m.mode==='music'&&Pro10.valid('music',m.state)){
      return {bpm:m.state.bpm,notes:m.state.notes.map(([t,p,d,h])=>[t,60+p,d,h])};
