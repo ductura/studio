@@ -1,8 +1,32 @@
 'use strict';
+// The six former Labs studios: heading, three paragraphs and after each one a Pro10 frame converted from the record the
+// old example saved in that phase (the legacy-shaped parameters of the phase are below).
+function labsExample(d,mode){
+ const f=Studiji.get(mode);d.studio=mode;d.name=f.sample;
+ const phase=(m,i)=>{
+   if(mode==='math'){m.a=[1,-1,.45][i];m.b=[0,0,-.8][i];m.c=[0,2,-1][i];}
+   if(mode==='economy')m.units=[22,34,42][i];
+   if(mode==='anatomy'){m.labels=m.labels.slice(0,[1,3,4][i]);m.idx=m.labels.length-1;}
+   if(mode==='code'){m.idx=i===1?1:0;if(i===0)m.files=[{name:'main.py',body:'uzorak = [8, 12, 16, 20]'}];else if(i===1)m.files[1].body='def prosjek(niz):\n    return sum(niz) / len(niz)';}
+   if(mode==='cinema'){m.idx=i;m.shots=m.shots.slice(0,i+1);}
+   if(mode==='fashion'){m.pattern=i;m.long=175+i*35;m.sleeve=35+i*20;}
+   return m;
+ };
+ let now=Date.now()-4000000;
+ const write=(tag,text)=>{const old=d.body;let cur='';for(const ch of text){cur+=ch;const html=old+'<'+tag+'>'+cur+'</'+tag+'>';d.edits.push(Draft.delta(d.body,html,now,'example'));d.body=html;now+=43;}};
+ write('h1',d.name);
+ for(let i=0;i<3;i++){
+   if(i)now+=1800000;
+   write('p',f.texts[i]);
+   const media={kind:'pro10',mode,state:Studiji.convert(mode,phase(Labs.initial(mode),i)),label:i?f.texts[i]:'Početni prikaz',op:i?'change':'start'};
+   d.strokes.push({...Media.stamp(media,now),phase:true});now+=700;
+ }
+ const end=d.body+Draft.figure(1)+'<p><br></p>';d.edits.push(Draft.delta(d.body,end,now,'example'));d.body=end;return d;
+}
 function specialExample(d,mode){
- if(typeof Labs!=='undefined'&&Labs.kinds.includes(mode))return Labs.demo(d,mode);
- // Circuit, music and graphic examples are Pro10 frames: the three phases are written as legacy-shaped parameters
- // and converted by the registry, so the example and a converted old record are the same thing.
+ if(Studiji.labs().includes(mode))return labsExample(d,mode);
+ // Examples are Pro10 frames: the three phases are written as legacy-shaped parameters and converted by the registry,
+ // so the example and a converted old record are the same thing.
  const texts={
    circuit:['Dva otpornika','Spajam dva otpornika u seriju i promatram ukupnu struju.','Paralelni spoj','Uspoređujem struju pri istom naponu.','Promjena otpora','Smanjujem drugi otpor i vraćam serijski spoj.'],
    music:['Mala etida','Počinjem uzlaznim motivom koji se zaustavlja na višem tonu.','Odgovor','Druga fraza spušta se prema početku.','Završetak','Vraćam se na C. Posljednjem tonu ostavljam dva otkucaja.'],
@@ -35,13 +59,11 @@ function specialExample(d,mode){
 }
 function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media).at(-1)?.media;}
 function objectType(mode){return Media.fields.includes(mode)?mode:'model';}
-// Dialog titles exist only for the tools that still have a dialog (Labs records and the 3D view); the export label
-// of every legacy kind stays, because an old record in a note is exported through the registry.
-const titleFor={},exportsFor={};
-for(const k of [...Studiji.mediaFields(),'model']){if(!Studiji.migrated(k))titleFor[k]=Studiji.desk(k).task;exportsFor[k]=Studiji.desk(k).out;}
+// The only tool that still has a dialog is the 3D view of drawings; the export label of every legacy studio record
+// comes from the registry (an old record in a note is exported through its studio's exporter).
+const titleFor={model:Studiji.desk('model').task},exportsFor={model:Studiji.desk('model').out};
 function saveItem(m){
  if(Studiji.exportLabel(m))return Studiji.exportRecord(m);
- if(Labs.kinds.includes(m.kind))return Labs.output(m);
  if(m.kind==='model')download(new Blob([Mesh.obj(Mesh.create(m))],{type:'text/plain'}),'Model.obj');
 }
 function modelFor(source,n){
@@ -57,7 +79,7 @@ function modelFor(source,n){
 function openDesk(){
  if(review||draft)return;
  const kind=objectType(doc.studio),existing=latestItem(doc,paperID);
- // Circuit, music and graphic have no dialog: an old record is converted and opened in the studio (P-049).
+ // No studio has a dialog: an old record is converted and opened in the studio (P-049).
  if(Studiji.migrated(kind))return openPro10(kind);
  const initial=existing?.kind===kind?existing:kind==='model'?modelFor(doc,paperID):Media.defaults(kind);
  if((initial.walls?.length||0)>1200||(initial.polys?.length||0)>100){toast('Za 3D prikaz odaberi manji nacrt.');return;}
@@ -74,9 +96,8 @@ function openDesk(){
  const info=el('small','',form,'deskAlert');
  const report=t=>{info.textContent=t;};
  const history=[];
- let preview=()=>{};
  function paint(){
-   context.setTransform(density,0,0,density,300*density,180*density);context.clearRect(-300,-180,600,360);Media.draw(context,m);preview();
+   context.setTransform(density,0,0,density,300*density,180*density);context.clearRect(-300,-180,600,360);Media.draw(context,m);
    if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,kind,m,titleFor[kind]);
  }
  function record(){
@@ -90,12 +111,6 @@ function openDesk(){
    for(const [val,txt] of pairs){const o=el('option',txt,node);o.value=String(val);o.selected=val===m[key];}
    node.onchange=()=>{m[key]=pairs[node.selectedIndex][0];record();};return node;
  }
- function number(label,key,min,max,step=1){
-   const wrap=el('label',label,form,'deskLabel');
-   const field=el('input','',wrap);field.type='number';field.min=min;field.max=max;field.step=step;field.value=m[key];field.inputMode='decimal';
-   field.oninput=()=>{if(field.validity.valid&&field.value){m[key]=Number(field.value);paint();}};
-   field.onchange=()=>{if(!field.value||!field.validity.valid)field.value=m[key];record();};
- }
  function range(label,key,min,max,unit=''){
    const wrap=el('label','',form,'deskLabel slideField');
    const row=el('span',label,wrap);const val=el('strong',m[key]+unit,row);
@@ -103,27 +118,7 @@ function openDesk(){
    input.oninput=()=>{m[key]=+input.value;val.textContent=m[key]+unit;paint();};input.onchange=record;
    return ()=>{input.value=m[key];val.textContent=m[key]+unit;};
  }
- function textControl(label,key,limit){
-   const wrap=el('label',label,form,'deskLabel');const input=el('input','',wrap);input.type='text';input.value=m[key];input.maxLength=limit;
-   input.oninput=()=>{m[key]=input.value;paint();};input.onchange=record;
- }
- let cinemaFrame=0;
- function animate(b){
-   if(cinemaFrame){cancelAnimationFrame(cinemaFrame);cinemaFrame=0;b.textContent='Pokreni film';paint();return;}
-   const start=performance.now();b.textContent='Zaustavi';
-   function frame(now){
-     if(!dialog.open||!b.isConnected)return;
-     let t=(now-start)/1000,i=0;
-     while(i<m.shots.length&&t>=m.shots[i].time)t-=m.shots[i++].time;
-     if(i===m.shots.length){cinemaFrame=0;b.textContent='Pokreni film';paint();return;}
-     Labs.paint(context,{...m,idx:i},t/m.shots[i].time);
-     cinemaFrame=requestAnimationFrame(frame);
-   }
-   cinemaFrame=requestAnimationFrame(frame);
- }
- if(Labs.kinds.includes(kind)){
-    Labs.attach({m,form,canvas,statement,record,paint,range,select,textControl,number,preview:fn=>preview=fn,report,animate});
- }else{
+ {
    const a=range('Okret','turn',-180,180,'°'),b=range('Nagib','tilt',-90,90,'°');
    if(['gear','vase'].includes(m.shape))range('Polumjer','size',10,120,' mm');
    if(m.shape==='plate'){
@@ -178,3 +173,4 @@ function openDesk(){
  el('small',marked?'Izvoz iz alata uključuje izvorni sadržaj bez rukopisa i brisanja. Za završni prikaz koristi PNG.':kind==='model'?'U povijest se sprema potvrđeni prikaz.':'Potvrdom se lokalno spremaju i promjene unutar faze.',footer);
  paint();
 }
+if(typeof module!=='undefined')module.exports={specialExample};

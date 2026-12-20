@@ -88,6 +88,8 @@ test('potrebe: zapis traži samo skupine koje koristi', () => {
   assert.deepEqual(p({ studio: 'ink', strokes: [{ media: { kind: 'pro10', mode: 'music' } }, { media: { kind: 'pro10', mode: 'code' } }, { media: { kind: 'circuit' } }] }), ['polja', 'signali']);
   // stari zapis bez dijaloga crta se kroz studio (P-049), pa traži njegovu skupinu i bez oznake studija u radu
   assert.deepEqual(p({ studio: 'ink', strokes: [{ media: { kind: 'graphic' } }, { media: { kind: 'circuit' } }] }), ['likovni', 'signali']);
+  // isto za šest studija iz Labsa: stari zapis traži skupinu 'polja' jer se crta kroz studio
+  assert.deepEqual(p({ studio: 'ink', strokes: [{ media: { kind: 'math' } }, { media: { kind: 'economy' } }, { media: { kind: 'model' } }, { media: { kind: 'constructor' } }] }), ['polja']);
   assert.deepEqual(p({ strokes: [], audit: [{ s: { media: { kind: 'pro10', mode: 'art' } } }] }), ['likovni']);
   assert.deepEqual(p({ strokes: [], board: [{ kind: 'studio', pro: { mode: 'arch' } }, { kind: 'text' }] }), ['tehnicki']);
   assert.deepEqual(p({ strokes: [], editions: [] }), ['obrana']);

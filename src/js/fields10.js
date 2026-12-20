@@ -194,7 +194,7 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
   const controls=row();action(controls,'Uvezi kod',()=>entry.click()).disabled=s.files.length>=12;
   action(controls,'Ukloni datoteku',()=>{s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
   action(tools,'Izvezi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
-  action(tools,'IPYNB',()=>Labs.output({kind:'code',files:s.files}));
+  action(tools,'IPYNB',()=>Studiji.exportState('code',s));
   el('small','Kod se ne izvršava. Reprodukcija prati izmjene u ovom editoru. Uvoz dodaje jednu zatečenu verziju.',panel);
  }build();
 });
@@ -567,10 +567,22 @@ const finance=s=>{
  return {calc,net,cash,rev,expenses};
 };
 const money=v=>num(v)+' €';
-// The only economics CSV export: the open studio and legacy scenario records (Studiji.exportLegacy) both end here.
+// The only economics CSV export: the open studio and legacy scenario records (Studiji.exportRecord) both end here.
 Studiji.exporter('economy',s=>{
  const lines=finance(s).calc.map((v,i)=>[i+1,...s.rows[i],v.q,v.income,v.expense,v.profit,v.cash]);
  download(new Blob([Format13.csv(['Mjesec','Količina','Cijena','Trošak po jedinici','Stalni troškovi','Prilagođena količina','Prihodi','Rashodi','Rezultat','Stanje'],lines)],{type:'text/csv;charset=utf-8'}),'Plan-radionice.csv');
+});
+// Exports of the other studios: IPYNB of all files (code), and one picture (PNG) of the studio view for the four that
+// were exported that way as old records. An old record is converted first (Studiji.exportRecord), so nothing is lost.
+Studiji.exporter('code',s=>{
+ const b=new Blob([Labs.ipynb(s.files)],{type:'application/x-ipynb+json'});
+ if(b.size>1e6){alert('Izvoz prelazi 1 MB. Smanji broj datoteka.');return;}
+ download(b,'Ductura.ipynb');
+});
+for(const id of ['math','cinema','fashion','anatomy'])Studiji.exporter(id,s=>{
+ const cv=document.createElement('canvas');cv.width=1200;cv.height=720;
+ const g=cv.getContext('2d');g.scale(2,2);Studiji.render(g,id,s);
+ cv.toBlob(b=>{if(b)download(b,'Studio.png');});
 });
 register('economy',()=>({rows:[[18,35,11,600],[28,35,12,630],[42,35,12,630],[55,38,12,700],[56,38,13,700],[64,39,14,700]],start:1000,volume:100,chart:0}),
 s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInteger(r[0]))&&s.rows.length>0&&inRange(s.start,0,999999)&&integer(s.volume,0,200)&&integer(s.chart,0,1),
