@@ -30,10 +30,10 @@ test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
 });
 
 test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
-  assert.deepEqual(Object.keys(MOST).sort(), ['Compact11', 'Draft', 'Format13', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13']);
+  assert.deepEqual(Object.keys(MOST).sort(), ['Compact11', 'Draft', 'Format13', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'digest', 'icon']);
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
-  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), 'object', name);
+  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'digest'].includes(name) ? 'function' : 'object', name);
   assert.equal(run(g, 'Pohrana13.VERSION'), MOST.Pohrana13.VERSION);
   // Klasična skripta ne smije ponovno deklarirati most (const/let/function/class na vrhu datoteke).
   for (const f of jsSources().filter((x) => /^src\/js\/[^/]+\.js$/.test(x))) {

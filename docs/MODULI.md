@@ -23,6 +23,7 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 | `papers.js` | `Papers` | val 2 (bilježnica): čisti zapis rada; čita `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` pri pozivu |
 | `draft.js` | `Draft` | val 2: zatvoreni rječnik teksta; uvozi `Papers` (kružni uvoz je siguran jer se koristi tek pri pozivu), čita `Ink` |
 | `compact11.js` | `Compact11` | val 2: lokalni kodek zapisa, bez ovisnosti |
+| `jezgra.js` | `icon`, `digest` | val 2: dvije čiste funkcije izvučene iz `studio.js` (tijela ista); `Migracije13` i `Radnik13` uvoze `digest` izričito |
 
 Testovi (`test/moduli.test.mjs`) učitavaju paket `js/main.js` u isti `vm` kontekst kao klasične skripte (`test/pomocno/moduli.mjs`), pa `Papers`, `Draft` i `Compact11` vide `Ink`, `Board`, `Design`... kao u pregledniku.
 
@@ -30,12 +31,14 @@ Nisu preseljeni, uz razlog:
 
 - `paket12.js`: `docs/PAKET.md` jamči Connectu uvoz u Nodeu kroz `new Function('module', ...)`; ostaje klasična dvonamjenska skripta dok se taj ugovor ne promijeni.
 - `snimke13.js`: nije sloj podataka, nego stanje platna (`doc`, `ctx`, `scale`, `sheetView`...); ide s valom platna.
+- `studio.js` (cijeli): nije samo pohrana, nego jezgra aplikacije: platno (`doc`, `ctx`, `scale`, `sheetView`, `tool`, `redo`, `playing`...), dijalog (`modal`, `el`, `btn`), događaji olovke i pohrana u istoj datoteci. Na vrhu čita klasične globale pri učitavanju (`example()`, `Ink`, `requestedView`), a oko 80 njegovih imena koriste druge skripte, dio ih i dodjeljuje (`db`, `changed`, `options`, `redo`, `tool`...), što `globalThis` most ne može zamijeniti. Seli se tek s valom platna (točka 2 niže), kad stanje postane izričit objekt; `storeDoc` i `initStorage` ovise o `doc`, `docs`, `pending`, `commit8`, `updateHome11`, pa nisu izvučeni zasebno. Izvučene su samo čiste funkcije (`icon`, `digest`, `jezgra.js`);
+- `notebook.js`: pokretačka skripta (zove `startStudio()`, gradi početni zaslon, veže tipkovnicu i uređivač) i čita `doc`, `review`, `position`, `timeline` iz `studio.js`; ide poslije `studio.js`;
 - `bilj13.js` i `sigurnost12.js`: miješaju podatke i sučelje (34 odnosno 33 poziva `el`, dijalozi `modal`); ideju čistog sloja treba razdvojiti prije selidbe (val ljuske).
 - `kartice13.js`: sučelje.
 
 ### Popis mosta (jedan izvor: `src/js/podaci/most.js`)
 
-Prijelazno se na `globalThis` postavlja 8 imena (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
+Prijelazno se na `globalThis` postavlja 10 imena (8 modula i 2 funkcije) (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
 
 | Ime | Klasični korisnici |
 | --- | --- |
@@ -47,10 +50,12 @@ Prijelazno se na `globalThis` postavlja 8 imena (to je zadatak za sljedeće valo
 | `Papers` | `studio.js`, `notebook.js`, `sheets-ui.js`, `devices.js`, `curate10.js`, `izvoz12.js`, `replay11.js`, `tree11.js` i druge klasične skripte |
 | `Draft` | `notebook.js`, `sheets-ui.js`, `studio.js`, `desk.js`, `versions.js` i druge |
 | `Compact11` | `studio.js`, `devices.js`, `recovery11.js` |
+| `icon` (funkcija) | `board`, `home11`, `hub`, `mentor`, `moments`, `notebook`, `pro10`, `profiles`, `recovery11`, `replay11`, `revise`, `share11`, `sheets-ui`, `shelf`, `studiji`, `sync11`, `tree11`, `ux13`, `viewer`, `studio.js` |
+| `digest` (funkcija) | `bilj13`, `bridge10`, `connect`, `imports`, `notebook`, `recovery11`, `share11`, `sync11` |
 
 ### Obratni most: klasična imena koja moduli još čitaju
 
-Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal`, `el`, `btn`, `toast` (`Pogreske13.show`, `Migracije13.confirm`); `digest`, `db` (`Migracije13`); `digest`, `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 14 različitih imena (u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
+Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal`, `el`, `btn`, `toast` (`Pogreske13.show`, `Migracije13.confirm`); `db` (`Migracije13`); `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 13 različitih imena (`digest` otišao s `jezgra.js`; u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
 
 ### Provjere `typeof X === 'function'`
 
@@ -60,7 +65,7 @@ U ovom valu nije uklonjena nijedna: oba preostala čuvara imena iz mosta (`devic
 
 Redoslijed je isti kao u P-052; svaki val ostavlja `npm test`, `npm run lint`, `npm run test:e2e`, `node test/e2e/podaci.mjs` i `node test/e2e/csp.mjs` zelenima, a broj imena u mostu pada.
 
-1. **Bilježnica** (`notebook.js`, `sheets-ui.js`, `shelf.js`, `word.js`, `versions.js`; `draft.js`, `papers.js` i `compact11.js` već su moduli): `papers` i `draft` imaju testove granica; `notebook.js` ovisi o `storeDoc` i `db`, pa se prije njega seli `studio.js` (pohrana: `initStorage`, `storeDoc`, `digest`, `db`) i `bilj13.js`. `papers.js`, `draft.js` i `compact11.js` preseljeni su u val 2 (vidi gore); ovdje još nestaju `digest` i `db` iz obratnog mosta. Koordinirati s poslom oko zamjene `execCommand` i lijenog učitavanja.
+1. **Bilježnica** (`notebook.js`, `sheets-ui.js`, `shelf.js`, `word.js`, `versions.js`; `draft.js`, `papers.js` i `compact11.js` već su moduli): `papers` i `draft` imaju testove granica; `notebook.js` ovisi o `storeDoc` i `db`, pa se prije njega seli `studio.js` (pohrana: `initStorage`, `storeDoc`, `digest`, `db`) i `bilj13.js`. `papers.js`, `draft.js` i `compact11.js` preseljeni su u val 2 (vidi gore); `digest` i `icon` su izvučeni iz `studio.js` u `podaci/jezgra.js` (nestao je `digest` iz obratnog mosta); `db` ostaje. Koordinirati s poslom oko zamjene `execCommand` i lijenog učitavanja.
 2. **Platno** (`ink.js`, `snimke13.js`, `board.js`, `mesh.js`, `design.js`, `media.js`): stanje platna (`doc`, `ctx`, `scale`, `sheetView`) postaje izričit objekt konteksta umjesto globala; `Ink` nestaje iz obratnog mosta.
 3. **Reprodukcija i stablo** (`replay11.js`, `tree11.js`, `moments.js`, `versions.js`): ovise o platnu, pa nakon vala 2.
 4. **Dijeljenje i sinkronizacija** (`share11.js`, `sync11.js`, `peer10.js`, `curate10.js`, `recovery11.js`, `devices.js`, `connect.js`, `bridge10.js`, `izvoz12.js`, `paket12.js`): `verifyProof` i `connect.js` ovdje; odluka o ugovoru `paket12.js` (Connect u Nodeu) donosi se prije selidbe.

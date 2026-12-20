@@ -3,6 +3,7 @@
 // Potezi se vraćaju u dijelovima, pa glavna nit nikad ne prima jednu golemu poruku.
 // Provjera poteza (Ink.validate) ide na glavnoj niti po dijelovima uz predah.
 // Gdje Worker nije moguć, isti se posao radi na glavnoj niti, ali provjera ostaje u dijelovima.
+import { digest } from './jezgra.js';
 export const Radnik13=(()=>{
  // Izvršava se unutar Workera: nema pristupa ničemu izvan ove funkcije.
  function workerMain(){
