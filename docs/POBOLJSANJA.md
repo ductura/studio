@@ -1045,6 +1045,8 @@ Završeno: `Studiji.programText(id, zapis)` vraća C program starog zapisa ili o
 
 Dodati skriptu koja iz izgrađenog CSS-a ispisuje svojstva istog selektora definirana u više datoteka, kao test; prije spajanja slojeva snimiti snimke (mobilno 390x844, stolno 1440x900) svih 12 studija iz regresije i usporediti piksele nakon svakog spajanja. Sažimanje (P-055) već hvata pogreške sintakse CSS-a.
 
+Alat `npm run snimci` (stabilnost snimanja): dva snimanja iste izvedbe daju 0 različitih piksela (prag 0, 7 uzastopnih snimanja, sve 80 slika). Uzroci šuma: (1) uvod „Prvi koraci“ se otvara ovisno o vremenu (od #121 ga preskače otvoren dijalog), pa snimač sada izričito postavlja `start` u `ductura.studio.ux13` (samo prizor `prvi-koraci` ga ne dobiva i čeka dijalog); (2) zamrzavanje animacija i kursora uvedeno je tek nakon prvog crtanja, sada je init skripta; (3) snimka čeka `document.fonts.ready` i stabilan raspored; (4) polupikselni položaj zaglavlja crtao se u dva do tri oblika (2 do 70 piksela u bilježnici) zbog GPU kompozicije i djelomičnog rastera, pa se preglednik pokreće sa `--disable-gpu-compositing --disable-partial-raster --disable-lcd-text`. Samo `test/e2e/snimci.mjs`, aplikacija se ne mijenja.
+
 ### P-054: document.execCommand
 
 Pozive (notebook.js 4, sheets-ui.js 1) prvo izolirati u jednu funkciju, a test oblikovanja (podebljano, popis, citat) dodati u regresiju prije prelaska na `beforeinput`.
