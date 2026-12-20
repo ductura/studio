@@ -1,7 +1,9 @@
 // Studiji: oblikovanje jednadžbi i CSV za hrvatski Excel (P-064, P-069).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -40,6 +42,46 @@ test('jednadžba: 20 slučajeva bez 1x, 0x i "+ -"', () => {
 test('LaTeX izvoz jednadžbe', () => {
   assert.equal(F.latex(0, 1, 0, -2), 'y = x^{2} - 2');
   assert.equal(F.latex(0, 0.5, 0, 0, 'f(x)'), 'f(x) = 0.5x^{2}');
+});
+
+test('nove vrste funkcija: zapis (eksponencijalna, logaritamska, kosinus)', () => {
+  const cases = [
+    [4, 2, 0.5, 1, 'y = 2e^(0,5x) + 1'], [4, 1, -1, 0, 'y = e^(−x)'], [4, -1, 1, 0, 'y = −e^(x)'],
+    [4, 3, 0, 2, 'y = 5'], [4, 0, 2, 2, 'y = 2'],
+    [5, 1, 0, 0, 'y = ln(x)'], [5, 2, 2, 0, 'y = 2 ln(x + 2)'], [5, -1, -2, 1.5, 'y = −ln(x − 2) + 1,5'], [5, 0, 1, 3, 'y = 3'],
+    [6, 1, 1, 0, 'y = cos(x)'], [6, -2, 0.5, 1, 'y = −2 cos(0,5x) + 1'], [6, 0, 1, 0, 'y = 0'],
+  ];
+  for (const [fn, a, b, c, want] of cases) assert.equal(F.equation(fn, a, b, c), want, JSON.stringify([fn, a, b, c]));
+});
+
+test('nove vrste funkcija: vrijednosti i područje definicije', () => {
+  const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + ' != ' + y);
+  close(F.value(4, 2, 0.5, 1, 2), 2 * Math.E + 1);
+  close(F.value(5, 2, 2, 0, 1), 2 * Math.log(3));
+  close(F.value(6, 2, 1, 1, Math.PI), -1);
+  assert.ok(Number.isNaN(F.value(5, 1, 2, 0, -2)), 'logaritam: x = -b nije definiran');
+  assert.ok(Number.isNaN(F.value(5, 1, 2, 0, -5)), 'logaritam: izvan područja');
+  assert.ok(Number.isNaN(F.value(4, 10, 10, 0, 1000)), 'preljev je nedefiniran, ne beskonačan');
+  assert.equal(F.domain(5, 2), 'x > −2');
+  assert.equal(F.domain(5, -2), 'x > 2');
+  assert.equal(F.domain(0, 2), '');
+});
+
+test('stare vrste funkcija: vrijednosti kao prije P-064', () => {
+  for (const x of [-10, -2.5, 0, 0.3, 7]) {
+    assert.equal(F.value(0, 1.5, -2, 3, x), 1.5 * x * x + -2 * x + 3);
+    assert.equal(F.value(1, 1.5, -2, 3, x), 1.5 * x + -2);
+    assert.equal(F.value(2, 1.5, -2, 3, x), 1.5 * Math.sin(-2 * x) + 3);
+  }
+  assert.ok(Number.isNaN(F.value(3, 1, 1, 1, 0)));
+});
+
+test('LaTeX izvoz: nove vrste funkcija', () => {
+  assert.equal(F.latex(4, 2, 0.5, 1, 'f(x)'), 'f(x) = 2e^{0.5x} + 1');
+  assert.equal(F.latex(4, 1, -1, 0), 'y = e^{-x}');
+  assert.equal(F.latex(5, -1, -2, 1.5, 'f(x)'), 'f(x) = -\\ln(x - 2) + 1.5');
+  assert.equal(F.latex(6, 2, 1, 0), 'y = 2 \\cos(x)');
+  assert.equal(F.latex(2, 2, 1, 1.5), 'y = 2 \\sin(x) + 1.5');
 });
 
 test('CSV: BOM, točka-zarez, decimalni zarez, CRLF', () => {
@@ -106,7 +148,7 @@ test('likovna: plava i žuta daju zelenkast ton (pigment), svjetlo ostaje RGB (P
 });
 
 test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE netlista (P-061)', () => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   // Referenca: V1=10 V (lijevo), V2=4 V (desno), R1=100 Ω, R2=200 Ω, R3=300 Ω (sredina).
   // Čvor A spojen V1+ preko R1, čvor B V2+ preko R2, A i B preko R3? Jednostavnije: dva izvora u petlji s R1,R2:
   // struja u petlji I = (10-4)/(100+200)=0,02 A; napon na R1 = 2 V.
@@ -141,8 +183,61 @@ test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE net
   assert.equal((net.match(/^V\d/gm) || []).length, 2);
 });
 
+test('elektrotehnika: strujni izvor, kondenzator (prekid) i zavojnica (kratki spoj) u DC-u (P-061)', (t) => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
+  const p = (type, n) => ({ type, x: 100, y: 100, r: 0, n });
+  // V1=10 V preko R1=100 u čvor A; u A: R2=400 prema masi, strujni izvor 10 mA prema A, kondenzator A-masa,
+  // zavojnica u nizu s R3=50 prema masi. Referenca: Va (1/100+1/400+1/50) = 10/100 + 0,01 -> Va = 44/13 V.
+  const s = {
+    parts: [p('V', 10), p('R', 100), p('R', 400), p('A', 0.01), p('C', 1e-6), p('H', 1e-3), p('R', 50)], selected: 0,
+    wires: [[1, 2], [3, 4], [5, 0], [6, 0], [7, 3], [8, 3], [9, 0], [10, 3], [11, 12], [13, 0]],
+  };
+  const va = 44 / 13, r = sig.solve(s);
+  assert.ok(sig.validDC(s));
+  assert.equal(r.short, false);
+  assert.ok(Math.abs(r.volts[3] - va) < 1e-9, 'Va=' + r.volts[3]);
+  assert.ok(Math.abs(r.currents[0] - (10 - va) / 100) < 1e-9, 'I1=' + r.currents[0]);
+  assert.ok(Math.abs(r.currents[3] - 0.01) < 1e-12, 'strujni izvor daje zadanu struju');
+  assert.ok(Math.abs(r.currents[5] - va / 50) < 1e-9, 'struja zavojnice=' + r.currents[5]);
+  assert.equal(r.readings[4].amp, 0, 'kondenzator ne vodi istosmjernu struju');
+  assert.ok(Math.abs(r.readings[4].u - va) < 1e-9, 'napon kondenzatora');
+  assert.ok(Math.abs(r.readings[5].u) < 1e-9 && Math.abs(r.readings[6].u - va) < 1e-9, 'zavojnica nema pad napona');
+  // Kondenzator u nizu s otpornikom prekida granu: struja izvora je nula, otpornik nema pad napona
+  const open = { parts: [p('V', 5), p('C', 1e-6), p('R', 100)], selected: 0, wires: [[1, 2], [3, 4], [5, 0]] };
+  const o = sig.solve(open);
+  assert.equal(o.short, false);
+  assert.equal(o.current, 0);
+  assert.ok(Math.abs(o.readings[2].u) < 1e-12);
+  // Zavojnica paralelno s izvorom je kratki spoj, zavojnica koja premošćuje otpornik ga isključuje
+  assert.equal(sig.solve({ parts: [p('V', 5), p('H', 1e-3)], selected: 0, wires: [[0, 2], [1, 3]] }).short, true);
+  const by = { parts: [p('V', 6), p('R', 100), p('R', 200), p('H', 1e-3)], selected: 0, wires: [[1, 2], [3, 4], [5, 0], [4, 7], [5, 6]] };
+  const b = sig.solve(by);
+  assert.ok(Math.abs(b.currents[0] - 0.06) < 1e-9, 'I=' + b.currents[0]);
+  // Granice vrijednosti novih elemenata
+  assert.ok(!sig.validDC({ ...s, parts: [...s.parts.slice(0, 4), p('C', 0), ...s.parts.slice(5)] }));
+  assert.ok(!sig.validDC({ ...s, parts: [...s.parts.slice(0, 3), p('A', 11), ...s.parts.slice(4)] }));
+  // SPICE: I n+ n- teče od n+ kroz izvor, C i L su stvarni elementi
+  const net = sig.netlist(s);
+  assert.match(net, /^I1 \S+ \S+ DC 0\.01$/m);
+  assert.match(net, /^C1 \S+ \S+ 0\.000001$/m);
+  assert.match(net, /^L1 \S+ \S+ 0\.001$/m);
+  // C program daje iste napone i struje (ako postoji prevoditelj)
+  if (spawnSync('cc', ['--version']).status !== 0) return t.skip('nema C prevoditelja');
+  const dir = mkdtempSync(join(tmpdir(), 'krug-'));
+  try {
+    writeFileSync(join(dir, 'k.c'), sig.cProgram(s));
+    const build = spawnSync('cc', ['-Wall', '-Werror', '-o', join(dir, 'k'), join(dir, 'k.c'), '-lm'], { encoding: 'utf8' });
+    assert.equal(build.status, 0, build.stderr);
+    const out = spawnSync(join(dir, 'k'), { encoding: 'utf8' }).stdout;
+    const got = Object.fromEntries([...out.matchAll(/^(\S+) = (\S+) [VA]$/gm)].map((m) => [m[1], Number(m[2])]));
+    assert.ok(Math.abs(got['U(N2)'] - va) < 1e-5, out);
+    assert.ok(Math.abs(got['I(V1)'] - r.currents[0]) < 1e-5, out);
+    assert.ok(Math.abs(got['I(V2)'] - r.currents[5]) < 1e-5, out);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const q = sig.quantize([[0.07, 3, 0.9, 0], [1.46, 5, 0.1, 1], [2.26, 7, 1.6, 2]], 0.5);
   assert.deepEqual(JSON.parse(JSON.stringify(q)), [[0, 3, 1, 0], [1.5, 5, 0.5, 1], [2.5, 7, 1.5, 2]]);
   assert.equal(sig.quantize([[1.3, 0, 1, 0]], 0)[0][0], 1.3);
@@ -160,6 +255,23 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
   assert.ok(!sig.keyboard.valid({ bpm: 90, instrument: 6, notes: [] }));
 });
 
+test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
+  const chunk = (tag, body) => [...Buffer.from(tag), 0, 0, 0, body.length, ...body];
+  const head = [...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 2, 0, 96];
+  const tempoTrack = chunk('MTrk', [0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0xff, 0x2f, 0]); // 60 BPM
+  // C4 uključen, running status za E4, isključivanje s nultom brzinom (running status), pa nota nakon VLQ razmaka od 2 doba (3. doba)
+  const notes = chunk('MTrk', [0, 0x90, 60, 100, 0, 64, 100, 0x60, 60, 0, 0, 64, 0, 0x81, 0x40, 0x43, 100, 0x81, 0x40, 0x43, 0, 0, 0xff, 0x2f, 0]);
+  const m = sig.parseMidi(Uint8Array.from([...head, ...tempoTrack, ...notes]));
+  assert.equal(m.bpm, 60);
+  assert.deepEqual(JSON.parse(JSON.stringify(m.notes.map(([t, p, d]) => [t, p, d]))), [[0, 0, 1], [0, 4, 1], [3, 7, 2]]);
+  assert.throws(() => sig.parseMidi(Uint8Array.from([...Buffer.from('RIFF'), ...new Array(40).fill(0)])));
+  // kašnjenje 100 ms pri 120 BPM = 0,2 dobe unatrag, ali nikad prije početka
+  assert.ok(Math.abs(sig.compensate(2, 0.1, 120, 0) - 3.8) < 1e-9);
+  assert.equal(sig.compensate(0.05, 0.1, 120, 0), 0);
+  assert.equal(sig.compensate(1, 0, 120, 8), 10);
+});
+
 test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
   const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const s = va.graphic.initial();
@@ -173,15 +285,72 @@ test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
   const page = s.pages[0];
   const old = va.draw(page, null, -1, 0);
   assert.match(old, /^<svg [^>]*width="1200" height="720" viewBox="0 0 600 360"/);
-  const svg = va.draw(page, null, -1, 1, false);
+  const svg = va.draw(page, null, -1, 1, '');
   assert.match(svg, /width="210mm" height="297mm"/);
-  assert.match(va.draw(page, null, -1, 4, false), /width="420mm" height="297mm"/);
-  assert.match(va.draw(page, null, -1, 6, false), /width="1920" height="1080"/);
+  assert.match(va.draw(page, null, -1, 4, ''), /width="420mm" height="297mm"/);
+  assert.match(va.draw(page, null, -1, 6, ''), /width="1920" height="1080"/);
   // novi fontovi su dopušteni, nepoznati nisu
   const t = structuredClone(s); t.pages[0].items[3].font = 4;
   assert.ok(va.graphic.valid(t));
   t.pages[0].items[3].font = 5;
   assert.ok(!va.graphic.valid(t));
+});
+
+test('grafički dizajn: formati papira, mjere i omjeri (P-063)', () => {
+  const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  assert.equal(va.formats.length, 7);
+  for (let i = 0; i < va.formats.length; i++) {
+    const b = va.board(i), [, rw, rh] = va.formats[i];
+    assert.ok(b.w <= 600 && b.h <= 360 && (b.w === 600 || b.h === 360), 'papir popunjava platno: ' + i);
+    assert.ok(Math.abs(b.w / b.h - rw / rh) < 0.01, 'omjer: ' + i);
+    assert.ok(Math.abs(b.x * 2 + b.w - 600) < 0.02 && Math.abs(b.y * 2 + b.h - 360) < 0.02, 'središnje: ' + i);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(0))), { x: 0, y: 0, w: 600, h: 360 });
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(5))), { x: 120, y: 0, w: 360, h: 360 });
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(99))), { x: 0, y: 0, w: 600, h: 360 }); // nepoznat format = zadani
+  // A3 i A4 imaju isti omjer, ali A3 je veći list: SVG nosi stvarnu mjeru
+  assert.match(va.draw({ bg: '#fff', items: [] }, null, -1, 3, ''), /width="297mm" height="420mm"/);
+});
+
+test('grafički dizajn: ispis u mjerilu, @page ima veličinu papira (P-063)', () => {
+  const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  assert.match(va.printCss(1), /@page\{size:210mm 297mm;margin:0\}svg\{width:210mm;height:297mm;max-width:none/);
+  assert.match(va.printCss(2), /@page\{size:297mm 210mm/);
+  assert.match(va.printCss(3), /@page\{size:297mm 420mm/);
+  assert.match(va.printCss(4), /@page\{size:420mm 297mm/);
+  assert.match(va.printCss(5), /@page\{size:210mm 210mm/);
+  assert.match(va.printCss(6), /@page\{size:297mm 167mm/);
+  assert.match(va.printCss(0), /@page\{size:landscape;margin:0\}/); // stari zapisi: kao prije
+  assert.ok(!/height:\d+mm/.test(va.printCss(0)));
+  assert.ok(!/—/.test(va.printCss(1)));
+});
+
+test('grafički dizajn: SVG ugrađuje korišteni font kao base64, ne vanjski URL (P-063)', async () => {
+  const fake = Buffer.from('wOF2-test-font');
+  const rule = (family, url) => ({ type: 5, cssText: '@font-face { font-family: ' + family + '; src: url("' + url + '") format("woff2"); font-weight: 700; }', style: { getPropertyValue: (k) => ({ 'font-family': family, 'font-weight': '700' })[k] } });
+  const fetched = [];
+  const va = load('visualarts10.js', {
+    registerStudio10() {}, Studiji: { exporter() {} },
+    CSSRule: { FONT_FACE_RULE: 5 }, btoa: (t) => Buffer.from(t, 'binary').toString('base64'),
+    URL, fetch: async (u) => { fetched.push(String(u)); return { arrayBuffer: async () => fake.buffer.slice(fake.byteOffset, fake.byteOffset + fake.length) }; },
+    document: { baseURI: 'http://x/', styleSheets: [{ href: 'http://x/css/fonts.css', cssRules: [rule('DM', '../fonts/dm-sans-700.woff2'), rule('Literata', 'data:font/woff2;base64,AAAA')] }] },
+  });
+  const item = (font) => ({ type: 4, x: 0, y: 0, w: 100, h: 20, fill: '#000', text: 'Ritam', font, angle: 0 });
+  const dm = { bg: '#fff', items: [item(3)] };
+  const css = await va.embedCss([dm]);
+  assert.ok(css.includes('url(data:font/woff2;base64,' + fake.toString('base64') + ')'));
+  assert.ok(!css.includes('../fonts'), 'nema relativnog URL-a');
+  assert.deepEqual(fetched, ['http://x/fonts/dm-sans-700.woff2']);
+  const svg = va.draw(dm, null, -1, 0, css);
+  assert.match(svg, /<defs><style>@font-face[^<]*DM[^<]*base64,/);
+  assert.match(svg, /font-family="DM, sans-serif"/);
+  assert.ok(!/https?:|\.\.\//.test(svg.replace('xmlns="http://www.w3.org/2000/svg"', '')), 'SVG nema vanjskih poveznica');
+  // font koji je već data: URI (samostalna datoteka) se ne dohvaća ponovno; nekorišten font se ne ugrađuje
+  assert.ok((await va.embedCss([{ bg: '#fff', items: [item(4)] }])).includes('base64,AAAA'));
+  assert.equal(await va.embedCss([{ bg: '#fff', items: [item(0), item(1)] }]), ''); // sistemski fontovi: ništa za ugraditi
+  assert.equal(fetched.length, 1);
+  // bez ugrađivanja (prikaz u aplikaciji) SVG nema <style>
+  assert.ok(!va.draw(dm, null, -1, 0, '').includes('<style>'));
 });
 
 test('programiranje: pregled ne reže retke (P-065)', () => {

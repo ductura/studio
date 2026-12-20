@@ -407,6 +407,27 @@ await flow('oblikovanje teksta bez execCommand: podebljano, kurziv, popis, citat
   assert.match(await html(), /ab<span data-fig="1" contenteditable="false">/);
 });
 
+await flow('P-003: HTML u svim tekstualnim poljima zapisa se ne izvršava, nepoznat studio pada na zadanu ikonu', async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__x = 0;
+    const evil = '<img src=x onerror="window.__x=1"><svg onload="window.__x=1"><script>window.__x=1</script>';
+    const d = newDoc(false);
+    Object.assign(d, { name: evil, folder11: evil, course11: evil, studio: evil, project: { mode: evil, title: evil, brief: evil, type: evil, area: evil, course: evil } });
+    let rejected = false;
+    try { Papers.validate(d); } catch (e) { rejected = true; }
+    docs.set(d.id, d); // izravno, mimo provjere uvoza: crta se i zapis kojeg validacija ne bi propustila
+    for (const view of ['all', 'folder', 'pin']) { try { home11(view, view === 'folder' ? evil : undefined); } catch (e) { /* prikaz smije odbiti, ne smije izvršiti */ }
+      await new Promise((ok) => setTimeout(ok, 150)); }
+    let iconThrows = false;
+    try { icon('"><img src=x onerror=window.__x=1>'); } catch (e) { iconThrows = true; }
+    return { rejected, iconThrows, flag: window.__x, fallback: hico11(evil) === hico11('book') };
+  });
+  assert.equal(r.rejected, true, 'validate mora odbiti zapis s HTML-om u polju studija');
+  assert.equal(r.iconThrows, true);
+  assert.equal(r.fallback, true, 'nepoznat studio mora pasti na ikonu knjige');
+  assert.equal(r.flag, 0, 'ugrađeni HTML se izvršio');
+});
+
 await browser.close();
 if (failed) { console.error(`${failed} tok(ova) nije prošlo`); process.exit(1); }
 console.log('regresija: svi tokovi prošli');

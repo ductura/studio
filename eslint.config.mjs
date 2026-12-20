@@ -65,6 +65,9 @@ const shared = {
   'require-yield': 'error',
 };
 
+// P-003: novi HTML iz nizova mora biti vidljiv (upozorenje); postojeća mjesta se prepisuju postupno.
+const htmlSinks = ['warn', ...['innerHTML', 'outerHTML', 'insertAdjacentHTML'].map((property) => ({ property, message: 'Slaganje HTML-a iz niza (P-003): radije DOM API; ikone samo kroz icon().' }))];
+
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'baseline/**', 'test/e2e/out/**'] },
   {
@@ -80,14 +83,14 @@ export default [
     },
     linterOptions: { reportUnusedDisableDirectives: true },
     // Deklaracije na vrhu su same globalna imena, pa se ne smiju javljati kao ponovne deklaracije ni kao neiskorištene.
-    rules: { ...shared, 'no-redeclare': 'off', 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', vars: 'local' }] },
+    rules: { ...shared, 'no-restricted-properties': htmlSinks, 'no-redeclare': 'off', 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', vars: 'local' }] },
   },
   {
     // ES moduli: izričiti import/export; klasična imena su samo za čitanje i svako je zapis u docs/MODULI.md.
     files: ['src/js/podaci/**/*.js', 'src/js/main.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals } },
     linterOptions: { reportUnusedDisableDirectives: true },
-    rules: shared,
+    rules: { ...shared, 'no-restricted-properties': htmlSinks },
   },
   {
     files: ['src/sw.js'],

@@ -5,6 +5,7 @@
 import { Pohrana13 } from './pohrana13.js';
 import { Papers } from './papers.js';
 import { Compact11 } from './compact11.js';
+import { digest } from './jezgra.js';
 export const Migracije13=(()=>{
  const CURRENT=12;
  const steps=[
@@ -33,7 +34,7 @@ export const Migracije13=(()=>{
  // Sažetak za usporedbu prije i poslije: broj događaja i otisak sadržaja.
  async function fingerprint(d){
    const text=JSON.stringify(Papers.pack(d));
-   return {events:d.strokes.length+(d.edits?.length||0)+(d.board?.length||0)+(d.audit?.length||0),hash:typeof digest==='function'?await digest(text):text.length};
+   return {events:d.strokes.length+(d.edits?.length||0)+(d.board?.length||0)+(d.audit?.length||0),hash:await digest(text)};
  }
  const same=(a,b)=>a.events===b.events&&a.hash===b.hash;
  

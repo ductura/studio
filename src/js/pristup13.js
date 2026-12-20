@@ -33,12 +33,12 @@ var Pristup13=(()=>{
     });
     tablica(o,'Prihodi, rashodi i stanje novca po mjesecima',['Mjesec','Prihodi','Rashodi','Rezultat','Stanje'],redovi);
    }else if(key==='math'&&typeof s.a==='number'){
-    const f=x=>[s.a*x*x+s.b*x+s.c,s.a*x+s.b,s.a*Math.sin(s.b*x)+s.c][s.fn];
+    const f=x=>Format13.value(s.fn,s.a,s.b,s.c,x);
     if(s.fn===3)o.textContent='Prazna koordinatna mreža.';
     else{
-     const ime=['parabola','pravac','sinusoida'][s.fn],red=[];
-     for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+broj(f(x))]);
-     tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+broj(f(s.x)),['Točka','Vrijednost'],red);
+     const ime=['parabola','pravac','sinusoida','','eksponencijalna funkcija','logaritamska funkcija','kosinusoida'][s.fn],red=[];
+     for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+(Number.isNaN(f(x))?'nije definirano':broj(f(x)))]);
+     tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
    }else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
   }catch{o.textContent='';}
