@@ -149,18 +149,25 @@ function deviceMenu(){
  el('p','Za prijenos na istoj Wi-Fi mreži pokreni Ductura Connect na računalu. Skeniraj QR kod i preuzmi šifriranu datoteku. Ovdje je otvori uz broj prikazan na računalu.');
  btn('Povratak',connectMenu,'minor');
 }
-function handoff7(){
+function handoff7(loaded=false){
  if(doc===sample){modal('Prenesi u Ducturu');el('p','Najprije otvori bilješku ili napravi vlastiti projekt.');btn('Studiji',studios);return;}
- const source=visibleNote();const box=modal('Prenesi u Ducturu','handoff');
- const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
- const blocks=Draft.blocks(root).filter(b=>b.style!=='art');
+ const source=visibleNote();
+ const items=Papers.ids(source).map(n=>latestItem(source,n));
+ // The dialog must open in this same call, because ux13 records its opener (for Back) only then. If an old circuit record
+ // needs the circuit group, load it first and call handoff7 again through its global name; if loading fails, krug.c is left out.
+ if(!loaded&&items.some(i=>i?.kind==='circuit')&&!Studiji.hasProgram('circuit')&&typeof Ucitavanje!=='undefined'){
+   return Ucitavanje.studio('circuit').catch(()=>{}).then(()=>window.handoff7(true));
+ }
  const files=[];
- for(const n of Papers.ids(source)){
-   const item=latestItem(source,n);
+ for(const item of items){
    if(item?.kind==='code')files.push(...item.files);
    if(item?.kind==='pro10'&&item.mode==='code')files.push(...item.state.files.map(({name,body})=>({name,body})));
-   if(item?.kind==='circuit')files.push({name:'krug.c',body:Media.code(item)});
+   // The C program of an old circuit record comes from the studio registry (its group loads on demand).
+   if(item?.kind==='circuit'){try{files.push({name:'krug.c',body:Studiji.programNow('circuit',item)});}catch{}}
  }
+ const box=modal('Prenesi u Ducturu','handoff');
+ const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
+ const blocks=Draft.blocks(root).filter(b=>b.style!=='art');
  el('small','U studentskom editoru otvori „Uvezi tekst iz datoteke”, odaberi IPYNB i pregledaj sadržaj. Odabrani tekst i kod prenose se bez privatne povijesti.');
  const list=el('div','',box,'review7');
  const flags=[];

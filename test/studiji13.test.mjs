@@ -148,7 +148,7 @@ test('likovna: plava i žuta daju zelenkast ton (pigment), svjetlo ostaje RGB (P
 });
 
 test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE netlista (P-061)', () => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   // Referenca: V1=10 V (lijevo), V2=4 V (desno), R1=100 Ω, R2=200 Ω, R3=300 Ω (sredina).
   // Čvor A spojen V1+ preko R1, čvor B V2+ preko R2, A i B preko R3? Jednostavnije: dva izvora u petlji s R1,R2:
   // struja u petlji I = (10-4)/(100+200)=0,02 A; napon na R1 = 2 V.
@@ -184,7 +184,7 @@ test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE net
 });
 
 test('elektrotehnika: strujni izvor, kondenzator (prekid) i zavojnica (kratki spoj) u DC-u (P-061)', (t) => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const p = (type, n) => ({ type, x: 100, y: 100, r: 0, n });
   // V1=10 V preko R1=100 u čvor A; u A: R2=400 prema masi, strujni izvor 10 mA prema A, kondenzator A-masa,
   // zavojnica u nizu s R3=50 prema masi. Referenca: Va (1/100+1/400+1/50) = 10/100 + 0,01 -> Va = 44/13 V.
@@ -237,7 +237,7 @@ test('elektrotehnika: strujni izvor, kondenzator (prekid) i zavojnica (kratki sp
 });
 
 test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const q = sig.quantize([[0.07, 3, 0.9, 0], [1.46, 5, 0.1, 1], [2.26, 7, 1.6, 2]], 0.5);
   assert.deepEqual(JSON.parse(JSON.stringify(q)), [[0, 3, 1, 0], [1.5, 5, 0.5, 1], [2.5, 7, 1.5, 2]]);
   assert.equal(sig.quantize([[1.3, 0, 1, 0]], 0)[0][0], 1.3);
@@ -256,7 +256,7 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
 });
 
 test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
-  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const chunk = (tag, body) => [...Buffer.from(tag), 0, 0, 0, body.length, ...body];
   const head = [...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 2, 0, 96];
   const tempoTrack = chunk('MTrk', [0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0xff, 0x2f, 0]); // 60 BPM
