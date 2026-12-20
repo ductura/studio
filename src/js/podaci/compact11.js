@@ -1,7 +1,6 @@
-'use strict';
 // This codec is local to IndexedDB. Exports, fingerprints and the in-memory
 // model always use the expanded structure. Never patch the live document.
-const Compact11=(()=>{
+export const Compact11=(()=>{
  const tag='ductura-local-11.1',cache=new WeakMap();
  const bytes=new TextEncoder();
  const check=ok=>{if(!ok)throw Error('Oštećen lokalni zapis Studija.');};
@@ -148,4 +147,3 @@ const Compact11=(()=>{
  }
  return {pack,unpack,snapshot,size};
 })();
-if(typeof module!=='undefined')module.exports=Compact11;

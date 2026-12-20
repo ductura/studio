@@ -3,6 +3,8 @@
 // nikad ne mijenjaju sadržaj koji ulazi u otisak (Papers.pack). Izvorni zapis ostaje u
 // pohrani (store backup13) dok nova verzija nije potvrđena ponovnim čitanjem.
 import { Pohrana13 } from './pohrana13.js';
+import { Papers } from './papers.js';
+import { Compact11 } from './compact11.js';
 export const Migracije13=(()=>{
  const CURRENT=12;
  const steps=[
