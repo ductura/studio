@@ -53,8 +53,8 @@ function editItem(d){
  btn('Spremi naziv',save);
  opt('pin',d.pinned?'Otkvači':'Prikvači na vrh','',()=>{d.pinned=!d.pinned;storeDoc(d,false);library(true);});
  opt('copy','Napravi kopiju','',()=>makeCopy(d.name.slice(0,49)+' · kopija',d));
- opt('lock','Šifrirana kopija','Datoteka i odvojeni kod za drugi uređaj',()=>lockedCopy8(d));
- opt('wave','Nešifrirana kopija (.json)','Uključuje i obrisani tekst i poteze',()=>{close();backup(d);});
+ opt('lock','Šifrirana kopija (.dkopija)','Zadano: datoteka i odvojeni kod za drugi uređaj',()=>lockedCopy8(d),undefined,true);
+ opt('wave','Nešifrirana kopija (.json)','Samo uz potvrdu: čitljiva bez koda',()=>plainCopy8(d));
  const remove=opt('trash','Premjesti u koš','Bilješku možeš vratiti iz koša.',()=>{
     if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);
     if(doc===d)useDoc(sample);

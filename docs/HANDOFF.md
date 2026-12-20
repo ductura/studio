@@ -1,6 +1,6 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 19. 12. 2026. navečer. Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 20. 12. 2026. (nakon vala 2). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
 
 ## Što je Studio
 
@@ -12,7 +12,8 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | --- | --- |
 | `ductura/.github` #221, #222, #223 | Plan V12: arhitektura dviju aplikacija, odluke vlasnika, paketi 0 do 8 |
 | `ductura/studio` #1 (spojen) | Temelj: PWA i rad bez mreže, trajna pohrana, olovka i tablet, izvoz `.ductura`, šest popravaka V11, CI |
-| `ductura/studio` #89 (otvoren) | 59 poboljšanja iz `docs/POBOLJSANJA.md` (sigurnost, podaci, pristupačnost, UX, studiji, testovi i build); zatvara 59 issuea kad se spoji |
+| `ductura/studio` #89 (spojen) | 59 poboljšanja iz `docs/POBOLJSANJA.md` (sigurnost, podaci, pristupačnost, UX, studiji, testovi i build) |
+| `ductura/studio` #90 do #96 (spojeni) | Val 2: alat za vizualne snimke (`npm run snimci`), P-054, P-049 (1. dio), P-048 (1. dio), P-050, P-017 (djelomično), P-031 |
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -38,15 +39,13 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 
 ## Sljedeći koraci, redom
 
-1. Pregledati i spojiti `ductura/studio` #89 (CI mora biti zelen; posao `e2e` traje nekoliko minuta).
-2. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u).
-3. Val 2, jedan agent i redom, ne paralelno (dira sve datoteke):
-   - P-050 je riješen (9 CSS datoteka, tokeni, test `test/css.test.mjs`); preostali `!important` su opravdane iznimke s komentarom,
-   - P-048 i P-052 moduli umjesto ~370 globalnih imena,
-   - P-049 dupli registri studija (Labs i Pro10),
-   - P-017 odgođeno učitavanje studija,
-   - P-054 zamjena `document.execCommand`,
-   - P-031 svođenje 68 prijeloma na 3 do 4.
+1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME.
+2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
+   - P-049, 2. dio: krug, glazba i grafika još imaju dvije izvedbe (desk i Pro10); treba pretvorba starih zapisa u Pro10 (`regresija.mjs` još traži stari obrazac za glazbu),
+   - P-048 i P-052, sljedeći dijelovi po `docs/MODULI.md` (bilježnica, platno, replay i stablo, dijeljenje i sinkronizacija, studiji); `paket12.js` čeka odluku o ugovoru s Connectom,
+   - P-017, nastavak: početni JS je oko 400 KB (cilj 250 KB); odgoditi tree11, replay11, recovery11, labs, desk, studies; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
+   - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
+3. Jednom viđen pad `test/e2e/ucitavanje.mjs` na samostalnom HTML-u (`docs is not defined`, stranica napusti dokument); uzrok nije potvrđen, sumnja na `history.go(-n)` u povratnom stogu `ux13.js` (komentar na #95).
 4. Preostali zadaci: P-058 (ISO 286, DXF), P-007, P-041, djelomični P-003, P-032, P-061 do P-063.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
 6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
@@ -79,8 +78,8 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Prvo: provjeri CI na PR #89 i popravi ako nešto pada, pa mi javi je li spreman za spajanje.
-Zatim predloži plan za val 2 (P-050, P-048/052, P-049, P-017, P-054, P-031) kao niz manjih PR-ova,
-jedan po jedan, s regresijom nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
+Val 2 je spojen (#90 do #96). Predloži nastavak iz koraka 2 u "Sljedeći koraci" (P-049 2. dio,
+sljedeći dio P-048 po docs/MODULI.md, nastavak P-017) kao niz manjih PR-ova s regresijom i
+npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
