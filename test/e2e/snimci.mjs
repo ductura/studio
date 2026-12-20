@@ -6,7 +6,11 @@
 // Mogućnosti: --prag <postotak> (zadano 0.1), --tolerancija <0-255 po kanalu> (zadano 3, upija šum zamućenja),
 //             --samo <dio imena> (npr. studio-math ili 1024), CHROME=/put/do/chrome.
 // Sat, slučajni brojevi, animacije i treperenje kursora su zamrznuti pa dva snimanja iste izvedbe daju 0 razlike.
-import { mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+// Zamrzavanje vrijedi od prvog crtanja (init skripta), a stanje uvoda "Prvi koraci" snimač postavlja izričito
+// (ux13 postavka start): samo prizor prvi-koraci ga dobiva, svi ostali ga imaju već označenog kao viđenog.
+// Snimka se uzima tek kad su fontovi učitani i kad se raspored dva okvira za redom nije promijenio; preglednik se
+// pokreće bez GPU kompozicije (vidi launchArgs).
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -81,14 +85,31 @@ mkdirSync(outDir, { recursive: true });
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { console.error('Nema paketa playwright. Instaliraj ga: npm ci'); process.exit(2); }
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+// Zastavice: bez GPU kompozicije i djelomičnog rastera. Inače se polupikselni položaj zaglavlja (y = 11,5) crta u
+// dva do tri različita oblika (isti raspored, 2 do 70 piksela razlike u bilježnici), ovisno o tome kad kompozitor osvježi pločice.
+const launchArgs = ['--disable-gpu-compositing', '--disable-partial-raster', '--disable-lcd-text'];
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox', ...launchArgs] } : { args: launchArgs });
 
 const FREEZE_CSS = '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 const FREEZE_JS = `(()=>{
   const T=Date.UTC(2026,0,15,10,0,0),R=Date;
   const F=function(...a){return a.length?new R(...a):new R(T)};F.prototype=R.prototype;F.now=()=>T;F.UTC=R.UTC;F.parse=R.parse;window.Date=F;
+  // Stil mora postojati prije prvog crtanja; u init skripti dokument još nema korijenski element.
+  const css=${JSON.stringify(FREEZE_CSS)},add=()=>{const st=document.createElement('style');st.textContent=css;(document.head||document.documentElement).appendChild(st);};
+  if(document.documentElement)add();else new MutationObserver((m,o)=>{if(document.documentElement){o.disconnect();add();}}).observe(document,{childList:true});
   let s=12345;Math.random=()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296};
 })()`;
+
+// Postavka uvoda: ux13 sprema JSON pod ključ ductura.studio.ux13; start=true znači da je uvod već viđen.
+const seenIntro = "try{const k='ductura.studio.ux13',o=JSON.parse(localStorage.getItem(k)||'{}');o.start=true;localStorage.setItem(k,JSON.stringify(o))}catch{}";
+// Čeka fontove i stabilan raspored (isti pravokutnici svih elemenata u dva uzastopna okvira), pa tek onda snima.
+const settle = (page) => page.evaluate(async () => {
+  await document.fonts.ready;
+  const sig = () => { let h = ''; for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(); h += r.x + ',' + r.y + ',' + r.width + ',' + r.height + ';'; } return h; };
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  let prev = '', same = 0;
+  for (let i = 0; i < 120 && same < 3; i++) { await frame(); const cur = sig(); same = cur === prev ? same + 1 : 0; prev = cur; }
+});
 
 // Svaki prikaz: ime i funkcija koja ga otvara u svježoj stranici.
 const wait = (page, ms = 500) => page.waitForTimeout(ms);
@@ -99,7 +120,7 @@ const studioCard = async (page, key) => {
 const closeDialog = async (page) => { await page.evaluate('dialog.open&&close()'); await wait(page, 300); };
 const SCENES = [
   ['pocetna', async (page) => { await page.evaluate('home11()'); await wait(page); }],
-  ['prvi-koraci', async () => {}],
+  ['prvi-koraci', async (page) => { await page.waitForFunction(() => !!document.querySelector('dialog[open][data-page="start13"]'), null, { timeout: 15000 }); }],
   ['biljeznica', async (page) => { await closeDialog(page); }],
   ['biljeznica-primjer', async (page) => { await page.goto(file + '?primjer=kuca'); await wait(page, 1200); await closeDialog(page); }],
   ['platno', async (page) => { await closeDialog(page); await page.locator('#board7').click({ timeout: 5000 }); await wait(page, 900); }],
@@ -117,6 +138,7 @@ for (const width of WIDTHS) {
     if (only && !id.includes(only)) continue;
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, reducedMotion: 'reduce', bypassCSP: true, locale: 'hr-HR', timezoneId: 'UTC' });
     await ctx.addInitScript(FREEZE_JS);
+    if (name !== 'prvi-koraci') await ctx.addInitScript(seenIntro);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -127,7 +149,9 @@ for (const width of WIDTHS) {
       await wait(page, 600);
       await run(page);
       await page.addStyleTag({ content: FREEZE_CSS });
-      await page.screenshot({ path: join(outDir, id + '.png'), animations: 'disabled', caret: 'hide' });
+      await settle(page);
+      const shot = await page.screenshot({ animations: 'disabled', caret: 'hide' });
+      writeFileSync(join(outDir, id + '.png'), shot);
       count++;
     } catch (e) { failed++; console.error(`FAIL ${id}: ${String(e.message).split('\n')[0]}`); }
     if (errors.length) console.error(`pogreške u ${id}:`, errors);
