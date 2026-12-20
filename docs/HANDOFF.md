@@ -19,6 +19,12 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | `ductura/studio` #109 do #112 i #114 (spojeni) | Plan vala „Platno” (`docs/PLAN-PLATNO.md`, koraci K1 do K17); P-061 (strujni izvor, kondenzator, zavojnica, izvoz SPICE), P-064 (eksponencijalni, logaritamski i kosinusni graf, izvoz `.tex`), P-063 (fontovi ugrađeni u SVG kao base64, CSS ispisa po formatu papira), P-062 (kompenzacija kašnjenja iz `AudioContext`) |
 | `ductura/studio` #116 do #118 (spojeni) | P-003 djelomično (zatvoren popis ikona u `icon()`, `hico11` pada na knjigu, upozorenje lintera za `innerHTML`); P-049 dovršen (`krug.c` iz registra `Studiji`, uklonjen `Media.code`); P-017 L1 (`boardOpen` u lijenoj skupini `platno`, početni JS 345 na 322 KB) |
 
+## Paket 3, priprema pilota
+
+Izvoz koristi format v1 i događaje v12 iz `docs/PAKET.md`. Prvi cilj je lokalni pregled i ručni uvoz u studentski [editor](https://github.com/ductura/Institution_front_web_chrome/tree/main/packages/app/src/host/editor/import) uz provjeru na [serveru](https://github.com/ductura/Institution_server/tree/main/server/http/import). Nacrti za zajednički pilot su [aplikacija #2540](https://github.com/ductura/Institution_front_web_chrome/pull/2540) i [server #1827](https://github.com/ductura/Institution_server/pull/1827). Cijeli postupak do ponovnog otvaranja rada, nastavnički prikaz i testovi na fizičkim uređajima još čekaju potvrdu.
+
+Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vremena ni otiska izmjene drugog poglavlja. Ograničenje datoteke u Studiju ostaje 48.000.000 bajtova. Predloženi pilot na serveru prima do 2 MiB konačnog odabira. Gumb za izravno slanje iz Studija ostaje zaseban paket 3b.
+
 ## Odluke vlasnika (ne mijenjati bez njega)
 
 - Studio mogu koristiti svi; prvotno je dio Ducture.
@@ -51,7 +57,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
 4. Preostali zadaci: ostatak P-003 (88 mjesta s `innerHTML` prepisati na sigurnu gradnju, zatim upozorenje lintera u pogrešku; Trusted Types), P-061 (preostaje AC analiza); uz P-058 ostaje hvatanje točaka u `profiles.js`.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
-6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
+6. Glavna Ductura: uvoz paketa `.ductura` u `Institution_front_web_chrome` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
 
 ## Naredbe
 

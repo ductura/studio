@@ -28,6 +28,13 @@ async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(file + query);
   await page.waitForFunction("typeof storage11!=='undefined'&&storage11.status!=='loading'", null, { timeout: 15000 });
+  // First steps may open asynchronously after storage settles. Wait for the
+  // actual decision so that it cannot cover the next studio dialog.
+  if (!query) {
+    await page.waitForFunction(() => Ux13.get('start', false), null, { timeout: 15000 });
+    const skip = page.getByRole('button', { name: 'Preskoči', exact: true });
+    if (await skip.isVisible()) await skip.click();
+  }
   await page.waitForTimeout(600);
   return { ctx, page, errors };
 }
