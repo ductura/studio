@@ -273,8 +273,9 @@ await check('P-075/P-076: pretraga sadržaja (kod, platno) i oznake uz mape', as
   assert.match(await page.locator('.homeCard11').first().textContent(), /Seminar/);
   assert.match(await page.locator('.snippet13').textContent(), /Platno/);
   await search.fill('def prosjek'); await page.waitForTimeout(300);
+  // since P-049 the code studio saves {kind:'pro10',mode:'code',state:{i,files}}, so the jump sets state.i
   await page.locator('.homeCard11 .openCard11').first().click(); await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(() => latestItem(docs.get([...docs.values()].find((d) => d.name === 'Programiranje 1').id), 1)?.idx), 1);
+  assert.equal(await page.evaluate(() => latestItem(docs.get([...docs.values()].find((d) => d.name === 'Programiranje 1').id), 1)?.state?.i), 1);
   // oznake: projekt s dvije oznake pojavljuje se pod obje
   await page.evaluate(() => { home11('all'); });
   await page.waitForTimeout(300);
