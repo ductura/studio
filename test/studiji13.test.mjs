@@ -42,6 +42,46 @@ test('LaTeX izvoz jednadžbe', () => {
   assert.equal(F.latex(0, 0.5, 0, 0, 'f(x)'), 'f(x) = 0.5x^{2}');
 });
 
+test('nove vrste funkcija: zapis (eksponencijalna, logaritamska, kosinus)', () => {
+  const cases = [
+    [4, 2, 0.5, 1, 'y = 2e^(0,5x) + 1'], [4, 1, -1, 0, 'y = e^(−x)'], [4, -1, 1, 0, 'y = −e^(x)'],
+    [4, 3, 0, 2, 'y = 5'], [4, 0, 2, 2, 'y = 2'],
+    [5, 1, 0, 0, 'y = ln(x)'], [5, 2, 2, 0, 'y = 2 ln(x + 2)'], [5, -1, -2, 1.5, 'y = −ln(x − 2) + 1,5'], [5, 0, 1, 3, 'y = 3'],
+    [6, 1, 1, 0, 'y = cos(x)'], [6, -2, 0.5, 1, 'y = −2 cos(0,5x) + 1'], [6, 0, 1, 0, 'y = 0'],
+  ];
+  for (const [fn, a, b, c, want] of cases) assert.equal(F.equation(fn, a, b, c), want, JSON.stringify([fn, a, b, c]));
+});
+
+test('nove vrste funkcija: vrijednosti i područje definicije', () => {
+  const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + ' != ' + y);
+  close(F.value(4, 2, 0.5, 1, 2), 2 * Math.E + 1);
+  close(F.value(5, 2, 2, 0, 1), 2 * Math.log(3));
+  close(F.value(6, 2, 1, 1, Math.PI), -1);
+  assert.ok(Number.isNaN(F.value(5, 1, 2, 0, -2)), 'logaritam: x = -b nije definiran');
+  assert.ok(Number.isNaN(F.value(5, 1, 2, 0, -5)), 'logaritam: izvan područja');
+  assert.ok(Number.isNaN(F.value(4, 10, 10, 0, 1000)), 'preljev je nedefiniran, ne beskonačan');
+  assert.equal(F.domain(5, 2), 'x > −2');
+  assert.equal(F.domain(5, -2), 'x > 2');
+  assert.equal(F.domain(0, 2), '');
+});
+
+test('stare vrste funkcija: vrijednosti kao prije P-064', () => {
+  for (const x of [-10, -2.5, 0, 0.3, 7]) {
+    assert.equal(F.value(0, 1.5, -2, 3, x), 1.5 * x * x + -2 * x + 3);
+    assert.equal(F.value(1, 1.5, -2, 3, x), 1.5 * x + -2);
+    assert.equal(F.value(2, 1.5, -2, 3, x), 1.5 * Math.sin(-2 * x) + 3);
+  }
+  assert.ok(Number.isNaN(F.value(3, 1, 1, 1, 0)));
+});
+
+test('LaTeX izvoz: nove vrste funkcija', () => {
+  assert.equal(F.latex(4, 2, 0.5, 1, 'f(x)'), 'f(x) = 2e^{0.5x} + 1');
+  assert.equal(F.latex(4, 1, -1, 0), 'y = e^{-x}');
+  assert.equal(F.latex(5, -1, -2, 1.5, 'f(x)'), 'f(x) = -\\ln(x - 2) + 1.5');
+  assert.equal(F.latex(6, 2, 1, 0), 'y = 2 \\cos(x)');
+  assert.equal(F.latex(2, 2, 1, 1.5), 'y = 2 \\sin(x) + 1.5');
+});
+
 test('CSV: BOM, točka-zarez, decimalni zarez, CRLF', () => {
   const out = F.csv(['Mjesec', 'Iznos'], [[1, 1234.5], [2, -0.004], [3, 'a;b'], [4, '=SUM(A1)']]);
   assert.ok(out.startsWith('\ufeffMjesec;Iznos\r\n'));
