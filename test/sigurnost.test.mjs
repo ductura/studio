@@ -131,7 +131,15 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /service worker/i);
   const code = jsSources().map((f) => rd(f)).join('\n');
   for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
-  assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
+  // Jedina iznimka (P-063): čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
+  // Adresa je uvijek vlastita (URL iz pravila @font-face na vlastitim stilovima), a CSP connect-src 'self' zabranjuje tuđe.
+  const own = [...jsSources()].filter((f) => /\bfetch\(/.test(rd(f)));
+  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()), ['visualarts10.js']);
+  assert.equal((rd(own[0]).match(/\bfetch\(/g) || []).length, 1);
+  assert.match(rd(own[0]), /fetch\(new URL\(u,found\.base\)\)/);
+  const rest = jsSources().filter((f) => !own.includes(f)).map((f) => rd(f)).join('\n');
+  assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(rest), 'kod bi trebao biti bez mrežnih poziva');
+  assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(code), 'kod bi trebao biti bez mrežnih poziva');
 });
 
 test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu', () => {

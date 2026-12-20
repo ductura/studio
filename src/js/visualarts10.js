@@ -258,16 +258,44 @@
    const [,rw,rh]=formats[f]||formats[0],k=Math.min(600/rw,360/rh),w=Math.round(rw*k*100)/100,h=Math.round(rh*k*100)/100;
    return {x:Math.round((600-w)*50)/100,y:Math.round((360-h)*50)/100,w,h};
  }
- // Ugrađeni fontovi (DM Sans, Literata) idu u izvezeni SVG da izgleda jednako i bez njih na računalu primatelja.
- function fontCss(family,weight){
+ // Ugrađeni fontovi (DM Sans, Literata) idu u izvezeni SVG kao base64 @font-face da izgleda jednako i bez njih na računalu
+ // primatelja. Odabrano je ugrađivanje, a ne pretvaranje u putanje: tekst ostaje tekst (čitljiv, pretraživ, uređiv),
+ // a datoteke su već podskupovi (latinica i hrvatski znakovi), pa dodatak po fontu iznosi oko 23 do 26 KB.
+ const faces=[['DM',700,'DM, sans-serif'],['Literata',700,'Literata, serif']];
+ const embedded=new Map();
+ function fontRule(family,weight){
    try{
      for(const sheet of document.styleSheets)for(const r of sheet.cssRules){
        if(r.type!==CSSRule.FONT_FACE_RULE||r.style.getPropertyValue('font-family').replace(/["']/g,'').trim()!==family)continue;
        const w=r.style.getPropertyValue('font-weight');
-       if(w===String(weight)||w.split(' ').includes(String(weight)))return r.cssText;
+       if(w===String(weight)||w.split(' ').includes(String(weight)))return {rule:r,base:sheet.href||document.baseURI};
      }
    }catch{}
-   return '';
+   return null;
+ }
+ const enc='base64';
+ const toBase64=bytes=>{let t='';for(let i=0;i<bytes.length;i+=8192)t+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(t);};
+ // Svaka url(...) u pravilu postaje data: URI (datoteka se čita iz predmemorije aplikacije); u samostalnoj datoteci već jest.
+ async function fontCss(family,weight){
+   const font=family+'/'+weight;
+   if(!embedded.has(font))embedded.set(font,(async()=>{
+     const found=fontRule(family,weight);if(!found)return '';
+     let css=found.rule.cssText;
+     for(const m of new Set(css.match(/url\(("[^"]*"|'[^']*'|[^)]*)\)/g)||[])){
+       const u=m.slice(4,-1).replace(/^["']|["']$/g,'');
+       if(u.startsWith('data:'))continue;
+       const buf=new Uint8Array(await (await fetch(new URL(u,found.base))).arrayBuffer());
+       css=css.split(m).join('url(data:font/woff2;'+enc+','+toBase64(buf)+')');
+     }
+     return css;
+   })().catch(()=>{embedded.delete(font);return '';}));
+   return embedded.get(font);
+ }
+ // Fontovi koje stranice stvarno koriste; vraća CSS za <style> u SVG-u ('' ako nijedan ugrađeni font nije u upotrebi).
+ const usedFonts=pageList=>new Set(pageList.flatMap(p=>p.items.filter(v=>v.type===4).map(v=>fonts[v.font])));
+ async function embedCss(pageList){
+   const used=usedFonts(pageList);
+   return (await Promise.all(faces.filter(([,,f])=>used.has(f)).map(([n,w])=>fontCss(n,w)))).filter(Boolean).join('');
  }
  function object(type,x,y,w,h,fill,text='',font=0){
    return {type,x,y,w,h,fill,text,font,angle:0};
@@ -291,11 +319,11 @@
    ];
  }
  const safe=t=>t.replace(/[<>&]/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[x]);
- function draw(page,c,focus=-1,fmt=0,embed=false){
+ // embed: CSS s ugrađenim fontovima (vidi embedCss) ili '' za SVG koji se samo prikazuje u aplikaciji.
+ function draw(page,c,focus=-1,fmt=0,embed=''){
    const b=board(fmt),[,,,mw,mh]=formats[fmt]||formats[0];
    const size=fmt===0?'width="1200" height="720"':mw?'width="'+mw+'mm" height="'+mh+'mm"':fmt===5?'width="1080" height="1080"':'width="1920" height="1080"';
-   const used=new Set(page.items.filter(v=>v.type===4).map(v=>fonts[v.font]));
-   const css=embed?[['DM',700,'DM, sans-serif'],['Literata',700,'Literata, serif']].filter(([,,f])=>used.has(f)).map(([n,w])=>fontCss(n,w)).filter(Boolean).join(''):'';
+   const css=typeof embed==='string'?embed:'';
    const parts=['<svg xmlns="http://www.w3.org/2000/svg" '+size+' viewBox="'+b.x+' '+b.y+' '+b.w+' '+b.h+'">'+(css?'<defs><style>'+css+'</style></defs>':'')+'<rect x="'+b.x+'" y="'+b.y+'" width="'+b.w+'" height="'+b.h+'" fill="'+page.bg+'"/>'];
    if(c){c.save();c.fillStyle='#0c0f12';c.fillRect(0,0,600,360);c.beginPath();c.rect(b.x,b.y,b.w,b.h);c.clip();c.fillStyle=page.bg;c.fillRect(b.x,b.y,b.w,b.h);}
    page.items.forEach((v,j)=>{
@@ -333,6 +361,14 @@
    if(c&&fmt&&focus!==-1){c.save();c.strokeStyle='#ffffff55';c.lineWidth=1;c.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1);c.restore();}
    return parts.join('')+'</svg>';
  }
+ // Ispis kroz pregled ispisa preglednika (Ispis > Spremi kao PDF): @page ima stvarnu veličinu papira bez margina, a svaka
+ // stranica je jedan list u mjerilu 1:1. Papir bez mjere (kvadrat, 16:9) dobiva list 210 mm širine, a zadani 5:3 vodoravni A4.
+ const sheets=[null,null,null,null,null,[210,210],[297,167]];
+ function printCss(fmt=0){
+   const f=formats[fmt]||formats[0],m=f[3]?[f[3],f[4]]:sheets[fmt]||null;
+   return 'body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}'
+     +'@media print{@page{size:'+(m?m[0]+'mm '+m[1]+'mm':'landscape')+';margin:0}svg{'+(m?'width:'+m[0]+'mm;height:'+m[1]+'mm;':'')+'max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}';
+ }
  function local(v,x,y){
    const a=-v.angle*Math.PI/180,dx=x-v.x,dy=y-v.y;
    return [dx*Math.cos(a)-dy*Math.sin(a),dy*Math.cos(a)+dx*Math.sin(a)];
@@ -357,9 +393,8 @@
      const grid=button(bar,'Mreža',()=>{s.grid=!s.grid;refresh('Tipografska mreža');});
      const out=(data,type,name)=>download(new Blob([data],{type}),name);
      button(bar,'Izvezi SVG',()=>Studiji.exportState('graphic',s));
-     button(bar,'Sve stranice',()=>{
-       const f=formats[s.format||0];
-       const html=exportHtml12('Grafički rad','body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}@media print{@page{size:'+(f[3]?f[3]+'mm '+f[4]+'mm':'landscape')+';margin:0}svg{max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}'+(f[3]?'svg{width:'+f[3]+'mm;height:'+f[4]+'mm;max-width:none}':''),s.pages.map(p=>draw(p,null,-1,s.format||0,true)).join(''));
+     button(bar,'Sve stranice',async()=>{
+       const html=exportHtml12('Grafički rad',printCss(s.format||0),(css=>s.pages.map((p,i)=>draw(p,null,-1,s.format||0,i?'':css)).join(''))(await embedCss(s.pages)));
        out(html,'text/html;charset=utf-8','Graficki-rad.html');
      });
      let shape={type:0};
@@ -436,7 +471,11 @@
      return ui.clear;
    }
  };
- Studiji.exporter('graphic',s=>download(new Blob([draw(s.pages[s.page],null,-1,s.format||0,true)],{type:'image/svg+xml'}),'Stranica-'+(s.page+1)+'.svg'));
+ // Sinkrono kad nijedan ugrađeni font nije u upotrebi (zapisi sa sistemskim fontovima), inače tek kad su fontovi učitani.
+ Studiji.exporter('graphic',s=>{
+   const p=s.pages[s.page],save=css=>download(new Blob([draw(p,null,-1,s.format||0,css)],{type:'image/svg+xml'}),'Stranica-'+(s.page+1)+'.svg');
+   if(!faces.some(([,,f])=>usedFonts([p]).has(f)))save('');else return embedCss([p]).then(save);
+ });
  registerStudio10('graphic',graphic);
- if(typeof module!=='undefined')module.exports={graphic,art,board,formats,draw};
+ if(typeof module!=='undefined')module.exports={graphic,art,board,formats,draw,embedCss,fontCss,printCss};
 })();
