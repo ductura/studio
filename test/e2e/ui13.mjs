@@ -29,7 +29,7 @@ for (const [name, viewport] of [['mob', { width: 390, height: 844 }], ['desk', {
   const has = async (text) => assert.ok(await page.getByRole('button', { name: text }).first().count() || await page.getByText(text).first().count(), 'nema: ' + text);
 
   await open('math'); await has('Kopiraj LaTeX'); await shot('math');
-  await open('economy'); await has('Preuzmi CSV');
+  await open('economy'); await has('Izvezi CSV');
   await page.evaluate("document.querySelector('canvas')&&0");
   await shot('economy');
   await open('code', "document.querySelector('textarea.f10code').value=Array.from({length:60},(_,i)=>'x'.repeat(100)+i).join('\\n');document.querySelector('textarea.f10code').dispatchEvent(new Event('input',{bubbles:true}))");
