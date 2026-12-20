@@ -358,7 +358,7 @@ const Ux13=(()=>{
   if(e.key==='?'){if(dialog.open&&dialog.dataset.page==='keys13'){close();}else if(!dialog.open){e.preventDefault();shortcuts();}return;}
   if(dialog.open||draft||review)return;
   const k=e.key.toLowerCase();
-  if(k==='p'||k==='m'||k==='e'){tool={p:'pen',m:'marker',e:'eraser'}[k];applyTools();e.preventDefault();}
+  if(k==='p'||k==='m'||k==='e'){Platno.tool={p:'pen',m:'marker',e:'eraser'}[k];applyTools();e.preventDefault();}
   else if(e.key==='['||e.key===']'){e.preventDefault();nudge(e.key==='['?-1:1);}
  });
  window.aboutApp13=aboutApp;
@@ -407,7 +407,7 @@ const Ux13=(()=>{
   if(files.length){close();await openFile(files[0]);return;}
   if(text){
    close();useDoc(studioSheet(null),'text');
-   const ed=$('editor');ed.focus();changed=true;Rich.insertText(ed,text);recordText('paste');
+   const ed=$('editor');ed.focus();Platno.changed=true;Rich.insertText(ed,text);recordText('paste');
    toast('Podijeljeni tekst je u novoj bilješci.');
   }
  }

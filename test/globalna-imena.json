@@ -1,8 +1,8 @@
 {
  "opis": "Snimka inventara globalnih imena klasičnih skripti (docs/PLAN-PLATNO.md odjeljak 2). Bez brojeva redaka: stavka je (ime, datoteka, kontekst) s brojem pojavljivanja. Ažuriranje: node test/pomocno/inventar.mjs --zapisi",
  "sazetak": {
-  "pisanaImenaStudioBiljeznica": 7,
-  "pisanjaStudioBiljeznica": 17,
+  "pisanaImenaStudioBiljeznica": 0,
+  "pisanjaStudioBiljeznica": 0,
   "imenaOstalihPisanaIzTudeDatoteke": 11,
   "pisanjaOstalih": 17,
   "omotanaImena": 8,
@@ -10,129 +10,8 @@
   "dinamickiOmoti": 5,
   "dodaciWindow": 9
  },
- "pisanaImenaStudioBiljeznica": [
-  "changed",
-  "completed",
-  "db",
-  "doc",
-  "position",
-  "redo",
-  "tool"
- ],
- "pisanjaStudioBiljeznica": [
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "notebook.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  },
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "notebook.js",
-   "kontekst": "format",
-   "broj": 1
-  },
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "notebook.js",
-   "kontekst": "onbeforeinput",
-   "broj": 1
-  },
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "notebook.js",
-   "kontekst": "onpaste",
-   "broj": 1
-  },
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "sheets-ui.js",
-   "kontekst": "insertSketch",
-   "broj": 1
-  },
-  {
-   "ime": "changed",
-   "deklaracija": "studio.js",
-   "pisac": "ux13.js",
-   "kontekst": "takeShared",
-   "broj": 1
-  },
-  {
-   "ime": "completed",
-   "deklaracija": "studio.js",
-   "pisac": "profiles.js",
-   "kontekst": "paintLayers",
-   "broj": 2
-  },
-  {
-   "ime": "db",
-   "deklaracija": "studio.js",
-   "pisac": "sigurnost12.js",
-   "kontekst": "wipe",
-   "broj": 1
-  },
-  {
-   "ime": "doc",
-   "deklaracija": "studio.js",
-   "pisac": "notebook.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  },
-  {
-   "ime": "position",
-   "deklaracija": "studio.js",
-   "pisac": "sheets-ui.js",
-   "kontekst": "startOne",
-   "broj": 1
-  },
-  {
-   "ime": "redo",
-   "deklaracija": "studio.js",
-   "pisac": "sheets-ui.js",
-   "kontekst": "selectPaper",
-   "broj": 1
-  },
-  {
-   "ime": "tool",
-   "deklaracija": "studio.js",
-   "pisac": "profiles.js",
-   "kontekst": "artMenu>choose",
-   "broj": 1
-  },
-  {
-   "ime": "tool",
-   "deklaracija": "studio.js",
-   "pisac": "profiles.js",
-   "kontekst": "artMenu>oninput",
-   "broj": 1
-  },
-  {
-   "ime": "tool",
-   "deklaracija": "studio.js",
-   "pisac": "profiles.js",
-   "kontekst": "setInstrument",
-   "broj": 1
-  },
-  {
-   "ime": "tool",
-   "deklaracija": "studio.js",
-   "pisac": "sheets-ui.js",
-   "kontekst": "createSheet",
-   "broj": 1
-  },
-  {
-   "ime": "tool",
-   "deklaracija": "studio.js",
-   "pisac": "ux13.js",
-   "kontekst": "(vrh)",
-   "broj": 1
-  }
- ],
+ "pisanaImenaStudioBiljeznica": [],
+ "pisanjaStudioBiljeznica": [],
  "pisanjaOstalih": [
   {
    "ime": "bySheet",

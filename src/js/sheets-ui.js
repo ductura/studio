@@ -8,7 +8,7 @@ function selectPaper(n){
  paperID=n;
  const undoKey=doc.studio==='art'?n+'.'+level:n;
  if(!redoSheets.has(undoKey))redoSheets.set(undoKey,[]);
- redo=redoSheets.get(undoKey);
+ Platno.redo=redoSheets.get(undoKey);
  if(doc!==sample){
   try{localStorage.setItem(session+'.sheet.'+doc.id,String(n));}catch{}
  }
@@ -36,13 +36,13 @@ function createSheet(){
  const n=ids.at(-1)+1;
  if(!Papers.valid(n))return;
  doc.pages=[...ids,n];
- showSheet(n);if(tool==='eraser'){tool='pen';applyTools();}
+ showSheet(n);if(tool==='eraser'){Platno.tool='pen';applyTools();}
  storeDoc();toast('Otvorena je skica '+n+'.');
 }
 function startOne(n){
  if(!Papers.strokes(doc,n).length)return;
  if(review||solo)toEdit();
- previousView=view;selectPaper(n);solo=n;position=0;
+ previousView=view;selectPaper(n);solo=n;Platno.position=0;
  changeView('ink');plan();resize();play();
 }
 function syncSheets(){
@@ -124,7 +124,7 @@ function insertSketch(n){
  focusSaved();
  // An image insertion never consumes the student's selected text.
  const sel=getSelection();if(sel?.rangeCount&&!sel.isCollapsed)sel.collapseToEnd();
- changed=true;Rich.insertHTML(editor,Draft.figure(n)+'<br>');
+ Platno.changed=true;Rich.insertHTML(editor,Draft.figure(n)+'<br>');
  recordText('figure');refreshArt(n);syncSheets();
  const fig=editor.querySelector('[data-fig="'+n+'"]');
  if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.');}
