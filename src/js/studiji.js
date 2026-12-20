@@ -171,12 +171,16 @@ const Studiji=(()=>{
   program:(id,fn)=>{programs.set(id,fn);},
   // Text of the studio's program for a legacy record or a Pro10 state; the studio group loads first when needed (a Promise).
   programText:async(id,m)=>{
-   const state=m?.kind==='pro10'?m.state:converters[id]?.(m);
-   if(state===undefined)throw Error('program');
    if(!programs.has(id)&&typeof Ucitavanje!=='undefined')await Ucitavanje.studio(id);
-   if(!programs.has(id))throw Error('program');
+   return Studiji.programNow(id,m);
+  },
+  // Synchronous variant for callers that must open a dialog in the same call (ux13 records the opener only then); throws if the group is not loaded yet.
+  programNow:(id,m)=>{
+   const state=m?.kind==='pro10'?m.state:converters[id]?.(m);
+   if(state===undefined||!programs.has(id))throw Error('program');
    return programs.get(id)(state);
   },
+  hasProgram:id=>programs.has(id),
   hasExporter:id=>exporters.has(id),
   exportState:(id,state)=>exporters.get(id)(state),
   convert:(kind,m)=>converters[kind]?.(m),

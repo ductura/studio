@@ -261,7 +261,7 @@ test('program kruga: predaja i paket uzimaju C iz registra, a skupina signali se
   for (const f of ['connect.js', 'izvoz12.js']) {
     const src = fs.readFileSync(new URL(f, dir), 'utf8');
     assert.ok(!/Media\.code/.test(src), f + ' ne smije zvati Media.code');
-    assert.match(src, /Studiji\.programText\('circuit'/, f);
+    assert.match(src, /Studiji\.program(Text|Now)\('circuit'/, f);
   }
   // Skupina još nije učitana: programText je učitava (Ucitavanje.studio), pa tek onda piše.
   const vm = await import('node:vm');
