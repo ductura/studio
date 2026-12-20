@@ -124,12 +124,7 @@ await flow('snimanje nota', async ({ page }) => {
 });
 
 // Stari zapisi (dijalog prije P-049) otvaraju se pretvoreni, kao prvi okvir iste skice; izvorni zapis ostaje u radu.
-await flow('stari zapisi kruga, glazbe i grafike otvaraju se pretvoreni u studiju', async ({ page }) => {
-  const legacy = {
-    circuit: [{ kind: 'circuit', volts: 12, a: 100, b: 300, parallel: false, x1: 0, x2: 0 }, 'Elektrotehnika'],
-    music: [{ kind: 'music', bpm: 90, voice: 0, chord: 0, seq: [[0, 1], [2, 1], [4, 2]] }, 'Glazba'],
-    graphic: [{ kind: 'graphic', heading: 'STARI PLAKAT', sub: 'PODNASLOV', date: 'SPLIT', theme: 2, font: 1, align: 0, size: 60, shape: 0 }, 'Grafički dizajn']
-  };
+async function legacyFlow(page, legacy) {
   await page.evaluate('dialog.open&&close()');
   for (const [key, [m, title]] of Object.entries(legacy)) {
     await page.evaluate(([k, rec]) => { const d = studioSheet(k); d.name = uniqueTitle('Stari zapis ' + k); d.strokes.push(Media.stamp(rec, Date.now())); useDoc(d, 'ink'); }, [key, m]);
@@ -148,7 +143,34 @@ await flow('stari zapisi kruga, glazbe i grafike otvaraju se pretvoreni u studij
     assert.equal((await rows()).length, 2, `${key}: drugo otvaranje ne smije ponovno pretvarati`);
     await page.evaluate('close()'); await page.waitForTimeout(200);
   }
+}
+
+await flow('stari zapisi kruga, glazbe i grafike otvaraju se pretvoreni u studiju', async ({ page }) => {
+  await legacyFlow(page, {
+    circuit: [{ kind: 'circuit', volts: 12, a: 100, b: 300, parallel: false, x1: 0, x2: 0 }, 'Elektrotehnika'],
+    music: [{ kind: 'music', bpm: 90, voice: 0, chord: 0, seq: [[0, 1], [2, 1], [4, 2]] }, 'Glazba'],
+    graphic: [{ kind: 'graphic', heading: 'STARI PLAKAT', sub: 'PODNASLOV', date: 'SPLIT', theme: 2, font: 1, align: 0, size: 60, shape: 0 }, 'Grafički dizajn']
+  });
   assert.equal(await page.evaluate("typeof listen"), 'undefined', 'stari zvuk dijaloga je uklonjen');
+});
+
+// Treći korak P-049: šest studija iz Labsa. Dijalog (Labs.attach) više ne postoji; zapisi sintetički.
+await flow('stari zapisi matematike, programiranja, filma, mode, anatomije i ekonomije otvaraju se pretvoreni u studiju', async ({ page }) => {
+  await legacyFlow(page, {
+    math: [{ kind: 'math', fn: 3, a: 4, b: 3, c: 0 }, 'Matematika'],
+    code: [{ kind: 'code', idx: 1, files: [{ name: 'a.py', body: 'print(1)' }, { name: 'b.py', body: 'x = 2' }] }, 'Programiranje'],
+    cinema: [{ kind: 'cinema', idx: 0, shots: [{ name: 'Uvod', zoom: 120, time: 2, sky: 1 }, { name: 'Kraj', zoom: 100, time: 3, sky: 2 }] }, 'Film i animacija'],
+    fashion: [{ kind: 'fashion', sleeve: 60, hem: 100, long: 220, pattern: 3, theme: 2 }, 'Modni dizajn'],
+    anatomy: [{ kind: 'anatomy', idx: 0, labels: [['Glava', 300, 48], ['Koljeno', 325, 252]] }, 'Medicina'],
+    economy: [{ kind: 'economy', units: 20, price: 10, cost: 4, fixed: 50 }, 'Ekonomija']
+  });
+  const kept = await page.evaluate(() => [typeof Labs.attach, typeof Labs.paint, typeof Labs.output, document.querySelectorAll('.deskForm,.code7').length]);
+  assert.deepEqual(kept, ['undefined', 'undefined', 'undefined', 0], 'dijalog Labsa je uklonjen');
+  // stari zapis se u skici crta kroz studio i nudi izvoz: bez pogrešaka na stranici
+  await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 600; c.height = 360;
+    for (const m of [{ kind: 'math', fn: 0, a: 1, b: 0, c: 0 }, { kind: 'cinema', idx: 0, shots: [{ name: 'K', zoom: 100, time: 1, sky: 0 }] }]) Media.draw(c.getContext('2d'), m);
+  });
 });
 
 await flow('ogledni projekt: reprodukcija, pauza, izdvajanje objekta, usporedba triju rješenja, pregled za nastavnika', async ({ page, ctx }) => {

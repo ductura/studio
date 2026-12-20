@@ -57,26 +57,37 @@ test('stari oblik zapisa: Media.fields i Labs.kinds i dalje pokrivaju sve zapise
     assert.equal(m.kind, k);
     assert.doesNotThrow(() => M.validate(m), k);
   }
-  // Krug, glazba i grafika nemaju dijalog: zapis se i dalje valjano čita, a otvara se u Pro10.
-  for (const k of ['circuit', 'music', 'graphic']) {
+  // Nijedan studio nema dijalog: zapis se i dalje valjano čita, a otvara se u Pro10.
+  for (const k of M.fields) {
     assert.equal(S.create(k), 'pro10');
-    assert.equal(S.migrated(k), true);
-    assert.equal(M.defaults(k).kind, 'model', k + ' više nema svoj zadani zapis dijaloga');
+    assert.equal(S.migrated(k), true, k);
   }
-  assert.equal(S.create('economy'), 'pro10');
-  assert.equal(S.migrated('economy'), false);
+  for (const k of ['circuit', 'music', 'graphic']) assert.equal(M.defaults(k).kind, 'model', k + ' više nema svoj zadani zapis dijaloga');
   assert.equal(S.desk('model').out, 'OBJ');
   assert.equal(S.desk('music').out, 'MIDI');
   assert.equal(S.desk('economy').out, 'CSV');
+  // Labs više nema dijalog ni crtanje: ostaju samo podaci starog zapisa i IPYNB.
+  assert.deepEqual(Object.keys(L).sort(), ['initial', 'ipynb', 'kinds', 'validate']);
 });
 
-test('Labs.demo i dalje koristi naslove i tekstove iz registra', () => {
-  const L = X.labs;
-  const d = { edits: [], strokes: [], body: '', name: '' };
-  const out = L.demo(d, 'cinema');
-  assert.equal(out.studio, 'cinema');
-  assert.equal(out.name, 'Preko otoka');
-  assert.ok(out.body.includes('Opći plan uvodi otok u ranu zoru.'));
+test('primjeri šest studija iz Labsa su okviri Pro10 (valjani, tri faze, tekst iz registra)', () => {
+  const pro = X.pro10.Pro10;
+  for (const k of X.labs.kinds) {
+    const d = { edits: [], strokes: [], body: '', name: '' };
+    const out = X.desk.specialExample(d, k);
+    assert.equal(out.studio, k);
+    assert.equal(out.name, S.get(k).sample);
+    for (const t of S.get(k).texts) assert.ok(out.body.includes(t), k + ': ' + t);
+    assert.equal(out.strokes.length, 3, k);
+    out.strokes.forEach((st, i) => {
+      assert.equal(st.media.kind, 'pro10', k);
+      assert.equal(st.media.mode, k);
+      assert.equal(st.media.op, i ? 'change' : 'start');
+      assert.equal(pro.valid(k, st.media.state), true, k + ' faza ' + i);
+      assert.doesNotThrow(() => X.media.validate(st.media), k);
+    });
+    assert.notDeepEqual(plain(out.strokes[0].media.state), plain(out.strokes[2].media.state), k + ': faze se razlikuju');
+  }
 });
 
 test('ekonomija ima jedan izvoz CSV: stari zapis se pretvara u stanje trenutnog studija', () => {
@@ -89,10 +100,11 @@ test('ekonomija ima jedan izvoz CSV: stari zapis se pretvara u stanje trenutnog 
   const files = [];
   ctx.download = (blob, name) => files.push([blob, name]);
   assert.equal(S.exportLegacy('economy', legacy), true);
-  X.labs.output(legacy);
+  assert.equal(S.exportRecord(legacy), true);
   assert.deepEqual(files.map((f) => f[1]), ['Plan-radionice.csv', 'Plan-radionice.csv']);
-  assert.equal(S.exportLegacy('math', { kind: 'math' }), false);
+  assert.equal(S.exportLegacy('nepoznato', { kind: 'nepoznato' }), false);
   assert.equal(run(ctx, "typeof Labs.fields"), 'undefined');
+  assert.equal(run(ctx, "typeof Labs.output"), 'undefined');
 });
 
 // ---- P-049: stari zapisi kruga, glazbe i grafike -> stanje Pro10 ----------------------------------------------
@@ -184,7 +196,7 @@ test('pretvorba grafike: tekst, boje, motiv i poravnanje postaju objekti jedne s
 
 test('stari zapis se crta kroz studio: Media.draw pretvara i poziva Pro10.paint, jednom po zapisu', () => {
   const painted = [];
-  const real = run(ctx, 'Pro10.paint');
+  ctx.__pravi = run(ctx, 'Pro10.paint');
   run(ctx, 'Pro10.paint=function(c,k,s){globalThis.__crtano.push([k,s]);}');
   ctx.__crtano = painted;
   try {
@@ -193,7 +205,7 @@ test('stari zapis se crta kroz studio: Media.draw pretvara i poziva Pro10.paint,
     assert.deepEqual(painted.map(([k]) => k), ['circuit', 'circuit', 'music', 'music', 'graphic', 'graphic']);
     assert.equal(painted[0][1], painted[1][1], 'pretvoreno stanje se pamti po zapisu');
     assert.equal(X.pro10.Pro10.valid('graphic', painted[4][1]), true);
-  } finally { ctx.__paint = real; run(ctx, 'delete globalThis.__crtano'); }
+  } finally { run(ctx, 'Pro10.paint=globalThis.__pravi;delete globalThis.__pravi;delete globalThis.__crtano'); }
 });
 
 test('izvoz: stari zapis i okvir Pro10 idu istim izvoznikom (MIDI, SVG, C)', () => {
@@ -202,11 +214,12 @@ test('izvoz: stari zapis i okvir Pro10 idu istim izvoznikom (MIDI, SVG, C)', () 
   assert.equal(S.exportLabel(legacyMusic()), 'MIDI');
   assert.equal(S.exportLabel({ kind: 'pro10', mode: 'graphic', state: S.initial('graphic') }), 'SVG');
   assert.equal(S.exportLabel({ kind: 'pro10', mode: 'circuit', state: S.initial('circuit') }), 'Primjer u C-u');
-  assert.equal(S.exportLabel({ kind: 'pro10', mode: 'economy', state: S.initial('economy') }), undefined);
-  assert.equal(S.exportLabel({ kind: 'math' }), undefined);
+  assert.equal(S.exportLabel({ kind: 'pro10', mode: 'economy', state: S.initial('economy') }), undefined, 'okvir Pro10 ekonomije ima vlastite gumbe u studiju');
+  assert.equal(S.exportLabel({ kind: 'math', fn: 0, a: 1, b: 0, c: 0 }), 'PNG');
+  assert.equal(S.exportLabel({ kind: 'model' }), undefined);
   for (const m of [legacyMusic(), legacyCircuit(), legacyGraphic(), { kind: 'pro10', mode: 'music', state: S.initial('music'), label: 'x', op: 'start' }]) assert.equal(S.exportRecord(m), true);
   assert.deepEqual(files, ['Izvedba.mid', 'Krug.c', 'Stranica-1.svg', 'Izvedba.mid']);
-  assert.equal(S.exportRecord({ kind: 'economy', units: 1, price: 1, cost: 1, fixed: 1 }), false);
+  assert.equal(S.exportRecord({ kind: 'model' }), false);
 });
 
 test('izvoz kruga: C program (gcc, ako postoji) daje iste napone i struju kao studio', (t) => {
@@ -227,4 +240,145 @@ test('izvoz kruga: C program (gcc, ako postoji) daje iste napone i struju kao st
     assert.ok(Object.keys(got).length >= 2, out);
   }
   rmSync(dir, { recursive: true, force: true });
+});
+
+// ---- P-049, treći korak: stari zapisi šest studija iz Labsa -> stanje Pro10 --------------------------------------
+const legacyMath = (o = {}) => ({ kind: 'math', fn: 0, a: 1.5, b: -2, c: 3, ...o });
+const legacyCode = (o = {}) => ({ kind: 'code', idx: 1, files: [{ name: 'prvi.py', body: 'print(1)\n' }, { name: 'drugi.py', body: 'def f(x):\n    return x * 2\n' }], ...o });
+const legacyCinema = (o = {}) => ({ kind: 'cinema', idx: 1, shots: [{ name: 'Uvod', zoom: 100, time: 3, sky: 0 }, { name: 'Brod', zoom: 230, time: 2.4, sky: 2 }], ...o });
+const legacyFashion = (o = {}) => ({ kind: 'fashion', sleeve: 75, hem: 108, long: 247, pattern: 1, theme: 1, ...o });
+const legacyAnatomy = (o = {}) => ({ kind: 'anatomy', idx: 1, labels: [['Glava', 300, 48], ['Koljeno', 325, 252]], ...o });
+const legacyEconomy = (o = {}) => ({ kind: 'economy', units: 42, price: 35, cost: 12, fixed: 630, ...o });
+const labsSamples = () => [
+  legacyMath(), legacyMath({ fn: 1 }), legacyMath({ fn: 2, a: -10, b: 10, c: -10 }), legacyMath({ fn: 3, a: 4, b: -3 }),
+  legacyCode(), legacyCinema(), legacyFashion(), legacyFashion({ pattern: 3, theme: 3, hem: 143, long: 276, sleeve: 140 }),
+  legacyAnatomy(), legacyEconomy(), legacyEconomy({ units: 999999, price: 999999, cost: 0, fixed: 0 }), legacyEconomy({ units: 0, price: 0, cost: 0, fixed: 0 })
+];
+
+test('pretvorba (Labs): svaki sintetički stari zapis je valjan kao zapis i kao stanje Pro10, čista funkcija', () => {
+  const M = X.media, pro = X.pro10.Pro10;
+  for (const m of labsSamples()) {
+    assert.doesNotThrow(() => M.validate(m), m.kind);
+    const before = JSON.stringify(m);
+    const state = S.convert(m.kind, m);
+    assert.equal(pro.valid(m.kind, state), true, m.kind + ' ' + before.slice(0, 70));
+    assert.equal(JSON.stringify(m), before, 'ulaz se ne mijenja');
+    assert.deepEqual(plain(state), plain(S.convert(m.kind, structuredClone(m))));
+  }
+  // zadani zapisi dijaloga također
+  for (const k of X.labs.kinds) assert.equal(pro.valid(k, S.convert(k, X.labs.initial(k))), true, k);
+});
+
+test('pretvorba matematike: koeficijenti i vrsta grafa ostaju, pravokutni trokut postaje potez trokuta na istim točkama', () => {
+  const s = S.convert('math', legacyMath());
+  assert.deepEqual(plain({ a: s.a, b: s.b, c: s.c, fn: s.fn, ink: s.ink }), { a: 1.5, b: -2, c: 3, fn: 0, ink: [] });
+  assert.equal(S.convert('math', legacyMath({ fn: 2 })).fn, 2);
+  const t = S.convert('math', legacyMath({ fn: 3, a: 4, b: -3 }));
+  assert.equal(t.fn, 3, 'samo mreža');
+  assert.deepEqual(plain(t.ink), [{ mode: 3, color: 1, pts: [[300, 180], [396, 225]] }], 'katete a i b: 24 i 15 točaka po jedinici');
+  assert.deepEqual(plain(S.convert('math', { kind: 'math', fn: 'x', a: NaN, b: null, c: 99 })), { a: 1, b: 0, c: 10, fn: 0, ink: [], x: 2 }, 'nevaljano ide na zadano, izvan granica se steže');
+});
+
+test('pretvorba programiranja: sve datoteke i otvorena datoteka ostaju, redak kursora je 0', () => {
+  const s = S.convert('code', legacyCode());
+  assert.equal(s.i, 1);
+  assert.deepEqual(plain(s.files), [{ name: 'prvi.py', body: 'print(1)\n', line: 0 }, { name: 'drugi.py', body: 'def f(x):\n    return x * 2\n', line: 0 }]);
+  assert.equal(S.convert('code', legacyCode({ files: [], idx: 0 })).files.length, 1, 'prazan popis ne daje nevaljano stanje');
+  const long = S.convert('code', legacyCode({ files: Array.from({ length: 12 }, (_, i) => ({ name: 'd' + i + '.py', body: 'x'.repeat(50000) })), idx: 11 }));
+  assert.equal(long.files.length, 12);
+  assert.equal(long.files[11].body.length, 50000);
+  assert.equal(X.pro10.Pro10.valid('code', long), true);
+});
+
+test('pretvorba filma: trajanje se zaokružuje, zum se steže na 190 %, kretnja je približavanje', () => {
+  const s = S.convert('cinema', legacyCinema());
+  assert.equal(s.i, 1);
+  assert.deepEqual(plain(s.shots), [
+    { name: 'Uvod', sec: 3, zoom: 100, sky: 0, motion: 1, blank: false, ink: [] },
+    { name: 'Brod', sec: 2, zoom: 190, sky: 2, motion: 1, blank: false, ink: [] }
+  ]);
+  const many = S.convert('cinema', legacyCinema({ shots: Array.from({ length: 16 }, (_, i) => ({ name: 'K'.repeat(60), zoom: 100 + i, time: 20, sky: i % 3 })), idx: 15 }));
+  assert.equal(many.shots.length, 16);
+  assert.equal(many.shots[0].name.length, 55, 'naziv se skraćuje na granicu studija');
+  assert.equal(X.pro10.Pro10.valid('cinema', many), true);
+});
+
+test('pretvorba mode: tri varijante (A, B, C), srednja je zapis, boje po imenu, stezanje na granice studija', () => {
+  const s = S.convert('fashion', legacyFashion());
+  assert.equal(s.i, 1);
+  assert.deepEqual(plain(s.pieces.map((p) => p.name)), ['Varijanta A', 'Varijanta B', 'Varijanta C']);
+  const mid = s.pieces[1];
+  // srednji kroj: točno vrijednosti zapisa; terakota je tema 1 u starom i tema 0 u studiju
+  assert.deepEqual(plain({ d: mid.d, hem: mid.hem, sleeve: mid.sleeve, theme: mid.theme, print: mid.print }), { d: 247, hem: 104, sleeve: 75, theme: 0, print: 1 });
+  assert.equal(s.pieces[0].d, 232, 'vanjske varijante su 15 kraće');
+  assert.equal(s.pieces[2].hem, 90, 'a 18 uže u rubu (108 - 18, a srednji je stegnut na 104)');
+  assert.deepEqual(plain(s.pieces.map((p) => p.theme)), [1, 0, 2], 'boje: petrolej, terakota (zapis), indigo');
+  const wide = S.convert('fashion', legacyFashion({ hem: 143, long: 276, sleeve: 140, pattern: 2 }));
+  assert.equal(wide.pieces[1].hem, 104, 'rub je u studiju najviše 104');
+  assert.equal(wide.pieces[1].d, 265);
+  assert.equal(wide.pieces[1].sleeve, 135);
+  assert.equal(wide.pieces[1].print, 2, 'vodoravne pruge postaju karirano');
+  for (const [pattern, print] of [[0, 0], [1, 1], [3, 2]]) assert.equal(S.convert('fashion', legacyFashion({ pattern })).pieces[1].print, print);
+  for (const [theme, expected] of [[0, 1], [1, 0], [2, 2], [3, 4]]) assert.equal(S.convert('fashion', legacyFashion({ theme })).pieces[1].theme, expected);
+});
+
+test('pretvorba anatomije: oznake i položaji ostaju, sloj je kostur', () => {
+  const s = S.convert('anatomy', legacyAnatomy());
+  assert.deepEqual(plain(s), { i: 1, layer: 0, hide: false, points: [{ name: 'Glava', x: 300, y: 48 }, { name: 'Koljeno', x: 325, y: 252 }] });
+  const long = S.convert('anatomy', legacyAnatomy({ idx: 0, labels: [['Č'.repeat(42), 0, 360.4]] }));
+  assert.equal(long.points[0].name.length, 38, 'naziv do 42 znaka skraćuje se na 38');
+  assert.equal(long.points[0].y, 360);
+  assert.equal(X.pro10.Pro10.valid('anatomy', long), true);
+  const sixteen = S.convert('anatomy', legacyAnatomy({ idx: 15, labels: Array.from({ length: 16 }, (_, i) => ['T' + i, i * 30, i * 20]) }));
+  assert.equal(sixteen.points.length, 16, 'svih 16 oznaka stane (studio ih dopušta 18)');
+});
+
+test('pretvorba ekonomije: tri scenarija postaju tri mjeseca, količina se ograničava na 999999', () => {
+  const big = S.convert('economy', legacyEconomy({ units: 999999 }));
+  assert.deepEqual(plain(big.rows.map((r) => r[0])), [749999, 999999, 999999]);
+  assert.equal(X.pro10.Pro10.valid('economy', big), true);
+  const s = S.convert('economy', legacyEconomy({ units: 10, price: 2.5, cost: 1.25, fixed: 7 }));
+  assert.deepEqual(plain(s.rows), [[8, 2.5, 1.25, 7], [10, 2.5, 1.25, 7], [13, 2.5, 1.25, 7]]);
+  assert.equal(s.start, 0);
+});
+
+test('stari zapisi šest studija crtaju se kroz studio: Media.draw pretvara i poziva Pro10.paint, jednom po zapisu', () => {
+  const painted = [];
+  ctx.__pravi = run(ctx, 'Pro10.paint');
+  run(ctx, 'Pro10.paint=function(c,k,s){globalThis.__crtano.push([k,s]);}');
+  ctx.__crtano = painted;
+  try {
+    const cv = new Proxy({ canvas: {} }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+    const six = [legacyMath(), legacyCode(), legacyCinema(), legacyFashion(), legacyAnatomy(), legacyEconomy()];
+    for (const m of six) { X.media.draw(cv, m); X.media.draw(cv, m); }
+    assert.deepEqual(painted.map(([k]) => k), six.flatMap((m) => [m.kind, m.kind]));
+    assert.equal(painted[0][1], painted[1][1], 'pretvoreno stanje se pamti po zapisu');
+    six.forEach((m, i) => assert.equal(X.pro10.Pro10.valid(m.kind, painted[2 * i][1]), true, m.kind));
+  } finally { run(ctx, 'Pro10.paint=globalThis.__pravi;delete globalThis.__pravi;delete globalThis.__crtano'); }
+});
+
+test('izvoz starih zapisa šest studija: ništa što se prije moglo izvesti ne nestaje', async () => {
+  const files = [], texts = [];
+  ctx.download = (blob, name) => { files.push(name); texts.push(blob); };
+  const pictures = [];
+  ctx.document = { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true }), toBlob(cb) { pictures.push(this.width + 'x' + this.height); cb(new Blob(['png'])); } }) };
+  try {
+    const expected = { math: ['PNG', 'Studio.png'], code: ['IPYNB', 'Ductura.ipynb'], cinema: ['PNG', 'Studio.png'], fashion: ['PNG', 'Studio.png'], anatomy: ['PNG', 'Studio.png'], economy: ['CSV', 'Plan-radionice.csv'] };
+    const records = { math: legacyMath(), code: legacyCode(), cinema: legacyCinema(), fashion: legacyFashion(), anatomy: legacyAnatomy(), economy: legacyEconomy() };
+    for (const [k, [label, file]] of Object.entries(expected)) {
+      assert.equal(S.exportLabel(records[k]), label, k);
+      files.length = 0;
+      assert.equal(S.exportRecord(records[k]), true, k);
+      assert.deepEqual(files, [file], k);
+    }
+    assert.deepEqual(pictures, Array(4).fill('1200x720'));
+    // IPYNB sadrži sve datoteke starog zapisa
+    S.exportRecord(legacyCode());
+    const nb = JSON.parse(await texts.at(-1).text());
+    assert.deepEqual(plain(nb.cells.filter((c) => c.cell_type === 'code').map((c) => c.source)), ['print(1)\n', 'def f(x):\n    return x * 2\n']);
+    // CSV ekonomije ima tri mjeseca scenarija
+    S.exportRecord(legacyEconomy());
+    const csv = await texts.at(-1).text();
+    assert.equal(csv.trim().split('\r\n').length, 4, 'zaglavlje i tri retka');
+  } finally { delete ctx.document; }
 });

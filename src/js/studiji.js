@@ -7,8 +7,9 @@
 //  - "legacy": {kind:id,...} records written by the older tool dialog (Media.kinds, Labs or desk.js).
 // `legacy` below says which implementation reads the second form ('labs' or 'media', null for none).
 // `create` says what "Nova bilješka" opens for new work ('pro10' or 'ink' for drawing studios).
-// Circuit, music and graphic have no dialog any more (P-049): their legacy records are converted to the Pro10 state
+// No studio has a dialog any more (P-049): the legacy records of all nine kinds are converted to the Pro10 state
 // by the pure functions in `converters` (the saved record stays untouched, the converted state is a new frame).
+// Only the 3D view of drawings still has a dialog; it is not a studio.
 const Studiji=(()=>{
  const tools={tech:['free','line','rect','circle','measure'],arch:['free','wall','room','door','measure'],art:['ink','graphite','wash','gouache']};
  const list=[
@@ -85,13 +86,55 @@ const Studiji=(()=>{
   line(m.sub,48,280,15,0);line(m.heading,198,284,size,[1,0,2][Math.round(num(m.font,0,2,1))]);line(m.date,319,280,16,2);
   return {pages:[{bg,items}],page:0,sel:-1,grid:false,cols:6,step:12,format:0};
  }
- const converters={
-  // Legacy economy record (three scenarios) as the state of the current economy studio.
-  economy:m=>({rows:[.75,1,1.25].map(f=>[Math.round(m.units*f),m.price,m.cost,m.fixed]),start:0,volume:100,chart:0}),
-  circuit,music,graphic
- };
- // Studios whose dialog is gone: a record of this kind opens converted in Pro10, and these three keep an ordinary export.
- const migrated=new Set(['circuit','music','graphic']);
+ // Math: {fn,a,b,c} -> graph studio state. Same formulas and limits (-10 to 10). The right triangle (fn 3, legs a and b)
+ // has no graph in the studio, so it becomes the bare grid plus one triangle stroke on the same points.
+ function math(m){
+  const fn=Math.round(num(m.fn,0,3,0)),a=num(m.a,-10,10,1),b=num(m.b,-10,10,0),c=num(m.c,-10,10,-2);
+  return {a,b,c,fn,ink:fn===3?[{mode:3,color:1,pts:[[300,180],[300+24*a,180-15*b]]}]:[],x:2};
+ }
+ // Code: {idx,files:[{name,body}]} -> the same files (name up to 55, body up to 50000 characters), cursor line 0.
+ function code(m){
+  const files=(Array.isArray(m.files)?m.files:[]).slice(0,12).map(f=>({name:String(f?.name??'').slice(0,55),body:String(f?.body??'').slice(0,50000),line:0}));
+  if(!files.length)files.push({name:'main.py',body:'',line:0});
+  return {i:Math.round(num(m.idx,0,files.length-1,0)),files};
+ }
+ // Cinema: {idx,shots:[{name,zoom,time,sky}]} -> shots of the studio. Zoom above 190 % is clamped, duration is rounded to whole
+ // seconds, the slow push-in of the old preview is motion 1 (push-in). The studio adds blank frames and ink; these start empty.
+ function cinema(m){
+  const shots=(Array.isArray(m.shots)?m.shots:[]).slice(0,16).map(q=>({name:String(q?.name??'').slice(0,55),sec:Math.round(num(q?.time,1,20,3)),zoom:Math.round(num(q?.zoom,100,190,100)),sky:Math.round(num(q?.sky,0,2,0)),motion:1,blank:false,ink:[]}));
+  if(!shots.length)shots.push({name:'Kadar 1',sec:3,zoom:100,sky:0,motion:1,blank:false,ink:[]});
+  return {i:Math.round(num(m.idx,0,shots.length-1,0)),shots};
+ }
+ // Fashion: {sleeve,hem,long,pattern,theme}. The old preview showed three variants of one pattern: the middle one is the record,
+ // the outer two are 15 shorter and 18 narrower at the hem and take the next two colours. They become the three pieces
+ // "Varijanta A to C" (the middle one selected). Colours are matched by name (petrol, terracotta, indigo, sand), the V neck is kept.
+ // Hem width above 104 and length above 265 are clamped to the studio. Horizontal stripes (no equivalent) become checks.
+ const hues=[1,0,2,4];
+ function fashion(m){
+  const sleeve=Math.round(num(m.sleeve,10,135,75)),hem=num(m.hem,54,143,108),long=num(m.long,142,276,247),theme=Math.round(num(m.theme,0,3,1));
+  const print=[0,1,2,2][Math.round(num(m.pattern,0,3,1))];
+  const piece=i=>({name:'Varijanta '+'ABC'[i],d:Math.round(num(long-(i===1?0:15),146,265,199)),sleeve,hem:Math.round(num(hem-(i===1?0:18),54,104,94)),waist:47,theme:hues[(theme+i+3)%4],print,neck:1});
+  return {i:1,pieces:[piece(0),piece(1),piece(2)]};
+ }
+ // Anatomy: {idx,labels:[[name,x,y]]} -> points of the skeleton layer (the old figure was the skeleton). Names are cut to 38
+ // characters (old limit 42), at most 18 points (old limit 16 is lower, so nothing is lost).
+ function anatomy(m){
+  const points=(Array.isArray(m.labels)?m.labels:[]).slice(0,18).map(p=>({name:String(p?.[0]??'').slice(0,38),x:Math.round(num(p?.[1],0,600,300)),y:Math.round(num(p?.[2],0,360,180))}));
+  if(!points.length)points.push({name:'Oznaka',x:300,y:180});
+  return {i:Math.round(num(m.idx,0,points.length-1,0)),layer:0,hide:false,points};
+ }
+ // Economy: three scenarios (75 %, 100 % and 125 % of the quantity) become three months of the plan; the quantity is
+ // rounded to whole pieces and limited to 999999, the opening balance is 0.
+ function economy(m){
+  const units=num(m.units,0,999999,0),price=num(m.price,0,999999,0),cost=num(m.cost,0,999999,0),fixed=num(m.fixed,0,999999,0);
+  return {rows:[.75,1,1.25].map(f=>[Math.min(999999,Math.round(units*f)),price,cost,fixed]),start:0,volume:100,chart:0};
+ }
+ const converters={math,code,cinema,fashion,anatomy,economy,circuit,music,graphic};
+ // Studios whose dialog is gone: a record of this kind opens converted in Pro10 and keeps an ordinary export.
+ const migrated=new Set(Object.keys(converters));
+ // Only these three offer the export for an open Pro10 frame in the note menu (as they did before); the other studios have
+ // their own export buttons, and an old record of any migrated kind is exported through the same exporter.
+ const framed=new Set(['circuit','music','graphic']);
  const runExport=(id,state)=>{
   if(exporters.has(id)){exporters.get(id)(state);return true;}
   if(typeof Ucitavanje==='undefined'||!Ucitavanje.neucitan(id))return false;
@@ -136,11 +179,11 @@ const Studiji=(()=>{
   migrated:id=>migrated.has(id),
   exportLabel:m=>{
    const id=m?.kind==='pro10'?m.mode:m?.kind;
-   return migrated.has(id)?byId.get(id).out:undefined;
+   return (m?.kind==='pro10'?framed:migrated).has(id)?byId.get(id).out:undefined;
   },
   exportRecord:m=>{
    const id=m?.kind==='pro10'?m.mode:m?.kind;
-   if(!migrated.has(id))return false;
+   if(!(m?.kind==='pro10'?framed:migrated).has(id))return false;
    const state=m.kind==='pro10'?m.state:converters[id](m);
    return runExport(id,state);
   }
