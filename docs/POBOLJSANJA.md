@@ -373,6 +373,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Veličina.** M
 
+**Stanje.** Riješeno u kodu, čeka zapis s uređaja. `Tipkovnica13` (`src/js/pristup13.js`) prati `visualViewport` za svako polje u svakom otvorenom dijalogu, uključujući paletu naredbi: dok je tipkovnica otvorena dijalog zauzima samo vidljivi dio (`html.kbd13`, `--vvh13`), a polje se dovodi u sredinu; ako se raspored smanjuje sam (`interactive-widget=resizes-content` u viewport meti, Chrome na Androidu), polje se uz `scroll-margin` dovodi u vidljivi dio. Test `test/e2e/tipkovnica.mjs` oponaša oba načina (lažni `visualViewport`, smanjeni prozor) za pretragu projekata, naziv rada, mapu, oznake, brojeve u studiju (prvo i zadnje polje), kod prijenosa i paletu, uspravno i vodoravno. Ručne provjere na iOS Safariju i Androidu: `docs/PROVJERA-UREDAJI.md`, odjeljak "Virtualna tipkovnica".
+
 ### P-033 · P1 · Platno i studiji na mobitelu otvaraju se kao kartica s rubovima
 
 **Problem i dokaz.** Na 390 × 844 Platno je kartica u dijalogu s kanvasom od oko 334 × 684 px (snimka), studiji isto. Na malom zaslonu rubovi i zaglavlje kartice uzimaju površinu za crtanje.

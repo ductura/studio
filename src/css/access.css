@@ -44,6 +44,8 @@
 /* P-032: dok je virtualna tipkovnica otvorena, dijalog zauzima samo vidljivi dio (visualViewport).
    !important ostaje: mora nadjačati max-height svakog #dialog[data-page=...]. */
 html.kbd13 dialog[open]{margin:auto;max-height:calc(var(--vvh13,100dvh) - 12px)!important}
+html.kbd13 #palette13[open]{margin:auto}
+dialog :is(input,textarea,select){scroll-margin:16px}
 
 /* P-034: vodoravno na niskom zaslonu: traka reprodukcije, skice i status skriveni dok se crta, prikazuju se dodirom.
    !important ostaje: skrivanje mora nadjačati display pravila s ID selektorima (#sketchBar, #statusLine, footer#player). */
