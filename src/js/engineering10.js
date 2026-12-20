@@ -9,10 +9,47 @@
  const mat=['#bccbdb','#e4ac65','#829daf'],wood=['#d9b688','#afa69e','#8d6652'],wall=['#f5eddf','#b6c8c0','#a4b9c9'];
  const floor=()=>({window:1900,wall:0,finish:0,seats:[
    {type:0,x:1220,y:1690,turn:0},{type:1,x:1220,y:100,turn:0},{type:2,x:-1340,y:-1310,turn:1}]});
+ // ISO 286-1: granična odstupanja u μm za nazivne mjere 1 do 500 mm (područja "preko a do uključivo b").
+ // Tolerancijski stupnjevi IT5 do IT12 i temeljna odstupanja vrijede za dosjede navedene u FITS.
+ const RANGES=[3,6,10,18,30,50,80,120,180,250,315,400,500];
+ const IT={5:[4,5,6,8,9,11,13,15,18,20,23,25,27],6:[6,8,9,11,13,16,19,22,25,29,32,36,40],7:[10,12,15,18,21,25,30,35,40,46,52,57,63],
+   8:[14,18,22,27,33,39,46,54,63,72,81,89,97],9:[25,30,36,43,52,62,74,87,100,115,130,140,155],10:[40,48,58,70,84,100,120,140,160,185,210,230,250],
+   11:[60,75,90,110,130,160,190,220,250,290,320,360,400],12:[100,120,150,180,210,250,300,350,400,460,520,570,630]};
+ // Gornje odstupanje osovina d, e, f, g (negativno); isto s obrnutim predznakom daje donje odstupanje provrta D, E, F, G.
+ const UPPER={d:[-20,-30,-40,-50,-65,-80,-100,-120,-145,-170,-190,-210,-230],e:[-14,-20,-25,-32,-40,-50,-60,-72,-85,-100,-110,-125,-135],
+   f:[-6,-10,-13,-16,-20,-25,-30,-36,-43,-50,-56,-62,-68],g:[-2,-4,-5,-6,-7,-9,-10,-12,-14,-15,-17,-18,-20]};
+ // Donje odstupanje osovina k (IT4 do IT7; izvan toga 0), m, n, p.
+ const LOWER={k:[0,1,1,1,2,2,2,3,3,4,4,4,5],m:[2,4,6,7,8,9,11,13,15,17,20,21,23],n:[4,8,10,12,15,17,20,23,27,31,34,37,40],p:[6,12,15,18,22,26,32,37,43,50,56,62,68]};
+ const FITS=[['H7','g6'],['H7','h6'],['H7','k6'],['H7','p6'],['H8','f7'],['H7','f7'],['H7','n6'],['H9','d9']];
+ const BORES=['H7','H8','H9','H11'];
+ // Granice razreda ("H7", "g6", ...) u μm: veliko slovo je provrt, malo osovina. Izvan tablica vraća null.
+ function iso(nominal,cls){
+   const m=/^([A-Za-z]{1,2})(\d{1,2})$/.exec(String(cls));
+   if(!m||!Number.isFinite(nominal)||nominal<1||nominal>500)return null;
+   const grade=+m[2],steps=IT[grade];if(!steps)return null;
+   const i=RANGES.findIndex(b=>nominal<=b),it=steps[i],hole=m[1]===m[1].toUpperCase(),l=m[1].toLowerCase();
+   let lo;
+   if(l==='h')lo=hole?0:-it;
+   else if(l==='js')lo=-it/2;
+   else if(UPPER[l])lo=hole?-UPPER[l][i]:UPPER[l][i]-it;
+   else if(LOWER[l]&&!hole)lo=l==='k'&&(grade<4||grade>7)?0:LOWER[l][i];
+   else return null;
+   return {lo,hi:lo+it};
+ }
+ const kindOf=(min,max)=>min>=0?'Zračnost':max<=0?'Preklop':'Prijelazni dosjed';
+ // Dosjed provrta i osovine: najmanja i najveća razlika promjera (μm), pozitivna je zračnost.
+ function isoFit(nominal,holeCls,shaftCls){
+   const h=iso(nominal,holeCls),k=iso(nominal,shaftCls);
+   if(!h||!k)return null;
+   const min=h.lo-k.hi,max=h.hi-k.lo;
+   return {hole:h,shaft:k,min,max,type:kindOf(min,max)};
+ }
+ const fitOK=s=>s.fit===undefined||int(s.fit,-1,FITS.length-1);
+ const moreOK=s=>s.more===undefined||Array.isArray(s.more)&&s.more.length<=6&&s.more.every(m=>m&&int(m.w,4,30)&&int(m.cls,0,BORES.length-1));
  const tech={
    initial:()=>({yaw:323,pitch:24,zoom:1,bore:36,length:53,outer:68,spread:25,hole:20,shaft:-12,tolH:10,tolS:8,cut:true,mask:7}),
    valid:s=>!!viewOK(s)&&int(s.bore,20,50)&&int(s.length,30,85)&&int(s.outer,60,94)&&int(s.spread,0,80)
-     &&[s.hole,s.shaft].every(n=>int(n,-90,90))&&[s.tolH,s.tolS].every(n=>int(n,0,60))&&typeof s.cut==='boolean'&&int(s.mask,1,7)
+     &&[s.hole,s.shaft].every(n=>int(n,-90,90))&&[s.tolH,s.tolS].every(n=>int(n,0,60))&&typeof s.cut==='boolean'&&int(s.mask,1,7)&&fitOK(s)&&moreOK(s)
  };
  const arch={
    initial:()=>({yaw:32,pitch:35,zoom:1,levels:[floor()],level:0,gap:850,single:false,inside:false,x:0,y:-2360,z:1550}),
@@ -31,16 +68,50 @@
    if(!hitsWall(s.x,y))return [s.x,y];
    return [s.x,s.y];
  }
+ // Granice provrta i osovine u μm: iz tablica ISO 286 ako je odabran dosjed (s.fit), inače ručno zadane.
+ function limits(s){
+   const p=FITS[s.fit];
+   if(p){
+     const f=isoFit(s.bore,p[0],p[1]);
+     if(f)return {hLo:f.hole.lo,hHi:f.hole.hi,sLo:f.shaft.lo,sHi:f.shaft.hi,hMid:(f.hole.lo+f.hole.hi)/2,sMid:(f.shaft.lo+f.shaft.hi)/2,cls:p};
+   }
+   return {hLo:s.hole-s.tolH,hHi:s.hole+s.tolH,sLo:s.shaft-s.tolS,sHi:s.shaft+s.tolS,hMid:s.hole,sMid:s.shaft,cls:null};
+ }
  function fit(s){
-   const min=s.hole-s.tolH-s.shaft-s.tolS,max=s.hole+s.tolH-s.shaft+s.tolS;
-   return {min,max,type:min>=0?'Zračnost':max<=0?'Preklop':'Prijelazni dosjed'};
+   const d=limits(s),min=d.hLo-d.sHi,max=d.hHi-d.sLo;
+   return {min,max,type:kindOf(min,max)};
+ }
+ // Dosjed dodatnog dijela na osovini: provrt razreda BORES[m.cls] prema osovini iz limits(s).
+ function partFit(s,m){
+   const d=limits(s),h=iso(s.bore,BORES[m.cls]);
+   if(!h)return null;
+   const min=h.lo-d.sHi,max=h.hi-d.sLo;
+   return {hole:h,min,max,type:kindOf(min,max),cls:BORES[m.cls]};
+ }
+ // Meridijani dijelova (x, polumjer) u mm: dijele ih pregled, OBJ i DXF. Dodatni prstenovi (s.more) slijede iza prvog prstena.
+ const PART_NAMES=['Osovina','Čahura','Prsten'];
+ const partName=i=>PART_NAMES[i]||'Prsten '+(i-1);
+ function profiles(s){
+   const L=s.length/2,d=limits(s),sh=(s.bore+d.sMid/1000)/2,h=(s.bore+d.hMid/1000)/2,R=s.outer/2,more=s.more||[];
+   const E=more.reduce((n,m)=>n+m.w,0);
+   const list=[
+     {part:0,offset:-s.spread,inner:0,profile:[[-L-37,sh+3],[-L-35,sh+5],[-L-1,sh+5],[-L,sh+4],[-L,sh],[L+25+E,sh],[L+27+E,sh-2]]},
+     {part:1,offset:0,inner:h,profile:[[-L,R+6],[-L+2,R+8],[-L+7,R+8],[-L+9,R+6],[-L+9,R],[-L+11,R-2],[L-2,R-2],[L,R-4]]},
+     {part:2,offset:s.spread,inner:sh+.45,profile:[[L,sh+7],[L+1,sh+8],[L+10,sh+8],[L+11,sh+7]]}];
+   let x=L+11;
+   more.forEach((m,k)=>{
+     const f=partFit(s,m),r=(s.bore+(f.hole.lo+f.hole.hi)/2000)/2;
+     list.push({part:3+k,offset:s.spread*(k+2),inner:r,profile:[[x,sh+7],[x+1,sh+8],[x+m.w-1,sh+8],[x+m.w,sh+7]]});
+     x+=m.w;
+   });
+   return list.map(q=>({...q,name:partName(q.part)}));
  }
  function machine(s){
-   const faces=[],L=s.length/2,sh=(s.bore+s.shaft/1000)/2,h=(s.bore+s.hole/1000)/2,R=s.outer/2;
+   const faces=[];
    // Sweep the meridian around the shaft. Omit a quadrant and close both cut surfaces.
    function turn(part,offset,profile,inner){
-     if(!(s.mask&(1<<part)))return;
-     const m=mat[part],start=s.cut?32:0,last=128,n=s.cut?96:128;
+     if(part<3&&!(s.mask&(1<<part)))return;
+     const m=mat[Math.min(part,2)],start=s.cut?32:0,last=128,n=s.cut?96:128;
      function p([x,r],j){const t=(j-start+64)*Math.PI/64;return [x+offset,Math.cos(t)*r,Math.sin(t)*r];}
      const end=profile.at(-1),first=profile[0],rim=[...profile,[end[0],inner],[first[0],inner],first];
      for(let i=1;i<rim.length;i++){
@@ -66,15 +137,13 @@
          const side=[pts.at(ear-1),pts[ear],pts[(ear+1)%pts.length]];
          for(const j of [start,start+n]){
            const vertices=side.map(pt=>p(pt,j));
-           faces.push([j===start?vertices:vertices.reverse(),['#adc5d8','#ffcb86','#a5c4d2'][part],part+4]);
+           faces.push([j===start?vertices:vertices.reverse(),['#adc5d8','#ffcb86','#a5c4d2'][Math.min(part,2)],1000+part+4]);
          }
          pts.splice(ear,1);
        }
      }
    }
-   turn(0,-s.spread,[[-L-37,sh+3],[-L-35,sh+5],[-L-1,sh+5],[-L,sh+4],[-L,sh],[L+25,sh],[L+27,sh-2]],0);
-   turn(1,0,[[-L,R+6],[-L+2,R+8],[-L+7,R+8],[-L+9,R+6],[-L+9,R],[-L+11,R-2],[L-2,R-2],[L,R-4]],h);
-   turn(2,s.spread,[[L,sh+7],[L+1,sh+8],[L+10,sh+8],[L+11,sh+7]],sh+.45);
+   for(const q of profiles(s))turn(q.part,q.offset,q.profile,q.inner);
    return faces;
  }
  function flat(s,full=false){
@@ -157,8 +226,8 @@
    let str='# Ductura Studio, mm\n',n=1,part=-1;
    const ids=new Map();
    for(const [pts,,id] of faces){
-     const piece=id>3?id-3:id;
-     if(part!==piece){part=piece;ids.clear();str+='o '+(['Stan','Osovina','Cahura','Prsten'][piece])+'\n';}
+     const piece=id>=1000?id-1003:id;
+     if(part!==piece){part=piece;ids.clear();str+='o '+(['Stan','Osovina','Cahura','Prsten'][piece]||'Prsten '+(piece-2))+'\n';}
      const indices=pts.map(p=>{
        const key=p.map(x=>+x.toFixed(5)).join(' ');
        if(!ids.has(key)){ids.set(key,n++);str+='v '+key+'\n';}
@@ -167,6 +236,71 @@
      str+='f '+indices.join(' ')+'\n';
    }
    download(new Blob([str],{type:'text/plain'}),name+'.obj');
+ }
+ // DXF R12 (ASCII, mm): osni presjek sklopa s obje polovice, čeoni pogled i natpisi; svaki dio ima svoj sloj.
+ // R12 nema Unicode, pa se hrvatska slova i μ zapisuju ASCII-jem, a Ø kodom %%c.
+ const ascii=str=>String(str).replace(/Ø/g,'%%c').replace(/μ/g,'u').replace(/đ/g,'d').replace(/Đ/g,'D').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
+ const sgn=n=>(n>0?'+':n<0?'-':'')+Math.abs(n);
+ function dxf(s){
+   const num=n=>String(+n.toFixed(4)),out=[],all=profiles(s).filter(q=>q.part>2||s.mask&(1<<q.part));
+   const layer=q=>ascii(q.name).toUpperCase().replace(/[^A-Z0-9]+/g,'_');
+   const colors=[5,2,4,3,6,1,30,150,92],d=limits(s),fits=[];
+   const put=(...pairs)=>{for(let i=0;i<pairs.length;i+=2)out.push(pairs[i],pairs[i+1]);};
+   const pt=(base,x,y)=>put(base,num(x),base+10,num(y),base+20,0);
+   const line=(l,x,y,u,v)=>{put(0,'LINE',8,l);pt(10,x,y);pt(11,u,v);};
+   const circle=(l,x,y,r)=>{put(0,'CIRCLE',8,l);pt(10,x,y);put(40,num(r));};
+   const arc=(l,x,y,r,a,b)=>{put(0,'ARC',8,l);pt(10,x,y);put(40,num(r),50,num(a),51,num(b));};
+   const text=(l,x,y,h,str)=>{put(0,'TEXT',8,l);pt(10,x,y);put(40,num(h),1,ascii(str));};
+   const names=['0','OSI','KOTE','TEKST'];
+   all.forEach(q=>names.push(layer(q)));
+   const f=fit(s),span={x0:Infinity,x1:-Infinity,r:0};
+   // Bokocrt: obris svakog dijela u presjeku, gore i zrcalno dolje; os se ne crta kao rub.
+   const lines=[];
+   for(const q of all){
+     const first=q.profile[0],end=q.profile.at(-1);
+     const poly=[...q.profile,[end[0],q.inner],[first[0],q.inner]].map(([x,r])=>[x+q.offset,r]);
+     q.outer=Math.max(...q.profile.map(p=>p[1]));
+     for(let i=0;i<poly.length;i++){
+       const a=poly[i],b=poly[(i+1)%poly.length];
+       if(!a[1]&&!b[1])continue;
+       for(const k of [1,-1])lines.push([layer(q),a[0],k*a[1],b[0],k*b[1]]);
+       span.x0=Math.min(span.x0,a[0]);span.x1=Math.max(span.x1,a[0]);
+     }
+     span.r=Math.max(span.r,q.outer);
+   }
+   for(const l of lines)line(...l);
+   line('OSI',span.x0-10,0,span.x1+10,0);
+   // Čeoni pogled desno od bokocrta: kružnice ili, u presjeku, lukovi od 270° s rubovima izreza.
+   const cx=span.x1+span.r+30;
+   for(const q of all){
+     const l=layer(q);
+     for(const r of [q.outer,q.inner])if(r>0){
+       if(s.cut)arc(l,cx,0,r,0,270);else circle(l,cx,0,r);
+     }
+     if(s.cut){line(l,cx+q.inner,0,cx+q.outer,0);line(l,cx,-q.inner,cx,-q.outer);}
+   }
+   circle('KOTE',cx,0,s.bore/2);
+   line('OSI',cx-span.r-10,0,cx+span.r+10,0);line('OSI',cx,-span.r-10,cx,span.r+10);
+   // Natpisi: dimenzije i dosjedi koje model prikazuje.
+   const dev=(lo,hi)=>sgn(lo)+' / '+sgn(hi)+' um';
+   for(const q of all){
+     const mid=(q.profile[0][0]+q.profile.at(-1)[0])/2+q.offset;
+     let note=q.name;
+     if(q.part===0)note+='  %%c'+s.bore+(d.cls?' '+d.cls[1]:'')+'  '+dev(d.sLo,d.sHi);
+     else if(q.part===1)note+='  %%c'+s.bore+(d.cls?' '+d.cls[0]:'')+'  '+dev(d.hLo,d.hHi);
+     else if(q.part>2){const m=s.more[q.part-3],pf=partFit(s,m);note+='  %%c'+s.bore+' '+pf.cls+'  '+dev(pf.hole.lo,pf.hole.hi);fits.push([q.name,pf]);}
+     else continue;
+     text(layer(q),mid-20,q.outer+6,3.5,note);
+   }
+   text('TEKST',span.x0,-span.r-12,4,'DUCTURA STUDIO  %%c'+s.bore+' mm'+(d.cls?'  '+d.cls.join('/'):''));
+   text('TEKST',span.x0,-span.r-19,3.5,f.type+': '+f.min+' do '+f.max+' um (cahura / osovina)');
+   fits.forEach(([name,pf],i)=>text('TEKST',span.x0,-span.r-26-7*i,3.5,pf.type+': '+pf.min+' do '+pf.max+' um ('+name+' / osovina)'));
+   const head=[999,'Ductura Studio, mm',0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$LUNITS',70,2,0,'ENDSEC',
+     0,'SECTION',2,'TABLES',0,'TABLE',2,'LTYPE',70,1,0,'LTYPE',2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,0,0,'ENDTAB',
+     0,'TABLE',2,'LAYER',70,names.length];
+   names.forEach((n,i)=>head.push(0,'LAYER',2,n,70,0,62,[7,1,3,7][i]||colors[(i-4)%colors.length],6,'CONTINUOUS'));
+   head.push(0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
+   return head.concat(out,[0,'ENDSEC',0,'EOF']).join('\r\n')+'\r\n';
  }
  // Small depth buffer handles through-holes, partially occluded risers, and
  // views from inside the room without assuming a global polygon order.
@@ -224,12 +358,12 @@
      const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u;
      const length=Math.hypot(nx,ny,nz)||1,sign=nz>0?-1:1;
      const light=(-.40*nx-.76*ny-.51*nz)*sign/length;
-     const metallic=id>0&&id<4;
+     const metallic=id>0&&id<1000;
      const power=metallic?.53+.36*light:room?.79+.28*light:.97;
      const reflect=metallic?85*Math.max(0,1-Math.abs(light-.69))**22+30*(1-Math.abs(nz)/length)**3:0;
      const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)*power+reflect);
      const pts=poly.map(screen);
-     for(let j=2;j<pts.length;j++)tri(pts[0],pts[j-1],pts[j],rgb,id>3?id:0);
+     for(let j=2;j<pts.length;j++)tri(pts[0],pts[j-1],pts[j],rgb,id>=1000?id-1000:0);
    }
    oc.putImageData(im,0,0);
    if(preview){c.drawImage(off,0,0,600,360);return;}
@@ -251,7 +385,7 @@
  // Natpisi prikaza (gornji i donji). Male usporedbe ih prikazuju ispod slike, čitljivom veličinom.
  function caption(s,room){
    const walk=room&&s.inside,F=room?null:fit(s);
-   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A-A':'Sklop')+'   /   Ø '+s.bore+' mm',
+   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A-A':'Sklop')+'   /   Ø '+s.bore+' mm'+(limits(s).cls?' '+limits(s).cls.join('/'):''),
     room?(walk?'Visina   '+fmt(s.z/1000,2)+' m':'8,20 × 5,80 m    /    '+fmt(8.2*5.8,2)+' m² bruto po etaži'):(F.type+'    /    Δ ⌀ od '+F.min+' do '+F.max+' μm')];
  }
  const levelName=i=>i?i+'. kat':'Prizemlje';
@@ -292,21 +426,51 @@
      range(s,'bore','Nazivni promjer',20,50);
      range(s,'outer','Vanjski promjer čahure',60,94);
      range(s,'length','Duljina čahure',30,85);
+     section('Dosjed · ISO 286');
+     const preset=el('label','Dosjed provrta i osovine',panel,'engLabel10'),pick=el('select','',preset);
+     pick.setAttribute('aria-label','Dosjed provrta i osovine');
+     ['Ručno',...FITS.map(f=>f.join('/'))].forEach((text,i)=>{const o=el('option',text,pick);o.value=i;o.selected=i===(s.fit>=0?s.fit+1:0);});
+     pick.onchange=()=>{
+       const i=+pick.value-1;
+       if(i<0)delete s.fit;
+       else{
+         s.fit=i;
+         // Ručne vrijednosti prate odabir, pa povratak na "Ručno" počinje od iste točke.
+         const d=limits(s);
+         Object.assign(s,{hole:clamp(Math.round(d.hMid),-90,90),tolH:clamp(Math.round((d.hHi-d.hLo)/2),0,60),shaft:clamp(Math.round(d.sMid),-90,90),tolS:clamp(Math.round((d.sHi-d.sLo)/2),0,60)});
+       }
+       refresh('Dosjed');
+     };
      const fitReport=el('div','',panel,'engFit10');
      function update(){
-       const f=fit(s),limits=(offset,tol)=>[offset-tol,offset+tol].map(n=>fmt(s.bore+n/1000,3)).join(' – ');
+       const f=fit(s),d=limits(s),mm=(lo,hi)=>[lo,hi].map(n=>fmt(s.bore+n/1000,3)).join(' – '),dv=(lo,hi)=>sgn(lo)+' / '+sgn(hi)+' μm';
        fitReport.replaceChildren();el('strong',f.type,fitReport);
-       el('small','Provrt  '+limits(s.hole,s.tolH)+' mm',fitReport);
-       el('small','Osovina  '+limits(s.shaft,s.tolS)+' mm',fitReport);
+       el('small','Provrt  '+(d.cls?d.cls[0]+'  ':'')+mm(d.hLo,d.hHi)+' mm'+(d.cls?'  ('+dv(d.hLo,d.hHi)+')':''),fitReport);
+       el('small','Osovina  '+(d.cls?d.cls[1]+'  ':'')+mm(d.sLo,d.sHi)+' mm'+(d.cls?'  ('+dv(d.sLo,d.sHi)+')':''),fitReport);
        el('small','Razlika promjera  '+f.min+' do '+f.max+' μm',fitReport);
+       for(const [i,m] of (s.more||[]).entries()){
+         const pf=partFit(s,m);
+         el('small',partName(3+i)+' / osovina, '+pf.cls+': '+pf.type+', '+pf.min+' do '+pf.max+' μm',fitReport);
+       }
      }
      update();
      const dims=panel.querySelector('[aria-label="Nazivni promjer"]');
      dims.addEventListener('input',update);dims.addEventListener('change',update);
-     for(const [key,txt] of [['hole','Odstupanje provrta'],['tolH','Provrt ±'],['shaft','Odstupanje osovine'],['tolS','Osovina ±']]){
-       const tol=key.startsWith('tol');range(s,key,txt,tol?0:-90,tol?60:90,1,' μm',update);
+     if(s.fit>=0)el('small','Granice dolaze iz tablica ISO 286-1 za nazivni promjer '+s.bore+' mm.',panel);
+     else{
+       for(const [key,txt] of [['hole','Odstupanje provrta'],['tolH','Provrt ±'],['shaft','Odstupanje osovine'],['tolS','Osovina ±']]){
+         const tol=key.startsWith('tol');range(s,key,txt,tol?0:-90,tol?60:90,1,' μm',update);
+       }
+       el('small','Granice su zadane ručno. Model prikazuje srednje promjere bez deformacija.',panel);
      }
-     el('small','Granice su zadane ručno. Model prikazuje srednje promjere bez deformacija.',panel);
+     section('Dodatni dijelovi na osovini');
+     (s.more||[]).forEach((m,i)=>{
+       const name=partName(3+i);
+       range(m,'w','Širina: '+name,4,30,1,' mm');
+       choice(m,'cls','Provrt: '+name,BORES,update);
+       action(panel,'Ukloni: '+name,()=>{s.more.splice(i,1);if(!s.more.length)delete s.more;refresh('Uklonjen dio');});
+     });
+     action(panel,'Dodaj prsten',()=>{(s.more||(s.more=[])).push({w:8,cls:0});refresh('Novi dio');}).disabled=(s.more||[]).length>=6;
      action(tools,s.cut?'Cijeli sklop':'Presjek',()=>{s.cut=!s.cut;refresh('Presjek');});
      action(tools,s.spread?'Sastavi':'Razmakni',()=>{s.spread=s.spread?0:30;refresh('Sastavljanje');});
    }
@@ -371,6 +535,7 @@
      action(tools,'Pogled odozgo',()=>{if(room)s.inside=false;s.yaw=0;s.pitch=89;s.zoom=1;refresh('Odozgo');});
      action(tools,'Početni pogled',home);
      action(tools,'OBJ',()=>output(room?flat(s,true):machine(s),room?'Stan':'Sklop'));
+     if(!room)action(tools,'Izvezi DXF',()=>download(new Blob([dxf(s)],{type:'application/dxf'}),'Sklop.dxf'));
      const amount=row(panel);
      for(const [label,mult] of [['Umanji',1/1.18],['Povećaj',1.18]])action(amount,label,()=>{s.zoom=clamp(s.zoom*mult,.55,2.4);commit(label);});
      el('small',room?'Izvoz obuhvaća sve etaže u stvarnom razmaku i sve zidove.':'Izvoz obuhvaća vidljive dijelove u prikazanom položaju i presjeku.',panel);
@@ -411,5 +576,5 @@
  tech.caption=s=>caption(s,false);arch.caption=s=>caption(s,true);
  tech.faces=s=>machine(s);arch.faces=s=>flat(s);
  registerStudio10('tech',tech);registerStudio10('arch',arch);
- if(typeof module!=='undefined')module.exports={tech,arch,fit,machine,flat,output,walk,hitsWall};
+ if(typeof module!=='undefined')module.exports={tech,arch,fit,iso,isoFit,partFit,limits,profiles,dxf,FITS,machine,flat,output,walk,hitsWall};
 })();

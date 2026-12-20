@@ -637,6 +637,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Prihvat.** Odabir dosjeda H7/g6 daje granice iz tablice; DXF se otvara u besplatnom pregledniku DXF-a.
 
+**Stanje (v13, djelomično).** `src/js/engineering10.js`: `iso(nazivna, razred)` računa granična odstupanja po ISO 286-1 iz tablica (nazivne mjere 1 do 500 mm, IT5 do IT12; osovine d, e, f, g, h, js, k, m, n, p; provrti D, E, F, G, H, JS), a odabir u izborniku „Dosjed provrta i osovine” (H7/g6, H7/h6, H7/k6, H7/p6, H8/f7, H7/f7, H7/n6, H9/d9) zamjenjuje ručni unos; „Ručno” ostaje. Uz čahuru i osovinu mogu se dodati do 6 dodatnih prstenova s razredom provrta H7, H8, H9 ili H11, a sučelje ispisuje vrstu dosjeda i najmanju i najveću razliku promjera za svaki par. „Izvezi DXF” piše R12 ASCII u milimetrima (LINE, CIRCLE, ARC, TEXT; sloj po dijelu): osni presjek, čeoni pogled i natpisi s dosjedima. Stari zapisi (bez `fit` i `more`) vrijede i crtaju se bajt po bajt jednako. Provjera: `test/tehnicko.test.mjs` (referentne vrijednosti, npr. 25 H7 = +21/0, 25 g6 = -7/-20; DXF čitljiv, brojevi entiteta i povrat koordinata; DXF je dodatno otvoren u ezdxf bez pogrešaka). Preostalo: hvatanje na krajeve i sjecišta u alatu crtanja (profiles.js, izvan ovog koraka), rupe K, M, N, P, R, S i osovine r, s, t, u, DXF bez šrafura i kota u normiranom obliku.
+
 **Veličina.** M
 
 ### P-059 · P2 · Arhitektura: obilazak prolazi kroz zidove
