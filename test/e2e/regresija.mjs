@@ -4,7 +4,7 @@
 // usporedba triju rješenja, pregled za nastavnika, oporavak, šifrirana kopija, ponovno učitavanje.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/regresija.mjs
 // Svaki tok radi u svježem profilu preglednika (zasebna IndexedDB), osim toka ponovnog učitavanja.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
@@ -200,6 +200,29 @@ await flow('šifrirana kopija: izrada, preuzimanje i otvaranje s kodom', async (
   const text = await contents(page);
   assert.match(text, /Otisak i lanac promjena podudaraju se/);
   assert.ok(text.includes('Kuća na obali'));
+});
+
+await flow('nešifrirana kopija traži potvrdu, šifrirana je zadana; razlikovane pogreške pri otključavanju', async ({ page }) => {
+  await page.goto(file + '?primjer=kuca'); await page.waitForTimeout(1200);
+  await page.getByRole('button', { name: /Spremi i nastavi/ }).click(); await page.waitForTimeout(900);
+  await page.evaluate('exportNote()');
+  const text = await contents(page);
+  assert.ok(text.indexOf('Šifrirana kopija (.dkopija)') >= 0 && text.indexOf('Šifrirana kopija (.dkopija)') < text.indexOf('Nešifrirana kopija (.json)'), 'šifrirana kopija mora biti prva');
+  await page.getByRole('button', { name: /Nešifrirana kopija \(\.json\)/ }).click();
+  assert.equal(await dialogTitle(page), 'Nešifrirana kopija');
+  const go = page.getByRole('button', { name: 'Izvezi nešifriranu kopiju' });
+  assert.equal(await go.isDisabled(), true, 'izvoz mora biti isključen do potvrde');
+  await page.getByRole('checkbox').check();
+  const [dl] = await Promise.all([page.waitForEvent('download'), go.click()]);
+  const jp = join(out, 'regresija_nesifrirana.json'); await dl.saveAs(jp);
+  assert.equal(JSON.parse(readFileSync(jp, 'utf8')).format, 'ductura-note-3');
+  // Datoteka koja nije kopija: poruka o vrsti datoteke, bez traženja koda.
+  const bad = join(out, 'regresija_nije_kopija.txt'); writeFileSync(bad, 'obična sintetička datoteka, dovoljno duga za zaglavlje kopije');
+  await page.evaluate('receive7()'); await page.waitForTimeout(300);
+  await page.locator('input[aria-label="Šifrirana datoteka"]').setInputFiles(bad);
+  await page.locator('input[aria-label="Kod prijenosa"]').fill('2'.repeat(20));
+  await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click(); await page.waitForTimeout(600);
+  assert.match(await contents(page), /nije šifrirana kopija Ductura Studija/);
 });
 
 await flow('ponovno učitavanje čuva projekte', async ({ page, ctx }) => {
