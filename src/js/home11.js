@@ -135,7 +135,7 @@ const glyphs11={
  slide:'<path d="m8 5 7 7-7 7"/>',
  adjust:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#17181a"/><circle cx="15" cy="12" r="2" fill="#17181a"/><circle cx="9" cy="18" r="2" fill="#17181a"/>'
 };
-function hico11(id){return glyphs11[id]?'<svg aria-hidden="true" class="ic" viewBox="0 0 24 24">'+glyphs11[id]+'</svg>':icon(id);}
+function hico11(id){if(typeof id==='string'&&Object.hasOwn(glyphs11,id))return '<svg aria-hidden="true" class="ic" viewBox="0 0 24 24">'+glyphs11[id]+'</svg>';try{return icon(id);}catch(e){return icon('book');}} // id iz pohrane ili uvoza: nepoznat pada na 'book' (P-003)
 function hb11(host,name,id,action,cls='',only=false){
  const b=btn('',action,'hBtn11 '+cls,host);b.setAttribute('aria-label',name);b.title=name;
  if(id)b.innerHTML=hico11(id);if(!only)el('span',name,b);return b;
