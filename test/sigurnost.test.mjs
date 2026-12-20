@@ -80,9 +80,8 @@ test('P-001: izvorni kod ne sprema šifriranu kopiju kao .ductura', () => {
 
 // P-003: icon() ne smije prihvatiti id koji izlazi iz atributa.
 import vm from 'node:vm';
-test('P-003: icon() baca pogrešku za id s posebnim znakovima', () => {
-  const src = readFileSync(join(root, 'src/js/studio.js'), 'utf8').split('\n').find((l) => l.startsWith('function icon('));
-  const icon = vm.runInNewContext(`(${src.replace(/^function icon/, 'function')})`);
+test('P-003: icon() baca pogrešku za id s posebnim znakovima', async () => {
+  const { icon } = await import('../src/js/podaci/jezgra.js');
   assert.match(icon('book'), /<use href="#i-book"\/>/);
   for (const bad of ['"><img src=x onerror=alert(1)>', 'a b', 'a-b', '', undefined, 5, 'x"y']) assert.throws(() => icon(bad), /icon/);
 });

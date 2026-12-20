@@ -10,8 +10,7 @@ import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const digest = async (s) => createHash('sha256').update(s).digest('hex');
-// Migracije13 uvozi Papers i Compact11; digest je još klasično globalno ime (studio.js).
-globalThis.digest = digest;
+// Migracije13 uvozi Papers, Compact11 i digest (podaci/jezgra.js); u Nodeu radi isti SHA-256 kao createHash.
 const M = Migracije13;
 const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'v11-zapisi.json'), 'utf8'));
 const json = (v) => JSON.stringify(v);

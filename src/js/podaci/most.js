@@ -10,5 +10,6 @@ import { Radnik13 } from './radnik13.js';
 import { Papers } from './papers.js';
 import { Draft } from './draft.js';
 import { Compact11 } from './compact11.js';
+import { icon, digest } from './jezgra.js';
 
-export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13, Papers, Draft, Compact11 };
+export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13, Papers, Draft, Compact11, icon, digest };

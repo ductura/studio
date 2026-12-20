@@ -1,6 +1,5 @@
 'use strict';
 const $=id=>document.getElementById(id);
-function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
 const colorNames=['Bijela','Zlatna','Plava','Koraljna','Zelena'];
@@ -565,11 +564,6 @@ $('speed').onclick=()=>{
  for(const v of [.25,.5,1,1.5,2,4])opt(v===rate?'check':'play',speedLabel(v),v===1?'Izvorna brzina poteza':'',()=>{rate=v;applyTools();close();if(continuePlay)play();},$('contents'),rate===v);
 };
 $('library').onclick=()=>library();
-async function digest(str){
- if(!globalThis.crypto?.subtle)return null;
- const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str));
- return Array.from(new Uint8Array(buf),n=>n.toString(16).padStart(2,'0')).join('');
-}
 function payload(d){return Papers.pack(d);}
 $('private').onclick=async()=>{
  modal('Privatna bilješka');
