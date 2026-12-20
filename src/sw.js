@@ -78,6 +78,7 @@ const SHELL = [
   'js/izvoz12.js',
   'js/sigurnost12.js',
   'js/pristup13.js',
+  'js/povijest13.js',
   'js/ux13.js',
   'js/snimke13.js',
   'js/kartice13.js',
