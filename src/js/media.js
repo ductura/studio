@@ -28,10 +28,6 @@ const Media=(()=>{
    if(!ok)throw Error('item');
    return m;
  }
- // Kept for the two readers of a legacy circuit record that still call it (connect.js handoff, izvoz12.js); the studio has its own C export.
- function code(m){
-   return ['#include <stdio.h>','', 'int main(void) {','    const double U = '+m.volts+', R1 = '+m.a+', R2 = '+m.b+';', '    const double R = '+(m.parallel?'(R1 * R2) / (R1 + R2)':'R1 + R2')+';', '    printf("R = %.3f ohm, I = %.3f mA\\n", R, 1000 * U / R);','    return 0;','}'].join('\n');
- }
  const bitmap=new WeakMap();
  async function prepare(m){
    if(m?.kind!=='image'||bitmap.has(m))return;
@@ -59,7 +55,7 @@ const Media=(()=>{
  function stamp(media,at,sheet=1,source='studio'){
    return {sheet,tool:'pen',w:1,c:1,input:source,at,media,p:[[-300,-180,0,1],[300,180,0,1]]};
  }
- return {fields,defaults,validate,draw,code,prepare,load,stamp};
+ return {fields,defaults,validate,draw,prepare,load,stamp};
 })();
 if(typeof module!=='undefined')module.exports=Media;
 // P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).

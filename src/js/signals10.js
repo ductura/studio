@@ -602,6 +602,7 @@ function click(delay,accent){
 const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
 // The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
+Studiji.program('circuit',cProgram);
 Studiji.exporter('circuit',s=>download(new Blob([cProgram(s)],{type:'text/plain;charset=utf-8'}),'Krug.c'));
 Studiji.exporter('circuit-spice',s=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
 Studiji.exporter('music',s=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));

@@ -242,6 +242,39 @@ test('izvoz kruga: C program (gcc, ako postoji) daje iste napone i struju kao st
   rmSync(dir, { recursive: true, force: true });
 });
 
+// ---- P-049: C program starog zapisa kruga dolazi iz registra (Studiji.programText), ne iz Media.code -------------
+test('program kruga: stari zapis i okvir Pro10 daju isti C kao izvoznik studija, Media.code više ne postoji', async () => {
+  const sig = X.signals10;
+  for (const m of [legacyCircuit(), legacyCircuit({ parallel: true, x1: 30 })]) {
+    const want = sig.cProgram(S.convert('circuit', m));
+    assert.equal(await S.programText('circuit', m), want);
+    assert.equal(await S.programText('circuit', { kind: 'pro10', mode: 'circuit', state: S.convert('circuit', m) }), want);
+    assert.match(want, /int main\(void\)/);
+  }
+  assert.equal(await S.programText('circuit', { kind: 'pro10', mode: 'circuit', state: S.initial('circuit') }), sig.cProgram(S.initial('circuit')));
+  assert.equal(X.media.code, undefined);
+});
+
+test('program kruga: predaja i paket uzimaju C iz registra, a skupina signali se učitava na zahtjev', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../src/js/', import.meta.url);
+  for (const f of ['connect.js', 'izvoz12.js']) {
+    const src = fs.readFileSync(new URL(f, dir), 'utf8');
+    assert.ok(!/Media\.code/.test(src), f + ' ne smije zvati Media.code');
+    assert.match(src, /Studiji\.programText\('circuit'/, f);
+  }
+  // Skupina još nije učitana: programText je učitava (Ucitavanje.studio), pa tek onda piše.
+  const vm = await import('node:vm');
+  const c = vm.createContext({ Blob, download() {}, Math, JSON, Number, String, Object, Array, Error, Promise, structuredClone });
+  vm.runInContext(fs.readFileSync(new URL('studiji.js', dir), 'utf8').replace("typeof module!=='undefined'", 'false') + ';globalThis.S=Studiji;', c);
+  let loads = 0;
+  c.Ucitavanje = { studio: async (id) => { loads++; assert.equal(id, 'circuit'); c.S.program('circuit', (st) => 'C:' + st.parts.length); } };
+  const m = legacyCircuit();
+  assert.equal(await c.S.programText('circuit', m), 'C:3');
+  assert.equal(await c.S.programText('circuit', m), 'C:3');
+  assert.equal(loads, 1);
+});
+
 // ---- P-049, treći korak: stari zapisi šest studija iz Labsa -> stanje Pro10 --------------------------------------
 const legacyMath = (o = {}) => ({ kind: 'math', fn: 0, a: 1.5, b: -2, c: 3, ...o });
 const legacyCode = (o = {}) => ({ kind: 'code', idx: 1, files: [{ name: 'prvi.py', body: 'print(1)\n' }, { name: 'drugi.py', body: 'def f(x):\n    return x * 2\n' }], ...o });

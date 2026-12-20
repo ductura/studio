@@ -33,6 +33,8 @@ const Studiji=(()=>{
  const extra={model:{task:'3D model',out:'OBJ'}};
  // Exporters registered by the module that owns a studio's state: fn(state) downloads a file.
  const exporters=new Map();
+ // Source text of a studio (the C program of a circuit): fn(state) returns a string. One implementation, shared by the file download and the handoff/package.
+ const programs=new Map();
  // Legacy records as the state of the current studio. Pure functions: no DOM, no storage, no clock.
  const num=(v,lo,hi,def)=>{v=Number(v);return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def;};
  // Circuit: {volts,a,b,parallel,x1,x2} -> DC board with a source and two resistors wired in series or in parallel.
@@ -166,6 +168,15 @@ const Studiji=(()=>{
   render:(c,id,state)=>Pro10.paint(c,id,state),
   open:id=>startPro10(id),
   exporter:(id,fn)=>{exporters.set(id,fn);},
+  program:(id,fn)=>{programs.set(id,fn);},
+  // Text of the studio's program for a legacy record or a Pro10 state; the studio group loads first when needed (a Promise).
+  programText:async(id,m)=>{
+   const state=m?.kind==='pro10'?m.state:converters[id]?.(m);
+   if(state===undefined)throw Error('program');
+   if(!programs.has(id)&&typeof Ucitavanje!=='undefined')await Ucitavanje.studio(id);
+   if(!programs.has(id))throw Error('program');
+   return programs.get(id)(state);
+  },
   hasExporter:id=>exporters.has(id),
   exportState:(id,state)=>exporters.get(id)(state),
   convert:(kind,m)=>converters[kind]?.(m),
