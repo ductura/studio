@@ -65,6 +65,8 @@ U ovom valu nije uklonjena nijedna: oba preostala čuvara imena iz mosta (`devic
 
 Redoslijed je isti kao u P-052; svaki val ostavlja `npm test`, `npm run lint`, `npm run test:e2e`, `node test/e2e/podaci.mjs` i `node test/e2e/csp.mjs` zelenima, a broj imena u mostu pada.
 
+Plan vala 2 („Platno”: `studio.js`, `notebook.js`, niz malih PR-ova, dobit za P-017): [PLAN-PLATNO.md](PLAN-PLATNO.md).
+
 1. **Bilježnica** (`notebook.js`, `sheets-ui.js`, `shelf.js`, `word.js`, `versions.js`; `draft.js`, `papers.js` i `compact11.js` već su moduli): `papers` i `draft` imaju testove granica; `notebook.js` ovisi o `storeDoc` i `db`, pa se prije njega seli `studio.js` (pohrana: `initStorage`, `storeDoc`, `digest`, `db`) i `bilj13.js`. `papers.js`, `draft.js` i `compact11.js` preseljeni su u val 2 (vidi gore); `digest` i `icon` su izvučeni iz `studio.js` u `podaci/jezgra.js` (nestao je `digest` iz obratnog mosta); `db` ostaje. Koordinirati s poslom oko zamjene `execCommand` i lijenog učitavanja.
 2. **Platno** (`ink.js`, `snimke13.js`, `board.js`, `mesh.js`, `design.js`, `media.js`): stanje platna (`doc`, `ctx`, `scale`, `sheetView`) postaje izričit objekt konteksta umjesto globala; `Ink` nestaje iz obratnog mosta.
 3. **Reprodukcija i stablo** (`replay11.js`, `tree11.js`, `moments.js`, `versions.js`): ovise o platnu, pa nakon vala 2.
