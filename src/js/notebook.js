@@ -153,7 +153,7 @@ function historyText(isRedo){
 }
 $('undoText').onclick=()=>historyText(false);$('redoText').onclick=()=>historyText(true);
 editor.onbeforeinput=e=>{
- changed=true;
+ Platno.changed=true;
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
 editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(pasting?'paste':e.inputType||'typing');};
@@ -162,7 +162,7 @@ editor.oncompositionend=()=>{composing=false;recordText('composition');};
 editor.onblur=()=>{if(composing){composing=false;recordText('composition');}keepRange();};
 editor.onpaste=e=>{
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
- pasting=true;changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
+ pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
 };
 editor.ondrop=e=>e.preventDefault();
 editor.onkeydown=e=>{
@@ -179,7 +179,7 @@ $('format').onmousedown=e=>e.preventDefault();
 $('writingFoot').onmousedown=e=>e.preventDefault();
 function format(cmd,value=null){
  if(review)return;
- focusSaved();changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
+ focusSaved();Platno.changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
 }
 for(const b of document.querySelectorAll('#format [data-cmd]'))b.onclick=()=>format(b.dataset.cmd);
 $('quote').onclick=()=>format('formatBlock',$('quote').getAttribute('aria-pressed')==='true'?'p':'blockquote');
@@ -427,7 +427,7 @@ if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get
 }else if(requestedView.get('prikaz')==='oporavak'){
  recovery11(null);
 }else if(requestedView.get('prikaz')==='uredaji'){
- deviceMenu();if(!doc.body&&!doc.strokes.length)changed=false;
+ deviceMenu();if(!doc.body&&!doc.strokes.length)Platno.changed=false;
 }else if(requestedView.get('primjer')==='dorada'||!location.search&&document.documentElement.hasAttribute('data-revise-demo')){
  example10();try{history.replaceState(null,'',location.pathname);}catch{}
 }else if(Pro10.get(requestedView.get('studio'))||Ucitavanje.neucitan(requestedView.get('studio'))){
@@ -468,7 +468,7 @@ if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get
 }else if(document.documentElement.hasAttribute('data-portable')&&!requestedView.has('prikaz')){
  studios();
 }else if(startBoth){
- const empty=newDoc(false);doc=empty;resetSheets(doc);
+ const empty=newDoc(false);Platno.doc=empty;resetSheets(doc);
  loadWriting(empty,'both');plan();resize();applyTools();
 }
 

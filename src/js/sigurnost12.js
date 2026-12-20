@@ -26,7 +26,7 @@ const Privatnost12=(()=>{
  // Briše sve lokalne podatke ovog ishodišta: baze, localStorage, predmemoriju service workera.
  async function wipe(){
    const result={databases:0,keys:0,caches:0};
-   try{if(typeof db!=='undefined'&&db){db.close();db=null;}}catch{}
+   try{if(typeof db!=='undefined'&&db){db.close();Platno.db=null;}}catch{}
    const names=new Set([session,session+'.recovery.v11']);
    try{for(const x of await indexedDB.databases())if(x.name)names.add(x.name);}catch{}
    for(const name of names){

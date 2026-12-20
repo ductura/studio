@@ -12,6 +12,16 @@ let doc=sample,redo=[],tool='pen',draft=null,rate=1,repeat=false,playing=false,r
 let width=0,height=0,scale=1,ratio=1,offset=0,sheetView={k:1,x:0,y:0},timeline=Ink.schedule(doc.strokes),completed=0;
 let seekPointer=false,wasPlaying=false,db=null,changed=false;
 const memory=new Set(),pending=new Map(),session='ductura.skice.v1';
+// Platno: the one way other scripts write studio.js state (docs/PLAN-PLATNO.md 3.2). Reads stay on the bare names.
+const Platno={
+ get doc(){return doc;},set doc(v){doc=v;},
+ get redo(){return redo;},set redo(v){redo=v;},
+ get tool(){return tool;},set tool(v){tool=v;},
+ get position(){return position;},set position(v){position=v;},
+ get completed(){return completed;},set completed(v){completed=v;},
+ get db(){return db;},set db(v){db=v;},
+ get changed(){return changed;},set changed(v){changed=v;}
+};
 try{
   const prefs=JSON.parse(localStorage.getItem(session+'.settings')||'{}');
   if(['dots','lines','blank','squares'].includes(prefs.grid))options.grid=prefs.grid;

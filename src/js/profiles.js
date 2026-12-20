@@ -61,7 +61,7 @@ function studios(){
 }
 function setInstrument(name){
  if(review||draft)return;
- instrument=name;tool='pen';
+ instrument=name;Platno.tool='pen';
  if(doc.studio==='art'){
    options.widths.pen=({ink:3,graphite:6,wash:35,gouache:17})[name];
    opacity=name==='wash'?.62:name==='graphite'?.77:1;
@@ -122,7 +122,7 @@ function artMenu(){
  const area=modal('Paleta i neprozirnost','paleta');
  const custom=el('input');custom.type='color';custom.value=pigment||colors()[options.colors.pen];custom.setAttribute('aria-label','Odaberi boju');
  const row=el('div','',area,'paletteRow');
- const choose=value=>{pigment=custom.value=value;tool='pen';applyTools();syncProfile();};
+ const choose=value=>{pigment=custom.value=value;Platno.tool='pen';applyTools();syncProfile();};
  custom.oninput=()=>choose(custom.value);
  const chips=['#f8eaca','#ffc776','#f39a71','#da6972','#984466','#705886','#7d83c7','#537eae','#214f6b','#173d47','#468677','#a4bd87','#644235','#201d2b'];
  for(const color of chips){
@@ -141,7 +141,7 @@ function artMenu(){
  first.oninput=last.oninput=mix.oninput=blend;blend();
  const out=el('div','',area,'row');el('span','Neprozirnost',out);const value=el('span',Math.round(opacity*100)+' %',out);
  const slider=el('input');slider.type='range';slider.min=5;slider.max=100;slider.value=Math.round(opacity*100);slider.setAttribute('aria-label','Neprozirnost kista');
- slider.oninput=()=>{opacity=Number(slider.value)/100;value.textContent=slider.value+' %';tool='pen';applyTools();syncProfile();};
+ slider.oninput=()=>{opacity=Number(slider.value)/100;value.textContent=slider.value+' %';Platno.tool='pen';applyTools();syncProfile();};
  btn('Gotovo',close);
 }
 function layerMenu(){
@@ -322,7 +322,7 @@ function resetPlanes(){
 }
 function paintLayers(parts,count,t,reset){
  if(reset||planes.length===0){
-   resetPlanes();completed=0;
+   resetPlanes();Platno.completed=0;
    for(let i=0;i<3;i++){
      const canvas=document.createElement('canvas');canvas.width=surface.width;canvas.height=surface.height;
      const c=canvas.getContext('2d');prepare(c);planes.push(c);
@@ -330,7 +330,7 @@ function paintLayers(parts,count,t,reset){
  }
  const changed=completed!==count||reset;
  while(completed<count){
-   const s=parts[completed++].s;Ink.paint(planes[s.layer??1],s,colors());
+   const s=parts[Platno.completed++].s;Ink.paint(planes[s.layer??1],s,colors());
  }
  if(changed){
    clear(ctx);ctx.save();ctx.resetTransform();
