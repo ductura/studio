@@ -27,15 +27,30 @@ export const Format13=(()=>{
  }
  const power=(a,b,c)=>terms([[a,'x²'],[b,'x'],[c,'']]);
  const line=(a,b)=>terms([[a,'x'],[b,'']]);
- const sine=(a,b,c)=>{
-  const inner=round(b)===1?'x':round(b)===-1?MINUS+'x':coef(b)+'x';
-  const sin='sin('+inner+')';
-  return round(a)===0||round(b)===0?terms([[c,'']]):terms([[a,sin,' '],[c,'']]);
+ const arg=b=>round(b)===1?'x':round(b)===-1?MINUS+'x':coef(b)+'x';
+ // Sinus i kosinus: a sin(bx) + c; za a=0 ili b=0 (sinus) ostaje samo c.
+ const trig=(name,flat)=>(a,b,c)=>flat(a,b)?terms([[c,'']]):terms([[a,name+'('+arg(b)+')',' '],[c,'']]);
+ const sine=trig('sin',(a,b)=>round(a)===0||round(b)===0);
+ const cosine=(a,b,c)=>round(a)===0?terms([[c,'']]):terms([[a,'cos('+arg(b)+')',' '],[c,'']]);
+ // Eksponencijalna a e^(bx) + c; za b=0 je e^0=1 pa ostaje a + c.
+ const expo=(a,b,c)=>round(a)===0?terms([[c,'']]):round(b)===0?terms([[a+c,'']]):terms([[a,'e^('+arg(b)+')'],[c,'']]);
+ // Logaritam a ln(x + b) + c, definiran za x > -b.
+ const logn=(a,b,c)=>{
+  const shift=round(b),inner=shift===0?'x':'x '+(shift<0?MINUS:'+')+' '+coef(Math.abs(shift));
+  return round(a)===0?terms([[c,'']]):terms([[a,'ln('+inner+')',' '],[c,'']]);
  };
- // Jednadžba za vrstu grafa 0 parabola, 1 pravac, 2 sinusoida.
- const equation=(fn,a,b,c,lhs='y')=>lhs+' = '+(fn===0?power(a,b,c):fn===1?line(a,b):sine(a,b,c));
+ const FORMS=[power,line,sine,()=>'',expo,logn,cosine];
+ // Vrijednost grafa u točki x; NaN gdje funkcija nije definirana (logaritam) ili nije konačna.
+ function value(fn,a,b,c,x){
+  const v=fn===0?a*x*x+b*x+c:fn===1?a*x+b:fn===2?a*Math.sin(b*x)+c:fn===4?a*Math.exp(b*x)+c:fn===5?(x+b>0?a*Math.log(x+b)+c:NaN):fn===6?a*Math.cos(b*x)+c:NaN;
+  return Number.isFinite(v)?v:NaN;
+ }
+ // Opis područja definicije ("" ako je svuda), npr. "x > 2".
+ const domain=(fn,b)=>fn===5?'x > '+coef(-b).replace('-',MINUS):'';
+ // Jednadžba za vrstu grafa: 0 parabola, 1 pravac, 2 sinusoida, 4 eksponencijalna, 5 logaritamska, 6 kosinusoida.
+ const equation=(fn,a,b,c,lhs='y')=>lhs+' = '+(FORMS[fn]||sine)(a,b,c);
  // LaTeX za iste jednadžbe, npr. y = x^{2} - 2.
- const latex=(fn,a,b,c,lhs='y')=>equation(fn,a,b,c,lhs).replaceAll(MINUS,'-').replace(/(\d),(\d)/g,'$1.$2').replace('x²','x^{2}').replace(/sin\(([^)]*)\)/,'\\sin($1)');
+ const latex=(fn,a,b,c,lhs='y')=>equation(fn,a,b,c,lhs).replaceAll(MINUS,'-').replace(/(\d),(\d)/g,'$1.$2').replace('x²','x^{2}').replace(/e\^\(([^)]*)\)/g,'e^{$1}').replace(/\b(sin|cos|ln)\(/g,'\\$1(');
  // Miješanje boja. Pigment: model crvena-žuta-plava (RYB), pa plava i žuta daju zelenu,
  // kao u stvarnoj boji; svjetlo: obično RGB miješanje. Ulaz i izlaz su "#rrggbb".
  const unhex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
@@ -59,5 +74,5 @@ export const Format13=(()=>{
  const lerp=(p,q,t)=>p.map((v,i)=>v*(1-t)+q[i]*t);
  const mixLight=(a,b,pct)=>tohex(lerp(unhex(a),unhex(b),pct/100));
  const mixPigment=(a,b,pct)=>tohex(ryb2rgb(lerp(rgb2ryb(unhex(a)),rgb2ryb(unhex(b)),pct/100)));
- return {mixLight,mixPigment,latex,csv,csvCell,csvNumber,equation,power,line,sine,round};
+ return {mixLight,mixPigment,latex,csv,csvCell,csvNumber,equation,power,line,sine,cosine,expo,logn,value,domain,round};
 })();

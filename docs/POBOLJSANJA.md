@@ -705,6 +705,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Veličina.** S
 
+**Stanje (v13, riješeno).** Oblikovanje je čista funkcija u `Format13` (`src/js/podaci/format13.js`): bez "1x" i "+ 0x", pravi minus "−" umjesto "+ -", decimalni zarez, a za a=1, b=0, c=-2 prikaz je "y = x² − 2". Isto oblikovanje koristi platno studija i LaTeX izvoz. Dodano: eksponencijalna (`a e^(bx) + c`), logaritamska (`a ln(x + b) + c`, definirana za x > −b; izvan područja graf ima prekid, a očitanje piše "nije definirano") i kosinusoida (`a cos(bx) + c`) kao vrijednosti `fn` 4, 5 i 6; stari zapisi (`fn` 0 do 3) vrijede i crtaju se bajt po bajt jednako (`node test/e2e/studiji.mjs dump/paint/diff`: sve slike jednake). Izvoz: "Kopiraj LaTeX" i novi "Spremi .tex" (`Jednadzba.tex`, okruženje `equation`). Tekstualni ekvivalent grafa (`pristup13.js`) poznaje nove vrste. Provjera: `test/studiji13.test.mjs` (tablica zapisa, vrijednosti i područje definicije, LaTeX, stare vrijednosti nepromijenjene).
+
 ### P-065 · P2 · Programiranje: kôd se ne izvršava, pregled reže retke
 
 **Problem i dokaz.** Granica iz plana: kôd se ne izvršava. Pregled crta samo 11 redaka i najviše 56 znakova po retku (fields10.js:138 do 147); do 12 datoteka (fields10.js:131).

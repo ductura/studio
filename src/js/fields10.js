@@ -93,33 +93,45 @@ function writer(ui,target,mode=()=>0,before=()=>true){
  },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}});
  action(tools,'Ukloni potez',()=>{if(before()&&target().pop())commit('Uklonjen potez');});
 }
-const curve=(s,x)=>[s.a*x*x+s.b*x+s.c,s.a*x+s.b,s.a*Math.sin(s.b*x)+s.c][s.fn];
-register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,3)&&validInk(s.ink),
+const curve=(s,x)=>Format13.value(s.fn,s.a,s.b,s.c,x);
+// The curve as separate runs of points: a gap where it is undefined (logarithm) or far off the sheet (new function types only).
+function curveRuns(s){
+ const runs=[];let run=[];
+ for(let i=0;i<=600;i++){
+  const v=curve(s,(i-300)/30),y=180-30*v;
+  if(Number.isNaN(v)||(s.fn>=4&&Math.abs(v)>60)){if(run.length)runs.push(run);run=[];}else run.push([i,y]);
+ }
+ if(run.length)runs.push(run);
+ return runs;
+}
+register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
 (c,s)=>{
  const g=draw(c),{rect,label,path,dot}=g;
  for(let i=0;i<600;i+=30){rect(i,0,1,360,rule);if(i&&i%60===0&&i!==300)label((i-300)/30,i,194,12,dim,'center');}
  for(let i=0;i<360;i+=30){rect(0,i,600,1,rule);if(i&&i%60===0&&i!==180)label((180-i)/30,289,i,12,dim,'right');}
  path([[0,180],[600,180]],dim,1.2);path([[300,0],[300,360]],dim,1.2);
  if(s.fn!==3){
-  const f=curve(s,s.x),x=300+30*s.x,y=180-30*f;
-  path(Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)]),mint,3);
-  c.setLineDash([4,5]);path([[x,180],[x,y],[300,y]],gold,1.5);c.setLineDash([]);
-  dot(x,y,7,dark);dot(x,y,4.5,gold);
+  const f=curve(s,s.x),x=300+30*s.x,y=180-30*f,defined=!Number.isNaN(f);
+  if(s.fn<4)path(Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)]),mint,3);
+  else for(const run of curveRuns(s))path(run,mint,3);
+  if(defined){c.setLineDash([4,5]);path([[x,180],[x,y],[300,y]],gold,1.5);c.setLineDash([]);dot(x,y,7,dark);dot(x,y,4.5,gold);}
   const form=Format13.equation(s.fn,s.a,s.b,s.c,'f(x)');
   rect(12,12,260,36,'#12161bf5');label(form,23,29,18,fg,'left',238,'Georgia');
-  rect(405,310,180,36,dark);label('f('+num(s.x)+') = '+num(f),574,328,16,gold,'right',164);
+  rect(405,310,180,36,dark);label('f('+num(s.x)+') = '+(defined?num(f):'nije definirano'),574,328,16,gold,'right',164);
  }
  renderInk(c,g,s.ink);
 },ui=>{
  const {s,select,panel,range,commit,tools,action,report}=ui;let mode=0;
  function build(){
   panel.replaceChildren();
-  select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
+  select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža','Eksponencijalna','Logaritamska','Kosinusoida'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
   if(s.fn!==3){
    for(const k of s.fn===1?['a','b']:['a','b','c'])range('Koeficijent '+k,s,k,-10,10,.1);
    range('Vrijednost x',s,'x',-10,10,.1);
   }
+  if(s.fn===5)el('small','Definirano za '+Format13.domain(5,s.b)+'.',panel);
   action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
+  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
