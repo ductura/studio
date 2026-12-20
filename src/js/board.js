@@ -174,7 +174,7 @@ async function addProBoard10(d,canvas,mode,state,boardId=''){
  return true;
 }
 async function boardOpen(example=false,showTracks=false,selectId=''){
- if(example){const d=sampleBoard();useDoc(d,'ink');}
+ if(example){await Ucitavanje.treba('primjeri');const d=sampleBoard();useDoc(d,'ink');}
  if(doc===sample)useDoc(newDoc(false),'both');
  const d=doc;
  const log=d.board||[];

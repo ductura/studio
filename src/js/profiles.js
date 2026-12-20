@@ -18,6 +18,7 @@ function studioSheet(mode){
 }
 function chooseStudy(mode,example=false){
  if(Ucitavanje.neucitan(mode))return Ucitavanje.studio(mode).then(()=>chooseStudy(mode,example));
+ if(example&&!Ucitavanje.spremno('primjeri'))return Ucitavanje.treba('primjeri').then(()=>chooseStudy(mode,example));
  if(dialog.open)close();
  const d=example?study(newDoc(false),mode):studioSheet(mode);
  d.name=uniqueTitle(d.name);
@@ -26,7 +27,7 @@ function chooseStudy(mode,example=false){
  else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
 }
 function studios(){
- if(!Ucitavanje.spremno('studiji'))return Ucitavanje.treba('studiji').then(studios);
+ if(!Ucitavanje.spremno('studiji','primjeri'))return Ucitavanje.treba('studiji','primjeri').then(studios);
  const box=modal('Ductura Studio','studios');hubNav(box,'Studiji');
  const groups=el('div','',box,'groups7');
  const versions=btn('Vodič',roadmap10,'filter7 versions9',groups);

@@ -4,7 +4,9 @@
 //  2. otvaranje studija učita samo njegovu skupinu;
 //  3. ponovno otvaranje Studija s radom koji koristi studio i obranu učita ih prije prikaza i ne baca rad u karantenu;
 //  4. uvoz zapisa (Radnik13.validateInk) koji koristi studio ili obranu radi i kad skupina nije bila učitana;
-//  5. reprodukcija i početni zaslon s takvim radom bez pogrešaka.
+//  5. reprodukcija i početni zaslon s takvim radom bez pogrešaka;
+//  6. tijek, stablo, oporavak, alat 3D, ogledno platno, popis studija i stari zapis iz Labsa otvaraju se bez pogrešaka iz URL-a i iz poziva,
+//     a skupine tijek, oporavak, primjeri i labs nisu učitane dok ih nešto ne zatraži.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs
 import assert from 'node:assert/strict';
 import { launch, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
@@ -14,7 +16,7 @@ const server = await serve();
 const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']];
 let failed = 0;
 const ready = (page) => page.waitForFunction(() => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
-const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(engineering10|visualarts10|signals10|fields10|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12)\.js/.test(s)));
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12)\.js/.test(s)));
 
 for (const [name, url] of targets) {
   const errors = [];
@@ -42,14 +44,14 @@ for (const [name, url] of targets) {
     await page.goto(url + '?prikaz=plan');
     await ready(page);
     await waitStorage(page);
-    // 1. početak: ništa nije učitano
+    // 1. početak: ništa nije učitano (Oporavak se učitava kad je stranica mirna: čišćenje oznaka brisanja i ograničenje kopija, vidi bilj13.afterLoad)
     let s = await page.evaluate(() => ({
-      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana', 'veza', 'pregled', 'izvoz'].filter((n) => Ucitavanje.spremno(n)),
-      arch: typeof Pro10.get('arch'), mentor: typeof Mentor9, defense: typeof Defense8, stub: typeof defenseMenu8 + typeof deviceMenu + typeof izvoz12 + typeof curate10,
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs'].filter((n) => Ucitavanje.spremno(n)),
+      arch: typeof Pro10.get('arch'), mentor: typeof Mentor9, defense: typeof Defense8, stub: typeof defenseMenu8 + typeof deviceMenu + typeof izvoz12 + typeof curate10 + typeof replay11 + typeof tree11 + typeof recovery11 + typeof openDesk + typeof Recovery11.saved,
     }));
     assert.deepEqual(s.skupine, [], `${name}: na početku ne smije biti učitana nijedna skupina`);
     assert.equal(s.arch, 'undefined'); assert.equal(s.mentor, 'undefined'); assert.equal(s.defense, 'undefined');
-    assert.equal(s.stub, 'functionfunctionfunctionfunction');
+    assert.equal(s.stub, 'functionfunctionfunctionfunctionfunctionfunctionfunctionfunctionfunction');
     if (name === 'dist/app') assert.deepEqual(await lazyScripts(page), [], 'skripte skupina se ne preuzimaju pri pokretanju');
     // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
     await page.evaluate(() => startPro10('arch'));
@@ -130,6 +132,67 @@ for (const [name, url] of targets) {
     assert.deepEqual(ok, { signali: true, obrana: true, music: true }, `${name}: uvoz učita skupine prije provjere`);
     assert.deepEqual(errors2, []);
     await ctx2.close();
+
+    // 6. ulazne točke odgođenih skupina tijek, oporavak, primjeri i labs
+    const skupine6 = (pg) => pg.evaluate(() => ['tijek', 'oporavak', 'primjeri', 'labs'].filter((n) => Ucitavanje.spremno(n)));
+    const dialogOtvoren = (pg) => pg.waitForFunction(() => document.getElementById('dialog')?.open && document.getElementById('dialog').textContent.length > 40, null, { timeout: 20000 });
+    for (const [query, skupina] of [['?primjer=tijek', 'tijek'], ['?primjer=stablo', 'tijek'], ['?prikaz=oporavak', 'oporavak'], ['?primjer=tragovi', 'primjeri'], ['?primjer=platno', 'primjeri']]) {
+      const c6 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const p6 = await c6.newPage();
+      const e6 = [];
+      p6.on('pageerror', (e) => e6.push('pageerror ' + e));
+      p6.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) e6.push('console ' + m.text().slice(0, 200)); });
+      await p6.goto(url + query);
+      await p6.waitForFunction((g) => Ucitavanje.spremno(g), skupina, { timeout: 20000 });
+      await dialogOtvoren(p6);
+      await wait(600);
+      assert.deepEqual(e6, [], `${name}: ${query}: ${e6.join(' | ')}`);
+      await c6.close();
+    }
+    {
+      const c6 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const p6 = await c6.newPage();
+      const e6 = [];
+      p6.on('pageerror', (e) => e6.push('pageerror ' + e));
+      p6.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) e6.push('console ' + m.text().slice(0, 200)); });
+      await p6.goto(url + '?prikaz=plan');
+      await ready(p6);
+      await waitStorage(p6);
+      assert.deepEqual((await skupine6(p6)).filter((n) => n !== 'oporavak'), [], `${name}: ?prikaz=plan ne učitava skupine tijek, primjeri ni labs`);
+      // Recovery11: zamjene vraćaju obećanja, prva metoda učita skupinu
+      const rec = await p6.evaluate(async () => {
+        const rows = await Recovery11.catalog();
+        const d = newDoc(false); d.name = 'Probni oporavak'; d.body = '<p>Tekst.</p>';
+        const kopija = await Recovery11.snapshot(d);
+        const poslije = await Recovery11.catalog();
+        const pravi = Recovery11.eligible(d);
+        return { prije: Array.isArray(rows), kopija, n: poslije.filter((r) => r.project === d.id).length, pravi, spremno: Ucitavanje.spremno('oporavak') };
+      });
+      assert.deepEqual(rec, { prije: true, kopija: true, n: 1, pravi: true, spremno: true }, `${name}: Oporavak kroz zamjene`);
+      // tijek, stablo, oporavak, alat: dijalozi se otvaraju iz poziva (prvi poziv učita skupinu)
+      const zatvori = () => p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
+      await p6.evaluate(() => tree11(doc)); await dialogOtvoren(p6); await zatvori();
+      await p6.evaluate(() => replay11(doc)); await dialogOtvoren(p6); await zatvori();
+      await p6.evaluate(() => recovery11(null)); await dialogOtvoren(p6); await zatvori();
+      await p6.evaluate(() => openDesk()); await dialogOtvoren(p6); await zatvori();
+      await wait(300);
+      assert.deepEqual(await skupine6(p6), ['tijek', 'oporavak', 'primjeri'], `${name}: učitane su skupine koje su otvorene`);
+      // popis studija i ogledni rad iz skupine primjeri; stari zapis iz Labsa se provjerava tek uz skupinu labs
+      const lab = await p6.evaluate(async () => {
+        const prije = Ucitavanje.spremno('labs');
+        const d = { name: 'Stari zapis', strokes: [{ sheet: 1, tool: 'pen', c: 0, w: 3, at: 1, input: 'pen', media: { kind: 'math', fn: 0, a: 1, b: 0, c: -2 }, p: [[0, 0, 0, 1], [1, 1, 0, 1]] }], edits: [], body: '' };
+        await Ucitavanje.zaDokument(d);
+        return { prije, poslije: Ucitavanje.spremno('labs'), valid: typeof Labs !== 'undefined' && Labs.validate(d.strokes[0].media) };
+      });
+      assert.deepEqual(lab, { prije: false, poslije: true, valid: true }, `${name}: labs`);
+      await p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
+      await p6.evaluate(() => studios());
+      await p6.waitForSelector('.studioCard', { timeout: 20000 });
+      await p6.evaluate(() => { close(); return chooseStudy('arch', true); });
+      await p6.waitForFunction(() => doc.studio === 'arch' && doc.strokes.length > 5, null, { timeout: 20000 });
+      assert.deepEqual(e6, [], `${name}: pogreške u ulaznim točkama: ${e6.join(' | ')}`);
+      await c6.close();
+    }
     console.log(`ok   ${name}`);
   } catch (e) {
     failed++;

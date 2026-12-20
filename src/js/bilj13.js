@@ -87,8 +87,8 @@ const Bilj13=(()=>{
    try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
  }
  function afterLoad(){
-   adaptLimits();
-   Recovery11.sweep(id=>docs.has(id)).catch(()=>{});
+   // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.
+   Ucitavanje.kasnije().then(()=>{adaptLimits();return Recovery11.sweep(id=>docs.has(id));}).catch(()=>{});
    setTimeout(remind,1500);
    setTimeout(askTransfer,1800);
  }

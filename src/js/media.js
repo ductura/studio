@@ -62,3 +62,9 @@ const Media=(()=>{
  return {fields,defaults,validate,draw,code,prepare,load,stamp};
 })();
 if(typeof module!=='undefined')module.exports=Media;
+// P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).
+function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media).at(-1)?.media;}
+function objectType(mode){return Media.fields.includes(mode)?mode:'model';}
+// The only tool that still has a dialog is the 3D view of drawings; the export label of every legacy studio record
+// comes from the registry (an old record in a note is exported through its studio's exporter).
+const titleFor={model:Studiji.desk('model').task},exportsFor={model:Studiji.desk('model').out};
