@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { webcrypto } from 'node:crypto';
+import { bundle } from '../../scripts/build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const indexHtml = readFileSync(join(root, 'src', 'index.html'), 'utf8');
@@ -21,6 +22,8 @@ export function loadModules() {
     crypto: webcrypto, atob, btoa, Date, Math, JSON, Promise, Intl,
     CompressionStream, DecompressionStream, Response, ReadableStream, performance,
   });
+  // Paket ES modula je prva skripta (kao u index.html), pa klasične skripte vide Papers, Draft... kao globale.
+  vm.runInContext(bundle('js/main.mjs', { debug: true }), ctx, { filename: 'main.js' });
   const exports = {};
   const skipped = {};
   for (const name of classic) {

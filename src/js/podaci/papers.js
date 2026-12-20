@@ -1,6 +1,6 @@
-'use strict';
+import { Draft } from './draft.js';
 // Old notes have one drawing and no sheet identifiers. Keep their original bytes.
-const Papers=(()=>{
+export const Papers=(()=>{
  const key=s=>s.sheet||1;
  const valid=n=>Number.isSafeInteger(n)&&n>=1&&n<=999999;
  const strokes=(d,id)=>d.strokes.filter(s=>key(s)===id);
@@ -97,4 +97,3 @@ const Papers=(()=>{
  }
  return {key,valid,strokes,ids,validate,pack,firstWithInk,group,upper,at,select,pull,put,sections,inSection,artPosition};
 })();
-if(typeof module!=='undefined')module.exports=Papers;

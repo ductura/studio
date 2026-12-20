@@ -1046,3 +1046,5 @@ Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju os
 ### P-048 i P-052: stanje nakon vala podataka
 
 Val 1 (sloj podataka) je napravljen: pogreške, format, pohrana, migracije i radnik su ES moduli u `src/js/podaci/`, sklopljeni u `js/main.js` (prva skripta), s mostom od 5 imena. Plan sljedećih valova i popis mosta su u [MODULI.md](MODULI.md).
+
+Val 2, prvi dio (bilježnica): `papers.js`, `draft.js` i `compact11.js` preseljeni su u `src/js/podaci/` i idu kroz `js/main.js`; most ima 8 imena, a klasične skripte u `index.html` i `sw.js` više ih ne učitavaju. `Papers` i `Compact11` nestali su iz obratnog mosta, ali `Papers.validate` čita `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design` i `Media`, pa obratni most ima 14 imena dok se ti studiji ne presele. Ostalo u bilježnici: `studio.js`, `notebook.js`, `sheets-ui.js`, `shelf.js`, `word.js`, `versions.js`.

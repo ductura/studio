@@ -5,20 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 import { Migracije13 } from '../src/js/podaci/migracije13.js';
 import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const digest = async (s) => createHash('sha256').update(s).digest('hex');
-function load(name, extra = {}) {
-  const ctx = { module: { exports: {} }, ...extra };
-  vm.runInNewContext(readFileSync(join(root, 'src', 'js', name), 'utf8'), ctx);
-  return ctx.module.exports;
-}
-const Papers = load('papers.js');
-// Migracije13 čita Papers i digest kao globalna imena klasičnih skripti (studio.js, papers.js).
-globalThis.Papers = Papers; globalThis.digest = digest;
+// Migracije13 uvozi Papers i Compact11; digest je još klasično globalno ime (studio.js).
+globalThis.digest = digest;
 const M = Migracije13;
 const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'v11-zapisi.json'), 'utf8'));
 const json = (v) => JSON.stringify(v);
