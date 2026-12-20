@@ -106,8 +106,10 @@ const Ux13=(()=>{
 
  // ---------- P-040: povratak u dijalogu (stog prikaza + history) ----------
  const OPENERS=['home11','studios','library','exportNote','connectMenu','deviceMenu','fileMenu','portfolio','templates','settingsMenu','project11','roadmap10','defenseMenu8','mentorIntro9','sync11','share11','tree11','recovery11','receive7','lockedCopy8','privacy7','bridge10','handoff7','integrity7','editProject11','dir11','aboutApp13'];
- let cur=null,curTitle='',curPage='',curOpener=null,restoring=false,skipPop=0;
- const stack=[];let depth=0;
+ let cur=null,curTitle='',curPage='',curOpener=null,restoring=0;
+ const stack=[];
+ // Povijest preglednika vodi Povijest13: ovdje se samo kaže koliko zapisa treba (1 + stog) i nikad se ne zove history izravno.
+ const hist=Povijest13.create();
  const omotano=new WeakSet();
  // P-017: kad se odgođena skripta izvrši, njezina deklaracija zamjenjuje omot, pa se ime ponovno omota (Ucitavanje).
  function omotaj(name){
@@ -126,10 +128,7 @@ const Ux13=(()=>{
  backBtn.innerHTML=icon('back')+'<span>Natrag</span>';
  document.querySelector('#dialog .dialogHead').prepend(backBtn);
  function paintBack(){backBtn.hidden=!stack.length;}
- function push(){
-  try{history.pushState({ux13:++depth},'');}catch{depth--;return false;}
-  return true;
- }
+ const wantEntries=()=>hist.want(dialog.open?1+stack.length:0);
  window.modal=function(title,page=''){
   const wasOpen=dialog.open;
   let entry=null;
@@ -140,40 +139,46 @@ const Ux13=(()=>{
   }
   const out=modalOriginal.apply(this,arguments);
   curTitle=title;curPage=page;curOpener=cur?{fn:cur.fn,args:cur.args}:null;
-  if(!wasOpen){stack.length=0;push();}
-  else if(entry){if(push())stack.push(entry);if(stack.length>30)stack.shift();}
+  if(!wasOpen)stack.length=0;
+  else if(entry){if(stack.length>=30)stack.shift();stack.push(entry);}
+  wantEntries();
   paintBack();
   if(!faculty())sweep();
   return out;
  };
  function restore(entry){
-  restoring=true;
+  // Opener iz odgođene skupine vraća obećanje i poziva modal kasnije: do tada to nije novi korak.
+  restoring++;let async=false;
   try{
-   if(entry.opener&&typeof window[entry.opener.fn]==='function')window[entry.opener.fn](...entry.opener.args);
-   else{const c=modalOriginal(entry.title,entry.page);c.append(entry.frag);curTitle=entry.title;curPage=entry.page;curOpener=null;}
+   if(entry.opener&&typeof window[entry.opener.fn]==='function'){
+    const r=window[entry.opener.fn](...entry.opener.args);
+    if(r&&typeof r.then==='function'){async=true;r.then(()=>{restoring--;},()=>{restoring--;});}
+   }else{const c=modalOriginal(entry.title,entry.page);c.append(entry.frag);curTitle=entry.title;curPage=entry.page;curOpener=null;}
   }catch{try{window.home11();}catch{}}
-  finally{restoring=false;}
+  finally{if(!async)restoring--;}
   paintBack();
  }
  function goBack(){
-  if(!stack.length){return;}
-  if(depth>1){history.back();return;}
-  restore(stack.pop());
+  if(!stack.length)return;
+  const entry=stack.pop();wantEntries();
+  restore(entry);
  }
- on(window,'popstate',()=>{
-  if(skipPop>0){skipPop--;return;}
-  if(!dialog.open||depth<1)return;
-  depth--;
-  if(stack.length)restore(stack.pop());
-  else{depth=0;dialog.close();}
+ // Tipka Natrag ili Naprijed preglednika: stog slijedi stvarni položaj u povijesti.
+ hist.onUser((now)=>{
+  if(!dialog.open)return;// dijalog je zatvoren: Povijest13 vraća položaj na temelj
+  if(now<1){dialog.close();return;}
+  if(stack.length>now-1){const entry=stack[now-1];stack.length=now-1;restore(entry);}
+  wantEntries();
  });
  on(dialog,'close',()=>{
-  const n=depth;depth=0;stack.length=0;paintBack();curTitle=curPage='';curOpener=null;
-  if(n>0){skipPop++;try{history.go(-n);}catch{skipPop--;}}
+  // Događaj close stiže asinkrono: ako je dijalog u međuvremenu ponovno otvoren, to je novi dijalog.
+  if(dialog.open)return;
+  stack.length=0;paintBack();curTitle=curPage='';curOpener=null;
+  hist.want(0);
  });
  backBtn.onclick=goBack;
  // Dijalog je možda već otvoren (početni zaslon se otvara prije ove skripte).
- if(dialog.open){curTitle=$('modalName').textContent;curPage=dialog.dataset.page||'';push();}
+ if(dialog.open){curTitle=$('modalName').textContent;curPage=dialog.dataset.page||'';wantEntries();}
 
  // ---------- P-039: prvi koraci ----------
  function firstSteps(again=false){
@@ -512,5 +517,5 @@ const Ux13=(()=>{
  };
 
  applySpell();applyFaculty();maybeFirstSteps();
- return {omotaj,openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>depth,goBack,sweep};
+ return {omotaj,openFile,takeShared,share,nudge,buildPrint,shortcuts,firstSteps,openPalette,commands,get,set,faculty,applyFaculty,applySpell,VERSION,build,aboutApp,aboutExtras,stack:()=>stack.length,depth:()=>hist.state().want,povijest:()=>hist.state(),goBack,sweep};
 })();
