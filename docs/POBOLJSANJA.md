@@ -683,6 +683,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Prihvat.** Snimka uz metronom poravnava note na mrežu; uvezeni MIDI se reproducira.
 
+**Stanje (v13, riješeno).** `src/js/signals10.js`: metronom (potvrdni okvir, naglasak na prvoj dobi takta, zvuk kroz Web Audio uz tempo u BPM) radi i tijekom snimanja, a snimanje uz metronom počinje s prvim otkucajem. Poravnanje je čista funkcija `quantize(notes, grid)` (mreža: šesnaestinka, osminka, četvrtina; trajanje najmanje jedna mrežna jedinica) i primjenjuje se na nove note pri snimanju ili gumbom „Poravnaj sve note”. Uvoz MIDI-ja je čista funkcija `parseMidi` (format 0 i 1, PPQ, uključivanje i isključivanje note, tempo iz meta događaja, running status, VLQ; note se slažu u raspon glazbenog studija), a datoteka se bira gumbom „Uvezi MIDI” (skriveno polje datoteke, kao drugdje u aplikaciji). Kompenzacija kašnjenja: postavka „Kašnjenje zvuka u ms” (`localStorage`, bez promjene sheme baze) i, kad ih preglednik javlja, `AudioContext.outputLatency` i `baseLatency` (ograničeno na 0,5 s) oduzimaju se od vremena snimljene note kroz čistu funkciju `compensate`. `AudioContext` se stvara i pokreće tek iz dodira ili tipke (`init()` u rukovatelju, zahtjev iOS-a). Provjera: `test/studiji13.test.mjs` (poravnanje, povratni put `toMidi` i `parseMidi`, format 1 s running statusom i VLQ razmakom, kompenzacija). Za provjeru na uređaju: stvarno kašnjenje na iOS-u i Androidu.
+
 **Veličina.** M
 
 ### P-063 · P2 · Grafički dizajn: format 5:3 i sistemski fontovi
