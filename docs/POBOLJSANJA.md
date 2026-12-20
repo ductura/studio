@@ -1053,6 +1053,8 @@ Izvedeno (djelomično): popis skupina je JSON u `index.html` (`#skupine17`), loa
 
 Koristi popis datoteka u `dist/app/otisci.json`. U PWA-u lijeni moduli moraju ostati u SHELL popisu service workera (inače ne rade izvan mreže), a u samostalnom HTML-u ostaju umetnuti. Mjerenje prije i poslije: DOMContentLoaded uz četverostruko usporen CPU (kriterij ispod 1.000 ms). Zasebne fontove (P-018) već učitava preglednik tek kad zatreba.
 
+L1 (`docs/PLAN-PLATNO.md` 5.3): `boardOpen` (dijalog Platno, oko 23,5 KB sažeto) je izdvojen iz `board.js` u `src/js/boardui.js`, lijenu skupinu `platno` u `#skupine17`, sa zamjenom `boardOpen:['platno','poziv']` u `Ucitavanje.GLOBALI`; jezgra (`Board`, `imageCache7`, `warmBoard`, `drawBoard`, `boardShot`, `boardItem`, `sampleBoard`, `addProBoard10`) ostaje u početnom učitavanju. Potvrđeno: nijedan poziv `boardOpen` ne koristi povratnu vrijednost osim `return boardOpen()` u otvaračima (`home11.open11`, `projects10.assigned10`), čiji se rezultat ne čita, i `await` u `addProBoard10` koji radi i s obećanjem zamjene; `Ucitavanje.potrebe` se ne mijenja jer `Board.check` ostaje u jezgri. Početni JS u `dist/app` 353.294 B na 329.907 B (-23.387 B, 345,0 KB na 322,2 KB, 33 skripte; istom skriptom prije i poslije). Cilj od 250 KB i 1.000 ms i dalje nije dosegnut (ostaje val Platno i valovi Ljuska i Dijeljenje).
+
 ### P-048 i P-052: stanje nakon vala podataka
 
 Val 1 (sloj podataka) je napravljen: pogreške, format, pohrana, migracije i radnik su ES moduli u `src/js/podaci/`, sklopljeni u `js/main.js` (prva skripta), s mostom od 5 imena. Plan sljedećih valova i popis mosta su u [MODULI.md](MODULI.md).
