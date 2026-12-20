@@ -215,9 +215,16 @@ const Ux13=(()=>{
   };
   show(0);
  }
- function maybeFirstSteps(tries=0){
+ // Uvod se nudi samo dok korisnik nije sam otvorio nešto. Pohrana na sporom uređaju ostaje u stanju 'loading' i nekoliko sekundi,
+ // a uvod bi tada prekrio zaslon koji je korisnik u međuvremenu otvorio. Ova se skripta učitava nakon
+ // notebook.js, pa je početni zaslon već otvoren: osnovica je broj otvorenih dijaloga pri prvom pozivu, a svaka
+ // kasnija promjena znači da je korisnik već krenuo dalje.
+ function maybeFirstSteps(tries=0,osnovica){
   if(get('start',false))return;
-  if(typeof storage11!=='undefined'&&storage11.status==='loading'&&tries<40){setTimeout(()=>maybeFirstSteps(tries+1),250);return;}
+  const korak=dialog.__korak||0;
+  if(osnovica===undefined)osnovica=korak;
+  if(korak!==osnovica)return;
+  if(typeof storage11!=='undefined'&&storage11.status==='loading'&&tries<40){setTimeout(()=>maybeFirstSteps(tries+1,osnovica),250);return;}
   if(location.search||typeof files11!=='function')return;
   if(files11().length){set('start',true);return;}
   firstSteps();

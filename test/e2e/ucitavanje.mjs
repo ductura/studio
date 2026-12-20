@@ -41,6 +41,30 @@ for (const [name, url] of targets) {
       assert.deepEqual(firstErrors, []);
       await fresh.close();
     }
+    // 0b. spora pohrana (uređaj pod opterećenjem): uvod "Prvi koraci" ne smije prekriti zaslon koji je korisnik već otvorio
+    {
+      const slow = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await slow.addInitScript(() => {
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function (...a) {
+          const r = open.apply(this, a);
+          if (a[1] === 3) Object.defineProperty(r, 'onsuccess', { configurable: true, set(fn) { r.addEventListener('success', (e) => setTimeout(() => fn.call(r, e), 3000)); } });
+          return r;
+        };
+      });
+      const sp = await slow.newPage();
+      await sp.goto(url);
+      await sp.waitForFunction(() => document.getElementById('dialog')?.open && typeof storage11 !== 'undefined' && storage11.status === 'loading', null, { timeout: 20000 });
+      await sp.evaluate(() => home11('examples'));
+      await sp.waitForFunction(() => storage11.status === 'ok', null, { timeout: 20000 });
+      await wait(1000);
+      assert.equal(await sp.evaluate(() => document.getElementById('dialog').dataset.page), 'home11', `${name}: uvod ne smije prekriti zaslon koji je korisnik otvorio dok se pohrana učitava`);
+      // bez radnje korisnika uvod se i dalje nudi novom korisniku
+      const mirna = await slow.newPage();
+      await mirna.goto(url);
+      await mirna.waitForFunction(() => document.getElementById('dialog')?.dataset.page === 'start13', null, { timeout: 20000 });
+      await slow.close();
+    }
     // Početni zaslon novog korisnika prikazuje ogledne projekte i učitava studije i obranu, pa počinjemo od plana (bez oglednih projekata).
     await page.goto(url + '?prikaz=plan');
     await ready(page);
