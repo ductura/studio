@@ -64,3 +64,28 @@ test('alat prepoznaje pisanja, omote i dodatke (izmišljeni izvori)', () => {
   assert.deepEqual(inv.dodaciWindow.map((x) => x.ime), ['novo']);
   assert.deepEqual(inv.dinamickiOmoti.map((x) => [x.kontekst, x.imena]), [['omotaj', 'x y']]);
 });
+
+// Platno K5: u studio.js i notebook.js se funkcije koje omataju druge skripte zovu isključivo kroz `Kuke.x`, jer bi golo
+// ime nakon selidbe u modul vezalo lokalnu funkciju i zaobišlo omote (docs/PLAN-PLATNO.md 3.4). Test traži svaku referencu
+// na ta imena (globalnu ili na deklaraciju na vrhu datoteke); lokalno zasjenjena imena su dopuštena.
+test('studio.js i notebook.js: kuke se zovu kroz Kuke.x, nikad golim imenom', async () => {
+  const eslintScope = await import('eslint-scope');
+  const espree = await import('espree');
+  const { KLASICNA, IMENA } = await import('../src/js/ljuska/kuke.js');
+  const imena = new Set([...IMENA, ...KLASICNA]);
+  const izvori = ucitajIzvore();
+  for (const f of ['studio.js', 'notebook.js']) {
+    const ast = espree.parse(izvori[f], { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true });
+    const g = eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType: 'script' }).globalScope;
+    const gole = [
+      ...g.through.map((r) => r.identifier),
+      ...g.variables.flatMap((v) => v.references.map((r) => r.identifier)),
+    ].filter((id) => imena.has(id.name)).map((id) => `${f}:${id.loc.start.line} ${id.name}`);
+    assert.deepEqual(gole, [], `Golo ime kuke; piši Kuke.ime(...) (docs/PLAN-PLATNO.md 3.4):\n${gole.join('\n')}`);
+  }
+  // Alat hvata golu uporabu (izmišljeni izvor).
+  const ast = espree.parse('function plan(){} plan(); modal("x"); const o = { download: 1 }; o.download;', { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true });
+  const g = eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType: 'script' }).globalScope;
+  const nadeno = [...g.through, ...g.variables.flatMap((v) => v.references)].map((r) => r.identifier.name).filter((n) => imena.has(n)).sort();
+  assert.deepEqual(nadeno, ['modal', 'plan']);
+});

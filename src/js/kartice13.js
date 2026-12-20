@@ -132,13 +132,11 @@ const Kartice13=(()=>{
  });
  // Čitanje: nikakav unos ni uređivanje teksta.
  for(const type of ['beforeinput','paste','drop','cut'])document.addEventListener(type,e=>{if(readOnly(doc)&&e.target.closest?.('[contenteditable],input,textarea')&&!e.target.closest('dialog'))e.preventDefault();},true);
- if(typeof window.updateInfo==='function'){
-   const original=window.updateInfo;
-   window.updateInfo=function(){const out=original.apply(this,arguments);try{refresh();}catch{}return out;};
+ if(typeof Kuke.updateInfo==='function'){
+   Kuke.omotaj('updateInfo',original=>function(){const out=original.apply(this,arguments);try{refresh();}catch{}return out;});
  }
- if(typeof window.useDoc==='function'){
-   const original=window.useDoc;
-   window.useDoc=function(d){const out=original.apply(this,arguments);try{open(d);}catch{}return out;};
+ if(typeof Kuke.useDoc==='function'){
+   Kuke.omotaj('useDoc',original=>function(d){const out=original.apply(this,arguments);try{open(d);}catch{}return out;});
  }
  return {open,readOnly,saved,takeOver,refresh,unsaved,reloadFresh,quota:d=>{if(typeof Bilj13!=='undefined')Bilj13.quota(d);else toast('Nema dovoljno prostora u pregledniku. Izvezi bilješku.');},
    get mode(){return lockMode;},lost,held};

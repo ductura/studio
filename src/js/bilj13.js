@@ -348,12 +348,11 @@ const Bilj13=(()=>{
    strip('prijenos13','Imaš li radove u samostalnoj datoteci Studija?',[['Prenesi radove',()=>{lsSet('prijenos13','1');wizard();}],['Ne, hvala',()=>lsSet('prijenos13','1')]]);
  }
  // Svaka izvezena šifrirana ili privatna kopija briše podsjetnik.
- if(typeof window.download==='function'){
-   const original=window.download;
-   window.download=function(blob,name){
+ if(typeof Kuke.download==='function'){
+   Kuke.omotaj('download',original=>function(blob,name){
      if(/\.(dkopija|json)$/i.test(name)||/^Ductura-\d{4}-\d{2}-\d{2}\.ductura$/.test(name))backedUp();
      return original.apply(this,arguments);
-   };
+   });
  }
  return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,hooks,adaptLimits,retry};
 })();

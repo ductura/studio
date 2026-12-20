@@ -10,7 +10,7 @@ import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
 import { jsSources, root } from './pomocno/izvori.mjs';
 import { bundle } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
-import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
+import { IMENA as KUKE, KLASICNA } from '../src/js/ljuska/kuke.js';
 
 const { ctx, exports: X, skipped } = loadModules();
 // Moduli se testiraju u istom vm kontekstu kao klasične skripte (čitaju Ink, Board, Design... kao globale).
@@ -62,6 +62,23 @@ test('Kuke: globalno ime je accessor nad registrom, omot iz klasične skripte vi
   assert.deepEqual(plain(run(g, 'tragovi')), ['a']);
   assert.throws(() => run(g, `download(new Blob([]), 'x')`), /document/);
   assert.deepEqual(plain(run(g, 'tragovi')), ['a', 'c', 'b']);
+});
+
+// Platno K5: kuke koje su još deklaracije klasičnih skripti: `Kuke.x` čita i piše golo globalno ime, pa omot (Kuke.omotaj) i
+// klasičan poziv `x()` vode na isto, a redoslijed omota je redoslijed izvršavanja.
+test('Kuke: klasična imena (deklaracije) su accessori nad golim globalnim imenom', () => {
+  const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
+  vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
+  run(g, `var tragovi = []; ${KLASICNA.map((i) => `function ${i}(a) { tragovi.push('${i}'); return a; }`).join('\n')}`);
+  for (const ime of KLASICNA) {
+    run(g, `Kuke.omotaj('${ime}', (izv) => function (a) { tragovi.push('w1'); return izv.apply(this, arguments); });`);
+    run(g, `Kuke.omotaj('${ime}', (izv) => function (a) { tragovi.push('w2'); return izv.apply(this, arguments); });`);
+    assert.equal(run(g, `Kuke.${ime} === ${ime}`), true, ime);
+    assert.equal(run(g, `Kuke.${ime}(7)`), 7, ime);
+    assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', ime], ime);
+    assert.equal(run(g, `${ime}(8)`), 8, ime);
+    assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', ime], ime);
+  }
 });
 
 test('moduli podataka nemaju CommonJS izvoz ni "use strict" (ES moduli su strogi)', () => {

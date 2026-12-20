@@ -92,7 +92,7 @@ test('P-007: šifrirana kopija je zadana, nešifrirani JSON ide samo kroz potvrd
   assert.match(nb, /go\.disabled=true/);
   // izbornici ne pozivaju backup izravno za nešifrirani izvoz
   assert.match(nb, /opt\('lock','Šifrirana kopija \(\.dkopija\)'[^\n]*undefined,true\)/);
-  assert.match(nb, /plainCopy8\(doc,exportNote\)/);
+  assert.match(nb, /plainCopy8\(doc,Kuke\.exportNote\)/);
   assert.match(shelf, /plainCopy8\(d\)/);
   assert.doesNotMatch(shelf, /close\(\);backup\(d\)/);
   assert.match(conn, /plainCopy8\(d,deviceMenu\)/);

@@ -5,13 +5,19 @@
 // i tako uvijek stigne do omotane inačice. Redoslijed omota određuje redoslijed izvršavanja skripti, isti kao prije.
 import { modal, preuzmi } from './dijalog.js';
 
+// IMENA: kuke čija je glava lanca u `Kuke` (globalno ime je accessor, `izlozi`). KLASICNA: kuke koje su još deklaracije u
+// klasičnim skriptama (studio.js, notebook.js, profiles.js); u K5 `Kuke.x` je getter/setter nad golim globalnim imenom, pa se
+// ponašanje ne mijenja. Kad skripta postane modul (K6, K7), pohrana prelazi u `Kuke` (samo mjesto pohrane, ne ponašanje).
+// `strokePreview` nije među devet imena iz plana: dodan jer ga omata profiles.js (P-058).
 export const IMENA = ['modal', 'download'];
+export const KLASICNA = ['updateInfo', 'useDoc', 'storeDoc', 'plan', 'timeUI', 'settingsMenu', 'exportNote', 'strokePreview'];
 export const Kuke = {
   modal,
   download: preuzmi,
   // omotaj('modal', izvorni => function (...) { ... izvorni.apply(this, arguments) ... })
   omotaj(ime, tvornica) { Kuke[ime] = tvornica(Kuke[ime]); },
 };
+for (const ime of KLASICNA) Object.defineProperty(Kuke, ime, { get: () => globalThis[ime], set: (v) => { globalThis[ime] = v; }, enumerable: true, configurable: true });
 
 // Postavlja accessore na cilj (globalThis): čitanje i pisanje idu na Kuke. Poziva ga main.mjs.
 export function izlozi(cilj) {
