@@ -47,19 +47,57 @@ const Devices8=(()=>{
    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(30),additionalData:head},key,bytes);
    return new Blob([head,data],{type:'application/octet-stream'});
  }
+ // Prepoznavanje samo po javnom zaglavlju (nema ključa ni dešifriranja, pa nema ni razlike u vremenu).
+ // Vraća: 'DUCTURA8' | 'DUCTURA7' | 'novija' (DUCTURA9 i dalje ili novija verzija zaglavlja) | 'kratka' (prekinuta, kraća od
+ // zaglavlja) | 'oštećena' (zaglavlje ne vrijedi) | 'paket' | 'json' | 'nepoznata'.
+ function inspect(bytes){
+   const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+   if(b.length>=4&&b[0]===0x50&&b[1]===0x4b&&(b[2]===3||b[2]===5)&&(b[3]===4||b[3]===6))return 'paket';
+   if(!b.length)return 'kratka';
+   const head=text(b.subarray(0,Math.min(8,b.length)));
+   const m=/^DUCTURA(\d)$/.exec(head);
+   if(!m){
+     if(b.length<8&&head&&'DUCTURA'.startsWith(head))return 'kratka';
+     const lead=text(b.subarray(0,Math.min(b.length,64))).replace(/^\uFEFF/,'').trimStart();
+     return lead.startsWith('{')?'json':'nepoznata';
+   }
+   const v=+m[1];
+   if(v>8)return 'novija';
+   if(v<7)return 'nepoznata';
+   if(v===7)return b.length<52?'kratka':'DUCTURA7';
+   if(b.length<HEAD8+16)return 'kratka';
+   if(b[8]>1||b[9]>1)return 'novija';
+   if(b[8]!==1||b[9]!==1)return 'oštećena';
+   const iterations=new DataView(b.buffer,b.byteOffset).getUint32(10);
+   return iterations<100000||iterations>2000000?'oštećena':'DUCTURA8';
+ }
+ // Greške: 'size' (prevelika), 'format' (nije kopija Ductura), 'kratka', 'oštećena', 'novija'; pogrešan kod ili
+ // nepotpun šifrat daje DOMException iz AES-GCM-a, što se ne može i ne smije razlikovati.
  // Otvara obje vrste: DUCTURA8 (novi) i DUCTURA7 (stari, 12 znamenki).
  async function unwrap(bytes,code){
    const data=new Uint8Array(bytes);
-   if(data.length<52||data.length>48000060)throw Error('format');
-   const magic=text(data.subarray(0,8));
-   if(magic===MAGIC7){
+   if(data.length>48000060)throw Error('size');
+   const found=inspect(data);
+   if(found==='DUCTURA7'){
      return crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(24,36)},await derive(code,data.slice(8,24),ITER7,'decrypt'),data.slice(36));
    }
-   if(magic!==MAGIC8||data.length<HEAD8+16||data[8]!==1||data[9]!==1)throw Error('format');
+   if(found!=='DUCTURA8')throw Error({kratka:'kratka',novija:'novija',oštećena:'oštećena'}[found]||'format');
    const iterations=new DataView(data.buffer,data.byteOffset).getUint32(10);
-   if(iterations<100000||iterations>2000000)throw Error('format');
    const head=data.slice(0,HEAD8);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:head.slice(30),additionalData:head},await derive(code,head.slice(14,30),iterations,'decrypt'),data.slice(HEAD8));
+ }
+ // Poruka za korisnika i sljedeći korak. Jedna poruka za pogrešan kod i za oštećen šifrat, jer ih nije moguće razlikovati.
+ function explain(e,found){
+   const m=['kratka','novija','oštećena'].includes(found)?found:e?.message;
+   if(m==='size')return 'Datoteka prelazi 48 MB, a kopije Studija nisu tolike. Odaberi pravu datoteku .dkopija.';
+   if(found==='paket')return 'Ovo je paket za Ducturu, ne šifrirana kopija. Uvozi ga u glavnoj Ducturi.';
+   if(found==='json')return 'Ovo je nešifrirana kopija (.json). Uvezi je kroz Uvezi kopiju, kod nije potreban.';
+   if(m==='novija')return 'Kopiju je izradila novija inačica Studija. Osvježi aplikaciju ili je otvori u novijoj inačici.';
+   if(m==='kratka')return 'Datoteka je nepotpuna ili prekinuta pri prijenosu. Kopiraj je ponovno s izvornog uređaja.';
+   if(m==='oštećena')return 'Zaglavlje datoteke je oštećeno. Kopiraj je ponovno s izvornog uređaja.';
+   if(m==='format')return 'Ovo nije šifrirana kopija Ductura Studija (.dkopija). Odaberi drugu datoteku.';
+   if(!globalThis.crypto?.subtle||e?.name==='TypeError'||e?.name==='NotSupportedError')return 'Ovaj preglednik ne podržava šifriranje. Otvori Studio na sigurnoj (https) stranici ili u novijem pregledniku.';
+   return 'Kod ne otvara ovu kopiju. Provjeri kod s izvornog uređaja; ako je točan, datoteka je možda oštećena pa je kopiraj ponovno.';
  }
  const stamp=d=>d?.revision8||'original';
  function conflict(exists,previous,current){return exists?(!current||stamp(current)!==previous):!!current;}
@@ -72,7 +110,7 @@ const Devices8=(()=>{
    }
    return sameTitle||p.family&&p.family===(q.family||q.id)?'related':'different';
  }
- return {wrap,unwrap,kind,passcode,group,normalize,validCode,stamp,conflict,match,EXT:'.dkopija'};
+ return {wrap,unwrap,inspect,explain,kind,passcode,group,normalize,validCode,stamp,conflict,match,EXT:'.dkopija'};
 })();
 if(typeof module!=='undefined')module.exports=Devices8;
 const saved8=new WeakMap(),saving8=new WeakSet();

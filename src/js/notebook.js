@@ -364,6 +364,18 @@ async function backup(d=doc){
   const blob=new Blob([JSON.stringify({format:'ductura-note-3',data:snap,sha256:hash,proof})],{type:'application/json'});
   download(blob,data.name+'.json');
 }
+// P-007: nešifrirana kopija je sporedna mogućnost; šifrirana (.dkopija) je zadana. Izvoz traži izričitu potvrdu sadržaja.
+function plainCopy8(d,back,run){
+  const b=modal('Nešifrirana kopija','plain8');
+  el('strong',d.name,b,'name8');
+  el('p','Datoteka .json nije šifrirana. Svatko tko je dobije može je pročitati bez koda. Zadana je šifrirana kopija (.dkopija).',b);
+  el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);
+  const label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
+  el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
+  const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run();else{close();backup(d);}},'minor',b);go.disabled=true;
+  yes.onchange=()=>{go.disabled=!yes.checked;};
+  btn('Natrag',back||close,'primary',b);
+}
 function exportNote(){
  if(playing)pause();
  const selection=selectedParagraphs();
@@ -382,9 +394,8 @@ function exportNote(){
    else opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
  }
  if(doc.body||doc.strokes.length||doc.edits?.length||doc.board?.length||doc.links?.length||doc.audit?.length){
-   opt('lock','Šifrirana kopija','Cijeli rad s privatnim komentarima i odvojenim kodom',()=>lockedCopy8(doc));
-   opt('wave','Nešifrirana kopija (.json)','Cijela bilješka i sve izmjene',()=>{close();backup();});
-   el('small','Nešifrirana kopija obuhvaća i izmjene poslije pauze te obrisani tekst, poteze, obrane, komentare i cijeli tijek mentorstva s nacrtima odgovora.');
+   opt('lock','Šifrirana kopija (.dkopija)','Zadano: cijeli rad s privatnim komentarima i odvojenim kodom',()=>lockedCopy8(doc),undefined,true);
+   opt('wave','Nešifrirana kopija (.json)','Samo uz potvrdu: čitljiva bez koda',()=>plainCopy8(doc,exportNote));
  }
  if(doc!==sample)opt('play','Obrana rada','Odaberi faze za prezentaciju i komentare',()=>defenseMenu8());
  opt('link7','Ductura Connect','Uvoz u rad, privatnost i prijenos',()=>connectMenu());
