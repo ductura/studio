@@ -68,7 +68,20 @@ const Bridge10=(()=>{
      return ['Verzija '+(i+1),program(e.name),labels?e.name:'',e.size.toLocaleString('hr-HR')+' B',times?new Date(e.at).toISOString():'',hashes?'SHA-256 '+e.sha256:''].filter(Boolean).join(' · ');
    });
  }
- return {format,limit,create,push,read,pull,compare,merge,program,rows};
+ // Naziv nije identifikator datoteke. Veze vrijede samo unutar ovog manifesta.
+ function neighbors(entries){
+   function scan(step){
+     const result=[],seen=new Map();
+     for(let i=step===1?0:entries.length-1;i>=0&&i<entries.length;i+=step){
+       const e=entries[i],j=seen.get(e.name);
+       result[i]=j===undefined?-1:entries[j].sha256===e.sha256?result[j]:j;
+       seen.set(e.name,i);
+     }
+     return result;
+   }
+   return {prev:scan(1),next:scan(-1)};
+ }
+ return {neighbors,format,limit,create,push,read,pull,compare,merge,program,rows};
 })();
 if(typeof module!=='undefined')module.exports=Bridge10;
 // End shared protocol.
@@ -214,6 +227,12 @@ function bridge10(){
    function pause(){clearInterval(playing);playing=null;play.textContent='Pokreni';}
    const range=el('input','',transport);range.type='range';range.min='0';range.max=n-1;range.disabled=n<2;range.setAttribute('aria-label','Verzija vanjskog projekta');
    range.oninput=()=>{pause();current=Number(range.value);show();};
+   let links=B.neighbors(m.entries);
+   const related=el('div','',frame,'b10Actions');
+   const note=el('small','',frame);
+   function jump(index){if(index>=0){pause();current=index;show();}}
+   const back=btn('Prethodna promjena',()=>jump(links.prev[current]),'minor',related);
+   const forward=btn('Sljedeća promjena',()=>jump(links.next[current]),'minor',related);
    const trail=el('details','',frame);el('summary','Otisci i provjera datoteke',trail);
    const hash=el('code','',trail),seal=el('code','',trail);
    const original=el('input','',trail);original.type='file';original.hidden=true;
@@ -233,6 +252,11 @@ function bridge10(){
    };
    function show(){
      const e=m.entries[current];
+     const prior=m.entries[links.prev[current]];
+     back.disabled=!prior;forward.disabled=links.next[current]<0;
+     related.hidden=note.hidden=back.disabled&&forward.disabled;
+     const delta=prior?e.size-prior.size:0;
+     note.textContent='Isti naziv, različit otisak'+(prior?' · promjena veličine '+(delta>0?'+':'')+delta.toLocaleString('hr-HR')+' B':'');
      count.textContent=(current+1)+' / '+n;range.value=current;
      app.textContent=B.program(e.name);name.textContent=e.name;details.textContent=fmt(e)+' · '+e.size.toLocaleString('hr-HR')+' B';
      hash.textContent='SHA-256 · '+e.sha256;seal.textContent='Lanac · '+e.seal;result.textContent='';drawing.replaceChildren();
@@ -272,7 +296,7 @@ function bridge10(){
            const relation=B.compare(d,next);
            if(relation==='conflict'||relation==='older'){review(next,handle,false,'Ažuriranje je zaustavljeno. '+(relation==='conflict'?'Povijesti su se razdvojile. Možeš napraviti varijantu.':'Odabrana je starija kopija.'));return;}
            if(relation!=='update')return;
-           const changed=mergeInto(d,next);pause();m=next;n=m.entries.length;current=n-1;range.max=n-1;range.disabled=play.disabled=n<2;show();
+           const changed=mergeInto(d,next);pause();m=next;links=B.neighbors(m.entries);n=m.entries.length;current=n-1;range.max=n-1;range.disabled=play.disabled=n<2;show();
            status.textContent='Ažuriranje je uključeno · novih zapisa '+changed;
          }catch{if(ticket===stamp){follow.disabled=true;follow.textContent='Ažuriranje je zaustavljeno';fail();}}
          finally{busy=false;}

@@ -65,6 +65,9 @@ test('oštećeni bajtovi daju pogrešku, ne tihe pogrešne točke', () => {
   const e = P.encodeStroke(rad(1, true)[0]);
   assert.throws(() => P.decodePoints(e.pz.slice(0, e.pz.length - 3)));
   assert.throws(() => P.decodePoints(new Uint8Array([9, 1, 2])));
+  for (const bad of [[1, 128, 0], [1, 1], [1, 254, 255, 255, 255, 63], [1, 2, 128, 128, 128, 128, 128, 64, 0, 0, 0]]) {
+    assert.throws(() => P.decodePoints(new Uint8Array(bad)), /Oštećen lokalni zapis/);
+  }
 });
 
 // Lažna transakcija: provjerava što se zapisuje i kako se rad ponovno sastavlja.
@@ -126,6 +129,27 @@ test('zapis starog oblika (potezi unutar zapisa) učitava se bez izmjena', () =>
   const stari = { id: 'd', name: 'D', body: '', edits: [], strokes: rad(30, true) };
   const kopija = structuredClone(stari);
   assert.equal(sha(P.assemble(kopija, [], unpack)), sha(stari));
+});
+
+test('stari segment uz novu dopunu ostaje čitljiv, izmjena jednog bita ili boje zaustavlja učitavanje', () => {
+  const tx = lazniTx(), d = { id: 'm', strokes: rad(1, true) };
+  P.write(tx, d, { ...d }, pack).commit();
+  delete tx.stores.strokes13.get('m:0').checksum;
+  const radni = sastavi(tx, 'm');
+  radni.strokes.push(...rad(1, true, 12));
+  const plan = P.write(tx, radni, { ...radni }, pack);
+  assert.equal(plan.mode, 'append');
+  plan.commit();
+  const seg = tx.stores.strokes13.get('m:1'), row = seg.rows[0];
+  const bytes = row[1 + seg.k[row[0]].indexOf('pz')];
+  const prije = P.decodePoints(bytes);
+  bytes[2] ^= 1;
+  assert.notDeepEqual(P.decodePoints(bytes), prije);
+  assert.throws(() => sastavi(tx, 'm'), /Oštećen lokalni zapis/);
+  bytes[2] ^= 1;
+  assert.equal(sha(sastavi(tx, 'm').strokes), sha(radni.strokes));
+  row[1 + seg.k[row[0]].indexOf('c')]++;
+  assert.throws(() => sastavi(tx, 'm'), /Oštećen lokalni zapis/);
 });
 
 test('nepotpun dnevnik daje pogrešku (ide u karantenu)', () => {

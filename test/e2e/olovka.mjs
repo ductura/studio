@@ -45,6 +45,25 @@ assert.equal(await count(), n0 + 1, 'potez mišem nije nastao');
 console.log('alat u projektu:', await page.evaluate('doc.studio+" / "+instrument'));
 await page.evaluate("setInstrument('free')");
 
+// 1b. Prije prve olovke drugi prst pretvara započeti potez u navigaciju.
+const dodir = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', {
+  type, touchPoints: xs.map((dx, i) => ({ x: cx + dx, y: cy, id: i + 1 })),
+});
+n0 = await count();
+await dodir('touchStart', -80);
+await dodir('touchMove', -50);
+await dodir('touchStart', -50, 50);
+await dodir('touchMove', -100, 100);
+await page.waitForFunction('sheetView.k > 1.8');
+await dodir('touchMove', -50, 50);
+await dodir('touchEnd');
+assert.equal(await count(), n0, 'povećavanje je ostavilo trag');
+assert.ok(Math.abs(await page.evaluate('sheetView.k') - 1) < 0.05, 'smanjivanje nije vratilo mjerilo');
+await dodir('touchStart', -60);
+await dodir('touchMove', 60);
+await dodir('touchEnd');
+assert.equal(await count(), n0 + 1, 'jedan prst nakon povećavanja mora opet crtati');
+
 // 2. Olovka s rastućim tlakom
 const pen = (type, x, y, force, extra = {}) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen', force, ...extra });
 n0 = await count();

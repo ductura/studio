@@ -140,10 +140,33 @@ const ProjectReplay11=(()=>{
    }
    return selected;
  }
+ function objectType(item){
+   return item?.formula?'Formula':objects[item?.kind]||'Objekt';
+ }
+ function objectHistory(rows,key){
+   const match=rows.filter(r=>r.key===key);
+   return match[0]?.kind==='board'?match.sort((a,b)=>a.i-b.i):match;
+ }
+ function objectIndex(rows){
+   const groups=new Map();
+   for(const e of rows){
+     if(e.kind!=='board')continue;
+     if(!groups.has(e.key))groups.set(e.key,{key:e.key,steps:0,last:e});
+     const group=groups.get(e.key);
+     group.steps++;
+     // Board.visible replays the source sequence even if the device clock changed.
+     if(e.i>group.last.i)group.last=e;
+   }
+   return Array.from(groups.values(),({key,steps,last},i)=>{
+     const sample=last.item?.text?.trim().replace(/\s+/g,' ').slice(0,40);
+     const name=(i+1)+'. '+objectType(last.item)+(sample?' · '+sample:'');
+     return {key,name,steps,removed:last.v.op==='drop'};
+   });
+ }
  function label(e){
    const v=e.v,s=v.s||v;
    if(e.kind==='text')return v.wordVersion?'Verzija iz Worda':titles[v.kind]||(v.del&&!v.add?'Brisanje teksta':'Pisanje teksta');
-   if(e.kind==='board')return (titles[v.history||v.op]||'Promjena')+' · '+(e.item?.formula?'Formula':objects[e.item?.kind]||'Objekt');
+   if(e.kind==='board')return (titles[v.history||v.op]||'Promjena')+' · '+objectType(e.item);
    if(e.kind==='link')return 'Otisak datoteke';
    if(e.kind==='mentor')return titles[v.kind];
    if(e.kind==='retake')return titles[v.op]||'Dorada faze';
@@ -188,7 +211,7 @@ const ProjectReplay11=(()=>{
    if(d.pages)out.pages=Papers.ids(out);
    return structuredClone(out);
  }
- return {fork,trace,timeline,textCache,ancestry,paragraphs,nearest,sheetAt,lanes,label};
+ return {fork,trace,timeline,textCache,ancestry,paragraphs,nearest,sheetAt,lanes,label,objectIndex,objectHistory};
 })();
 if(typeof module!=='undefined')module.exports=ProjectReplay11;
 let replayCleanup11=null;
@@ -216,7 +239,7 @@ async function replay11(d=doc,options={}){
  const ctxInfo=el('div','',cap,'rInfo11'),category=el('strong','',ctxInfo),date=el('span','',ctxInfo);
  const headline=el('h3','',cap),detail=el('p','',cap),hint=el('small','',cap);
  const actions=el('div','',cap,'rButtons11');
- const isolate=button(actions,'Prati objekt','search',()=>{const r=current();if(r.key)choose(all.filter(q=>q.key===r.key),R.label(r));});
+ const isolate=button(actions,'Prati objekt','search',()=>{const r=current();if(r.key)choose(R.objectHistory(all,r.key),R.label(r));});
  const branch=button(actions,'Varijanta odavde','copy',()=>{pause();tree11(d,{row:current()});});
  const controls=el('div','',area,'rCtrl11');
  const prev=button(controls,'Prethodni događaj','back',()=>go(i-1),'rSymbol11');
@@ -231,13 +254,26 @@ async function replay11(d=doc,options={}){
  const filter=button(rail,'Sve','list',()=>choose(all,''),'rFilter11');
  const counter=el('span','',rail,'rCounter11');
  const explanation=el('small','Skraćeni razmaci · odaberi traku za izdvajanje',rail);
- if(d.bookmarks?.some(m=>m.at>0)){
-   const marks=el('select','',rail,'rMarks11');marks.setAttribute('aria-label','Oznake na platnu');
-   el('option','Oznake',marks).value='';
-   for(const m of d.bookmarks)if(m.at>0)el('option',m.name,marks).value=String(m.at);
+ const index=R.objectIndex(all),bookmarks=(d.bookmarks||[]).filter(m=>m.at>0);
+ if(index.length||bookmarks.length){
+   const marks=el('select','',rail,'rMarks11');
+   marks.title='Objekti i oznake na platnu';marks.setAttribute('aria-label',marks.title);
+   el('option',bookmarks.length?'Objekti i oznake':'Objekti',marks).value='';
+   if(bookmarks.length){
+     const group=el('optgroup','',marks);group.label='Oznake';
+     for(const m of bookmarks)el('option',m.name,group).value=String(m.at);
+   }
+   for(const removed of [false,true]){
+     const entries=index.filter(o=>o.removed===removed);
+     if(!entries.length)continue;
+     const group=el('optgroup','',marks);group.label=removed?'Uklonjeni objekti':'Objekti na platnu';
+     for(const o of entries)el('option',o.name+' · Broj koraka '+o.steps,group).value=o.key;
+   }
    marks.onchange=()=>{
-     const target=all.find(r=>r.kind==='board'&&r.i+1===+marks.value);
-     if(target){choose(all,'',target);first=false;}marks.value='';
+     const value=marks.value;marks.value='';
+     if(value.startsWith('object:'))return focus(value);
+     const target=all.find(r=>r.kind==='board'&&r.i+1===+value);
+     if(target){choose(all,'',target);first=false;}
    };
  }
  const less=button(rail,'Smanji vremensku crtu','minus7',()=>scale(.5),'rSymbol11');
@@ -272,7 +308,7 @@ async function replay11(d=doc,options={}){
    const w=Math.max(1,plots.clientWidth),ticks=Math.max(2,Math.floor(w/115));
    for(let j=0;j<=ticks;j++){
       const n=origin+span*j/ticks;
-      const s=el('span',format(n)+(span/ticks<1000?','+Math.floor(n/100)%10:''),ruler);
+      el('span',format(n)+(span/ticks<1000?','+Math.floor(n/100)%10:''),ruler);
    }
    for(const box of boxes){
      const cv=box.cv;
@@ -397,7 +433,7 @@ async function replay11(d=doc,options={}){
    c.translate(c.canvas.width/2,c.canvas.height/2);c.scale(z,z);c.translate(-b.x,-b.y);return z;
  }
  function focus(id){
-   const match=all.filter(r=>r.key===id);
+   const match=R.objectHistory(all,id);
    if(match.length)choose(match,R.label(match[0]),match[0]);
  }
  function present(e){

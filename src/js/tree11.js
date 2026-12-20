@@ -33,6 +33,22 @@ const Tree11=(()=>{
    if(old!==-1)selected[old]=selected[k];
    selected[k]=p;
  }
+ // Compare visible JSON data, ignoring property order and intervening undo events.
+ function sameItem(a,b){
+   if(a===b)return true;
+   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+   const keys=Object.keys(a);
+   return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameItem(a[k],b[k]));
+ }
+ function boardDelta(base,current){
+   let added=0,changed=0,removed=0;
+   for(const [id,item] of current){
+     if(!base.has(id))added++;
+     else if(!sameItem(base.get(id),item))changed++;
+   }
+   for(const id of base.keys())if(!current.has(id))removed++;
+   return {added,changed,removed};
+ }
  function preferred(rows,p){
    const active=!p.preferred10,changed=[];
    for(const d of rows){
@@ -58,7 +74,7 @@ const Tree11=(()=>{
    if(rows.some(d=>d.editions?.length))parts.push(['edition','Zadnja obrana']);
    return parts;
  }
- return {family,group,outline,choose,preferred,channels};
+ return {family,group,outline,choose,preferred,channels,boardDelta};
 })();
 if(typeof module!=='undefined')module.exports={Tree11,tree11};
 
@@ -218,6 +234,10 @@ function tree11(d=doc,mode=''){
     blank(view,'Nema prikaza za ovaj rad');
    }catch{if(view.isConnected)blank(view,'Prikaz se nije učitao.');}
  }
+ function showComparison(){
+   compare=true;step=null;draw();
+   main.querySelector('.trPicker11 select')?.focus();
+ }
  function compareView(){
    const bar=el('div','',main,'trLine11');
    const title=el('strong','Usporedba',bar);
@@ -248,6 +268,7 @@ function tree11(d=doc,mode=''){
    types(bar,parts,channel,v=>{channel=v;draw();});
    title.title=channel==='text'?'Istaknuta je razlika u odnosu na A.':'';
    const grid=el('div','',main,'trCompare11');grid.style.setProperty('--cols',selected.length);
+   const base=channel==='board'?Board.visible(selected[0].board||[]):null;
    for(const [i,p] of selected.entries()){
      const letter='ABC'[i],col=el('section','',grid,'trCol11');
      const head=el('div','',col,'trPicker11');el('span',letter,head);
@@ -260,16 +281,26 @@ function tree11(d=doc,mode=''){
      if(has)preview(shown,p,channel,channel==='text'&&i?plain7(selected[0]):'',true);
      else blank(shown,'Nema odgovarajućeg prikaza');
      el('strong',p.name,col,'trColName11');
-     const counts=el('small',summary(p),col);counts.title=p.lineage11?.label||'';
+     const visible=base&&(i?Board.visible(p.board||[]):base);
+     const counts=el('small',summary(p,visible),col);counts.title=p.lineage11?.label||'';
+     if(base&&i){
+       const {added,changed,removed}=Tree11.boardDelta(base,visible);
+       el('small',added+changed+removed?
+         'U odnosu na A · Dodano '+added+' · Izmijenjeno '+changed+' · Uklonjeno '+removed:
+         'Objekti su jednaki kao na platnu A.',col);
+     }
      const actions=el('div','',col,'trActions11');favorite(actions,p);
      button(actions,'Razvoj',()=>inspect(p),'trSub11');
+     if(i)button(actions,'Postavi kao A',()=>{
+       Tree11.choose(selected,0,p);focus=p;showComparison();
+     },'trSub11').setAttribute('aria-label','Postavi kao A · '+p.name);
      const open=button(col,p.demo11?'Spremi i nastavi':'Nastavi rad',()=>resume(p,has?channel:Tree11.channels([p])[0]?.[0]),'trOpen11');
      open.setAttribute('aria-label',open.textContent+' · '+p.name);
    }
    if(channel==='text')el('small','Istaknuti rasponi pokazuju razliku u odnosu na tekst A.',main);
  }
- function summary(p){
-   return [(p.board?.length?'Platno · '+Board.visible(p.board).size:''),
+ function summary(p,visible){
+   return [(p.board?.length?'Platno · '+(visible||Board.visible(p.board)).size:''),
     p.strokes.length?'Skice · '+new Set(p.strokes.map(Papers.key)).size:'',
     p.body?'Riječi · '+Draft.words(plain7(p)):''].filter(Boolean).join('    /    ')||'Bez sadržaja';
  }
@@ -303,6 +334,10 @@ function tree11(d=doc,mode=''){
      el('small','Nastalo iz rada',crumb);
      button(crumb,source.name,()=>inspect(source),'trQuiet11','copy');
      el('span',hint(origin)+' · '+date(p.lineage11.point),crumb);
+     button(crumb,'Usporedi s izvorom',()=>{
+       selected.splice(0,selected.length,source,p);
+       channel='';showComparison();
+     },'trSub11').title='Usporedi trenutačna stanja obiju varijanti';
    }else el('span',hint(origin),crumb);
    const edit=button(side,p.demo11?'Spremi i nastavi':'Nastavi rad',()=>resume(p,current),'trAction11');
    const branch=el('div','',side,'trBranch11');

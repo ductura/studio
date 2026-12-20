@@ -94,6 +94,19 @@ function writer(ui,target,mode=()=>0,before=()=>true){
  action(tools,'Ukloni potez',()=>{if(before()&&target().pop())commit('Uklonjen potez');});
 }
 const curve=(s,x)=>Format13.value(s.fn,s.a,s.b,s.c,x);
+// Nultočke iz koeficijenata, uključujući one izvan vidljivog dijela grafa.
+function rootLabel({fn,a,b,c}){
+ if(fn===1)[a,b,c]=[0,a,b];
+ const fmt=x=>(x===0?0:x).toLocaleString('hr-HR',{maximumSignificantDigits:6}).replace('-','−');
+ const none='Nema realnih nultočaka.';
+ if(a===0)return b!==0?'Nultočka · '+fmt(-c/b):c===0?'Svaki realan broj je nultočka.':none;
+ const d=b*b-4*a*c;
+ // Za decimalne koeficijente dvostruka nultočka može dati malen ostatak.
+ if(Math.abs(d)<=4*Number.EPSILON*(b*b+Math.abs(4*a*c)))return 'Dvostruka nultočka · '+fmt(-b/(2*a));
+ if(d<0)return none;
+ const q=-(b+(b<0?-1:1)*Math.sqrt(d))/2;
+ return 'Nultočke · '+[q/a,c/q].sort((x,y)=>x-y).map(fmt).join(' i ');
+}
 // The curve as separate runs of points: a gap where it is undefined (logarithm) or far off the sheet (new function types only).
 function curveRuns(s){
  const runs=[];let run=[];
@@ -126,14 +139,16 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
   panel.replaceChildren();
   select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža','Eksponencijalna','Logaritamska','Kosinusoida'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
   if(s.fn!==3){
-   for(const k of s.fn===1?['a','b']:['a','b','c'])range('Koeficijent '+k,s,k,-10,10,.1);
+   let info;
+   const update=()=>{if(info)info.textContent=s.fn===5?'Definirano za '+Format13.domain(5,s.b)+'.':rootLabel(s);};
+   for(const k of s.fn===1?['a','b']:['a','b','c'])range('Koeficijent '+k,s,k,-10,10,.1,update);
    range('Vrijednost x',s,'x',-10,10,.1);
+   if(s.fn<2||s.fn===5){info=el('small','',panel);info.setAttribute('aria-live','polite');update();}
   }
-  if(s.fn===5)el('small','Definirano za '+Format13.domain(5,s.b)+'.',panel);
-  action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
-  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
+ action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
+ action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
 });
