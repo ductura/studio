@@ -93,8 +93,7 @@ function syncProfile(){
    const edit=action(type,titleFor[type],openDesk,titleFor[type]);edit.classList.add('editDesk');
  }
  if(Media.fields.includes(m)){
-   // The dialog remains only for records of the older Labs form; circuit, music and graphic open the studio, which converts them.
-   if(!Studiji.migrated(m)&&latestItem(doc,paperID)?.kind===m)addDesk();
+   // No studio has a dialog any more: old records open in the studio, which converts them (P-049).
    el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');
    return;
  }

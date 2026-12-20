@@ -46,10 +46,31 @@ Za svaki korak zapiši uređaj, model i verziju sustava (npr. iPad Air M2, iPadO
 
 ### Virtualna tipkovnica (iPhone i Android)
 
-1. U dijalogu otvori polje za unos (naziv rada, pretraga, brojevi u Ekonomiji, kod za prijenos). Polje i cijeli donji rub dijaloga moraju ostati iznad tipkovnice.
-2. iOS Safari i aplikacija s početnog zaslona: dijalog se mora smanjiti na vidljivi dio i pomaknuti polje u sredinu. Kad se tipkovnica zatvori, dijalog se vraća na staru veličinu.
-3. Android Chrome: raspored se smanjuje sam (interactive-widget=resizes-content); polje ostaje vidljivo.
-4. Isto provjeri u vodoravnom položaju.
+Automatski test (`test/e2e/tipkovnica.mjs`) oponaša smanjenje vidljivog dijela, ali ne i stvarnu tipkovnicu, pa ovo treba proći na uređajima. Za svaki uređaj zapiši model, verziju sustava i preglednika te prošlo ili palo po polju.
+
+Polja koja treba proći (svako zasebno, uspravno i vodoravno):
+
+- pretraga na početnoj ("Pretraži projekte");
+- naziv rada, mapa i oznake (Novi projekt ili izmjena podataka projekta);
+- mapa (Nova mapa);
+- brojevi u studiju Ekonomija: prvo polje i zadnje polje na dnu popisa;
+- kod za prijenos (Otvori šifriranu kopiju, polje s 20 znakova);
+- paleta naredbi (gumb za pretragu u pogledu).
+
+Za svako polje:
+
+1. Dodirni polje: tipkovnica se otvara, a polje i donji rub dijaloga ostaju iznad tipkovnice. Polje nije prekriveno ni zaglavljem dijaloga.
+2. Dijalog se smanjuje na vidljivi dio i ostaje u njemu (nema praznog pojasa ispod ni iznad), a sadržaj dijaloga može se pomicati prstom do zadnjeg polja.
+3. Pređi na drugo polje istog dijaloga (Tab tipkom na tipkovnici ili dodirom): novo polje se dovodi u vidljivi dio.
+4. Zatvori tipkovnicu (Gotovo ili dodir izvan polja): dijalog se vraća na staru veličinu i položaj, bez trajnog pomaka.
+5. Okreni uređaj dok je tipkovnica otvorena: polje ostaje vidljivo.
+
+Po sustavima:
+
+- iOS Safari i aplikacija s početnog zaslona: raspored se ne smanjuje, dijalog slijedi vidljivi dio (`visualViewport`). Provjeri i da povlačenje stranice dok je tipkovnica otvorena ne ostavlja dijalog izvan zaslona.
+- Android Chrome: raspored se smanjuje sam (`interactive-widget=resizes-content`); dijalog ne smije biti viši od vidljivog dijela, a polje mora biti vidljivo bez ručnog pomicanja.
+- Samsung Internet, Firefox za Android: zapiši ponaša li se isto (podrška za `interactive-widget` ovisi o inačici); ako se raspored ne smanjuje, polje i dalje mora ostati vidljivo.
+- Vanjska tipkovnica (iPad, Android tablet): dijalozi se ne smanjuju i nema pomaka.
 
 ### Dodirni ciljevi i raspored na mobitelu
 

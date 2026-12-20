@@ -44,12 +44,11 @@ const Media=(()=>{
  const converted=new WeakMap();
  function draw(c,m){
    if(m.kind==='pro10'){c.save();c.translate(-300,-180);Pro10.paint(c,m.mode,m.state);c.restore();return;}
-   // Records of the studios that no longer have a dialog are painted by the studio itself, from the converted state.
+   // Records of the studios that no longer have a dialog (all nine kinds) are painted by the studio itself, from the converted state.
    if(Studiji.migrated(m.kind)){
      let state=converted.get(m);if(!state)converted.set(m,state=Studiji.convert(m.kind,m));
      c.save();c.translate(-300,-180);Pro10.paint(c,m.kind,state);c.restore();return;
    }
-   if(typeof Labs!=='undefined'&&Labs.kinds.includes(m.kind)){Labs.paint(c,m);return;}
    c.save();c.beginPath();c.rect(-300,-180,600,360);c.clip();
    c.fillStyle='#121314';c.fillRect(-300,-180,600,360);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';
    if(m.kind==='image'){
