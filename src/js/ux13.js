@@ -370,7 +370,7 @@ const Ux13=(()=>{
   const ascii=String.fromCharCode(...head);
   const name=(file.name||'').toLowerCase();
   if(ascii.startsWith('DUCTURA7')){
-   receive7();
+   await receive7();// odgođena skupina (P-017): izbornik postoji tek kad se skupina učita
    const picker=document.querySelector('#contents input[type=file]');
    if(picker){const dt=new DataTransfer();dt.items.add(file);picker.files=dt.files;}
    toast('Upiši kod prijenosa da otključaš kopiju.');
