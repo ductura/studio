@@ -14,6 +14,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | `ductura/studio` #1 (spojen) | Temelj: PWA i rad bez mreže, trajna pohrana, olovka i tablet, izvoz `.ductura`, šest popravaka V11, CI |
 | `ductura/studio` #89 (spojen) | 59 poboljšanja iz `docs/POBOLJSANJA.md` (sigurnost, podaci, pristupačnost, UX, studiji, testovi i build) |
 | `ductura/studio` #90 do #96 (spojeni) | Val 2: alat za vizualne snimke (`npm run snimci`), P-054, P-049 (1. dio), P-048 (1. dio), P-050, P-017 (djelomično), P-031 |
+| `ductura/studio` #98 do #103 (spojeni) | Popravak testova u CI-ju, P-058 (ISO 286, DXF), P-007 i P-041 (šifrirana kopija zadana), P-049 (2. i 3. dio: svi studiji samo u Pro10), P-032 i povijest dijaloga (`povijest13.js`) |
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -39,14 +40,14 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 
 ## Sljedeći koraci, redom
 
-1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME.
+1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
-   - P-049, 2. dio: krug, glazba i grafika još imaju dvije izvedbe (desk i Pro10); treba pretvorba starih zapisa u Pro10 (`regresija.mjs` još traži stari obrazac za glazbu),
+   - ostatak P-049: `Media.code` za stari zapis kruga u `connect.js` (`handoff7`) i `izvoz12.js` (`codeFiles`) prebaciti na izvoz iz `Studiji` (traži asinkroni tok zbog lijene skupine `signali`),
    - P-048 i P-052, sljedeći dijelovi po `docs/MODULI.md` (bilježnica, platno, replay i stablo, dijeljenje i sinkronizacija, studiji); `paket12.js` čeka odluku o ugovoru s Connectom,
    - P-017, nastavak: početni JS je oko 400 KB (cilj 250 KB); odgoditi tree11, replay11, recovery11, labs, desk, studies; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
-3. Jednom viđen pad `test/e2e/ucitavanje.mjs` na samostalnom HTML-u (`docs is not defined`, stranica napusti dokument); uzrok nije potvrđen, sumnja na `history.go(-n)` u povratnom stogu `ux13.js` (komentar na #95).
-4. Preostali zadaci: P-058 (ISO 286, DXF), P-007, P-041, djelomični P-003, P-032, P-061 do P-063.
+3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
+4. Preostali zadaci: djelomični P-003 (prvo popis dopuštenih za `icon()`), P-061 do P-063; uz P-058 ostaje hvatanje točaka u `profiles.js`.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
 6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
 
@@ -79,8 +80,8 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 je spojen (#90 do #96). Predloži nastavak iz koraka 2 u "Sljedeći koraci" (P-049 2. dio,
-sljedeći dio P-048 po docs/MODULI.md, nastavak P-017) kao niz manjih PR-ova s regresijom i
+Val 2 i nastavak su spojeni (#90 do #103). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
+(sljedeći dio P-048 po docs/MODULI.md, nastavak P-017, P-061 do P-063) kao niz manjih PR-ova s regresijom i
 npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
