@@ -12,12 +12,14 @@ import { bundle } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
 
 const { ctx, exports: X, skipped } = loadModules();
+// Moduli se testiraju u istom vm kontekstu kao klasične skripte (čitaju Ink, Board, Design... kao globale).
+const { Papers, Draft, Compact11 } = Object.fromEntries(['Papers', 'Draft', 'Compact11'].map((n) => [n, run(ctx, n)]));
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const throws = (fn, msg) => assert.throws(fn, msg ? new RegExp(msg) : undefined);
 
 test('svi izvezeni moduli se učitavaju u Nodeu', () => {
   assert.deepEqual(plain(skipped), {});
-  for (const n of ['draft', 'papers', 'compact11', 'devices', 'peer10', 'mesh', 'sync11', 'recovery11', 'versions', 'ink', 'board', 'pro10']) assert.ok(X[n], n);
+  for (const n of ['devices', 'peer10', 'mesh', 'sync11', 'recovery11', 'versions', 'ink', 'board', 'pro10']) assert.ok(X[n], n);
   assert.ok(Object.keys(X).length >= 23, 'izvozi: ' + Object.keys(X).length);
 });
 
@@ -28,7 +30,7 @@ test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
 });
 
 test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
-  assert.deepEqual(Object.keys(MOST).sort(), ['Format13', 'Migracije13', 'Pogreske13', 'Pohrana13', 'Radnik13']);
+  assert.deepEqual(Object.keys(MOST).sort(), ['Compact11', 'Draft', 'Format13', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13']);
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
   for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), 'object', name);
@@ -45,7 +47,7 @@ test('moduli podataka nemaju CommonJS izvoz ni "use strict" (ES moduli su strogi
 });
 
 test('Draft.safe: zatvoreni rječnik oznaka', () => {
-  const D = X.draft;
+  const D = Draft;
   assert.equal(D.safe('<p>Bok <b>svijete</b></p>'), '<p>Bok <b>svijete</b></p>');
   assert.equal(D.safe(D.figure(3)), D.figure(3));
   for (const bad of ['<script>x</script>', '<img src=x>', '<p onclick="x()">a</p>', '<a href="x">a</a>', '<span data-fig="0" contenteditable="false">&#8203;</span>', '<iframe></iframe>']) throws(() => D.safe(bad), 'markup');
@@ -54,7 +56,7 @@ test('Draft.safe: zatvoreni rječnik oznaka', () => {
 });
 
 test('Draft.validate: povijest izmjena mora dati točno tijelo', () => {
-  const D = X.draft;
+  const D = Draft;
   const a = '<p>a</p>', b = '<p>ab</p>';
   const edits = [D.delta('', a, 1000), D.delta(a, b, 2000)];
   assert.equal(D.validate(b, edits), undefined);
@@ -68,7 +70,7 @@ test('Draft.validate: povijest izmjena mora dati točno tijelo', () => {
 const note = (extra = {}) => ({ name: 'Rad', strokes: [], body: '', edits: [], ...extra });
 
 test('Papers.validate: dopuštena i odbijena polja zapisa', () => {
-  const P = X.papers;
+  const P = Papers;
   assert.ok(P.validate(note({ studio: 'arch', ratio: 50, pages: [1, 2], folder11: 'Mapa', course11: 'Kolegij', exampleOrigin11: true, family: 'f' })));
   for (const bad of [{ ratio: 7 }, { studio: 'nepostoji' }, { pages: [0] }, { pages: [1.5] }, { folder11: 'x'.repeat(101) }, { course11: 5 }, { exampleOrigin11: 'da' }, { family: 3 },
     { lineage11: { at: 1, parent: 'p', point: 1, label: 'x'.repeat(81) } }, { links: [{ at: 1, name: 'a', size: -1, sha256: 'x' }] }, { audit: [{ at: 1, kind: 'brisi', s: {} }] }]) {
@@ -78,7 +80,7 @@ test('Papers.validate: dopuštena i odbijena polja zapisa', () => {
 });
 
 test('Papers.pack prenosi samo poznata polja', () => {
-  const P = X.papers;
+  const P = Papers;
   const d = note({ studio: 'tech', ratio: 20, pages: [2], lineage11: { at: 1, parent: 'a', point: 0, label: 'x' }, tajno: 'ne' });
   const out = P.pack(d);
   assert.equal(out.studio, 'tech'); assert.equal(out.ratio, 20); assert.deepEqual(plain(out.pages), [2]);
@@ -88,7 +90,7 @@ test('Papers.pack prenosi samo poznata polja', () => {
 });
 
 test('Compact11: pack i unpack vraćaju jednak zapis, nepoznati format se odbija', () => {
-  const C = X.compact11;
+  const C = Compact11;
   const d = note({ strokes: [{ at: 1, sheet: 1, tool: 'pen', c: 0, w: 2, p: [[0, 0, 0, 1], [5, 5, 10, 1.2]] }] });
   const packed = C.pack(d);
   assert.deepEqual(plain(C.unpack(packed)), plain(d));
@@ -98,7 +100,7 @@ test('Compact11: pack i unpack vraćaju jednak zapis, nepoznati format se odbija
 });
 
 test('Compact11: velik zapis s 4.668 događaja i obnova', () => {
-  const C = X.compact11;
+  const C = Compact11;
   const strokes = Array.from({ length: 4668 }, (_, i) => ({ at: i, sheet: 1, tool: 'pen', c: 0, w: 2, p: [[i, i, 0, 1], [i + 1, i + 2, 9, 1]] }));
   const d = note({ strokes });
   assert.deepEqual(plain(C.unpack(C.pack(d))), plain(d));

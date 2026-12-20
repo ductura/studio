@@ -22,12 +22,19 @@ const Ucitavanje=(()=>{
   watcher:['veza','null'],mirror:['veza','null'],
   curate10:['pregled','poziv'],
   izvoz12:['izvoz','poziv'],
+  tree11:['tijek','poziv'],replay11:['tijek','poziv'],stopReplay11:['tijek','prazno'],
+  openDesk:['primjeri','poziv'],saveItem:['primjeri','poziv'],
+  recovery11:['oporavak','poziv'],
+  // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
+  Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],
  };
+ // Pravi objekt nakon učitavanja skupine: const iz skripte zasjenjuje zamjenu pod istim imenom na globalnoj razini.
+ const STVARNI={Recovery11:()=>Recovery11};
  // Studiji koje registrira Pro10 (ključ -> skupina). Zbirna skupina 'studiji' su sva četiri.
  const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja'};
  const ZBIRNE={studiji:['tehnicki','likovni','signali','polja']};
- // Skupine koje druge skupine koriste pri radu (share11 zove Curate10).
- const OVISNOSTI={veza:['pregled']};
+ // Skupine koje druge skupine koriste pri radu (share11 zove Curate10, kod i izvoz zovu Labs.ipynb, obrana crta primjere). Ovisnost se izvršava prije skupine.
+ const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri']};
  const hasDoc=typeof document!=='undefined';
  let popis={};
  if(hasDoc){
@@ -35,7 +42,7 @@ const Ucitavanje=(()=>{
  }
  const stanje=new Map();
  const izvrsene=new Set();// skripta se nikad ne izvršava dvaput (ponovni pokušaj nakon djelomične pogreške)
- const imena=(args)=>[...new Set(args.flat().flatMap(n=>ZBIRNE[n]||[n]).flatMap(n=>[n,...(OVISNOSTI[n]||[])]))];
+ const imena=(args)=>[...new Set(args.flat().flatMap(n=>ZBIRNE[n]||[n]).flatMap(n=>[...(OVISNOSTI[n]||[]),n]))];
  const cista=p=>p.replace(/[?#].*$/,'');
  const spremno=(...args)=>imena(args).every(n=>stanje.get(n)?.gotovo);
 
@@ -124,6 +131,20 @@ const Ucitavanje=(()=>{
  const neucitan=k=>!!STUDIJI[k]&&!spremno(STUDIJI[k]);
 
  function zamjena(ime,[grupa,vrsta,zadano]){
+   if(vrsta==='objekt'){
+     const o={};
+     for(const m of zadano)o[m]=function(...args){
+       return treba(grupa).then(()=>{
+         const pravi=STVARNI[ime]();
+         if(pravi===o||typeof pravi[m]!=='function')throw Error(ime+'.'+m);
+         return pravi[m](...args);
+       },(e)=>{
+         if(typeof toast==='function')toast('Modul se nije mogao učitati. Provjeri jesi li izvan mreže pa pokušaj ponovno.');
+         throw e;
+       });
+     };
+     globalThis[ime]=o;return;
+   }
    if(vrsta==='null'){if(!(ime in globalThis))globalThis[ime]=null;return;}
    if(vrsta==='prazno'){globalThis[ime]=function(){return zadano;};return;}
    const f=function(...args){

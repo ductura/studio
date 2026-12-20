@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Draft } from '../src/js/podaci/draft.js';
 
 const read = file => readFileSync(new URL('../src/js/' + file, import.meta.url), 'utf8');
 const load = name => new Function('module', read(name) + '\nreturn module.exports;')({ exports: {} });
-const Draft = load('draft.js'), P = load('paket12.js');
+const P = load('paket12.js');
 const document = {
   createElement() {
     return {

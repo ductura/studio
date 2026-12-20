@@ -1,6 +1,6 @@
 # Model podataka Ductura Studija
 
-Opis lokalnog zapisa projekta (P-057). Sve je izvedeno iz stvarnog koda: `Papers.pack` i `Papers.validate` (src/js/papers.js), `Ink.validate`, `Design.check`, `Media.validate`, `Board.check`, `Draft.validate`, `Defense8.clean`, `Mentor9.validate`, `Revise10.valid`, `Compact11` i `Recovery11`. Kad se kôd promijeni, ovaj dokument se mijenja u istoj izmjeni. Ništa od ovoga ne ide na poslužitelj.
+Opis lokalnog zapisa projekta (P-057). Sve je izvedeno iz stvarnog koda: `Papers.pack` i `Papers.validate` (src/js/podaci/papers.js), `Ink.validate`, `Design.check`, `Media.validate`, `Board.check`, `Draft.validate`, `Defense8.clean`, `Mentor9.validate`, `Revise10.valid`, `Compact11` i `Recovery11`. Kad se kôd promijeni, ovaj dokument se mijenja u istoj izmjeni. Ništa od ovoga ne ide na poslužitelj.
 
 Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih krši odbija se cijeli.
 

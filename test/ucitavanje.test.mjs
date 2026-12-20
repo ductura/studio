@@ -54,7 +54,9 @@ test('svako globalno ime iz skupine koje ljuska koristi ima zamjenu ili je izri�
   //  Defense8, Mentor9, Revise10: provjera zapisa (Papers.validate) i reprodukcija, nakon Ucitavanje.zaDokument;
   //  Mentor9: izrada oglednog projekta (home11.house11) nakon Ucitavanje.treba('studiji','obrana');
   //  Curate10: izvoz12.geometry čeka Ucitavanje.treba('pregled').
-  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10']);
+  //  study, modelFor (primjeri): ogledni rad crtaju boardOpen(true) i chooseStudy/studios tek nakon Ucitavanje.treba('primjeri');
+  //  Labs (labs): media.js ga čita iza provjere typeof, a skupine koje ga trebaju (polja, veza, izvoz) ga povlače kao ovisnost.
+  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10', 'study', 'modelFor', 'Labs']);
   const missing = [];
   for (const f of eager) {
     for (const name of refs.get(f) || []) {
@@ -118,7 +120,7 @@ function fakeBrowser({ payloads, manifest, toasts = [] }) {
 }
 
 test('zamjena učita skupinu iz ugrađenog sadržaja, izvrši skripte redom i proslijedi poziv pravoj funkciji', async () => {
-  const manifest = { obrana: ['js/a.js?v=1', 'js/b.js?v=1'] };
+  const manifest = { obrana: ['js/a.js?v=1', 'js/b.js?v=1'], primjeri: [] };
   const { ctx, executed } = fakeBrowser({
     manifest,
     payloads: {
@@ -142,7 +144,7 @@ test('zamjena učita skupinu iz ugrađenog sadržaja, izvrši skripte redom i pr
 });
 
 test('zamjena "prazno" ne učitava skupinu, a studiji i ovisnosti se učitavaju zajedno', async () => {
-  const manifest = { veza: ['js/c.js'], pregled: ['js/d.js'], tehnicki: ['js/t.js'], likovni: [], signali: [], polja: [] };
+  const manifest = { veza: ['js/c.js'], pregled: ['js/d.js'], labs: [], tehnicki: ['js/t.js'], likovni: [], signali: [], polja: [] };
   const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/c.js': 'globalThis.VEZA=1;', 'js/d.js': 'globalThis.PREGLED=1;', 'js/t.js': 'globalThis.TEH=1;' } });
   vm.runInContext(read('js/ucitavanje.js').replace(/^'use strict';/, '') + ';globalThis.Ucitavanje=Ucitavanje;', ctx);
   assert.equal(vm.runInContext("stopConnect()", ctx), undefined);
@@ -232,4 +234,34 @@ test('Studiji.exportLegacy: izvoznik još nije registriran, skupina se učita pa
     assert.equal(Studiji.exportLegacy('economy', m), true, 'registriran izvoznik radi odmah');
     assert.equal(loaded, 1);
   } finally { delete ctx.Ucitavanje; }
+});
+
+test('ovisnost se izvršava prije skupine koja je traži (obrana crta primjere, kod i izvoz trebaju Labs)', async () => {
+  const manifest = { obrana: ['js/o.js'], primjeri: ['js/p.js'], izvoz: ['js/i.js'], labs: ['js/l.js'], polja: ['js/f.js'], veza: [], pregled: [] };
+  const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/o.js': 'globalThis.RED=(globalThis.RED||"")+"o";', 'js/p.js': 'globalThis.RED=(globalThis.RED||"")+"p";', 'js/i.js': 'globalThis.RED=(globalThis.RED||"")+"i";', 'js/l.js': 'globalThis.RED=(globalThis.RED||"")+"l";', 'js/f.js': 'globalThis.RED=(globalThis.RED||"")+"f";' } });
+  vm.runInContext(read('js/ucitavanje.js').replace(/^'use strict';/, '') + ';globalThis.Ucitavanje=Ucitavanje;', ctx);
+  await vm.runInContext("Ucitavanje.treba('obrana','izvoz','polja')", ctx);
+  assert.equal(vm.runInContext('RED', ctx), 'polif', 'primjeri prije obrane, labs prije izvoza i polja');
+  assert.equal(executed.length, 5);
+  assert.equal(vm.runInContext("Ucitavanje.spremno('polja')", ctx), true);
+});
+
+test('objekt iz skupine (Recovery11): metode su zamjene koje učitaju skupinu i zovu pravu metodu', async () => {
+  const manifest = { oporavak: ['js/r.js'] };
+  const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/r.js': "'use strict';\nconst Recovery11={mark:(id)=>Promise.resolve('pravi:'+id),saved:()=>'spremljeno'};" } });
+  vm.runInContext(read('js/ucitavanje.js').replace(/^'use strict';/, '') + ';globalThis.Ucitavanje=Ucitavanje;', ctx);
+  assert.equal(vm.runInContext("typeof Recovery11.mark", ctx), 'function', 'zamjena je odmah dostupna');
+  assert.equal(executed.length, 0, 'tipovi i zamjene ne učitavaju skupinu');
+  assert.equal(await vm.runInContext("Recovery11.mark('a')", ctx), 'pravi:a');
+  assert.equal(executed.length, 1);
+  assert.equal(await vm.runInContext("Recovery11.saved()", ctx), 'spremljeno');
+  assert.equal(executed.length, 1, 'skupina se učita jednom');
+  assert.equal(vm.runInContext('Ucitavanje.spremno("oporavak")', ctx), true);
+});
+
+test('pohrana zove samo metode Oporavka koje zamjena ima', () => {
+  const methods = new Set(Ucitavanje.GLOBALI.Recovery11[2]);
+  const used = new Set();
+  for (const f of readdirSync(src('js')).filter((n) => n.endsWith('.js') && n !== 'recovery11.js').map((n) => n.replace(/\.js$/, ''))) for (const m of read(`js/${f}.js`).matchAll(/Recovery11\.([a-zA-Z]+)/g)) used.add(m[1]);
+  for (const m of used) assert.ok(methods.has(m), `Recovery11.${m} nema zamjenu u GLOBALI`);
 });
