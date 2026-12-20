@@ -385,8 +385,9 @@ function exportNote(){
  if(doc!==sample&&(source.body||source.strokes.length))opt('file','Pripremi za Ducturu',selection.length?'Označeni tekst ili odlomci':'Odabrani odlomci i crtež',()=>transfer(selection,source));
  if(Papers.strokes(source,screenSheet()).length)opt('image','Skica '+screenSheet()+' za rad (.png)','Prikazani crtež na bijeloj podlozi',()=>{const id=screenSheet();close();png(source,id);});
  const item=latestItem(source,screenSheet());
- if(item&&exportsFor[item.kind]&&!Papers.strokes(source,screenSheet()).some(s=>s.tool==='eraser')){
-   opt(item.kind,exportsFor[item.kind],'Trenutačna verzija bez rukopisnih bilježaka',()=>{close();saveItem(item);});
+ const itemOut=item&&(Studiji.exportLabel(item)||exportsFor[item.kind]);
+ if(itemOut&&!Papers.strokes(source,screenSheet()).some(s=>s.tool==='eraser')){
+   opt(item.kind==='pro10'?item.mode:item.kind,itemOut,'Trenutačna verzija bez rukopisnih bilježaka',()=>{close();saveItem(item);});
  }
  if(!item&&['tech','arch'].includes(doc.studio)&&Papers.strokes(source,screenSheet()).length){
    const n=screenSheet();

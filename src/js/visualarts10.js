@@ -356,7 +356,7 @@
      const refresh=t=>{render();commit(t);};
      const grid=button(bar,'Mreža',()=>{s.grid=!s.grid;refresh('Tipografska mreža');});
      const out=(data,type,name)=>download(new Blob([data],{type}),name);
-     button(bar,'Izvezi SVG',()=>out(draw(page(),null,-1,s.format||0,true),'image/svg+xml','Stranica-'+(s.page+1)+'.svg'));
+     button(bar,'Izvezi SVG',()=>Studiji.exportState('graphic',s));
      button(bar,'Sve stranice',()=>{
        const f=formats[s.format||0];
        const html=exportHtml12('Grafički rad','body{margin:0;background:#111}svg{display:block;width:100%;height:auto;margin:0 auto 15px;max-width:1200px}@media print{@page{size:'+(f[3]?f[3]+'mm '+f[4]+'mm':'landscape')+';margin:0}svg{max-width:none;page-break-after:always;margin:0}svg:last-of-type{page-break-after:auto}}'+(f[3]?'svg{width:'+f[3]+'mm;height:'+f[4]+'mm;max-width:none}':''),s.pages.map(p=>draw(p,null,-1,s.format||0,true)).join(''));
@@ -436,6 +436,7 @@
      return ui.clear;
    }
  };
+ Studiji.exporter('graphic',s=>download(new Blob([draw(s.pages[s.page],null,-1,s.format||0,true)],{type:'image/svg+xml'}),'Stranica-'+(s.page+1)+'.svg'));
  registerStudio10('graphic',graphic);
  if(typeof module!=='undefined')module.exports={graphic,art,board,formats,draw};
 })();
