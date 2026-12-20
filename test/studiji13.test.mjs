@@ -255,6 +255,23 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
   assert.ok(!sig.keyboard.valid({ bpm: 90, instrument: 6, notes: [] }));
 });
 
+test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const chunk = (tag, body) => [...Buffer.from(tag), 0, 0, 0, body.length, ...body];
+  const head = [...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 2, 0, 96];
+  const tempoTrack = chunk('MTrk', [0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0xff, 0x2f, 0]); // 60 BPM
+  // C4 uključen, running status za E4, isključivanje s nultom brzinom (running status), pa nota nakon VLQ razmaka od 2 doba (3. doba)
+  const notes = chunk('MTrk', [0, 0x90, 60, 100, 0, 64, 100, 0x60, 60, 0, 0, 64, 0, 0x81, 0x40, 0x43, 100, 0x81, 0x40, 0x43, 0, 0, 0xff, 0x2f, 0]);
+  const m = sig.parseMidi(Uint8Array.from([...head, ...tempoTrack, ...notes]));
+  assert.equal(m.bpm, 60);
+  assert.deepEqual(JSON.parse(JSON.stringify(m.notes.map(([t, p, d]) => [t, p, d]))), [[0, 0, 1], [0, 4, 1], [3, 7, 2]]);
+  assert.throws(() => sig.parseMidi(Uint8Array.from([...Buffer.from('RIFF'), ...new Array(40).fill(0)])));
+  // kašnjenje 100 ms pri 120 BPM = 0,2 dobe unatrag, ali nikad prije početka
+  assert.ok(Math.abs(sig.compensate(2, 0.1, 120, 0) - 3.8) < 1e-9);
+  assert.equal(sig.compensate(0.05, 0.1, 120, 0), 0);
+  assert.equal(sig.compensate(1, 0, 120, 8), 10);
+});
+
 test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
   const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const s = va.graphic.initial();
