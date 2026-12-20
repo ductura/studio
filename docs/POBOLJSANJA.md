@@ -825,6 +825,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Prihvat.** Pretraga za riječ iz koda u studiju programiranja nalazi projekt i otvara datoteku.
 
+**Stanje.** Pretraga za kôd u studiju programiranja opet navodi datoteku („Kod · mjerenja.py”) i otvara je. Nakon P-049 (#104, #117) studio programiranja sprema `{kind:'pro10',mode:'code',state:{i,files}}`, a `sources13` je poznavao samo stari oblik `kind:'code'`, pa je pogodak završio u općenitom „Studio” izvoru bez skoka na datoteku. `test/e2e/ux13.mjs` (nije u `npm run test:e2e`, traje oko 48 s) to je uhvatio; skok sada provjerava `state.i`.
+
 **Veličina.** M
 
 ### P-076 · P2 · Oznake uz mape
