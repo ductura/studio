@@ -1,6 +1,6 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 20. 12. 2026. (nakon vala 2). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 20. 12. 2026. (nakon #101, 6d17528c). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
 
 ## Što je Studio
 
@@ -14,6 +14,16 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | `ductura/studio` #1 (spojen) | Temelj: PWA i rad bez mreže, trajna pohrana, olovka i tablet, izvoz `.ductura`, šest popravaka V11, CI |
 | `ductura/studio` #89 (spojen) | 59 poboljšanja iz `docs/POBOLJSANJA.md` (sigurnost, podaci, pristupačnost, UX, studiji, testovi i build) |
 | `ductura/studio` #90 do #96 (spojeni) | Val 2: alat za vizualne snimke (`npm run snimci`), P-054, P-049 (1. dio), P-048 (1. dio), P-050, P-017 (djelomično), P-031 |
+| [#97](https://github.com/ductura/studio/pull/97) i [#98](https://github.com/ductura/studio/pull/98) | Ažurirana primopredaja i ispravljena dva slučaja nestabilnih testova |
+| [#99](https://github.com/ductura/studio/pull/99) | P-058, tablice dosjeda ISO 286, dodatni prstenovi i izvoz DXF |
+| [#100](https://github.com/ductura/studio/pull/100) | P-007 i P-041, zadana šifrirana kopija, potvrda za otvoreni JSON i jasnije poruke pri otključavanju |
+| [#101](https://github.com/ductura/studio/pull/101) | P-049, drugi dio, pretvorba starijih projekata elektronike, glazbe i grafike |
+
+## Paket 3, priprema pilota
+
+Izvoz koristi format v1 i događaje v12 iz `docs/PAKET.md`. Prvi cilj je lokalni pregled i ručni uvoz u studentski [editor](https://github.com/ductura/Institution_front_web_chrome/tree/main/packages/app/src/host/editor/import) uz provjeru na [serveru](https://github.com/ductura/Institution_server/tree/main/server/http/import). Izmjene su u pripremi za zajednički pilot. Cijeli postupak do ponovnog otvaranja rada, nastavnički prikaz i testovi na fizičkim uređajima još čekaju potvrdu.
+
+Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vremena ni otiska izmjene drugog poglavlja. Ograničenje datoteke u Studiju ostaje 48.000.000 bajtova. Predloženi pilot na serveru prima do 2 MiB konačnog odabira. Gumb za izravno slanje iz Studija ostaje zaseban paket 3b.
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -46,9 +56,9 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
    - P-017, nastavak: početni JS je oko 400 KB (cilj 250 KB); odgoditi tree11, replay11, recovery11, labs, desk, studies; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
 3. Jednom viđen pad `test/e2e/ucitavanje.mjs` na samostalnom HTML-u (`docs is not defined`, stranica napusti dokument); uzrok nije potvrđen, sumnja na `history.go(-n)` u povratnom stogu `ux13.js` (komentar na #95).
-4. Preostali zadaci: P-058 (ISO 286, DXF), P-007, P-041, djelomični P-003, P-032, P-061 do P-063.
+4. Provjeriti kriterije za #59, #8 i #42 na spojenim izmjenama #99 i #100. Posebno evidentirati preostale stavke. Nastaviti s P-003, P-032 i P-061 do P-063.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
-6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
+6. Paralelno pripremiti uvoz u `Institution_front_web_chrome` i `Institution_server` prema paketu 3. Paket 3b čeka provjeru ručnog uvoza.
 
 ## Naredbe
 
@@ -78,7 +88,7 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 je spojen (#90 do #96). Predloži nastavak iz koraka 2 u "Sljedeći koraci" (P-049 2. dio,
+Spojeno je do #101. Prvo provjeri otvorene točke paketa 3, zatim nastavak koraka 2 (
 sljedeći dio P-048 po docs/MODULI.md, nastavak P-017) kao niz manjih PR-ova s regresijom i
 npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.

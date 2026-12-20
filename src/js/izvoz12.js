@@ -51,15 +51,76 @@ const Izvoz12=(()=>{
    const safe=/^#[0-9a-f]{3,8}$/i.test(color||'')?color:'#22252a';
    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].map(r).join(' ')+'" width="'+r(w)+'" height="'+r(h)+'"><polyline fill="none" stroke="'+safe+'" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" points="'+points.map(p=>r(p[0])+','+r(p[1])).join(' ')+'"/></svg>';
  }
+ // Draft offsets are UTF-16 code units. Track their inserting edit without
+ // expanding an entire copy of the document at every step. Unknown lineage
+ // never falls back to the history of the whole notebook.
+ function textHistory(body,edits,parts){
+   const empty=()=>parts.map(()=>[]);
+   if(!parts.length||!edits.length||edits.length>250000||body.includes('data-fig='))return empty();
+   const starts=Array.from(body.matchAll(/<h[123]>/g),m=>m.index);
+   if(!/^h[1-3]$/.test(parts[0].paragraphs[0].style))starts.unshift(0);
+   if(starts.length!==parts.length||starts[0]!==0)return empty();
+   const root=document.createElement('section');root.innerHTML=body;
+   if(root.innerHTML!==body)return empty();
+   let peak=0,len=0,moves=0,added=0;
+   for(const e of edits){
+     if(!e||!Number.isInteger(e.pos)||!Number.isInteger(e.del)||e.pos<0||e.del<0||
+       e.pos+e.del>len||typeof e.add!=='string')return empty();
+     if(e.del!==e.add.length)moves+=len-e.pos-e.del;
+     len+=e.add.length-e.del;peak=Math.max(peak,len);added+=e.add.length;
+     // Bound the work for long histories of edits at the start of a document.
+     if(peak>2000000||added>14000000||moves>64000000)return empty();
+   }
+   if(len!==body.length)return empty();
+   const owner=new Uint32Array(peak),chars=new Uint16Array(peak);
+   let cutoff=0;len=0;
+   for(const [i,e] of edits.entries()){
+     const end=e.pos+e.del,next=e.pos+e.add.length;
+     // Splitting, merging or moving headings can reassign earlier text.
+     // Forget prior attribution if the structure of existing text changes.
+     let reset=end<len&&/<\/?h[123]>/.test(e.add);
+     for(let j=e.pos;j<end&&!reset;j++)reset=chars[j]===60||chars[j]===62;
+     if(reset)cutoff=i+1;
+     if(next!==end&&end<len){
+       owner.copyWithin(next,end,len);chars.copyWithin(next,end,len);
+     }
+     // Replacements can combine a deletion in one chapter with an addition
+     // in another. Keep only intact insertions with ordinary Draft fields.
+     const track=!e.del&&!reset&&Object.keys(e).every(k=>['at','pos','del','add','kind'].includes(k));
+     owner.fill(track?i+1:0,e.pos,next);
+     for(let j=0;j<e.add.length;j++)chars[e.pos+j]=e.add.charCodeAt(j);
+     len+=next-end;
+   }
+   const out=empty(),seen=new Uint32Array(edits.length+1),section=new Uint32Array(edits.length+1);
+   let k=0;
+   for(let j=0;j<len;j++){
+     if(chars[j]!==body.charCodeAt(j))return empty();
+     if(j===starts[k+1])k++;
+     const n=owner[j];if(n<=cutoff)continue;
+     if(!seen[n])section[n]=k;
+     if(section[n]!==k)section[n]=parts.length;
+     seen[n]++;
+   }
+   for(const [i,e] of edits.entries()){
+     if(seen[i+1]&&seen[i+1]===e.add.length&&section[i+1]<parts.length)out[section[i+1]].push(e);
+   }
+   return out;
+ }
  // Kandidati za izvoz. build() i events() računaju se tek kad su potrebni.
  function collect(d){
    const rows=[],add=(group,kind,label,build,events)=>rows.push({group,kind,label,build,events});
    const sample=e=>d.demo11||e?.kind==='example';
-   for(const s of sections(d.body)){
+   const parts=sections(d.body),body=d.body||'',edits=(d.edits||[]).slice();
+   let scoped;
+   for(const [index,s] of parts.entries()){
      const n=s.paragraphs.filter(p=>!/^h[1-3]$/.test(p.style)).length;
      add('Tekst','text','Tekst · „'+s.title+'” ('+plural(n,'odlomak','odlomka','odlomaka')+')',
        async()=>({kind:'text',title:s.title,data:{format:'ductura-tekst-1',paragraphs:s.paragraphs}}),
-       ()=>(d.edits||[]).map(e=>({at:e.at,raw:e,sample:sample(e),group:'tekst'})));
+       ()=>{
+         scoped??=textHistory(body,edits,parts);
+         return scoped[index].map(e=>({at:e.at,raw:e,sample:sample(e)}));
+       });
+     rows.at(-1).textScope=s.paragraphs;
    }
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
@@ -91,7 +152,7 @@ const Izvoz12=(()=>{
      }
    }
    if(d.board?.length){
-     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>!id||e.id===id).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
+     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
      if(live.size){
        const all=Array.from(live,([id,item])=>({op:'add',id,item}));
        add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:'Platno',data:{},assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''));
@@ -119,14 +180,30 @@ const Izvoz12=(()=>{
    return rows;
  }
  // Događaji v12 za odabrani blok: vrijeme i otisak radnje, bez njezina sadržaja.
+ const limit=50000;
+ function scope(row){
+   const all=row.events().filter(x=>Number.isSafeInteger(x.at)&&x.at>=0&&x.at<=8640000000000000);
+   return {total:all.length,list:all.slice(-limit)};
+ }
+ function summary(rows){
+   const notes=[];
+   for(const row of rows){
+     const label=row.textScope?.[0]?.style.startsWith('h')?row.textScope[0].text:row.label;
+     const {total}=scope(row),name=label.length>42?label.slice(0,41)+'…':label;
+     if(total>limit)notes.push(name+' · Djelomična povijest. Uključeno je posljednjih 50.000 od '+total.toLocaleString('hr-HR')+' događaja.');
+     else notes.push(name+' · '+(total?plural(total,'događaj','događaja','događaja').replace(/^\d+/,total.toLocaleString('hr-HR')):'bez povijesti'));
+   }
+   return notes.join(' • ');
+ }
  async function events(d,row){
    const project=await tag('prj_',d.family||d.id),variant=await tag('var_',d.id),key=(await tag('',row.label)).slice(0,8);
-   const list=row.events().filter(x=>Number.isFinite(x.at)).slice(-50000),out=[];
+   const {list}=scope(row),out=[];
+   const group=row.textScope?await tag('tekst-',JSON.stringify(row.textScope)):null;
    let parent=null;
    for(const [i,x] of list.entries()){
      const id='evt_'+key+'_'+i;
      out.push({v:12,id,project,variant,source:{kind:'studio',app:'Ductura Studio '+STUDIO},type:x.type||'edit',at:new Date(x.at).toISOString(),
-       timing:x.sample?'sample':'recorded',granularity:'action',hash:await DucturaPaket.sha256(JSON.stringify(x.raw)),parent,group:x.group,payload:null,privacy:'private'});
+       timing:x.sample?'sample':'recorded',granularity:'action',hash:await DucturaPaket.sha256(JSON.stringify(x.raw)),parent,group:group||x.group,payload:null,privacy:'private'});
      parent=id;
    }
    return out;
@@ -135,12 +212,12 @@ const Izvoz12=(()=>{
    const fromVariant=await tag('var_',d.id),blocks=[];
    for(const row of rows){
      const b=await row.build();b.fromVariant=fromVariant;
-     if(history)b.history=await events(d,row);
+     if(history){const h=await events(d,row);if(h.length)b.history=h;}
      blocks.push(b);
    }
    return DucturaPaket.createPackage({blocks,studioVersion:STUDIO});
  }
- return {STUDIO,kinds,plural,slug,size,sections,collect,events,build};
+ return {STUDIO,kinds,plural,slug,size,sections,collect,events,build,summary};
 })();
 function izvoz12(d=doc){
  const root=modal('Izvezi za Ducturu','izvoz12');
@@ -161,7 +238,8 @@ function izvoz12(d=doc){
  const foot=el('div','',root,'izFoot12');
  const hl=el('label','',foot,'izRow12 izHistory12'),hc=el('input','',hl);hc.type='checkbox';
  el('span','Uključi povijest nastanka odabranih blokova',hl);
- const hnote=el('small','Povijest sadrži vrijeme i otisak svake radnje na odabranim blokovima, bez sadržaja izmjena. Ako je ne uključiš, ostaje samo u Studiju.',foot,'izHint12');
+ const hnote=el('small','',foot,'izHint12');
+ hnote.setAttribute('aria-live','polite');
  hnote.hidden=true;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
@@ -173,32 +251,37 @@ function izvoz12(d=doc){
  const chosen=()=>rows.filter(r=>r.check.checked);
  function changed(){
    packed=null;preview.hidden=true;preview.replaceChildren();
-   const n=chosen().length;
+   const selected=chosen(),n=selected.length;
+   hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
+     ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';
    look.disabled=save.disabled=!n;
-   status.textContent=n?'Odabrano · '+Izvoz12.plural(n,'blok','bloka','blokova'):'Odaberi blokove koje želiš uvesti u Ducturu.';
+   status.textContent=n?(hc.checked?Izvoz12.summary(selected):'Odabrano · '+Izvoz12.plural(n,'blok','bloka','blokova')):'Odaberi blokove koje želiš uvesti u Ducturu.';
  }
  async function pack(){
    if(packed)return packed;
    const bytes=await Izvoz12.build(d,chosen(),hc.checked);
-   packed={bytes,name:Izvoz12.slug(d.name)+'.ductura'};
+   // The file name can itself reach the recipient. Keep the private project title local.
+   packed={bytes,name:'studio-'+(await DucturaPaket.sha256(bytes)).slice(0,8)+'.ductura'};
    return packed;
  }
  let busy=false;
  async function run(step){
-   if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;
+   if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;hc.disabled=true;
    status.textContent='Slažem paket…';
    try{const p=await pack();if(root.isConnected&&dialog.open)step(p);}
    catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
-   finally{busy=false;list.inert=false;look.disabled=save.disabled=!chosen().length;}
+   finally{busy=false;list.inert=false;hc.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
  function show(p){
    preview.replaceChildren();preview.hidden=false;
    const files=DucturaPaket.list(p.bytes);
    el('strong',p.name+' · '+Izvoz12.size(p.bytes.length),preview);
-   const table=el('div','',preview,'izFiles12');
+   el('small',hc.checked?Izvoz12.summary(chosen()):'Samo odabrani blokovi bez povijesti.',preview);
+   const more=el('details','',preview);el('summary','Datoteke u paketu ('+files.length+')',more);
+   const table=el('div','',more,'izFiles12');
    for(const f of files){el('code',f.name,table);el('span',Izvoz12.size(f.size),table);}
-   el('small','Paket sadrži samo odabrane blokove'+(hc.checked?' i njihovu povijest':'')+'. Ductura pri uvozu provjerava otisak svake datoteke.',preview);
-   status.textContent='Pregled paketa · '+Izvoz12.plural(files.length,'datoteka','datoteke','datoteka');
+
+   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova');
  }
  function store(p){
    download(new Blob([p.bytes],{type:'application/zip'}),p.name);
