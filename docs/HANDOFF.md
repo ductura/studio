@@ -15,6 +15,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 | `ductura/studio` #89 (spojen) | 59 poboljšanja iz `docs/POBOLJSANJA.md` (sigurnost, podaci, pristupačnost, UX, studiji, testovi i build) |
 | `ductura/studio` #90 do #96 (spojeni) | Val 2: alat za vizualne snimke (`npm run snimci`), P-054, P-049 (1. dio), P-048 (1. dio), P-050, P-017 (djelomično), P-031 |
 | `ductura/studio` #98 do #102 i #104 (spojeni) | Popravak testova u CI-ju, P-058 (ISO 286, DXF), P-007 i P-041 (šifrirana kopija zadana), P-049 (2. i 3. dio: svi studiji samo u Pro10), P-032 i povijest dijaloga (`povijest13.js`) |
+| `ductura/studio` #105 do #107 (spojeni) | P-048 val 2: `papers`, `draft`, `compact11`, `icon` i `digest` kao ES moduli; P-017 drugi dio: lijene skupine `tijek`, `oporavak`, `primjeri`, `labs` (početni JS 383 KB na 335 KB) |
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -43,7 +44,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
 1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
    - ostatak P-049: `Media.code` za stari zapis kruga u `connect.js` (`handoff7`) i `izvoz12.js` (`codeFiles`) prebaciti na izvoz iz `Studiji` (traži asinkroni tok zbog lijene skupine `signali`),
-   - P-048 i P-052, sljedeći dijelovi po `docs/MODULI.md` (bilježnica, platno, replay i stablo, dijeljenje i sinkronizacija, studiji); `paket12.js` čeka odluku o ugovoru s Connectom,
+   - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Sljedeće je val „Platno”: prvo kratki plan u dokumentu, zatim mali PR-ovi. Mali sigurni komadi do tada: `payload`, `$`. `paket12.js` čeka odluku o ugovoru s Connectom,
    - P-017, nastavak: tree11, replay11, recovery11, labs, desk i studies su odgođeni (početni JS oko 335 KB, cilj 250 KB); ostatak (`board`, `studio`, `home11`, `notebook`, `ux13`, `paket12`) čeka module iz P-048; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
@@ -80,8 +81,8 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 i nastavak su spojeni (#90 do #102 i #104). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
-(sljedeći dio P-048 po docs/MODULI.md, nastavak P-017, P-061 do P-063) kao niz manjih PR-ova s regresijom i
+Val 2 i nastavak su spojeni (#90 do #102, #104 do #107). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
+(plan vala „Platno” za P-048 po docs/MODULI.md, P-061 do P-063) kao niz manjih PR-ova s regresijom i
 npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
