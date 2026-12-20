@@ -71,6 +71,7 @@ node test/e2e/csp.mjs      # povrede CSP-a u svim studijima
 - Tekstovi sučelja prate `docs/RJECNIK.md` (npr. „Izvezi”, ne „Preuzmi”); test to provjerava, a `test/e2e/regresija.mjs` traži gumbe po tekstu.
 - Baza `ductura.skice.v1` je verzija 3. Migracije idu kroz `migracije13.js`; izvorni zapis se ne briše dok nova verzija nije potvrđena.
 - U tekstovima sučelja i dokumentaciji nema dugih crtica.
+- Povratak u dijalozima (`ux13.js`) ne zove `history.go/pushState` izravno: željeni broj zapisa (1 + stog) daje se `Povijest13` (`src/js/povijest13.js`), koji ne radi `pushState` dok traje vlastiti `go()`, vraća se apsolutno (Navigation API, inače `go(-n)` s `n` <= broju vlastitih zapisa) i čita položaj iz `history.state`. Prije toga je Escape pa odmah novi dijalog slao `go(-n)` u odnosu na pogrešan zapis i izvodio stranicu na `about:blank` (ispao je `test/e2e/ucitavanje.mjs`, "docs is not defined"). Testovi: `test/povijest13.test.mjs`, `test/e2e/povijest.mjs`. `history.replaceState` ostalih skripti čuva oznaku zapisa (omot u `povijest13.js`).
 - Postavke GitHub repoa (vidljivost, Dependency graph) mijenja vlasnik ručno; Dependency graph treba uključiti za posao dependency-review.
 
 ## Prva poruka za novu sesiju Claude Codea

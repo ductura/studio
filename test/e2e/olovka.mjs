@@ -151,9 +151,8 @@ await page.keyboard.press('Escape');
 // Spremanje poteza mora završiti prije odlaska sa stranice: inače beforeunload (kartice13.js)
 // s pravom traži potvrdu, Playwright je odbije i navigacija završi s ERR_ABORTED.
 await page.waitForFunction(() => pending.size === 0 && memory.size === 0, null, { timeout: 10000 });
-// Zatvaranje dijaloga (Escape) vraća povijest s history.go(-n) u ux13.js; taj se povratak izvršava
-// asinkrono i prekinuo bi page.goto s ERR_ABORTED. Pričekaj da se povratak završi.
-await page.waitForFunction(() => !document.getElementById('dialog').open && !(history.state && history.state.ux13), null, { timeout: 10000 });
+// Escape pokreće vraćanje povijesti (Povijest13); novu navigaciju tek kad se smiri, inače je preglednik prekine (ERR_ABORTED).
+await page.waitForFunction(() => !document.getElementById('dialog').open && Ux13.povijest().pending === 0 && Ux13.povijest().real === 0, null, { timeout: 10000 });
 await page.goto(file + '?primjer=tijek');
 await page.waitForTimeout(1500);
 if (await page.locator('#dialog[open]').count()) await page.keyboard.press('Escape');

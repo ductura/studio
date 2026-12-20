@@ -154,30 +154,42 @@ var Pristup13=(()=>{
  };
 })();
 
-// P-032: virtualna tipkovnica u dijalozima. Na iOS-u se raspored ne smanjuje, pa dijalog slijedi visualViewport;
-// aktivno polje se pomiče u vidljivi dio. (Chrome na Androidu to radi sam preko interactive-widget=resizes-content.)
+// P-032: virtualna tipkovnica u dijalozima (svako polje u svakom otvorenom dijalogu: naziv rada, mapa, pretraga, brojevi
+// u studijima, kod prijenosa, paleta naredbi). Na iOS-u se raspored ne smanjuje, pa dijalog slijedi visualViewport;
+// aktivno polje se pomiče u vidljivi dio. Chrome na Androidu smanjuje raspored sam (interactive-widget=resizes-content):
+// tada dijalog već prati 100dvh, a polje se samo dovodi u vidljivi dio uz rub (scroll-margin u access.css).
 var Tipkovnica13=(()=>{
- const dlg=document.getElementById('dialog'),vv=()=>window.visualViewport;
+ const vv=()=>window.visualViewport;
  const polje=e=>!!e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]):not([type=file]),textarea,select,[contenteditable=true],[contenteditable=""]');
+ const dijalogOd=e=>e&&e.closest?e.closest('dialog[open]'):null;
+ let postavljen=null;
  function otvorena(visina,unutarnja,aktivni){return polje(aktivni)&&unutarnja-visina>115;}
- function primijeni(){
-  const v=vv();if(!v||!dlg.open){ocisti();return;}
-  const a=document.activeElement;
-  if(!dlg.contains(a)||!otvorena(v.height,innerHeight,a)){ocisti();return;}
+ function primijeni(dovedi=false){
+  const v=vv(),a=document.activeElement,d=dijalogOd(a);
+  if(!v||!d||!polje(a)){ocisti();return;}
+  if(!otvorena(v.height,innerHeight,a)){
+   ocisti();
+   // raspored se smanjio sam (resizes-content) ili tipkovnice nema: samo dovedi polje u vidljivi dio
+   if(dovedi)requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'nearest'}));
+   return;
+  }
+  if(postavljen&&postavljen!==d)ocisti();
+  postavljen=d;
   document.documentElement.classList.add('kbd13');
   document.documentElement.style.setProperty('--vvh13',Math.round(v.height)+'px');
-  dlg.style.top=Math.round(v.offsetTop)+'px';dlg.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
+  d.style.top=Math.round(v.offsetTop)+'px';d.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
   requestAnimationFrame(()=>a.scrollIntoView({block:'center',inline:'nearest'}));
  }
  function ocisti(){
+  if(postavljen){postavljen.style.top='';postavljen.style.bottom='';postavljen=null;}
   if(!document.documentElement.classList.contains('kbd13'))return;
   document.documentElement.classList.remove('kbd13');
-  document.documentElement.style.removeProperty('--vvh13');dlg.style.top='';dlg.style.bottom='';
+  document.documentElement.style.removeProperty('--vvh13');
  }
- document.addEventListener('focusin',e=>{if(dlg.open&&dlg.contains(e.target)&&polje(e.target))setTimeout(primijeni,320);});
+ document.addEventListener('focusin',e=>{if(dijalogOd(e.target)&&polje(e.target))setTimeout(()=>primijeni(true),320);});
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!polje(document.activeElement))ocisti();},60));
- if(vv()){vv().addEventListener('resize',primijeni);vv().addEventListener('scroll',primijeni);}
- dlg.addEventListener('close',ocisti);
+ if(vv()){vv().addEventListener('resize',()=>primijeni(true));vv().addEventListener('scroll',()=>primijeni(false));}
+ document.addEventListener('close',ocisti,true);// događaj close ne propagira, pa hvatanje u fazi snimanja
  return {otvorena,primijeni};
 })();
 
