@@ -10,6 +10,7 @@ import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
 import { jsSources, root } from './pomocno/izvori.mjs';
 import { bundle } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
+import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
 
 const { ctx, exports: X, skipped } = loadModules();
 // Moduli se testiraju u istom vm kontekstu kao klasične skripte (čitaju Ink, Board, Design... kao globale).
@@ -30,16 +31,37 @@ test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
 });
 
 test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
-  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Draft', 'Format13', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'digest', 'el', 'icon', 'opt', 'payload', 'toast', 'toggle']);
+  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Dijalog', 'Draft', 'Format13', 'Kuke', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'close', 'digest', 'el', 'endShow8', 'icon', 'opt', 'payload', 'toast', 'toggle']);
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
-  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'digest', 'payload', '$', 'el', 'btn', 'opt', 'toggle', 'toast'].includes(name) ? 'function' : 'object', name);
+  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'digest', 'payload', '$', 'el', 'btn', 'opt', 'toggle', 'toast', 'close', 'endShow8'].includes(name) ? 'function' : 'object', name);
   assert.equal(run(g, 'Pohrana13.VERSION'), MOST.Pohrana13.VERSION);
   // Klasična skripta ne smije ponovno deklarirati most (const/let/function/class na vrhu datoteke).
   for (const f of jsSources().filter((x) => /^src\/js\/[^/]+\.js$/.test(x))) {
     const t = readFileSync(join(root, f), 'utf8');
-    for (const name of Object.keys(MOST)) assert.ok(!new RegExp(`^(?:const|let|var|function|class)\\s+${name}\\b`, 'm').test(t), `${f} deklarira ${name}`);
+    for (const name of [...Object.keys(MOST), ...KUKE]) assert.ok(!new RegExp(`^(?:const|let|var|function|class)\\s+${name}\\b`, 'm').test(t), `${f} deklarira ${name}`);
   }
+});
+
+// Platno K3: omoti iz klasičnih skripti (`modal = function`, `window.download = function`) i poziv iz paketa (`Kuke.x`)
+// moraju voditi na istu, zadnju inačicu.
+test('Kuke: globalno ime je accessor nad registrom, omot iz klasične skripte vidi i paket', () => {
+  const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
+  vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
+  for (const ime of KUKE) {
+    assert.equal(run(g, `typeof Object.getOwnPropertyDescriptor(globalThis, '${ime}').get`), 'function', ime);
+    assert.equal(run(g, `${ime} === Kuke.${ime}`), true, ime);
+  }
+  run(g, 'var window = globalThis');
+  // Omot kao u pristup13.js (golo ime) i ux13.js/bilj13.js (window.x).
+  run(g, `var tragovi = []; { const izv = modal; modal = function (t) { tragovi.push('a'); return izv.apply(this, arguments); }; }`);
+  run(g, `{ const izv = window.download; window.download = function (b, n) { tragovi.push('b'); return izv.apply(this, arguments); }; }`);
+  run(g, `Kuke.omotaj('download', (izv) => function (b, n) { tragovi.push('c'); return izv.apply(this, arguments); })`);
+  assert.equal(run(g, 'Kuke.modal === modal && modal.length === 1'), true);
+  assert.throws(() => run(g, `Kuke.modal('x')`), /document/); // izvorni modal je stigao do DOM-a kroz omot
+  assert.deepEqual(plain(run(g, 'tragovi')), ['a']);
+  assert.throws(() => run(g, `download(new Blob([]), 'x')`), /document/);
+  assert.deepEqual(plain(run(g, 'tragovi')), ['a', 'c', 'b']);
 });
 
 test('moduli podataka nemaju CommonJS izvoz ni "use strict" (ES moduli su strogi)', () => {

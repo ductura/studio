@@ -2,6 +2,7 @@
 // bez sadržaja rada (bez teksta i poteza). Ništa se ne šalje: student sam kopira ili sprema izvještaj.
 // Hvatanje pogrešaka uključuje main.mjs prvom naredbom, prije svih klasičnih skripti.
 import { el, btn, toast } from '../ljuska/dijalog.js';
+import { Kuke } from '../ljuska/kuke.js';
 export const Pogreske13=(()=>{
  const KEY='ductura.studio.pogreske13';
  const MAX=50;
@@ -55,7 +56,7 @@ export const Pogreske13=(()=>{
  // "O aplikaciji": prikaz, kopiranje, spremanje i brisanje zapisa. Poziva se tek kad su učitani studio.js i ostali.
  function env(){return {agent:navigator.userAgent,screen:screen.width+'x'+screen.height};}
  function show(){
-   const area=modal('Zapis pogrešaka','about13');
+   const area=Kuke.modal('Zapis pogrešaka','about13');
    el('p','Ductura Studio sprema sve samo na ovom uređaju. Kad se nešto pokvari, ovdje ostaje kratak zapis pogrešaka bez teksta i poteza iz tvojih radova. Ništa se ne šalje: ako želiš pomoć, sam kopiraj ili spremi izvještaj.',area);
    const box=el('pre','',area,'errlog13');
    const paint=()=>{box.textContent=report(env());};

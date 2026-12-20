@@ -24,7 +24,8 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 | `draft.js` | `Draft` | val 2: zatvoreni rječnik teksta; uvozi `Papers` (kružni uvoz je siguran jer se koristi tek pri pozivu), čita `Ink` |
 | `compact11.js` | `Compact11` | val 2: lokalni kodek zapisa, bez ovisnosti |
 | `jezgra.js` | `icon`, `digest`, `payload` | val 2: čiste funkcije izvučene iz `studio.js` (tijela ista; `payload` je `Papers.pack`, Platno K2); `Migracije13` i `Radnik13` uvoze `digest` izričito |
-| `../ljuska/dijalog.js` | `$`, `el`, `btn`, `opt`, `toggle`, `toast` | Platno K2: pomoćnici dijaloga izvučeni iz `studio.js` (tijela ista, `toastTimer` je sada u modulu); `Pogreske13` i `Migracije13` uvoze `el`, `btn`, `toast` izričito |
+| `../ljuska/dijalog.js` | `$`, `el`, `btn`, `opt`, `toggle`, `toast`, `modal`, `close`, `endShow8`, `preuzmi`, `Dijalog` | Platno K2 i K3: pomoćnici dijaloga izvučeni iz `studio.js` (tijela ista, `toastTimer` je sada u modulu); `Pogreske13` i `Migracije13` uvoze `el`, `btn`, `toast` izričito. `modal` ima kuku `Dijalog.prijeOtvaranja(fn)` umjesto čitanja `playing` (registrira je `studio.js`); `preuzmi` je izvorni `download` |
+| `../ljuska/kuke.js` | `Kuke`, `IMENA`, `izlozi` | Platno K3: registar zamjenjivih funkcija (`modal`, `download`); glava lanca omota je `Kuke.x`, a `globalThis.x` je accessor nad njim (`izlozi`, zove ga `main.mjs`). `Pogreske13` zove `Kuke.modal` |
 
 Testovi (`test/moduli.test.mjs`) učitavaju paket `js/main.js` u isti `vm` kontekst kao klasične skripte (`test/pomocno/moduli.mjs`), pa `Papers`, `Draft` i `Compact11` vide `Ink`, `Board`, `Design`... kao u pregledniku.
 
@@ -39,7 +40,7 @@ Nisu preseljeni, uz razlog:
 
 ### Popis mosta (jedan izvor: `src/js/podaci/most.js`)
 
-Prijelazno se na `globalThis` postavlja 17 imena (8 modula i 9 funkcija) (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
+Prijelazno se na `globalThis` postavlja 21 ime iz `MOST` (8 modula, 9 funkcija iz K2 te `close`, `endShow8`, `Dijalog`, `Kuke` iz K3), uz accessore `modal` i `download` nad `Kuke` (to je zadatak za sljedeće valove: kad zadnji klasični korisnik postane modul, ime se briše iz `most.js`):
 
 | Ime | Klasični korisnici |
 | --- | --- |
@@ -55,10 +56,13 @@ Prijelazno se na `globalThis` postavlja 17 imena (8 modula i 9 funkcija) (to je 
 | `digest` (funkcija) | `bilj13`, `bridge10`, `connect`, `imports`, `notebook`, `recovery11`, `share11`, `sync11` |
 | `payload` (funkcija) | `studio.js`, `bridge10.js` |
 | `$`, `el`, `btn`, `opt`, `toggle`, `toast` (funkcije) | gotovo sve klasične skripte (`$` već pri učitavanju: `hub.js`, `shelf.js`, `sheets-ui.js`, `moments.js`, `profiles.js`, `home11.js`); nijedna ih ne zamjenjuje ni ne omata (`test/globalna-imena.json`) |
+| `close`, `endShow8` (funkcije) | `close`: gotovo sve klasične skripte (zamjenjuje `window.close`); `endShow8`: `studio.js` |
+| `Dijalog`, `Kuke` (objekti) | `studio.js` (`Dijalog.prijeOtvaranja`); `Kuke`: za sada samo paket |
+| `modal`, `download` (accessori nad `Kuke`) | gotovo sve klasične skripte; omataju ih `pristup13.js`, `ux13.js`, `bilj13.js` (jedina imena mosta koja se smiju pisati) |
 
 ### Obratni most: klasična imena koja moduli još čitaju
 
-Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `modal` (`Pogreske13.show`); `db` (`Migracije13`); `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 10 različitih imena (`el`, `btn`, `toast` otišli s Platnom K2, uvoze se izričito; `digest` otišao s `jezgra.js`; u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
+Moduli čitaju ova globalna imena (pri pozivu, ne pri učitavanju), pa moraju postojati prije prvog poziva: `db` (`Migracije13`); `verifyProof`, `Ink` (`Radnik13`); `Ink` (`Draft`); `Ink`, `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media` (`Papers.validate`). Ukupno 9 različitih imena (`modal` otišao s Platnom K3, `Pogreske13` zove `Kuke.modal`; `el`, `btn`, `toast` otišli s Platnom K2, uvoze se izričito; `digest` otišao s `jezgra.js`; u val 2 otišli `Papers` i `Compact11`, došli `Defense8`, `Mentor9`, `Revise10`, `Board`, `Design`, `Media`); nestaju kad `studio.js`, `ink.js`, `connect.js` i klasični studiji postanu moduli. ESLint ih poznaje iz popisa na vrhu klasičnih skripti.
 
 ### Provjere `typeof X === 'function'`
 

@@ -3,12 +3,12 @@
  "sazetak": {
   "pisanaImenaStudioBiljeznica": 7,
   "pisanjaStudioBiljeznica": 17,
-  "imenaOstalihPisanaIzTudeDatoteke": 14,
-  "pisanjaOstalih": 21,
-  "omotanaImena": 10,
-  "omoti": 12,
+  "imenaOstalihPisanaIzTudeDatoteke": 11,
+  "pisanjaOstalih": 17,
+  "omotanaImena": 8,
+  "omoti": 8,
   "dinamickiOmoti": 5,
-  "dodaciWindow": 6
+  "dodaciWindow": 9
  },
  "pisanaImenaStudioBiljeznica": [
   "changed",
@@ -252,72 +252,12 @@
    "pisac": "mentor.js",
    "kontekst": "reviewMentor9",
    "broj": 1
-  },
-  {
-   "ime": "stopDefense8",
-   "deklaracija": "defense.js",
-   "pisac": "studio.js",
-   "kontekst": "endShow8",
-   "broj": 1
-  },
-  {
-   "ime": "stopMentor9",
-   "deklaracija": "mentor.js",
-   "pisac": "studio.js",
-   "kontekst": "endShow8",
-   "broj": 1
-  },
-  {
-   "ime": "stopPro10",
-   "deklaracija": "pro10.js",
-   "pisac": "studio.js",
-   "kontekst": "endShow8",
-   "broj": 1
-  },
-  {
-   "ime": "stopRevise10",
-   "deklaracija": "revise.js",
-   "pisac": "studio.js",
-   "kontekst": "endShow8",
-   "broj": 1
   }
  ],
  "omoti": [
   {
-   "ime": "download",
-   "deklaracija": "studio.js",
-   "pisac": "bilj13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
-   "ime": "download",
-   "deklaracija": "studio.js",
-   "pisac": "ux13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
    "ime": "hubNav",
    "deklaracija": "hub.js",
-   "pisac": "ux13.js",
-   "kontekst": "(vrh)",
-   "oblik": "window",
-   "broj": 1
-  },
-  {
-   "ime": "modal",
-   "deklaracija": "studio.js",
-   "pisac": "pristup13.js",
-   "kontekst": "(vrh)",
-   "oblik": "golo",
-   "broj": 1
-  },
-  {
-   "ime": "modal",
-   "deklaracija": "studio.js",
    "pisac": "ux13.js",
    "kontekst": "(vrh)",
    "oblik": "window",
@@ -404,7 +344,25 @@
    "broj": 1
   },
   {
+   "ime": "download",
+   "datoteka": "bilj13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "download",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
    "ime": "hit13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "modal",
    "datoteka": "ux13.js",
    "kontekst": "(vrh)",
    "broj": 1

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import * as espree from 'espree';
 import globals from 'globals';
 import { MOST } from './src/js/podaci/most.js';
+import { IMENA as KUKE } from './src/js/ljuska/kuke.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const jsDir = join(root, 'src', 'js');
@@ -35,7 +36,7 @@ function topLevelNames() {
   return Object.fromEntries([...names].map((n) => [n, 'readonly']));
 }
 const classicGlobals = topLevelNames();
-const bridged = Object.fromEntries(Object.keys(MOST).map((n) => [n, 'readonly']));
+const bridged = Object.fromEntries([...Object.keys(MOST), ...KUKE].map((n) => [n, 'readonly']));
 
 const shared = {
   'no-undef': 'error',
@@ -87,7 +88,7 @@ export default [
   },
   {
     // ES moduli: izričiti import/export; klasična imena su samo za čitanje i svako je zapis u docs/MODULI.md.
-    files: ['src/js/podaci/**/*.js', 'src/js/main.mjs'],
+    files: ['src/js/podaci/**/*.js', 'src/js/ljuska/**/*.js', 'src/js/main.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals } },
     linterOptions: { reportUnusedDisableDirectives: true },
     rules: { ...shared, 'no-restricted-properties': htmlSinks },

@@ -503,16 +503,8 @@ function initStorage(){
    };
  }catch{storage11.status='memory';updateHome11();}
 }
-function endShow8(){if(typeof stopReplay11==='function')stopReplay11();if(typeof cleanupHome11==='function')cleanupHome11();if(stopPro10){const fn=stopPro10;stopPro10=null;fn();}if(stopRevise10){stopRevise10();stopRevise10=null;}if(stopMentor9){stopMentor9();stopMentor9=null;}if(stopDefense8){stopDefense8();stopDefense8=null;}}
-function close(){endShow8();dialog.close();}
 dialog.addEventListener('close',()=>{if(!dialog.open)endShow8();});
-function modal(title,page=''){
- endShow8();dialog.scrollTop=0;dialog.dataset.page=page;dialog.classList.remove('finding');
- if(playing)pause();
- $('modalName').textContent=title;
- $('contents').replaceChildren();if(!dialog.open)dialog.showModal();
- return $('contents');
-}
+Dijalog.prijeOtvaranja(()=>{if(playing)pause();});
 $('close').onclick=close;
 dialog.onclick=e=>{if(e.target===dialog){const a=dialog.getBoundingClientRect();if(e.clientX<a.left||e.clientY<a.top||e.clientX>a.right||e.clientY>a.bottom)close();}};
 function widthMenu(){
@@ -580,10 +572,6 @@ $('private').onclick=async()=>{
  }
  btn('U redu',close);
 };
-function download(blob,name){
- const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(blob);
- document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-}
 function png(source=doc,id=screenSheet()){
  const chosen=Papers.strokes(source,id);
  if(!chosen.length){toast('Odabrana skica je prazna.');return;}
