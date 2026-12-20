@@ -1,7 +1,9 @@
 // Studiji: oblikovanje jednadžbi i CSV za hrvatski Excel (P-064, P-069).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -139,6 +141,59 @@ test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE net
   assert.match(net, /^V1 N\d 0 DC 10$/m);
   assert.match(net, /\.op\n\.end\n$/);
   assert.equal((net.match(/^V\d/gm) || []).length, 2);
+});
+
+test('elektrotehnika: strujni izvor, kondenzator (prekid) i zavojnica (kratki spoj) u DC-u (P-061)', (t) => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const p = (type, n) => ({ type, x: 100, y: 100, r: 0, n });
+  // V1=10 V preko R1=100 u čvor A; u A: R2=400 prema masi, strujni izvor 10 mA prema A, kondenzator A-masa,
+  // zavojnica u nizu s R3=50 prema masi. Referenca: Va (1/100+1/400+1/50) = 10/100 + 0,01 -> Va = 44/13 V.
+  const s = {
+    parts: [p('V', 10), p('R', 100), p('R', 400), p('A', 0.01), p('C', 1e-6), p('H', 1e-3), p('R', 50)], selected: 0,
+    wires: [[1, 2], [3, 4], [5, 0], [6, 0], [7, 3], [8, 3], [9, 0], [10, 3], [11, 12], [13, 0]],
+  };
+  const va = 44 / 13, r = sig.solve(s);
+  assert.ok(sig.validDC(s));
+  assert.equal(r.short, false);
+  assert.ok(Math.abs(r.volts[3] - va) < 1e-9, 'Va=' + r.volts[3]);
+  assert.ok(Math.abs(r.currents[0] - (10 - va) / 100) < 1e-9, 'I1=' + r.currents[0]);
+  assert.ok(Math.abs(r.currents[3] - 0.01) < 1e-12, 'strujni izvor daje zadanu struju');
+  assert.ok(Math.abs(r.currents[5] - va / 50) < 1e-9, 'struja zavojnice=' + r.currents[5]);
+  assert.equal(r.readings[4].amp, 0, 'kondenzator ne vodi istosmjernu struju');
+  assert.ok(Math.abs(r.readings[4].u - va) < 1e-9, 'napon kondenzatora');
+  assert.ok(Math.abs(r.readings[5].u) < 1e-9 && Math.abs(r.readings[6].u - va) < 1e-9, 'zavojnica nema pad napona');
+  // Kondenzator u nizu s otpornikom prekida granu: struja izvora je nula, otpornik nema pad napona
+  const open = { parts: [p('V', 5), p('C', 1e-6), p('R', 100)], selected: 0, wires: [[1, 2], [3, 4], [5, 0]] };
+  const o = sig.solve(open);
+  assert.equal(o.short, false);
+  assert.equal(o.current, 0);
+  assert.ok(Math.abs(o.readings[2].u) < 1e-12);
+  // Zavojnica paralelno s izvorom je kratki spoj, zavojnica koja premošćuje otpornik ga isključuje
+  assert.equal(sig.solve({ parts: [p('V', 5), p('H', 1e-3)], selected: 0, wires: [[0, 2], [1, 3]] }).short, true);
+  const by = { parts: [p('V', 6), p('R', 100), p('R', 200), p('H', 1e-3)], selected: 0, wires: [[1, 2], [3, 4], [5, 0], [4, 7], [5, 6]] };
+  const b = sig.solve(by);
+  assert.ok(Math.abs(b.currents[0] - 0.06) < 1e-9, 'I=' + b.currents[0]);
+  // Granice vrijednosti novih elemenata
+  assert.ok(!sig.validDC({ ...s, parts: [...s.parts.slice(0, 4), p('C', 0), ...s.parts.slice(5)] }));
+  assert.ok(!sig.validDC({ ...s, parts: [...s.parts.slice(0, 3), p('A', 11), ...s.parts.slice(4)] }));
+  // SPICE: I n+ n- teče od n+ kroz izvor, C i L su stvarni elementi
+  const net = sig.netlist(s);
+  assert.match(net, /^I1 \S+ \S+ DC 0\.01$/m);
+  assert.match(net, /^C1 \S+ \S+ 0\.000001$/m);
+  assert.match(net, /^L1 \S+ \S+ 0\.001$/m);
+  // C program daje iste napone i struje (ako postoji prevoditelj)
+  if (spawnSync('cc', ['--version']).status !== 0) return t.skip('nema C prevoditelja');
+  const dir = mkdtempSync(join(tmpdir(), 'krug-'));
+  try {
+    writeFileSync(join(dir, 'k.c'), sig.cProgram(s));
+    const build = spawnSync('cc', ['-Wall', '-Werror', '-o', join(dir, 'k'), join(dir, 'k.c'), '-lm'], { encoding: 'utf8' });
+    assert.equal(build.status, 0, build.stderr);
+    const out = spawnSync(join(dir, 'k'), { encoding: 'utf8' }).stdout;
+    const got = Object.fromEntries([...out.matchAll(/^(\S+) = (\S+) [VA]$/gm)].map((m) => [m[1], Number(m[2])]));
+    assert.ok(Math.abs(got['U(N2)'] - va) < 1e-5, out);
+    assert.ok(Math.abs(got['I(V1)'] - r.currents[0]) < 1e-5, out);
+    assert.ok(Math.abs(got['I(V2)'] - r.currents[5]) < 1e-5, out);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
