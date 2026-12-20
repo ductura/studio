@@ -48,7 +48,7 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijali
    - P-017, nastavak: tree11, replay11, recovery11, labs, desk i studies su odgođeni (početni JS oko 335 KB, cilj 250 KB); ostatak (`board`, `studio`, `home11`, `notebook`, `ux13`, `paket12`) čeka module iz P-048; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050: ostaje 27 `!important` (ispis i 13 obrazloženih iznimaka) umjesto samo `[hidden]` i smanjenog kretanja.
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
-4. Preostali zadaci: djelomični P-003 (prvo popis dopuštenih za `icon()`), P-061 do P-063; uz P-058 ostaje hvatanje točaka u `profiles.js`.
+4. Preostali zadaci: djelomični P-003 (prvo popis dopuštenih za `icon()`), P-061 (preostaje AC) do P-063; uz P-058 ostaje hvatanje točaka u `profiles.js`.
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
 6. Glavna Ductura: uvoz paketa `.ductura` u `Aplication_front` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
 

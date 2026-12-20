@@ -35,17 +35,20 @@ function quantity(x,unit){
  if(x===null||x===undefined)return '—';
  return (Math.abs(x)<.000000000001?'0 ':Math.abs(x)<.001?fmt(x*1e6)+' µ':Math.abs(x)<1?fmt(x*1e3)+' m':Math.abs(x)>=1000?fmt(x/1000)+' k':fmt(x)+' ')+unit;
 }
-const names={V:'Izvor',R:'Otpornik',L:'Žaruljica',S:'Sklopka'};
+const names={V:'Izvor',R:'Otpornik',L:'Žaruljica',S:'Sklopka',C:'Kondenzator',H:'Zavojnica',A:'Strujni izvor'};
+// Value of a part: label of the field, range, unit and the value of a new part. The lamp is a constant resistance.
+const spec={V:['Napon u V',.1,48,'V',5],R:['Otpor u Ω',1,1e6,'Ω',220],L:['Otpor u Ω',1,1e6,'Ω',100],C:['Kapacitet u F',1e-9,1,'F',1e-6],H:['Induktivnost u H',1e-9,1e3,'H',1e-3],A:['Struja u A',1e-6,10,'A',.01]};
 const dc=()=>({
  parts:[['V',72,186,3,9],['S',180,74,0,1],['R',326,74,0,100],['R',498,186,1,330],['L',362,186,1,220]].map(([type,x,y,r,n])=>({type,x,y,r,n})),
  wires:[[1,2],[3,4],[5,6],[5,8],[7,9],[9,0]],selected:2
 });
 function validDC(s){
- return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='V'?inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):['L','R'].includes(o.type)&&inRange(o.n,1,1e6)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
+ return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):!!spec[o.type]&&inRange(o.n,spec[o.type][1],spec[o.type][2])))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
 }
-// Idealni izvori (jedan ili više) i linearni otpori. Vodiči i zatvorene sklopke
+// Idealni naponski izvori (jedan ili više), strujni izvori i linearni otpori. Vodiči i zatvorene sklopke
 // spajaju čvorove, zatim modificirana analiza čvorova: naponi čvorova i struje
-// izvora. Prvi izvor određuje masu (njegov minus). Otok bez veze s masom nema
+// izvora. U istosmjernom ustaljenom stanju kondenzator je prekid (nema struje), a zavojnica kratki spoj
+// (izvor od 0 V čija se struja računa). Strujni izvor tjera zadanu struju iz svog plus priključka u krug. Prvi izvor određuje masu (njegov minus). Otok bez veze s masom nema
 // definiran napon. Proturječni izvori (npr. dva različita paralelno) daju kratki spoj.
 function solve(s){
  const parts=s.parts,ids=parts.flatMap((_,i)=>[i*2,i*2+1]);
@@ -54,9 +57,9 @@ function solve(s){
  for(const [a,b] of s.wires)merge(a,b);
  parts.forEach((v,i)=>{if(v.type==='S'&&v.n)merge(2*i,2*i+1);});
  const pins=ids.map((_,i)=>root(i)),ground=pins[0];
- const sources=parts.flatMap((o,i)=>o.type==='V'?[i]:[]);
+ const sources=parts.flatMap((o,i)=>o.type==='V'||o.type==='H'?[i]:[]),volt=i=>parts[i].type==='V'?parts[i].n:0;
  const fail={short:true,pins,volts:[],readings:[],current:null,currents:[]};
- if(sources.some(i=>pins[2*i]===pins[2*i+1]))return fail;
+ if(sources.some(i=>parts[i].type==='V'&&pins[2*i]===pins[2*i+1]))return fail;
  const edges=[];
  parts.forEach((v,i)=>{
    if(v.type!=='R'&&v.type!=='L')return;
@@ -66,7 +69,7 @@ function solve(s){
  const seen=new Set([ground]);
  for(let grow=true;grow;){grow=false;for(const [a,b] of edges){if(seen.has(a)!==seen.has(b)){seen.add(a);seen.add(b);grow=true;}}}
  const nodes=[...seen].filter(k=>k!==ground),n=nodes.length;
- const live=sources.filter(i=>seen.has(pins[2*i])),m=live.length,size=n+m;
+ const live=sources.filter(i=>seen.has(pins[2*i])&&pins[2*i]!==pins[2*i+1]),m=live.length,size=n+m;
  const at=k=>k===ground?-1:nodes.indexOf(k);
  const M=Array.from({length:size},()=>Array(size+1).fill(0));
  for(const [a,b,g] of edges){
@@ -80,7 +83,14 @@ function solve(s){
    const p=at(pins[2*si+1]),q=at(pins[2*si]),row=n+k;
    if(p>=0){M[p][n+k]-=1;M[row][p]+=1;}
    if(q>=0){M[q][n+k]+=1;M[row][q]-=1;}
-   M[row][size]=parts[si].n;
+   M[row][size]=volt(si);
+ });
+ const pump=parts.map((o,i)=>o.type==='A'&&seen.has(pins[2*i])&&seen.has(pins[2*i+1])&&pins[2*i]!==pins[2*i+1]);
+ parts.forEach((o,i)=>{
+   if(!pump[i])return;
+   const p=at(pins[2*i+1]),q=at(pins[2*i]);
+   if(p>=0)M[p][size]+=o.n;
+   if(q>=0)M[q][size]-=o.n;
  });
  for(let i=0;i<size;i++){
    let best=i;for(let r=i+1;r<size;r++)if(Math.abs(M[r][i])>Math.abs(M[best][i]))best=r;
@@ -92,34 +102,39 @@ function solve(s){
  const known=new Map([[ground,0],...nodes.map((id,i)=>[id,M[i][size]])]);
  const volts=pins.map(x=>known.get(x)??null);
  const flow=new Map(live.map((si,k)=>[si,M[n+k][size]]));
- const currents=parts.map((_,i)=>flow.get(i)??0);
+ const currents=parts.map((o,i)=>flow.get(i)??(pump[i]?o.n:0));
  const current=Math.abs(currents[0])<1e-12?0:currents[0];
  const readings=parts.map((o,i)=>{
    const a=volts[i*2],b=volts[i*2+1],u=a===null||b===null?null:Math.abs(a-b);
-   const amp=o.type==='V'?currents[i]:o.type==='S'?(o.n?null:0):u===null?0:u/o.n;
+   const amp=o.type==='V'||o.type==='H'||o.type==='A'?currents[i]:o.type==='S'?(o.n?null:0):o.type==='C'||u===null?0:u/o.n;
    return {u,amp,p:amp===null?null:(u||0)*amp};
  });
  return {short:false,pins,volts,readings,current,currents};
 }
-// Netlista u obliku SPICE (čvor 0 je masa). Zatvorena sklopka je otpor 1 mΩ, otvorena je komentar.
+// Netlista u obliku SPICE (čvor 0 je masa). Zatvorena sklopka je otpor 1 mΩ, otvorena je komentar. Strujni izvor
+// I n+ n- teče kroz izvor od n+ prema n-, pa struja izlazi na plus priključku kao u solve(). Kondenzator (C) i zavojnica (L)
+// su stvarni elementi: .op ih rješava kao prekid i kratki spoj. Žaruljica je otpornik RL.
 function netlist(s){
  const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
  const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
  for(const [a,b] of s.wires)ids[root(a)]=root(b);
  const names=new Map([[root(0),'0']]);
  const node=k=>{const r=root(k);if(!names.has(r))names.set(r,'N'+names.size);return names.get(r);};
- const seq={V:0,R:0,L:0,S:0},out=['* Ductura Studio, istosmjerni krug'];
+ const seq={V:0,R:0,L:0,S:0,C:0,H:0,A:0},out=['* Ductura Studio, istosmjerni krug'];
  for(const [i,o] of s.parts.entries()){
    const k=++seq[o.type],a=node(i*2),b=node(i*2+1),n=Number(Number(o.n).toPrecision(6));
    if(o.type==='V')out.push('V'+k+' '+b+' '+a+' DC '+n);
    else if(o.type==='S')out.push(o.n?'RS'+k+' '+a+' '+b+' 0.001':'* Sklopka '+k+' otvorena ('+a+' '+b+')');
-   else out.push((o.type==='L'?'RL':'R')+k+' '+a+' '+b+' '+n);
+   else if(o.type==='A')out.push('I'+k+' '+a+' '+b+' DC '+n);
+   else out.push((({L:'RL',C:'C',H:'L'})[o.type]||'R')+k+' '+a+' '+b+' '+n);
  }
  out.push('.op','.end');
  return out.join('\n')+'\n';
 }
 // C program that solves the same circuit at run time (modified nodal analysis, Gauss elimination) and prints node
 // voltages and the current of every source. A closed switch joins its nodes, an open one is left out, as in solve().
+// An inductor is a 0 V source listed after the voltage sources (so its current is I(Vk) with the next k), a capacitor is
+// left out (open), a current source adds its current to the right-hand side.
 function cProgram(s){
  const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
  const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
@@ -127,21 +142,25 @@ function cProgram(s){
  s.parts.forEach((o,i)=>{if(o.type==='S'&&o.n)ids[root(2*i)]=root(2*i+1);});
  const names=new Map([[root(0),0]]);
  const node=k=>{const r=root(k);if(!names.has(r))names.set(r,names.size);return names.get(r);};
- const res=[],src=[],value=n=>String(Number(Number(n).toPrecision(12)));
+ const res=[],src=[],coil=[],cur=[],value=n=>String(Number(Number(n).toPrecision(12)));
  for(const [i,o] of s.parts.entries()){
+   if(o.type==='C')continue;
    const a=node(2*i),b=node(2*i+1);
    if(o.type==='V')src.push('{'+b+', '+a+', '+value(o.n)+'}');
+   else if(o.type==='H'&&a!==b)coil.push('{'+b+', '+a+', 0}');
+   else if(o.type==='A'&&a!==b)cur.push('{'+a+', '+b+', '+value(o.n)+'}');
    else if(o.type==='R'||o.type==='L')res.push('{'+a+', '+b+', '+value(o.n)+'}');
  }
+ src.push(...coil);
  return ['#include <stdio.h>','#include <math.h>','',
   '#define NODES '+names.size+'   /* node 0 is ground, the minus of the first source */','#define RES '+res.length,'#define SRC '+src.length,'#define SIZE (NODES - 1 + SRC)','',
   '/* {node a, node b, resistance in ohm}; a lamp is a constant resistance */','static const double R[][3] = {'+(res.join(', ')||'{0, 0, 1}')+'};',
-  '/* {positive node, negative node, voltage in V} */','static const double V[][3] = {'+src.join(', ')+'};','',
+  '/* {positive node, negative node, voltage in V} */','static const double V[][3] = {'+src.join(', ')+'};',...(cur.length?['/* {node a, node b, current in A}: the current flows through the source from a to b */','#define CUR '+cur.length,'static const double I[][3] = {'+cur.join(', ')+'};']:[]),'',
   'int main(void) {','    double A[SIZE][SIZE + 1] = {{0}};',
   '    for (int k = 0; k < RES; k++) {','        int a = (int)R[k][0], b = (int)R[k][1];','        double g = 1.0 / R[k][2];',
   '        if (a) { A[a - 1][a - 1] += g; if (b) A[a - 1][b - 1] -= g; }','        if (b) { A[b - 1][b - 1] += g; if (a) A[b - 1][a - 1] -= g; }','    }',
   '    for (int k = 0; k < SRC; k++) {','        int p = (int)V[k][0], n = (int)V[k][1], row = NODES - 1 + k;',
-  '        if (p) { A[p - 1][row] += 1; A[row][p - 1] += 1; }','        if (n) { A[n - 1][row] -= 1; A[row][n - 1] -= 1; }','        A[row][SIZE] = V[k][2];','    }',
+  '        if (p) { A[p - 1][row] += 1; A[row][p - 1] += 1; }','        if (n) { A[n - 1][row] -= 1; A[row][n - 1] -= 1; }','        A[row][SIZE] = V[k][2];','    }',...(cur.length?['    for (int k = 0; k < CUR; k++) {','        int a = (int)I[k][0], b = (int)I[k][1];','        if (a) A[a - 1][SIZE] -= I[k][2];','        if (b) A[b - 1][SIZE] += I[k][2];','    }']:[]),
   '    for (int c = 0; c < SIZE; c++) {','        int best = c;','        for (int r = c + 1; r < SIZE; r++) if (fabs(A[r][c]) > fabs(A[best][c])) best = r;',
   '        if (fabs(A[best][c]) < 1e-12) { printf("The circuit has no unique solution.\\n"); return 1; }',
   '        for (int j = 0; j <= SIZE; j++) { double t = A[c][j]; A[c][j] = A[best][j]; A[best][j] = t; }',
@@ -171,10 +190,10 @@ function paintDC(c,s){
  for(let y=42;y<=308;y+=16)for(let x=14;x<598;x+=16)dot(x,y,1,'#2a343c');
  const top=Math.max(...s.parts.filter(o=>o.type==='V').map(o=>o.n)),color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>top-1e-8?gold:mint;
  s.wires.forEach((w,i)=>{const a=wire(s,w);path(a,bg,6);path(a,i===v.wire?coral:color(w[0]),i===v.wire?4:2.5);});
- const seq={V:0,R:0,L:0,S:0};
+ const seq={V:0,R:0,L:0,S:0,C:0,H:0,A:0};
  for(const [i,o] of s.parts.entries()){
    const {x,y,r,type,n}=o,vertical=r%2,active=i===s.selected&&v.wire==null;
-   const text=type+(++seq[type])+'   '+(type==='V'?fmt(n)+' V':type==='S'?(n?'Uklj.':'Isklj.'):quantity(n,'Ω'));
+   const text=type+(++seq[type])+'   '+(type==='V'?fmt(n)+' V':type==='S'?(n?'Uklj.':'Isklj.'):quantity(n,spec[type][3]));
    c.save();c.translate(x,y);c.rotate(r*Math.PI/2);
    if(active)rect(-32,-26,64,52,'#344242',10);
    path([[-36,0],[-20,0]],paper);path([[20,0],[36,0]],paper);
@@ -188,6 +207,12 @@ function paintDC(c,s){
      }
      c.beginPath();c.arc(0,0,19,0,Math.PI*2);c.strokeStyle=p>.0001?gold:paper;c.lineWidth=2;c.stroke();
      path([[-13,-13],[13,13]],paper);path([[13,-13],[-13,13]],paper);
+   }else if(type==='A'){
+     dot(0,0,21,paper);dot(0,0,19,bg);path([[-12,0],[11,0]],gold);path([[4,-5],[11,0],[4,5]],gold);
+   }else if(type==='C'){
+     path([[-20,0],[-4,0]],paper);path([[4,0],[20,0]],paper);path([[-4,-13],[-4,13]],paper,3);path([[4,-13],[4,13]],paper,3);
+   }else if(type==='H'){
+     c.beginPath();for(const k of [-12,0,12])c.arc(k,0,6,Math.PI,0);c.strokeStyle=paper;c.lineWidth=2;c.stroke();
    }else if(type==='S'){
      dot(-20,0,4,paper);dot(20,0,4,paper);path([[-20,0],n?[20,0]:[13,-19]],paper,3);
    }else{rect(-21,-10,42,20,paper,3);rect(-19,-8,38,16,bg,2);}
@@ -216,19 +241,19 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  const record=msg=>{reset();commit(msg);refresh();};
  function add(type){
    if(s.parts.length>=28)return report('Na ploči ima mjesta za 28 elemenata.');
-   const o={type,x:300,y:150,r:0,n:{R:220,L:100,S:0,V:5}[type]};
+   const o={type,x:300,y:150,r:0,n:type==='S'?0:spec[type][4]};
    outer:for(const y of [170,242,80,132,285])for(const x of [190,288,420,72,525]){
      if(!s.parts.some(a=>Math.abs(a.x-x)<82&&Math.abs(a.y-y)<68)){o.x=x;o.y=y;break outer;}
    }
    s.parts.push(o);s.selected=s.parts.length-1;record('Dodano · '+names[type]);
  }
- for(const type of ['V','R','L','S'])button(tools,'+ '+names[type],()=>add(type));
- button(tools,'SPICE',()=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
+ for(const type of ['V','A','R','L','C','H','S'])button(tools,'+ '+names[type],()=>add(type));
+ button(tools,'SPICE',()=>Studiji.exportState('circuit-spice',s));
  button(tools,'Primjer u C-u',()=>Studiji.exportState('circuit',s));
  const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
- el('small','Idealni izvori (jedan ili više), otpornici i sklopke, istosmjerno. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
+ el('small','Naponski i strujni izvori (jedan ili više), otpornici, kondenzatori, zavojnice i sklopke, istosmjerno ustaljeno stanje: kondenzator je prekid, zavojnica kratki spoj. Žaruljica je modelirana stalnim otporom. Križanja vodova bez priključka nisu spojevi.',panel);
  function refresh(){
    edit.replaceChildren();
    const i=s.selected,o=s.parts[i],res=solve(s),r=res.readings[i];
@@ -240,7 +265,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    }
    el('strong',names[o.type]+' · '+o.type+s.parts.slice(0,i+1).filter(p=>p.type===o.type).length,edit);
    if(o.type==='S')button(edit,o.n?'Otvori sklopku':'Zatvori sklopku',()=>{o.n=1-o.n;record(o.n?'Zatvorena sklopka':'Otvorena sklopka');});
-   else number(edit,o.type==='V'?'Napon u V':'Otpor u Ω',o.n,o.type==='V'?.1:1,o.type==='V'?48:1e6,n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
+   else number(edit,spec[o.type][0],o.n,spec[o.type][1],spec[o.type][2],n=>{o.n=n;record('Promijenjeno · '+names[o.type]);});
    const tools=row(edit);
    button(tools,'Zakreni 90°',()=>{o.r=(o.r+1)%4;record('Zakretanje');});
    if(i)button(tools,'Ukloni',()=>{
@@ -571,6 +596,7 @@ const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
 // The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
 Studiji.exporter('circuit',s=>download(new Blob([cProgram(s)],{type:'text/plain;charset=utf-8'}),'Krug.c'));
+Studiji.exporter('circuit-spice',s=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
 Studiji.exporter('music',s=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);

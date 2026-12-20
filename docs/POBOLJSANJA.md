@@ -671,6 +671,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Prihvat.** Krug s dva izvora daje struje kao referentni proračun (test u Node-u).
 
+**Stanje (v13, djelomično).** `solve` u `src/js/signals10.js` je modificirana analiza čvorova (Gaussova eliminacija s djelomičnim izborom stožera) s više naponskih izvora i strujnim izvorima; prvi izvor određuje masu. U istosmjernom ustaljenom stanju kondenzator je prekid (struja 0, napon se čita), a zavojnica kratki spoj (izvor od 0 V čija se struja računa; paralelno s izvorom daje kratki spoj kao i prije). Strujni izvor tjera zadanu struju iz plus priključka u krug. U paleti su novi elementi „+ Strujni izvor”, „+ Kondenzator” (1 nF do 1 F) i „+ Zavojnica” (1 nH do 1 kH); stari zapisi (V, R, L, S) rješavaju se i crtaju jednako, a u `validDC` se vrijednosti provjeravaju po tablici `spec`. SPICE (`Krug.cir`) ide kroz `Studiji.exporter('circuit-spice')` i sadrži I, C i L elemente; C program (`Krug.c`) uključuje strujne izvore i zavojnice, a kondenzator izostavlja. Provjera: `test/studiji13.test.mjs` (dva izvora, strujni izvor, kondenzator i zavojnica prema ručno izračunatim vrijednostima, a ako postoji `cc`, C program daje iste vrijednosti) i `node test/e2e/studiji.mjs dump/paint/diff` (stari i novi izgradnja: bez razlike). Preostalo: AC analiza (fazori, impedancija, frekvencijski odziv), prijelazna pojava RC i RL, ovisni izvori, stvarna žaruljica (otpor ovisan o temperaturi).
+
 **Veličina.** L
 
 ### P-062 · P2 · Glazba: sintetizirani zvuk i četiri instrumenta
