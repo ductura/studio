@@ -1,0 +1,30 @@
+# Spori e2e testovi koji nisu u ci.yml (csp ~3 min, rasporedi ~4 min, podaci ~2 min).
+# Ne pokreću se na PR-ovima: noćni raspored i ručno pokretanje (workflow_dispatch).
+# Actions su pripete na isti SHA kao u ci.yml.
+name: e2e-sporo
+on:
+  schedule:
+    - cron: "17 2 * * *" # svaku noć u 02:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  e2e-sporo:
+    name: Spori e2e (csp, rasporedi, podaci)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # ubuntu-latest već ima Google Chrome; Playwright ne preuzima vlastiti preglednik.
+      CHROME: /usr/bin/google-chrome
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      # csp.mjs sam diže poslužitelj na PORT (zadano 5291); podaci.mjs ima ugrađen port 5391.
+      - run: PORT=5291 node test/e2e/csp.mjs
+      - run: node test/e2e/rasporedi.mjs
+      - run: node test/e2e/podaci.mjs

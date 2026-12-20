@@ -32,6 +32,7 @@ npm run build            # dist/app i dist/ductura-studio.html (sažeto, s otisc
 npm run build:debug      # isto, ali nesažeto za otklanjanje grešaka
 npm run test:e2e         # build, pa smoke, olovka i regresija u pregledniku
 npm run serve            # http://127.0.0.1:5180/ (src/ nesklopljen, js/main.js se sklapa u hodu)
+node test/e2e/csp.mjs; node test/e2e/rasporedi.mjs; node test/e2e/podaci.mjs # spori e2e (~9 min), u CI-ju noću (.github/workflows/e2e-sporo.yml)
 node test/e2e/smoke.mjs  # traži playwright; CHROME=/put/do/chrome za vlastiti preglednik
 node test/e2e/olovka.mjs # olovka, tlak, dlan, pomak prstom, reprodukcija (isti zahtjevi)
 node test/e2e/mjerenje.mjs [n] # DOMContentLoaded i nestanak zaslona uz 1x i 4x usporen CPU (razvoj, dist/app, samostalni HTML)
