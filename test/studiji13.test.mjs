@@ -173,15 +173,72 @@ test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
   const page = s.pages[0];
   const old = va.draw(page, null, -1, 0);
   assert.match(old, /^<svg [^>]*width="1200" height="720" viewBox="0 0 600 360"/);
-  const svg = va.draw(page, null, -1, 1, false);
+  const svg = va.draw(page, null, -1, 1, '');
   assert.match(svg, /width="210mm" height="297mm"/);
-  assert.match(va.draw(page, null, -1, 4, false), /width="420mm" height="297mm"/);
-  assert.match(va.draw(page, null, -1, 6, false), /width="1920" height="1080"/);
+  assert.match(va.draw(page, null, -1, 4, ''), /width="420mm" height="297mm"/);
+  assert.match(va.draw(page, null, -1, 6, ''), /width="1920" height="1080"/);
   // novi fontovi su dopušteni, nepoznati nisu
   const t = structuredClone(s); t.pages[0].items[3].font = 4;
   assert.ok(va.graphic.valid(t));
   t.pages[0].items[3].font = 5;
   assert.ok(!va.graphic.valid(t));
+});
+
+test('grafički dizajn: formati papira, mjere i omjeri (P-063)', () => {
+  const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  assert.equal(va.formats.length, 7);
+  for (let i = 0; i < va.formats.length; i++) {
+    const b = va.board(i), [, rw, rh] = va.formats[i];
+    assert.ok(b.w <= 600 && b.h <= 360 && (b.w === 600 || b.h === 360), 'papir popunjava platno: ' + i);
+    assert.ok(Math.abs(b.w / b.h - rw / rh) < 0.01, 'omjer: ' + i);
+    assert.ok(Math.abs(b.x * 2 + b.w - 600) < 0.02 && Math.abs(b.y * 2 + b.h - 360) < 0.02, 'središnje: ' + i);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(0))), { x: 0, y: 0, w: 600, h: 360 });
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(5))), { x: 120, y: 0, w: 360, h: 360 });
+  assert.deepEqual(JSON.parse(JSON.stringify(va.board(99))), { x: 0, y: 0, w: 600, h: 360 }); // nepoznat format = zadani
+  // A3 i A4 imaju isti omjer, ali A3 je veći list: SVG nosi stvarnu mjeru
+  assert.match(va.draw({ bg: '#fff', items: [] }, null, -1, 3, ''), /width="297mm" height="420mm"/);
+});
+
+test('grafički dizajn: ispis u mjerilu, @page ima veličinu papira (P-063)', () => {
+  const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  assert.match(va.printCss(1), /@page\{size:210mm 297mm;margin:0\}svg\{width:210mm;height:297mm;max-width:none/);
+  assert.match(va.printCss(2), /@page\{size:297mm 210mm/);
+  assert.match(va.printCss(3), /@page\{size:297mm 420mm/);
+  assert.match(va.printCss(4), /@page\{size:420mm 297mm/);
+  assert.match(va.printCss(5), /@page\{size:210mm 210mm/);
+  assert.match(va.printCss(6), /@page\{size:297mm 167mm/);
+  assert.match(va.printCss(0), /@page\{size:landscape;margin:0\}/); // stari zapisi: kao prije
+  assert.ok(!/height:\d+mm/.test(va.printCss(0)));
+  assert.ok(!/—/.test(va.printCss(1)));
+});
+
+test('grafički dizajn: SVG ugrađuje korišteni font kao base64, ne vanjski URL (P-063)', async () => {
+  const fake = Buffer.from('wOF2-test-font');
+  const rule = (family, url) => ({ type: 5, cssText: '@font-face { font-family: ' + family + '; src: url("' + url + '") format("woff2"); font-weight: 700; }', style: { getPropertyValue: (k) => ({ 'font-family': family, 'font-weight': '700' })[k] } });
+  const fetched = [];
+  const va = load('visualarts10.js', {
+    registerStudio10() {}, Studiji: { exporter() {} },
+    CSSRule: { FONT_FACE_RULE: 5 }, btoa: (t) => Buffer.from(t, 'binary').toString('base64'),
+    URL, fetch: async (u) => { fetched.push(String(u)); return { arrayBuffer: async () => fake.buffer.slice(fake.byteOffset, fake.byteOffset + fake.length) }; },
+    document: { baseURI: 'http://x/', styleSheets: [{ href: 'http://x/css/fonts.css', cssRules: [rule('DM', '../fonts/dm-sans-700.woff2'), rule('Literata', 'data:font/woff2;base64,AAAA')] }] },
+  });
+  const item = (font) => ({ type: 4, x: 0, y: 0, w: 100, h: 20, fill: '#000', text: 'Ritam', font, angle: 0 });
+  const dm = { bg: '#fff', items: [item(3)] };
+  const css = await va.embedCss([dm]);
+  assert.ok(css.includes('url(data:font/woff2;base64,' + fake.toString('base64') + ')'));
+  assert.ok(!css.includes('../fonts'), 'nema relativnog URL-a');
+  assert.deepEqual(fetched, ['http://x/fonts/dm-sans-700.woff2']);
+  const svg = va.draw(dm, null, -1, 0, css);
+  assert.match(svg, /<defs><style>@font-face[^<]*DM[^<]*base64,/);
+  assert.match(svg, /font-family="DM, sans-serif"/);
+  assert.ok(!/https?:|\.\.\//.test(svg.replace('xmlns="http://www.w3.org/2000/svg"', '')), 'SVG nema vanjskih poveznica');
+  // font koji je već data: URI (samostalna datoteka) se ne dohvaća ponovno; nekorišten font se ne ugrađuje
+  assert.ok((await va.embedCss([{ bg: '#fff', items: [item(4)] }])).includes('base64,AAAA'));
+  assert.equal(await va.embedCss([{ bg: '#fff', items: [item(0), item(1)] }]), ''); // sistemski fontovi: ništa za ugraditi
+  assert.equal(fetched.length, 1);
+  // bez ugrađivanja (prikaz u aplikaciji) SVG nema <style>
+  assert.ok(!va.draw(dm, null, -1, 0, '').includes('<style>'));
 });
 
 test('programiranje: pregled ne reže retke (P-065)', () => {
