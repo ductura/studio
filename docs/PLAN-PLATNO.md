@@ -24,7 +24,7 @@ Ovaj dokument ne mijenja nijednu odluku vlasnika iz `docs/HANDOFF.md`. Pitanja z
 
 ### 2.1 Metoda
 
-Skripta `inventar.mjs` (nije u repou; u sesijskom scratchpadu, vidi K1 za trajnu inačicu kao test):
+Skripta `inventar.mjs` (trajna inačica je od K1 u `test/pomocno/inventar.mjs`, snimka u `test/globalna-imena.json`, test `test/globalna-imena.test.mjs`):
 
 1. Svaka datoteka `src/js/*.js` (53 klasične skripte, bez podmapa) parsira se s `espree` (`ecmaVersion: latest`, `sourceType: script`) i analizira s `eslint-scope`.
 2. **Deklaracije** su varijable globalnog opsega (`var`, `let`, `const`, `function`, `class`): 403 imena, nijedno nije deklarirano dvaput.
@@ -50,6 +50,8 @@ Ograničenja metode: ne vidi pristup imenu kroz niz (`window[ime]`, osim dinami�
 | Datoteke koje pri učitavanju čitaju imena iz `studio.js` | `$`: `home11:454`, `hub:2`, `moments:186`, `notebook` (više), `profiles:225`, `sheets-ui:241` do `244`, `shelf:38`; `dialog`: `shelf:188`; `sample`, `doc`, `newDoc`, `useDoc`, `applyTools`, `resize`, `plan`, `seekTo`, `startStudio`: samo `notebook.js` (zadnji dio, 422 do 472) |
 | `studio.js` pri učitavanju čita | `example` (`example.js`), `Ink` (`ink.js`), `icon` (`podaci/jezgra.js`); sve tri dostupne prije mjesta 11 |
 | Ista DOM svojstva (`$('id').onclick = ...`) postavljena iz dviju datoteka | jedno: `$('settings').onclick` u `studio.js:561` i `ux13.js:84` (kasniji pobjeđuje; redoslijed se ne mijenja ako paket ostane na mjestu 11) |
+
+Provjera u K1 (brojevi iz koda, bez odstupanja): 7 pisanih imena s 17 pisanja, 14 tuđih imena (21 pisanje) i 9 omotanih funkcija stoje. Podjela omota: 8 imena omata se statički (`modal`, `download` dvaput, `updateInfo`, `useDoc`, `storeDoc`, `plan`, `timeUI`, `settingsMenu`), a `exportNote` samo dinamički (`OPENERS` u `ux13.js`). Izvan `studio.js` i `notebook.js` statički je omotan još `hubNav` (`hub.js`, u `ux13.js`).
 
 Zaključak koji vodi dizajn: od 105 + 46 imena za most su potrebna 88 (65 + 23), ali samo **7 imena i 9 funkcija** traže obostrani promet. Sve ostalo je čitanje.
 

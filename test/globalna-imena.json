@@ -1,0 +1,429 @@
+{
+ "opis": "Snimka inventara globalnih imena klasičnih skripti (docs/PLAN-PLATNO.md odjeljak 2). Bez brojeva redaka: stavka je (ime, datoteka, kontekst) s brojem pojavljivanja. Ažuriranje: node test/pomocno/inventar.mjs --zapisi",
+ "sazetak": {
+  "pisanaImenaStudioBiljeznica": 7,
+  "pisanjaStudioBiljeznica": 17,
+  "imenaOstalihPisanaIzTudeDatoteke": 14,
+  "pisanjaOstalih": 21,
+  "omotanaImena": 9,
+  "omoti": 11,
+  "dinamickiOmoti": 5,
+  "dodaciWindow": 6
+ },
+ "pisanaImenaStudioBiljeznica": [
+  "changed",
+  "completed",
+  "db",
+  "doc",
+  "position",
+  "redo",
+  "tool"
+ ],
+ "pisanjaStudioBiljeznica": [
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "notebook.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "notebook.js",
+   "kontekst": "format",
+   "broj": 1
+  },
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "notebook.js",
+   "kontekst": "onbeforeinput",
+   "broj": 1
+  },
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "notebook.js",
+   "kontekst": "onpaste",
+   "broj": 1
+  },
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "sheets-ui.js",
+   "kontekst": "insertSketch",
+   "broj": 1
+  },
+  {
+   "ime": "changed",
+   "deklaracija": "studio.js",
+   "pisac": "ux13.js",
+   "kontekst": "takeShared",
+   "broj": 1
+  },
+  {
+   "ime": "completed",
+   "deklaracija": "studio.js",
+   "pisac": "profiles.js",
+   "kontekst": "paintLayers",
+   "broj": 2
+  },
+  {
+   "ime": "db",
+   "deklaracija": "studio.js",
+   "pisac": "sigurnost12.js",
+   "kontekst": "wipe",
+   "broj": 1
+  },
+  {
+   "ime": "doc",
+   "deklaracija": "studio.js",
+   "pisac": "notebook.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "position",
+   "deklaracija": "studio.js",
+   "pisac": "sheets-ui.js",
+   "kontekst": "startOne",
+   "broj": 1
+  },
+  {
+   "ime": "redo",
+   "deklaracija": "studio.js",
+   "pisac": "sheets-ui.js",
+   "kontekst": "selectPaper",
+   "broj": 1
+  },
+  {
+   "ime": "tool",
+   "deklaracija": "studio.js",
+   "pisac": "profiles.js",
+   "kontekst": "artMenu>choose",
+   "broj": 1
+  },
+  {
+   "ime": "tool",
+   "deklaracija": "studio.js",
+   "pisac": "profiles.js",
+   "kontekst": "artMenu>oninput",
+   "broj": 1
+  },
+  {
+   "ime": "tool",
+   "deklaracija": "studio.js",
+   "pisac": "profiles.js",
+   "kontekst": "setInstrument",
+   "broj": 1
+  },
+  {
+   "ime": "tool",
+   "deklaracija": "studio.js",
+   "pisac": "sheets-ui.js",
+   "kontekst": "createSheet",
+   "broj": 1
+  },
+  {
+   "ime": "tool",
+   "deklaracija": "studio.js",
+   "pisac": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  }
+ ],
+ "pisanjaOstalih": [
+  {
+   "ime": "bySheet",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "studio.js",
+   "kontekst": "plan",
+   "broj": 1
+  },
+  {
+   "ime": "bySheet",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "studio.js",
+   "kontekst": "useDoc",
+   "broj": 1
+  },
+  {
+   "ime": "clip",
+   "deklaracija": "moments.js",
+   "pisac": "studio.js",
+   "kontekst": "seekTo",
+   "broj": 1
+  },
+  {
+   "ime": "clip",
+   "deklaracija": "moments.js",
+   "pisac": "studio.js",
+   "kontekst": "toEdit",
+   "broj": 1
+  },
+  {
+   "ime": "clip",
+   "deklaracija": "moments.js",
+   "pisac": "studio.js",
+   "kontekst": "useDoc",
+   "broj": 1
+  },
+  {
+   "ime": "freeWidth",
+   "deklaracija": "profiles.js",
+   "pisac": "studio.js",
+   "kontekst": "useDoc",
+   "broj": 1
+  },
+  {
+   "ime": "isolated",
+   "deklaracija": "profiles.js",
+   "pisac": "studio.js",
+   "kontekst": "play",
+   "broj": 1
+  },
+  {
+   "ime": "isolated",
+   "deklaracija": "profiles.js",
+   "pisac": "studio.js",
+   "kontekst": "seekTo",
+   "broj": 1
+  },
+  {
+   "ime": "paintedID",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "pro10.js",
+   "kontekst": "openPro10>stopPro10",
+   "broj": 1
+  },
+  {
+   "ime": "paintedID",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "studio.js",
+   "kontekst": "render",
+   "broj": 1
+  },
+  {
+   "ime": "paintedID",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "studio.js",
+   "kontekst": "resize",
+   "broj": 1
+  },
+  {
+   "ime": "pigment",
+   "deklaracija": "profiles.js",
+   "pisac": "studio.js",
+   "kontekst": "applyTools>onclick",
+   "broj": 1
+  },
+  {
+   "ime": "profileKey",
+   "deklaracija": "profiles.js",
+   "pisac": "pro10.js",
+   "kontekst": "openPro10>stopPro10",
+   "broj": 1
+  },
+  {
+   "ime": "shelfMode",
+   "deklaracija": "shelf.js",
+   "pisac": "home11.js",
+   "kontekst": "home11>fillSide",
+   "broj": 1
+  },
+  {
+   "ime": "shelfSearch",
+   "deklaracija": "shelf.js",
+   "pisac": "home11.js",
+   "kontekst": "home11>fillSide",
+   "broj": 1
+  },
+  {
+   "ime": "solo",
+   "deklaracija": "sheets-ui.js",
+   "pisac": "studio.js",
+   "kontekst": "toEdit",
+   "broj": 1
+  },
+  {
+   "ime": "stopDefense8",
+   "deklaracija": "defense.js",
+   "pisac": "mentor.js",
+   "kontekst": "reviewMentor9",
+   "broj": 1
+  },
+  {
+   "ime": "stopDefense8",
+   "deklaracija": "defense.js",
+   "pisac": "studio.js",
+   "kontekst": "endShow8",
+   "broj": 1
+  },
+  {
+   "ime": "stopMentor9",
+   "deklaracija": "mentor.js",
+   "pisac": "studio.js",
+   "kontekst": "endShow8",
+   "broj": 1
+  },
+  {
+   "ime": "stopPro10",
+   "deklaracija": "pro10.js",
+   "pisac": "studio.js",
+   "kontekst": "endShow8",
+   "broj": 1
+  },
+  {
+   "ime": "stopRevise10",
+   "deklaracija": "revise.js",
+   "pisac": "studio.js",
+   "kontekst": "endShow8",
+   "broj": 1
+  }
+ ],
+ "omoti": [
+  {
+   "ime": "download",
+   "deklaracija": "studio.js",
+   "pisac": "bilj13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "download",
+   "deklaracija": "studio.js",
+   "pisac": "ux13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "hubNav",
+   "deklaracija": "hub.js",
+   "pisac": "ux13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "modal",
+   "deklaracija": "studio.js",
+   "pisac": "pristup13.js",
+   "kontekst": "(vrh)",
+   "oblik": "golo",
+   "broj": 1
+  },
+  {
+   "ime": "modal",
+   "deklaracija": "studio.js",
+   "pisac": "ux13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "plan",
+   "deklaracija": "studio.js",
+   "pisac": "pristup13.js",
+   "kontekst": "(vrh)",
+   "oblik": "golo",
+   "broj": 1
+  },
+  {
+   "ime": "settingsMenu",
+   "deklaracija": "studio.js",
+   "pisac": "ux13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "storeDoc",
+   "deklaracija": "studio.js",
+   "pisac": "pwa12.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "timeUI",
+   "deklaracija": "studio.js",
+   "pisac": "pristup13.js",
+   "kontekst": "(vrh)",
+   "oblik": "golo",
+   "broj": 1
+  },
+  {
+   "ime": "updateInfo",
+   "deklaracija": "studio.js",
+   "pisac": "kartice13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "useDoc",
+   "deklaracija": "studio.js",
+   "pisac": "kartice13.js",
+   "kontekst": "(vrh)",
+   "oblik": "window",
+   "broj": 1
+  }
+ ],
+ "dinamickiOmoti": [
+  {
+   "datoteka": "ucitavanje.js",
+   "kontekst": "zamjena",
+   "izraz": "ime",
+   "imena": "",
+   "broj": 4
+  },
+  {
+   "datoteka": "ux13.js",
+   "kontekst": "omotaj",
+   "izraz": "name",
+   "imena": "aboutApp13 bridge10 connectMenu defenseMenu8 deviceMenu dir11 editProject11 exportNote fileMenu handoff7 home11 integrity7 library lockedCopy8 mentorIntro9 portfolio privacy7 project11 receive7 recovery11 roadmap10 settingsMenu share11 studios sync11 templates tree11",
+   "broj": 1
+  }
+ ],
+ "dodaciWindow": [
+  {
+   "ime": "aboutApp13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "hit13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "parseTags13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "searchText13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "snippet13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  },
+  {
+   "ime": "tagList13",
+   "datoteka": "ux13.js",
+   "kontekst": "(vrh)",
+   "broj": 1
+  }
+ ]
+}
