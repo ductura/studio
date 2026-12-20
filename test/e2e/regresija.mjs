@@ -92,17 +92,63 @@ await flow('arhitektura: dodavanje i vraćanje kata, prijenos na platno, ponovno
   await page.screenshot({ path: join(out, 'regresija_kat.png') });
 });
 
+// Glazba je jedini studij Pro10 (P-049): note se snimaju tipkama A do L (a je C4, d je E4, g je G4), snimka se sprema
+// u rad (U bilježnicu) i ponovno otvara iz trake alata. Stanje se čita iz zadnjeg okvira rada.
+const musicNotes = (page, name) => page.evaluate((n) => {
+  const d = n ? [...docs.values()].find((x) => x.name === n) : doc;
+  return d.strokes.filter((s) => s.media?.kind === 'pro10' && s.media.mode === 'music').at(-1)?.media.state.notes.map(([, p]) => p);
+}, name || '');
+async function recordKeys(page, keys) {
+  await page.getByRole('button', { name: 'Očisti', exact: true }).click();
+  await page.getByRole('button', { name: 'Snimi', exact: true }).click();
+  for (const k of keys) { await page.keyboard.down(k); await page.waitForTimeout(160); await page.keyboard.up(k); await page.waitForTimeout(120); }
+  await page.getByRole('button', { name: 'Završi snimanje' }).click();
+  await page.waitForTimeout(300);
+}
+
 await flow('snimanje nota', async ({ page }) => {
   await studios(page);
   await page.locator('.studioCard[data-mode=music] .startStudy').click();
-  await page.waitForTimeout(500);
-  assert.equal(await dialogTitle(page), 'Notni zapis');
-  await page.getByRole('button', { name: 'C4', exact: true }).click();
-  await page.getByRole('button', { name: 'E4', exact: true }).click();
-  await page.getByRole('button', { name: 'Spremi fazu' }).click();
   await page.waitForTimeout(700);
-  const seq = await page.evaluate("doc.strokes.filter(s=>s.media?.kind==='music').at(-1)?.media.seq.length");
-  assert.equal(seq, 2, 'zapisane su krive note');
+  assert.equal(await dialogTitle(page), 'Glazba');
+  assert.equal(await page.evaluate("dialog.querySelectorAll('.deskForm,.noteKey').length"), 0, 'stari dijalog bilježnice ne smije postojati');
+  await recordKeys(page, ['a', 'd']);
+  await page.getByRole('button', { name: 'U bilježnicu' }).click();
+  await page.waitForTimeout(700);
+  assert.deepEqual(await musicNotes(page), [0, 4], 'zapisane su krive note');
+  // ponovno otvaranje iz trake alata čuva snimku
+  await page.getByRole('button', { name: 'Otvori napredne alate' }).click();
+  await page.waitForTimeout(700);
+  assert.equal(await dialogTitle(page), 'Glazba');
+  assert.match(await page.locator('.sigRead10').innerText(), /Nota · 2/, 'snimka se nije ponovno otvorila');
+});
+
+// Stari zapisi (dijalog prije P-049) otvaraju se pretvoreni, kao prvi okvir iste skice; izvorni zapis ostaje u radu.
+await flow('stari zapisi kruga, glazbe i grafike otvaraju se pretvoreni u studiju', async ({ page }) => {
+  const legacy = {
+    circuit: [{ kind: 'circuit', volts: 12, a: 100, b: 300, parallel: false, x1: 0, x2: 0 }, 'Elektrotehnika'],
+    music: [{ kind: 'music', bpm: 90, voice: 0, chord: 0, seq: [[0, 1], [2, 1], [4, 2]] }, 'Glazba'],
+    graphic: [{ kind: 'graphic', heading: 'STARI PLAKAT', sub: 'PODNASLOV', date: 'SPLIT', theme: 2, font: 1, align: 0, size: 60, shape: 0 }, 'Grafički dizajn']
+  };
+  await page.evaluate('dialog.open&&close()');
+  for (const [key, [m, title]] of Object.entries(legacy)) {
+    await page.evaluate(([k, rec]) => { const d = studioSheet(k); d.name = uniqueTitle('Stari zapis ' + k); d.strokes.push(Media.stamp(rec, Date.now())); useDoc(d, 'ink'); }, [key, m]);
+    await page.waitForTimeout(500);
+    assert.equal(await page.getByRole('button', { name: 'Otvori napredne alate' }).count(), 1);
+    assert.equal(await page.locator('#special .editDesk').count(), 1, `${key}: u traci mora ostati samo studio`);
+    await page.getByRole('button', { name: 'Otvori napredne alate' }).click();
+    await page.waitForTimeout(900);
+    assert.equal(await dialogTitle(page), title);
+    const rows = () => page.evaluate(() => doc.strokes.map((s) => [s.media.kind + (s.media.mode ? ':' + s.media.mode : ''), s.sheet, s.media.label || '']));
+    assert.deepEqual((await rows()).map((r) => r.slice(0, 2)), [[key, 1], ['pro10:' + key, 1]], `${key}: izvorni zapis mora ostati, pretvorba je novi okvir iste skice`);
+    assert.equal((await rows())[1][2], 'Pretvoreno iz starog zapisa');
+    assert.ok(await page.evaluate((k) => Pro10.valid(k, doc.strokes.at(-1).media.state), key));
+    await page.evaluate('close()'); await page.waitForTimeout(300);
+    await page.evaluate((k) => openPro10(k), key); await page.waitForTimeout(700);
+    assert.equal((await rows()).length, 2, `${key}: drugo otvaranje ne smije ponovno pretvarati`);
+    await page.evaluate('close()'); await page.waitForTimeout(200);
+  }
+  assert.equal(await page.evaluate("typeof listen"), 'undefined', 'stari zvuk dijaloga je uklonjen');
 });
 
 await flow('ogledni projekt: reprodukcija, pauza, izdvajanje objekta, usporedba triju rješenja, pregled za nastavnika', async ({ page, ctx }) => {
@@ -204,16 +250,15 @@ await flow('šifrirana kopija: izrada, preuzimanje i otvaranje s kodom', async (
 
 await flow('ponovno učitavanje čuva projekte', async ({ page, ctx }) => {
   await studios(page);
-  await page.locator('.studioCard[data-mode=music] .startStudy').click(); await page.waitForTimeout(500);
-  await page.getByRole('button', { name: 'G4', exact: true }).click();
-  await page.getByRole('button', { name: 'Spremi fazu' }).click(); await page.waitForTimeout(1200);
+  await page.locator('.studioCard[data-mode=music] .startStudy').click(); await page.waitForTimeout(700);
+  await recordKeys(page, ['g']);
+  await page.getByRole('button', { name: 'U bilježnicu' }).click(); await page.waitForTimeout(1200);
   const name = await page.evaluate('doc.name');
   await page.reload();
   await page.waitForFunction("typeof storage11!=='undefined'&&storage11.status==='ok'", null, { timeout: 15000 });
   await page.waitForTimeout(600);
   assert.ok((await names(page)).includes(name), `projekt ${name} nije preživio ponovno učitavanje`);
-  const notes = await page.evaluate("[...docs.values()].find(d=>d.name===" + JSON.stringify(name) + ").strokes.filter(s=>s.media?.kind==='music').at(-1).media.seq.length");
-  assert.equal(notes, 1);
+  assert.deepEqual(await musicNotes(page, name), [7]);
 });
 
 await flow('mobilni prikaz: početna i studiji bez pogrešaka', async ({ page, ctx }) => {

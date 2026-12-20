@@ -1,69 +1,48 @@
 'use strict';
 function specialExample(d,mode){
  if(typeof Labs!=='undefined'&&Labs.kinds.includes(mode))return Labs.demo(d,mode);
+ // Circuit, music and graphic examples are Pro10 frames: the three phases are written as legacy-shaped parameters
+ // and converted by the registry, so the example and a converted old record are the same thing.
  const texts={
    circuit:['Dva otpornika','Spajam dva otpornika u seriju i promatram ukupnu struju.','Paralelni spoj','Uspoređujem struju pri istom naponu.','Promjena otpora','Smanjujem drugi otpor i vraćam serijski spoj.'],
    music:['Mala etida','Počinjem uzlaznim motivom koji se zaustavlja na višem tonu.','Odgovor','Druga fraza spušta se prema početku.','Završetak','Vraćam se na C. Posljednjem tonu ostavljam dva otkucaja.'],
    graphic:['Plima','Postavljam naslov festivala i provjeravam kontrast.','Ritam','Ponavljam krug u nekoliko veličina.','Završna inačica','Toplu paletu povezujem s motivom mora i zalaska sunca.']
  }[mode];
+ const melody=[0,2,4,7,6,4,5,3,2,1,0,2,4,3,1,0].map((n,i)=>[n,i%4===3?2:1]);
+ const legacy=i=>({
+   circuit:{kind:'circuit',volts:9,a:220,b:i<2?470:330,parallel:i===1},
+   music:{kind:'music',bpm:96,voice:0,chord:0,seq:melody.slice(0,[4,8,16][i])},
+   graphic:{kind:'graphic',heading:'PLIMA',sub:'FESTIVAL GRAFIKE',date:'12 do 16   /   SPLIT',theme:[3,2,0][i],font:[2,0,1][i],align:0,size:74,shape:[0,2,1][i]}
+ })[mode];
  d.studio=mode;d.name=Studiji.get(mode).sample;
- let t=Date.now()-4000000;
+ let t=Date.now()-4000000,first=true;
  const set=(html,step=47)=>{d.edits.push(Draft.delta(d.body,html,t,'example'));d.body=html;t+=step;};
  const type=(tag,txt)=>{const prev=d.body;let partial='';for(const c of txt){partial+=c;set(prev+'<'+tag+'>'+partial+'</'+tag+'>');}};
+ const frame=(m,label)=>{
+   const media={kind:'pro10',mode,state:Studiji.convert(mode,m),label,op:first?'start':'change'};first=false;
+   d.strokes.push({...Media.stamp(media,t),phase:true});
+ };
  for(let i=0;i<3;i++){
    if(i)t+=1800000;
    type(i===0?'h1':'h2',texts[i*2]);type('p',texts[i*2+1]);
-   const m=Media.defaults(mode);
-   if(mode==='circuit'){m.parallel=i===1;if(i<2)m.b=470;}
-   if(mode==='graphic'){m.theme=[3,2,0][i];m.shape=[0,2,1][i];m.font=[2,0,1][i];}
    if(mode==='music'){
-     const first=[1,5,9][i],last=[4,8,16][i];
-     for(let k=first;k<last;k++){d.strokes.push(Media.stamp({...m,seq:m.seq.slice(0,k)},t));t+=220;}
-     m.seq=m.seq.slice(0,last);
+     const first=[1,5,9][i];
+     for(let k=first;k<[4,8,16][i];k++){frame({...legacy(i),seq:melody.slice(0,k)},'Nota '+k);t+=220;}
    }
-   d.strokes.push(Media.stamp(m,t));t+=340;
+   frame(legacy(i),i===0?'Početni prikaz':texts[i*2]);t+=340;
  }
  set(d.body+Draft.figure(1)+'<p><br></p>');return d;
 }
 function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media).at(-1)?.media;}
 function objectType(mode){return Media.fields.includes(mode)?mode:'model';}
+// Dialog titles exist only for the tools that still have a dialog (Labs records and the 3D view); the export label
+// of every legacy kind stays, because an old record in a note is exported through the registry.
 const titleFor={},exportsFor={};
-for(const k of [...Studiji.mediaFields(),'model']){titleFor[k]=Studiji.desk(k).task;exportsFor[k]=Studiji.desk(k).out;}
+for(const k of [...Studiji.mediaFields(),'model']){if(!Studiji.migrated(k))titleFor[k]=Studiji.desk(k).task;exportsFor[k]=Studiji.desk(k).out;}
 function saveItem(m){
+ if(Studiji.exportLabel(m))return Studiji.exportRecord(m);
  if(Labs.kinds.includes(m.kind))return Labs.output(m);
- const out=(data,type,name)=>download(new Blob([data],{type}),name);
- if(m.kind==='music')out(Media.midi(m),'audio/midi','Ductura.mid');
- if(m.kind==='graphic')out(Media.poster(m),'image/svg+xml','Plakat.svg');
- if(m.kind==='model')out(Mesh.obj(Mesh.create(m)),'text/plain','Model.obj');
- if(m.kind==='circuit')out(Media.code(m),'text/plain;charset=utf-8','Krug.c');
-}
-let audioBus=null,voices=[],toneTimer=0,stopLabel=()=>{};
-function silence(){
- clearTimeout(toneTimer);for(const v of voices){try{v.stop();}catch{}}
- voices=[];stopLabel();stopLabel=()=>{};
-}
-dialog.addEventListener('close',silence);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)silence();});
-function listen(m,b,report){
- if(toneTimer){silence();toneTimer=0;return;}
- if(!m.seq.length){report('Najprije dodaj notu.');return;}
- try{
-   audioBus??=new (window.AudioContext||window.webkitAudioContext)();
-   if(audioBus.state!=='running')audioBus.resume().catch(()=>report('Preglednik nije dopustio zvuk.'));
-   const old=b.textContent;b.textContent='Zaustavi';stopLabel=()=>{b.textContent=old;toneTimer=0;};
-   let now=audioBus.currentTime+.04,start=now;
-   for(const [pitch,beats] of m.seq){
-     const dt=60*beats/m.bpm;
-     if(pitch!==-1)for(const degree of Media.chordNotes(m,pitch)){
-       const osc=audioBus.createOscillator(),gain=audioBus.createGain();osc.type=['triangle','sine','sawtooth'][m.voice||0];osc.frequency.value=440*2**((Media.midiNumber(degree)-69)/12);
-       gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime((m.voice===2?.06:.16)/(1+(m.chord||0)),now+.017);
-       gain.gain.exponentialRampToValueAtTime(.0001,now+dt*.97);
-       osc.connect(gain);gain.connect(audioBus.destination);osc.start(now);osc.stop(now+dt);voices.push(osc);
-     }
-     now+=dt;
-   }
-   toneTimer=setTimeout(silence,(now-start)*1000+120);
- }catch{silence();report('Reprodukcija zvuka nije dostupna u ovom pregledniku.');}
+ if(m.kind==='model')download(new Blob([Mesh.obj(Mesh.create(m))],{type:'text/plain'}),'Model.obj');
 }
 function modelFor(source,n){
  const mode=source.studio;
@@ -78,10 +57,11 @@ function modelFor(source,n){
 function openDesk(){
  if(review||draft)return;
  const kind=objectType(doc.studio),existing=latestItem(doc,paperID);
+ // Circuit, music and graphic have no dialog: an old record is converted and opened in the studio (P-049).
+ if(Studiji.migrated(kind))return openPro10(kind);
  const initial=existing?.kind===kind?existing:kind==='model'?modelFor(doc,paperID):Media.defaults(kind);
  if((initial.walls?.length||0)>1200||(initial.polys?.length||0)>100){toast('Za 3D prikaz odaberi manji nacrt.');return;}
  let m=JSON.parse(JSON.stringify(initial));
- if(kind==='music'&&!existing)m.seq=[];
  const base=kind==='model'&&existing?.kind!=='model'&&Papers.strokes(doc,paperID).length>0;
  const box=modal(titleFor[kind],'desk');
  const left=el('div','',box,'previewCol');
@@ -94,13 +74,13 @@ function openDesk(){
  const info=el('small','',form,'deskAlert');
  const report=t=>{info.textContent=t;};
  const history=[];
- let preview=()=>{},sound=null;
+ let preview=()=>{};
  function paint(){
    context.setTransform(density,0,0,density,300*density,180*density);context.clearRect(-300,-180,600,360);Media.draw(context,m);preview();
    if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,kind,m,titleFor[kind]);
  }
  function record(){
-   report('');if(kind==='music')silence();
+   report('');
    if(kind==='model')history.length=0;
    const copy=kind==='model'?{...m}:JSON.parse(JSON.stringify(m));
    history.push({media:copy,at:Date.now()});paint();
@@ -143,83 +123,6 @@ function openDesk(){
  }
  if(Labs.kinds.includes(kind)){
     Labs.attach({m,form,canvas,statement,record,paint,range,select,textControl,number,preview:fn=>preview=fn,report,animate});
- }else if(kind==='circuit'){
-   m.x1??=0;m.x2??=0;
-   let dragged=null;
-   const pos=e=>{const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width-300,(e.clientY-r.top)*360/r.height-180];};
-   canvas.classList.add('orbit');
-   canvas.onpointerdown=e=>{
-     const [x,y]=pos(e);
-     for(const [key,a,b] of [['x1',m.parallel?13:-94,-82],['x2',m.parallel?13:111,m.parallel?22:-82]]){
-       if(Math.abs(x-a-m[key])<58&&Math.abs(y-b)<35){
-         canvas.setPointerCapture(e.pointerId);dragged=[e.pointerId,key,x-m[key]];break;
-       }
-     }
-   };
-   canvas.onpointermove=e=>{if(dragged?.[0]===e.pointerId){m[dragged[1]]=Ink.clamp(Math.round(pos(e)[0]-dragged[2]),-47,47);paint();}};
-   canvas.onlostpointercapture=canvas.onpointerup=e=>{if(dragged?.[0]===e.pointerId){dragged=null;record();}};
-   el('small','Povuci otpornik uzduž vodiča. Spoj odaberi u izborniku.',form);
-   const detail=el('small','',form);
-
-   select('Spoj','parallel',[[false,'Serijski'],[true,'Paralelni']]);
-   number('Napon (V)','volts',.01,100,.01);number('R₁ (Ω)','a',.01,1e7,.01);number('R₂ (Ω)','b',.01,1e7,.01);
-   const details=el('details','',left,'cSource');el('summary','Izračun u programskom jeziku C',details);
-   const code=el('pre','',details);
-   preview=()=>{const v=Media.circuit(m);const i=v.ma/1000;detail.textContent='Snaga · '+Design.nice(i*m.volts,4)+' W    /    U₁ · '+Design.nice(m.parallel?m.volts:i*m.a,3)+' V    /    U₂ · '+Design.nice(m.parallel?m.volts:i*m.b,3)+' V';code.textContent=Media.code(m);statement.textContent=(m.parallel?'R = R₁ × R₂ / (R₁ + R₂)':'R = R₁ + R₂')+'    ·    I = U / R';};
- }else if(kind==='graphic'){
-   textControl('Naslov','heading',26);textControl('Podnaslov','sub',52);textControl('Potpis','date',48);
-   select('Tipografija','font',[[0,'Serifna'],[1,'Bez serifa'],[2,'Jednaka širina']]);
-   select('Poravnanje','align',[[0,'Lijevo'],[1,'Sredina'],[2,'Desno']]);
-   select('Motiv','shape',[[0,'Raster'],[1,'Valovi'],[2,'Krugovi'],[3,'Bézierove krivulje']]);range('Veličina naslova','size',20,110);
-   m.anchor??=430;m.bend??=170;
-   const syncX=range('Kontrolna točka X','anchor',300,600),syncY=range('Kontrolna točka Y','bend',0,360);
-   const controlRows=[...form.querySelectorAll('.slideField')].slice(-2);
-   canvas.classList.add('orbit');
-   function movePoint(e){
-     if(m.shape!==3||!canvas.hasPointerCapture(e.pointerId))return;
-     const r=canvas.getBoundingClientRect();
-     m.anchor=Ink.clamp(Math.round((e.clientX-r.left)*600/r.width),300,600);
-     m.bend=Ink.clamp(Math.round((e.clientY-r.top)*360/r.height),0,360);
-     syncX();syncY();paint();
-   }
-   canvas.onpointerdown=e=>{if(m.shape===3){canvas.setPointerCapture(e.pointerId);movePoint(e);}};
-   canvas.onpointermove=movePoint;canvas.onpointerup=e=>{if(m.shape===3)record();};
-   const chips=el('div','',left,'themeRow');
-   const choices=['#bc412b','#e395ae','#72bfb0','#d4cefa'].map((col,i)=>{
-     const b=btn('',()=>{m.theme=i;record();},'themeDot',chips);b.style.setProperty('--sw',col);b.setAttribute('aria-label','Paleta '+(i+1));return b;
-   });
-   preview=()=>{
-      for(const row of controlRows)row.hidden=m.shape!==3;
-      statement.textContent=m.shape===3?'Povuci kontrolnu točku na desnoj strani plakata. Izvoz zadržava krivulje.':'Odaberi paletu boja. Izvoz u SVG zadržava tekst i oblike.';
-      choices.forEach((b,i)=>b.setAttribute('aria-pressed',String(m.theme===i)));
-   };
-   statement.textContent='Odaberi paletu boja. Izvoz u SVG zadržava tekst i oblike.';
- }else if(kind==='music'){
-   m.voice??=0;m.chord??=0;let beat=1,live=false,last=0;
-   select('Boja tona','voice',[[0,'Trokut · klavir u MIDI-ju'],[1,'Sinus · flauta u MIDI-ju'],[2,'Pila · violina u MIDI-ju']]);
-   select('Pratnja','chord',[[0,'Jedan ton'],[1,'Terca'],[2,'Trozvuk']]);
-   const liveKey=btn('Snimi ritam s tipki',()=>{live=!live;last=0;liveKey.textContent=live?'Završi snimanje':'Snimi ritam s tipki';report(live?'Sviraj tipkama ispod. Razmake zaokružujem na najbližu ponuđenu vrijednost.':'');},'minor',form);
-   const keys=el('div','',form,'keys');
-   const add=n=>{if(m.seq.length>=256){report('U ovoj skici ima mjesta za 256 nota.');return;}if(live){
-     const now=performance.now();
-     if(last&&m.seq.length){const value=(now-last)*m.bpm/60000;m.seq.at(-1)[1]=[.5,1,2,4].sort((a,b)=>Math.abs(a-value)-Math.abs(b-value))[0];}
-     last=now;
-   }
-   m.seq.push([n,beat]);record();
-   if(n>=0){const temp=document.createElement('button');listen({...m,seq:[[n,.5]]},temp,report);}};
-   Media.notes.forEach((n,i)=>btn(n,()=>add(i),'noteKey',keys));
-   btn('Pauza',()=>add(-1),'noteKey rest',keys);
-   const row=el('div','',form,'rhythm');
-   const lengths=[[.5,'1/8'],[1,'1/4'],[2,'1/2'],[4,'1/1']].map(([duration,name])=>{
-     const b=btn(name,()=>{beat=duration;for(const item of lengths)item.setAttribute('aria-pressed',String(item===b));},'duration',row);
-     b.setAttribute('aria-pressed',String(beat===duration));return b;
-   });
-   range('Tempo','bpm',30,240,' BPM');
-   const line=el('div','',form,'deskRow');
-   sound=btn('Poslušaj',()=>listen(m,sound,report),'audition',line);
-   const undo=btn('Ukloni zadnju',()=>{last=0;m.seq.pop();record();},'noteUndo',line);
-   btn('Isprazni zapis',()=>{m.seq=[];record();},'minor',form);
-   preview=()=>{undo.disabled=sound.disabled=!m.seq.length;statement.textContent='Nota i pauza ukupno · '+m.seq.length+'   /   '+Design.nice(m.seq.reduce((sum,n)=>sum+n[1],0)*60/m.bpm,1)+' s'+(m.seq.length>16?'   ·   prikazana je posljednja stranica':'');};
  }else{
    const a=range('Okret','turn',-180,180,'°'),b=range('Nagib','tilt',-90,90,'°');
    if(['gear','vase'].includes(m.shape))range('Polumjer','size',10,120,' mm');
@@ -250,12 +153,9 @@ function openDesk(){
  }
  const footer=el('div','',box,'deskEnd');
  const exportItem=btn(exportsFor[kind],()=>{
-   if(kind==='music'&&!m.seq.length){report('Dodaj barem jednu notu ili pauzu.');return;}
    Media.validate(m);saveItem(m);
  },'itemOut',footer);
  const done=btn('Spremi fazu',()=>{
-   if(kind==='music'&&!m.seq.length){report('Dodaj barem jednu notu ili pauzu.');return;}
-   if(kind==='graphic'&&!m.heading.trim()){report('Unesi naslov plakata.');return;}
    Media.validate(m);
    const n=base?Papers.ids(doc).at(-1)+1:paperID;
    if(!Papers.valid(n))return;
@@ -268,7 +168,7 @@ function openDesk(){
    if(doc.studio==='art')for(const s of additions)s.layer=0;
    additions[0].phase=true;
    if(JSON.stringify(payload(doc)).length+JSON.stringify(additions).length>42000000){report('Bilješka je prevelika za prijenos. Otvori novi rad.');return;}
-   close();silence();
+   close();
    doc.strokes.push(...additions);
    if(base){doc.pages=Papers.ids(doc);selectPaper(n);}
    redo.length=0;plan();resize();refreshArt(paperID);storeDoc();

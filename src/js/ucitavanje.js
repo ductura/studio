@@ -99,7 +99,7 @@ const Ucitavanje=(()=>{
    const g=new Set();
    if(!d||typeof d!=='object')return [];
    const studio=k=>{const s=typeof k==='string'?STUDIJI[k]:undefined;if(s)g.add(s);};
-   const okviri=list=>{if(Array.isArray(list))for(const s of list){const m=s&&s.media;if(m&&m.kind==='pro10')studio(m.mode);}};
+   const okviri=list=>{if(Array.isArray(list))for(const s of list){const m=s&&s.media;if(m&&m.kind==='pro10')studio(m.mode);else if(m&&['circuit','music','graphic'].includes(m.kind))studio(m.kind);}};
    studio(d.studio);
    okviri(d.strokes);
    if(Array.isArray(d.audit))okviri(d.audit.map(e=>e&&e.s));

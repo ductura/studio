@@ -118,6 +118,38 @@ function netlist(s){
  out.push('.op','.end');
  return out.join('\n')+'\n';
 }
+// C program that solves the same circuit at run time (modified nodal analysis, Gauss elimination) and prints node
+// voltages and the current of every source. A closed switch joins its nodes, an open one is left out, as in solve().
+function cProgram(s){
+ const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
+ const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
+ for(const [a,b] of s.wires)ids[root(a)]=root(b);
+ s.parts.forEach((o,i)=>{if(o.type==='S'&&o.n)ids[root(2*i)]=root(2*i+1);});
+ const names=new Map([[root(0),0]]);
+ const node=k=>{const r=root(k);if(!names.has(r))names.set(r,names.size);return names.get(r);};
+ const res=[],src=[],value=n=>String(Number(Number(n).toPrecision(12)));
+ for(const [i,o] of s.parts.entries()){
+   const a=node(2*i),b=node(2*i+1);
+   if(o.type==='V')src.push('{'+b+', '+a+', '+value(o.n)+'}');
+   else if(o.type==='R'||o.type==='L')res.push('{'+a+', '+b+', '+value(o.n)+'}');
+ }
+ return ['#include <stdio.h>','#include <math.h>','',
+  '#define NODES '+names.size+'   /* node 0 is ground, the minus of the first source */','#define RES '+res.length,'#define SRC '+src.length,'#define SIZE (NODES - 1 + SRC)','',
+  '/* {node a, node b, resistance in ohm}; a lamp is a constant resistance */','static const double R[][3] = {'+(res.join(', ')||'{0, 0, 1}')+'};',
+  '/* {positive node, negative node, voltage in V} */','static const double V[][3] = {'+src.join(', ')+'};','',
+  'int main(void) {','    double A[SIZE][SIZE + 1] = {{0}};',
+  '    for (int k = 0; k < RES; k++) {','        int a = (int)R[k][0], b = (int)R[k][1];','        double g = 1.0 / R[k][2];',
+  '        if (a) { A[a - 1][a - 1] += g; if (b) A[a - 1][b - 1] -= g; }','        if (b) { A[b - 1][b - 1] += g; if (a) A[b - 1][a - 1] -= g; }','    }',
+  '    for (int k = 0; k < SRC; k++) {','        int p = (int)V[k][0], n = (int)V[k][1], row = NODES - 1 + k;',
+  '        if (p) { A[p - 1][row] += 1; A[row][p - 1] += 1; }','        if (n) { A[n - 1][row] -= 1; A[row][n - 1] -= 1; }','        A[row][SIZE] = V[k][2];','    }',
+  '    for (int c = 0; c < SIZE; c++) {','        int best = c;','        for (int r = c + 1; r < SIZE; r++) if (fabs(A[r][c]) > fabs(A[best][c])) best = r;',
+  '        if (fabs(A[best][c]) < 1e-12) { printf("The circuit has no unique solution.\\n"); return 1; }',
+  '        for (int j = 0; j <= SIZE; j++) { double t = A[c][j]; A[c][j] = A[best][j]; A[best][j] = t; }',
+  '        for (int r = 0; r < SIZE; r++) {','            if (r == c) continue;','            double f = A[r][c] / A[c][c];','            for (int j = c; j <= SIZE; j++) A[r][j] -= f * A[c][j];','        }','    }',
+  '    for (int i = 0; i < NODES - 1; i++) printf("U(N%d) = %.6f V\\n", i + 1, A[i][SIZE] / A[i][i]);',
+  '    for (int k = 0; k < SRC; k++) printf("I(V%d) = %.6f A\\n", k + 1, -A[NODES - 1 + k][SIZE] / A[NODES - 1 + k][NODES - 1 + k]);',
+  '    return 0;','}',''].join('\n');
+}
 const viewDC=new WeakMap();
 function pin(s,k){
  const o=s.parts[k>>1],h=k%2?36:-36;
@@ -192,6 +224,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  }
  for(const type of ['V','R','L','S'])button(tools,'+ '+names[type],()=>add(type));
  button(tools,'SPICE',()=>download(new Blob([netlist(s)],{type:'text/plain;charset=utf-8'}),'Krug.cir'));
+ button(tools,'Primjer u C-u',()=>Studiji.exportState('circuit',s));
  const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
@@ -494,7 +527,7 @@ function click(delay,accent){
      s.notes.push(...fresh);s.notes.sort((a,b)=>a[0]-b[0]);commit('Uvezen MIDI · '+fresh.length+' nota');refresh();
    }catch{report('Datoteka nije valjan MIDI (podržani su formati 0 i 1).');}
  };
- const downloadMidi=button(panel,'Izvezi MIDI',()=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
+ const downloadMidi=button(panel,'Izvezi MIDI',()=>Studiji.exportState('music',s));
  el('small','Sviraj dodirom ili tipkama A do L. Snimanje nota počinje prvom tipkom. Za spremanje otpusti tipke i završi snimanje. Novi glas se slaže na postojeće note, inače se izvedba dodaje na kraj.',panel);
  function refresh(){
    record.textContent=v.record?'Završi snimanje':'Snimi';record.setAttribute('aria-pressed',String(v.record));
@@ -536,8 +569,11 @@ function click(delay,accent){
 }
 const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
+// The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
+Studiji.exporter('circuit',s=>download(new Blob([cProgram(s)],{type:'text/plain;charset=utf-8'}),'Krug.c'));
+Studiji.exporter('music',s=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'Izvedba.mid'));
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);
 }
-if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,validDC,quantize,parseMidi};
+if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,toMidi,netlist,cProgram,validDC,quantize,parseMidi};
 })();

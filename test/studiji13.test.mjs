@@ -106,7 +106,7 @@ test('likovna: plava i žuta daju zelenkast ton (pigment), svjetlo ostaje RGB (P
 });
 
 test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE netlista (P-061)', () => {
-  const sig = load('signals10.js', { registerStudio10() {} });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   // Referenca: V1=10 V (lijevo), V2=4 V (desno), R1=100 Ω, R2=200 Ω, R3=300 Ω (sredina).
   // Čvor A spojen V1+ preko R1, čvor B V2+ preko R2, A i B preko R3? Jednostavnije: dva izvora u petlji s R1,R2:
   // struja u petlji I = (10-4)/(100+200)=0,02 A; napon na R1 = 2 V.
@@ -142,7 +142,7 @@ test('elektrotehnika: dva izvora daju struje kao referentni proračun, SPICE net
 });
 
 test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
-  const sig = load('signals10.js', { registerStudio10() {} });
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const q = sig.quantize([[0.07, 3, 0.9, 0], [1.46, 5, 0.1, 1], [2.26, 7, 1.6, 2]], 0.5);
   assert.deepEqual(JSON.parse(JSON.stringify(q)), [[0, 3, 1, 0], [1.5, 5, 0.5, 1], [2.5, 7, 1.5, 2]]);
   assert.equal(sig.quantize([[1.3, 0, 1, 0]], 0)[0][0], 1.3);
@@ -161,7 +161,7 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
 });
 
 test('grafički dizajn: formati papira i SVG u mjerilu (P-063)', () => {
-  const va = load('visualarts10.js', { registerStudio10() {} });
+  const va = load('visualarts10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
   const s = va.graphic.initial();
   assert.ok(va.graphic.valid(s));
   delete s.format; // stari zapis bez formata ostaje valjan
