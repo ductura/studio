@@ -5,8 +5,8 @@
   "pisanjaStudioBiljeznica": 17,
   "imenaOstalihPisanaIzTudeDatoteke": 14,
   "pisanjaOstalih": 21,
-  "omotanaImena": 9,
-  "omoti": 11,
+  "omotanaImena": 10,
+  "omoti": 12,
   "dinamickiOmoti": 5,
   "dodaciWindow": 6
  },
@@ -345,6 +345,14 @@
    "pisac": "pwa12.js",
    "kontekst": "(vrh)",
    "oblik": "window",
+   "broj": 1
+  },
+  {
+   "ime": "strokePreview",
+   "deklaracija": "studio.js",
+   "pisac": "profiles.js",
+   "kontekst": "(vrh)",
+   "oblik": "golo",
    "broj": 1
   },
   {

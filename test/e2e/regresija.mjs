@@ -458,6 +458,39 @@ await flow('K1: lanac omota (pristup13, ux13, bilj13) preko modal() i download()
   assert.equal(await page.locator('#podsjetnik13').count(), 0, 'bilj13: izvoz .dkopija briše podsjetnik');
 });
 
+// P-058: u tehničkom crtanju kraj nove crte hvata kraj postojeće; Alt i gumb u traci isključuju hvatanje.
+await flow('tehničko crtanje: hvatanje na kraj postojeće crte', async ({ page }) => {
+  await page.evaluate("chooseStudy('tech')");
+  await page.waitForFunction(() => typeof Hvatanje !== 'undefined' && doc.studio === 'tech' && !dialog.open, null, { timeout: 15000 });
+  await page.evaluate("setInstrument('line');magnetic=false;angles=false;syncProfile()");
+  const screen = (x, y) => page.evaluate(([x, y]) => { const r = surface.getBoundingClientRect(), k = viewScale(); return [r.left + originX() + x * k, r.top + originY() + y * k]; }, [x, y]);
+  const draw = async (a, b) => {
+    const [x0, y0] = await screen(...a), [x1, y1] = b;
+    await page.mouse.move(x0, y0); await page.mouse.down();
+    await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 3 }); await page.mouse.move(x1, y1, { steps: 3 }); await page.mouse.up();
+    await page.waitForTimeout(80);
+  };
+  const last = () => page.evaluate(() => { const s = doc.strokes.at(-1); return { n: doc.strokes.length, a: s.p[0].slice(0, 2), b: s.p.at(-1).slice(0, 2), keys: Object.keys(s).sort().join() }; });
+  await draw([-80.3, -50.7], await screen(93.3, -71.7));
+  const first = await last();
+  assert.deepEqual(first.b, [93.3, -71.7], 'prva crta zadržava točne koordinate bez hvatanja');
+  const near = async () => { const [x, y] = await screen(93.3, -71.7); return [x + 4, y + 3]; };
+  await draw([-60.1, 40.9], await near());
+  const snapped = await last();
+  assert.equal(snapped.n, 2);
+  assert.deepEqual(snapped.b, first.b, 'kraj druge crte pada točno na kraj prve');
+  assert.equal(snapped.keys, first.keys, 'format zapisa se ne mijenja');
+  await page.keyboard.down('Alt');
+  await draw([-40.1, 80.9], await near());
+  await page.keyboard.up('Alt');
+  const free = await last();
+  assert.notDeepEqual(free.b, first.b, 'uz Alt nema hvatanja');
+  await page.evaluate('snapPoints=false');
+  await draw([-20.1, 90.9], await near());
+  assert.notDeepEqual((await last()).b, first.b, 'isključeno gumbom nema hvatanja');
+  assert.ok(await page.evaluate("[...document.querySelectorAll('#special [aria-label^=\"Hvatanje za krajeve\"]')].length===1"), 'gumb u traci alata');
+});
+
 await browser.close();
 if (failed) { console.error(`${failed} tok(ova) nije prošlo`); process.exit(1); }
 console.log('regresija: svi tokovi prošli');
