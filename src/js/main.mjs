@@ -3,7 +3,9 @@
 // vide module kao globale čak i na vrhu datoteke (redoslijed iz docs/HANDOFF.md ostaje jamstvo).
 // Razvojni poslužitelj (npm run serve) sklapa isti ulaz pri svakom zahtjevu.
 import { MOST } from './podaci/most.js';
+import { izlozi } from './ljuska/kuke.js';
 
 // Prva naredba: lokalni zapis pogrešaka hvata i pogreške pri pokretanju.
 MOST.Pogreske13.install();
 Object.assign(globalThis, MOST);
+izlozi(globalThis);
