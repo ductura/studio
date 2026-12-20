@@ -1,6 +1,6 @@
-'use strict';
+import { Papers } from './papers.js';
 // Rich text on disk has a closed vocabulary. No external resources or pasted markup.
-const Draft=(()=>{
+export const Draft=(()=>{
  const fig='<span data-fig="1" contenteditable="false">&#8203;</span>';
  const figure=id=>fig.replace('data-fig="1"','data-fig="'+id+'"');
  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -102,4 +102,3 @@ const Draft=(()=>{
  const plain=b=>b.runs.map(r=>r.text).join('');
  return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,words,plain};
 })();
-if(typeof module!=='undefined')module.exports=Draft;

@@ -7,5 +7,8 @@ import { Format13 } from './format13.js';
 import { Pohrana13 } from './pohrana13.js';
 import { Migracije13 } from './migracije13.js';
 import { Radnik13 } from './radnik13.js';
+import { Papers } from './papers.js';
+import { Draft } from './draft.js';
+import { Compact11 } from './compact11.js';
 
-export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13 };
+export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13, Papers, Draft, Compact11 };
