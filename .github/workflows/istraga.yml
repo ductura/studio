@@ -1,0 +1,20 @@
+name: istraga
+on:
+  push: { branches: [claude/trusting-galileo-6cc3g1-webkit-ucitavanje] }
+permissions:
+  contents: read
+jobs:
+  ponavljanje:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: { PREGLEDNIK: webkit }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci && npx --no-install playwright install --with-deps webkit && npm run build
+      # Four parallel processes load the runner; each repeats only dist/app.
+      - run: |
+          petlja() { for i in $(seq 1 8); do echo "POKUS $1.$i"; r=0; timeout 200 node test/e2e/ucitavanje.mjs dist/app 2>&1 || r=$?; echo "KRAJ $1.$i izlaz=$r"; done > log.$1; }
+          for k in 1 2 3 4; do petlja $k & done; wait; cat log.*; echo "ZBROJ: $(cat log.* | grep -c 'izlaz=0') prolaza, $(cat log.* | grep 'izlaz=' | grep -vc 'izlaz=0') padova"
