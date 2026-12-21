@@ -2,18 +2,15 @@
 // Dimni test u pravom pregledniku: otvara samostalni HTML i glavne prikaze na
 // mobilnoj i stolnoj veličini, bilježi pogreške i sprema snimke u test/e2e/out/.
 // Pokretanje: npm run build && node test/e2e/smoke.mjs
-// Traži Playwright (npx playwright install chromium) ili CHROME=/put/do/chrome.
+// Traži Playwright (npx playwright install chromium) ili CHROME=/put/do/chrome; drugi preglednik bira PREGLEDNIK (preglednik.mjs).
 import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { launch } from './preglednik.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
 mkdirSync(out, { recursive: true });
-let chromium;
-try { ({ chromium } = await import('playwright')); } catch {
-  console.error('Nema paketa playwright. Instaliraj ga: npm i -D playwright'); process.exit(2);
-}
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 // Platno K6 i K7: most prema klasičnim skriptama postavlja imena na window (js/main.js, js/studio.js i js/notebook.js).
 const { MOST } = await import('../../src/js/podaci/most.js');
@@ -25,7 +22,7 @@ const MOST_IMENA = [...new Set([...Object.keys(MOST), ...KUKE, ...Object.keys(PA
 // Poznati sudar: `close` je već svojstvo window (izvorni window.close()); aplikacija ga zamjenjuje kao i prije, svojstvo je zamjenjivo.
 const POZNATI_SUDARI = ['close'];
 const pages = ['', '?primjer=kuca', '?primjer=tijek', '?primjer=stablo', '?primjer=privatnost'];
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const browser = await launch();
 let failed = 0;
 {
   // 1. U čistom prozoru nijedno ime mosta nije nepromjenjivo svojstvo window (inače defineProperty/pisanje ne bi uspjelo),

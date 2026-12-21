@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+// Glavni tokovi u sva tri motora: Chromium, WebKit (motor Safarija) i Firefox. Bez CDP-a, samo ono što Playwright nudi svima.
+// Playwrightov WebKit na Linuxu NIJE Safari na iPadu ili iPhoneu: nema Apple Pencila, sustavne tipkovnice, dodavanja na početni
+// zaslon ni iOS-ovih granica memorije. Ti koraci ostaju ručni (docs/PROVJERA-UREDAJI.md).
+// Pokretanje: npm run build && PREGLEDNIK=webkit node test/e2e/preglednici.mjs [dio naziva toka]
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { devices } from 'playwright';
+import { file, launch, out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
+
+mkdirSync(out, { recursive: true });
+const browser = await launch();
+const server = await serve();
+const app = server.url + 'index.html';
+const chromium = PREGLEDNIK === 'chromium';
+const DESKTOP = { viewport: { width: 1280, height: 800 } };
+const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+let failed = 0;
+console.log(PREGLEDNIK, browser.version());
+
+// Svaki tok ima vlastiti profil; pogreška stranice ili konzole ruši tok.
+async function tok(naziv, fn, options = DESKTOP) {
+  if (process.argv[2] && !naziv.includes(process.argv[2])) return;
+  const ctx = await browser.newContext({ acceptDownloads: true, ...options });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(`pageerror ${e} ${String(e.stack || '').split('\n')[1] || ''}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console ' + m.text().slice(0, 300)); });
+  try {
+    await fn(page, errors);
+    assert.deepEqual(errors, [], 'pogreške u stranici');
+    console.log('ok  ', naziv);
+  } catch (e) {
+    failed++;
+    console.error('FAIL', naziv + ':', e.message, errors);
+    await page.screenshot({ path: join(out, `preglednici_${PREGLEDNIK}_${naziv.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => {});
+  }
+  await ctx.close();
+}
+const open = async (page, url = app + '?prikaz=plan') => {
+  await page.goto(url);
+  await page.waitForFunction(() => typeof Ux13 !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
+  await waitStorage(page);
+};
+const saved = (page) => page.waitForFunction(() => !pending.size && !memory.size, null, { timeout: 15000 });
+// Nov prazan rad u prikazu skice, sa slobodnom olovkom; vraća površinu za crtanje.
+async function skica(page, name) {
+  await page.evaluate((n) => { const d = newDoc(false); d.name = n; storeDoc(d); useDoc(d, 'ink'); setInstrument('free'); if (dialog.open) close(); }, name);
+  await page.waitForTimeout(500);
+  const box = await page.locator('#surface').boundingBox();
+  assert.ok(box && box.width > 200 && box.height > 100, 'površina za crtanje nije vidljiva');
+  return box;
+}
+async function potez(page, box, dy = 0) {
+  const x = box.x + box.width * .3, y = box.y + box.height * .4 + dy;
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 20; i++) await page.mouse.move(x + i * 8, y + Math.sin(i / 3) * 20);
+  await page.mouse.up();
+}
+// Tekst se upisuje tipkovnicom (izravna izmjena doc.body ne bi imala povijest pa kopija ne bi prošla provjeru).
+async function tekst(page, text) {
+  await page.evaluate(() => useDoc(doc, 'text'));
+  await page.locator('#editor').click();
+  await page.keyboard.type(text);
+  await page.waitForTimeout(1200);
+  await saved(page);
+}
+// Broj neprozirnih piksela na platnu (papir je pozadina elementa, potezi su na platnu).
+const pikseli = (page) => page.evaluate(() => { const c = document.getElementById('surface'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+const preuzmi = async (page, action) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), action()]); return { name: dl.suggestedFilename(), bytes: readFileSync(await dl.path()) }; };
+
+for (const [naziv, url] of [['samostalni HTML', file], ['dist/app', app]]) {
+  await tok(`otvaranje: ${naziv}`, async (page) => {
+    for (const q of ['?prikaz=plan', '?primjer=kuca', '?primjer=tijek', '?primjer=stablo', '?primjer=privatnost', '?primjer=platno']) { await open(page, url + q); await page.waitForTimeout(600); }
+  });
+}
+
+await tok('svih 12 studija', async (page) => {
+  await open(page);
+  for (const k of STUDIJI) {
+    for (const ogledni of [false, true]) {
+      await page.evaluate(([id, sample]) => (sample ? chooseStudy(id, true) : startPro10(id)), [k, ogledni]);
+      if (ogledni) await page.waitForFunction((id) => doc.studio === id && doc.strokes.length > 0, k, { timeout: 15000 });
+      else {
+        await page.waitForSelector('#dialog[open] .proTop10', { timeout: 15000 });
+        // radno platno studija mora biti nacrtano (više od jedne boje)
+        const boje = await page.locator('.proView10 canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
+        assert.ok(boje > 1, `${k}: platno studija je prazno`);
+      }
+      await page.waitForTimeout(150);
+      await page.evaluate(() => { if (dialog.open) close(); });
+    }
+  }
+});
+
+await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
+  await open(page);
+  const box = await skica(page, 'Probni rad');
+  const prazno = await pikseli(page);
+  await potez(page, box); await potez(page, box, 60);
+  const s = await page.evaluate(() => doc.strokes.map((x) => ({ input: x.input, n: x.p.length, ok: x.p.every(Ink.validPoint) })));
+  assert.equal(s.length, 2, 'dva poteza mišem');
+  assert.ok(s.every((x) => x.input === 'mouse' && x.n > 5 && x.ok), JSON.stringify(s));
+  assert.ok(await pikseli(page) > prazno + 200, 'potezi nisu nacrtani');
+  await page.locator('#undo').click();
+  assert.equal(await page.evaluate(() => doc.strokes.length), 1, 'poništavanje');
+  await page.locator('#redo').click();
+  await tekst(page, 'Opis čiste skice.');
+  const stanje = () => page.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Probni rad'); return d && { text: d.body.replace(/<[^>]*>/g, ''), strokes: JSON.stringify(d.strokes) }; });
+  const prije = await stanje();
+  assert.match(prije.text, /Opis čiste skice\./);
+  await page.reload();
+  await waitStorage(page);
+  assert.deepEqual(await stanje(), prije, 'rad nakon ponovnog otvaranja nije isti');
+  assert.equal(await page.evaluate(() => storage11.failed), 0);
+});
+
+await tok('izvoz: PNG, paket .ductura i šifrirana kopija', async (page) => {
+  await open(page);
+  await potez(page, await skica(page, 'Izvoz'));
+  const png = await preuzmi(page, () => page.evaluate(() => png()));
+  assert.match(png.name, /^Skica-1\.png$/);
+  assert.equal(png.bytes.subarray(1, 4).toString(), 'PNG');
+  assert.ok(png.bytes.readUInt32BE(16) >= 500, 'širina PNG-a');
+  const tamno = await page.evaluate(async (b64) => { const i = new Image(); i.src = 'data:image/png;base64,' + b64; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 128 && d[j] + d[j + 1] + d[j + 2] < 380) n++; return n; }, png.bytes.toString('base64'));
+  assert.ok(tamno > 200, 'PNG nema crte');
+
+  await tekst(page, 'Prozor gleda prema moru.');
+  await page.evaluate(() => izvoz12(doc));
+  await page.locator('.izList12 input').first().waitFor();
+  for (const box of await page.locator('.izList12 input').all()) await box.check();
+  await page.getByRole('button', { name: 'Pregledaj paket' }).click();
+  await page.locator('.izPreview12:not([hidden])').waitFor();
+  const paket = await preuzmi(page, () => page.getByRole('button', { name: 'Spremi paket' }).click());
+  assert.match(paket.name, /^studio-[a-f0-9]{8}\.ductura$/);
+  const blokovi = await page.evaluate(async (data) => { const r = await DucturaPaket.readPackage(new Uint8Array(data)); return r.ok && r.blocks.map((b) => b.kind); }, Array.from(paket.bytes));
+  assert.ok(blokovi && blokovi.includes('text') && blokovi.length >= 2, `blokovi paketa: ${blokovi}`);
+
+  await page.evaluate(() => { close(); lockedCopy8(doc); });
+  await page.getByRole('button', { name: 'Prikaži kod' }).click();
+  const kod = (await page.locator('.secret8').textContent()).replace(/[\s-]/g, '');
+  const kopija = await preuzmi(page, () => page.getByRole('button', { name: 'Izvezi šifriranu kopiju' }).click());
+  await page.evaluate(() => receive7());
+  await page.locator('input[aria-label="Šifrirana datoteka"]').setInputFiles({ name: kopija.name, mimeType: 'application/octet-stream', buffer: kopija.bytes });
+  await page.locator('input[aria-label="Kod prijenosa"]').fill(kod);
+  await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click();
+  await page.waitForFunction(() => /Otisak i lanac promjena podudaraju se/.test(document.getElementById('dialog').textContent), null, { timeout: 20000 });
+});
+
+await tok('mogućnosti kojih u motoru nema imaju zamjenu', async (page) => {
+  await open(page);
+  await skica(page, 'Zamjene');
+  await tekst(page, 'Tekst.');
+  const ima = await page.evaluate(() => ({ odabir: typeof showOpenFilePicker === 'function', spremanje: typeof showSaveFilePicker === 'function', video: typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream && MediaRecorder.isTypeSupported('video/webm') }));
+  console.log('     mogućnosti:', JSON.stringify(ima));
+  if (!chromium) assert.equal(ima.odabir || ima.spremanje, false, 'motor je dobio File System Access: dopuni test');
+  // Održavanje kopije u mapi nudi se samo uz File System Access; ručni put postoji uvijek.
+  await page.evaluate(() => deviceMenu());
+  const gumb = (name) => page.locator('#dialog').getByRole('button', { name });
+  await gumb('Izradi šifriranu kopiju').waitFor();
+  assert.equal(await gumb('Održavaj kopiju u mapi').count(), ima.spremanje ? 1 : 0);
+  await page.evaluate(() => { close(); return sync11(); });
+  await page.waitForTimeout(500);
+  assert.equal(await gumb('Poveži postojeću').count(), ima.odabir ? 1 : 0);
+  assert.equal(await gumb('Otvori privatnu JSON kopiju').count(), ima.odabir ? 0 : 1, 'usklađivanje bez zamjene');
+  // Ručni uvoz nešifrirane kopije kroz <input type=file>.
+  const json = await page.evaluate(async () => (await sealedNote(doc)).text());
+  await page.evaluate(() => close());
+  await page.locator('#upload').setInputFiles({ name: 'Kopija.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await page.waitForFunction(() => /Pregled prije uvoza/.test(document.getElementById('dialog').textContent), null, { timeout: 15000 });
+  await page.evaluate(() => close());
+  // Film: WebM ili jasna poruka, nikad tišina.
+  await page.evaluate(() => startPro10('cinema'));
+  const izvoz = page.getByRole('button', { name: 'Izvezi WebM' });
+  await izvoz.waitFor();
+  if (ima.video) { const f = await preuzmi(page, () => izvoz.click()); assert.equal(f.bytes.readUInt32BE(0), 0x1a45dfa3, 'WebM zaglavlje'); assert.ok(f.bytes.length > 5000); }
+  else { await izvoz.click(); await page.waitForFunction(() => /ne podržava snimanje videa/.test(document.querySelector('.proAlert10').textContent), null, { timeout: 5000 }); }
+});
+
+const TELEFON = PREGLEDNIK === 'firefox'
+  ? { viewport: { width: 390, height: 664 }, hasTouch: true } // Playwright u Firefoxu nema isMobile
+  : (({ defaultBrowserType, ...d }) => d)(devices['iPhone 14']);
+await tok('telefon s dodirom', async (page) => {
+  await open(page);
+  const box = await skica(page, 'Prst');
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  // Pravi dodir (Playwright): točka na papiru i dodir gumba.
+  await page.touchscreen.tap(x, y);
+  await page.waitForFunction(() => doc.strokes.length === 1, null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => doc.strokes[0].input), 'touch');
+  // Povlačenje prstom: Playwright nema povlačenje dodirom izvan CDP-a, pa su PointerEventi sastavljeni, a hvatanje pokazivača
+  // (setPointerCapture traži pravi pokazivač) zamijenjeno. Pravi potez prstom i olovkom provjerava olovka.mjs i uređaj.
+  await page.evaluate(([px, py]) => {
+    const c = document.getElementById('surface'); c.setPointerCapture = () => {};
+    const send = (type, dx) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: px + dx, clientY: py + 40, buttons: 1, pressure: .5 }));
+    send('pointerdown', -60); for (let i = 1; i <= 12; i++) send('pointermove', -60 + i * 10); send('pointerup', 60);
+  }, [x, y]);
+  assert.deepEqual(await page.evaluate(() => [doc.strokes.length, doc.strokes[1].input, doc.strokes[1].p.length > 5]), [2, 'touch', true]);
+  await page.locator('#undo').tap();
+  assert.equal(await page.evaluate(() => doc.strokes.length), 1, 'dodir gumba Poništi');
+  for (const [naziv, fn] of [['početna', () => home11('all')], ['studiji', () => studios()], ['studio', () => startPro10('math')]]) {
+    await page.evaluate(fn); await page.waitForTimeout(500);
+    const r = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, dialog.scrollWidth, dialog.clientWidth]);
+    assert.ok(r[0] <= r[1] + 1 && r[2] <= r[3] + 1, `${naziv}: vodoravno prelijevanje ${r}`);
+    await page.screenshot({ path: join(out, `preglednici_${PREGLEDNIK}_telefon_${naziv}.png`) });
+  }
+  await saved(page);
+}, TELEFON);
+
+// Zadnji tok: poslužitelj se stvarno gasi, pa ljuska može doći samo iz service workera (bez oslanjanja na setOffline).
+await tok('bez mreže: ponovno otvaranje kroz service worker', async (page, errors) => {
+  await open(page);
+  assert.equal(await page.evaluate(() => 'serviceWorker' in navigator), true, 'motor nema service worker');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await potez(page, await skica(page, 'Bez mreže'));
+  await saved(page);
+  server.stop();
+  assert.equal(await fetch(app).then(() => true, () => false), false, 'poslužitelj i dalje odgovara');
+  errors.length = 0;
+  await page.reload();
+  await waitStorage(page);
+  assert.equal(await page.evaluate(() => [...docs.values()].find((d) => d.name === 'Bez mreže')?.strokes.length), 1, 'rad nije dostupan bez mreže');
+  // skupina koja se učitava pri prvom otvaranju također dolazi iz predmemorije
+  await page.evaluate(() => startPro10('music'));
+  await page.waitForSelector('#dialog[open] .proTop10', { timeout: 15000 });
+});
+
+await browser.close();
+server.stop();
+if (failed) { console.error(`${PREGLEDNIK}: palo tokova: ${failed}`); process.exit(1); }
+console.log(`${PREGLEDNIK}: svi tokovi prošli`);
