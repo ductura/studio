@@ -149,6 +149,18 @@ test('Navigation API: zatvaranje u utrci s korisnikovim Natrag ne izlazi iz apli
   }
 });
 
+test('WebKit: traverseTo se nikad ne zove, vraća se s go(-n); drugi motori ostaju na apsolutnom povratku', () => {
+  for (const [vendor, zove] of [['Apple Computer, Inc.', false], ['Google Inc.', true], ['', true]]) {
+    const b = preglednik(); let calls = 0;
+    const traverse = b.navigation.traverseTo;
+    b.navigation.traverseTo = (key) => { calls++; return traverse(key); };
+    Object.assign(b.win, { navigation: b.navigation, navigator: { vendor } });
+    const p = nova(b, { navigation: undefined });
+    p.want(2); p.want(0); b.settle();
+    assert.equal(calls > 0, zove, vendor); assert.equal(b.index(), 1); assert.equal(p.state().real, 0); assert.equal(b.left(), false);
+  }
+});
+
 test('bez Navigation APIja istodobni korisnikov Natrag može odvesti ispod temelja (zato je apsolutni povratak primarni)', () => {
   const b = preglednik(); const p = nova(b);
   p.want(1); b.queue.push(-1); p.want(0); b.settle();
