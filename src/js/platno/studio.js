@@ -1,6 +1,7 @@
 // Paket js/studio.js (P-048, Platno K6): ES modul, ulaz src/js/platno.mjs. Kod je isti kao u klasičnoj skripti; mijenja se samo
 // mjesto imena: ono što druge skripte čitaju izlaže platno/most.js (export niže), a zamjenjive funkcije žive u `Kuke`.
 // Druge skripte (ink.js, sheets-ui.js, profiles.js...) i pomoćnici iz js/main.js ostaju slobodni identifikatori (globali).
+import { S } from './stanje.js';
 Object.assign(Kuke,{updateInfo,useDoc,storeDoc,plan,timeUI,settingsMenu,strokePreview});
 document.querySelectorAll('i[data-icon]').forEach(n=>n.outerHTML=icon(n.dataset.icon));
 const palette=[['#f5f2eb','#e9c27c','#91b8f8','#ee9991','#8ed0b3'],['#22252a','#b37a20','#315fbe','#bf4d46','#32785d']];
@@ -11,17 +12,16 @@ const surface=$('surface'), active=$('active'),paper=$('paper'),wave=$('wave'),d
 // The live overlay only shows the stroke in progress, so it may skip compositor sync.
 const ctx=surface.getContext('2d'),live=active.getContext('2d',{desynchronized:true}),wctx=wave.getContext('2d');
 const sample=example(),docs=new Map();
-let doc=sample,redo=[],tool='pen',draft=null,rate=1,repeat=false,playing=false,review=false,position=0,frame=0,last=0;
-let width=0,height=0,scale=1,ratio=1,offset=0,sheetView={k:1,x:0,y:0},timeline=Ink.schedule(doc.strokes),completed=0;
-let seekPointer=false,wasPlaying=false,db=null,changed=false;
+let doc=sample,redo=[],tool='pen',draft=null,db=null,changed=false;
+S.timeline=Ink.schedule(doc.strokes);
 const memory=new Set(),pending=new Map(),session='ductura.skice.v1';
 // Platno: the one way other scripts write studio.js state (docs/PLAN-PLATNO.md 3.2). Reads stay on the bare names.
 const Platno={
  get doc(){return doc;},set doc(v){doc=v;},
  get redo(){return redo;},set redo(v){redo=v;},
  get tool(){return tool;},set tool(v){tool=v;},
- get position(){return position;},set position(v){position=v;},
- get completed(){return completed;},set completed(v){completed=v;},
+ get position(){return S.position;},set position(v){S.position=v;},
+ get completed(){return S.completed;},set completed(v){S.completed=v;},
  get db(){return db;},set db(v){db=v;},
  get changed(){return changed;},set changed(v){changed=v;}
 };
@@ -48,24 +48,24 @@ function updateInfo(){
  $('export').disabled=false;
  $('docTitle').textContent=doc===sample?'Moji projekti':doc.name;
  $('trackTitle').textContent=solo?'Samo skica '+solo:doc===sample?'Reprodukcija primjera':doc.edits?.length&&doc.strokes.length?'Tekst i skica':doc.edits?.length?'Reprodukcija teksta':'Reprodukcija';
- const events=solo?timeline.parts.length:doc.strokes.length;
+ const events=solo?S.timeline.parts.length:doc.strokes.length;
  $('count').textContent=doc===sample?'':doc.strokes.some(s=>s.media)?'Promjene · '+events:displayCount(events);
  let msg=doc===sample?'':memory.has(doc.id)?'Samo u ovoj kartici':pending.has(doc.id)?'Spremanje…':docs.has(doc.id)?icon('check')+'Spremljeno na uređaju':'Samo na uređaju';
  $('saveState').innerHTML=msg;
  if(watcher||mirror)$('saveState').textContent=watcher?'Connect · praćenje':'Connect · kopiranje';
- $('tip').hidden=doc!==sample||(review&&position<timeline.end)||playing||document.body.classList.contains('focus');
- $('reviewActions').hidden=!review||playing||doc===sample;
- const past=review&&position<timeline.end;
+ $('tip').hidden=doc!==sample||(S.review&&S.position<S.timeline.end)||S.playing||document.body.classList.contains('focus');
+ $('reviewActions').hidden=!S.review||S.playing||doc===sample;
+ const past=S.review&&S.position<S.timeline.end;
  $('fork').hidden=!past;
- $('fork').disabled=position<=0;
+ $('fork').disabled=S.position<=0;
  $('resume').lastElementChild.textContent=solo?'Cijela bilješka':past?'Na zadnju verziju':'Nastavi pisati';
  $('statusLine').classList.toggle('paused',!$('reviewActions').hidden);
- $('statusLine').classList.toggle('past',past&&!playing);
+ $('statusLine').classList.toggle('past',past&&!S.playing);
  $('undo').disabled||=past;
  $('redo').disabled||=past;
- $('seek').disabled=!(timeline.end>0);
- for(const id of ['play','back','next'])$(id).disabled=!timeline.end;
- $('head').classList.toggle('off',!timeline.end);
+ $('seek').disabled=!(S.timeline.end>0);
+ for(const id of ['play','back','next'])$(id).disabled=!S.timeline.end;
+ $('head').classList.toggle('off',!S.timeline.end);
  updateWriting();syncSheets();syncProfile();syncJourney();
 }
 function applyTools(){
@@ -84,100 +84,99 @@ function applyTools(){
  document.documentElement.style.setProperty('--selectedInk',pigment||colors()[options.colors.pen]);
  document.documentElement.style.setProperty('--markInk',colors()[options.colors.marker]);
  $('width').title=toolNames[tool]+' · '+options.widths[tool]+' px';
- $('speed').firstChild.textContent=speedLabel(rate);
- $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(rate));
- $('loop').setAttribute('aria-pressed',String(repeat));
+ $('speed').firstChild.textContent=speedLabel(S.rate);
+ $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(S.rate));
+ $('loop').setAttribute('aria-pressed',String(S.repeat));
  syncProfile();
  $('focus').innerHTML=icon(document.body.classList.contains('focus')?'shrink':'expand');
 }
 function resizeCanvas(c,w,h,r){c.width=Math.max(1,Math.round(w*r));c.height=Math.max(1,Math.round(h*r));}
 // Paper to screen: the fitted scale times the finger zoom, around a movable origin.
-const viewScale=()=>scale*sheetView.k,originX=()=>width/2+sheetView.x,originY=()=>height/2+offset+sheetView.y;
+const viewScale=()=>S.scale*S.sheetView.k,originX=()=>S.width/2+S.sheetView.x,originY=()=>S.height/2+S.offset+S.sheetView.y;
 function prepare(c){
- const k=viewScale();c.setTransform(ratio*k,0,0,ratio*k,ratio*originX(),ratio*originY());
+ const k=viewScale();c.setTransform(S.ratio*k,0,0,S.ratio*k,S.ratio*originX(),S.ratio*originY());
 }
 function clear(c){
  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
 }
 function resize(){
  if(draft)finish(null);
- width=surface.clientWidth||Math.max(320,innerWidth);height=surface.clientHeight||Math.max(220,innerHeight*.65);
- ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((doc.studio==='art'?2600000:10000000)/Math.max(1,width*height)));
- for(const c of [surface,active])resizeCanvas(c,width,height,ratio);
+ S.width=surface.clientWidth||Math.max(320,innerWidth);S.height=surface.clientHeight||Math.max(220,innerHeight*.65);
+ S.ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((doc.studio==='art'?2600000:10000000)/Math.max(1,S.width*S.height)));
+ for(const c of [surface,active])resizeCanvas(c,S.width,S.height,S.ratio);
  paintedID=0;resizeCanvas(wave,wave.clientWidth,wave.clientHeight,Math.min(devicePixelRatio||1,2));
  render(true);paintWave();Kuke.updateInfo();
 }
-let dirtyOverlay=false;
 function resetActive(){
- if(!dirtyOverlay)return;
- clear(live);surface.style.opacity='1';$('nib').hidden=true;dirtyOverlay=false;
+ if(!S.dirtyOverlay)return;
+ clear(live);surface.style.opacity='1';$('nib').hidden=true;S.dirtyOverlay=false;
 }
 function strokePreview(s,t){
- resetActive();dirtyOverlay=true;
+ resetActive();S.dirtyOverlay=true;
  if(s.tool==='eraser'&&doc.studio!=='art'){
     live.save();live.resetTransform();live.drawImage(surface,0,0);live.restore();
     surface.style.opacity='0';
  }
  const tip=doc.studio==='art'?previewLayers(s,t):Ink.paint(live,s,colors(),t);
- if(review&&tip){
+ if(S.review&&tip){
    $('nib').hidden=false;$('nib').style.left=originX()+tip[0]*viewScale()+'px';$('nib').style.top=originY()+tip[1]*viewScale()+'px';
  }
 }
 function useScale(id){
  const isSample=doc===sample;
- sheetView={k:1,x:0,y:0};
- const small=height<220;
- scale=isSample?Math.min(width*(width<650?.88:.65)/820,Math.max(.05,(height-(small?44:80))/255),1.12):Ink.fit(Papers.strokes(doc,id),width,height);
+ S.sheetView={k:1,x:0,y:0};
+ const small=S.height<220;
+ S.scale=isSample?Math.min(S.width*(S.width<650?.88:.65)/820,Math.max(.05,(S.height-(small?44:80))/255),1.12):Ink.fit(Papers.strokes(doc,id),S.width,S.height);
  if((doc.studio&&doc.edits?.[0]?.kind==='example')||bySheet.get(id)?.some(part=>part.s.media)){
    const [x,y,w,h]=Design.dimensions(Papers.strokes(doc,id));
    const limitX=Math.max(Math.abs(x),Math.abs(x+w))*2,limitY=Math.max(Math.abs(y),Math.abs(y+h))*2;
-   scale=Math.min(width*.94/Math.max(limitX,590),height*.95/Math.max(limitY,355),1.6);
+   S.scale=Math.min(S.width*.94/Math.max(limitX,590),S.height*.95/Math.max(limitY,355),1.6);
  }
- if(doc.openSheet===2)scale=Math.min(scale,width*.89/600,height*.93/315);
- else if(!doc.studio&&doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(doc,1).length<=sample.strokes.length)scale=Math.min(scale,width*.84/820);
- offset=isSample?(small?-9:-Math.min(32,height*.06)):0;
- $('tip').style.top=Math.min(height-40,height/2+offset+scale*112+Math.min(38,height*.09))+'px';
+ if(doc.openSheet===2)S.scale=Math.min(S.scale,S.width*.89/600,S.height*.93/315);
+ else if(!doc.studio&&doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
+ S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
+ $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }
 function render(reset=false,writing=true){
  if(writing)renderWriting(reset);
- const t=review?position:timeline.end;
+ const t=S.review?S.position:S.timeline.end;
  const id=screenSheet();
  if(paintedID!==id){paintedID=id;useScale(id);reset=true;syncSheets();}
  const parts=bySheet.get(id)||[];
  if(doc.studio==='art'){
    const count=Papers.upper(parts,t,'end');
-   paintLayers(parts,count,t,reset||completed>count||!planes.length);Kuke.timeUI();return;
+   paintLayers(parts,count,t,reset||S.completed>count||!planes.length);Kuke.timeUI();return;
  }
  const marks=Snimke13.sheet(id,parts);
- if(reset||(completed>0&&(!parts[completed-1]||t<parts[completed-1].end))){clear(ctx);completed=marks?marks.restore(ctx,parts,t):0;}
- else if(marks)completed=marks.ahead(ctx,parts,t,completed);
+ if(reset||(S.completed>0&&(!parts[S.completed-1]||t<parts[S.completed-1].end))){clear(ctx);S.completed=marks?marks.restore(ctx,parts,t):0;}
+ else if(marks)S.completed=marks.ahead(ctx,parts,t,S.completed);
  const began=performance.now();
- while(completed<parts.length&&parts[completed].end<=t){
-   const s=parts[completed++].s;
-   if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,completed).map(p=>p.s),colors());}
-   else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,completed);}
+ while(S.completed<parts.length&&parts[S.completed].end<=t){
+   const s=parts[S.completed++].s;
+   if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}
+   else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,S.completed);}
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
-   if(marks&&completed%32===0)Snimke13.flush(ctx);
-   if(marks&&completed%32===0&&performance.now()-began>12&&completed<parts.length&&parts[completed].end<=t){
+   if(marks&&S.completed%32===0)Snimke13.flush(ctx);
+   if(marks&&S.completed%32===0&&performance.now()-began>12&&S.completed<parts.length&&parts[S.completed].end<=t){
      Snimke13.continueLater(()=>render(false,false));Kuke.timeUI();return;
    }
  }
- const next=parts[completed];
+ const next=parts[S.completed];
  if(next&&t>=next.start&&t>0&&next.s.media){
-   resetActive();dirtyOverlay=true;surface.style.opacity='0';
-   Ink.compose(live,parts.slice(0,completed+1).map(p=>p.s),colors());
+   resetActive();S.dirtyOverlay=true;surface.style.opacity='0';
+   Ink.compose(live,parts.slice(0,S.completed+1).map(p=>p.s),colors());
  }else if(next&&t>=next.start&&t>0)Kuke.strokePreview(next.s,t-next.start);else resetActive();
  Kuke.timeUI();
 }
 function paintWave(){
- const w=wave.clientWidth,h=wave.clientHeight,end=timeline.end;
+ const w=wave.clientWidth,h=wave.clientHeight,end=S.timeline.end;
  if(!w||!h)return;
  wctx.setTransform(wave.width/w,0,0,wave.height/h,0,0);wctx.clearRect(0,0,w,h);
  // Each bar represents a short time window. Height encodes pen travel in it.
  const bins=Math.max(1,Math.floor(w/4.5)),stride=w/bins;
  const bars=new Float32Array(bins),tints=new Int8Array(bins).fill(-1);
- for(const {s,start,end:e} of timeline.ordered||timeline.parts){
+ for(const {s,start,end:e} of S.timeline.ordered||S.timeline.parts){
    const b0=Math.floor(start/end*bins),b1=Math.min(bins-1,Math.floor(e/end*bins));
    if(s.tool==='text'){for(let i=b0;i<=b1;i++){bars[i]+=12+Math.min(60,s.e.add.length+2*s.e.del);tints[i]=s.e.kind==='paste'?3:2;}continue;}
    for(let i=b0;i<=b1;i++){bars[i]=Math.max(2,bars[i]);tints[i]=s.tool==='eraser'?5:s.c;}
@@ -196,55 +195,55 @@ function paintWave(){
  }
 }
 function displayTime(t){
- const short=timeline.end>0&&timeline.end<10000;
+ const short=S.timeline.end>0&&S.timeline.end<10000;
  const adjusted=short?Math.round(t/100)*100:t;
  return Ink.clock(adjusted)+(short?','+Math.floor(adjusted%1000/100):'');
 }
 function timeUI(){
- const t=review?position:0;
- $('now').textContent=displayTime(t);$('end').textContent=displayTime(timeline.end);
- $('seek').max=timeline.end||1;$('seek').value=Math.round(t);
- $('seek').setAttribute('aria-valuetext',displayTime(t)+' od '+displayTime(timeline.end));
- $('head').parentNode.style.setProperty('--progress',timeline.end?t/timeline.end*100+'%':'0%');
+ const t=S.review?S.position:0;
+ $('now').textContent=displayTime(t);$('end').textContent=displayTime(S.timeline.end);
+ $('seek').max=S.timeline.end||1;$('seek').value=Math.round(t);
+ $('seek').setAttribute('aria-valuetext',displayTime(t)+' od '+displayTime(S.timeline.end));
+ $('head').parentNode.style.setProperty('--progress',S.timeline.end?t/S.timeline.end*100+'%':'0%');
 }
 function plan(){
- timeline=solo?Ink.schedule(Papers.strokes(doc,solo),options.shorten):Draft.timing(doc,options.shorten);
- bySheet=Papers.group(timeline.parts);paintWave();Kuke.updateInfo();Kuke.timeUI();
+ S.timeline=solo?Ink.schedule(Papers.strokes(doc,solo),options.shorten):Draft.timing(doc,options.shorten);
+ bySheet=Papers.group(S.timeline.parts);paintWave();Kuke.updateInfo();Kuke.timeUI();
 }
 function pause(){
- playing=false;cancelAnimationFrame(frame);
+ S.playing=false;cancelAnimationFrame(S.frame);
  $('play').innerHTML=icon('play');$('play').setAttribute('aria-label',$('play').title='Pokreni reprodukciju');Kuke.updateInfo();
 }
 function tick(t){
- if(!playing)return;
- position+=Math.max(0,t-last)*rate;last=t;
- const limit=clip?.end??timeline.end;
- if(position>=limit){
-   if(repeat){const start=clip?.start||0;position=start+(position-start)%(limit-start);}
-   else{position=limit;render();pause();return;}
+ if(!S.playing)return;
+ S.position+=Math.max(0,t-S.last)*S.rate;S.last=t;
+ const limit=clip?.end??S.timeline.end;
+ if(S.position>=limit){
+   if(S.repeat){const start=clip?.start||0;S.position=start+(S.position-start)%(limit-start);}
+   else{S.position=limit;render();pause();return;}
  }
- render();frame=requestAnimationFrame(tick);
+ render();S.frame=requestAnimationFrame(tick);
 }
 function play(){
- if(!timeline.end||draft)return;
- if(playing){pause();return;}
+ if(!S.timeline.end||draft)return;
+ if(S.playing){pause();return;}
  showReplayView();
- if(clip&&position>=clip.end)position=clip.start;else if(!review||position>=timeline.end)position=0;
+ if(clip&&S.position>=clip.end)S.position=clip.start;else if(!S.review||S.position>=S.timeline.end)S.position=0;
  if(doc.studio==='art'&&isolated){isolated=false;render(true);}
- playing=review=true;last=performance.now();
+ S.playing=S.review=true;S.last=performance.now();
  $('play').innerHTML=icon('pause');$('play').setAttribute('aria-label',$('play').title='Pauziraj');
- Kuke.updateInfo();render();frame=requestAnimationFrame(tick);
+ Kuke.updateInfo();render();S.frame=requestAnimationFrame(tick);
 }
 function seekTo(t){
  clip=null;
- if(!timeline.end||draft)return;
+ if(!S.timeline.end||draft)return;
  showReplayView();
- position=Ink.clamp(t,0,timeline.end);review=true;const restore=isolated;isolated=false;render(restore);Kuke.updateInfo();
+ S.position=Ink.clamp(t,0,S.timeline.end);S.review=true;const restore=isolated;isolated=false;render(restore);Kuke.updateInfo();
 }
 function toEdit(){
  clip=null;
- if(review&&!solo&&position>=timeline.end&&timeline.parts.length)selectPaper(screenSheet());
- pause();review=false;position=0;
+ if(S.review&&!solo&&S.position>=S.timeline.end&&S.timeline.parts.length)selectPaper(screenSheet());
+ pause();S.review=false;S.position=0;
  if(solo){solo=0;Kuke.plan();changeView(previousView);resize();}
  render();Kuke.updateInfo();
 }
@@ -259,7 +258,7 @@ function useDoc(d,mode){
  if(d!==doc)stopConnect();
  if(draft)finish(null);
  if(doc.studio!=='art')freeWidth=options.widths.pen;
- pause();clip=null;doc=d;review=false;position=0;resetField();resetSheets(d);
+ pause();clip=null;doc=d;S.review=false;S.position=0;resetField();resetSheets(d);
  Ucitavanje.zaDokument(d).catch(()=>{});// studiji i obrana koje ovaj rad koristi (P-017), u pozadini
  bySheet=Papers.group(Ink.schedule(d.strokes).parts);
  loadWriting(d,mode);
@@ -267,7 +266,7 @@ function useDoc(d,mode){
 }
 function change(action){
  if(Kartice13.readOnly(doc)){toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');return;}
- if(draft||doc===sample||(review&&position<timeline.end))return;
+ if(draft||doc===sample||(S.review&&S.position<S.timeline.end))return;
  toEdit();
  if(action==='undo'){const removed=Papers.pull(doc,paperID,doc.studio==='art'?level:-1);if(removed){redo.push(removed);recordUndo7('undo',removed);}}
  if(action==='redo'&&redo.length){const s=redo.pop();Papers.put(doc,s);recordUndo7('redo',s);}
@@ -280,8 +279,8 @@ function toPoint(ev){
  const {rect,stroke,start}=draft,k=viewScale(),ox=originX(),oy=originY();
  const lastPoint=stroke.p.at(-1),elapsed=Math.max(0,Math.round(ev.timeStamp-start),lastPoint?.[2]||0);
  const w=stroke.tool==='pen'?Ink.width(ev,lastPoint?.[3]):1;
- const x=Ink.clamp((ev.clientX-rect.left-ox)/k,-ox/k,(width-ox)/k);
- const y=Ink.clamp((ev.clientY-rect.top-oy)/k,-oy/k,(height-oy)/k);
+ const x=Ink.clamp((ev.clientX-rect.left-ox)/k,-ox/k,(S.width-ox)/k);
+ const y=Ink.clamp((ev.clientY-rect.top-oy)/k,-oy/k,(S.height-oy)/k);
  return [round2(x),round2(y),elapsed,w];
 }
 function samplePoint(ev){
@@ -305,7 +304,7 @@ function drawLive(){
  const s=draft.stroke,pred=draft.pred||[],inc=draft.inc;
  if(inc){
    inc.st=Ink.penRun(inc.c,s,colors(),s.p,inc.st,false);
-   resetActive();dirtyOverlay=true;
+   resetActive();S.dirtyOverlay=true;
    live.save();live.resetTransform();live.drawImage(incCanvas,0,0);live.restore();
    Ink.penRun(live,s,colors(),pred.length?s.p.concat(pred):s.p,inc.st,true);
  }else Kuke.strokePreview(pred.length&&!s.g?{...s,p:s.p.concat(pred)}:s,Infinity);
@@ -332,16 +331,16 @@ function navMove(e){
  nav.moved=true;
  const m=navMeasure(),l=nav.last,rect=surface.getBoundingClientRect();
  let f=m.d&&l.d?m.d/l.d:1;
- f=Ink.clamp(sheetView.k*f,.4,8)/sheetView.k;
+ f=Ink.clamp(S.sheetView.k*f,.4,8)/S.sheetView.k;
  const mx=m.x-rect.left,my=m.y-rect.top,ox=originX()+m.x-l.x,oy=originY()+m.y-l.y;
- sheetView.k*=f;sheetView.x=mx-(mx-ox)*f-width/2;sheetView.y=my-(my-oy)*f-height/2-offset;
+ S.sheetView.k*=f;S.sheetView.x=mx-(mx-ox)*f-S.width/2;S.sheetView.y=my-(my-oy)*f-S.height/2-S.offset;
  nav.last=m;scheduleView();return true;
 }
 function navEnd(e){
  if(!nav.pts.delete(e.pointerId))return false;
  if(nav.pts.size){nav.last=navMeasure();return true;}
  if(e.type==='pointerup'&&!nav.moved&&e.timeStamp-nav.t0<300){
-   if(e.timeStamp-nav.lastTap<350){nav.lastTap=-1e9;sheetView={k:1,x:0,y:0};scheduleView();}
+   if(e.timeStamp-nav.lastTap<350){nav.lastTap=-1e9;S.sheetView={k:1,x:0,y:0};scheduleView();}
    else nav.lastTap=e.timeStamp;
  }
  return true;
@@ -377,8 +376,8 @@ function startDraw(e){
  e.preventDefault();
  if(doc===sample){
    let keep=tool;Kuke.useDoc(newDoc(false),'ink');tool=keep;applyTools();
- }else if(review){
-   if(position<timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
+ }else if(S.review){
+   if(S.position<S.timeline.end){pause();toast('Za pisanje odavde odaberi „Nova varijanta”.');return;}
    toEdit();
  }
  const mode=e.pointerType==='pen'&&(e.button===5||e.buttons===32)?'eraser':tool;
@@ -408,7 +407,7 @@ function finish(e){
  doc.strokes.push(s);redo.length=0;
  Kuke.plan();
  const k=viewScale(),ox=originX(),oy=originY();
- if(s.g&&s.p.some(p=>ox+p[0]*k<0||ox+p[0]*k>width||oy+p[1]*k<0||oy+p[1]*k>height))resize();else render();
+ if(s.g&&s.p.some(p=>ox+p[0]*k<0||ox+p[0]*k>S.width||oy+p[1]*k<0||oy+p[1]*k>S.height))resize();else render();
  refreshArt(paperID);Kuke.storeDoc();
 }
 surface.addEventListener('pointerdown',startDraw);
@@ -418,21 +417,21 @@ surface.addEventListener('contextmenu',e=>e.preventDefault());
 surface.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 $('play').onclick=$('try').onclick=play;
 $('back').onclick=()=>{pause();seekTo(0);};
-$('next').onclick=()=>{pause();seekTo(timeline.end);};
+$('next').onclick=()=>{pause();seekTo(S.timeline.end);};
 $('resume').onclick=toEdit;
-$('loop').onclick=()=>{repeat=!repeat;applyTools();toast(repeat?'Ponavljanje uključeno':'Ponavljanje isključeno');};
-$('seek').onpointerdown=()=>{seekPointer=true;wasPlaying=playing;pause();};
-$('seek').oninput=e=>{if(playing)pause();seekTo(Number(e.target.value));};
+$('loop').onclick=()=>{S.repeat=!S.repeat;applyTools();toast(S.repeat?'Ponavljanje uključeno':'Ponavljanje isključeno');};
+$('seek').onpointerdown=()=>{S.seekPointer=true;S.wasPlaying=S.playing;pause();};
+$('seek').oninput=e=>{if(S.playing)pause();seekTo(Number(e.target.value));};
 for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{
- if(!seekPointer)return;
- seekPointer=false;if(wasPlaying&&!playing&&position<timeline.end)play();
+ if(!S.seekPointer)return;
+ S.seekPointer=false;if(S.wasPlaying&&!S.playing&&S.position<S.timeline.end)play();
 });
 $('undo').onclick=()=>change('undo');$('redo').onclick=()=>change('redo');
 $('new').onclick=()=>createNote();
 for(const name of Object.keys(toolNames))$(name).onclick=()=>{if(name===tool&&name==='pen'&&drawingMode())setInstrument('free');else if(name===tool)widthMenu();else{tool=name;applyTools();}};
 $('focus').onclick=()=>{
  if(draft)return;
- if(review)toEdit();document.body.classList.toggle('focus');applyTools();resize();
+ if(S.review)toEdit();document.body.classList.toggle('focus');applyTools();resize();
  $('focus').setAttribute('aria-label',$('focus').title=document.body.classList.contains('focus')?'Vrati alatnu traku':'Prikaz bez ometanja');
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden){finish(null);pause();}});
@@ -445,7 +444,7 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Space'&&(!e.target.closest('button')||e.target.closest('#play'))){e.preventDefault();play();}
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();change(e.shiftKey?'redo':'undo');}
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowDown'){
-   pause();seekTo(position+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1)*Math.min(1000,timeline.end/10));
+   pause();seekTo(S.position+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1)*Math.min(1000,S.timeline.end/10));
  }
 });
 // Device-only notebook. A write failure never replaces a drawing in memory.
@@ -503,7 +502,7 @@ function initStorage(){
           try{await Media.load(entry);}catch{storage11.failed++;}
        }
        let recent='';try{recent=localStorage.getItem(session);}catch{}
-       if(!demoRoute&&!changed&&!draft&&!playing&&!review&&docs.get(recent)&&!docs.get(recent).trashed)Kuke.useDoc(docs.get(recent),startBoth?'both':undefined);
+       if(!demoRoute&&!changed&&!draft&&!S.playing&&!S.review&&docs.get(recent)&&!docs.get(recent).trashed)Kuke.useDoc(docs.get(recent),startBoth?'both':undefined);
        for(const id of memory){const d=docs.get(id);if(d)Kuke.storeDoc(d,false);}
        if(dialog.open&&dialog.dataset.page==='connect'&&$('modalName').textContent==='Moji uređaji')deviceMenu();
        statusHome11();if(dialog.open&&dialog.dataset.page==='shelf')refreshShelf();
@@ -517,7 +516,7 @@ function initStorage(){
  }catch{storage11.status='memory';updateHome11();}
 }
 dialog.addEventListener('close',()=>{if(!dialog.open)endShow8();});
-Dijalog.prijeOtvaranja(()=>{if(playing)pause();});
+Dijalog.prijeOtvaranja(()=>{if(S.playing)pause();});
 $('close').onclick=close;
 dialog.onclick=e=>{if(e.target===dialog){const a=dialog.getBoundingClientRect();if(e.clientX<a.left||e.clientY<a.top||e.clientX>a.right||e.clientY>a.bottom)close();}};
 function widthMenu(){
@@ -557,8 +556,8 @@ function settingsMenu(){
 }
 $('settings').onclick=Kuke.settingsMenu;
 $('speed').onclick=()=>{
- const continuePlay=playing;Kuke.modal('Brzina reprodukcije');
- for(const v of [.25,.5,1,1.5,2,4])opt(v===rate?'check':'play',speedLabel(v),v===1?'Izvorna brzina poteza':'',()=>{rate=v;applyTools();close();if(continuePlay)play();},$('contents'),rate===v);
+ const continuePlay=S.playing;Kuke.modal('Brzina reprodukcije');
+ for(const v of [.25,.5,1,1.5,2,4])opt(v===S.rate?'check':'play',speedLabel(v),v===1?'Izvorna brzina poteza':'',()=>{S.rate=v;applyTools();close();if(continuePlay)play();},$('contents'),S.rate===v);
 };
 $('library').onclick=()=>library();
 $('private').onclick=async()=>{
@@ -566,7 +565,7 @@ $('private').onclick=async()=>{
  el('p','Tekst i rukopis ostaju u ovom pregledniku. Studio ih ne šalje nastavniku ni poslužitelju bez tvoje radnje. Svatko s pristupom ovom profilu preglednika može otvoriti spremljene bilješke.');
  el('p','Sigurnosna kopija (.json) uključuje i obrisani tekst i poteze. Brisanjem podataka preglednika gubiš lokalne bilješke. Za prijenos odabranih odlomaka koristi „U rad”.');
  if(doc===sample){el('small','Trenutačno gledaš pripremljeni primjer. Počni pisati za svoju skicu.');}
- else if(timeline.end){
+ else if(S.timeline.end){
    const imported=importedOrigin(doc);
    if(imported){
      el('p','Uvezena datoteka. Povijest počinje pri uvozu '+new Date(imported.at).toLocaleString('hr-HR')+'.');
@@ -575,7 +574,7 @@ $('private').onclick=async()=>{
        el('code',String(imported.sourceHash));
      }
    }
-   const first=doc.edits?.[0]?.kind==='example'?{e:doc.edits[0]}:(timeline.ordered||timeline.parts)[0].s;
+   const first=doc.edits?.[0]?.kind==='example'?{e:doc.edits[0]}:(S.timeline.ordered||S.timeline.parts)[0].s;
    if(first.e?.kind==='example')el('small','Bilješka počinje pripremljenim primjerom. Vrijeme primjera je simulirano.');
    else{el('div','Prva promjena prema satu uređaja',$('contents'),'label');el('div',new Date(first.at).toLocaleString('hr-HR'));}
    el('div','SHA-256 zapisa za izvoz',$('contents'),'label');
@@ -605,10 +604,10 @@ function startStudio(){
  const observer=new ResizeObserver(()=>resize());observer.observe($('drawing'));observer.observe(wave);
  window.addEventListener('resize',()=>resize());
 }
-// Ono što druge (klasične) skripte čitaju: živi izvoz, a globalna imena postavlja platno/most.js. Popis mora biti jednak MOST_PLATNO
+// Ono što druge (klasične) skripte čitaju: živi izvoz, a globalna imena postavlja platno/most.js (stanje prikaza i reprodukcije čita iz `S`, ne iz izvoza). Popis mora biti jednak MOST_PLATNO
 // (osim kuka); test/moduli.test.mjs to provjerava.
 export {
- Platno,palette,toolNames,options,surface,ctx,live,sample,docs,dialog,doc,redo,tool,draft,playing,review,position,timeline,completed,
- scale,ratio,offset,sheetView,db,memory,pending,session,colors,displayCount,applyTools,viewScale,originX,originY,prepare,clear,resize,
+ Platno,palette,toolNames,options,surface,ctx,live,sample,docs,dialog,doc,redo,tool,draft,
+ db,memory,pending,session,colors,displayCount,applyTools,viewScale,originX,originY,prepare,clear,resize,
  resetActive,render,displayTime,pause,play,seekTo,toEdit,newDoc,finish,remember,png,startStudio
 };

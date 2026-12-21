@@ -3,12 +3,14 @@
 // `globalThis` (`ugradi`), računa popis za ESLint (eslint.config.mjs) i provjerava test/moduli.test.mjs. Datoteka je čist
 // podatak i funkcija bez uvoza, pa je smiju učitati ESLint i testovi u Nodeu.
 //   cita       `let` u studio.js: getter bez settera (pisanje ide kroz `Platno.x = ...`, drugo baca TypeError u strogom načinu)
+//   stanje     svojstvo objekta `S` iz platno/stanje.js (K8): getter bez settera koji čita `S.x`, inače isto kao `cita`
 //   vrijednost `const`, funkcija i `Platno`: nepisivo svojstvo
 //   kuka       zamjenjiva funkcija: accessor nad `Kuke` postavlja `izlozi` iz ljuska/kuke.js, ovdje se preskače
 // Svojstva su `configurable: true, enumerable: false`. Kad zadnja klasična skripta koja čita ime postane modul, ime se briše.
 export const MOST_PLATNO = {
-  completed: 'cita', db: 'cita', doc: 'cita', draft: 'cita', offset: 'cita', playing: 'cita', position: 'cita', ratio: 'cita',
-  redo: 'cita', review: 'cita', scale: 'cita', sheetView: 'cita', timeline: 'cita', tool: 'cita',
+  db: 'cita', doc: 'cita', draft: 'cita', redo: 'cita', tool: 'cita',
+  completed: 'stanje', offset: 'stanje', playing: 'stanje', position: 'stanje', ratio: 'stanje', review: 'stanje', scale: 'stanje',
+  sheetView: 'stanje', timeline: 'stanje',
   Platno: 'vrijednost', palette: 'vrijednost', toolNames: 'vrijednost', options: 'vrijednost', surface: 'vrijednost', ctx: 'vrijednost',
   live: 'vrijednost', sample: 'vrijednost', docs: 'vrijednost', dialog: 'vrijednost', memory: 'vrijednost', pending: 'vrijednost',
   session: 'vrijednost', colors: 'vrijednost', displayCount: 'vrijednost', applyTools: 'vrijednost', viewScale: 'vrijednost',
@@ -19,13 +21,18 @@ export const MOST_PLATNO = {
   updateInfo: 'kuka', useDoc: 'kuka', storeDoc: 'kuka', plan: 'kuka', timeUI: 'kuka', settingsMenu: 'kuka', strokePreview: 'kuka',
 };
 
-// S: imenski prostor paketa (`import * as S from './studio.js'`; živa vezanja). cilj: globalThis.
-export function ugradi(S, cilj) {
+// M: imenski prostor paketa (`import * as M from './studio.js'`; živa vezanja). stanje: objekt `S` iz stanje.js. cilj: globalThis.
+export function ugradi(M, stanje, cilj) {
   for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
     if (vrsta === 'kuka') continue;
-    if (!(ime in S)) throw new Error(`studio.js ne izvozi ${ime}`);
+    if (vrsta === 'stanje') {
+      if (!(ime in stanje)) throw new Error(`stanje.js nema ${ime}`);
+      Object.defineProperty(cilj, ime, { get: () => stanje[ime], configurable: true, enumerable: false });
+      continue;
+    }
+    if (!(ime in M)) throw new Error(`studio.js ne izvozi ${ime}`);
     Object.defineProperty(cilj, ime, vrsta === 'cita'
-      ? { get: () => S[ime], configurable: true, enumerable: false }
-      : { value: S[ime], configurable: true, enumerable: false });
+      ? { get: () => M[ime], configurable: true, enumerable: false }
+      : { value: M[ime], configurable: true, enumerable: false });
   }
 }
