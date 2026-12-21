@@ -50,9 +50,9 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 
 ## Sljedeći koraci, redom
 
-1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu.
+1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu. Nakon K6 (#133, `studio.js` kao paket) provjera olovke i reprodukcije na iPadu s Apple Pencilom (koraci 1 do 10 za iPad) još nije napravljena jer uređaj nije bio dostupan; K6 je spojen uz zelene automatske provjere, a revert #133 vraća klasični `studio.js`.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
-   - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Plan vala „Platno” je u `docs/PLAN-PLATNO.md` (#109): koraci K1 do K17 kao mali PR-ovi; pitanja 1 do 3 iz §7.1 odlučena su 20. 12. 2026. (vlasnik ih je prepustio Claudeu; odluke su zapisane u §7.1). K1 do K4 su spojeni (#120, #123, #125, #127); K5 (omoti kroz `Kuke.omotaj`) je u izradi, zatim K6 do K8 (`studio.js` i `notebook.js` kao paketi, stanje prikaza u `S`). `boardOpen` je već lijen (#118). `paket12.js` čeka odluku o ugovoru s Connectom,
+   - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Plan vala „Platno” je u `docs/PLAN-PLATNO.md` (#109): koraci K1 do K17 kao mali PR-ovi; pitanja 1 do 3 iz §7.1 odlučena su 20. 12. 2026. (vlasnik ih je prepustio Claudeu; odluke su zapisane u §7.1). K1 do K6 su spojeni (#120, #123, #125, #127, #131, #133; K6: `studio.js` je paket `js/platno.mjs`, most `platno/most.js`), sljedeći su K7 i K8 (`studio.js` i `notebook.js` kao paketi, stanje prikaza u `S`). `boardOpen` je već lijen (#118). `paket12.js` čeka odluku o ugovoru s Connectom,
    - P-017, nastavak: tree11, replay11, recovery11, labs, desk, studies i `boardOpen` su odgođeni (početni JS 322 KB po mjerenju iz #118, cilj 250 KB, mjeri se nakon valova Ljuska i Dijeljenje); ostatak (`studio`, `home11`, `notebook`, `ux13`, `paket12`) čeka module iz P-048; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050 je u praksi gotov: `test/css.test.mjs` čuva da nema nadjačavanja istog svojstva istog selektora u dva pravila i da `!important` ima samo na popisu iznimki. Stanje je 27 `!important` (13 u ispisu i uz smanjeno kretanje, 1 za `[hidden]` i 13 obrazloženih iznimki), pa je prihvat „samo `[hidden]` i smanjeno kretanje” zamijenjen tim popisom,
    - e2e u CI-ju: spori testovi (`csp`, `rasporedi`, `podaci`) nisu u `ci.yml`; vrte se u zasebnom workflowu `.github/workflows/e2e-sporo.yml` svake noći u 02:17 UTC i ručno (`workflow_dispatch`), ne na PR-ovima, s ograničenjem 30 min (`npm run test:e2e` pokriva brze datoteke, posao ima ograničenje 25 min).
@@ -93,8 +93,8 @@ npm run snimci -- --snimi <mapa>   # vizualne snimke; --usporedi <A> <B>
 ```
 Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
 Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 i nastavak su spojeni (#90 do #102, #104 do #112, #114, #116 do #118, #120 do #129). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
-(val „Platno” po docs/PLAN-PLATNO.md od K5, ostatak P-003 i P-061) kao niz manjih PR-ova
+Val 2 i nastavak su spojeni (#90 do #102, #104 do #112, #114, #116 do #118, #120 do #133). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
+(val „Platno” po docs/PLAN-PLATNO.md od K7, ostatak P-003 i P-061) kao niz manjih PR-ova
 s regresijom i npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
