@@ -181,7 +181,7 @@ function syncBind11(d,handle,accepted){
  const anchor=$('private');
  if(anchor){
    const b=x.badge=document.createElement('button');b.id='syncBadge11';
-   b.innerHTML=icon('link7');el('span','',b);b.onclick=()=>sync11(d);anchor.before(b);
+   b.append(iconEl('link7'));el('span','',b);b.onclick=()=>sync11(d);anchor.before(b);
  }
  function update(v){
    if(!alive())return;
