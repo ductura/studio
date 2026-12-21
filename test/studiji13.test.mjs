@@ -255,6 +255,24 @@ test('glazba: poravnanje na mrežu i uvoz MIDI-ja (P-062)', () => {
   assert.ok(!sig.keyboard.valid({ bpm: 90, instrument: 6, notes: [] }));
 });
 
+test('glazba: MIDI čuva svih šest podržanih instrumenata (P-062)', () => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
+  // Ista visina u različitim kanalima mora zadržati boju instrumenta.
+  const notes = Array.from({ length: 6 }, (_, i) => [i < 3 ? 0 : 1, 0, 0.5, i]);
+  const back = sig.parseMidi(sig.toMidi({ bpm: 120, notes }));
+  assert.deepEqual(JSON.parse(JSON.stringify(back.notes)), notes);
+  // Program vrijedi od početka note; nepoznati program vraća se na klavir.
+  const track = [
+    0, 0xc0, 24, 0, 0x90, 60, 84,
+    48, 0xc0, 127, 48, 0x80, 60, 0,
+    0, 0x90, 64, 84, 96, 0x80, 64, 0, 0, 0xff, 0x2f, 0,
+  ];
+  const head = [...Buffer.from('MThd'), 0, 0, 0, 6, 0, 0, 0, 1, 0, 96];
+  const body = [...Buffer.from('MTrk'), 0, 0, 0, track.length, ...track];
+  assert.deepEqual(JSON.parse(JSON.stringify(sig.parseMidi(Uint8Array.from([...head, ...body])).notes)),
+    [[0, 0, 1, 4], [1, 4, 1, 0]]);
+});
+
 test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
   const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const chunk = (tag, body) => [...Buffer.from(tag), 0, 0, 0, body.length, ...body];
