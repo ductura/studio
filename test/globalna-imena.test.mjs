@@ -81,11 +81,11 @@ const goleKuke = (izvor, imena) => {
   return [...g.through.map((r) => r.identifier), ...g.variables.flatMap((v) => v.references.map((r) => r.identifier))]
     .filter((id) => imena.has(id.name) && !dopusteno.some(([a, b]) => id.range[0] >= a && id.range[1] <= b)).map((id) => `${id.name}:${id.loc.start.line}`);
 };
-test('studio.js i notebook.js: kuke se zovu kroz Kuke.x, nikad golim imenom', async () => {
+test('studio.js, olovka.js i notebook.js: kuke se zovu kroz Kuke.x, nikad golim imenom', async () => {
   const { IMENA } = await import('../src/js/ljuska/kuke.js');
   const imena = new Set(IMENA);
   const izvori = ucitajIzvore();
-  for (const f of ['studio.js', 'notebook.js']) {
+  for (const f of ['studio.js', 'olovka.js', 'notebook.js']) {
     const gole = goleKuke(izvori[f], imena).map((x) => `${f}:${x}`);
     assert.deepEqual(gole, [], `Golo ime kuke; piši Kuke.ime(...) (docs/PLAN-PLATNO.md 3.4):\n${gole.join('\n')}`);
   }
