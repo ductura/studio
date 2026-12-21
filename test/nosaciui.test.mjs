@@ -1,8 +1,12 @@
 // Studio Statika nosača: stanje, primjeri, izmjene konstrukcije i izvoz (bez preglednika; dodir i tipkovnicu provjerava test/e2e/statika.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadModules } from './pomocno/moduli.mjs';
 
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { exports: X } = loadModules();
 const N = X.nosaci, UI = X.nosaciui, D = X.nosaciplatno, pro = X.pro10.Pro10;
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -93,4 +97,11 @@ test('crtež se iscrtava za svaki primjer, prikaz i neispravno stanje', () => {
   assert.ok(text(loose).includes('Labilna konstrukcija'));
   assert.ok(!/57,8/.test(said.join()), 'labilna konstrukcija nema dijagrama');
   assert.ok(text(UI.build({ nodes: [], members: [], loads: [] })).includes('Prazna ploča'));
+});
+
+test('prijedlog studija prema kolegiju razlikuje statiku od elektrotehnike', () => {
+  const src = readFileSync(join(root, 'src', 'js', 'hub.js'), 'utf8').match(/function suggest7[\s\S]*?\n}/)[0];
+  const suggest = new Function('Versions', `${src}; return suggest7;`)(X.versions);
+  for (const t of ['Otpornost materijala', 'Građevinska statika', 'Nauka o čvrstoći materijala', 'Rešetkasti nosači']) assert.equal(suggest(t), 'beams', t);
+  for (const t of ['Elektrostatika', 'Otpornički krug']) assert.equal(suggest(t), 'circuit', t);
 });

@@ -165,7 +165,7 @@ async function curate(rows){
 const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',beams:'Građevinarstvo',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija'};
 function suggest7(text){
  const plain=Versions.fold(text);
- const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,circuit:/struj|elekt|otporn/,beams:/statika|nosac|resetk|otpornost materijala|gradevin/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,tech:/tehnick|stroj|koti|nacrt/};
+ const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,beams:/\bstatik|nosac|resetk|(otporn|cvrst).* materijal|gradevin/,circuit:/struj|elekt|otporn/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,tech:/tehnick|stroj|koti|nacrt/};
  return Object.keys(groups).find(k=>groups[k].test(plain))||'';
 }
 function templates(preset=null){

@@ -40,7 +40,7 @@ for (const [name, viewport] of [['320', { width: 320, height: 640 }], ['390', { 
     const results = async () => { await button('Rezultati').click(); return [await cell('Ay', 0), await cell('By', 0), await cell('AB', 3)]; };
 
     // 1. Greda od 6 m prstom ili mišem, q = 5 kN/m: A = B = 15 kN, M = 22,5 kNm.
-    await button('Očisti ploču').click(); await button('Uklopi').click();
+    await button('Očisti ploču').click(); await button('Uklopi cijelu konstrukciju').click();
     await button('Štap').click(); await tap(0, 0); await tap(6, 0); await tap(6, 0);
     await button('Rezultati').click();
     assert.match(await page.locator('.stkBad').textContent(), /Labilna konstrukcija/, 'greda bez oslonaca');
@@ -51,9 +51,9 @@ for (const [name, viewport] of [['320', { width: 320, height: 640 }], ['390', { 
     await page.screenshot({ path: join(out, `statika_${name}_greda.png`) });
 
     // 2. Poništi i ponovi: bez opterećenja pa opet s njim.
-    await page.getByRole('button', { name: 'Poništi', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click();
     assert.equal((await results())[0], '0');
-    await page.getByRole('button', { name: 'Ponovi', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Ponovi promjenu', exact: true }).first().click();
     assert.equal((await results())[0], '15');
 
     // 3. Povlačenje čvora B na 8 m: opterećenje i dalje pokriva cijelu gredu, M = 5 · 64 / 8 = 40 kNm.

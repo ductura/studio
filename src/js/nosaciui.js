@@ -102,7 +102,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  function select(parent,title,options,value,fn){
   const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;
  }
- function show(i){v.start=null;s.show=i;if(i<6)v.probe=i&&i<5?v.probe:null;save(i===6?'Presjek':'Prikaz: '+SHOWS[i]);}
+ function show(i){v.start=null;s.show=i;if(i)v.tool=0;if(i<6)v.probe=i&&i<5?v.probe:null;save(i===6?'Presjek':'Prikaz: '+SHOWS[i]);}
  // ---- tools under the canvas ----
  function drawTools(){
   tools.replaceChildren();

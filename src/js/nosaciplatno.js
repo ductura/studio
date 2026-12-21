@@ -32,7 +32,7 @@ function pen(c){
  // Label near a point: the first free place in the given directions. A required label without one takes the least covered place.
  function label(t,x,y,color,dirs,{size=13,gap=6,must=false}={}){
   const h=font(size),w=c.measureText(t).width;let best=null,least=must?Infinity:0;
-  search:for(const far of [0,h*.9,h*2])for(const [dx,dy] of dirs){
+  search:for(const far of [0,h*.9])for(const [dx,dy] of dirs){
    const cx=x+dx*(gap+far+w/2),cy=y+dy*(gap+far+h/2),b=[cx-w/2-2,cy-h/2,cx+w/2+2,cy+h/2];
    if(b[0]<2||b[2]>598||b[1]<TOP+1||b[3]>FLOOR-1)continue;
    let cover=0;for(const q of boxes)cover+=Math.max(0,Math.min(b[2],q[2])-Math.max(b[0],q[0]))*Math.max(0,Math.min(b[3],q[3])-Math.max(b[1],q[1]));
@@ -116,7 +116,7 @@ function drawReactions(p,s,res){
   }
   if(Math.abs(r.y)>small){p.arrow(x,r.y>0?y+56:y+27,x,r.y>0?y+27:y+56,mint,2.4,9);p.wall([x,y+27],[x,y+56]);labels.push([id+'y = '+fmt(Math.abs(r.y))+' kN',x,y+44,mint,[[left,0],[-left,0],[0,1.4]],{must:true}]);}
   if(Math.abs(r.x)>small){const a=x+left*20,b=x+left*50;p.arrow(...((r.x>0)===(left<0)?[b,y,a,y]:[a,y,b,y]),mint,2.4,9);p.wall([a,y],[b,y]);labels.push([id+'x = '+fmt(Math.abs(r.x))+' kN',x+left*42,y,mint,[[left,-.9],[left,0],[left,.9],[0,-1],[0,1]],{must:true}]);}
-  if(Math.abs(r.m)>small){p.turn(x,y,24,r.m>0?1:-1,mint);p.block(x-24,y-24,x+24,y+24);labels.push(['M'+id+' = '+fmt(Math.abs(r.m))+' kNm',x,y,mint,[[left,-1],[left,1],[-left,-1],[0,-1],[-left,1],[left,.2]],{gap:22,must:true}]);}
+  if(Math.abs(r.m)>small){p.turn(x,y,24,r.m>0?1:-1,mint);p.block(x-24,y-24,x+24,y+24);labels.unshift(['M'+id+' = '+fmt(Math.abs(r.m))+' kNm',x,y,mint,[[left,-1],[left,1],[-left,-1],[0,-1],[-left,1],[left,.2]],{gap:22,must:true}]);}
  }
  for(const l of labels)p.label(...l);
 }
@@ -248,7 +248,7 @@ function drawSection(p,s){
  });
  const [cx,cy]=to(sec.y,sec.z),half=[(x1-x0)*k/2,(y1-y0)*k/2],st=NosaciPostupak.stress(sec,q.M,q.N);
  p.path([[128-half[0]-16,cy],[128+half[0]+16,cy]],blue,1.3,[8,5]);p.path([[cx,184-half[1]-14],[cx,184+half[1]+14]],blue,1.3,[8,5]);p.dot(cx,cy,4,blue);
- p.label('y',128+half[0]+16,cy,blue,[[1,0]],{gap:2});p.label('z',cx,184-half[1]-14,blue,[[1,0]],{gap:3});p.label('T',cx,cy,blue,[[1,-1],[-1,-1]],{gap:4,size:14});
+ p.label('y',128+half[0]+16,cy,blue,[[1,1]],{gap:2});p.label('z',cx,184-half[1]-14,blue,[[1,0]],{gap:3});p.label('T',cx,cy,blue,[[1,-1],[-1,-1]],{gap:4,size:14});
  p.label(fmt(x1-x0)+' mm',128,184+half[1]+16,muted,[[0,1]],{gap:2,must:true});
  const loaded=q.M||q.N;
  if(loaded){
@@ -286,7 +286,7 @@ function paint(c,s,extra={}){
  }
  c.fillStyle=strip;c.fillRect(0,0,600,TOP-2);c.fillRect(0,FLOOR+2,600,360-FLOOR);
  p.text(head,14,17,15,gold,'left',300);p.text(right,586,17,14,tone,'right',262);
- p.text(s.show<5?'Mreža '+fmt(s.grid)+' m, kote u m':s.show===6?'yT, zT: od lijevog i donjeg ruba':'w: progib okomito na štap',14,349,12,muted,'left',270);
+ p.text(s.show<5?'Mreža '+fmt(s.grid)+' m, kote u m':s.show===6?'yT, zT: od lijevog i donjeg ruba':res.truss?'vlak +, tlak \u2212':'w: progib okomito na štap',14,349,12,muted,'left',270);
  p.text('Za učenje, nije dokaz nosivosti',586,349,12,muted,'right',290);
 }
 function drawNames(p,s,sel){s.nodes.forEach((n,i)=>{const [x,y]=toCanvas(s,n.x,n.y);p.label(letter(i),x,y,sel&&sel[0]==='node'&&sel[1]===i?gold:muted,[[-.8,-.9],[.8,-.9],[1.6,.8],[-1.6,.8],[0,-1.2],[.8,.9],[-.8,.9]],{size:14,gap:4,must:true});});}
