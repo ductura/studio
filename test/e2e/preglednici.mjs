@@ -35,6 +35,7 @@ async function tok(naziv, fn, options = DESKTOP, profil = null) {
   } catch (e) {
     failed++;
     console.error('FAIL', naziv + ':', e.message, errors);
+    console.error('     stanje:', await page.evaluate(() => JSON.stringify({ povijest: Ux13.povijest(), zapis: history.state, stog: Ux13.stack(), dijalog: dialog.open, stranica: dialog.dataset.page, naslov: dialog.textContent.slice(0, 60), rad: doc.name, studio: doc.studio })).catch(String));
     await page.screenshot({ path: join(out, `preglednici_${PREGLEDNIK}_${naziv.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => {});
   }
   await ctx.close();
