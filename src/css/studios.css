@@ -870,8 +870,8 @@
 .sigRow10{display:flex;flex-flow:row wrap;gap:6px}
 .sigEdit10{display:grid;gap:10px}
 .sigEdit10 strong{font-size:17px}
-/* Osnova (ne min-width, koji nadjačavaju opća pravila za gumbe dijaloga): najviše tri u retku, pa „Sintetizator” stane. */
-#contents .sigRow10 .sigBtn10{flex:1 1 30%;white-space:nowrap}
+/* Osnova (ne min-width, koji nadjačavaju opća pravila za gumbe dijaloga): najviše tri u retku, pa „Sintetizator” stane; dulji natpis prelazi u drugi redak. */
+#contents .sigRow10 .sigBtn10{flex:1 1 30%;white-space:normal}
 #contents .sigBtn10[aria-pressed=true]:not(.sigRecord10){color:var(--tone);border-color:var(--tone);background:var(--white-06)}
 #contents .sigRecord10:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--c-ff867c)}
 #contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:var(--c-ff867c);background:#ff867c10}
