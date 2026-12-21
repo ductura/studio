@@ -31,6 +31,13 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   assert.match(await result.innerText(), /Tangenta/);
   await tight('graf');
 
+  // g = f'(x) prati promjenu funkcije f: na mjestu (2; 1) nove derivacije x − 1 mora biti krivulja boje g
+  const gold = () => page.evaluate(() => { const c = document.querySelector('.proView10 canvas'), d = c.getContext('2d').getImageData(720 - 6, 300 - 6, 12, 12).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 160 && d[i + 2] < 170) n++; return n; });
+  await page.getByLabel('Račun za f').selectOption({ label: 'Limes' }); await field('x teži u').fill('-9');
+  await field('Izraz f').fill('tg(x)/2'); await field('Izraz f').blur(); await page.waitForTimeout(300); assert.equal(await gold(), 0);
+  await field('Izraz f').fill('0,5x^2 - x'); await field('Izraz f').blur(); await page.waitForTimeout(300); assert.ok(await gold() > 5, 'g je derivacija nove funkcije');
+  await field('Izraz f').fill('0,5x^2 - 2x'); await field('Izraz f').blur();
+
   // ispitivanje funkcije i integral
   await page.getByLabel('Račun za f').selectOption({ label: 'Ispitivanje funkcije' });
   await page.waitForFunction(() => /lokalni minimum/.test(document.querySelector('.mat14result').innerText));

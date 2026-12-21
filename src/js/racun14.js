@@ -47,12 +47,12 @@ function memo(key,f){
 }
 const safe=f=>{try{return f();}catch(e){if(e instanceof I.MathError||e instanceof M.MatrixError||e instanceof RangeError)return {error:e instanceof RangeError?'Izraz je presložen za ovaj račun.':e.message,at:e.at};throw e;}};
 // ---------- functions ----------
-// Rows read in order, so g may use f(x) and f'(x). {name, kind: fn|imp|par|pol|bad|empty, raw..., free}
+// Rows read in order, so g may use f(x) and f'(x); `key` therefore holds the text of every row a result can depend on. {name, kind: fn|imp|par|pol|bad|empty, raw..., free}
 function rows(r){
  return memo('rows'+JSON.stringify(r.fns),()=>{
   const funcs={};
   return r.fns.map((q,i)=>{
-   const name=NAMES[i],o={i,name,on:q.on,color:COLORS[i],kind:'empty',free:[]};
+   const name=NAMES[i],key=JSON.stringify(r.fns.slice(0,i+1).map(p=>[p.s,p.k,p.y,p.t0,p.t1])),o={i,name,key,on:q.on,color:COLORS[i],kind:'empty',free:[]};
    if(!q.s.trim())return o;
    let shift=0;
    try{
@@ -93,12 +93,12 @@ const rowTex=q=>q.kind==='imp'?I.latex(q.sides[0])+' = '+I.latex(q.sides[1]):q.k
 let moving=false;const known=new Map();
 const setMoving=v=>{moving=v;};
 function stops(q,v,a,b){
- const key=I.plain(q.raw)+own(q,v),o=known.get(key);
+ const key=q.key+own(q,v),o=known.get(key);
  if(o&&(o.a===a&&o.b===b||moving&&o.a<=a&&o.b>=b))return o;
  const pad=moving?(b-a)*.6:0,g=A.bind(q.raw,v),n={a:a-pad,b:b+pad,g,list:A.breaks(g,a-pad,b+pad)};
  known.delete(key);known.set(key,n);if(known.size>24)known.delete(known.keys().next().value);return n;
 }
-const study=(q,v,a,b)=>memo('study'+I.plain(q.raw)+own(q,v)+a+'/'+b,()=>{const s=A.study(q.raw,v,a,b);s.lines=A.asymptotes(s);s.parity=A.parity(q.raw,v);return s;});
+const study=(q,v,a,b)=>memo('study'+q.key+own(q,v)+a+'/'+b,()=>{const s=A.study(q.raw,v,a,b);s.lines=A.asymptotes(s);s.parity=A.parity(q.raw,v);return s;});
 // ---------- tools ----------
 const lit=I.literal,at=(raw,v,x)=>{let q=raw;for(const [k,n] of Object.entries(v))q=I.substitute(q,k,lit(n));return I.substitute(q,'x',typeof x==='number'?lit(x):x);};
 function constant(text,v,what){
@@ -108,16 +108,26 @@ function constant(text,v,what){
  return {raw:at(raw,v,0),v:n};
 }
 function active(r){const q=rows(r)[r.sel];if(!q||q.kind!=='fn')throw new I.MathError(q&&q.kind==='bad'?'Popravi unos funkcije '+q.name+' pa se račun nastavlja.':'Ovaj alat radi s funkcijom oblika y = f(x). Odaberi je ili upiši.');return q;}
-const line=(k,l)=>I.toRaw(I.simplify(I.symbolic({t:'add',a:{t:'mul',a:k,b:{t:'sym',n:'x'}},b:l}))),short=x=>lit(+x.toPrecision(6));
+// y = kx + l with the slope first. k and l are trees; exact values are kept only while they stay short and without functions.
+const tidy=q=>I.toRaw(I.simplify(I.symbolic(q))),number=q=>I.compile(q)({});
+function line(k,l){
+ const a=tidy({t:'mul',a:k,b:{t:'sym',n:'x'}}),v=number(l);if(Math.abs(number(k))<1e-15)return tidy(l);if(Math.abs(v)<1e-12)return a;
+ return v<0?{t:'sub',a,b:tidy({t:'neg',a:l})}:{t:'add',a,b:tidy(l)};
+}
+const through=(k,x,y)=>{ // slope tree or null, exact y or null, then numbers
+ const l=k.raw&&y.raw?tidy({t:'sub',a:y.raw,b:{t:'mul',a:k.raw,b:lit(x)}}):null,e=l&&line(k.raw,l),plain=e?I.plain(e):'';
+ return e&&plain.length<=22&&!/[a-z]{2}/.test(plain)?{raw:e,exact:true}:{raw:line(short(k.v),short(y.v-k.v*x)),exact:false};
+};
+const short=x=>lit(+x.toPrecision(6));
 function point(r){return memo('point'+JSON.stringify([r.fns,r.par,r.sel,r.x]),()=>safe(()=>{
  const q=active(r),v=values(r),x=r.x,y=A.bind(q.raw,v).f(x),o={q,x,y,exact:I.exact(at(q.raw,v,x))};
  if(Number.isNaN(y))return {...o,note:'Funkcija u x = '+A.number(x)+' nije definirana.'};
  const d=I.derivative(q.raw).raw,k=A.bind(d,v).f(x),side=[-1,1].map(s=>A.limit(d,v,x,s));o.d=d;
  const same=(a,b)=>a!==undefined&&b!==undefined&&Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a));
  if(!Number.isNaN(k)&&side.every(s=>same(s.v,k))){
-  o.k=k;const ek=I.exact(at(d,v,x)),K=ek||short(k),Y=o.exact||short(y),minus=(a,b)=>({t:'sub',a,b}),times=(a,b)=>({t:'mul',a,b}),X=lit(x);
-  o.exactK=ek;o.tangent=line(K,minus(Y,times(K,X)));
-  if(Math.abs(k)<1e-12)o.normalX=true;else{const N={t:'neg',a:{t:'div',a:{t:'num',s:'1'},b:K}};o.normal=line(N,minus(Y,times(N,X)));}
+  o.k=k;const ek=I.exact(at(d,v,x)),t=through({raw:ek,v:k},x,{raw:o.exact,v:y});
+  o.tangent=t.raw;o.rounded=!t.exact;
+  if(Math.abs(k)<1e-12)o.normalX=true;else{const n=through({raw:ek&&{t:'neg',a:{t:'div',a:{t:'num',s:'1'},b:ek}},v:-1/k},x,{raw:o.exact,v:y});o.normal=n.raw;o.rounded||=!n.exact;}
  }else if(side[0].inf&&side[0].inf===side[1].inf)o.vertical=true;
  else o.note='Funkcija u x = '+A.number(x)+' nije derivabilna, pa tangente nema.';
  return o;
@@ -231,11 +241,11 @@ function paintGraph(c,r){
  cells(sy,y0,y1,(y,i)=>{const t=A.number(y),p=Y(y),w=g.width(t,12);if(i&&p>small*.7&&p<H-small*.7&&Math.abs(p-lx)>small*.8)plate(t,Math.max(w+4,Math.min(W-3,ax-5)),p,'right');});
  const T=tool===1&&useful?tour(r):null;
  if(T&&!T.error)for(const l of T.lines)g.line(l.x!==undefined?[[X(l.x),0],[X(l.x),H]]:l.side>0?[[X(Math.max(x0,0)),Y(l.k*Math.max(x0,0)+l.l)],[W,Y(l.k*x1+l.l)]]:[[0,Y(l.k*x0+l.l)],[X(Math.min(x1,0)),Y(l.k*Math.min(x1,0)+l.l)]],RED,1.5,[7,6]);
- const tags=[];
+ const tags=[],drawn=[];
  for(const q of shown){
   const w=q.i===r.sel?3:2.2;
   if(q.kind==='fn'){
-   const s=stops(q,v,x0,x1),runs=memo('runs'+I.plain(q.raw)+own(q,v)+r.view,()=>A.trace(s.g,s.list,x0,x1,view));
+   const s=stops(q,v,x0,x1),runs=memo('runs'+q.key+own(q,v)+r.view,()=>A.trace(s.g,s.list,x0,x1,view));drawn.push(...runs);
    for(const p of runs)g.line(p.map(([x,y])=>[X(x),Y(y)]),q.color,w);
    for(const b of s.list){
     const px=X(b.x);if(px<-5||px>W+5||b.kind==='smooth'||b.kind==='wild')continue;
@@ -246,13 +256,13 @@ function paintGraph(c,r){
    }
    const spot=runs.flat().filter(([x,y])=>x>x0+(x1-x0)*.05&&x<x1-(x1-x0)*.04&&y>y0+(y1-y0)*.07&&y<y1-(y1-y0)*.07).at(-1);if(spot)tags.push([q,X(spot[0]),Y(spot[1])]);
   }else if(q.kind==='imp'){
-   const f=I.compile(q.raw),o={...v},seg=memo('imp'+I.plain(q.raw)+own(q,v)+r.view+moving,()=>A.contour((x,y)=>{o.x=x;o.y=y;return f(o);},{x0,x1,y0,y1},moving?90:150,moving?54:90));
+   const f=I.compile(q.raw),o={...v},seg=memo('imp'+q.key+own(q,v)+r.view+moving,()=>A.contour((x,y)=>{o.x=x;o.y=y;return f(o);},{x0,x1,y0,y1},moving?90:150,moving?54:90));
    c.beginPath();for(const [a,b] of seg){c.moveTo(X(a[0]),Y(a[1]));c.lineTo(X(b[0]),Y(b[1]));}c.lineWidth=w;c.strokeStyle=q.color;c.stroke();
    if(seg.length)tags.push([q,X(seg.at(-1)[0][0]),Y(seg.at(-1)[0][1])]);
   }else{
    const f=I.compile(q.X),h=q.Y&&I.compile(q.Y),o={...v},t=q.t.map(e=>I.compile(e)(v)),val=(fn,s)=>{o.t=s;return fn(o);};
    if(t.some(Number.isNaN)||t[0]===t[1])continue;
-   const runs=memo('cur'+label(q)+own(q,v)+t+r.view,()=>A.curve(h?s=>val(f,s):s=>val(f,s)*Math.cos(s),h?s=>val(h,s):s=>val(f,s)*Math.sin(s),t[0],t[1],{x0,x1,y0,y1}));
+   const runs=memo('cur'+q.key+own(q,v)+t+r.view,()=>A.curve(h?s=>val(f,s):s=>val(f,s)*Math.cos(s),h?s=>val(h,s):s=>val(f,s)*Math.sin(s),t[0],t[1],{x0,x1,y0,y1}));
    for(const p of runs)g.line(p.map(([x,y])=>[X(x),Y(y)]),q.color,w);
    const spot=runs.flat().filter(([x,y])=>x>x0&&x<x1&&y>y0&&y<y1).at(-1);if(spot)tags.push([q,X(spot[0]),Y(spot[1])]);
   }
@@ -281,7 +291,7 @@ function paintGraph(c,r){
   if(par)lines.push([g.cut(par,13,false,W*.56),DIM]);
   const w=Math.max(...lines.map(([t],i)=>par&&i===lines.length-1?g.width(t,13):g.width(t,15,true)))+18;
   // the corner crossed by fewer curves
-  const points=shown.flatMap(q=>q.kind==='fn'?memo('runs'+I.plain(q.raw)+own(q,v)+r.view,()=>[]).flat():[]).map(([x,y])=>[X(x),Y(y)]),count=x=>points.filter(p=>p[0]>x&&p[0]<x+w&&p[1]>8&&p[1]<14+lines.length*h).length,left=count(8)<=count(W-w-8)?8:W-w-8;
+  const points=drawn.flat().map(([x,y])=>[X(x),Y(y)]),count=x=>points.filter(p=>p[0]>x&&p[0]<x+w&&p[1]>8&&p[1]<14+lines.length*h).length,left=count(8)<=count(W-w-8)?8:W-w-8;
   const b=[left,8,w,lines.length*h+6];boxes.push(b);g.rect(...b,DARK+'d0');
   lines.forEach(([t,col],i)=>par&&i===lines.length-1?g.text(t,left+9,11+h*(i+.5),13,col):g.text(t,left+9,11+h*(i+.5),15,col,'left',true));
  }

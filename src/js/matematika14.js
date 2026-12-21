@@ -167,7 +167,7 @@ function mount(ui){
   if(o.normal)list.push(['Normala',tree('y = ',o.normal)]);if(o.normalX)list.push(['Normala','x = '+N(o.x)+' (okomita)']);
   if(o.d)try{list.push([f+"''(x)",tree(I.derivative(o.q.raw,'x',2).raw)]);}catch(e){if(!(e instanceof I.MathError))throw e;}
   facts(list);if(o.note)say(result,o.note);
-  say(result,'Dodirni graf ili povuci točku da promijeniš x. '+(o.k!==undefined&&!o.exactK?'Koeficijenti tangente zaokruženi su na 6 znamenaka.':''));
+  say(result,'Dodirni graf ili povuci točku da promijeniš x. '+(o.rounded?'Koeficijenti tangente ili normale zaokruženi su na 6 znamenaka.':''));
  }
  function showStudy(){
   const o=R.tour(r);if(o.error)return problem(o);const f=o.q.name,pt=p=>'('+exactly(p.x)+'; '+exactly(p.y)+')',or=(l,t)=>l.length?l:t,spans=(l,s)=>l.filter(q=>q.s===s).map(q=>range(q.l,q.r)).join(', ');

@@ -55,7 +55,7 @@ function canvas10(key,s,width=1200){
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
- const d=studioSheet(key);d.name=uniqueTitle(fields[key].sample);useDoc(d,'ink');openPro10(key,d);
+ const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
 }
 function openPro10(key,d=doc,seedState=null,boardId=''){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));

@@ -69,11 +69,32 @@ test('retci: vrste zapisa, pozivi drugih funkcija, klizači i poruke', () => {
 
 test('tangenta i normala: obična, vodoravna, okomita i nederivabilna točka', () => {
   const at = (s, x) => R.point(calc([s], { x }));
-  const p = at('x^2', 3); assert.equal(I.plain(p.tangent), '6x − 9'); assert.equal(I.plain(p.normal), '19/2 − x/6');
+  const p = at('x^2', 3); assert.equal(I.plain(p.tangent), '6x − 9'); assert.equal(I.plain(p.normal), '−x/6 + 19/2');
   const top = at('4 - x^2', 0); assert.equal(I.plain(top.tangent), '4'); assert.ok(top.normalX && !top.normal);
   assert.ok(at('cbrt(x)', 0).vertical); assert.match(at('|x|', 0).note, /nije derivabilna/); assert.match(at('ln x', -1).note, /nije definirana/);
   assert.equal(I.plain(at('ako(x<0; x+2; x<=3; (x-1)^2; 4)', 2).tangent), '2x − 3', 'po dijelovima: vrijedi samo grana u kojoj je točka');
   const n = at('e^x', 0); assert.equal(I.plain(n.tangent), 'x + 1');
+});
+
+test('tangenta je oblika y = kx + l, a dugi točni zapis zamjenjuju decimalni brojevi', () => {
+  const at = (s, x) => R.point(calc([s], { x })), k = 1 / (2 * Math.cos(2) ** 2), t = at('tg(x)/2', 2);
+  assert.equal(I.plain(t.tangent), `${String(+k.toPrecision(6)).replace('.', ',')}x − ${String(+(2 * k - Math.tan(2) / 2).toPrecision(6)).replace('.', ',')}`); assert.ok(t.rounded);
+  assert.equal(I.plain(at('x^3/3', 1).tangent), 'x − 2/3'); assert.equal(at('x^2', 3).rounded, false);
+  assert.equal(I.plain(at('x', 5).tangent), 'x'); assert.equal(I.plain(at('5', 1).tangent), '5');
+});
+
+// Isti zapis g mora dati novu sliku i novo ispitivanje čim se promijeni ono što poziva. Svjež račun je onaj iz novog konteksta.
+test('promjena funkcije f odmah mijenja sve što je poziva', () => {
+  const fresh = loadModules().exports.racun14, shape = (Q, r) => { const c = sheet(), q = Q.tour(r); Q.paint(c.c, r); return plain({ p: c.points, t: c.texts, q: q.error || { z: q.zeros, e: q.extrema, m: q.monotone, l: q.lines, w: q.warnings } }); };
+  const rows = ["f'(x)", 'f(x-1)', 'y^2 = f(x)', { k: 1, s: 't', y: 'f(t)', t0: '-3', t1: '3' }, { k: 2, s: 'f(t)', t0: '0', t1: '2π' }];
+  for (const g of rows) for (const tool of [0, 1, 5]) {
+    const o = { sel: 1, tool, x: 1 }, r = calc(['tg(x)/2', g], o), before = shape(R, r);
+    r.fns[0].s = 'x^2-1'; R.syncParameters(r);
+    const after = shape(R, r); assert.notDeepEqual(after, before, 'slika se promijenila'); assert.deepEqual(after, shape(fresh, plain(r)));
+    const p = calc(['k sin(x)', g], o); shape(R, p); p.par.find((q) => q.n === 'k').v = 3; R.setMoving(true); R.paint(sheet().c, p); R.setMoving(false);
+    assert.deepEqual(shape(R, p), shape(fresh, plain(p)), 'klizač unutar f');
+  }
+  const h = calc(['x', 'f(x)^2', 'g(x)+1'], { sel: 2, tool: 1 }); shape(R, h); h.fns[0].s = 'x-2'; assert.deepEqual(shape(R, h), shape(fresh, plain(h)), 'posredni poziv');
 });
 
 test('integral, površina između krivulja, Taylor, limes i sjecišta', () => {
@@ -121,7 +142,7 @@ test('crtanje: svaki alat i svaka vrsta zapisa bez NaN, skok i pol se ne spajaju
 });
 
 test('LaTeX i tekstualni opis odgovaraju onome što je na slici', () => {
-  assert.deepEqual(plain(R.latex(calc(['x^2/2'], { x: 1, tool: 0 }))), ['f(x) = \\frac{x^{2}}{2}', "f'(x) = x", 't\\colon\\ y = x - \\frac{1}{2}', 'n\\colon\\ y = \\frac{3}{2} - x']);
+  assert.deepEqual(plain(R.latex(calc(['x^2/2'], { x: 1, tool: 0 }))), ['f(x) = \\frac{x^{2}}{2}', "f'(x) = x", 't\\colon\\ y = x - \\frac{1}{2}', 'n\\colon\\ y = -x + \\frac{3}{2}']);
   assert.match(R.latex(calc(['x^2'], { tool: 2, a: '0', b: '1' })).at(-1), /^\\int_\{0\}\^\{1\} f\(x\)\\,dx = \\frac\{1\}\{3\} \\approx 0\.33333/);
   const d = R.describe(calc(['1/x'])); assert.match(d.title, /f\(x\) = 1\/x/); assert.equal(d.rows.length, 9); assert.equal(d.rows[4][1], 'nije definirano');
   assert.equal(R.describe(calc([''])).title, 'Prazna koordinatna mreža.');
