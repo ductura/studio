@@ -68,7 +68,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
 
     // analiza uvezenih podataka: isti brojevi kao u scipyju
     await name('Analiza').click();
-    await pick('Analiza', 'Neovisni t test');
+    await pick('Analiza', 't test za nezavisne skupine');
     const w = R.t2;
     assert.ok((await said()).includes(`t(39) = ${hr(w.student.t)}; p = ${hr(w.student.p, 3)}; d = ${hr(w.d)}`), await said());
     await page.getByLabel('Jednake varijance').uncheck();
@@ -93,7 +93,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     await page.waitForSelector('.statSaid, .statBox');
 
     // izvoz
-    await pick('Analiza', 'Neovisni t test');
+    await pick('Analiza', 't test za nezavisne skupine');
     const download = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), name(n).click()]); return readFileSync(await d.path()); };
     const png = await download('Izvezi PNG');
     assert.equal(png.readUInt32BE(16), 2400);

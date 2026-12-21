@@ -34,25 +34,27 @@ function pen(c,s){
  const line=(pts,col,w=1,dash=[])=>{c.beginPath();for(const p of pts)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash);c.stroke();c.setLineDash([]);};
  const dot=(x,y,r,col,ring=true)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=col;c.fill();if(ring){c.strokeStyle=t.bg;c.lineWidth=1.2;c.stroke();}};
  const bar=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,Math.min(3,w/2,h/2));else c.rect(x,y,w,h);c.fill();};
- return {c,t,text,wrap,line,dot,bar,size,big:size(12)>15,fmt:v=>A.writer(s.dot).n(v,Number.isInteger(+v.toFixed(6))?0:Math.min(4,Math.abs(v)<.1?3:Math.abs(v)<10?2:1))};
+ return {c,t,comma:!s.dot,text,wrap,line,dot,bar,size,big:size(12)>15,fmt:v=>A.writer(s.dot).n(v,Number.isInteger(+v.toFixed(6))?0:Math.min(4,Math.abs(v)<.1?3:Math.abs(v)<10?2:1))};
 }
-function ticks(lo,hi,n){
+function ticks(lo,hi,n,whole=false){
  if(!(hi>lo)){lo-=1;hi+=1;}
- const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw*.999),out=[];
+ const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=raw*.999&&(!whole||Number.isInteger(k)))||1,out=[];
  for(let i=Math.floor(lo/step+1e-9);i<=Math.ceil(hi/step-1e-9);i++)out.push(Number((i*step).toPrecision(10)));
  return out;
 }
 const span=(...v)=>{let lo=Infinity,hi=-Infinity;for(const a of v.flat(2))if(a!==null&&a!==undefined){lo=Math.min(lo,a);hi=Math.max(hi,a);}return [lo,hi];};
 // Plot area with a vertical scale; returns the functions that place a value.
+// All marks of one scale have the same number of decimals; counts have none.
+const marks=(g,v)=>{const d=Math.max(...v.map(q=>(String(q).split('.')[1]||'').length));return q=>A.writer(!g.comma).n(q,d);};
 function frame(g,lo,hi,axis,box=[0,38,600,300]){
- const f=g.size(12),y=ticks(lo,hi,g.big?4:5),x0=box[0]+(g.big?84:64),x1=box[2]-18,y0=box[1]+(axis?f+6:4),y1=box[3]-f-10,Y=v=>y1-(v-y[0])/(y.at(-1)-y[0])*(y1-y0);
- for(const v of y){g.line([[x0,Y(v)],[x1,Y(v)]],g.t.grid);g.text(g.fmt(v),x0-7,Y(v),12,g.t.dim,'right',x0-14);}
- if(axis)g.text(axis,x0-(g.big?70:50),box[1]+f/2,12,g.t.dim);
+ const f=g.size(12),y=ticks(lo,hi,g.big?4:5,axis==='Broj slučajeva'),show=marks(g,y),x0=box[0]+(g.big?84:64),x1=box[2]-18,y0=box[1]+(axis?1.6*f+8:4),y1=box[3]-f-10,Y=v=>y1-(v-y[0])/(y.at(-1)-y[0])*(y1-y0);
+ for(const v of y){g.line([[x0,Y(v)],[x1,Y(v)]],g.t.grid);g.text(show(v),x0-7,Y(v),12,g.t.dim,'right',x0-14);}
+ if(axis)g.text(axis,20,box[1]+f/2,12,g.t.dim);
  return {x0,x1,y0,y1,Y,base:y[0],below:y1+f/2+7,f};
 }
 function numeric(g,p,lo,hi,title){
- const x=ticks(lo,hi,g.big?4:6),X=v=>p.x0+6+(v-x[0])/(x.at(-1)-x[0])*(p.x1-p.x0-12);
- for(const v of x)g.text(g.fmt(v),X(v),p.below,12,g.t.dim,'center',80);
+ const x=ticks(lo,hi,g.big?4:6),show=marks(g,x),X=v=>p.x0+6+(v-x[0])/(x.at(-1)-x[0])*(p.x1-p.x0-12);
+ for(const v of x)g.text(show(v),X(v),p.below,12,g.t.dim,'center',80);
  if(title)g.text(title,(p.x0+p.x1)/2,p.below+p.f+4,12,g.t.dim,'center',480);
  return X;
 }
@@ -121,8 +123,8 @@ const charts={
   });
  },
  hbars(g,d){
-  const n=d.bars.length,f=g.size(12),[lo,hi]=span(0,d.line,d.bars.map(b=>b.v)),e=ticks(lo,hi,5),h=(300-38-2*f-10)/n,x0=g.big?210:160,X=v=>x0+(v-e[0])/(e.at(-1)-e[0])*(570-x0),every=Math.ceil(f/h);
-  for(const v of e){g.line([[X(v),38],[X(v),38+h*n]],g.t.grid);g.text(g.fmt(v),X(v),38+h*n+f/2+4,12,g.t.dim,'center',60);}
+  const n=d.bars.length,f=g.size(12),[lo,hi]=span(0,d.line,d.bars.map(b=>b.v)),e=ticks(lo,hi,5),show=marks(g,e),h=(300-38-2*f-10)/n,x0=g.big?210:160,X=v=>x0+(v-e[0])/(e.at(-1)-e[0])*(570-x0),every=Math.ceil(f/h);
+  for(const v of e){g.line([[X(v),38],[X(v),38+h*n]],g.t.grid);g.text(show(v),X(v),38+h*n+f/2+4,12,g.t.dim,'center',60);}
   d.bars.forEach((b,i)=>{const y=38+h*(i+.5),t=Math.min(22,h*.7);g.bar(Math.min(X(0),X(b.v)),y-t/2,Math.max(1,Math.abs(X(b.v)-X(0))),t,g.t.series[0]);if(i%every===0)g.text(b.name,x0-8,y,12,g.t.fg,'right',x0-24);});
   g.line([[X(d.line),38],[X(d.line),38+h*n]],g.t.fg,1.5,[5,4]);g.text(d.axis+' (crta: '+g.fmt(d.line)+')',(x0+570)/2,300-f/2+2,12,g.t.dim,'center',400);
  }
@@ -131,7 +133,7 @@ const says=c=>typeof c==='string'?c:c.t;
 function drawTables(g,r){
  let y=46;const f=g.size(13),step=f+8;
  for(const t of r.tables){
-  if(y+3*step>345)break;
+  if(y+(t.rows.length>1?3.7:2.7)*step>345){g.text('Ostale tablice su u izvozu CSV.',20,Math.min(y+step*.2,346),12,g.t.dim);return;}
   const font=f+'px DM, sans-serif';g.c.font=font;
   const all=[t.head,...t.rows.map(q=>q.map(says))],need=t.head.map((_,j)=>Math.max(...all.map(q=>g.c.measureText(q[j]).width))+14),wide=need.reduce((a,b)=>a+b,0),k=Math.min(1,560/wide),w=need.map(v=>v*k),rest=560-w.reduce((a,b)=>a+b,0);
   w[0]+=Math.min(rest,120);const total=w.reduce((a,b)=>a+b,0);
@@ -151,12 +153,12 @@ function paint(c,s){
  if(r.error){g.wrap(r.error,40,150,520,16,g.t.dim,5);return;}
  if(s.view){drawTables(g,r);return;}
  charts[r.chart.kind](g,r.chart);
- if(r.brief)g.wrap(r.brief,20,g.big?320:326,560,g.big?13:15,g.t.fg,g.big?2:1);
+ if(r.brief){c.font='15px DM, sans-serif';const two=g.big||c.measureText(r.brief).width>560;g.wrap(r.brief,20,two?319:326,560,two?13:15,g.t.fg,two?2:1);}
 }
 
 // ---------- screen ----------
 let tab='test',selected=0,page=0,words=true,importing=false,draft='',path=[];
-const PAGE=20;
+const PAGE=20,CELLS=String(L.cells).replace(/(?=(\d{3})$)/,' ');
 function mount(api){
  const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement,tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
  const action=(parent,name,fn,cls='')=>btn(name,fn,'f10action '+cls,parent),row=parent=>el('div','',parent,'f10row');
@@ -184,35 +186,37 @@ function mount(api){
 
  // ----- data
  function setCell(v,i,text){
-  const t=text.trim(),old=v.x[i];let q=null;
+  const t=text.trim();let q=null;
   if(t!==''){
    const hit=v.labels.find(p=>p[1].toLowerCase()===t.toLowerCase());q=hit?hit[0]:StatJezgra.number(t);
    if(q===null&&v.level===0&&(v.labels.length||v.x.every(a=>a===null))&&v.labels.length<L.labels){q=Math.max(0,...v.labels.map(p=>p[0]),...v.x.map(a=>a??0))+1;v.labels.push([Math.floor(q),t.slice(0,L.label)]);q=Math.floor(q);}
    if(q===null)return false;
   }
-  v.x[i]=q;return q!==old||true;
+  v.x[i]=q;return true;
  }
  const shown=(v,a)=>a===null?'':words?A.label(v,a):String(a).replace('.',',');
  function addRows(n){
   const rows=vars()[0].x.length+n;
-  if(rows>L.rows||rows*vars().length>L.cells)throw new RangeError('Granica je '+L.rows+' redaka i '+L.cells+' ćelija.');
+  if(rows>L.rows||rows*vars().length>L.cells)throw new RangeError('Granica je '+L.rows+' redaka i '+CELLS+' ćelija.');
   for(const v of vars())v.x.push(...Array(n).fill(null));
  }
  function dataTab(){
   const n=vars()[0].x.length;page=Math.min(page,Math.ceil(n/PAGE)-1);
   const top=row(tools);top.classList.add('statWide');
-  action(top,'Uvezi ili zalijepi',()=>{importing=true;build();panel.querySelector('textarea')?.focus();},'statMain');
+  action(top,'Uvezi ili zalijepi',()=>{importing=true;build();tools.querySelector('textarea')?.focus();},'statMain');
   action(top,'Prazna tablica',()=>{s.vars=['Varijabla 1','Varijabla 2'].map(name=>({name,level:2,labels:[],miss:[],x:Array(10).fill(null)}));s.demo=false;s.y=[];s.x=[];s.g=-1;selected=page=0;save('Prazna tablica');build();});
   action(top,'Dodaj redak',()=>attempt(()=>{addRows(1);page=Math.ceil(vars()[0].x.length/PAGE)-1;save('Dodan redak');build();}));
   action(top,'Dodaj varijablu',()=>attempt(()=>{
-   if(vars().length>=L.vars||(vars().length+1)*n>L.cells)throw new RangeError('Granica je '+L.vars+' varijabli i '+L.cells+' ćelija.');
+   if(vars().length>=L.vars||(vars().length+1)*n>L.cells)throw new RangeError('Granica je '+L.vars+' varijabli i '+CELLS+' ćelija.');
    let i=vars().length+1;while(vars().some(v=>v.name==='Varijabla '+i))i++;
    vars().push({name:'Varijabla '+i,level:2,labels:[],miss:[],x:Array(n).fill(null)});selected=vars().length-1;save('Nova varijabla');build();
   }));
   check('Prikaži oznake umjesto brojeva',words,v=>{words=v;build();},top);
+  // The import takes the place of the table, so on a phone it opens where the button was pressed.
+  if(importing)return importForm();
   const wrap=el('div','',tools,'statGrid');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tablica podataka');
   const table=el('table','',wrap),head=el('tr','',el('thead','',table)),body=el('tbody','',table);el('th','',head).setAttribute('aria-label','Redak');
-  vars().forEach((v,j)=>{const h=el('th','',head);h.scope='col';const b=btn('',()=>{selected=j;importing=false;build();},'statName',h);b.append(el('strong',v.name),el('small',LEVELS[v.level]));b.setAttribute('aria-pressed',String(j===selected));});
+  vars().forEach((v,j)=>{const h=el('th','',head);h.scope='col';if(words)h.style.minWidth=Math.min(190,Math.max(92,24+8*Math.max(0,...v.labels.map(p=>p[1].length))))+'px';const b=btn('',()=>{selected=j;importing=false;build();},'statName',h);b.append(el('strong',v.name),el('small',LEVELS[v.level]));b.setAttribute('aria-pressed',String(j===selected));});
   for(let i=page*PAGE;i<Math.min(n,(page+1)*PAGE);i++){
    const tr=el('tr','',body),th=el('th','',tr);th.scope='row';
    const drop=btn(String(i+1),()=>{
@@ -238,7 +242,7 @@ function mount(api){
    });
   }
   if(n>PAGE){const nav=row(tools);nav.classList.add('statWide');const go=(name,d,off)=>{action(nav,name,()=>{page+=d;build();}).disabled=off;};go('Prethodni',-1,!page);el('span','Redci '+(page*PAGE+1)+' do '+Math.min(n,(page+1)*PAGE)+' od '+n,nav);go('Sljedeći',1,(page+1)*PAGE>=n);}
-  importing?importForm():variableForm();
+  variableForm();
  }
  const LEVELS=['Nominalna','Ordinalna','Omjerna'];
  function variableForm(){
@@ -276,10 +280,10 @@ function mount(api){
   }
   form();
   const out=row(panel);action(out,'Izvezi podatke (CSV)',()=>download(new Blob([Format13.csv(vars().map(q=>q.name),vars()[0].x.map((_,i)=>vars().map(q=>q.x[i]===null?'':words?q.labels.find(p=>p[0]===q.x[i])?.[1]??q.x[i]:q.x[i])),8)],{type:'text/csv;charset=utf-8'}),'Podaci.csv'));
-  el('small','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+L.cells+' ćelija. Podaci ostaju na uređaju.',panel);
+  el('small','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija. Podaci ostaju na uređaju.',panel);
  }
  function importForm(){
-  const box=group('Uvoz podataka',panel),l=field('Zalijepi ćelije iz Excela ili drugog programa',box),area=el('textarea','',l);area.className='statPaste';area.value=draft;area.spellcheck=false;area.placeholder='Skupina\tRezultat\nA\t12,5';
+  const box=group('Uvoz podataka',tools),l=field('Zalijepi ćelije iz Excela ili drugog programa',box),area=el('textarea','',l);area.className='statPaste';area.value=draft;area.spellcheck=false;area.placeholder='Skupina\tRezultat\nA\t12,5';
   const file=el('input','',box);file.type='file';file.accept='.csv,.tsv,.txt,text/csv,text/plain';file.hidden=true;
   const opts={header:undefined,sep:undefined},pick=row(box);action(pick,'Odaberi datoteku (CSV)',()=>file.click());
   select('Prvi redak',[[undefined,'Prepoznaj sam'],[true,'Nazivi varijabli'],[false,'Već su podaci']],undefined,v=>{opts.header=v;look();},box);
@@ -295,13 +299,17 @@ function mount(api){
    use.disabled=false;el('strong',A.count(got.vars[0].x.length,'redak','retka','redaka')+', '+A.count(got.vars.length,'varijabla','varijable','varijabli'),say);
    const ul=el('ul','',say);for(const v of got.vars.slice(0,12)){const x=v.x.filter(a=>a!==null).slice(0,3).map(a=>A.label(v,a)).join('; ');el('li',v.name+' ('+LEVELS[v.level].toLowerCase()+'): '+x,ul);}
    if(got.vars.length>12)el('li','i još '+(got.vars.length-12),ul);for(const t of got.notes)el('p',t,say);
+   // Usually a typing error in a column of numbers.
+   for(const v of got.vars){const bad=v.labels.filter(p=>StatJezgra.number(p[1])===null);if(bad.length&&bad.length<v.labels.length)el('p','„'+v.name+'” ima i brojeve i tekst (npr. „'+bad[0][1]+'”), pa će biti nominalna. Ako je to broj, ispravi te ćelije prije uvoza.',say);}
   }
   area.oninput=()=>{clearTimeout(delay);delay=setTimeout(look,250);};
   file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;if(f.size>2e6){say.replaceChildren();el('p','Datoteka je veća od 2 MB.',say);return;}
    const b=new Uint8Array(await f.arrayBuffer());if(!area.isConnected)return;
    if(b[0]===80&&b[1]===75){say.replaceChildren();el('p','Ovo je radna knjiga (.xlsx). Spremi je kao CSV ili kopiraj ćelije i zalijepi ih ovdje.',say);return;}
    area.value=StatJezgra.decode(b);look();};
-  el('small','Decimalni zarez i točka prepoznaju se sami. Stupci s imenima ili vremenom ne uvoze se. Zamjenu možeš poništiti.',box);look();
+  const tips=group('Kako pripremiti tablicu',panel);
+  for(const t of ['Prvi redak su nazivi varijabli, a svaki sljedeći redak jedna osoba ili mjerenje.','Decimalni zarez i točka prepoznaju se sami.','Stupci s imenima ili vremenom ne uvoze se. Podaci ostaju na uređaju.','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija.','Uvoz zamjenjuje sadašnju tablicu. Zamjenu možeš poništiti.'])el('p',t,tips);
+  look();
  }
  // Several variables at once: buttons that stay pressed.
  function chips(title,list,set,parent,change=()=>{},max=L.vars){
@@ -394,7 +402,7 @@ function mount(api){
   for(const t of ['Odaberi test prije nego što pogledaš rezultate. Isprobavanje testova dok p ne padne ispod 0,05 daje lažne nalaze.','Vodič pokriva uobičajene slučajeve. Ako ti je mentor ili nastavnik zadao postupak, drži se njega.','Uz p uvijek navedi veličinu učinka i interval: p ne govori koliko je razlika velika.'])el('p',t,tip);
  }
  build();
- return ()=>{tabs.remove();view.hidden=false;};
+ return ()=>{tabs.remove();view.hidden=false;importing=false;draft='';};
 }
 Studiji.exporter('stats',s=>{const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],6)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
 // The three steps of the example note.

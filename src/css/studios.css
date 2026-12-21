@@ -908,8 +908,8 @@
 #dialog[data-page=pro10] #contents button.statMain{color:var(--gold);border-color:var(--gold-66);font-weight:600}
 #contents .statWide{width:100%;gap:8px}
 #contents .statPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;width:100%;align-items:end}
-#contents .statPick label.f10field{display:grid;gap:5px;font-size:14px}
-#contents .statPick label.f10field :is(select,input){width:100%;max-width:100%;min-height:44px}
+#contents :is(.statPick,.statBox) label.f10field{display:grid;gap:5px;font-size:14px}
+#contents :is(.statPick,.statBox) label.f10field :is(select,input){width:100%;max-width:100%;min-height:44px}
 #contents .statChips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;font-size:14px;color:var(--c-c5c6c7)}
 #contents .statChips span{width:100%}
 #contents .statChips .f10action{min-height:40px;max-width:100%}
@@ -925,13 +925,14 @@
 #dialog[data-page=pro10] #contents .statGrid input{width:100%;min-width:84px;min-height:38px;border:0;border-radius:0;background:none;padding:4px 9px;font-size:15px;font-variant-numeric:tabular-nums}
 #dialog[data-page=pro10] #contents .statGrid input.statMissing{color:var(--muted);text-decoration:line-through}
 #dialog[data-page=pro10] #contents .statGrid button{border:0;border-radius:0;background:none;width:100%;margin:0}
-#contents .statGrid .statName{display:grid;gap:1px;text-align:left;padding:7px 9px;max-width:190px}
+#contents .statGrid .statName{display:grid;justify-content:start;gap:1px;text-align:left;padding:7px 9px;max-width:190px}
 #contents .statGrid .statName :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #contents .statGrid .statName small{font-size:12px;color:var(--muted);margin:0}
 #dialog[data-page=pro10] #contents .statGrid .statName[aria-pressed=true]{box-shadow:inset 0 -3px var(--gold);color:var(--gold)}
 #contents .statGrid .statRow{color:var(--muted);min-height:38px;padding:4px}
 #dialog[data-page=pro10] #contents .statGrid .statDrop{color:var(--gold)}
 .statBox,.statStack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.statBox{width:100%}
 .statBox+.statBox{border-top:1px solid var(--white-15);padding-top:14px}
 #contents .statBox h3{margin:0;font-size:16px;letter-spacing:-.01em}
 #contents .statBox :is(p,small){margin:0}
@@ -942,8 +943,8 @@
 .statPreview ul{margin:0;padding-left:18px}
 #contents .statSaid{display:grid;gap:8px;font-size:16px;line-height:1.5;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #contents .statDemo{margin:0;color:var(--gold);font-size:14px}
-.statTable table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;border-block:1.5px solid var(--white-33);min-width:100%}
-.statTable :is(th,td){padding:6px 8px;text-align:right;white-space:nowrap;font-weight:400}
+.statTable table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;border-block:1.5px solid var(--white-33);min-width:100%}
+.statTable :is(th,td){padding:6px 5px;text-align:right;white-space:nowrap;font-weight:400}
 .statTable thead th{border-bottom:1px solid var(--white-33);color:var(--muted)}
 .statTable :is(th,td):first-child{text-align:left;padding-left:2px}
 .statTable tbody th{white-space:normal;min-width:104px}
@@ -958,4 +959,4 @@
 .statGuide ol li{display:grid;gap:3px;justify-items:start}
 #contents .statGuide h3{margin:0;font-size:21px}
 .statAnswers{display:grid;gap:8px}
-#dialog[data-page=pro10] #contents .statAnswers button{text-align:left;min-height:52px;font-size:16px;padding:10px 16px}
+#dialog[data-page=pro10] #contents .statAnswers button{text-align:left;justify-content:flex-start;min-height:52px;font-size:16px;padding:10px 16px}
