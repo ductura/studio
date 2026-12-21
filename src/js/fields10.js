@@ -117,6 +117,22 @@ function curveRuns(s){
  if(run.length)runs.push(run);
  return runs;
 }
+// Writes text in the first corner ([right, bottom]) where its box covers none of the `busy` lines, and marks that box as busy.
+// When every corner is crossed, the text gets only a dark outline instead of a box, so the curve stays visible around it.
+function corner(c,g,busy,text,size,color,max,font,corners){
+ if(typeof Pristup13!=='undefined')size=Math.max(size,Pristup13.najmanjiTekst());
+ c.font=size+'px '+font;
+ const w=Math.min(max,c.measureText(text).width)+22,h=36,at=([right,bottom])=>[right?585-w:12,bottom?310:12];
+ const crossed=([x,y])=>busy.some(run=>run.some((p,i)=>{
+  const q=run[i+1]||p;
+  return Math.max(p[0],q[0])>x-3&&Math.min(p[0],q[0])<x+w+3&&Math.max(p[1],q[1])>y-3&&Math.min(p[1],q[1])<y+h+3;
+ }));
+ const spots=corners.map(at),free=spots.find(p=>!crossed(p)),[x,y]=free||spots[0];
+ if(free)g.rect(x,y,w,h,dark);
+ else{c.textAlign='left';c.textBaseline='middle';c.lineWidth=6;c.strokeStyle=dark;c.strokeText(text,x+11,y+18,max);}
+ g.label(text,x+11,y+18,size,color,'left',max,font);
+ busy.push([[x,y],[x+w,y+h]]);
+}
 register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
 (c,s)=>{
  const g=draw(c),{rect,label,path,dot}=g;
@@ -125,12 +141,13 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
  path([[0,180],[600,180]],dim,1.2);path([[300,0],[300,360]],dim,1.2);
  if(s.fn!==3){
   const f=curve(s,s.x),x=300+30*s.x,y=180-30*f,defined=!Number.isNaN(f);
-  if(s.fn<4)path(Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)]),mint,3);
-  else for(const run of curveRuns(s))path(run,mint,3);
+  const runs=s.fn<4?[Array.from({length:601},(_,i)=>[i,180-30*curve(s,(i-300)/30)])]:curveRuns(s);
+  for(const run of runs)path(run,mint,3);
   if(defined){c.setLineDash([4,5]);path([[x,180],[x,y],[300,y]],gold,1.5);c.setLineDash([]);dot(x,y,7,dark);dot(x,y,4.5,gold);}
   const form=Format13.equation(s.fn,s.a,s.b,s.c,'f(x)');
-  rect(12,12,260,36,'#12161bf5');label(form,23,29,18,fg,'left',238,'Georgia');
-  rect(405,310,180,36,dark);label('f('+num(s.x)+') = '+(defined?num(f):'nije definirano'),574,328,16,gold,'right',164);
+  const busy=[...runs];if(defined)busy.push([[x,180],[x,y]],[[x,y],[300,y]]);
+  corner(c,g,busy,form,18,fg,238,'Georgia',[[0,0],[1,0],[0,1],[1,1]]);
+  corner(c,g,busy,'f('+num(s.x)+') = '+(defined?num(f):'nije definirano'),16,gold,164,'DM, sans-serif',[[1,1],[0,1],[1,0],[0,0]]);
  }
  renderInk(c,g,s.ink);
 },ui=>{
