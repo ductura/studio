@@ -26,6 +26,7 @@ const Ucitavanje=(()=>{
   openDesk:['primjeri','poziv'],saveItem:['primjeri','poziv'],
   recovery11:['oporavak','poziv'],
   boardOpen:['platno','poziv'],
+  saveDxf:['nacrt','poziv'],
   // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
   Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],
  };
