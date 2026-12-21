@@ -243,6 +243,7 @@ function izvoz12(d=doc){
  hnote.hidden=true;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
+ el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');
@@ -272,6 +273,12 @@ function izvoz12(d=doc){
    catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
    finally{busy=false;list.inert=false;hc.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
+ // Informativna granica pojedinog uvoza; Studio ne ograničava spremanje paketa na tu veličinu.
+ function importLimitHint(p){
+   return p.bytes.length>2*1024*1024
+     ? ' Paket je veći od 2 MiB. Pokušaj uvesti manje blokova odjednom. Ako je jedan prilog prevelik, smanji ga u Studiju pa ponovno izvezi.'
+     : '';
+ }
  function show(p){
    preview.replaceChildren();preview.hidden=false;
    const files=DucturaPaket.list(p.bytes);
@@ -281,11 +288,11 @@ function izvoz12(d=doc){
    const table=el('div','',more,'izFiles12');
    for(const f of files){el('code',f.name,table);el('span',Izvoz12.size(f.size),table);}
 
-   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova');
+   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova')+importLimitHint(p);
  }
  function store(p){
    download(new Blob([p.bytes],{type:'application/zip'}),p.name);
-   status.textContent='Spremljeno · '+p.name+' · '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.';
+   status.textContent='Spremljeno · '+p.name+' · '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.'+importLimitHint(p);
  }
  changed();
 }
