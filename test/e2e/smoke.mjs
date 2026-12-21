@@ -53,7 +53,7 @@ let failed = 0;
     }
     for (const n of cita) { try { (function () { 'use strict'; window[n] = 1; })(); out.push(n + ': pisanje nije bacilo'); } catch (e) { if (!(e instanceof TypeError)) out.push(n + ': ' + e.name); } }
     return out;
-  }, [MOST_IMENA, Object.keys(PAKETI).filter((n) => PAKETI[n] === 'cita'), ['Platno', ...Object.keys(PAKETI), ...KUKE]]);
+  }, [MOST_IMENA, Object.keys(PAKETI).filter((n) => PAKETI[n] === 'cita' || PAKETI[n] === 'stanje'), ['Platno', ...Object.keys(PAKETI), ...KUKE]]);
   if (problemi.length) { failed++; console.error('most: ', problemi); } else console.log('most: sva imena su zamjenjiva svojstva window, let imena bez settera');
   await ctx.close();
 }

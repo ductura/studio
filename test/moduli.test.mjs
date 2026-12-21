@@ -12,6 +12,7 @@ import { bundle, BUNDLES, MODULE_SOURCES } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
 import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
 import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
+import { S as STANJE } from '../src/js/platno/stanje.js';
 import { MOST_BILJEZNICA, ugradi as ugradiBiljeznicu } from '../src/js/biljeznica/most.js';
 import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
 import { pathToFileURL } from 'node:url';
@@ -107,12 +108,18 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
   for (const { skripta, most, dodatniIzvoz } of PAKETI) {
     const { ast, g } = vrhnjiOpseg(izvori[skripta]);
     const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
+    // Imena u `S` (K8) nisu deklaracije u modulu, ali ih druge skripte čitaju kao globale: vrsta 'stanje' u mostu.
+    const uStanju = skripta === 'studio.js' ? Object.keys(STANJE) : [];
+    for (const ime of uStanju) assert.ok(!deklarirano.has(ime), `${ime} je u S i ne smije biti i deklaracija u ${skripta}`);
+    for (const [ime, vrsta] of Object.entries(most)) assert.equal(vrsta === 'stanje', uStanju.includes(ime) && ime in most, `${ime}: vrsta 'stanje' samo za svojstvo od S`);
+    for (const ime of uStanju) deklarirano.set(ime, 'stanje');
     const izvezeno = ast.body.filter((n) => n.type === 'ExportNamedDeclaration').flatMap((n) => n.specifiers.map((x) => x.exported.name)).sort();
-    const bezKuka = [...Object.keys(most).filter((n) => most[n] !== 'kuka'), ...dodatniIzvoz].sort();
+    const bezKuka = [...Object.keys(most).filter((n) => most[n] !== 'kuka' && most[n] !== 'stanje'), ...dodatniIzvoz].sort();
     assert.deepEqual(izvezeno, bezKuka, `export u ${skripta} i most (bez kuka) moraju biti isti popis`);
     // Vrsta u tablici prema deklaraciji: let je getter, ostalo vrijednost; kuke su deklarirane funkcije koje paket registrira u Kuke.
     for (const [ime, vrsta] of Object.entries(most)) {
       assert.ok(deklarirano.has(ime), `${ime} nije deklariran u ${skripta}`);
+      if (vrsta === 'stanje') continue;
       if (vrsta === 'cita') assert.equal(deklarirano.get(ime), 'let', ime);
       else assert.notEqual(deklarirano.get(ime), 'let', ime);
       if (vrsta === 'kuka') assert.ok(KUKE.includes(ime) && deklarirano.get(ime) === 'fn', ime);
@@ -140,13 +147,20 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
 test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
   let doc = { id: 1 };
   const S = {};
+  const stanje = { position: 3 };
   for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
     if (vrsta === 'cita') Object.defineProperty(S, ime, { get: () => (ime === 'doc' ? doc : 0), enumerable: true });
     else if (vrsta === 'vrijednost') S[ime] = { ime };
+    else if (vrsta === 'stanje') stanje[ime] ??= 0;
   }
   const kontekst = vm.createContext({});
   const cilj = vm.runInContext('globalThis', kontekst);
-  ugradi(S, cilj);
+  ugradi(S, stanje, cilj);
+  assert.equal(cilj.position, 3);
+  stanje.position = 4;
+  assert.equal(cilj.position, 4, 'getter čita S.x');
+  assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'position').get, 'function');
+  assert.equal(Object.getOwnPropertyDescriptor(cilj, 'position').set, undefined);
   assert.equal(cilj.doc.id, 1);
   doc = { id: 2 };
   assert.equal(cilj.doc.id, 2, 'getter prati promjenu u modulu');
@@ -159,11 +173,13 @@ test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nep
   // Pisanje u strogom načinu pada glasno (zaboravljeno pisanje `doc = ...` izvan studio.js); ovdje na običnom objektu,
   // a u pregledniku to provjerava test/e2e/smoke.mjs na stvarnom `window`.
   const obican = {};
-  ugradi(S, obican);
+  ugradi(S, stanje, obican);
   assert.throws(() => { obican.doc = 5; }, TypeError);
+  assert.throws(() => { obican.position = 5; }, TypeError);
   assert.throws(() => { obican.surface = 5; }, TypeError);
   for (const ime of Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'kuka')) assert.ok(!Object.getOwnPropertyDescriptor(cilj, ime), `${ime} postavlja izlozi (Kuke)`);
-  assert.throws(() => ugradi({}, {}), /ne izvozi/);
+  assert.throws(() => ugradi({}, stanje, {}), /ne izvozi/);
+  assert.throws(() => ugradi(S, {}, {}), /stanje.js nema/);
 });
 
 test('ugradi (biljeznica): let je getter bez settera, ostalo nepisiva vrijednost, kuka se preskače, nedostajući izvoz baca', () => {
