@@ -31,7 +31,8 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 | `../platno/stanje.js` | `S` | Platno K8: običan objekt s podatkovnim svojstvima za stanje prikaza i reprodukcije (18 imena); sklapa ga samo ulaz `platno.mjs`, ostali moduli ga uvoze iz `platno/stanje.js` unutar istog paketa |
 | `../platno/pristup.js` | `Platno` | Platno K6: ulaz za buduće lijene pakete (K8 i dalje): izvozi `globalThis.Platno`, nikad `studio.js`, da se stanje ne sklopi dvaput |
 | `../biljeznica/biljeznica.js` | stanje i funkcije bilježnice (popis u `biljeznica/most.js`), `pokreni` | Platno K7: nekadašnja klasična skripta `notebook.js` (git preimenovanje, kod isti), ulaz `src/js/biljeznica.mjs`, sklopljen u `js/notebook.js` na istom (27.) mjestu u `index.html`; `index.html`, `sw.js` i otisci su isti. Zadnji dio skripte (`startStudio()` i usmjeravanje po adresi: `?prikaz=`, `?primjer=`, `?studio=`) je funkcija `pokreni()` koju ulaz zove tek nakon mosta (prije toga treba `requestedView` i `startBoth`, koje čita `studio.js`). `exportNote` živi u `Kuke` (`Object.assign(Kuke, {exportNote})` na vrhu). Ostala imena su privatna u paketu |
-| `../biljeznica/most.js` | `MOST_BILJEZNICA`, `ugradi` | Platno K7: isti oblik kao `platno/most.js`: 23 imena iz `notebook.js` koja druge skripte čitaju (1 `cita`: `view`; 21 `vrijednost`, među njima `requestedView` i `startBoth`; 1 `kuka`: `exportNote`) |
+| `../biljeznica/most.js` | `MOST_BILJEZNICA`, `ugradi` | Platno K7: isti oblik kao `platno/most.js`: 23 imena iz `notebook.js` koja druge skripte čitaju (1 `stanje`: `view`, od K14 svojstvo objekta `T`; 21 `vrijednost`, među njima `requestedView` i `startBoth`; 1 `kuka`: `exportNote`) |
+| `../biljeznica/stanje.js` | `T` | Platno K14: običan objekt s podatkovnim svojstvima za stanje teksta bilježnice (12 imena: `view`, `written`, `idx`, `selection`, `redoWriting`, `undoWriting`, `lastInput`, `composing`, `pasting`, `previousType`, `lastReplay`, `previousDoc`); sklapa ga samo ulaz `biljeznica.mjs`, ostali moduli ga uvoze iz `biljeznica/stanje.js`. Most ima vrstu `stanje` i za bilježnicu: `ugradi(B, T, cilj)` |
 
 Testovi (`test/moduli.test.mjs`) učitavaju paket `js/main.js` u isti `vm` kontekst kao klasične skripte (`test/pomocno/moduli.mjs`), pa `Papers`, `Draft` i `Compact11` vide `Ink`, `Board`, `Design`... kao u pregledniku.
 
@@ -85,7 +86,7 @@ Druge skripte (klasične i paket `studio.js`) čitaju 23 imena iz `notebook.js`;
 
 | Vrsta | Imena |
 | --- | --- |
-| `cita` (1, getter bez settera) | `view` |
+| `stanje` (1, getter bez settera nad `T`) | `view` |
 | `vrijednost` (21) | `app`, `editor`, `textFrame`, `scrollText`, `countWords`, `noteSummary`, `changeView`, `createNote`, `loadWriting`, `showReplayView`, `updateWriting`, `renderWriting`, `focusSaved`, `recordText`, `sketchCanvas`, `refreshArt`, `transfer`, `backup`, `plainCopy8`, `requestedView`, `startBoth` |
 | `kuka` (1, accessor nad `Kuke`) | `exportNote` |
 

@@ -14,6 +14,7 @@ import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
 import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
 import { S as STANJE } from '../src/js/platno/stanje.js';
 import { MOST_BILJEZNICA, ugradi as ugradiBiljeznicu } from '../src/js/biljeznica/most.js';
+import { T as STANJE_T } from '../src/js/biljeznica/stanje.js';
 import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -109,7 +110,7 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
     const { ast, g } = vrhnjiOpseg(izvori[skripta]);
     const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
     // Imena u `S` (K8) nisu deklaracije u modulu, ali ih druge skripte čitaju kao globale: vrsta 'stanje' u mostu.
-    const uStanju = skripta === 'studio.js' ? Object.keys(STANJE) : [];
+    const uStanju = skripta === 'studio.js' ? Object.keys(STANJE) : Object.keys(STANJE_T); // studio.js: S (K8), notebook.js: T (K14)
     for (const ime of uStanju) assert.ok(!deklarirano.has(ime), `${ime} je u S i ne smije biti i deklaracija u ${skripta}`);
     for (const [ime, vrsta] of Object.entries(most)) assert.equal(vrsta === 'stanje', uStanju.includes(ime) && ime in most, `${ime}: vrsta 'stanje' samo za svojstvo od S`);
     for (const ime of uStanju) deklarirano.set(ime, 'stanje');
@@ -183,17 +184,16 @@ test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nep
 });
 
 test('ugradi (biljeznica): let je getter bez settera, ostalo nepisiva vrijednost, kuka se preskače, nedostajući izvoz baca', () => {
-  let view = 'ink';
+  const T = { view: 'ink' };
   const B = {};
   for (const [ime, vrsta] of Object.entries(MOST_BILJEZNICA)) {
-    if (vrsta === 'cita') Object.defineProperty(B, ime, { get: () => view, enumerable: true });
-    else if (vrsta === 'vrijednost') B[ime] = { ime };
+    if (vrsta === 'vrijednost') B[ime] = { ime };
   }
   const cilj = {};
-  ugradiBiljeznicu(B, cilj);
+  ugradiBiljeznicu(B, T, cilj);
   assert.equal(cilj.view, 'ink');
-  view = 'text';
-  assert.equal(cilj.view, 'text', 'getter prati promjenu u modulu');
+  T.view = 'text';
+  assert.equal(cilj.view, 'text', 'getter čita T.view');
   assert.equal(Object.getOwnPropertyDescriptor(cilj, 'view').set, undefined);
   for (const ime of ['requestedView', 'startBoth', 'editor']) {
     const d = Object.getOwnPropertyDescriptor(cilj, ime);
@@ -202,7 +202,8 @@ test('ugradi (biljeznica): let je getter bez settera, ostalo nepisiva vrijednost
   assert.throws(() => { 'use strict'; cilj.view = 1; }, TypeError);
   assert.throws(() => { 'use strict'; cilj.editor = 1; }, TypeError);
   assert.ok(!Object.getOwnPropertyDescriptor(cilj, 'exportNote'), 'exportNote postavlja izlozi (Kuke)');
-  assert.throws(() => ugradiBiljeznicu({}, {}), /ne izvozi/);
+  assert.throws(() => ugradiBiljeznicu({}, T, {}), /ne izvozi/);
+  assert.throws(() => ugradiBiljeznicu(B, {}, {}), /stanje.js nema/);
 });
 
 // Platno K7: notebook.js je paket (modul) na istom (27.) mjestu u nizu skripti; usmjeravanje po adresi je `pokreni()`.
@@ -213,7 +214,7 @@ test('paket js/notebook.js: ulaz biljeznica.mjs, isto mjesto u nizu, izvor ne id
   assert.deepEqual(redom, ['bilj13', 'notebook', 'paket12']);
   assert.ok(!jsSources().includes('src/js/notebook.js'), 'klasična notebook.js ne smije postojati uz paket');
   const ulaz = readFileSync(join(root, 'src/js/biljeznica.mjs'), 'utf8');
-  assert.ok(ulaz.indexOf('ugradi(B, globalThis)') > 0 && ulaz.indexOf('ugradi(B, globalThis)') < ulaz.indexOf('B.pokreni()'), 'most prije pokreni()');
+  assert.ok(ulaz.indexOf('ugradi(B, T, globalThis)') > 0 && ulaz.indexOf('ugradi(B, T, globalThis)') < ulaz.indexOf('B.pokreni()'), 'most prije pokreni()');
   // Modul na vrhu ne pokreće ništa: startStudio() i usmjeravanje su unutar pokreni(), pa ih ulaz zove tek nakon mosta.
   const { ast } = vrhnjiOpseg(readFileSync(join(root, 'src/js/biljeznica/biljeznica.js'), 'utf8'));
   const pozivi = ast.body.filter((n) => n.type === 'ExpressionStatement' && n.expression.type === 'CallExpression' && n.expression.callee.type === 'Identifier').map((n) => n.expression.callee.name);

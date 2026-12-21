@@ -3,7 +3,8 @@
 // Prvo se izvrši biljeznica.js (uvoz; deklarira funkcije i veže slušače), zatim se imena koja druge skripte čitaju postavljaju na
 // globalThis, i tek onda se pokreće usmjeravanje po adresi (čita requestedView i startBoth, a zovu ga i druge skripte).
 import * as B from './biljeznica/biljeznica.js';
+import { T } from './biljeznica/stanje.js';
 import { ugradi } from './biljeznica/most.js';
 
-ugradi(B, globalThis);
+ugradi(B, T, globalThis);
 B.pokreni();
