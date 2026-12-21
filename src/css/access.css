@@ -11,6 +11,21 @@
  .track{min-height:var(--hit)}
 }
 
+/* Gumbi od 44 px na uskom zaslonu ne stanu u trake skrojene za manje gumbe: trake alata i teksta tada se pomiču
+   (strelica na rubu je u studios.css), a redovi ispod platna dobivaju visinu gumba da se gumbi ne preklapaju. */
+@media (pointer:coarse){
+ #app[data-view] :is(#tools,#format){--edge:var(--panel);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:36px}
+ #tools #colors{min-width:calc(5*var(--hit))}
+ #contents :is(.va10,.vaActions10) .vaBtn10{flex:1 0 auto}
+}
+@media (pointer:coarse) and (max-width:735px) and (orientation:portrait){
+ #app[data-view] :is(#sketchBar,#statusLine,#writingFoot){min-height:var(--hit)}
+ #app:not([data-view=both]) #toptools{min-height:103px}
+ #app[data-view=both] #tools{flex:1;width:auto;max-width:none;margin:0 82px 0 38px}
+ #app #format>*{flex:none}
+ #app #format #blockStyle{width:84px}
+}
+
 /* P-025: jedan prsten fokusa za sve kontrole (kontrast zlatne na tamnoj pozadini veći od 3:1).
    !important ostaje namjerno (pristupačnost): prsten mora nadjačati komponente s outline:0 ili outline:none. */
 :focus-visible{outline:var(--ring-w) solid var(--ring)!important;outline-offset:2px}

@@ -224,7 +224,7 @@ async function replay11(d=doc,options={}){
  const top=el('div','',area,'rTop11');
  function button(host,label,glyph,fn,c=''){
    const b=btn('',fn,'rBtn11 '+c,host);b.setAttribute('aria-label',label);b.title=label;
-   if(glyph)b.innerHTML=icon(glyph);
+   if(glyph)b.append(iconEl(glyph));
    el('span',label,b);return b;
  }
  const name=el('div','',top,'rTitle11');
@@ -380,7 +380,7 @@ async function replay11(d=doc,options={}){
  function go(index){pause();first=false;i=Math.max(0,Math.min(line.rows.length-1,index));ms=line.ends[i];render(true);}
  function set(t){ms=Math.max(0,Math.min(line.end,t));i=line.find(ms);render();}
  function toggle(){
-   play.innerHTML=icon(playing?'pause':'play');play.title=playing?'Pauziraj reprodukciju':'Pokreni reprodukciju';play.setAttribute('aria-label',play.title);
+   play.replaceChildren(iconEl(playing?'pause':'play'));play.title=playing?'Pauziraj reprodukciju':'Pokreni reprodukciju';play.setAttribute('aria-label',play.title);
  }
  function pause(){playing=false;cancelAnimationFrame(frame);prior=0;toggle();}
  function tick(t){
@@ -514,7 +514,7 @@ async function replay11(d=doc,options={}){
      detail.textContent='Tekst · izmjena '+(e.i+1)+' od '+d.edits.length;
      hint.textContent='Dodirni odlomak za pregled izmjena do ovog trenutka.';
    }else if(e.kind==='link'){
-     const card=el('div','',view,'rPaper11');card.innerHTML=icon('file');
+     const card=el('div','',view,'rPaper11');card.append(iconEl('file'));
      el('h3',v.name,card);el('small','SHA-256',card);el('code',v.sha256,card);
      detail.textContent=v.size.toLocaleString('hr-HR')+' B';
      hint.textContent='Zabilježen je otisak datoteke. Njezin sadržaj nije spremljen u ovom događaju.';

@@ -7,7 +7,15 @@
 #journey .down{width:12px}
 #journey:disabled{opacity:1}#journey:disabled .down{display:none}
 #journeySmall{display:none;color:var(--gold)}
-#special{display:flex;flex:none;gap:4px;justify-content:center;align-items:center;margin:10px auto 4px;max-width:100%;padding:0 6px;min-height:42px}
+/* Traka je široka koliko i njezin sadržaj (auto margine je centriraju); kad je preuska, pomiče se vodoravno.
+   data-more (profiles.js) kaže na kojoj strani ima još alata, a strelica na tom rubu to pokazuje. */
+#special{--gap:4px;display:flex;flex:none;gap:var(--gap);align-items:center;margin:10px auto 4px;max-width:100%;padding:0 6px;min-height:42px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:36px}
+#special>*{flex:none}
+#special button:focus-visible{outline-offset:-2px}
+:is(#special,#tools,#format):is([data-more=start],[data-more=both])::before,:is(#special,#tools,#format):is([data-more=end],[data-more=both])::after{box-sizing:border-box;position:sticky;z-index:1;flex:none;align-self:stretch;display:grid;align-items:center;width:30px;padding:0 4px;color:var(--goldink);font:24px/1 DM,system-ui;pointer-events:none}
+:is(#special,#tools,#format):is([data-more=start],[data-more=both])::before{content:'‹';left:-6px;margin-right:calc(-30px - var(--gap,0px));background:linear-gradient(270deg,transparent,var(--edge,var(--paper)) 55%)}
+:is(#special,#tools,#format):is([data-more=end],[data-more=both])::after{content:'›';right:-6px;margin-left:calc(-30px - var(--gap,0px));justify-items:end;background:linear-gradient(90deg,transparent,var(--edge,var(--paper)) 55%)}
+@media(pointer:fine){#special{scrollbar-width:thin}}
 #special button{font-size:13px;min-height:38px;min-width:40px;padding:0 9px;white-space:nowrap;gap:6px;color:var(--ink);border-radius:11px}
 #special button .ic{width:18px;height:18px}
 #special button[aria-pressed=true]{color:var(--gold);background:var(--gold-18)}
@@ -77,10 +85,10 @@
 @media(min-width:736px){#app[data-view=both] #special button:not(.units) span{display:none}#app[data-view=both] #special{margin:0 auto 4px}}
 @media(max-width:1050px){
  #special button:not(.units):not(.activeLevel) span{display:none}
- #special{gap:2px;margin:5px auto 0}
+ #special{--gap:2px;margin:5px auto 0}
  #special .sep{margin:0 4px}
  #special button{padding:0 7px}
- #app[data-view=both] #special{gap:0}
+ #app[data-view=both] #special{--gap:0px}
  .studioInner{padding:14px}
  .studioInner h3{font-size:16px}
  .studioCards{gap:9px}
@@ -234,11 +242,13 @@
  #contents .deskLabel{gap:3px}
  #special .annotationHint{display:none}
  #special .editDesk{min-width:35px;padding:0 6px}
+ #app #special .editDesk[aria-label="Otvori napredne alate"]{padding:0 10px}
+ #app #special .editDesk[aria-label="Otvori napredne alate"] span{display:inline}
  #special .units .ic{display:none}
- #app[data-view=both] #special{gap:0}
+ #app[data-view=both] #special{--gap:0px}
 }
 @media(max-width:380px){
- #special{gap:0;width:100%}
+ #special{--gap:0px}
  #special .sep{display:none}
  #special button{min-width:32px;padding:0 5px}
  #special button:not(.units):not(.activeLevel) span{display:none}
@@ -860,7 +870,8 @@
 .sigRow10{display:flex;flex-flow:row wrap;gap:6px}
 .sigEdit10{display:grid;gap:10px}
 .sigEdit10 strong{font-size:17px}
-#contents .sigRow10 .sigBtn10{flex:1;min-width:40%;white-space:nowrap}
+/* Osnova (ne min-width, koji nadjačavaju opća pravila za gumbe dijaloga): najviše tri u retku, pa „Sintetizator” stane; dulji natpis prelazi u drugi redak. */
+#contents .sigRow10 .sigBtn10{flex:1 1 30%;white-space:normal}
 #contents .sigBtn10[aria-pressed=true]:not(.sigRecord10){color:var(--tone);border-color:var(--tone);background:var(--white-06)}
 #contents .sigRecord10:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--c-ff867c)}
 #contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:var(--c-ff867c);background:#ff867c10}

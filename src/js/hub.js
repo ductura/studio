@@ -26,7 +26,7 @@ function thumb7(parent,d){
    const all=Papers.strokes(d,Papers.firstWithInk(d)),step=Math.ceil(all.length/200);
    v.appendChild(sketchCanvas(step>1?all.filter((_,i)=>i%step===0):all,0,340));
  }
- else v.innerHTML=icon('file');
+ else v.replaceChildren(iconEl('file'));
 }
 function esc7(s){return String(s||'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[x]);}
 // Omotnica svakog izvezenog HTML-a: lang, meta (charset, viewport, referrer), CSP bez mreže i skripti

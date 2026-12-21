@@ -179,7 +179,7 @@ async function openRetake10(d,q,example=false,previous=null){
  function flush(){clearTimeout(timer);if(dirty){dirty=false;storeDoc(d);}}
  answer.oninput=()=>{r.answer=answer.value;persist();};
  function iconButton(group,name,ic,go){
-   const b=btn('',go,'',group);b.title=name;b.setAttribute('aria-label',name);if(ic)b.innerHTML=icon(ic);return b;
+   const b=btn('',go,'',group);b.title=name;b.setAttribute('aria-label',name);if(ic)b.append(iconEl(ic));return b;
  }
  const pens=el('div','',tools,'revPens10'),tones=el('div','',tools,'revPens10');
  const tip=el('div','',tools,'revPens10');
@@ -189,7 +189,7 @@ async function openRetake10(d,q,example=false,previous=null){
  }
  for(const [i,c] of Revise10.colors.entries()){
    const b=iconButton(tones,['Zelena','Koraljna','Zlatna','Plava','Tamna','Bijela'][i],'',()=>{tone=i;editingText=false;end();});
-   b.innerHTML='';b.style.setProperty('--sw',c);b.classList.add('dot10');
+   b.replaceChildren();b.style.setProperty('--sw',c);b.classList.add('dot10');
  }
  const changeWidth=btn('4',()=>{width=width===4?7:width===7?2:4;changeWidth.textContent=width+' px';},'',tip);changeWidth.textContent='4 px';changeWidth.setAttribute('aria-label','Debljina poteza');
  const typing=iconButton(tip,'Uredi tekst faze','letters',()=>{editingText=!editingText;end();if(editingText)text.focus();});
@@ -229,7 +229,7 @@ async function openRetake10(d,q,example=false,previous=null){
    const action={text:'Tekst',pen:'Olovka',line:'Pravac',ring:'Elipsa',mark:'Marker',arrow:'Strelica',undo:'Poništeno',redo:'Ponovljeno',clear:'Uklonjene oznake'};
    label.textContent=current?action[current.op]+' · '+new Date(current.at).toLocaleTimeString('hr-HR'):'Izvorni prikaz';
  }
- function stop(){cancelAnimationFrame(raf);playing10=false;time=0;play.innerHTML=icon('play');play.setAttribute('aria-label',play.title='Pokreni doradu');draw();}
+ function stop(){cancelAnimationFrame(raf);playing10=false;time=0;play.replaceChildren(iconEl('play'));play.setAttribute('aria-label',play.title='Pokreni doradu');draw();}
  function end(){pos=limit();stop();}
  function append(change){
    if(readonly)return;
@@ -244,7 +244,7 @@ async function openRetake10(d,q,example=false,previous=null){
    if(pos>=limit()){end();return;}draw();raf=requestAnimationFrame(tick);
  }
  function playAll(){
-   if(pos>=limit())pos=0;playing10=true;time=0;play.innerHTML=icon('pause');play.setAttribute('aria-label',play.title='Pauziraj doradu');raf=requestAnimationFrame(tick);
+   if(pos>=limit())pos=0;playing10=true;time=0;play.replaceChildren(iconEl('pause'));play.setAttribute('aria-label',play.title='Pauziraj doradu');raf=requestAnimationFrame(tick);
  }
  slider.oninput=()=>{pos=+slider.value/1000;stop();};
  text.oninput=()=>{const before=Revise10.frame(origin,r).text;if(text.value!==before)append(Revise10.delta(before,text.value));};

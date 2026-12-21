@@ -1,0 +1,99 @@
+// Studio Krug: prijelazna pojava (P-061) prema zatvorenim izrazima, zeru početnih uvjeta i DC rješenju.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ctx = { module: { exports: {} }, registerStudio10() {}, Studiji: { exporter() {}, program() {} } };
+vm.runInNewContext(readFileSync(join(root, 'src', 'js', 'signals10.js'), 'utf8'), ctx);
+const sig = ctx.module.exports;
+const p = (type, n, extra = {}) => ({ type, x: 100, y: 100, r: 0, n, ...extra });
+const series = (...parts) => ({
+  parts, selected: 0,
+  wires: parts.map((_, i) => [2 * i + 1, i === parts.length - 1 ? 0 : 2 * i + 2]),
+});
+// Najveće odstupanje od f(t) preko koraka t > 0 (uzorak u t = 0 je početno stanje; struja otpora i napon zavojnice
+// na skoku izvora imaju prekid), u jedinicama `scale`.
+const maxErr = (r, series_, f, scale) => Math.max(...r.t.slice(1).map((t, k) => Math.abs(series_[k + 1] - f(t)) / scale));
+
+test('RC punjenje: u_C = V(1 - e^(-t/RC)), struja V/R e^(-t/RC), tolerancija 0,2 % od V', () => {
+  const V = 5, R = 1000, C = 1e-6, tau = R * C, s = series(p('V', V), p('R', R), p('C', C));
+  const r = sig.solveTransient(s, { tEnd: 5 * tau, steps: 500 });
+  assert.equal(r.error, null);
+  assert.ok(maxErr(r, r.readings[2].u, t => V * (1 - Math.exp(-t / tau)), V) < 2e-3);
+  assert.ok(maxErr(r, r.readings[1].i, t => V / R * Math.exp(-t / tau), V / R) < 2e-3);
+  assert.equal(r.readings[2].u[0], 0);
+});
+
+test('RL porast struje: i = V/R (1 - e^(-tR/L)), napon na zavojnici V e^(-tR/L)', () => {
+  const V = 6, R = 50, L = 0.02, tau = L / R, s = series(p('V', V), p('R', R), p('H', L));
+  const r = sig.solveTransient(s, { tEnd: 6 * tau, steps: 600 });
+  assert.ok(maxErr(r, r.readings[2].i, t => V / R * (1 - Math.exp(-t / tau)), V / R) < 2e-3);
+  assert.ok(maxErr(r, r.readings[2].u, t => V * Math.exp(-t / tau), V) < 2e-3);
+  assert.ok(Math.abs(r.readings[0].i[600] - V / R) < 5e-3 * V / R, 'struja izvora');
+});
+
+test('serijski RLC: podkriticno prigusenje, napon na C prema zatvorenom izrazu (tolerancija 0,5 % od V)', () => {
+  const V = 1, R = 20, L = 1e-3, C = 1e-6, a = R / (2 * L), w0 = 1 / Math.sqrt(L * C), wd = Math.sqrt(w0 * w0 - a * a);
+  assert.ok(a < w0);
+  const s = series(p('V', V), p('R', R), p('H', L), p('C', C));
+  const r = sig.solveTransient(s, { tEnd: 5e-4, steps: 1000 });
+  const f = t => V * (1 - Math.exp(-a * t) * (Math.cos(wd * t) + a / wd * Math.sin(wd * t)));
+  assert.ok(maxErr(r, r.readings[3].u, f, V) < 5e-3);
+  assert.ok(Math.max(...r.readings[3].u) > 1.3 * V, 'preskok (oko 35 %)');
+});
+
+test('serijski RLC: nadkriticno prigusenje, napon na C prema zatvorenom izrazu', () => {
+  const V = 3, R = 200, L = 1e-3, C = 1e-6, a = R / (2 * L), w0 = 1 / Math.sqrt(L * C), d = Math.sqrt(a * a - w0 * w0);
+  assert.ok(a > w0);
+  const s = series(p('V', V), p('R', R), p('H', L), p('C', C));
+  const r = sig.solveTransient(s, { tEnd: 3e-3, steps: 1500 });
+  const s1 = -a + d, s2 = -a - d;
+  const f = t => V * (1 - (s2 * Math.exp(s1 * t) - s1 * Math.exp(s2 * t)) / (s2 - s1));
+  assert.ok(maxErr(r, r.readings[3].u, f, V) < 5e-3);
+  assert.ok(Math.max(...r.readings[3].u) <= V * 1.001, 'bez preskoka');
+});
+
+test('zavrsna vrijednost stabilnog kruga jednaka je DC rjesenju (dva izvora, strujni izvor, C, H)', () => {
+  const s = {
+    parts: [p('V', 9), p('R', 100), p('C', 1e-6), p('A', 0.02), p('R', 470), p('H', 1e-3), p('R', 220)],
+    // V+ - R1 - (C || A) - R2 - H - R3 - V-; A tjera struju iz plus priključka u čvor
+    wires: [[1, 2], [3, 4], [3, 6], [5, 7], [7, 9], [9, 10], [11, 0], [4, 5], [3, 12], [6, 13], [8, 13]],
+    selected: 0,
+  };
+  const dcr = sig.solve(s), r = sig.solveTransient(s, { tEnd: 0.05, steps: 2000 });
+  assert.equal(r.error, null);
+  s.parts.forEach((o, i) => {
+    const last = r.readings[i], k = last.u.length - 1;
+    if (dcr.readings[i].u !== null) assert.ok(Math.abs(Math.abs(last.u[k]) - dcr.readings[i].u) < 1e-3 * (1 + dcr.readings[i].u), 'napon ' + i);
+    if (o.type === 'R') assert.ok(Math.abs(Math.abs(last.i[k]) - dcr.readings[i].amp) < 1e-4, 'struja ' + i);
+  });
+});
+
+test('singularni krugovi i nedopusteni parametri daju poruku, a ne izuzetak', () => {
+  const twin = { parts: [p('V', 5), p('V', 3), p('R', 10)], wires: [[1, 3], [0, 2], [1, 4], [5, 0]], selected: 0 };
+  assert.match(sig.solveTransient(twin, { tEnd: 1e-3 }).error, /jedinstveno/);
+  const ramp = sig.solveTransient(series(p('V', 5), p('H', 1e-3)), { tEnd: 1e-3, steps: 100 });
+  assert.ok(Math.abs(ramp.readings[1].i[100] - 5) < 1e-9, 'zavojnica izravno na izvoru: struja raste kao V t / L');
+  const short = { parts: [p('V', 5), p('R', 10)], wires: [[0, 1]], selected: 0 };
+  assert.match(sig.solveTransient(short, {}).error, /Kratki/);
+  const ok = series(p('V', 5), p('R', 10));
+  assert.ok(sig.solveTransient(ok, { tEnd: 0 }).error);
+  assert.ok(sig.solveTransient(ok, { tEnd: 1, steps: 1e6 }).error);
+  assert.equal(sig.solveTransient(ok, { tEnd: 1, steps: 2000 }).t.length, 2001);
+});
+
+test('zapis: tran je izboran, validacija i SPICE .tran; stari zapisi bez promjene', () => {
+  const s = series(p('V', 5), p('R', 100), p('C', 1e-6));
+  assert.ok(sig.validDC(s));
+  const before = sig.netlist(s);
+  assert.ok(!before.includes('.tran'));
+  s.tran = { t: 0.01 };
+  assert.ok(sig.validDC(s));
+  assert.match(sig.netlist(s), /\.tran 0\.00005 0\.01 UIC\n\.end\n$/);
+  assert.equal(sig.netlist(s).replace(/\.tran.*\n/, ''), before);
+  for (const bad of [{ t: 0 }, { t: 1000 }, { t: 'a' }, null]) assert.ok(!sig.validDC({ ...s, tran: bad }));
+});
