@@ -15,11 +15,13 @@ try { ({ chromium } = await import('playwright')); } catch {
   console.error('Nema paketa playwright. Instaliraj ga: npm i -D playwright'); process.exit(2);
 }
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
-// Platno K6: most prema klasičnim skriptama postavlja imena na window (js/main.js i js/studio.js).
+// Platno K6 i K7: most prema klasičnim skriptama postavlja imena na window (js/main.js, js/studio.js i js/notebook.js).
 const { MOST } = await import('../../src/js/podaci/most.js');
 const { IMENA: KUKE } = await import('../../src/js/ljuska/kuke.js');
 const { MOST_PLATNO } = await import('../../src/js/platno/most.js');
-const MOST_IMENA = [...new Set([...Object.keys(MOST), ...KUKE, ...Object.keys(MOST_PLATNO), 'Platno'])];
+const { MOST_BILJEZNICA } = await import('../../src/js/biljeznica/most.js');
+const PAKETI = { ...MOST_PLATNO, ...MOST_BILJEZNICA };
+const MOST_IMENA = [...new Set([...Object.keys(MOST), ...KUKE, ...Object.keys(PAKETI), 'Platno'])];
 // Poznati sudar: `close` je već svojstvo window (izvorni window.close()); aplikacija ga zamjenjuje kao i prije, svojstvo je zamjenjivo.
 const POZNATI_SUDARI = ['close'];
 const pages = ['', '?primjer=kuca', '?primjer=tijek', '?primjer=stablo', '?primjer=privatnost'];
@@ -40,7 +42,7 @@ let failed = 0;
   const page = await ctx.newPage();
   await page.goto(file);
   await page.waitForTimeout(1000);
-  // js/main.js postavlja svoja imena običnim pridruživanjem (enumerable); imena iz js/studio.js i kuka nisu enumerable.
+  // js/main.js postavlja svoja imena običnim pridruživanjem (enumerable); imena iz js/studio.js, js/notebook.js i kuka nisu enumerable.
   const problemi = await page.evaluate(([imena, cita, skrivena]) => {
     const out = [];
     for (const n of imena) {
@@ -51,7 +53,7 @@ let failed = 0;
     }
     for (const n of cita) { try { (function () { 'use strict'; window[n] = 1; })(); out.push(n + ': pisanje nije bacilo'); } catch (e) { if (!(e instanceof TypeError)) out.push(n + ': ' + e.name); } }
     return out;
-  }, [MOST_IMENA, Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'cita'), ['Platno', ...Object.keys(MOST_PLATNO), ...KUKE]]);
+  }, [MOST_IMENA, Object.keys(PAKETI).filter((n) => PAKETI[n] === 'cita'), ['Platno', ...Object.keys(PAKETI), ...KUKE]]);
   if (problemi.length) { failed++; console.error('most: ', problemi); } else console.log('most: sva imena su zamjenjiva svojstva window, let imena bez settera');
   await ctx.close();
 }

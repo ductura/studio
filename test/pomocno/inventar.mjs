@@ -26,9 +26,9 @@ import estraverse from 'estraverse';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SNIMKA = join(root, 'test', 'globalna-imena.json');
 const PLATNO = ['studio.js', 'notebook.js'];
-// Skripte iz index.html čiji je izlaz paket ES modula, a izvor je modul (Platno K6): naziv skripte -> izvor u src/js.
-// Analiza ih vodi pod nazivom skripte (studio.js), kao i prije selidbe, pa snimka ostaje usporediva.
-export const IZVORI_PAKETA = { 'studio.js': 'platno/studio.js' };
+// Skripte iz index.html čiji je izlaz paket ES modula, a izvor je modul (Platno K6 i K7): naziv skripte -> izvor u src/js.
+// Analiza ih vodi pod nazivom skripte (studio.js, notebook.js), kao i prije selidbe, pa snimka ostaje usporediva.
+export const IZVORI_PAKETA = { 'studio.js': 'platno/studio.js', 'notebook.js': 'biljeznica/biljeznica.js' };
 const SKRIPTE = /<script[^>]* src="js\/([^"?]+\.js)/g;
 
 // Datoteke klasičnih skripti: one iz index.html i lijene skupine; paketi (main.js) nisu izvorne datoteke.

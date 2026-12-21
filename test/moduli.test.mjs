@@ -6,12 +6,13 @@ import { webcrypto } from 'node:crypto';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
+import { loadModules, run, ORDER, EAGER } from './pomocno/moduli.mjs';
 import { jsSources, root } from './pomocno/izvori.mjs';
 import { bundle, BUNDLES, MODULE_SOURCES } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
-import { IMENA as KUKE, KLASICNA } from '../src/js/ljuska/kuke.js';
+import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
 import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
+import { MOST_BILJEZNICA, ugradi as ugradiBiljeznicu } from '../src/js/biljeznica/most.js';
 import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -67,21 +68,20 @@ test('Kuke: globalno ime je accessor nad registrom, omot iz klasične skripte vi
   assert.deepEqual(plain(run(g, 'tragovi')), ['a', 'c', 'b']);
 });
 
-// Platno K5: kuke koje su još deklaracije klasičnih skripti: `Kuke.x` čita i piše golo globalno ime, pa omot (Kuke.omotaj) i
-// klasičan poziv `x()` vode na isto, a redoslijed omota je redoslijed izvršavanja.
-test('Kuke: klasična imena (deklaracije) su accessori nad golim globalnim imenom', () => {
+// Platno K7: `exportNote` je zadnja kuka koja je bila deklaracija klasične skripte; sada je i ona accessor nad `Kuke`, pa omot
+// (Kuke.omotaj ili golo pisanje `exportNote = ...`) i poziv `Kuke.exportNote()` vode na isto, a redoslijed omota je redoslijed izvršavanja.
+test('Kuke: exportNote je accessor nad registrom (pohrana u Kuke), omoti idu redom', () => {
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
-  run(g, `var tragovi = []; ${KLASICNA.map((i) => `function ${i}(a) { tragovi.push('${i}'); return a; }`).join('\n')}`);
-  for (const ime of KLASICNA) {
-    run(g, `Kuke.omotaj('${ime}', (izv) => function (a) { tragovi.push('w1'); return izv.apply(this, arguments); });`);
-    run(g, `Kuke.omotaj('${ime}', (izv) => function (a) { tragovi.push('w2'); return izv.apply(this, arguments); });`);
-    assert.equal(run(g, `Kuke.${ime} === ${ime}`), true, ime);
-    assert.equal(run(g, `Kuke.${ime}(7)`), 7, ime);
-    assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', ime], ime);
-    assert.equal(run(g, `${ime}(8)`), 8, ime);
-    assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', ime], ime);
-  }
+  assert.equal(run(g, 'Kuke.exportNote'), null, 'do paketa js/notebook.js nema glave lanca');
+  run(g, `var tragovi = []; Kuke.exportNote = function (a) { tragovi.push('exportNote'); return a; };`);
+  run(g, `Kuke.omotaj('exportNote', (izv) => function (a) { tragovi.push('w1'); return izv.apply(this, arguments); });`);
+  run(g, `exportNote = (function (izv) { return function (a) { tragovi.push('w2'); return izv.apply(this, arguments); }; })(exportNote);`);
+  assert.equal(run(g, 'Kuke.exportNote === exportNote'), true);
+  assert.equal(run(g, 'Kuke.exportNote(7)'), 7);
+  assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', 'exportNote']);
+  assert.equal(run(g, 'exportNote(8)'), 8);
+  assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', 'exportNote']);
 });
 
 // Platno K6: studio.js je paket (modul) na istom mjestu u nizu skripti; klasične skripte ga vide samo kroz most.
@@ -93,37 +93,47 @@ test('paket js/studio.js: ulaz platno.mjs, isto mjesto u nizu, izvor ne ide u di
   assert.ok(!jsSources().includes('src/js/studio.js'), 'klasična studio.js ne smije postojati uz paket');
 });
 
-test('most platna: tablica je točno ono što studio.js izvozi i što druge skripte čitaju', () => {
+// Isto za oba paketa (Platno K6 i K7): tablica mosta je točno ono što modul izvozi i što druge skripte čitaju.
+const PAKETI = [
+  { skripta: 'studio.js', most: MOST_PLATNO, dodatniIzvoz: [] },
+  { skripta: 'notebook.js', most: MOST_BILJEZNICA, dodatniIzvoz: ['pokreni'] }, // pokreni(): zove ga ulaz, ne čita ga nitko drugi
+];
+test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skripte čitaju', () => {
   const izvori = ucitajIzvore();
-  const { ast, g } = vrhnjiOpseg(izvori['studio.js']);
-  const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
-  const izvezeno = ast.body.filter((n) => n.type === 'ExportNamedDeclaration').flatMap((n) => n.specifiers.map((x) => x.exported.name)).sort();
-  const bezKuka = Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] !== 'kuka').sort();
-  assert.deepEqual(izvezeno, bezKuka, 'export u studio.js i MOST_PLATNO (bez kuka) moraju biti isti popis');
-  // Vrsta u tablici prema deklaraciji: let je getter, ostalo vrijednost; kuke su deklarirane funkcije koje studio.js registrira u Kuke.
-  for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
-    assert.ok(deklarirano.has(ime), `${ime} nije deklariran u studio.js`);
-    if (vrsta === 'cita') assert.equal(deklarirano.get(ime), 'let', ime);
-    else assert.notEqual(deklarirano.get(ime), 'let', ime);
-    if (vrsta === 'kuka') assert.ok(KUKE.includes(ime) && deklarirano.get(ime) === 'fn', ime);
-  }
-  assert.deepEqual(KUKE.filter((n) => !['modal', 'download'].includes(n)).sort(), Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'kuka').sort());
-  // Svako ime iz studio.js koje druga klasična skripta čita (kao slobodni identifikator) mora biti u tablici.
-  const citana = new Map();
-  for (const [f, src] of Object.entries(izvori)) {
-    if (f === 'studio.js') continue;
-    for (const r of vrhnjiOpseg(src).g.through) if (deklarirano.has(r.identifier.name)) citana.set(r.identifier.name, f);
-  }
-  const nedostaje = [...citana].filter(([n]) => !(n in MOST_PLATNO)).map(([n, f]) => `${n} (${f})`);
-  assert.deepEqual(nedostaje, [], 'ime iz studio.js čita klasična skripta, a nije u src/js/platno/most.js');
-  // Obratno: ime u tablici koje nitko ne čita je mrtvo (brisati), 
-  const mrtva = Object.keys(MOST_PLATNO).filter((n) => !citana.has(n) && !KUKE.includes(n));
-  assert.deepEqual(mrtva, [], 'imena u mostu koja nijedna klasična skripta ne čita');
-  // Klasične skripte ne smiju na vrhu deklarirati ime mosta (globalna deklaracija bi se sudarila s accessorom).
-  for (const [f, src] of Object.entries(izvori)) {
-    if (f === 'studio.js') continue;
-    const vlastita = vrhnjiOpseg(src).g.variables.filter((v) => v.defs.length).map((v) => v.name);
-    assert.deepEqual(vlastita.filter((n) => n in MOST_PLATNO), [], `${f} deklarira ime mosta`);
+  const sviMostovi = PAKETI.flatMap((p) => Object.keys(p.most));
+  assert.equal(new Set(sviMostovi).size, sviMostovi.length, 'ime je u mostu samo jednog paketa');
+  assert.deepEqual(KUKE.filter((n) => !['modal', 'download'].includes(n)).sort(),
+    PAKETI.flatMap((p) => Object.keys(p.most).filter((n) => p.most[n] === 'kuka')).sort());
+  for (const { skripta, most, dodatniIzvoz } of PAKETI) {
+    const { ast, g } = vrhnjiOpseg(izvori[skripta]);
+    const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
+    const izvezeno = ast.body.filter((n) => n.type === 'ExportNamedDeclaration').flatMap((n) => n.specifiers.map((x) => x.exported.name)).sort();
+    const bezKuka = [...Object.keys(most).filter((n) => most[n] !== 'kuka'), ...dodatniIzvoz].sort();
+    assert.deepEqual(izvezeno, bezKuka, `export u ${skripta} i most (bez kuka) moraju biti isti popis`);
+    // Vrsta u tablici prema deklaraciji: let je getter, ostalo vrijednost; kuke su deklarirane funkcije koje paket registrira u Kuke.
+    for (const [ime, vrsta] of Object.entries(most)) {
+      assert.ok(deklarirano.has(ime), `${ime} nije deklariran u ${skripta}`);
+      if (vrsta === 'cita') assert.equal(deklarirano.get(ime), 'let', ime);
+      else assert.notEqual(deklarirano.get(ime), 'let', ime);
+      if (vrsta === 'kuka') assert.ok(KUKE.includes(ime) && deklarirano.get(ime) === 'fn', ime);
+    }
+    // Svako ime iz paketa koje druga skripta (klasična ili drugi paket) čita kao slobodni identifikator mora biti u tablici.
+    const citana = new Map();
+    for (const [f, src] of Object.entries(izvori)) {
+      if (f === skripta) continue;
+      for (const r of vrhnjiOpseg(src).g.through) if (deklarirano.has(r.identifier.name)) citana.set(r.identifier.name, f);
+    }
+    const nedostaje = [...citana].filter(([n]) => !(n in most)).map(([n, f]) => `${n} (${f})`);
+    assert.deepEqual(nedostaje, [], `ime iz ${skripta} čita druga skripta, a nije u mostu paketa`);
+    // Obratno: ime u tablici koje nitko ne čita je mrtvo (brisati).
+    const mrtva = Object.keys(most).filter((n) => !citana.has(n) && !KUKE.includes(n));
+    assert.deepEqual(mrtva, [], `imena u mostu (${skripta}) koja nijedna druga skripta ne čita`);
+    // Druge skripte ne smiju na vrhu deklarirati ime mosta (globalna deklaracija bi se sudarila s accessorom).
+    for (const [f, src] of Object.entries(izvori)) {
+      if (f === skripta) continue;
+      const vlastita = vrhnjiOpseg(src).g.variables.filter((v) => v.defs.length).map((v) => v.name);
+      assert.deepEqual(vlastita.filter((n) => n in most), [], `${f} deklarira ime mosta`);
+    }
   }
 });
 
@@ -154,6 +164,48 @@ test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nep
   assert.throws(() => { obican.surface = 5; }, TypeError);
   for (const ime of Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'kuka')) assert.ok(!Object.getOwnPropertyDescriptor(cilj, ime), `${ime} postavlja izlozi (Kuke)`);
   assert.throws(() => ugradi({}, {}), /ne izvozi/);
+});
+
+test('ugradi (biljeznica): let je getter bez settera, ostalo nepisiva vrijednost, kuka se preskače, nedostajući izvoz baca', () => {
+  let view = 'ink';
+  const B = {};
+  for (const [ime, vrsta] of Object.entries(MOST_BILJEZNICA)) {
+    if (vrsta === 'cita') Object.defineProperty(B, ime, { get: () => view, enumerable: true });
+    else if (vrsta === 'vrijednost') B[ime] = { ime };
+  }
+  const cilj = {};
+  ugradiBiljeznicu(B, cilj);
+  assert.equal(cilj.view, 'ink');
+  view = 'text';
+  assert.equal(cilj.view, 'text', 'getter prati promjenu u modulu');
+  assert.equal(Object.getOwnPropertyDescriptor(cilj, 'view').set, undefined);
+  for (const ime of ['requestedView', 'startBoth', 'editor']) {
+    const d = Object.getOwnPropertyDescriptor(cilj, ime);
+    assert.deepEqual([d.writable, d.configurable, d.enumerable], [false, true, false], ime);
+  }
+  assert.throws(() => { 'use strict'; cilj.view = 1; }, TypeError);
+  assert.throws(() => { 'use strict'; cilj.editor = 1; }, TypeError);
+  assert.ok(!Object.getOwnPropertyDescriptor(cilj, 'exportNote'), 'exportNote postavlja izlozi (Kuke)');
+  assert.throws(() => ugradiBiljeznicu({}, {}), /ne izvozi/);
+});
+
+// Platno K7: notebook.js je paket (modul) na istom (27.) mjestu u nizu skripti; usmjeravanje po adresi je `pokreni()`.
+test('paket js/notebook.js: ulaz biljeznica.mjs, isto mjesto u nizu, izvor ne ide u dist/app, pokretanje nakon mosta', () => {
+  assert.equal(BUNDLES['js/notebook.js'], 'js/biljeznica.mjs');
+  for (const m of ['js/biljeznica.mjs', 'js/biljeznica']) assert.ok(MODULE_SOURCES.includes(m), m);
+  const redom = EAGER.slice(EAGER.indexOf('bilj13'), EAGER.indexOf('bilj13') + 3);
+  assert.deepEqual(redom, ['bilj13', 'notebook', 'paket12']);
+  assert.ok(!jsSources().includes('src/js/notebook.js'), 'klasična notebook.js ne smije postojati uz paket');
+  const ulaz = readFileSync(join(root, 'src/js/biljeznica.mjs'), 'utf8');
+  assert.ok(ulaz.indexOf('ugradi(B, globalThis)') > 0 && ulaz.indexOf('ugradi(B, globalThis)') < ulaz.indexOf('B.pokreni()'), 'most prije pokreni()');
+  // Modul na vrhu ne pokreće ništa: startStudio() i usmjeravanje su unutar pokreni(), pa ih ulaz zove tek nakon mosta.
+  const { ast } = vrhnjiOpseg(readFileSync(join(root, 'src/js/biljeznica/biljeznica.js'), 'utf8'));
+  const pozivi = ast.body.filter((n) => n.type === 'ExpressionStatement' && n.expression.type === 'CallExpression' && n.expression.callee.type === 'Identifier').map((n) => n.expression.callee.name);
+  assert.deepEqual(pozivi, [], 'goli pozivi na vrhu biljeznica.js');
+  const pokreni = ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id.name === 'pokreni');
+  assert.ok(pokreni, 'pokreni() postoji');
+  const prvi = pokreni.body.body[0];
+  assert.equal(prvi.expression?.callee?.name, 'startStudio', 'pokreni() počinje s startStudio()');
 });
 
 test('platno/pristup.js izvozi globalThis.Platno, ne vlastitu kopiju', async () => {

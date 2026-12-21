@@ -1,4 +1,8 @@
-'use strict';
+// Paket js/notebook.js (P-048, Platno K7): ES modul, ulaz src/js/biljeznica.mjs. Kod je isti kao u klasičnoj skripti; mijenja se samo
+// mjesto imena: ono što druge skripte čitaju izlaže biljeznica/most.js (export niže), `exportNote` živi u `Kuke`, a usmjeravanje po
+// adresi (zadnji dio nekadašnje skripte) je funkcija `pokreni()` koju ulaz zove nakon mosta. Tijelo `pokreni()` nije uvučeno, da
+// razlika prema klasičnoj skripti ostane čitljiva.
+Object.assign(Kuke,{exportNote});
 const app=$('app'),editor=$('editor'),textFrame=$('replayText'),scrollText=$('scrollText');
 let view='ink',written='',idx=0,selection=null,redoWriting=[],undoWriting=[],lastInput=0,composing=false,pasting=false,previousType='',lastReplay=-1,previousDoc=null;
 const viewButtons=[...document.querySelectorAll('#modes button')];
@@ -419,6 +423,7 @@ function exportNote(){
 }
 const requestedView=new URLSearchParams(location.search);
 const startBoth=requestedView.get('prikaz')==='oboje'||document.documentElement.hasAttribute('data-portable');
+function pokreni(){
 startStudio();
 if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get('primjer')==='studio11'){
  home11(requestedView.get('primjer')==='studio11'?'examples':'all');
@@ -473,3 +478,10 @@ if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get
 }
 
 document.body.classList.remove('boot11');
+}
+// Ono što druge (klasične) skripte čitaju: živi izvoz, a globalna imena postavlja biljeznica/most.js. Popis mora biti jednak
+// MOST_BILJEZNICA (osim kuka); test/moduli.test.mjs to provjerava.
+export {
+ view,app,editor,textFrame,scrollText,countWords,noteSummary,changeView,createNote,loadWriting,showReplayView,updateWriting,
+ renderWriting,focusSaved,recordText,sketchCanvas,refreshArt,transfer,backup,plainCopy8,requestedView,startBoth,pokreni
+};
