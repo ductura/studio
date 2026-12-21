@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// P-002: nijedna povreda Content-Security-Policyja na zaslonima, u svih 12 studija i oglednim primjerima.
+// P-002: nijedna povreda Content-Security-Policyja na zaslonima, u svih studija i oglednim primjerima.
 // Provjerava samostalni HTML (file://) i dist/app preko poslužitelja (PORT, zadano 5291).
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/csp.mjs
 import { spawn } from 'node:child_process';

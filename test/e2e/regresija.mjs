@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Regresijski skup V11 u pravom pregledniku (P-047). Tokovi koje plan V7 do V12 navodi kao provjerene
-// u Studiju 10 i 11: otvaranje svih 12 studija, kat i platno, note, reprodukcija, izdvajanje objekta,
+// u Studiju 10 i 11: otvaranje svih studija, kat i platno, note, reprodukcija, izdvajanje objekta,
 // usporedba triju rješenja, pregled za nastavnika, oporavak, šifrirana kopija, ponovno učitavanje.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/regresija.mjs
 // Svaki tok radi u svježem profilu preglednika (zasebna IndexedDB), osim toka ponovnog učitavanja.
@@ -60,7 +60,7 @@ async function flow(name, fn) {
   } finally { await s?.ctx.close(); }
 }
 
-await flow('otvaranje svih 12 studija', async ({ page }) => {
+await flow('otvaranje svih studija', async ({ page }) => {
   for (const key of STUDIOS) {
     await studios(page);
     await page.locator(`.studioCard[data-mode=${key}] .startStudy`).click();

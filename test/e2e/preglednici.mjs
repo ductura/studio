@@ -78,7 +78,7 @@ for (const [naziv, url] of [['samostalni HTML', file], ['dist/app', app]]) {
   });
 }
 
-await tok('svih 12 studija', async (page) => {
+await tok('svih studija', async (page) => {
   await open(page);
   for (const k of STUDIJI) {
     for (const ogledni of [false, true]) {
