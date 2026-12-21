@@ -43,7 +43,7 @@ const dc=()=>({
  wires:[[1,2],[3,4],[5,6],[5,8],[7,9],[9,0]],selected:2
 });
 function validDC(s){
- return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&(o.ph===undefined||inRange(o.ph,-180,180))&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):!!spec[o.type]&&inRange(o.n,spec[o.type][1],spec[o.type][2])))&&(s.ac===undefined||(!!s.ac&&inRange(s.ac.f,AC_MIN,AC_MAX)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
+ return !!s&&Array.isArray(s.parts)&&int(s.parts.length,1,28)&&s.parts.every((o,i)=>o&&int(o.r,0,3)&&(o.ph===undefined||inRange(o.ph,-180,180))&&inRange(o.x,42,558)&&inRange(o.y,60,296)&&(i===0?o.type==='V'&&inRange(o.n,.1,48):o.type==='S'?int(o.n,0,1):!!spec[o.type]&&inRange(o.n,spec[o.type][1],spec[o.type][2])))&&(s.ac===undefined||(!!s.ac&&inRange(s.ac.f,AC_MIN,AC_MAX)))&&(s.tran===undefined||(!!s.tran&&inRange(s.tran.t,TRAN_MIN,TRAN_MAX)))&&int(s.selected,0,s.parts.length-1)&&Array.isArray(s.wires)&&s.wires.length<=128&&s.wires.every(p=>Array.isArray(p)&&p.length===2&&p[0]!==p[1]&&p.every(id=>int(id,0,2*s.parts.length-1)));
 }
 // Idealni naponski izvori (jedan ili više), strujni izvori i linearni otpori. Vodiči i zatvorene sklopke
 // spajaju čvorove, zatim modificirana analiza čvorova: naponi čvorova i struje
@@ -196,9 +196,93 @@ function sweepAC(s,part,fmin,fmax,count=60){
 }
 // Raspon odziva: tri dekade oko odabrane frekvencije, unutar dopuštenih granica.
 const sweepRange=f=>[Math.max(AC_MIN,f/1000),Math.min(AC_MAX,f*1000)];
+// Prijelazna pojava (P-061): izvori se uključuju u t=0, kondenzatori i zavojnice počinju prazni. Fiksni korak h,
+// implicitna trapezna metoda; prvi korak je unazadni Euler (guši titranje koje trapezna metoda ima na skoku izvora).
+// Kondenzator i zavojnica postaju vodljivost g i strujni izvor Ieq (struja od priključka 0 prema 1 je g·u+Ieq), pa je
+// matrica stalna i invertira se jednom po vrsti koraka. Obuhvaća V, A, R, L (žaruljica kao otpor), C, H i S; ovisni izvori
+// nisu podržani. Rezultat: t[] i po elementu u[] (napon priključak 0 minus 1; za naponski izvor plus minus minus) i i[]
+// (struja od 0 prema 1; izvor daje struju iz plus priključka u krug, zatvorena sklopka null). `error` za kratki spoj,
+// singularan krug i nedopuštene parametre.
+const TRAN_MIN=1e-6,TRAN_MAX=100,TRAN_STEPS=2000;
+function solveTransient(s,{tEnd=.01,steps=400}={}){
+ const bad=error=>({error,t:[],readings:[]});
+ if(!(tEnd>=TRAN_MIN&&tEnd<=TRAN_MAX))return bad('Trajanje mora biti između 1 µs i 100 s.');
+ if(!Number.isInteger(steps)||steps<2||steps>TRAN_STEPS)return bad('Broj koraka mora biti između 2 i '+TRAN_STEPS+'.');
+ const parts=s.parts,h=tEnd/steps,ids=parts.flatMap((_,i)=>[i*2,i*2+1]);
+ const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
+ for(const [a,b] of s.wires)ids[root(a)]=root(b);
+ parts.forEach((o,i)=>{if(o.type==='S'&&o.n)ids[root(2*i)]=root(2*i+1);});
+ const pins=ids.map((_,i)=>root(i)),ground=pins[0],dyn=o=>o.type==='C'||o.type==='H';
+ const sources=parts.flatMap((o,i)=>o.type==='V'?[i]:[]);
+ if(sources.some(i=>pins[2*i]===pins[2*i+1]))return bad('Kratki spoj izvora. Ukloni vod ili otvori sklopku.');
+ const edges=parts.flatMap((o,i)=>o.type!=='A'&&o.type!=='S'&&pins[2*i]!==pins[2*i+1]?[[pins[2*i],pins[2*i+1]]]:[]);
+ const seen=new Set([ground]);
+ for(let grow=true;grow;){grow=false;for(const [a,b] of edges)if(seen.has(a)!==seen.has(b)){seen.add(a);seen.add(b);grow=true;}}
+ const nodes=[...seen].filter(k=>k!==ground),n=nodes.length,size=n+sources.length;
+ const at=k=>k===ground?-1:nodes.indexOf(k),on=i=>seen.has(pins[2*i])&&pins[2*i]!==pins[2*i+1];
+ const gOf=(o,first)=>o.type==='C'?(first?1:2)*o.n/h:o.type==='H'?h/((first?1:2)*o.n):1/o.n;
+ const inverse=first=>{
+   const M=Array.from({length:size},(_,r)=>[...Array(size).fill(0),...Array.from({length:size},(_,c)=>+(r===c))]);
+   parts.forEach((o,i)=>{
+     if(!on(i)||!(o.type==='R'||o.type==='L'||dyn(o)))return;
+     const g=gOf(o,first),p=at(pins[2*i]),q=at(pins[2*i+1]);
+     if(p>=0)M[p][p]+=g;
+     if(q>=0)M[q][q]+=g;
+     if(p>=0&&q>=0){M[p][q]-=g;M[q][p]-=g;}
+   });
+   sources.forEach((si,k)=>{
+     const p=at(pins[2*si+1]),q=at(pins[2*si]),row=n+k;
+     if(p>=0){M[p][row]-=1;M[row][p]+=1;}
+     if(q>=0){M[q][row]+=1;M[row][q]-=1;}
+   });
+   const scale=M.map(r=>Math.max(...r.slice(0,size).map(Math.abs)));
+   for(let i=0;i<size;i++){
+     let best=i;for(let r=i+1;r<size;r++)if(Math.abs(M[r][i])>Math.abs(M[best][i]))best=r;
+     [M[i],M[best]]=[M[best],M[i]];[scale[i],scale[best]]=[scale[best],scale[i]];
+     if(!(Math.abs(M[i][i])>1e-11*scale[i]))return null;
+     const pivot=M[i][i];for(let j=0;j<2*size;j++)M[i][j]/=pivot;
+     for(let r=0;r<size;r++)if(r!==i){const f=M[r][i];if(f)for(let j=0;j<2*size;j++)M[r][j]-=f*M[i][j];}
+   }
+   return M.map(r=>r.slice(size));
+ };
+ const firstInv=inverse(true),nextInv=inverse(false);
+ if(!firstInv||!nextInv)return bad('Krug nema jedinstveno rješenje (npr. petlja samo od izvora i zavojnice ili otok bez veze s masom).');
+ const u=parts.map(()=>0),cur=parts.map(()=>0),out=parts.map(()=>({u:[0],i:[0]})),t=[0];
+ for(let step=1;step<=steps;step++){
+   const first=step===1,rhs=Array(size).fill(0),ieq=parts.map(()=>0);
+   parts.forEach((o,i)=>{
+     const a=at(pins[2*i]),b=at(pins[2*i+1]);
+     if(o.type==='A'&&seen.has(pins[2*i])&&seen.has(pins[2*i+1])&&pins[2*i]!==pins[2*i+1]){
+       if(b>=0)rhs[b]+=o.n;
+       if(a>=0)rhs[a]-=o.n;
+     }
+     if(!dyn(o)||!on(i))return;
+     const g=gOf(o,first);
+     ieq[i]=o.type==='C'?-(g*u[i]+(first?0:cur[i])):cur[i]+(first?0:g*u[i]);
+     if(a>=0)rhs[a]-=ieq[i];
+     if(b>=0)rhs[b]+=ieq[i];
+   });
+   sources.forEach((si,k)=>{rhs[n+k]=parts[si].n;});
+   const x=(first?firstInv:nextInv).map(r=>r.reduce((acc,c,j)=>acc+c*rhs[j],0));
+   const node=k=>at(pins[k])>=0?x[at(pins[k])]:0;
+   t.push(step*h);
+   parts.forEach((o,i)=>{
+     const un=node(2*i)-node(2*i+1);let c;
+     if(o.type==='V')c=x[n+sources.indexOf(i)];
+     else if(o.type==='A')c=on(i)?o.n:0;
+     else if(o.type==='S')c=o.n?null:0;
+     else if(!on(i))c=0;
+     else c=dyn(o)?gOf(o,first)*un+ieq[i]:un/o.n;
+     u[i]=un;cur[i]=c||0;
+     out[i].u.push(o.type==='V'?-un:un);out[i].i.push(c);
+   });
+ }
+ return {error:null,h,t,readings:out};
+}
 // Netlista u obliku SPICE (čvor 0 je masa). Zatvorena sklopka je otpor 1 mΩ, otvorena je komentar. Strujni izvor
 // I n+ n- teče kroz izvor od n+ prema n-, pa struja izlazi na plus priključku kao u solve(). Kondenzator (C) i zavojnica (L)
-// su stvarni elementi: .op ih rješava kao prekid i kratki spoj. Žaruljica je otpornik RL.
+// su stvarni elementi: .op ih rješava kao prekid i kratki spoj. Žaruljica je otpornik RL. `.tran` ide s UIC (nulti
+// početni uvjeti), kao solveTransient.
 function netlist(s){
  const ids=s.parts.flatMap((_,i)=>[i*2,i*2+1]);
  const root=k=>ids[k]===k?k:(ids[k]=root(ids[k]));
@@ -216,6 +300,7 @@ function netlist(s){
  }
  out.push('.op');
  if(s.ac){const [lo,hi]=sweepRange(s.ac.f);out.push('.ac dec 20 '+q(lo)+' '+q(hi));}
+ if(s.tran)out.push('.tran '+q(s.tran.t/200)+' '+q(s.tran.t)+' UIC');
  out.push('.end');
  return out.join('\n')+'\n';
 }
@@ -357,14 +442,38 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    const pts=data.flatMap((d,k)=>db[k]===null?[]:[X(d.f).toFixed(1)+','+Y(clamp(db[k],low,top)).toFixed(1)]);
    add('polyline',{points:pts.join(' '),fill:'none',stroke:mint,'stroke-width':2});
  }
+ const tranBox=document.createElementNS(NS,'svg'),tranText=el('small','',panel);
+ tranBox.setAttribute('viewBox','0 0 300 250');tranBox.setAttribute('role','img');tranBox.style.cssText='width:100%;height:auto;background:'+bg+';border-radius:8px';panel.insertBefore(tranBox,tranText);
+ // Prijelazna pojava odabranog elementa: napon i struja kroz vrijeme, dva grafa s označenim osima i tekstualni opis.
+ function drawTran(){
+   tranBox.replaceChildren();tranBox.style.display=tranText.style.display=s.tran?'':'none';if(!s.tran)return;
+   const add=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;tranBox.appendChild(e);};
+   const label=(x,y,txt,anchor)=>add('text',{x,y,fill:muted,'font-size':11,'text-anchor':anchor},txt);
+   const r=solveTransient(s,{tEnd:s.tran.t,steps:400});
+   if(r.error){label(10,70,r.error,'start');tranText.textContent=r.error;tranBox.setAttribute('aria-label',r.error);return;}
+   const d=r.readings[s.selected],name=names[s.parts[s.selected].type],T=s.tran.t,notes=[];
+   [['Napon','V',d.u,mint,10],['Struja','A',d.i,gold,135]].forEach(([title,unit,y,color,top])=>{
+     const ok=y.filter(x=>x!==null),hi=Math.max(...ok,0),lo=Math.min(...ok,0),span=hi-lo||1;
+     const X=k=>66+k/(y.length-1)*220,Y=v=>top+95-(v-lo)/span*85;
+     add('line',{x1:66,x2:286,y1:Y(0),y2:Y(0),stroke:'#2a343c'});add('line',{x1:66,x2:66,y1:top+10,y2:top+95,stroke:'#2a343c'});
+     label(62,top+14,quantity(hi,unit),'end');label(62,top+95,quantity(lo,unit),'end');
+     label(66,top+108,'0 s','start');label(286,top+108,quantity(T,'s'),'end');label(176,top+108,title+' ('+unit+') kroz vrijeme','middle');
+     if(ok.length)add('polyline',{points:y.flatMap((v,k)=>v===null?[]:[X(k).toFixed(1)+','+Y(v).toFixed(1)]).join(' '),fill:'none',stroke:color,'stroke-width':2});
+     const end=y[y.length-1];notes.push(title.toLowerCase()+' u vremenu 0 do '+quantity(T,'s')+': najveći '+quantity(hi,unit)+', najmanji '+quantity(lo,unit)+', na kraju '+quantity(end,unit));
+   });
+   const text=name+', prijelazna pojava od uključenja izvora: '+notes.join('; ')+'.';
+   tranBox.setAttribute('aria-label',text);tranText.textContent=text;
+ }
  function refresh(){
    edit.replaceChildren();
    const i=s.selected,o=s.parts[i],res=s.ac?solveAC(s,s.ac.f):solve(s),r=res.readings[i];
    desc.textContent=v.start!=null?'Odaberi drugi priključak. Ponovni dodir prvoga prekida spajanje.':'Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.';
    meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(o.type!=='V'?'Struja prvog izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+(s.ac&&r.u!==null?' ∠'+fmt(r.phU)+'°':'')+'   '+quantity(r.amp,'A')+(s.ac?' ∠'+fmt(r.phI)+'°':'')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
-   drawBode();
+   drawBode();drawTran();
    const mode=row(edit);
    button(mode,s.ac?'Analiza: AC (prijeđi na DC)':'Analiza: DC (prijeđi na AC)',()=>{if(s.ac)delete s.ac;else s.ac={f:1000};record(s.ac?'Analiza AC':'Analiza DC');});
+   button(mode,s.tran?'Prijelazna pojava: uključena':'Prijelazna pojava: isključena',()=>{if(s.tran)delete s.tran;else s.tran={t:.01};record(s.tran?'Prijelazna pojava uključena':'Prijelazna pojava isključena');});
+   if(s.tran)number(edit,'Trajanje u s',s.tran.t,TRAN_MIN,TRAN_MAX,v=>{s.tran.t=v;record('Promijenjeno trajanje');});
    if(s.ac)number(edit,'Frekvencija u Hz',s.ac.f,AC_MIN,AC_MAX,f=>{s.ac.f=f;record('Promijenjena frekvencija');});
    if(v.wire!=null){
      el('strong','Vodič '+(v.wire+1),edit);
@@ -719,5 +828,5 @@ Studiji.exporter('music',s=>download(new Blob([toMidi(s)],{type:'audio/midi'}),'
 if(typeof registerStudio10==='function'){
  registerStudio10('circuit',circuit);registerStudio10('music',keyboard);
 }
-if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,solveAC,sweepAC,sweepRange,toMidi,netlist,cProgram,validDC,quantize,parseMidi,compensate};
+if(typeof module!=='undefined')module.exports={circuit,keyboard,solve,solveAC,sweepAC,sweepRange,solveTransient,toMidi,netlist,cProgram,validDC,quantize,parseMidi,compensate};
 })();
