@@ -8,16 +8,15 @@ import assert from 'node:assert/strict';
 import { launch, serve, file } from './podaci-pomocno.mjs';
 
 const seeds = Number(process.argv[2]) || 10;
-let browser = await launch();const IST = process.env.ISTRAGA;
+const browser = await launch();
 const server = await serve();
-const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']].slice(IST ? 1 : 0);
+const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']];
 let failed = 0;
 const OPS = ['open', 'nest', 'escape', 'escapeOpen', 'goBack', 'closeBtn', 'lazy', 'lazyBack', 'userBack'];
 
 for (const [name, url] of targets) {
   const prije = failed;
   for (let seed = 1; seed <= seeds; seed++) {
-    if (IST === 'svjez') { await browser.close(); browser = await launch(); }
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
     const navs = [], errors = [], log = [];
@@ -31,7 +30,6 @@ for (const [name, url] of targets) {
         History.prototype.pushState = function (...a) { try { window.__push++; return push.apply(this, a); } catch (e) { window.__iznimke.push('pushState ' + window.__push + ' ' + e); throw e; } };
         if (window.navigation?.traverseTo) { const t = Navigation.prototype.traverseTo; Navigation.prototype.traverseTo = function (...a) { const r = t.apply(this, a); r.committed?.catch((e) => window.__iznimke.push('traverseTo ' + e)); return r; }; }
       });
-      if (IST === 'beznav') await page.addInitScript(() => { delete window.navigation; Object.defineProperty(window, 'navigation', { value: undefined, configurable: true }); });
       await page.goto('about:blank');
       await page.goto(url + '?prikaz=plan');
       await page.waitForFunction(() => typeof Ux13 !== 'undefined' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });

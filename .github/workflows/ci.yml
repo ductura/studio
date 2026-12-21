@@ -78,30 +78,12 @@ jobs:
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node test/e2e/ucitavanje.mjs
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/povijest.mjs 3
-
-  istraga:
-    name: Istraga (${{ matrix.v }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { v: [zajednicki, svjez, beznav, studiji] } }
-    env: { PREGLEDNIK: webkit, ISTRAGA: "${{ matrix.v }}" }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
-      - run: npm ci && npx --no-install playwright install --with-deps webkit && npm run build
-      - if: matrix.v != 'studiji'
-        run: DEBUG=pw:browser timeout 660 node test/e2e/povijest.mjs 30 2>debug.txt || true
-      - if: matrix.v == 'studiji'
-        run: for i in $(seq 1 9); do timeout 120 node test/e2e/preglednici.mjs svih || true; done
-      - if: always()
-        run: echo DEBUG-KRAJ; grep -vE '<launch|<ws' debug.txt | cut -c1-400 | tail -80; free -m; sudo dmesg | tail -15
+        # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
+        run: node test/e2e/povijest.mjs 20
 
   ci-ok:
     if: ${{ always() }}
-    needs: [secret-scan, dependency-review, test, e2e]
+    needs: [secret-scan, dependency-review, test, e2e, preglednici]
     uses: ductura/.github/.github/workflows/ci-ok.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
     with:
       results: ${{ toJSON(needs) }}
