@@ -6,7 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch } from './preglednik.mjs';
+import { launch, obavijestMotora } from './preglednik.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
@@ -59,7 +59,7 @@ for (const [name, viewport] of [['mob', { width: 390, height: 844 }], ['desk', {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
   for (const q of pages) {
     await page.goto(file + q);
     await page.waitForTimeout(1500);

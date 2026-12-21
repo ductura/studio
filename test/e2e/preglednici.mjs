@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { devices } from 'playwright';
-import { file, launch, out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
+import { file, launch, obavijestMotora, out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
 
 mkdirSync(out, { recursive: true });
 const browser = await launch();
@@ -26,7 +26,7 @@ async function tok(naziv, fn, options = DESKTOP) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror ${e} ${String(e.stack || '').split('\n')[1] || ''}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push('console ' + m.text().slice(0, 300)); });
+  page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(`console ${m.text().slice(0, 300)} @${m.location().url}`); });
   try {
     await fn(page, errors);
     assert.deepEqual(errors, [], 'pogreške u stranici');
@@ -99,7 +99,7 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   const box = await skica(page, 'Probni rad');
   const prazno = await pikseli(page);
   await potez(page, box); await potez(page, box, 60);
-  const s = await page.evaluate(() => doc.strokes.map((x) => ({ input: x.input, n: x.p.length, ok: x.p.every(Ink.validPoint) })));
+  const s = await page.evaluate(() => doc.strokes.map((x) => ({ input: x.input, n: x.p.length, ok: x.p.every((p, i) => Ink.validPoint(p, i ? x.p[i - 1][2] : 0)) })));
   assert.equal(s.length, 2, 'dva poteza mišem');
   assert.ok(s.every((x) => x.input === 'mouse' && x.n > 5 && x.ok), JSON.stringify(s));
   assert.ok(await pikseli(page) > prazno + 200, 'potezi nisu nacrtani');
@@ -114,6 +114,22 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   await waitStorage(page);
   assert.deepEqual(await stanje(), prije, 'rad nakon ponovnog otvaranja nije isti');
   assert.equal(await page.evaluate(() => storage11.failed), 0);
+});
+
+await tok('dijalozi i tipka Natrag', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); window.__oznaka = 1; });
+  const smireno = (real) => page.waitForFunction((n) => Ux13.povijest().real === n && Ux13.povijest().pending === 0, real, { timeout: 8000 })
+    .catch(async () => { throw new Error(`povijest nije na ${real}: ${JSON.stringify(await page.evaluate(() => ({ ...Ux13.povijest(), stanje: history.state, zapisa: history.length, dijalog: dialog.open })))}`); });
+  await smireno(0);
+  await page.evaluate(() => studios()); await smireno(1);
+  await page.keyboard.press('Escape'); await smireno(0);
+  await page.evaluate(() => studios()); await smireno(1);
+  await page.evaluate(() => settingsMenu()); await smireno(2);
+  await page.evaluate(() => history.back()); await smireno(1);
+  assert.equal(await page.evaluate(() => dialog.open), true, 'Natrag vraća na prethodni dijalog');
+  await page.evaluate(() => history.back()); await smireno(0);
+  assert.deepEqual(await page.evaluate(() => [dialog.open, window.__oznaka]), [false, 1], 'Natrag zatvara dijalog i ne napušta aplikaciju');
 });
 
 await tok('izvoz: PNG, paket .ductura i šifrirana kopija', async (page) => {
@@ -225,6 +241,8 @@ await tok('bez mreže: ponovno otvaranje kroz service worker', async (page, erro
   // skupina koja se učitava pri prvom otvaranju također dolazi iz predmemorije
   await page.evaluate(() => startPro10('music'));
   await page.waitForSelector('#dialog[open] .proTop10', { timeout: 15000 });
+  // Bez poslužitelja smije pasti samo provjera nove inačice (sw.js), nijedna datoteka ljuske.
+  errors.splice(0, errors.length, ...errors.filter((e) => !e.endsWith('/sw.js')));
 });
 
 await browser.close();

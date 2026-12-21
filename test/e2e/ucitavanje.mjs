@@ -10,7 +10,7 @@
 //     a skupine tijek, oporavak, primjeri i labs nisu učitane dok ih nešto ne zatraži.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs
 import assert from 'node:assert/strict';
-import { launch, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
+import { launch, obavijestMotora, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
 
 const browser = await launch();
 const server = await serve();
@@ -24,7 +24,7 @@ for (const [name, url] of targets) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror ' + e));
-  page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push('console ' + m.text().slice(0, 200)); });
+  page.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) errors.push('console ' + m.text().slice(0, 200)); });
   try {
     // 0. novi korisnik: ogledni projekti čekaju studije i obranu
     {
@@ -166,7 +166,7 @@ for (const [name, url] of targets) {
       const p6 = await c6.newPage();
       const e6 = [];
       p6.on('pageerror', (e) => e6.push('pageerror ' + e));
-      p6.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) e6.push('console ' + m.text().slice(0, 200)); });
+      p6.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) e6.push('console ' + m.text().slice(0, 200)); });
       await p6.goto(url + query);
       await p6.waitForFunction((g) => Ucitavanje.spremno(...[g].flat()), skupina, { timeout: 20000 });
       await dialogOtvoren(p6);
@@ -180,7 +180,7 @@ for (const [name, url] of targets) {
       const p6 = await c6.newPage();
       const e6 = [];
       p6.on('pageerror', (e) => e6.push('pageerror ' + e));
-      p6.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) e6.push('console ' + m.text().slice(0, 200)); });
+      p6.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) e6.push('console ' + m.text().slice(0, 200)); });
       await p6.goto(url + '?prikaz=plan');
       await ready(p6);
       await waitStorage(p6);

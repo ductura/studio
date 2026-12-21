@@ -6,7 +6,7 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const out = join(root, 'test', 'e2e', 'out');
 export const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 export const baseline = pathToFileURL(join(root, 'baseline', 'Ductura-Studio-v11.html')).href;
-export { launch, PREGLEDNIK } from './preglednik.mjs';
+export { launch, obavijestMotora, PREGLEDNIK } from './preglednik.mjs';
 export async function serve(port) {
   const { createServer } = await import('node:http');
   const { readFile } = await import('node:fs/promises');

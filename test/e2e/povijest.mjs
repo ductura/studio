@@ -22,6 +22,13 @@ for (const [name, url] of targets) {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('domcontentloaded', (pg) => navs.push(pg.url())); // samo novi dokument, ne pushState ni popstate
     try {
+      // Povijest13 guta iznimke preglednika (npr. ograničenje broja pushState); ovdje se bilježe za ispis pri padu.
+      await page.addInitScript(() => {
+        window.__iznimke = []; window.__push = 0;
+        const push = History.prototype.pushState;
+        History.prototype.pushState = function (...a) { try { window.__push++; return push.apply(this, a); } catch (e) { window.__iznimke.push('pushState ' + window.__push + ' ' + e); throw e; } };
+        if (window.navigation?.traverseTo) { const t = Navigation.prototype.traverseTo; Navigation.prototype.traverseTo = function (...a) { const r = t.apply(this, a); r.committed?.catch((e) => window.__iznimke.push('traverseTo ' + e)); return r; }; }
+      });
       await page.goto('about:blank');
       await page.goto(url + '?prikaz=plan');
       await page.waitForFunction(() => typeof Ux13 !== 'undefined' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
@@ -64,6 +71,7 @@ for (const [name, url] of targets) {
     } catch (e) {
       failed++;
       console.error(`FAIL ${name} sjeme ${seed}:`, e.message.split('\n')[0]);
+      console.error('     ', await page.evaluate(() => JSON.stringify({ ...Ux13.povijest(), stanje: history.state, zapisa: history.length, dijalog: dialog.open, navigacija: !!window.navigation, push: window.__push, iznimke: window.__iznimke.slice(0, 6) })).catch(String));
     }
     await ctx.close();
   }

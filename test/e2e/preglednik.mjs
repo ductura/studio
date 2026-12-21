@@ -9,3 +9,7 @@ export async function launch() {
   const chrome = PREGLEDNIK === 'chromium' && process.env.CHROME;
   return playwright[PREGLEDNIK].launch(chrome ? { executablePath: chrome, args: ['--no-sandbox'] } : {});
 }
+
+// Obavijesti motora koje nisu pogreška aplikacije. WebKit kao pogrešku konzole javlja da ne poznaje interactive-widget
+// (ključ za Chrome na Androidu, P-032) i zanemaruje ga; sve ostalo i dalje ruši test.
+export const obavijestMotora = (text) => PREGLEDNIK === 'webkit' && text === 'Viewport argument key "interactive-widget" not recognized and ignored.';
