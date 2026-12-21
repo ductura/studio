@@ -7,14 +7,17 @@
 //    traje vlastiti history.go() (preglednik primjenjuje go() asinkrono, pa bi pomak bio u odnosu na krivi zapis);
 //  - go(-n) uvijek ima 1 <= n <= real, a sljedeći korak čeka popstate (ili istek za slučaj da go() nije izvršen);
 //  - gdje postoji Navigation API, vraćanje ide apsolutno (traverseTo ključa zapisa s traženom oznakom), pa ni
-//    istodobna tipka Natrag korisnika (go() je relativan) ne može odvesti ispod temelja;
+//    istodobna tipka Natrag korisnika (go() je relativan) ne može odvesti ispod temelja. Iznimka je WebKit (Safari i svi
+//    preglednici na iOS-u): u WebKitu 26 traverseTo ne pomakne povijest ni ne javi pogrešku, a stranica se povremeno
+//    sruši (P-040, test/e2e/povijest.mjs), pa se tamo nikad ne zove i vraća se s go(-n);
 //  - popstate bez vlastitog go() (tipka Natrag ili Naprijed) samo usklađuje real i javlja se pretplatniku.
 const Povijest13=(()=>{
  const KEY='ux13';
  function create(env={}){
   const hist=env.history||history,win=env.win||window,timer=env.setTimeout||setTimeout,clear=env.clearTimeout||clearTimeout;
   const wait=env.timeout||1500,limit=3;
-  const nav=env.navigation!==undefined?env.navigation:(win&&win.navigation)||null;
+  const webkit=win&&win.navigator&&win.navigator.vendor==='Apple Computer, Inc.';
+  const nav=env.navigation!==undefined?env.navigation:(win&&!webkit&&win.navigation)||null;
   let real=0,want=0,pending=0,timeout=null,retries=0,dead=false,userCb=()=>{};
   const marker=()=>{try{const s=hist.state,m=s&&typeof s==='object'?s[KEY]:0;return Number.isInteger(m)&&m>0?m:0;}catch{return 0;}};
   // Zapis koji je ostao iz prethodnog učitavanja iste stranice (reload) postaje temelj, bez promjene adrese.
