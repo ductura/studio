@@ -14,7 +14,7 @@ import { IMENA as KUKE } from '../src/js/ljuska/kuke.js';
 import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
 import { S as STANJE } from '../src/js/platno/stanje.js';
 import { MOST_BILJEZNICA, ugradi as ugradiBiljeznicu } from '../src/js/biljeznica/most.js';
-import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
+import { ucitajIzvore, vrhnjiOpseg, DODATNI_MODULI } from './pomocno/inventar.mjs';
 import { pathToFileURL } from 'node:url';
 
 const { ctx, exports: X, skipped } = loadModules();
@@ -36,10 +36,10 @@ test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
 });
 
 test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
-  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Dijalog', 'Draft', 'Format13', 'Kuke', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'close', 'digest', 'el', 'endShow8', 'icon', 'opt', 'payload', 'toast', 'toggle']);
+  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Dijalog', 'Draft', 'Format13', 'Kuke', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'close', 'digest', 'el', 'endShow8', 'icon', 'iconEl', 'opt', 'payload', 'toast', 'toggle']);
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
-  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'digest', 'payload', '$', 'el', 'btn', 'opt', 'toggle', 'toast', 'close', 'endShow8'].includes(name) ? 'function' : 'object', name);
+  for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'iconEl', 'digest', 'payload', '$', 'el', 'btn', 'opt', 'toggle', 'toast', 'close', 'endShow8'].includes(name) ? 'function' : 'object', name);
   assert.equal(run(g, 'Pohrana13.VERSION'), MOST.Pohrana13.VERSION);
   // Klasična skripta ne smije ponovno deklarirati most (const/let/function/class na vrhu datoteke).
   for (const f of jsSources().filter((x) => /^src\/js\/[^/]+\.js$/.test(x))) {
@@ -106,6 +106,8 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
   assert.deepEqual(KUKE.filter((n) => !['modal', 'download'].includes(n)).sort(),
     PAKETI.flatMap((p) => Object.keys(p.most).filter((n) => p.most[n] === 'kuka')).sort());
   for (const { skripta, most, dodatniIzvoz } of PAKETI) {
+    // Dodatni moduli istog paketa (olovka.js, K10): njihova vrhnja imena i čitanja nisu "tuđa" za ovaj paket.
+    const svoji = new Set([skripta, ...Object.keys(DODATNI_MODULI[skripta] || {})]);
     const { ast, g } = vrhnjiOpseg(izvori[skripta]);
     const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
     // Imena u `S` (K8) nisu deklaracije u modulu, ali ih druge skripte čitaju kao globale: vrsta 'stanje' u mostu.
@@ -127,7 +129,7 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
     // Svako ime iz paketa koje druga skripta (klasična ili drugi paket) čita kao slobodni identifikator mora biti u tablici.
     const citana = new Map();
     for (const [f, src] of Object.entries(izvori)) {
-      if (f === skripta) continue;
+      if (svoji.has(f)) continue;
       for (const r of vrhnjiOpseg(src).g.through) if (deklarirano.has(r.identifier.name)) citana.set(r.identifier.name, f);
     }
     const nedostaje = [...citana].filter(([n]) => !(n in most)).map(([n, f]) => `${n} (${f})`);
@@ -137,20 +139,18 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
     assert.deepEqual(mrtva, [], `imena u mostu (${skripta}) koja nijedna druga skripta ne čita`);
     // Druge skripte ne smiju na vrhu deklarirati ime mosta (globalna deklaracija bi se sudarila s accessorom).
     for (const [f, src] of Object.entries(izvori)) {
-      if (f === skripta) continue;
+      if (svoji.has(f)) continue;
       const vlastita = vrhnjiOpseg(src).g.variables.filter((v) => v.defs.length).map((v) => v.name);
       assert.deepEqual(vlastita.filter((n) => n in most), [], `${f} deklarira ime mosta`);
     }
   }
 });
 
-test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
-  let doc = { id: 1 };
+test('ugradi: stanje je getter bez settera nad S (živo), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
   const S = {};
-  const stanje = { position: 3 };
+  const stanje = { position: 3, doc: { id: 1 } };
   for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
-    if (vrsta === 'cita') Object.defineProperty(S, ime, { get: () => (ime === 'doc' ? doc : 0), enumerable: true });
-    else if (vrsta === 'vrijednost') S[ime] = { ime };
+    if (vrsta === 'vrijednost') S[ime] = { ime };
     else if (vrsta === 'stanje') stanje[ime] ??= 0;
   }
   const kontekst = vm.createContext({});
@@ -162,8 +162,8 @@ test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nep
   assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'position').get, 'function');
   assert.equal(Object.getOwnPropertyDescriptor(cilj, 'position').set, undefined);
   assert.equal(cilj.doc.id, 1);
-  doc = { id: 2 };
-  assert.equal(cilj.doc.id, 2, 'getter prati promjenu u modulu');
+  stanje.doc = { id: 2 };
+  assert.equal(cilj.doc.id, 2, 'getter prati promjenu u S');
   assert.deepEqual(plain(Object.getOwnPropertyDescriptor(cilj, 'doc')), { enumerable: false, configurable: true });
   assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'doc').get, 'function');
   assert.equal(Object.getOwnPropertyDescriptor(cilj, 'doc').set, undefined);

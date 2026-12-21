@@ -20,6 +20,7 @@ S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze
 | `scripts/build.mjs` | Gradi `dist/app/` (PWA) i `dist/ductura-studio.html` (samostalni HTML) |
 | `scripts/serve.mjs` | Lokalni poslužitelj za razvoj (`127.0.0.1`) |
 | `docs/MODEL-PODATAKA.md` | Opis lokalnog zapisa projekta |
+| `docs/OBJAVA.md` | Objava na studio.ductura.org (GitHub Pages) |
 | `baseline/Ductura-Studio-v11.html` | Polazni Studio 11, za usporedbu |
 | `test/` | Testovi (`npm test`) i dimni test u pregledniku (`test/e2e/smoke.mjs`) |
 

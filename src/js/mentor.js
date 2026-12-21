@@ -153,7 +153,7 @@ function showMentor9(d,options={}){
  const ver=e=>d.editions.indexOf(source(e))+1;
  const preview=e=>source(e).slides[e.slide];
  const btn9=(parent,label,fn,style='',glyph='')=>{
-    const b=btn('',fn,'mAction9 '+style,parent);if(glyph)b.innerHTML=icon(glyph);
+    const b=btn('',fn,'mAction9 '+style,parent);if(glyph)b.append(iconEl(glyph));
     el('span',label,b);b.setAttribute('aria-label',label);b.title=label;return b;
  };
  const top=el('div','',area,'mTop9');
@@ -207,7 +207,7 @@ function showMentor9(d,options={}){
    number.textContent=(i+1)+' / '+events.length;
    prev.disabled=i<=0;next.disabled=i>=events.length-1;
  }
- function stop(){cancelAnimationFrame(token);token=0;playing=false;prior=null;play.innerHTML=icon('play');play.setAttribute('aria-label','Pokreni mentorstvo');play.title='Pokreni mentorstvo';}
+ function stop(){cancelAnimationFrame(token);token=0;playing=false;prior=null;play.replaceChildren(iconEl('play'));play.setAttribute('aria-label','Pokreni mentorstvo');play.title='Pokreni mentorstvo';}
  function pause(){stop();refresh();}
  function go(k){pause();firstRun=false;elapsed=0;i=Math.max(0,Math.min(events.length-1,k));render();}
  function tick(now){
@@ -218,7 +218,7 @@ function showMentor9(d,options={}){
  }
  function start(){
    if(firstRun||elapsed>=1||i===events.length-1&&elapsed===0)go(0);
-   firstRun=false;playing=true;prior=null;play.innerHTML=icon('pause');play.setAttribute('aria-label','Pauziraj mentorstvo');play.title='Pauziraj mentorstvo';token=requestAnimationFrame(tick);
+   firstRun=false;playing=true;prior=null;play.replaceChildren(iconEl('pause'));play.setAttribute('aria-label','Pauziraj mentorstvo');play.title='Pauziraj mentorstvo';token=requestAnimationFrame(tick);
  }
  progress.oninput=()=>{const p=+progress.value/1000;pause();firstRun=false;const k=Math.min(events.length-1,Math.floor(p));elapsed=p-k;if(k!==i){i=k;render();}refresh();};
  filter.onchange=()=>{pause();topic=filter.value;events=Mentor9.filtered(d,topic);build();go(0);};
@@ -238,7 +238,7 @@ function showMentor9(d,options={}){
    const image=layer(current,'mAfter9');
    if(before&&before.png&&current.png){
      const old=layer(before,'mBefore9');
-     const handle=el('b','',layers,'mHandle9');handle.innerHTML=icon('split');
+     const handle=el('b','',layers,'mHandle9');handle.replaceChildren(iconEl('split'));
      const wipe=el('input','',layers,'mWipe9');wipe.type='range';wipe.min=0;wipe.max=100;wipe.value=57;wipe.setAttribute('aria-label','Udio prvog izdanja');
      const labels=[el('span','Prije · '+ver(q),layers,'mBadge9 mLeft9'),el('span','Poslije · '+ver(change),layers,'mBadge9 mRight9')];
      function set(){old.style.clipPath='inset(0 '+(100-wipe.value)+'% 0 0)';handle.style.left=wipe.value+'%';}

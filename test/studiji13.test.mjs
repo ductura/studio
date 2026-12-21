@@ -408,6 +408,33 @@ test('medicina: provjera znanja broji točne odgovore, više oznaka, vlastita sl
   assert.ok(!f.validBg('data:image/jpeg;base64,' + 'A'.repeat(70001)));
 });
 
+test('matematika: okviri formule i vrijednosti ne pokrivaju krivulju ni jedan drugoga', () => {
+  let math;
+  load('fields10.js', { registerStudio10(key, api) { if (key === 'math') math = api; }, Studiji: { exporter() {} }, Format13 });
+  const paint = (state) => {
+    const boxes = [], outlined = [], texts = [];
+    const own = { measureText: (t) => ({ width: t.length * 9 }), fillRect: (x, y, w, h) => { if (h === 36) boxes.push([x, y, w, h]); }, strokeText: (t) => outlined.push(t), fillText: (t) => { if (/^f\(/.test(t)) texts.push(t); } };
+    math.paint(new Proxy(own, { get: (t, k) => t[k] ?? (() => {}), set: () => true }), { ...math.initial(), ...state });
+    assert.equal(texts.length, 2, 'formula i vrijednost su ispisane');
+    assert.equal(boxes.length + outlined.length, 2, 'svaki natpis ima okvir ili obris');
+    return { boxes, outlined };
+  };
+  const cases = [];
+  for (const fn of [0, 1, 2, 4, 5, 6]) for (const a of [-3, -0.4, 0.45, 2]) for (const b of [-2, -0.8, 1.5]) for (const c of [-6, -1, 5]) cases.push({ fn, a, b, c, x: 2 });
+  let framed = 0;
+  for (const s of cases) {
+    const { boxes } = paint(s);
+    framed += boxes.length;
+    for (const [x, y, w, h] of boxes) for (let i = 0; i <= 600; i++) {
+      const v = 180 - 30 * F.value(s.fn, s.a, s.b, s.c, (i - 300) / 30);
+      assert.ok(!(i >= x && i <= x + w && v >= y && v <= y + h), `krivulja je pokrivena: ${JSON.stringify(s)} na ${i}`);
+    }
+    if (boxes.length === 2) assert.ok(boxes[0][1] !== boxes[1][1] || boxes[0][0] + boxes[0][2] <= boxes[1][0] || boxes[1][0] + boxes[1][2] <= boxes[0][0], 'okviri se ne preklapaju');
+  }
+  assert.ok(framed > cases.length, 'većina natpisa ima slobodan kut');
+  assert.equal(paint({ fn: 2, a: 6, b: 6, c: 0 }).boxes.length, 0, 'gusta sinusoida: bez okvira, samo obris');
+});
+
 test('matematika: žive nultočke, domena i jedan par LaTeX tipki nakon promjena grafa', () => {
   let math, graph, info;
   const inputs = {}, actions = [];
