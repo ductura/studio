@@ -587,6 +587,7 @@ function quantize(notes,grid){
 }
 // Čista funkcija kašnjenja: početak u dobama pomaknut unatrag za kašnjenje (s), ne manje od najranije doba.
 function compensate(elapsed,lagSeconds,bpm,floor=0){return Math.max(floor,floor+(elapsed-lagSeconds)*bpm/60);}
+const midiPrograms=[0,73,19,88,24,33];
 // Uvoz standardne MIDI datoteke (format 0 i 1, PPQ). Note se slažu u raspon od dvije oktave (C4 do C6).
 function parseMidi(bytes){
  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
@@ -600,7 +601,7 @@ function parseMidi(bytes){
  for(let tr=0;tr<tracks&&at+8<=b.length;tr++){
    const end=Math.min(b.length,at+8+u32(at+4));
    if(tag(at)!=='MTrk'){at=end;continue;}
-   let i=at+8,tick=0,status=0;const open=new Map();
+   let i=at+8,tick=0,status=0;const open=new Map(),programs=new Uint8Array(16);
    const vlq=()=>{let v=0;for(let k=0;k<4;k++){const c=b[i++];if(c===undefined)throw Error('midi');v=(v<<7)|(c&127);if(!(c&128))break;}return v;};
    while(i<end){
      tick+=vlq();let s=b[i];
@@ -612,28 +613,29 @@ function parseMidi(bytes){
      if(s===0xf0||s===0xf7){i++;i+=vlq();continue;}
      if(s&128){status=s;i++;}else s=status;
      const kind=status>>4,ch=status&15,a=b[i];
-     if(kind===0xc||kind===0xd){i+=1;continue;}
+     if(kind===0xc){programs[ch]=a;i+=1;continue;}
+     if(kind===0xd){i+=1;continue;}
      const c=b[i+1];i+=2;
      const id=ch*128+a;
-     if(kind===9&&c>0){if(!open.has(id))open.set(id,tick);}
+     if(kind===9&&c>0){if(!open.has(id))open.set(id,[tick, Math.max(0,midiPrograms.indexOf(programs[ch]))]);}
      else if(kind===8||kind===9){
        const from=open.get(id);
-       if(from!==undefined&&ch!==9){notes.push([from/division,a,Math.max(.05,(tick-from)/division)]);open.delete(id);}
-       else open.delete(id);
+       if(from!==undefined&&ch!==9){const [start,instrument]=from;notes.push([start/division,a,Math.max(.05,(tick-start)/division),instrument]);}
+       open.delete(id);
      }
    }
    at=end;
  }
  notes.sort((x,y)=>x[0]-y[0]);
  const fold=p=>{while(p<60)p+=12;while(p>84)p-=12;return p-60;};
- const out=notes.filter(n=>n[0]<1023).slice(0,1024).map(([t,p,d])=>[Math.round(t*1000)/1000,fold(p),Math.round(Math.min(d,1024-t)*1000)/1000,0]);
+ const out=notes.filter(n=>n[0]<1023).slice(0,1024).map(([t,p,d,i])=>[Math.round(t*1000)/1000,fold(p),Math.round(Math.min(d,1024-t)*1000)/1000,i]);
  return {bpm:clamp(Math.round(6e7/tempo),30,240),notes:out};
 }
 function toMidi(s){
  const bytes=str=>Array.from(str,x=>x.charCodeAt(0));
  const events=[];
  const q=Math.round(6e7/s.bpm),track=[0,255,81,3,q>>16,q>>8&255,q&255];
- [0,73,19,88,24,33].forEach((program,i)=>track.push(0,192+i,program));
+ midiPrograms.forEach((program,i)=>track.push(0,192+i,program));
  for(const [t,p,d,i] of s.notes){
    events.push([Math.round(t*480),1,i,p+60],[Math.round((t+d)*480),0,i,p+60]);
  }
