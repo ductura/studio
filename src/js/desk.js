@@ -145,6 +145,15 @@ function openDesk(){
  const exportItem=btn(exportsFor[kind],()=>{
    Media.validate(m);saveItem(m);
  },'itemOut',footer);
+ // STL nosi stvarne milimetre; kuća u toj veličini ne stane na pisač, pa zidovi izlaze u odabranom mjerilu.
+ let ratio=1;
+ if(m.shape==='walls'){
+   ratio=doc.ratio||50;
+   const wrap=el('label','Mjerilo za STL',form,'deskLabel'),node=el('select','',wrap);
+   for(const n of [1,20,50,100,200]){const o=el('option',n===1?'Stvarna veličina':'1 : '+n,node);o.value=n;o.selected=n===ratio;}
+   node.onchange=()=>{ratio=Number(node.value);};
+ }
+ btn('Izvezi STL',()=>{Media.validate(m);saveStl(m,{scale:ratio}).then(report,()=>report('STL nije izvezen. Pokušaj ponovno.'));},'itemOut',footer);
  const done=btn('Spremi fazu',()=>{
    Media.validate(m);
    const n=base?Papers.ids(doc).at(-1)+1:paperID;
