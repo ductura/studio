@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Regresijski skup V11 u pravom pregledniku (P-047). Tokovi koje plan V7 do V12 navodi kao provjerene
-// u Studiju 10 i 11: otvaranje svih 12 studija, kat i platno, note, reprodukcija, izdvajanje objekta,
+// u Studiju 10 i 11: otvaranje svih 13 studija, kat i platno, note, reprodukcija, izdvajanje objekta,
 // usporedba triju rješenja, pregled za nastavnika, oporavak, šifrirana kopija, ponovno učitavanje.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/regresija.mjs
 // Svaki tok radi u svježem profilu preglednika (zasebna IndexedDB), osim toka ponovnog učitavanja.
@@ -18,7 +18,7 @@ try { ({ chromium } = await import('playwright')); } catch {
 }
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
 
 async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
   ctx ||= await browser.newContext({ viewport, acceptDownloads: true, bypassCSP: true });
@@ -60,7 +60,7 @@ async function flow(name, fn) {
   } finally { await s?.ctx.close(); }
 }
 
-await flow('otvaranje svih 12 studija', async ({ page }) => {
+await flow('otvaranje svih 13 studija', async ({ page }) => {
   for (const key of STUDIOS) {
     await studios(page);
     await page.locator(`.studioCard[data-mode=${key}] .startStudy`).click();
@@ -318,7 +318,7 @@ await flow('mobilni prikaz: početna i studiji bez pogrešaka', async ({ page, c
   const m = await open('?primjer=kuca', { width: 390, height: 844 });
   await m.page.screenshot({ path: join(out, 'regresija_mob.png') });
   await studios(m.page);
-  assert.equal(await m.page.locator('.studioCard').count(), 12);
+  assert.equal(await m.page.locator('.studioCard').count(), 13);
   assert.deepEqual(m.errors, []);
   await m.ctx.close();
 });
