@@ -301,7 +301,7 @@ function recovery11(d=doc,all=false,feedback=''){
    if(!shown.length)el('p',current?'Napravi prvu kopiju ovog rada ili pogledaj sve radove.':'Ako ti nedostaje rad, ovdje možeš otvoriti šifrirani prijenos s drugog uređaja.',list);
    for(const row of shown){
      const n=btn('',()=>show(row),'rcRow11',list);
-     n.innerHTML=icon('restore');
+     n.append(iconEl('restore'));
      const label=el('span','',n);el('strong',row.name,label);
      el('small',when(row.at)+' · '+(row.manual?'Ručna':'Automatska')+' · '+size(row.size),label);
      if(!docs.has(row.project))el('small','Izvornik nije u otvorenoj biblioteci',label);
