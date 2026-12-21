@@ -45,7 +45,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  };
  function button(parent,txt,glyph,go,cls=''){
    const b=btn('',go,'boardBtn '+cls,parent);b.title=txt;b.setAttribute('aria-label',txt);
-   if(glyph)b.innerHTML=icon(glyph);
+   if(glyph)b.append(iconEl(glyph));
    el('span',txt,b);return b;
  }
  function switchMode(value){mode=value;focus='';for(const [k,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(value===k));redraw();}
@@ -348,7 +348,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  }
  function stop(hold=false){
    cancelAnimationFrame(raf);raf=0;if(!hold){partial=null;held=null;}
-   playButton.innerHTML=icon('play');playButton.title='Pokreni platno';playButton.setAttribute('aria-label',playButton.title);redraw();
+   playButton.replaceChildren(iconEl('play'));playButton.title='Pokreni platno';playButton.setAttribute('aria-label',playButton.title);redraw();
  }
  function playBoard(){
    stage.querySelector('.boardPanel')?.remove();const steps=entries();if(!steps.length)return;
@@ -375,7 +375,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      if(elapsed>=duration){elapsed=0;if(++j===steps.length){stop();return;}}
      raf=requestAnimationFrame(step);
    };
-   playButton.innerHTML=icon('pause');playButton.title='Pauziraj platno';playButton.setAttribute('aria-label',playButton.title);raf=requestAnimationFrame(step);redraw();
+   playButton.replaceChildren(iconEl('pause'));playButton.title='Pauziraj platno';playButton.setAttribute('aria-label',playButton.title);raf=requestAnimationFrame(step);redraw();
  }
  function redraw(){
    let items=visibleNow();
