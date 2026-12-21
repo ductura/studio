@@ -69,6 +69,46 @@ for (const [name, url] of targets) {
         console.error(`FAIL ${name} ${mode} ${label}:`, e.message.split('\n')[0].slice(0, 400));
       }
     }
+    if (vp.width > vp.height) {
+      // Kasni pomak nakon što se smanje i unutarnji i vidljivi viewport.
+      const [, open, sel, at] = POLJA[5];
+      await page.evaluate(() => { if (dialog.open) close(); const p = document.getElementById('palette13'); if (p?.open) p.close(); });
+      await page.evaluate(open);
+      await waitField(page, sel);
+      await focusField(page, sel, at);
+      await page.evaluate(() => { __vv.height = 190; __vv.dispatchEvent(new Event('resize')); });
+      assert.equal((await rects(page, sel, at)).kbd, true, `${name}: tipkovnica se nije otvorila prije pomaka`);
+
+      await page.setViewportSize({ width: 844, height: 340 });
+      await page.evaluate(() => {
+        Object.assign(__vv, { height: 230, offsetTop: 120 });
+        __vv.dispatchEvent(new Event('scroll'));
+      });
+      const pomak = await rects(page, sel, at);
+      assert.equal(pomak.kbd, true, `${name}: prilagodba dijaloga nestala je pri kasnom pomaku ${JSON.stringify(pomak)}`);
+      await page.waitForFunction(([selector, index]) => {
+        const f = [...document.querySelectorAll(selector)].at(index);
+        const d = f.closest('dialog').getBoundingClientRect(), r = f.getBoundingClientRect();
+        const top = visualViewport.offsetTop, bottom = top + visualViewport.height;
+        return f === document.activeElement && d.top >= top - 1 && d.bottom <= bottom + 1
+          && r.top >= Math.max(top, d.top) - 1 && r.bottom <= Math.min(bottom, d.bottom) + 1;
+      }, [sel, at], { timeout: 3000 });
+
+      await page.evaluate(() => { document.activeElement.blur(); Object.assign(__vv, { height: innerHeight, offsetTop: 0 }); __vv.dispatchEvent(new Event('resize')); });
+      assert.equal((await rects(page, sel, at)).kbd, false, `${name}: prilagodba dijaloga ostala je nakon zatvaranja tipkovnice`);
+
+      // Jednak pomak bez prethodno prepoznate tipkovnice nije dokaz otvaranja.
+      await focusField(page, sel, at);
+      await page.evaluate(() => { Object.assign(__vv, { height: 230, offsetTop: 120 }); __vv.dispatchEvent(new Event('scroll')); });
+      await page.waitForTimeout(350);
+      assert.equal((await rects(page, sel, at)).kbd, false, `${name}: sam pomak pogrešno je prepoznat kao tipkovnica`);
+      // Povećani prikaz s istim pomakom ne smije produljiti prilagodbu.
+      await page.evaluate(() => { Object.assign(__vv, { height: 190, offsetTop: 0 }); __vv.dispatchEvent(new Event('resize')); });
+      assert.equal((await rects(page, sel, at)).kbd, true);
+      await page.evaluate(() => { Object.assign(__vv, { height: 230, offsetTop: 120, scale: 1.2 }); __vv.dispatchEvent(new Event('scroll')); });
+      assert.equal((await rects(page, sel, at)).kbd, false, `${name}: zum ne smije produljiti prilagodbu dijaloga`);
+      console.log(`ok   ${name} kasni pomak tipkovnice`);
+    }
     assert.deepEqual(errors, []);
     await ctx.close();
     console.log(`ok   ${name} ${mode}`);
