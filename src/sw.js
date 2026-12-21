@@ -59,6 +59,8 @@ const SHELL = [
   'js/engineering10.js',
   'js/visualarts10.js',
   'js/signals10.js',
+  'js/nosaci.js',
+  'js/nosacipostupak.js',
   'js/fields10.js',
   'js/bridge10.js',
   'js/revise.js',
