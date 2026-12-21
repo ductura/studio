@@ -126,7 +126,7 @@ const Ux13=(()=>{
  const backBtn=document.createElement('button');
  backBtn.id='back13';backBtn.className='back13';backBtn.type='button';backBtn.hidden=true;
  backBtn.setAttribute('aria-label','Natrag');backBtn.title='Natrag';
- backBtn.innerHTML=icon('back')+'<span>Natrag</span>';
+ {const t=document.createElement('span');t.textContent='Natrag';backBtn.replaceChildren(iconEl('back'),t);}
  document.querySelector('#dialog .dialogHead').prepend(backBtn);
  function paintBack(){backBtn.hidden=!stack.length;}
  const wantEntries=()=>hist.want(dialog.open?1+stack.length:0);
@@ -297,7 +297,7 @@ const Ux13=(()=>{
  };
  pal.onclick=e=>{if(e.target===pal)pal.close();};
  const palBtn=document.createElement('button');
- palBtn.id='paletteBtn13';palBtn.type='button';palBtn.title='Naredbe (Ctrl+K)';palBtn.setAttribute('aria-label','Naredbe');palBtn.innerHTML=icon('search');
+ palBtn.id='paletteBtn13';palBtn.type='button';palBtn.title='Naredbe (Ctrl+K)';palBtn.setAttribute('aria-label','Naredbe');palBtn.replaceChildren(iconEl('search'));
  palBtn.onclick=openPalette;
  $('view').appendChild(palBtn);
 
