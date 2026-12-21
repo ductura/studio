@@ -77,6 +77,8 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 
 **Stanje (djelomično).** Riješeno: icon() baca pogrešku za id koji ne odgovara /^[A-Za-z0-9]+$/ i za id izvan zatvorenog popisa ICON_IDS (src/js/podaci/jezgra.js; test provjerava da je popis jednak simbolima sprite-a u index.html i da svaki literalni icon('...') u src/js postoji u popisu); hico11 (home11.js) nepoznat ili neispravan studio iz pohrane ili uvoza zamjenjuje ikonom 'book'; e2e tok u test/e2e/regresija.mjs sa zapisom s HTML-om u nazivu, mapi, kolegiju, studiju i svim poljima projekta ne izvršava skriptu (window.__x ostaje 0); ESLint `no-restricted-properties` upozorava na innerHTML, outerHTML i insertAdjacentHTML u src/js (trenutno 88 upozorenja za to pravilo). Ostaje: icon() i dalje vraća niz za innerHTML (izgradnja preko createElementNS traži izmjenu svih poziva), prepisivanje postojećih mjesta (88 redaka u src/js), pravilo kao pogreška uz jednu pomoćnu funkciju, Trusted Types kad CSP bude uveden.
 
+Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i insertAdjacentHTML prepisano na iconEl, replaceChildren, append, prepend i el(); preostaje jedno opravdano mjesto, sheets-ui.js:187 (`Draft.safe(body)` je pročišćeni bogati tekst koji se mora parsirati kao HTML). Ostali dijelovi (B do D) slijede.
+
 ### P-004 · P1 · Dva izvezena HTML-a nemaju CSP
 
 **Problem i dokaz.** Portfelj (src/js/hub.js:34, portfolioHtml) nema <head>, CSP ni referrer, a ima CSS za gumb koji ne postoji. "Sve stranice" grafičkog dizajna (src/js/visualarts10.js:327, Graficki-rad.html) također nema CSP. Sadržaj je escapiran (esc7, safe), ali ostali izvozi imaju CSP pa je ovo nedosljedno.
