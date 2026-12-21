@@ -62,6 +62,8 @@ const SHELL = [
   'js/izraz14.js',
   'js/analiza14.js',
   'js/matrice14.js',
+  'js/racun14.js',
+  'js/matematika14.js',
   'js/fields10.js',
   'js/bridge10.js',
   'js/revise.js',

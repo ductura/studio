@@ -1,0 +1,129 @@
+// Studio Matematika, stanje i slika (racun14.js): zapis u bilježnici, pretvaranje prve inačice, alati i platno.
+// Očekivane vrijednosti su udžbenički identiteti ili ih daje Format13 (prva inačica); stroj provjerava matematika14.test.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadModules, run } from './pomocno/moduli.mjs';
+
+const { ctx, exports } = loadModules();
+const R = exports.racun14, I = exports.izraz14;
+const plain = (o) => JSON.parse(JSON.stringify(o));
+const calc = (fns, o = {}) => { const r = { ...R.initial(), par: [], ...o, fns: fns.map((s) => typeof s === 'string' ? R.row(s) : { ...R.row(''), ...s }) }; R.syncParameters(r); return r; };
+const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} umjesto ${b}`);
+const math = run(ctx, "Pro10.get('math')");
+
+// Platno koje pamti točke i natpise; NaN u crtanju je pogreška.
+function sheet() {
+  const texts = [], points = [];
+  const own = { font: '', measureText: (t) => ({ width: String(t).length * 8 }), fillText: (t, ...a) => { texts.push(String(t)); a.forEach((v) => assert.ok(!Number.isNaN(v), t)); } };
+  for (const k of ['moveTo', 'lineTo']) own[k] = (x, y) => { assert.ok(Number.isFinite(x) && Number.isFinite(y), `${k}(${x}, ${y})`); points.push([x, y]); };
+  return { texts, points, c: new Proxy(own, { get: (t, k) => t[k] ?? (() => {}), set: () => true }) };
+}
+const paint = (r) => { const s = sheet(); R.paint(s.c, r); return s; };
+
+test('novi zapis je valjan i nakon spremanja, a pokvaren se odbija', () => {
+  const s = plain(math.initial());
+  assert.ok(math.valid(s));
+  const bad = (f) => { const c = plain(s); f(c.racun); assert.equal(math.valid(c), false, String(f)); };
+  bad((r) => { r.view = [1, 1, 0, 2]; }); bad((r) => { r.view[0] = null; }); bad((r) => { r.fns = []; }); bad((r) => { r.fns[0].s = 5; }); bad((r) => { r.fns[0].s = 'x'.repeat(401); }); bad((r) => { r.sel = 7; });
+  bad((r) => { r.par[0].v = NaN; }); bad((r) => { r.par[0].n = 'ab'; }); bad((r) => { r.tool = 9; }); bad((r) => { r.mat.A[1] = ['1']; }); bad((r) => { r.mat.op = -1; }); bad((r) => { r.ink = [{ color: 0, pts: [] }]; }); bad((r) => { delete r.mat; });
+  assert.equal(math.valid({ ...s, x: 11 }), false);
+});
+
+test('zapis prve inačice i dalje je valjan i crta se starim putem', () => {
+  const old = { a: 1, b: 0, c: -2, fn: 0, ink: [], x: 2 };
+  assert.ok(math.valid(old));
+  assert.equal(math.describe(old), null, 'opis ostaje u pristup13');
+  const s = sheet(); math.paint(s.c, old);
+  assert.ok(s.texts.includes('f(x) = x² − 2'));
+  assert.equal(s.points.filter(([x, y], i, a) => i && x === a[i - 1][0] + 1).length >= 600, true, 'krivulja ima 601 točku kao prije');
+});
+
+test('pretvaranje prve inačice: iste vrijednosti funkcije, isti x i rukopis na istom mjestu', () => {
+  const value = run(ctx, 'Format13').value;
+  for (const fn of [0, 1, 2, 4, 5, 6]) {
+    const s = { a: 1.5, b: -2, c: 3, fn, x: 4, ink: [{ mode: 0, color: 2, pts: [[300, 180], [330, 150]] }] }, r = R.convert(s);
+    assert.ok(math.valid({ ...s, racun: plain(r) }));
+    const q = R.rows(r)[0], f = I.compile(q.raw);
+    for (const x of [-7.3, -1, 0, .4, 2.5, 9]) { const y = value(fn, 1.5, -2, 3, x), z = f({ ...R.values(r), x }); if (Number.isNaN(y)) assert.ok(Number.isNaN(z)); else near(z, y, 1e-9 * Math.max(1, Math.abs(y))); }
+    assert.equal(r.x, 4); assert.deepEqual(plain(r.ink), [{ color: 2, pts: [[0, 0], [1, 1]] }]);
+  }
+  const grid = R.convert({ a: 1, b: 1, c: 1, fn: 3, x: 0, ink: [{ mode: 2, color: 0, pts: [[300, 180], [360, 180]] }, { mode: 3, color: 0, pts: [[300, 180], [360, 120]] }] });
+  assert.equal(R.rows(grid)[0].kind, 'empty');
+  for (const [x, y] of grid.ink[0].pts) near(Math.hypot(x, y), 2);
+  assert.deepEqual(plain(grid.ink[1].pts), [[0, 0], [2, 0], [2, 2], [0, 0]]);
+});
+
+test('retci: vrste zapisa, pozivi drugih funkcija, klizači i poruke', () => {
+  const r = calc(['y = a x^2', "f'(x) + k", 'x^2 + y^2 = 9', { k: 1, s: 'cos t', y: 'sin t' }, { k: 2, s: '1 + cos φ' }, '2x+*3']);
+  assert.deepEqual(plain(R.rows(r).map((q) => q.kind)), ['fn', 'fn', 'imp', 'par', 'pol', 'bad']);
+  assert.deepEqual(plain(r.par.map((p) => p.n).sort()), ['a', 'k']);
+  const e = R.rows(r)[5]; assert.ok(e.error); assert.equal(e.at, 3, 'mjesto pogreške');
+  r.par.find((p) => p.n === 'a').v = 3; r.fns[5].s = '';
+  near(I.compile(R.rows(r)[1].raw)({ ...R.values(r), x: 2, k: 1 }), 13);
+  r.fns[1].s = 'x'; R.syncParameters(r); assert.deepEqual(plain(r.par.map((p) => [p.n, p.v])), [['a', 3]], 'klizač nestaje sa slovom, ostali čuvaju vrijednost');
+  assert.equal(R.rows(calc(['ako(x<0; x+2; x<=3; (x-1)^2; 4)']))[0].kind, 'fn', 'znak <= nije jednadžba');
+  for (const [, s, k = 0, y = '', t0 = '0', t1 = '1'] of exports.matematika14.EXAMPLES) assert.notEqual(R.rows(calc([{ s, k, y, t0, t1 }]))[0].kind, 'bad', s);
+  assert.match(R.rows(calc(['x + y']))[0].error, /jednadžbi/);
+  assert.match(R.rows(calc(['g(x)+1', 'f(x)']))[0].error, /./, 'kružno pozivanje nije moguće');
+});
+
+test('tangenta i normala: obična, vodoravna, okomita i nederivabilna točka', () => {
+  const at = (s, x) => R.point(calc([s], { x }));
+  const p = at('x^2', 3); assert.equal(I.plain(p.tangent), '6x − 9'); assert.equal(I.plain(p.normal), '19/2 − x/6');
+  const top = at('4 - x^2', 0); assert.equal(I.plain(top.tangent), '4'); assert.ok(top.normalX && !top.normal);
+  assert.ok(at('cbrt(x)', 0).vertical); assert.match(at('|x|', 0).note, /nije derivabilna/); assert.match(at('ln x', -1).note, /nije definirana/);
+  assert.equal(I.plain(at('ako(x<0; x+2; x<=3; (x-1)^2; 4)', 2).tangent), '2x − 3', 'po dijelovima: vrijedi samo grana u kojoj je točka');
+  const n = at('e^x', 0); assert.equal(I.plain(n.tangent), 'x + 1');
+});
+
+test('integral, površina između krivulja, Taylor, limes i sjecišta', () => {
+  const a = R.integral(calc(['x^2'], { tool: 2, a: '0', b: '3' })); near(a.v, 9); assert.equal(I.plain(a.exact), '9'); assert.equal(I.plain(a.F), 'x³/3');
+  const b = R.integral(calc(['x', 'x^2'], { tool: 2, a: '0', b: '1', with: 1 })); near(b.v, 1 / 6); near(b.area, 1 / 6);
+  const c = R.integral(calc(['sin x'], { a: '0', b: '2π' })); near(c.v, 0); near(c.area, 4);
+  assert.match(R.integral(calc(['1/x'], { a: '-1', b: '1' })).error, /nepravi integral/);
+  assert.equal(R.integral(calc(['e^(-x^2)'], { a: '0', b: '1' })).F, null, 'nema elementarne primitivne funkcije');
+  assert.equal(I.plain(R.taylor(calc(['cos x'], { x0: '0', n: 4 })).raw), '1 − x²/2 + x⁴/24');
+  near(R.limits(calc(['sin(x)/x'], { lim: '0' })).both.v, 1); assert.equal(R.limits(calc(['|x|/x'], { lim: '0' })).both, undefined);
+  near(R.limits(calc(['(1+1/x)^x'], { lim: '+∞' })).one.v, Math.E, 1e-6);
+  const k = R.crossings(calc(['x^2', 'x + 2'])); assert.deepEqual(plain(k.points.map((p) => +p.x.toFixed(9))), [-1, 2]);
+  assert.match(R.crossings(calc(['x'])).error, /dvije funkcije/);
+  assert.match(R.point(calc(['x^2 + y^2 = 1'])).error, /y = f\(x\)/);
+});
+
+test('primitivna funkcija: derivacija vraća polaznu funkciju, a bez pravila nema odgovora', () => {
+  for (const s of ['x^2-3x+2', 'x e^x', 'x^2 sin x', 'ln x', 'x/(x^2+1)', '1/(x^2-4)', '1/(x^2+2x+5)', '√(4-x^2)', '1/√(x^2+1)', 'sin²x', 'sin²x cos x', 'tg x', 'e^x sin(2x)', 'arctg x', '(x^3+1)/(x-2)', '2^x', '(2x+1)^5']) {
+    const f = I.parse(s), F = I.antiderivative(f); assert.ok(F, s);
+    const g = I.compile(F), h = I.compile(f);
+    for (const x of [.31, .77, 1.4]) near((g({ x: x + 1e-5 }) - g({ x: x - 1e-5 })) / 2e-5, h({ x }), 1e-6 * Math.max(1, Math.abs(h({ x }))));
+  }
+  for (const s of ['e^(-x^2)', 'sin(x)/x', '1/ln x', 'x^x']) assert.equal(I.antiderivative(I.parse(s)), null, s);
+});
+
+test('matrice: ishod s koracima, sustavi i razumljive poruke', () => {
+  const m = (o) => R.compute({ ...R.matrix(), ...o });
+  const s = m({}); assert.equal(s.kind, 'one'); assert.equal(s.steps.length > 3, true);
+  assert.equal(m({ op: 6, A: [['1', '2'], ['3', '4']] }).value, '−2');
+  assert.match(m({ op: 7, A: [['1', '2'], ['2', '4']] }).lines[0], /nema inverznu/);
+  assert.match(m({ A: [['1', '2'], ['2', '4']], b: ['1', '3'] }).lines[0], /nema rješenja: redak 2/);
+  assert.match(m({ A: [['1', '2'], ['2', '4']], b: ['1', '2'] }).lines[0], /Beskonačno mnogo rješenja \(1 parametar\)/);
+  assert.match(m({ op: 0, A: [['1']] }).error, /istog oblika/); assert.match(m({ A: [['a']] , b: ['1'] }).error, /Matrica A\. Redak 1, stupac 1/);
+});
+
+test('crtanje: svaki alat i svaka vrsta zapisa bez NaN, skok i pol se ne spajaju', () => {
+  const list = ['(x^2-1)/(x-2)', 'x^2+y^2=16', 'ako(x<0; -1; 1)', 'ln x', { k: 1, s: 't - sin t', y: '1 - cos t' }, { k: 2, s: '1/cos t' }];
+  for (let tool = 0; tool < 7; tool++) for (const sel of [0, 2, 3]) paint(calc(list, { tool, sel, pi: tool % 2 === 1 }));
+  for (let op = 0; op < 11; op++) for (const step of [0, 200]) paint({ ...R.initial(), tab: 1, mat: { ...R.matrix(), op, step } });
+  paint({ ...R.initial(), tab: 1, mat: { ...R.matrix(), A: [['?']] } });
+  const steps = []; const c = sheet(); let last = null;
+  const own = new Proxy(c.c, { get: (t, k) => k === 'moveTo' ? (x, y) => { last = [x, y]; } : k === 'lineTo' ? (x, y) => { steps.push([last, [x, y]]); last = [x, y]; } : t[k] });
+  R.paint(own, calc(['1/x'], { names: false, tool: 6 }));
+  assert.equal(steps.filter(([p, q]) => p[0] < 299.9 && q[0] > 300.1 && p[1] !== q[1]).length, 0, 'grane 1/x nisu spojene');
+});
+
+test('LaTeX i tekstualni opis odgovaraju onome što je na slici', () => {
+  assert.deepEqual(plain(R.latex(calc(['x^2/2'], { x: 1, tool: 0 }))), ['f(x) = \\frac{x^{2}}{2}', "f'(x) = x", 't\\colon\\ y = x - \\frac{1}{2}', 'n\\colon\\ y = \\frac{3}{2} - x']);
+  assert.match(R.latex(calc(['x^2'], { tool: 2, a: '0', b: '1' })).at(-1), /^\\int_\{0\}\^\{1\} f\(x\)\\,dx = \\frac\{1\}\{3\} \\approx 0\.33333/);
+  const d = R.describe(calc(['1/x'])); assert.match(d.title, /f\(x\) = 1\/x/); assert.equal(d.rows.length, 9); assert.equal(d.rows[4][1], 'nije definirano');
+  assert.equal(R.describe(calc([''])).title, 'Prazna koordinatna mreža.');
+  assert.match(R.describe({ ...R.initial(), tab: 1 }).title, /Jedinstveno rješenje/);
+});
