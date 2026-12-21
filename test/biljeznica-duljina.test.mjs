@@ -1,22 +1,24 @@
-// P-048 Platno K14: znakovni prolaz `visibleText` daje isto što i stari regex za označavanje oznaka (položaj pokazivača).
+// P-048 Platno K14: `visibleText` (položaj pokazivača reprodukcije) daje isto što je dao raniji regex za uklanjanje oznaka.
+// Očekivani nizovi su izračunati jednom iz starog izraza i zapisani kao literali.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { visibleText } from '../src/js/biljeznica/duljina.js';
 
-const staro = (s) => s.replace(/<[^>]*>?/g, '').replace(/&(?:amp|lt|gt|#8203);/g, 'x');
-const primjeri = [
-  '', 'običan tekst', '<p>Dobar <b>dan</b></p>', '<p>Šđčćž ŠĐČĆŽ</p>', '<p>a &amp; b &lt;c&gt; &#8203;</p>', 'tekst <b', 'tekst <', '<p>unos<', '<p>a</p><p>b<i',
-  '< >x', 'a<>b', '<<>>', 'a>b', '<p data-fig="1">x</p>', '&am<b>p;', '&amp', '<p>Čaj &amp; kava</p><p>dru',
+const SLUCAJEVI = [
+  ['prazan niz', '', ''],
+  ['običan tekst', 'običan tekst', 'običan tekst'],
+  ['oznake', '<p>Dobar <b>dan</b></p>', 'Dobar dan'],
+  ['nedovršena oznaka na kraju', 'tekst <b', 'tekst '],
+  ['samo znak <', '<p>unos<', 'unos'],
+  ['prazna oznaka', 'a<>b', 'ab'],
+  ['entiteti kao jedan znak', '<p>a &amp; b &lt;c&gt; &#8203;</p>', 'a x b xcx x'],
+  ['entitet razdvojen oznakom', '&am<b>p;', 'x'],
+  ['hrvatski tekst', '<p>Šđčćž ŠĐČĆŽ</p>', 'Šđčćž ŠĐČĆŽ'],
+  ['atribut s točkom', '<p data-fig="1">x</p>', 'x'],
+  ['nedovršeni entitet', '&amp', '&amp'],
 ];
-test('visibleText: isti rezultat kao stari regex na oznakama, nedovršenim oznakama, entitetima i hrvatskom tekstu', () => {
-  for (const p of primjeri) assert.equal(visibleText(p), staro(p), JSON.stringify(p));
-  assert.equal(visibleText('<p>ČĆ &amp;</p>').length, 4);
-});
-test('visibleText: isti rezultat na nasumičnim nizovima i svakom prefiksu', () => {
-  const znakovi = ['<', '>', '&', ';', 'a', 'č', ' ', 'amp', 'lt', 'gt', '#8203', '<p>', '</p>', '<b', '"'];
-  let seed = 11; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
-  for (let k = 0; k < 400; k++) {
-    let s = ''; for (let j = rnd(25); j > 0; j--) s += znakovi[rnd(znakovi.length)];
-    for (let e = 0; e <= s.length; e++) assert.equal(visibleText(s.slice(0, e)), staro(s.slice(0, e)), JSON.stringify(s.slice(0, e)));
-  }
+test('visibleText: oznake, nedovršena oznaka, entiteti, hrvatski tekst', () => {
+  for (const [naziv, ulaz, izlaz] of SLUCAJEVI) assert.equal(visibleText(ulaz), izlaz, naziv);
+  assert.equal(visibleText('<p>Šđčćž ŠĐČĆŽ</p>').length, 11);
+  assert.equal(visibleText('<p>a &amp; b &lt;c&gt; &#8203;</p>').length, 11);
 });

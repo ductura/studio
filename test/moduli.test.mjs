@@ -15,7 +15,7 @@ import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
 import { S as STANJE } from '../src/js/platno/stanje.js';
 import { MOST_BILJEZNICA, ugradi as ugradiBiljeznicu } from '../src/js/biljeznica/most.js';
 import { T as STANJE_T } from '../src/js/biljeznica/stanje.js';
-import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
+import { ucitajIzvore, vrhnjiOpseg, DODATNI_MODULI } from './pomocno/inventar.mjs';
 import { pathToFileURL } from 'node:url';
 
 const { ctx, exports: X, skipped } = loadModules();
@@ -107,6 +107,8 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
   assert.deepEqual(KUKE.filter((n) => !['modal', 'download'].includes(n)).sort(),
     PAKETI.flatMap((p) => Object.keys(p.most).filter((n) => p.most[n] === 'kuka')).sort());
   for (const { skripta, most, dodatniIzvoz } of PAKETI) {
+    // Dodatni moduli istog paketa (olovka.js, K10): njihova vrhnja imena i čitanja nisu "tuđa" za ovaj paket.
+    const svoji = new Set([skripta, ...Object.keys(DODATNI_MODULI[skripta] || {})]);
     const { ast, g } = vrhnjiOpseg(izvori[skripta]);
     const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
     // Imena u `S` (K8) nisu deklaracije u modulu, ali ih druge skripte čitaju kao globale: vrsta 'stanje' u mostu.
@@ -128,7 +130,7 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
     // Svako ime iz paketa koje druga skripta (klasična ili drugi paket) čita kao slobodni identifikator mora biti u tablici.
     const citana = new Map();
     for (const [f, src] of Object.entries(izvori)) {
-      if (f === skripta) continue;
+      if (svoji.has(f)) continue;
       for (const r of vrhnjiOpseg(src).g.through) if (deklarirano.has(r.identifier.name)) citana.set(r.identifier.name, f);
     }
     const nedostaje = [...citana].filter(([n]) => !(n in most)).map(([n, f]) => `${n} (${f})`);
@@ -138,7 +140,7 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
     assert.deepEqual(mrtva, [], `imena u mostu (${skripta}) koja nijedna druga skripta ne čita`);
     // Druge skripte ne smiju na vrhu deklarirati ime mosta (globalna deklaracija bi se sudarila s accessorom).
     for (const [f, src] of Object.entries(izvori)) {
-      if (f === skripta) continue;
+      if (svoji.has(f)) continue;
       const vlastita = vrhnjiOpseg(src).g.variables.filter((v) => v.defs.length).map((v) => v.name);
       assert.deepEqual(vlastita.filter((n) => n in most), [], `${f} deklarira ime mosta`);
     }
