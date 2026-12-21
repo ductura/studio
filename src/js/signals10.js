@@ -488,11 +488,11 @@ function parseMidi(bytes){
  if(tag(0)!=='MThd'||u32(4)<6)throw Error('midi');
  const division=u16(12),tracks=u16(10);
  if(division&0x8000||!division)throw Error('ppq');
- let at=8+u32(4),tempo=500000,tempoSet=false;const notes=[];
+ let at=8+u32(4),tempo=500000,tempoSet=false;const notes=[],programs=Array.from({length:16},()=>[]);
  for(let tr=0;tr<tracks&&at+8<=b.length;tr++){
    const end=Math.min(b.length,at+8+u32(at+4));
    if(tag(at)!=='MTrk'){at=end;continue;}
-   let i=at+8,tick=0,status=0;const open=new Map(),programs=new Uint8Array(16);
+   let i=at+8,tick=0,status=0;const open=new Map();
    const vlq=()=>{let v=0;for(let k=0;k<4;k++){const c=b[i++];if(c===undefined)throw Error('midi');v=(v<<7)|(c&127);if(!(c&128))break;}return v;};
    while(i<end){
      tick+=vlq();let s=b[i];
@@ -504,22 +504,35 @@ function parseMidi(bytes){
      if(s===0xf0||s===0xf7){i++;i+=vlq();continue;}
      if(s&128){status=s;i++;}else s=status;
      const kind=status>>4,ch=status&15,a=b[i];
-     if(kind===0xc){programs[ch]=a;i+=1;continue;}
+     if(kind===0xc){programs[ch].push([tick,i,a]);i+=1;continue;}
      if(kind===0xd){i+=1;continue;}
      const c=b[i+1];i+=2;
      const id=ch*128+a;
-     if(kind===9&&c>0){if(!open.has(id))open.set(id,[tick, Math.max(0,midiPrograms.indexOf(programs[ch]))]);}
+     if(kind===9&&c>0){if(!open.has(id))open.set(id,[tick,i]);}
      else if(kind===8||kind===9){
        const from=open.get(id);
-       if(from!==undefined&&ch!==9){const [start,instrument]=from;notes.push([start/division,a,Math.max(.05,(tick-start)/division),instrument]);}
+       if(from!==undefined&&ch!==9){const [start,order]=from;notes.push([start,a,Math.max(.05,(tick-start)/division),ch,order]);}
        open.delete(id);
      }
    }
    at=end;
  }
+ // Format 1 tracks play together; exact tick ties follow file order.
+ for(const channel of programs)channel.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const instrumentAt=(ch,tick,order)=>{
+   const list=programs[ch];let lo=0,hi=list.length;
+   while(lo<hi){
+     const mid=(lo+hi)>>1,[t,pos]=list[mid];
+     if(t<tick||(t===tick&&pos<order))lo=mid+1;else hi=mid;
+   }
+   return lo?Math.max(0,midiPrograms.indexOf(list[lo-1][2])):0;
+ };
  notes.sort((x,y)=>x[0]-y[0]);
  const fold=p=>{while(p<60)p+=12;while(p>84)p-=12;return p-60;};
- const out=notes.filter(n=>n[0]<1023).slice(0,1024).map(([t,p,d,i])=>[Math.round(t*1000)/1000,fold(p),Math.round(Math.min(d,1024-t)*1000)/1000,i]);
+ const out=notes.filter(n=>n[0]<1023*division).slice(0,1024).map(([tick,p,d,ch,order])=>{
+   const t=tick/division;
+   return [Math.round(t*1000)/1000,fold(p),Math.round(Math.min(d,1024-t)*1000)/1000,instrumentAt(ch,tick,order)];
+ });
  return {bpm:clamp(Math.round(6e7/tempo),30,240),notes:out};
 }
 function toMidi(s){

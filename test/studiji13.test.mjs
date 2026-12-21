@@ -273,6 +273,20 @@ test('glazba: MIDI čuva svih šest podržanih instrumenata (P-062)', () => {
     [[0, 0, 1, 4], [1, 4, 1, 0]]);
 });
 
+test('glazba: MIDI format 1 dijeli program kanala među stazama prema vremenu (P-062)', () => {
+  const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
+  const end = [0, 0xff, 0x2f, 0];
+  const track = (events) => [...Buffer.from('MTrk'), 0, 0, 0, events.length + end.length, ...events, ...end];
+  const header = [...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 3, 0, 96];
+  const notes = track([0, 0x90, 60, 84, 0, 0x91, 62, 84, 96, 0x80, 60, 0, 0, 0x81, 62, 0,
+    0, 0x90, 64, 84, 96, 0x80, 64, 0, 0, 0x90, 67, 84, 96, 0x80, 67, 0]);
+  const first = track([0, 0xc0, 24, 96, 0xc0, 73]);
+  const last = track([48, 0xc0, 33, 96, 0xc0, 127]);
+  const result = sig.parseMidi(Uint8Array.from([...header, ...first, ...notes, ...last]));
+  assert.deepEqual(JSON.parse(JSON.stringify(result.notes)), [[0, 0, 1, 4], [0, 2, 1, 0], [1, 4, 1, 1], [2, 7, 1, 0]]);
+  const swapped = sig.parseMidi(Uint8Array.from([...header, ...notes, ...first, ...last]));
+  assert.deepEqual(JSON.parse(JSON.stringify(swapped.notes)), [[0, 0, 1, 0], [0, 2, 1, 0], [1, 4, 1, 5], [2, 7, 1, 0]]);
+});
 test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
   const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
   const chunk = (tag, body) => [...Buffer.from(tag), 0, 0, 0, body.length, ...body];

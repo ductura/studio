@@ -52,7 +52,20 @@ for (const [name, viewport] of [['mob', { width: 390, height: 844 }], ['desk', {
   await page.locator('select[aria-label="Format papira"]').selectOption('1'); await page.waitForTimeout(300); await shot('graphic_a4');
   await open('art'); await has('PNG po slojevima'); assert.ok(await page.locator('select[aria-label="Miješanje boja"]').count()); await shot('art');
   await open('circuit'); await has('SPICE'); await has('+ Izvor'); await page.getByRole('button', { name: '+ Izvor' }).click(); await page.waitForTimeout(300); await shot('circuit');
-  await open('music'); await has('Uvezi MIDI'); await has('Poravnaj sve note'); assert.ok(await page.getByText('Metronom').count()); await shot('music');
+  await open('music'); await has('Uvezi MIDI'); await has('Poravnaj sve note'); assert.ok(await page.getByText('Metronom').count());
+  const end = [0, 0xff, 0x2f, 0];
+  const track = events => [...Buffer.from('MTrk'), 0, 0, 0, events.length + end.length, ...events, ...end];
+  const midi = Buffer.from([...Buffer.from('MThd'), 0, 0, 0, 6, 0, 1, 0, 2, 0, 96,
+    ...track([0, 0xc0, 24, 96, 0xc0, 73]),
+    ...track([0, 0x90, 60, 84, 96, 0x80, 60, 0, 0, 0x90, 64, 84, 96, 0x80, 64, 0])]);
+  await page.getByRole('button', { name: 'Očisti', exact: true }).click();
+  await page.waitForFunction(() => doc.strokes.at(-1)?.media?.state?.notes?.length === 0);
+  await page.locator('input[type=file][accept=".mid,.midi,audio/midi"]').setInputFiles({
+    name: 'dva-instrumenta.mid', mimeType: 'audio/midi', buffer: midi
+  });
+  await page.waitForFunction(() => doc.strokes.at(-1)?.media?.state?.notes?.length === 2);
+  assert.deepEqual(await page.evaluate(() => doc.strokes.at(-1).media.state.notes), [[0, 0, 1, 4], [1, 4, 1, 1]]);
+  await shot('music');
   await open('arch', "doc.strokes.at(-1)&&0"); await shot('arch');
   if (errors.length) { failed++; console.error(name, errors); } else console.log(name, 'bez pogrešaka');
   await ctx.close();
