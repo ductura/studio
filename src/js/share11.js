@@ -104,7 +104,7 @@ function share11(d=doc){
  const note=el('small','',root,'shFooter11');note.setAttribute('role','status');
  const button=(where,label,go,primary=false)=>btn(label,go,primary?'primary shBtn11':'shBtn11',where);
  const tabs=['Privatno','Završni rezultat','Odabrane faze','Potpuna reprodukcija'].map((name,i)=>{
-    const b=btn('',()=>open(i),'shChoice11',nav);b.innerHTML=icon(['lock','file','split','wave'][i]);el('span',name,b);return b;
+    const b=btn('',()=>open(i),'shChoice11',nav);b.append(iconEl(['lock','file','split','wave'][i]));el('span',name,b);return b;
  });
  const live=(id)=>id===renderId&&work.isConnected&&dialog.open;
  const intro=(title,body)=>{el('strong',title,controls,'shHeading11');el('p',body,controls);};
@@ -115,7 +115,7 @@ function share11(d=doc){
  function blank(title,body,glyph='lock'){
    screen.replaceChildren();
    const stage=el('div','',screen,'shBlank11');
-   el('div','',stage,'shIcon11').innerHTML=icon(glyph);
+   el('div','',stage,'shIcon11').append(iconEl(glyph));
    el('h3',title,stage);el('p',body,stage);
  }
  function open(i){
