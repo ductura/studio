@@ -3,6 +3,7 @@
 // adresi (zadnji dio nekadašnje skripte) je funkcija `pokreni()` koju ulaz zove nakon mosta. Tijelo `pokreni()` nije uvučeno, da
 // razlika prema klasičnoj skripti ostane čitljiva.
 import { T } from './stanje.js';
+import { visibleText } from './duljina.js';
 Object.assign(Kuke,{exportNote});
 const app=$('app'),editor=$('editor'),textFrame=$('replayText'),scrollText=$('scrollText');
 const viewButtons=[...document.querySelectorAll('#modes button')];
@@ -85,7 +86,7 @@ function renderWriting(reset){
    if(!T.idx)scrollText.scrollTop=0;
    else{
      const e=events[T.idx-1].s.e;
-     const prefix=T.written.slice(0,e.pos+e.add.length).replace(/<[^>]*>?/g,'').replace(/&(?:amp|lt|gt|#8203);/g,'x');
+     const prefix=visibleText(T.written.slice(0,e.pos+e.add.length));
      let index=prefix.length;
      const it=document.createTreeWalker(textFrame,NodeFilter.SHOW_TEXT);let n;
      while(n=it.nextNode()){
