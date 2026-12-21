@@ -15,6 +15,7 @@ let failed = 0;
 const OPS = ['open', 'nest', 'escape', 'escapeOpen', 'goBack', 'closeBtn', 'lazy', 'lazyBack', 'userBack'];
 
 for (const [name, url] of targets) {
+  const prije = failed;
   for (let seed = 1; seed <= seeds; seed++) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
@@ -75,7 +76,7 @@ for (const [name, url] of targets) {
     }
     await ctx.close();
   }
-  console.log(`ok   ${name}: ${seeds} sjemena`);
+  if (failed > prije) console.error(`FAIL ${name}: palo ${failed - prije} od ${seeds} sjemena`); else console.log(`ok   ${name}: ${seeds} sjemena`);
 }
 server.stop(); await browser.close();
 if (failed) process.exit(1);

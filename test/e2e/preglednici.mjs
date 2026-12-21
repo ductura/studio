@@ -4,7 +4,8 @@
 // zaslon ni iOS-ovih granica memorije. Ti koraci ostaju ručni (docs/PROVJERA-UREDAJI.md).
 // Pokretanje: npm run build && PREGLEDNIK=webkit node test/e2e/preglednici.mjs [dio naziva toka]
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright';
 import { file, launch, obavijestMotora, out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
@@ -20,9 +21,9 @@ let failed = 0;
 console.log(PREGLEDNIK, browser.version());
 
 // Svaki tok ima vlastiti profil; pogreška stranice ili konzole ruši tok.
-async function tok(naziv, fn, options = DESKTOP) {
+async function tok(naziv, fn, options = DESKTOP, profil = null) {
   if (process.argv[2] && !naziv.includes(process.argv[2])) return;
-  const ctx = await browser.newContext({ acceptDownloads: true, ...options });
+  const ctx = profil ? await launch(profil, options) : await browser.newContext({ acceptDownloads: true, ...options });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror ${e} ${String(e.stack || '').split('\n')[1] || ''}`));
@@ -193,6 +194,29 @@ await tok('mogućnosti kojih u motoru nema imaju zamjenu', async (page) => {
   if (ima.video) { const f = await preuzmi(page, () => izvoz.click()); assert.equal(f.bytes.readUInt32BE(0), 0x1a45dfa3, 'WebM zaglavlje'); assert.ok(f.bytes.length > 5000); }
   else { await izvoz.click(); await page.waitForFunction(() => /ne podržava snimanje videa/.test(document.querySelector('.proAlert10').textContent), null, { timeout: 5000 }); }
 });
+
+// Kontrolna kopija sprema Blob u IndexedDB. WebKit to u privremenom kontekstu (kao Safarijev privatni prozor) odbija:
+// aplikacija tada mora reći da kopije nema, a u trajnom profilu (običan prozor) kopija mora nastati i otvoriti se.
+const kopija = (trajni) => async (page) => {
+  await open(page);
+  await potez(page, await skica(page, 'Oporavak'));
+  await saved(page);
+  await page.evaluate(() => recovery11(doc));
+  await page.getByRole('button', { name: 'Napravi kopiju' }).click();
+  await page.waitForFunction(() => /je spremljena|nije uspjelo/.test(document.querySelector('.rcStatus11')?.textContent || ''), null, { timeout: 10000 });
+  const status = await page.locator('.rcStatus11').textContent();
+  if (PREGLEDNIK === 'webkit' && !trajni) return assert.match(status, /Spremanje nije uspjelo\..*Izvezi svoj rad/);
+  assert.match(status, /je spremljena/);
+  await page.locator('.rcRow11').first().click();
+  await page.getByRole('button', { name: 'Vrati kao novi rad' }).click();
+  await page.waitForFunction(() => /oporavak/.test(doc.name) && doc.strokes.length === 1, null, { timeout: 10000 });
+};
+await tok('kontrolna kopija: privremeni profil', kopija(false));
+{
+  const profil = mkdtempSync(join(tmpdir(), 'ductura-profil-'));
+  await tok('kontrolna kopija: trajni profil', kopija(true), DESKTOP, profil);
+  rmSync(profil, { recursive: true, force: true });
+}
 
 const TELEFON = PREGLEDNIK === 'firefox'
   ? { viewport: { width: 390, height: 664 }, hasTouch: true } // Playwright u Firefoxu nema isMobile

@@ -10,7 +10,7 @@
 //     a skupine tijek, oporavak, primjeri i labs nisu učitane dok ih nešto ne zatraži.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs
 import assert from 'node:assert/strict';
-import { launch, obavijestMotora, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
+import { launch, obavijestMotora, PREGLEDNIK, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
 
 const browser = await launch();
 const server = await serve();
@@ -189,12 +189,14 @@ for (const [name, url] of targets) {
       const rec = await p6.evaluate(async () => {
         const rows = await Recovery11.catalog();
         const d = newDoc(false); d.name = 'Probni oporavak'; d.body = '<p>Tekst.</p>';
-        const kopija = await Recovery11.snapshot(d);
+        const kopija = await Recovery11.snapshot(d).catch((e) => e.name);
         const poslije = await Recovery11.catalog();
         const pravi = Recovery11.eligible(d);
         return { prije: Array.isArray(rows), kopija, n: poslije.filter((r) => r.project === d.id).length, pravi, spremno: Ucitavanje.spremno('oporavak') };
       });
-      assert.deepEqual(rec, { prije: true, kopija: true, n: 1, pravi: true, spremno: true }, `${name}: Oporavak kroz zamjene`);
+      // WebKit u privremenom kontekstu ne sprema Blob u IndexedDB (poruku i trajni profil provjerava preglednici.mjs).
+      const bezBloba = PREGLEDNIK === 'webkit';
+      assert.deepEqual(rec, { prije: true, kopija: bezBloba ? 'UnknownError' : true, n: bezBloba ? 0 : 1, pravi: true, spremno: true }, `${name}: Oporavak kroz zamjene`);
       // tijek, stablo, oporavak, alat: dijalozi se otvaraju iz poziva (prvi poziv učita skupinu)
       const zatvori = () => p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
       await p6.evaluate(() => tree11(doc)); await dialogOtvoren(p6); await zatvori();

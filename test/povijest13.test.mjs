@@ -149,6 +149,24 @@ test('Navigation API: zatvaranje u utrci s korisnikovim Natrag ne izlazi iz apli
   }
 });
 
+test('traverseTo koji se ne izvrši i ne javi pogrešku (WebKit 26): nakon dva isteka vraća se s go(-n)', () => {
+  const b = preglednik(); let calls = 0;
+  const p = nova(b, { navigation: { ...b.navigation, get currentEntry() { return b.navigation.currentEntry; }, traverseTo() { calls++; return { committed: new Promise(() => {}), finished: new Promise(() => {}) }; } } });
+  p.want(2); p.want(0); b.settle();
+  assert.equal(calls, 2); assert.equal(b.index(), 1); assert.equal(p.state().real, 0); assert.equal(b.left(), false);
+  p.want(1); p.want(0); b.settle();
+  assert.equal(calls, 2, 'dalje se odmah koristi go()'); assert.equal(b.index(), 1); assert.equal(b.left(), false);
+});
+
+test('jedan izgubljen traverseTo ponavlja se apsolutno, bez prelaska na go()', () => {
+  const b = preglednik(); const p = nova(b, { navigation: b.navigation });
+  p.want(2); b.dropNext(1); p.want(0); b.step();
+  b.settle();
+  assert.equal(b.index(), 1); assert.equal(b.left(), false);
+  p.want(1); p.want(0);
+  assert.equal(typeof b.queue[0], 'object'); b.settle(); assert.equal(b.left(), false);
+});
+
 test('bez Navigation APIja istodobni korisnikov Natrag može odvesti ispod temelja (zato je apsolutni povratak primarni)', () => {
   const b = preglednik(); const p = nova(b);
   p.want(1); b.queue.push(-1); p.want(0); b.settle();

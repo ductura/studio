@@ -7,7 +7,8 @@
 //    traje vlastiti history.go() (preglednik primjenjuje go() asinkrono, pa bi pomak bio u odnosu na krivi zapis);
 //  - go(-n) uvijek ima 1 <= n <= real, a sljedeći korak čeka popstate (ili istek za slučaj da go() nije izvršen);
 //  - gdje postoji Navigation API, vraćanje ide apsolutno (traverseTo ključa zapisa s traženom oznakom), pa ni
-//    istodobna tipka Natrag korisnika (go() je relativan) ne može odvesti ispod temelja;
+//    istodobna tipka Natrag korisnika (go() je relativan) ne može odvesti ispod temelja. WebKit 26 ima traverseTo koji
+//    se ne izvrši i ne javi pogrešku: nakon dva uzastopna isteka do kraja stranice vraća se s go(-n);
 //  - popstate bez vlastitog go() (tipka Natrag ili Naprijed) samo usklađuje real i javlja se pretplatniku.
 const Povijest13=(()=>{
  const KEY='ux13';
@@ -15,7 +16,7 @@ const Povijest13=(()=>{
   const hist=env.history||history,win=env.win||window,timer=env.setTimeout||setTimeout,clear=env.clearTimeout||clearTimeout;
   const wait=env.timeout||1500,limit=3;
   const nav=env.navigation!==undefined?env.navigation:(win&&win.navigation)||null;
-  let real=0,want=0,pending=0,timeout=null,retries=0,dead=false,userCb=()=>{};
+  let real=0,want=0,pending=0,timeout=null,retries=0,dead=false,byKey=false,lost=0,userCb=()=>{};
   const marker=()=>{try{const s=hist.state,m=s&&typeof s==='object'?s[KEY]:0;return Number.isInteger(m)&&m>0?m:0;}catch{return 0;}};
   // Zapis koji je ostao iz prethodnog učitavanja iste stranice (reload) postaje temelj, bez promjene adrese.
   if(marker()>0){try{hist.replaceState(null,'');}catch{}}
@@ -35,6 +36,7 @@ const Povijest13=(()=>{
    }catch{}
   }
   function keyFor(n){
+   if(lost>1)return null;
    try{
     const key=keys[n];
     if(key&&typeof nav.traverseTo==='function'&&nav.entries().some(e=>e.key===key))return key;
@@ -43,10 +45,11 @@ const Povijest13=(()=>{
   }
   function traverse(n,target){
    const key=keyFor(target);
-   if(key!==null){
+   byKey=key!==null;
+   if(byKey){
     try{const r=nav.traverseTo(key);if(r){if(r.finished&&r.finished.catch)r.finished.catch(()=>{});if(r.committed&&r.committed.catch)r.committed.catch(()=>{});}return;}catch{}
    }
-   hist.go(-n);
+   byKey=false;hist.go(-n);
   }
   function settle(){clear(timeout);timeout=null;pending=0;}
   function pump(){
@@ -63,12 +66,12 @@ const Povijest13=(()=>{
   }
   function expire(){
    // go() nije donio popstate: stvarni položaj je u history.state, a nekoliko puta pokušavamo ponovno.
-   timeout=null;pending=0;real=marker();
+   timeout=null;pending=0;real=marker();if(byKey)lost++;
    if(++retries<=limit)pump();
   }
   function onPop(){
    const now=marker();
-   if(pending){settle();retries=0;real=now;pump();return;}
+   if(pending){settle();retries=0;if(byKey)lost=0;real=now;pump();return;}
    const old=real;real=now;
    if(now!==old){try{userCb(now,old);}catch{}}
    pump();

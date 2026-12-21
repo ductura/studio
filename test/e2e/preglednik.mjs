@@ -3,11 +3,13 @@
 // uvijek koriste inačicu koju je instalirao Playwright (npx playwright install --with-deps webkit).
 export const PREGLEDNIK = process.env.PREGLEDNIK || 'chromium';
 
-export async function launch() {
+// Uz `profil` (mapa) vraća kontekst s trajnim profilom, kao običan prozor; inače je kontekst privremen, kao privatni prozor.
+export async function launch(profil, options = {}) {
   const playwright = await import('playwright');
   if (!['chromium', 'webkit', 'firefox'].includes(PREGLEDNIK)) throw new Error(`Nepoznat PREGLEDNIK: ${PREGLEDNIK} (chromium, webkit ili firefox)`);
   const chrome = PREGLEDNIK === 'chromium' && process.env.CHROME;
-  return playwright[PREGLEDNIK].launch(chrome ? { executablePath: chrome, args: ['--no-sandbox'] } : {});
+  const base = chrome ? { executablePath: chrome, args: ['--no-sandbox'] } : {};
+  return profil ? playwright[PREGLEDNIK].launchPersistentContext(profil, { ...base, ...options }) : playwright[PREGLEDNIK].launch(base);
 }
 
 // Obavijesti motora koje nisu pogreška aplikacije. WebKit kao pogrešku konzole javlja da ne poznaje interactive-widget
