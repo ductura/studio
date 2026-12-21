@@ -13,12 +13,12 @@ const { ctx, exports: X, skipped } = loadModules();
 ctx.Format13 = Format13;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const S = X.studiji;
-const IDS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+const IDS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
 
-test('registar se učitava u Nodeu i ima 12 studija', () => {
+test('registar se učitava u Nodeu i ima 13 studija', () => {
   assert.deepEqual(plain(skipped), {});
   assert.deepEqual(plain(S.ids()), IDS);
-  assert.equal(new Set(S.ids()).size, 12);
+  assert.equal(new Set(S.ids()).size, 13);
 });
 
 test('svaki studij ima naslov, ikonu, sažetak, primjer i točno jedan modul Pro10', () => {
@@ -33,7 +33,7 @@ test('svaki studij ima naslov, ikonu, sažetak, primjer i točno jedan modul Pro
   }
 });
 
-test('skupine studija dijele svih 12 studija bez ponavljanja', () => {
+test('skupine studija dijele svih 13 studija bez ponavljanja', () => {
   const all = S.groups.flatMap(([, ids]) => ids);
   assert.deepEqual(plain([...all].sort()), [...IDS].sort());
 });
@@ -50,7 +50,7 @@ test('fields() daje isti oblik koji aplikacija koristi (naslov, ikona, alati)', 
 
 test('stari oblik zapisa: Media.fields i Labs.kinds i dalje pokrivaju sve zapise', () => {
   const M = X.media, L = X.labs;
-  assert.deepEqual(plain(M.fields), ['circuit', 'music', 'graphic', 'math', 'code', 'cinema', 'fashion', 'anatomy', 'economy']);
+  assert.deepEqual(plain(M.fields), ['circuit', 'music', 'graphic', 'math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'beams']);
   assert.deepEqual(plain(L.kinds), ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy']);
   for (const k of L.kinds) {
     const m = M.defaults(k);
@@ -60,7 +60,8 @@ test('stari oblik zapisa: Media.fields i Labs.kinds i dalje pokrivaju sve zapise
   // Nijedan studio nema dijalog: zapis se i dalje valjano čita, a otvara se u Pro10.
   for (const k of M.fields) {
     assert.equal(S.create(k), 'pro10');
-    assert.equal(S.migrated(k), true, k);
+    // Statika nikad nije imala stari zapis, pa nema ni pretvorbe.
+    assert.equal(S.migrated(k), k !== 'beams', k);
   }
   for (const k of ['circuit', 'music', 'graphic']) assert.equal(M.defaults(k).kind, 'model', k + ' više nema svoj zadani zapis dijaloga');
   assert.equal(S.desk('model').out, 'OBJ');

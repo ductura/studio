@@ -31,9 +31,9 @@ const Ucitavanje=(()=>{
  };
  // Pravi objekt nakon učitavanja skupine: const iz skripte zasjenjuje zamjenu pod istim imenom na globalnoj razini.
  const STVARNI={Recovery11:()=>Recovery11};
- // Studiji koje registrira Pro10 (ključ -> skupina). Zbirna skupina 'studiji' su sva četiri.
- const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja'};
- const ZBIRNE={studiji:['tehnicki','likovni','signali','polja']};
+ // Studiji koje registrira Pro10 (ključ -> skupina). Zbirna skupina 'studiji' su sve te skupine.
+ const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',beams:'nosaci',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja'};
+ const ZBIRNE={studiji:['tehnicki','likovni','signali','nosaci','polja']};
  // Skupine koje druge skupine koriste pri radu (share11 zove Curate10, kod i izvoz zovu Labs.ipynb, obrana crta primjere). Ovisnost se izvršava prije skupine.
  const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri']};
  const hasDoc=typeof document!=='undefined';

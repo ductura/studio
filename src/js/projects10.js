@@ -53,7 +53,7 @@ function roadmap10(){
  };
  row('Crtanje','Beskonačno platno','Prstima pomakni i povećaj prikaz. Rotiraj i spoji tekst, rukopis, fotografije, formule i modele.',[['Otvori platno',()=>boardOpen(true)]]);
  row('Povijest','Reprodukcija i varijante','Istraži zapise pojedinog objekta, četiri trake, brisanje, poništavanje, oznake i usporedbu. U portfelju usporedi tri varijante.',[['Tragovi',()=>boardOpen(true,true)],['Portfelj',portfolio]]);
- for(const [group,title,keys] of [['Studiji','Specijalizirani alati',['tech','arch','art','circuit','music','graphic']],['Studiji','Dodatni studiji',['math','code','cinema','fashion','anatomy','economy']]]){
+ for(const [group,title,keys] of [['Studiji','Specijalizirani alati',['tech','arch','art','circuit','beams','music','graphic']],['Studiji','Dodatni studiji',['math','code','cinema','fashion','anatomy','economy']]]){
    row(group,title,'Otvori ogledni projekt, promijeni parametre i reproduciraj promjene.',keys.map(key=>[name10(key),()=>startPro10(key)]));
  }
  row('Fakultet','Dorada uz komentar','Na izvornoj fazi dodaj oznake, promijeni tekst i spremi novo izdanje. Potezi ostaju u privatnoj povijesti.',[['Isprobaj doradu',example10],['Mentorstvo',mentorIntro9.bind(null,doc)]]);

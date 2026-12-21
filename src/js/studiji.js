@@ -5,7 +5,7 @@
 // Two storage forms of a studio exist in saved notes and both must keep opening:
 //  - "pro10": {kind:'pro10',mode:id,state} written by the studio opened from the card (Pro10 module);
 //  - "legacy": {kind:id,...} records written by the older tool dialog (Media.kinds, Labs or desk.js).
-// `legacy` below says which implementation reads the second form ('labs' or 'media', null for none).
+// `legacy` below says which implementation reads the second form ('labs' or 'media', null for none, as in newer studios).
 // `create` says what "Nova bilješka" opens for new work ('pro10' or 'ink' for drawing studios).
 // No studio has a dialog any more (P-049): the legacy records of all nine kinds are converted to the Pro10 state
 // by the pure functions in `converters` (the saved record stays untouched, the converted state is a new frame).
@@ -23,6 +23,7 @@ const Studiji=(()=>{
   {id:'arch',group:'Tehnički',title:'Arhitektura',summary:'Zidovi, prostorije, vrata i površine u m².',copy:'Etaže, oprema i obilazak prostora',sample:'Stan uz more',fresh:'Novi tlocrt',legacy:null,create:'ink',tools:tools.arch},
   {id:'art',group:'Umjetnički',title:'Likovni atelje',name:'Likovna umjetnost',summary:'Četiri kista, paleta boja i tri sloja slike.',copy:'Pigmenti, teksture i slojevi',sample:'Zadnje svjetlo',fresh:'Nova slika',legacy:null,create:'ink',tools:tools.art},
   {id:'circuit',group:'Tehnički',title:'Elektrotehnika',summary:'Strujni krug, izračun struje i primjer u C-u.',copy:'Slaganje i simulacija DC kruga',sample:'Dva otpornika',out:'Primjer u C-u',fresh:'Novi strujni krug',legacy:'media',create:'pro10'},
+  {id:'beams',group:'Tehnički',title:'Statika nosača',summary:'Grede, okviri i rešetke: reakcije, dijagrami N, V i M te postupak.',copy:'Nosači, dijagrami i presjeci',sample:'Greda s prepustom',task:'Proračun nosača',out:'CSV',fresh:'Novi nosač',legacy:null,create:'pro10',texts:['Prvo računam reakcije proste grede.','Crtam dijagram momenta i tražim najveću vrijednost.','Prepust sa silom na kraju mijenja predznak momenta nad ležajem.']},
   {id:'music',group:'Umjetnički',title:'Glazba',summary:'Note, ritam, slušanje i izvoz u MIDI.',copy:'Klavijatura i snimanje izvedbe',sample:'Mala etida',out:'MIDI',fresh:'Nova skladba',legacy:'media',create:'pro10'},
   {id:'graphic',group:'Umjetnički',title:'Grafički dizajn',summary:'Plakat, tipografija, paleta i vektorski izvoz.',copy:'Vektori, logotipi i prijelom',sample:'Plima',out:'SVG',fresh:'Novi plakat',legacy:'media',create:'pro10'}
  ];
@@ -144,8 +145,8 @@ const Studiji=(()=>{
   return true;
  };
  const get=id=>byId.get(id);
- // Legacy kinds readable through the Media layer, in the order Media.fields always had them.
- const mediaFields=()=>[...list.filter(s=>s.legacy==='media'),...list.filter(s=>s.legacy==='labs')].map(s=>s.id);
+ // Studios of the Media layer (legacy kinds in the order Media.fields always had them, then those that only ever had Pro10 frames).
+ const mediaFields=()=>[...list.filter(s=>s.legacy==='media'),...list.filter(s=>s.legacy==='labs'),...list.filter(s=>!s.legacy&&s.create==='pro10')].map(s=>s.id);
  return {
   list,groups,get,
   ids:()=>list.map(s=>s.id),
