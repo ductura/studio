@@ -19,6 +19,40 @@ let failed = 0;
 const ready = (page) => page.waitForFunction(() => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
 const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
 
+// Every card must open its own studio from a cold session, in both distributions.
+const studioFamilies = {
+  tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
+  circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
+  cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
+};
+const families = [...new Set(Object.values(studioFamilies))];
+async function allColdStudios(name, url) {
+  for (const [id, family] of Object.entries(studioFamilies)) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      await page.goto(url + '?prikaz=plan');
+      await ready(page);
+      await waitStorage(page);
+      assert.deepEqual(await page.evaluate(() => Studiji.ids().slice().sort()), Object.keys(studioFamilies).sort(),
+        `${name}: popis studija mora odgovarati provjerenom skupu`);
+      const loaded = () => page.evaluate((groups) => groups.filter((group) => Ucitavanje.spremno(group)), families);
+      assert.deepEqual(await loaded(), [], `${name}/${id}: skupine moraju početi neučitane`);
+      await page.evaluate((key) => Studiji.open(key), id);
+      await page.locator('dialog[open] .proTop10').waitFor({ state: 'visible', timeout: 10000 });
+      const recorded = await page.evaluate((key) => doc.studio === key && doc.strokes.some(({ media }) =>
+        media?.kind === 'pro10' && media.mode === key && Pro10.valid(key, media.state)), id);
+      assert.equal(recorded, true, `${name}/${id}: nema valjanog početnog zapisa studija`);
+      assert.deepEqual(await loaded(), [family], `${name}/${id}: učitana je pogrešna skupina`);
+      assert.deepEqual(errors, [], `${name}/${id}: pogreška pri prvom otvaranju`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 for (const [name, url] of targets) {
   const errors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -26,6 +60,7 @@ for (const [name, url] of targets) {
   page.on('pageerror', (e) => errors.push('pageerror ' + e));
   page.on('console', (m) => { if (m.type() === 'error' || /Content Security Policy/i.test(m.text())) errors.push('console ' + m.text().slice(0, 200)); });
   try {
+    await allColdStudios(name, url);
     // 0. novi korisnik: ogledni projekti čekaju studije i obranu
     {
       const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
