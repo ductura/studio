@@ -72,6 +72,19 @@ function setInstrument(name){
 function drawingMode(){
  return ['arch','tech'].includes(doc.studio)&&tool==='pen'&&instrument!=='free';
 }
+// Which end of a toolbar has more tools beyond the edge; studios.css draws the arrow there.
+function trayEdges(){
+ for(const id of ['special','tools','format']){
+  const tray=$(id),room=tray.scrollWidth-tray.clientWidth,at=tray.scrollLeft;
+  tray.dataset.more=!(room>1)?'':at<=1?'end':at>=room-1?'start':'both';
+ }
+}
+const trayWatch='ResizeObserver' in window?new ResizeObserver(trayEdges):null;
+for(const id of ['special','tools','format']){
+ $(id).addEventListener('scroll',trayEdges,{passive:true});trayWatch?.observe($(id));
+ // The browser leaves a partly visible button where it is; keyboard focus must show all of it, clear of the arrow.
+ $(id).addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});});
+}
 function syncProfile(){
  const m=doc.studio;
  $('work7').hidden=review&&!playing&&doc!==sample;
@@ -80,8 +93,9 @@ function syncProfile(){
  if(profileKey===key)return;profileKey=key;
  $('studios').replaceChildren(iconEl(m||'studios'));el('span',fields[m]?.title||'Studiji',$('studios'));$('studios').append(iconEl('down'));
  $('studios').title='Odaberi studio';
+ const tray=$('special');if(app.dataset.studio!==(m||''))tray.scrollLeft=0;
  app.dataset.studio=m||'';
- const tray=$('special');tray.replaceChildren();tray.hidden=!m;
+ tray.replaceChildren();tray.hidden=!m;
  if(!m)return;
  const action=(glyph,name,cb,label='')=>{
    const b=btn('',cb,'instrument',tray);b.replaceChildren(iconEl(glyph));
@@ -96,7 +110,7 @@ function syncProfile(){
  }
  if(Media.fields.includes(m)){
    // No studio has a dialog any more: old records open in the studio, which converts them (P-049).
-   el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');
+   el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');trayEdges();
    return;
  }
  for(const name of fields[m].tools){
@@ -116,7 +130,7 @@ function syncProfile(){
    }
    const adjust=action('measureSet','Mjere i mjerilo',()=>measureMenu(),m==='arch'?'1 : '+(doc.ratio||50):'mm');adjust.classList.add('units');
  }
- addDesk();
+ addDesk();trayEdges();
 }
 function artMenu(){
  const area=modal('Paleta i neprozirnost','paleta');

@@ -394,7 +394,7 @@ test('izvoz starih zapisa šest studija: ništa što se prije moglo izvesti ne n
   const files = [], texts = [];
   ctx.download = (blob, name) => { files.push(name); texts.push(blob); };
   const pictures = [];
-  ctx.document = { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true }), toBlob(cb) { pictures.push(this.width + 'x' + this.height); cb(new Blob(['png'])); } }) };
+  ctx.document = { createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'measureText' ? (x) => ({ width: x.length * 8 }) : () => {}), set: () => true }), toBlob(cb) { pictures.push(this.width + 'x' + this.height); cb(new Blob(['png'])); } }) };
   try {
     const expected = { math: ['PNG', 'Studio.png'], code: ['IPYNB', 'Ductura.ipynb'], cinema: ['PNG', 'Studio.png'], fashion: ['PNG', 'Studio.png'], anatomy: ['PNG', 'Studio.png'], economy: ['CSV', 'Plan-radionice.csv'] };
     const records = { math: legacyMath(), code: legacyCode(), cinema: legacyCinema(), fashion: legacyFashion(), anatomy: legacyAnatomy(), economy: legacyEconomy() };
