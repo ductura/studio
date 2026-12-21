@@ -55,6 +55,41 @@ try {
     await ctx.close();
     console.log('Izvoz privatnosti OK',width,height);
   }
+  for (const [width, height, side] of [[390,844,900],[1440,900,600]]) {
+    const ctx = await browser.newContext({viewport:{width,height},acceptDownloads:true});
+    const page = await ctx.newPage();
+    try {
+      await page.goto(app+'?prikaz=plan');
+      await waitStorage(page);
+      await page.evaluate(async size=>{
+        const d=newDoc(false), canvas=document.createElement('canvas');
+        canvas.width=canvas.height=size;
+        const g=canvas.getContext('2d'),im=g.createImageData(size,size);
+        let seed=12345;
+        for(let i=0;i<im.data.length;i+=4){
+          for(let j=0;j<3;j++){
+            seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+            im.data[i+j]=seed&255;
+          }
+          im.data[i+3]=255;
+        }
+        g.putImageData(im,0,0);
+        d.board=[{id:'pilot-photo',op:'add',at:100,item:{kind:'image',src:canvas.toDataURL('image/png'),x:0,y:0,k:1,r:0,w:size,h:size}}];
+        await izvoz12(d);
+      },side);
+      await page.locator('.izList12 label').filter({hasText:'Fotografija s platna'}).locator('input').check();
+      await page.getByRole('button',{name:'Pregledaj paket'}).click();
+      await page.locator('.izPreview12:not([hidden])').waitFor();
+      const warns=async()=> (await page.locator('.izStatus12').innerText()).includes('Paket je veći od 2 MiB.');
+      assert.equal(await warns(),side===900,'upozorenje u pregledu');
+      const saved=page.waitForEvent('download');
+      await page.getByRole('button',{name:'Spremi paket'}).click();
+      const bytes=readFileSync(await (await saved).path());
+      assert.equal(bytes.length>2*1024*1024,side===900);
+      assert.equal(await warns(),side===900,'upozorenje nakon spremanja');
+    } finally { await ctx.close(); }
+    console.log('Veličina uvoza OK',width,height);
+  }
 } finally {
   server.stop();
   await browser.close();
