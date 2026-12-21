@@ -61,7 +61,7 @@ function privatnost12(){
  for(const [name,text] of Privatnost12.exports){const row=el('div','',box,'priv12');el('strong',name,row);el('small',text,row);}
  el('small','Izvoz može sadržavati imena (u komentarima i mentorstvu) i nazive vanjskih datoteka. Prije slanja pregledaj što šalješ.',box);
  el('strong','Brisanje',box);
- el('small','Brisanje uklanja podatke iz ovog preglednika. Ne uklanja ranije izvezene kopije ni sadržaj koji si već prenio na drugi uređaj ili u Ducturu.',box);
+ el('small','Prije brisanja zatvori ostale kartice Studija. Nakon ponovnog učitavanja provjeri jesu li podaci uklonjeni. Ranije izvezene kopije i sadržaj koji si prenio na drugi uređaj ili u Ducturu brišu se odvojeno.',box);
  const actions=el('div','',box,'priv12Actions');
  btn('Obriši sve podatke na ovom uređaju',obrisi12,'minor',actions);
  btn('O aplikaciji',onama12,'minor',actions);

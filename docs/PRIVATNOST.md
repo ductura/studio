@@ -34,7 +34,7 @@ Izvoz može sadržavati imena (u komentarima i mentorstvu), nazive vanjskih dato
 
 ## Brisanje
 
-"Obriši sve podatke na ovom uređaju" (Privatnost, zatim gumb za brisanje) traži potvrdu kvačicom i upisom riječi OBRIŠI, nudi izvoz prije brisanja, pa briše obje IndexedDB baze, sve ključeve localStorage-a, predmemoriju service workera i njegovu registraciju. Brisanje uklanja podatke iz ovog preglednika. Ne uklanja ranije izvezene kopije ni sadržaj koji si već prenio na drugi uređaj ili u Ducturu.
+"Obriši sve podatke na ovom uređaju" (Privatnost, zatim gumb za brisanje) traži potvrdu kvačicom i upisom riječi OBRIŠI, nudi izvoz prije brisanja, pa pokreće brisanje lokalnih baza, postavki i predmemorije aplikacije. Prije brisanja zatvori ostale kartice Studija. Nakon ponovnog učitavanja provjeri jesu li podaci uklonjeni. Ranije izvezene kopije i sadržaj koji si prenio na drugi uređaj ili u Ducturu brišu se odvojeno.
 
 ## Za pilot s fakultetom
 
