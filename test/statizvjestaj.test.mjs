@@ -2,7 +2,6 @@
 // Brojevi u nalazima uspoređuju se s vrijednostima iz scipyja i statsmodelsa (test/fixtures/statistika/referenca.json).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { loadModules } from './pomocno/moduli.mjs';
 

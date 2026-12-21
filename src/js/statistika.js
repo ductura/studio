@@ -362,9 +362,9 @@ function mount(api){
  // The sentence goes to the end of the note, with the picture of this sheet if the text does not show it yet.
  function insert(r){
   if(typeof editor==='undefined'||!commit('Nalaz u tekstu'))return;
-  const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(editor.innerHTML==='<p><br></p>'||!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
+  const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   rich(r.sentence.join(' '),editor.appendChild(document.createElement('p')));
-  if(!has){const t=document.createElement('template');t.innerHTML=Draft.figure(n)+'<p><br></p>';editor.append(t.content);}
+  if(!has){const fig=el('span','\u200b',editor);fig.dataset.fig=n;fig.contentEditable='false';el('br','',el('p','',editor));}
   recordText('figure');refreshArt(n);report('Nalaz'+(has?'':' i slika')+' su na kraju teksta u bilježnici.');
  }
  async function copy(r,parent){
