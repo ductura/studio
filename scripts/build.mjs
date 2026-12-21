@@ -100,14 +100,40 @@ export function minify(path, text) {
 // module kao globale. Isti tekst ide u dist/app i, umetnut, u samostalni HTML (CSP otisak se računa u buildu).
 // Izvorne datoteke modula (src/js/main.mjs, podaci/, ljuska/, platno.mjs, platno/, biljeznica.mjs, biljeznica/) ne idu u dist/app: nijedna stranica ih ne učitava.
 // Paketi js/studio.js (Platno K6) i js/notebook.js (K7) ostaju na istom mjestu u nizu skripti i pod istim nazivom (index.html, sw.js i otisci se ne mijenjaju).
-export const BUNDLES = { 'js/main.js': 'js/main.mjs', 'js/studio.js': 'js/platno.mjs', 'js/notebook.js': 'js/biljeznica.mjs' };
-export const MODULE_SOURCES = ['js/main.mjs', 'js/podaci', 'js/ljuska', 'js/platno.mjs', 'js/platno', 'js/biljeznica.mjs', 'js/biljeznica'];
+// js/pdfjs.js (P-081) je biblioteka pdf.js u odgođenoj skupini: sklapa je bundlePdf.
+export const BUNDLES = { 'js/main.js': 'js/main.mjs', 'js/studio.js': 'js/platno.mjs', 'js/notebook.js': 'js/biljeznica.mjs', 'js/pdfjs.js': 'js/pdf.mjs' };
+export const MODULE_SOURCES = ['js/pdf.mjs', 'js/main.mjs', 'js/podaci', 'js/ljuska', 'js/platno.mjs', 'js/platno', 'js/biljeznica.mjs', 'js/biljeznica'];
 export function bundle(entry, { debug = false, sourcemap = false } = {}) {
+  if (entry === BUNDLES['js/pdfjs.js']) return bundlePdf();
   const r = buildSync({
     entryPoints: [join(src, entry)], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'esnext',
     minify: !debug, charset: 'utf8', legalComments: 'none', logLevel: 'silent', sourcemap: sourcemap ? 'inline' : false, banner: { js: "'use strict';" },
   });
   return r.outputFiles[0].text;
+}
+// pdf.js u jednoj klasičnoj skripti: Worker je tekst unutar nje (stranica ga pokreće iz Blob URL-a pa vrijedi njezin CSP, i u PWA-u
+// i u samostalnom HTML-u). JBIG2 i JPEG 2000 (skenirane stranice) rade JS inačicama umjesto wasma, koji CSP ne dopušta;
+// biblioteka ih inače dohvaća dinamičkim importom, pa ih zamjena niže uključuje u paket.
+const PDFJS = join(root, 'node_modules', 'pdfjs-dist');
+const PDF_LICENCES = ['LICENSE', 'wasm/LICENSE_PDFJS_OPENJPEG', 'wasm/LICENSE_OPENJPEG', 'wasm/LICENSE_PDFJS_JBIG2', 'wasm/LICENSE_JBIG2', 'standard_fonts/LICENSE_FOXIT'];
+let pdfBundle = null;
+function bundlePdf() {
+  if (pdfBundle) return pdfBundle;
+  const worker = readFileSync(join(PDFJS, 'legacy/build/pdf.worker.mjs'), 'utf8');
+  const dynamic = /await import\(\s*\/\*webpackIgnore: true\*\/\s*\/\*@vite-ignore\*\/\s*`\$\{WasmImage\.#wasmUrl\}\$\{this\._noWasmFilename\}`\)/g;
+  if (worker.match(dynamic)?.length !== 1) throw new Error('pdf.js: očekivani dinamički import nije pronađen (promijenjena inačica?)');
+  const options = { bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022', minify: true, charset: 'utf8', legalComments: 'none', logLevel: 'error', logOverride: { 'empty-import-meta': 'silent' } };
+  const radnik = buildSync({ ...options, stdin: { resolveDir: PDFJS, contents: `import * as bezJbig2 from './wasm/jbig2_nowasm_fallback.js';
+import * as bezOpenjpeg from './wasm/openjpeg_nowasm_fallback.js';
+const BEZ_WASMA = { 'jbig2_nowasm_fallback.js': bezJbig2, 'openjpeg_nowasm_fallback.js': bezOpenjpeg };
+${worker.replace(dynamic, 'BEZ_WASMA[this._noWasmFilename]')}` } }).outputFiles[0].text;
+  const licences = PDF_LICENCES.map((p) => readFileSync(join(PDFJS, p), 'utf8').replace(/\/\*|\*\//g, '').trim()).join('\n\n----\n\n');
+  const version = JSON.parse(readFileSync(join(PDFJS, 'package.json'), 'utf8')).version;
+  pdfBundle = buildSync({
+    ...options, entryPoints: [join(src, 'js/pdf.mjs')], loader: { '.pfb': 'base64' }, define: { PDF_RADNIK: JSON.stringify(radnik) },
+    banner: { js: `/*! pdf.js ${version} (https://github.com/mozilla/pdf.js), OpenJPEG, JBIG2 (PDFium) i fontovi Foxit (PDFium)\n\n${licences}\n*/\n'use strict';` },
+  }).outputFiles[0].text;
+  return pdfBundle;
 }
 // Tekst datoteke iz src/ kakav je u izgrađenom izlazu: paketi iz modula ili izvorna datoteka.
 export const sourceText = (p, { debug = false } = {}) => (BUNDLES[p] ? bundle(BUNDLES[p], { debug }) : readFileSync(join(src, p), 'utf8'));

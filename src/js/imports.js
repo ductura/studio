@@ -7,6 +7,7 @@ function fileMenu(){
  const area=modal('Uvoz s uređaja','external');
  el('p','Uvezena datoteka otvara se kao nova bilješka. Ductura bilježi vrijeme uvoza i tvoje daljnje izmjene.',area);
  opt('image','Slika iz drugog programa','PNG, JPEG ili WebP · primjerice iz Photoshopa ili AutoCAD-a',()=>pickFile('image'));
+ opt('book','PDF predavanja','Piši po stranicama olovkom ili prstom · najviše 100 stranica',()=>pickFile('pdf'));
  opt('model','3D model','OBJ s plohama · primjerice iz Blendera',()=>pickFile('obj'));
  opt('file','Tekst ili izvorni kod','TXT, MD, C, Python ili JavaScript · bez pokretanja',()=>pickFile('text'));
  opt('book','Uvezi kopiju','Nešifrirana kopija (.json) s izvornom Ducturinom poviješću',()=>{close();$('upload').click();});
@@ -14,10 +15,11 @@ function fileMenu(){
 }
 function pickFile(kind){
  const input=$('externalFile');
- input.accept={obj:'.obj',text:'.txt,.c,.h,.cpp,.md,.py,.js',image:'image/png,image/jpeg,image/webp'}[kind];
+ input.accept={obj:'.obj',pdf:'.pdf,application/pdf',text:'.txt,.c,.h,.cpp,.md,.py,.js',image:'image/png,image/jpeg,image/webp'}[kind];
  input.value='';
  input.onchange=async()=>{
    const f=input.files[0];if(!f)return;
+   if(kind==='pdf')return pdfUvoz(f);
    const box=modal('Provjeri uvoz','external');
    el('strong',f.name,box,'externalTitle');
    const state=el('small','Čitam datoteku na uređaju…',box);

@@ -41,28 +41,37 @@ const Recovery11=(()=>{
  // Retain the latest eight per project. Under global space pressure, remove
  // the oldest redundant versions before the last copy of any project.
  function eviction(all,row){
-   if(row.size>cap)throw Error('limit');
+   if(row.size+(row.slikeSize||0)>cap)throw Error('limit');
    const old=all.slice().sort((a,b)=>b.at-a.at),tally=new Map([[row.project,1]]),remove=[],held=[];
-   let bytes=row.size;
+   // Slike stranica PDF-a (P-081) dijele sve kopije istog rada, pa se broje jednom.
+   const slike=new Map();
+   const uzmi=a=>{const n=slike.get(a.slike)||0;slike.set(a.slike,n+1);return a.size+(a.slike&&!n?a.slikeSize:0);};
+   const pusti=a=>{const n=slike.get(a.slike)-1;slike.set(a.slike,n);return a.size+(a.slike&&!n?a.slikeSize:0);};
+   let bytes=uzmi(row);
    for(const a of old){
      const n=tally.get(a.project)||0;
      if(n>=max)remove.push(a.key);
-     else{held.push(a);bytes+=a.size;tally.set(a.project,n+1);}
+     else{held.push(a);bytes+=uzmi(a);tally.set(a.project,n+1);}
    }
    held.reverse();
    for(const keep of [1,0])for(let i=0;i<held.length;i++){
      const a=held[i];
      if(bytes<=cap)return remove;
      if(!a||tally.get(a.project)<=keep)continue;
-     remove.push(a.key);bytes-=a.size;tally.set(a.project,tally.get(a.project)-1);
+     remove.push(a.key);bytes-=pusti(a);tally.set(a.project,tally.get(a.project)-1);
      held[i]=null;
    }
    return remove;
  }
  function forget(list,data,keys){
    for(const key of keys){list.delete(key);data.delete(key);}
+   const ostaju=list.getAll(),sve=data.getAllKeys();
+   sve.onsuccess=()=>{
+     const treba=new Set(ostaju.result.map(r=>r.slike));
+     for(const k of sve.result)if(typeof k==='string'&&k.includes(SLIKE)&&!treba.has(k))data.delete(k);
+   };
  }
- function insert(row,body){
+ function insert(row,body,slike){
    return transaction(true,(list,data,removed,done)=>{
      const gone=removed.get(row.project);
      gone.onsuccess=()=>{
@@ -72,6 +81,7 @@ const Recovery11=(()=>{
          if(!row.manual&&row.hash&&q.result.filter(r=>r.project===row.project).sort((a,b)=>b.at-a.at)[0]?.hash===row.hash)return done(true);
          forget(list,data,eviction(q.result,row));
          data.add(body,row.key);list.add(row);done(true);
+         if(row.slike){const ima=data.getKey(row.slike);ima.onsuccess=()=>{if(ima.result===undefined)data.add(slike,row.slike);};}
        };
      };
    });
@@ -101,6 +111,18 @@ const Recovery11=(()=>{
    try{await transaction(true,(_,__,removed)=>removed.delete(id));blocked.delete(id);return true;}
    catch{return false;}
  }
+ // Slike stranica PDF-a spremaju se jednom po radu, a kopije u JSON-u imaju samo oznaku: inače bi svaka kopija
+ // ponovila do 28 MB i istisnula kopije drugih radova.
+ const SLIKE='\u0000stranice-',OZNAKA='stranica:';
+ function odvoji(d){
+   const slike=[];
+   const strokes=d.strokes.map(s=>s.media?.page===undefined?s:{...s,media:{...s.media,src:OZNAKA+(slike.push(s.media.src)-1)}});
+   return slike.length?[{...d,strokes},JSON.stringify(slike)]:[d,''];
+ }
+ function spoji(d,slike){
+   for(const s of d.strokes)if(typeof s.media?.src==='string'&&s.media.src.startsWith(OZNAKA))s.media.src=slike[Number(s.media.src.slice(OZNAKA.length))];
+   return d;
+ }
  const discard=key=>transaction(true,(list,data)=>forget(list,data,[key]));
  function lookup(key,withBody){
    return transaction(false,(list,data,_,done)=>{
@@ -108,19 +130,25 @@ const Recovery11=(()=>{
      q.onsuccess=()=>{
        if(!q.result||blocked.has(q.result.project))return done(null);
        if(!withBody)return done(q.result);
-       const b=data.get(key);b.onsuccess=()=>done({meta:q.result,body:b.result});
+       const b=data.get(key);b.onsuccess=()=>{
+         if(!q.result.slike)return done({meta:q.result,body:b.result});
+         const c=data.get(q.result.slike);c.onsuccess=()=>done({meta:q.result,body:b.result,slike:c.result});
+       };
      };
    });
  }
  async function snapshot(d,manual=true){
    if(!eligible(d))return false;
    const project=d.id;
-   const json=JSON.stringify(Compact11.pack({...d,revision8:undefined,last:undefined}));
+   const [bez,slikeJson]=odvoji(d);
+   const json=JSON.stringify(Compact11.pack({...bez,revision8:undefined,last:undefined}));
    let body=new Blob([json]);
    if(body.size>cap)throw Error('limit');
    const row={key:project+'\u0000'+(crypto.randomUUID?.()||Date.now()+'-'+Math.random()),project,manual,
      at:Date.now(),name:d.name,count:d.edits.length+d.strokes.length+(d.board?.length||0),gzip:false};
    row.hash=await digest(json);
+   const slike=slikeJson?new Blob([slikeJson]):null;
+   if(slike){row.slike=project+SLIKE+(await digest(slikeJson)||'0');row.slikeSize=slike.size;}
    if(body.size>65536&&typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined'){
      try{
        const packed=await new Response(body.stream().pipeThrough(new CompressionStream('gzip'))).blob();
@@ -129,15 +157,20 @@ const Recovery11=(()=>{
    }
    if(d.id!==project||!eligible(d))return false;
    row.size=body.size;
-   return insert(row,body);
+   return insert(row,body,slike);
  }
  async function read(key){
    const record=await lookup(key,true);
    if(!record?.body)throw Error('gone');
-   const {meta,body}=record;
+   const {meta,body,slike}=record;
    const json=meta.gzip?await new Response(body.stream().pipeThrough(new DecompressionStream('gzip'))).text():await body.text();
    if(meta.hash&&await digest(json)!==meta.hash)throw Error('digest');
-   const d=Compact11.unpack(JSON.parse(json));
+   let d=Compact11.unpack(JSON.parse(json));
+   if(meta.slike){
+     const tekst=slike?await slike.text():'';
+     if(!tekst||!meta.slike.endsWith(SLIKE+(await digest(tekst)||'0')))throw Error('digest');
+     d=spoji(d,JSON.parse(tekst));
+   }
    if(!eligible(d)||d.id!==meta.project)throw Error('wrong');
    await Ucitavanje.zaDokument(d);
    Ink.validate(d);Papers.validate(d);Draft.validate(d.body,d.edits);
@@ -297,7 +330,7 @@ function recovery11(d=doc,all=false,feedback=''){
  api.catalog().then(rows=>{
    if(!active())return;
    const shown=all?rows:rows.filter(r=>r.project===d.id);
-   if(!feedback)status.textContent=shown.length?'Kopije · '+shown.length+'   /   Ukupno na uređaju · '+size(rows.reduce((n,r)=>n+r.size,0)):'Još nema kontrolnih kopija.';
+   if(!feedback)status.textContent=shown.length?'Kopije · '+shown.length+'   /   Ukupno na uređaju · '+size(rows.reduce((n,r)=>n+r.size,0)+[...new Map(rows.map(r=>[r.slike,r.slikeSize||0])).values()].reduce((n,x)=>n+x,0)):'Još nema kontrolnih kopija.';
    if(!shown.length)el('p',current?'Napravi prvu kopiju ovog rada ili pogledaj sve radove.':'Ako ti nedostaje rad, ovdje možeš otvoriti šifrirani prijenos s drugog uređaja.',list);
    for(const row of shown){
      const n=btn('',()=>show(row),'rcRow11',list);

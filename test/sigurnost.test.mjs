@@ -118,7 +118,7 @@ test('P-004: portfelj i grafički rad koriste omotnicu s CSP-om, referrerom i la
 });
 
 // P-084, P-085: privatnost i licence.
-import { buildStandalone } from '../scripts/build.mjs';
+import { buildStandalone, sourceText } from '../scripts/build.mjs';
 import { existsSync } from 'node:fs';
 const P12 = load('sigurnost12.js');
 const rd = (p) => readFileSync(join(root, p), 'utf8');
@@ -157,6 +157,17 @@ test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu
   const notices = rd('THIRD-PARTY-NOTICES.md');
   for (const [name] of P12.fonts) assert.ok(notices.includes(name));
   assert.ok(notices.includes(rd('src/fonts/OFL.txt').trim()) && notices.includes(rd('src/fonts/OFL-Literata.txt').trim()));
+  // P-081: pdf.js i njegovi dijelovi: popis u sučelju, puni tekst u THIRD-PARTY-NOTICES i na početku ugrađene datoteke.
+  for (const [name] of P12.libraries) assert.ok(notices.includes(name), name);
+  const pdfjs = sourceText('js/pdfjs.js');
+  for (const p of ['LICENSE', 'wasm/LICENSE_OPENJPEG', 'wasm/LICENSE_PDFJS_OPENJPEG', 'wasm/LICENSE_JBIG2', 'wasm/LICENSE_PDFJS_JBIG2', 'standard_fonts/LICENSE_FOXIT']) {
+    const text = rd('node_modules/pdfjs-dist/' + p).trim();
+    assert.ok(notices.includes(text), 'THIRD-PARTY-NOTICES: ' + p);
+    assert.ok(pdfjs.includes(text.replace(/\/\*|\*\//g, '').trim()), 'js/pdfjs.js: ' + p);
+  }
+  const { version } = JSON.parse(rd('node_modules/pdfjs-dist/package.json'));
+  assert.ok(notices.includes(version) && pdfjs.startsWith('/*! pdf.js ' + version));
+  assert.equal(JSON.parse(rd('package.json')).devDependencies['pdfjs-dist'], version, 'inačica mora biti točna, bez raspona');
   const out = buildStandalone(rd('src/index.html'), readSrc);
   assert.ok(out.includes('The DM Sans Project Authors') && out.includes('The Literata Project Authors'));
   assert.ok(existsSync(join(root, 'docs/SKOLE.md')) && existsSync(join(root, 'docs/ZAKLJUCAVANJE.md')));

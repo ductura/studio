@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { devices } from 'playwright';
+import { napraviPdf } from '../pomocno/pdf.mjs';
 import { file, launch, obavijestMotora, out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
 
 mkdirSync(out, { recursive: true });
@@ -218,6 +219,30 @@ await tok('kontrolna kopija: privremeni profil', kopija(false));
   await tok('kontrolna kopija: trajni profil', kopija(true), DESKTOP, profil);
   rmSync(profil, { recursive: true, force: true });
 }
+
+// P-081: čitač PDF-a (Worker iz Blob URL-a pod CSP-om stranice), stranice kao listovi, ponovno otvaranje i izvoz u PDF.
+await tok('PDF predavanja: uvoz, pisanje, ponovno otvaranje i izvoz', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
+  const [izbor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /PDF predavanja/ }).click()]);
+  await izbor.setFiles({ name: 'Predavanje.pdf', mimeType: 'application/pdf', buffer: napraviPdf({ stranica: 3 }) });
+  await page.locator('#dialog').getByRole('button', { name: 'Uvezi 3 stranice' }).click();
+  await page.waitForFunction(() => !dialog.open && Stranice.ima(doc) && document.querySelector('#stranica img').naturalWidth > 1000, null, { timeout: 30000 });
+  await potez(page, await page.locator('#surface').boundingBox());
+  assert.equal(await page.evaluate(() => doc.strokes.length), 4);
+  await saved(page); await page.waitForTimeout(300);
+  const id = await page.evaluate(() => doc.id);
+  await page.reload(); await waitStorage(page);
+  await page.evaluate((x) => { if (dialog.open) close(); useDoc(docs.get(x), 'ink'); Kuke.exportNote(); }, id);
+  const pdf = await preuzmi(page, () => page.getByRole('button', { name: /PDF s bilješkama/ }).click());
+  // Prva stranica izvoza ima tekst predavanja i rukopis.
+  const r = await page.evaluate(async (b64) => {
+    await Ucitavanje.treba('pdfjs');
+    const d = await PdfJs17.otvori(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), dark = async (n) => { const { canvas: c } = await d.stranica(n, 1000), p = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < p.length; i += 4) if (p[i] < 90 && p[i + 1] < 90 && p[i + 2] < 90) k++; return k; };
+    const out = [d.broj, await dark(1), await dark(2)]; d.zatvori(); return out;
+  }, pdf.bytes.toString('base64'));
+  assert.ok(r[0] === 3 && r[2] > 300 && r[1] > r[2] + 200, 'izvoz ' + r);
+});
 
 const TELEFON = PREGLEDNIK === 'firefox'
   ? { viewport: { width: 390, height: 664 }, hasTouch: true } // Playwright u Firefoxu nema isMobile
