@@ -3,7 +3,7 @@
 // Čitaju elemente (`#contents`, `#toast`, `#dialog`, `#modalName`) pri pozivu, ne pri učitavanju.
 // `modal` i `preuzmi` (izvorni `download`) nisu izravno globali: izlaže ih registar `Kuke` (kuke.js), jer ih
 // druge skripte omataju (pristup13, ux13, bilj13) i svaki poziv mora ići kroz omotanu inačicu.
-import { icon } from '../podaci/jezgra.js';
+import { iconEl } from '../podaci/jezgra.js';
 
 export const $=id=>document.getElementById(id);
 let toastTimer;
@@ -18,7 +18,7 @@ export function btn(label,fn,cls='primary',parent=$('contents')){
  const b=el('button',label,parent,cls);b.onclick=fn;return b;
 }
 export function opt(ic,name,sub,fn,parent=$('contents'),chosen=false){
- const b=btn('',fn,'option'+(chosen?' picked':''),parent);b.innerHTML=icon(ic);
+ const b=btn('',fn,'option'+(chosen?' picked':''),parent);b.replaceChildren(iconEl(ic));
  let span=el('span',name,b);if(sub)el('small',sub,span);
  return b;
 }
