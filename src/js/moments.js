@@ -101,14 +101,14 @@ function journey(compare=false){
      for(const [i,g] of groups.entries()){
        const row=el('div','',list,'phaseRow'+(i===selected?' selected':''));
        const start=btn('',()=>playRange(g.start,g.end,'Sesija '+(i+1)),'startPart',row);
-       start.innerHTML=icon('play');start.setAttribute('aria-label','Reproduciraj sesiju '+(i+1));
+       start.replaceChildren(iconEl('play'));start.setAttribute('aria-label','Reproduciraj sesiju '+(i+1));
        const details=btn('',()=>{close();seekTo(g.end);},'phaseDetail',row);
        details.setAttribute('aria-label','Prikaži kraj sesije '+(i+1));
        el('strong',names[i],details);
        const meta=demo?displayTime(g.start)+' – '+displayTime(g.end):new Date(g.at).toLocaleString('hr-HR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
        el('small',[meta,g.ink>(g.items||0)?displayCount(g.ink-(g.items||0)):'',g.items?'Studio':'',g.edits?'Tekst':''].filter(Boolean).join(' · '),details);
        const diff=btn('',()=>{selected=i;b=points.findIndex(p=>p.t===g.end);a=points.findIndex(p=>p.t===(groups[i-1]?.end||0));screen('versions');},'phaseDiff',row);
-       diff.innerHTML=icon('split');diff.title='Usporedi prije i poslije';diff.setAttribute('aria-label','Usporedi sesiju '+(i+1));
+       diff.replaceChildren(iconEl('split'));diff.title='Usporedi prije i poslije';diff.setAttribute('aria-label','Usporedi sesiju '+(i+1));
      }
      el('small',demo?'Primjer sa simuliranim vremenom. Dodirni naslov za kraj sesije ili ▶ za reprodukciju samo te sesije.':'Nova sesija počinje spremanjem faze ili nakon pet minuta bez izmjena. Vremena dolaze sa sata uređaja. Dodirni naslov za kraj sesije.',box);
    }else{
@@ -151,7 +151,7 @@ function journey(compare=false){
          const old=Papers.strokes(left,n),now=Papers.strokes(right,n);
          const back=sketchCanvas(now,0,1050,now),front=sketchCanvas(old,0,1050,now);
          slide.append(back,front);front.className='curtain';
-         const bar=el('span','',slide,'handle');bar.innerHTML=icon('split');
+         const bar=el('span','',slide,'handle');bar.replaceChildren(iconEl('split'));
          const r=el('input','',slide);r.type='range';r.min=0;r.max=100;r.value=43;
          r.setAttribute('aria-label','Udio ranije verzije skice '+n);
          r.oninput=()=>slide.style.setProperty('--pos',r.value+'%');r.oninput();
@@ -173,7 +173,7 @@ function journey(compare=false){
        if(s)el('span',s.slice(0,85)+(s.length>85?'…':''),delta);
      }else if(!changed.length)el('small','Isti tekst i potezi. Moguće su razlike u oblikovanju.',results);
      const playPart=btn('',()=>playRange(points[a].t,points[b].t,'Usporedba'),'primary',actions);
-     playPart.innerHTML=icon('play')+'Reproduciraj';
+     playPart.replaceChildren(iconEl('play'),'Reproduciraj');
      const fork=btn('Kopiraj raniju',()=>{
        close();seekTo(points[a].t);
        makeCopy(doc.name.slice(0,45)+' · '+displayTime(position),left,true);
