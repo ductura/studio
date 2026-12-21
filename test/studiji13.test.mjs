@@ -286,6 +286,9 @@ test('glazba: MIDI format 1 dijeli program kanala među stazama prema vremenu (P
   assert.deepEqual(JSON.parse(JSON.stringify(result.notes)), [[0, 0, 1, 4], [0, 2, 1, 0], [1, 4, 1, 1], [2, 7, 1, 0]]);
   const swapped = sig.parseMidi(Uint8Array.from([...header, ...notes, ...first, ...last]));
   assert.deepEqual(JSON.parse(JSON.stringify(swapped.notes)), [[0, 0, 1, 0], [0, 2, 1, 0], [1, 4, 1, 5], [2, 7, 1, 0]]);
+  // The legacy parser accepts format 2 as independent tracks; keep its local program behavior.
+  const independent = sig.parseMidi(Uint8Array.from([...header.slice(0, 9), 2, ...header.slice(10), ...first, ...notes, ...last]));
+  assert.deepEqual(JSON.parse(JSON.stringify(independent.notes)), [[0, 0, 1, 0], [0, 2, 1, 0], [1, 4, 1, 0], [2, 7, 1, 0]]);
 });
 test('glazba: format 1, tempo, running status i VLQ u uvozu MIDI-ja; kompenzacija kašnjenja (P-062)', () => {
   const sig = load('signals10.js', { registerStudio10() {}, Studiji: { exporter() {}, program() {} } });
