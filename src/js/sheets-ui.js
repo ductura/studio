@@ -58,7 +58,7 @@ function syncSheets(){
  $('insertSheet').setAttribute('aria-label',label);
  $('insertSheet').lastElementChild.textContent=label;
  $('insertSheet').title=exists?'Pronađi ovu skicu u tekstu':'Umetni skicu u tekst';
- $('insertSheet').firstElementChild.outerHTML=icon(exists?'check':'image');
+ $('insertSheet').firstElementChild.replaceWith(iconEl(exists?'check':'image'));
  }
  const key=ids.join(',')+':'+n+':'+review+':'+solo;
  if(key===sheetBarKey)return;
@@ -93,18 +93,18 @@ function openSheets(inserting=false){
    card.disabled=inserting&&!drawings.length;
    const windowBox=el('span','',card,'drawPreview');
    if(drawings.length)windowBox.appendChild(sketchCanvas(drawings,0,500));
-   else windowBox.innerHTML=icon('pen');
+   else windowBox.replaceChildren(iconEl('pen'));
    const desc=el('span','',card,'sketchDesc');
    const b=el('b','Skica '+n,desc);
-   if(chosen)b.insertAdjacentHTML('beforeend',icon('check'));
+   if(chosen)b.append(iconEl('check'));
    el('small',drawings.some(s=>s.media)?'Promjene · '+drawings.length:drawings.length?displayCount(drawings.length):'Prazan papir',desc);
    const actions=el('div','',box,'sheetActions');
    if(!review){
      const preview=btn('',()=>{close();startOne(n);},'miniAct',actions);
-     preview.innerHTML=icon('play')+'<span>Reproduciraj</span>';
+     preview.replaceChildren(iconEl('play'));el('span','Reproduciraj',preview);
      preview.setAttribute('aria-label','Reproduciraj skicu '+n);preview.disabled=!drawings.length;
    }
-   const save=btn('',()=>png(source,n),'miniAct',actions);save.innerHTML=icon('image')+'PNG';save.disabled=!drawings.length;
+   const save=btn('',()=>png(source,n),'miniAct',actions);save.replaceChildren(iconEl('image'),'PNG');save.disabled=!drawings.length;
    save.setAttribute('aria-label','Izvezi skicu '+n+' kao PNG');
    if(review)card.disabled=true;
  }
@@ -180,7 +180,7 @@ function findInNote(){
  const root=review?textFrame:editor;
  const current=visibleNote();
  const content=modal('Sadržaj i pretraživanje','outline');
- const wrap=el('div','',content,'findNote');wrap.innerHTML=icon('search');
+ const wrap=el('div','',content,'findNote');wrap.replaceChildren(iconEl('search'));
  const input=el('input','',wrap);input.type='search';input.spellcheck=false;input.placeholder='Pronađi riječ, naslov ili skicu';input.setAttribute('aria-label','Traži u ovoj bilješci');
  const sub=el('small','',content);sub.setAttribute('aria-live','polite');
  const results=el('div','',content,'outlineList');
@@ -212,8 +212,8 @@ function findInNote(){
        if(r.sheet&&!review)showSheet(r.sheet);
        requestAnimationFrame(()=>reveal(r.e));
      },'jump',row);
-     const label=r.sheet?icon('image'):r.h?'H'+r.e.tagName[1]:'¶';
-     el('span','',go,'level').innerHTML=label;
+     const label=r.sheet?iconEl('image'):r.h?'H'+r.e.tagName[1]:'¶';
+     el('span','',go,'level').replaceChildren(label);
      const copy=el('span','',go,'jumpText');
      const index=term?normalized(r).indexOf(term):-1;
      if(index>=0){
@@ -226,7 +226,7 @@ function findInNote(){
        const watch=btn('',()=>replayResult(root,r,current,index),'fromHere',row);
        watch.title='Pokreni reprodukciju odavde';
        watch.setAttribute('aria-label','Reproduciraj od mjesta · '+r.title);
-       watch.innerHTML=icon('play');
+       watch.replaceChildren(iconEl('play'));
      }
      if(r.section){
        const part=Papers.inSection(blocks,r.section);
