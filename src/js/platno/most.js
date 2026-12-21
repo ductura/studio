@@ -8,8 +8,8 @@
 //   kuka       zamjenjiva funkcija: accessor nad `Kuke` postavlja `izlozi` iz ljuska/kuke.js, ovdje se preskače
 // Svojstva su `configurable: true, enumerable: false`. Kad zadnja klasična skripta koja čita ime postane modul, ime se briše.
 export const MOST_PLATNO = {
-  db: 'cita', doc: 'cita', draft: 'cita', redo: 'cita', tool: 'cita',
-  completed: 'stanje', offset: 'stanje', playing: 'stanje', position: 'stanje', ratio: 'stanje', review: 'stanje', scale: 'stanje',
+  completed: 'stanje', db: 'stanje', doc: 'stanje', draft: 'stanje', redo: 'stanje', tool: 'stanje',
+  offset: 'stanje', playing: 'stanje', position: 'stanje', ratio: 'stanje', review: 'stanje', scale: 'stanje',
   sheetView: 'stanje', timeline: 'stanje',
   Platno: 'vrijednost', palette: 'vrijednost', toolNames: 'vrijednost', options: 'vrijednost', surface: 'vrijednost', ctx: 'vrijednost',
   live: 'vrijednost', sample: 'vrijednost', docs: 'vrijednost', dialog: 'vrijednost', memory: 'vrijednost', pending: 'vrijednost',

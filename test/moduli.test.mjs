@@ -144,13 +144,11 @@ test('mostovi paketa: tablica je točno ono što modul izvozi i što druge skrip
   }
 });
 
-test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
-  let doc = { id: 1 };
+test('ugradi: stanje je getter bez settera nad S (živo), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
   const S = {};
-  const stanje = { position: 3 };
+  const stanje = { position: 3, doc: { id: 1 } };
   for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
-    if (vrsta === 'cita') Object.defineProperty(S, ime, { get: () => (ime === 'doc' ? doc : 0), enumerable: true });
-    else if (vrsta === 'vrijednost') S[ime] = { ime };
+    if (vrsta === 'vrijednost') S[ime] = { ime };
     else if (vrsta === 'stanje') stanje[ime] ??= 0;
   }
   const kontekst = vm.createContext({});
@@ -162,8 +160,8 @@ test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nep
   assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'position').get, 'function');
   assert.equal(Object.getOwnPropertyDescriptor(cilj, 'position').set, undefined);
   assert.equal(cilj.doc.id, 1);
-  doc = { id: 2 };
-  assert.equal(cilj.doc.id, 2, 'getter prati promjenu u modulu');
+  stanje.doc = { id: 2 };
+  assert.equal(cilj.doc.id, 2, 'getter prati promjenu u S');
   assert.deepEqual(plain(Object.getOwnPropertyDescriptor(cilj, 'doc')), { enumerable: false, configurable: true });
   assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'doc').get, 'function');
   assert.equal(Object.getOwnPropertyDescriptor(cilj, 'doc').set, undefined);
