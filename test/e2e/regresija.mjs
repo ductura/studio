@@ -420,7 +420,7 @@ await flow('P-003: HTML u svim tekstualnim poljima zapisa se ne izvršava, nepoz
       await new Promise((ok) => setTimeout(ok, 150)); }
     let iconThrows = false;
     try { icon('"><img src=x onerror=window.__x=1>'); } catch (e) { iconThrows = true; }
-    return { rejected, iconThrows, flag: window.__x, fallback: hico11(evil) === hico11('book') };
+    return { rejected, iconThrows, flag: window.__x, fallback: hico11(evil).outerHTML === hico11('book').outerHTML };
   });
   assert.equal(r.rejected, true, 'validate mora odbiti zapis s HTML-om u polju studija');
   assert.equal(r.iconThrows, true);

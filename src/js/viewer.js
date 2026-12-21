@@ -8,19 +8,25 @@ function viewDefense(host,story,config={}){
  let i=0,timer=null,progress=0,base=0,other=0,comparing=false,commenting=false,point=null,selected=null;
  let duration=5500,unsaved=false;
  const icons={
-  play:'<path fill="currentColor" stroke="none" d="M7 4L20 12 7 20Z"/>',pause:'<path stroke-width="4" d="M8 5V19M16 5V19"/>',
-  next:'<path d="M6 5L16 12 6 19Z M19 5V19"/>',previous:'<path d="M18 5L8 12 18 19Z M5 5V19"/>',
-  note:'<path d="M20 14a4 4 0 0 1-4 4H9l-5 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z M8 8h8m-8 5h4"/>',
-  split:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M6 12h3m6 0h3"/>',
-  close:'<path d="M5 5l14 14m0-14L5 19"/>',save:'<path d="M5 14v6h14v-6 M12 14V3m-4 7 4 4 4-4"/>',
-  edit:'<path d="M3 21l5-1 13-13-4-4L4 16ZM14 6l4 4"/>',
-  book:'<path d="M12 5Q6 2 2 4v15q5-2 10 1 5-3 10-1V4Q17 2 12 5v15"/>'
+  play:[['path',{fill:'currentColor',stroke:'none',d:'M7 4L20 12 7 20Z'}]],pause:[['path',{'stroke-width':'4',d:'M8 5V19M16 5V19'}]],
+  next:[['path',{d:'M6 5L16 12 6 19Z M19 5V19'}]],previous:[['path',{d:'M18 5L8 12 18 19Z M5 5V19'}]],
+  note:[['path',{d:'M20 14a4 4 0 0 1-4 4H9l-5 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z M8 8h8m-8 5h4'}]],
+  split:[['rect',{x:'3',y:'5',width:'18',height:'14',rx:'2'}],['path',{d:'M12 2v20M6 12h3m6 0h3'}]],
+  close:[['path',{d:'M5 5l14 14m0-14L5 19'}]],save:[['path',{d:'M5 14v6h14v-6 M12 14V3m-4 7 4 4 4-4'}]],
+  edit:[['path',{d:'M3 21l5-1 13-13-4-4L4 16ZM14 6l4 4'}]],
+  book:[['path',{d:'M12 5Q6 2 2 4v15q5-2 10 1 5-3 10-1V4Q17 2 12 5v15'}]]
  };
- const icon=k=>'<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
+ const svgNs='http://www.w3.org/2000/svg';
+ const icon=k=>{
+  const svg=document.createElementNS(svgNs,'svg');
+  for(const [n,v] of Object.entries({width:'20',height:'20',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round',viewBox:'0 0 24 24','aria-hidden':'true'}))svg.setAttribute(n,v);
+  for(const [tag,attrs] of icons[k]){const part=document.createElementNS(svgNs,tag);for(const [n,v] of Object.entries(attrs))part.setAttribute(n,v);svg.append(part);}
+  return svg;
+ };
  function add(tag,par,cls='',text=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;par.appendChild(e);return e;}
  function button(par,title,key,go,cls='',only=false){
    const b=add('button',par,cls);b.type='button';b.setAttribute('aria-label',title);b.title=title;
-   if(key)b.innerHTML=icon(key);
+   if(key)b.append(icon(key));
    if(!only)add('span',b,'',title);
    b.onclick=go;return b;
  }
@@ -130,7 +136,7 @@ function viewDefense(host,story,config={}){
  `;
  const shell=add('div',root,'shell');
  const header=add('div',shell,'head'),brand=add('div',header,'group brand');
- brand.innerHTML=icon('book')+'<strong>Ductura</strong>';
+ brand.append(icon('book'));add('strong',brand,'','Ductura');
  add('span',brand,'name',story.title);
  const menu=add('div',header,'group');
  const action=(title,id,fn,cls='')=>{const b=button(menu,title,id,fn,cls);b.querySelector('span').className='label';return b;};
@@ -141,7 +147,7 @@ function viewDefense(host,story,config={}){
  const body=add('div',shell,'body'),scene=add('div',body,'scene');
  const makeLayer=()=>{const layer=add('div',scene,'layer'),image=pic(layer,''),written=add('div',layer,'written');return {layer,image,written};};
  const current=makeLayer(),prior=makeLayer();
- const divider=add('div',scene,'divider');add('b',divider).innerHTML=icon('split');
+ const divider=add('div',scene,'divider');add('b',divider).append(icon('split'));
  const flagA=add('span',scene,'flag earlier'),flagB=add('span',scene,'flag later');
  const split=add('input',scene,'wipe');split.type='range';split.min=0;split.max=100;split.value=46;split.setAttribute('aria-label','Udio usporedne faze');
  split.oninput=()=>{prior.layer.style.clipPath='inset(0 '+(100-split.value)+'% 0 0)';divider.style.left=split.value+'%';};split.oninput();
@@ -301,7 +307,7 @@ function viewDefense(host,story,config={}){
  function sync(){bar.value=Math.round(progress*1000);bar.style.setProperty('--width',progress/slides.length*100+'%');}
  function go(j){pause();leave();i=Math.max(0,Math.min(slides.length-1,j));progress=i;current.written.scrollTop=prior.written.scrollTop=summary.scrollTop=0;load();render();}
  function showAt(){const index=Math.max(0,Math.min(slides.length-1,Math.floor(progress)));if(index!==i){leave();i=index;current.written.scrollTop=prior.written.scrollTop=summary.scrollTop=0;load();render();}sync();}
- function pause(){cancelAnimationFrame(timer);timer=null;play.innerHTML=icon('play');play.title='Pokreni obranu';play.setAttribute('aria-label',play.title);}
+ function pause(){cancelAnimationFrame(timer);timer=null;play.replaceChildren(icon('play'));play.title='Pokreni obranu';play.setAttribute('aria-label',play.title);}
  function run(now){
    if(!host.isConnected||host.closest('dialog:not([open])')){pause();observer.disconnect();return;}
    if(base===null)base=now-progress*duration;
@@ -311,7 +317,7 @@ function viewDefense(host,story,config={}){
  function start(){
    if(progress>=slides.length)go(0);
    commenting=false;comparing=false;render();base=null;
-   play.innerHTML=icon('pause');play.title='Pauziraj obranu';play.setAttribute('aria-label',play.title);timer=requestAnimationFrame(run);
+   play.replaceChildren(icon('pause'));play.title='Pauziraj obranu';play.setAttribute('aria-label',play.title);timer=requestAnimationFrame(run);
  }
  shell.onkeydown=e=>{
    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.altKey||e.ctrlKey||e.metaKey)return;

@@ -93,10 +93,15 @@ function tree11(d=doc,mode=''){
  let focus=d,compare=mode==='compare'||(!mode&&list.length>=2),channel=mode?.part||'',step=null;
  const flag=(b,on)=>b.setAttribute('aria-pressed',String(!!on));
  const button=(parent,name,fn,cls='',glyph='')=>{
-   const b=btn('',fn,cls,parent);if(glyph)b.innerHTML=icon(glyph);
+   const b=btn('',fn,cls,parent);if(glyph)b.append(iconEl(glyph));
    el('span',name,b);return b;
  };
- const starIcon='<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2.8 2.77 5.86 6.43.79-4.76 4.52 1.24 6.42L12 17.21l-5.68 3.18 1.24-6.42L2.8 9.45l6.43-.79Z"/></svg>';
+ const starIcon=()=>{
+   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),path=document.createElementNS(NS,'path');
+   svg.setAttribute('class','ic');svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox','0 0 24 24');
+   path.setAttribute('d','m12 2.8 2.77 5.86 6.43.79-4.76 4.52 1.24 6.42L12 17.21l-5.68 3.18 1.24-6.42L2.8 9.45l6.43-.79Z');
+   svg.append(path);return svg;
+ };
  const top=el('div','',root,'trHead11');
  button(top,'Početna',()=>home11(),'trQuiet11','studios');
  const project=button(top,'Projekt',()=>project11(focus),'trQuiet11','book');
@@ -131,7 +136,7 @@ function tree11(d=doc,mode=''){
    n.title=(entry.parent>=0?graph[entry.parent].d.name+' · ':'')+hint(entry)+(p.lineage11?' · '+date(p.lineage11.point):'');
    const rank=el('span','',n,'trRank11');
    return ()=>{flag(n,p===focus);n.setAttribute('aria-label','Razvoj · '+p.name+(p.preferred10?' · favorit':''));
-      mark.innerHTML=p.preferred10?starIcon:'';rank.textContent=compare&&selected.includes(p)?'ABC'[selected.indexOf(p)]:'';
+      mark.replaceChildren(...(p.preferred10?[starIcon()]:[]));rank.textContent=compare&&selected.includes(p)?'ABC'[selected.indexOf(p)]:'';
    };
  });
  function inspect(p){
@@ -149,7 +154,7 @@ function tree11(d=doc,mode=''){
    }
  }
  function favorite(parent,p){
-   const b=btn('',()=>fav(p),'trFav11',parent);b.dataset.trFav=list.indexOf(p);b.innerHTML=starIcon;
+   const b=btn('',()=>fav(p),'trFav11',parent);b.dataset.trFav=list.indexOf(p);b.append(starIcon());
    el('span',p.preferred10?'Favorit':'Odaberi',b);flag(b,p.preferred10);
    b.title=p.preferred10?'Ukloni favorita':'Označi kao favorita';
    b.setAttribute('aria-label',b.title+' · '+p.name);
