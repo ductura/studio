@@ -19,7 +19,7 @@ for (const [name, url] of targets) {
   for (let seed = 1; seed <= seeds; seed++) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
-    const navs = [], errors = [];
+    const navs = [], errors = [], log = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('domcontentloaded', (pg) => navs.push(pg.url())); // samo novi dokument, ne pushState ni popstate
     try {
@@ -37,7 +37,6 @@ for (const [name, url] of targets) {
       const start = await page.evaluate(() => ({ href: location.href, len: history.length }));
       const navsBefore = navs.length;
       let s = seed * 2654435761 % 4294967296; const rnd = () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
-      const log = [];
       for (let i = 0; i < 40; i++) {
         const op = OPS[Math.floor(rnd() * OPS.length)]; log.push(op);
         const pick = Math.floor(rnd() * 5);
@@ -72,6 +71,7 @@ for (const [name, url] of targets) {
     } catch (e) {
       failed++;
       console.error(`FAIL ${name} sjeme ${seed}:`, e.message.split('\n')[0]);
+      console.error('      niz:', log.join(','));
       console.error('     ', await page.evaluate(() => JSON.stringify({ ...Ux13.povijest(), stanje: history.state, zapisa: history.length, dijalog: dialog.open, navigacija: !!window.navigation, push: window.__push, iznimke: window.__iznimke.slice(0, 6) })).catch(String));
     }
     await ctx.close();
