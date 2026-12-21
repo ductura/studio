@@ -10,9 +10,9 @@ import { Radnik13 } from './radnik13.js';
 import { Papers } from './papers.js';
 import { Draft } from './draft.js';
 import { Compact11 } from './compact11.js';
-import { icon, digest, payload } from './jezgra.js';
+import { icon, iconEl, digest, payload } from './jezgra.js';
 import { $, el, btn, opt, toggle, toast, close, endShow8, Dijalog } from '../ljuska/dijalog.js';
 import { Kuke } from '../ljuska/kuke.js';
 
-export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13, Papers, Draft, Compact11, icon, digest, payload, $, el, btn, opt, toggle, toast, close, endShow8, Dijalog, Kuke };
+export const MOST = { Pogreske13, Format13, Pohrana13, Migracije13, Radnik13, Papers, Draft, Compact11, icon, iconEl, digest, payload, $, el, btn, opt, toggle, toast, close, endShow8, Dijalog, Kuke };
 // `modal` i `download` nisu u MOST: izlaže ih `izlozi` iz ljuska/kuke.js kao accessore nad `Kuke` (omoti ih zamjenjuju).
