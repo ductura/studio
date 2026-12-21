@@ -88,7 +88,7 @@ function makeThumb(d,holder){
  thumb.setAttribute('aria-hidden','true');
  if(!d.strokes.length){
     if(d.board?.length){warmBoard(d.board).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
-    thumb.innerHTML=icon('file');return;
+    thumb.replaceChildren(iconEl('file'));return;
  }
  const draw=()=>{
    if(!thumb.isConnected)return;
@@ -108,14 +108,14 @@ function library(keep=false){
  const cont=modal('Moji projekti','shelf');
  btn('Moji projekti',()=>home11(),'subbtn',cont);
  const top=el('div','',cont,'findRow');
- const search=el('div','',top,'findNote');search.innerHTML=icon('search');
+ const search=el('div','',top,'findNote');search.replaceChildren(iconEl('search'));
  const input=el('input','',search);input.type='search';input.autocomplete='off';input.spellcheck=false;input.value=shelfSearch;
  input.placeholder=innerWidth<390?'Pretraži bilješke':'Pretraži naslov i tekst';input.setAttribute('aria-label','Pretraži bilješke');
- const add=btn('',()=>{close();createNote();},'primary',top);add.innerHTML=icon('plus')+'<span>Nova bilješka</span>';add.setAttribute('aria-label','Nova bilješka');
+ const add=btn('',()=>{close();createNote();},'primary',top);add.replaceChildren(iconEl('plus'));el('span','Nova bilješka',add);add.setAttribute('aria-label','Nova bilješka');
  const tabs=el('div','',cont,'shelfTabs');
  const results=el('div','',cont,'shelfList');
  const bottom=el('div','',cont,'shelfBottom');
- const open=btn('',()=>{close();$('upload').click();},'flat',bottom);open.innerHTML=icon('open')+'Uvezi kopiju';
+ const open=btn('',()=>{close();$('upload').click();},'flat',bottom);open.replaceChildren(iconEl('open'),'Uvezi kopiju');
  const stock=btn('',()=>{
    modal('Primjeri','examples');
    opt('studios','Studiji po području','Tehničko crtanje, arhitektura i likovni atelje',studios);
@@ -123,7 +123,7 @@ function library(keep=false){
    opt('split','Od ideje do rada','Zajednička reprodukcija teksta i crteža',()=>{close();useDoc(notebookDemo(newDoc(false),sample),'both');});
    opt('wave','Prva skica','Reprodukcija rukopisa',()=>{close();useDoc(sample);});
    btn('Moji projekti',()=>library(true),'minor');
- },'flat',bottom);stock.innerHTML=icon('wave')+'Primjeri';
+ },'flat',bottom);stock.replaceChildren(iconEl('wave'),'Primjeri');
  const allTabs=[['all','Sve'],['pinned','Prikvačeno'],['trash','Koš']];
  const ui=allTabs.map(([key,label])=>{
    const b=btn('',()=>{shelfMode=key;refreshShelf();},'tab',tabs);
@@ -146,7 +146,7 @@ function library(keep=false){
   if(!selected.length){
     const blank=el('div','',results,'blankShelf');
     const finding=shelfSearch.trim().length>0;
-    blank.innerHTML=icon(finding?'search':shelfMode==='trash'?'trash':shelfMode==='pinned'?'pin':'book');
+    blank.replaceChildren(iconEl(finding?'search':shelfMode==='trash'?'trash':shelfMode==='pinned'?'pin':'book'));
     el('strong',finding?'Nema rezultata':shelfMode==='trash'?'Koš je prazan':shelfMode==='pinned'?'Nema prikvačenih bilježaka':'Ovdje će biti tvoje bilješke',blank);
     el('p',finding?'Pokušaj s drugom riječi.':shelfMode==='trash'?'Ovdje možeš vratiti uklonjene bilješke.':shelfMode==='pinned'?'Uz bilješku otvori izbornik i odaberi „Prikvači na vrh”.':'Počni pisati ili crtati. Bilješke se spremaju na ovom uređaju.',blank);
     if(!finding&&shelfMode==='all')btn('Pogledaj primjer',()=>{close();useDoc(notebookDemo(newDoc(false),sample),'both');},'subbtn',blank);
@@ -161,13 +161,13 @@ function library(keep=false){
     makeThumb(d,open);
     const info=el('span','',open,'summaryNote');
     const heading=el('strong','',info);
-    if(d.pinned&&!d.trashed)heading.innerHTML=icon('pin');
+    if(d.pinned&&!d.trashed)heading.replaceChildren(iconEl('pin'));
     el('span',d.name,heading);
     const summary=Versions.bodyText(d.body);
     el('span',summary||'Rukom pisana skica',info,'hint');
     el('small',dateFmt.format(new Date(d.trashed||d.last))+' · '+noteSummary(d),info);
     const action=btn('',()=>d.trashed?inTrash(d):editItem(d),'dots',row);
-    action.innerHTML=icon(d.trashed?'restore':'more');
+    action.replaceChildren(iconEl(d.trashed?'restore':'more'));
     action.setAttribute('aria-label',(d.trashed?'Vrati ':'Uredi ')+d.name);
   }
  };
