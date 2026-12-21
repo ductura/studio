@@ -133,7 +133,7 @@ const says=c=>typeof c==='string'?c:c.t;
 function drawTables(g,r){
  let y=46;const f=g.size(13),step=f+8;
  for(const t of r.tables){
-  if(y+(t.rows.length>1?3.7:2.7)*step>345){g.text('Ostale tablice su u izvozu CSV.',20,Math.min(y+step*.2,346),12,g.t.dim);return;}
+  if(y+(t.rows.length>1?3.7:2.7)*step>341.9){g.text('Ostale tablice su u izvozu CSV.',20,Math.min(y+step*.2,346),12,g.t.dim);return;}
   const font=f+'px DM, sans-serif';g.c.font=font;
   const all=[t.head,...t.rows.map(q=>q.map(says))],need=t.head.map((_,j)=>Math.max(...all.map(q=>g.c.measureText(q[j]).width))+14),wide=need.reduce((a,b)=>a+b,0),k=Math.min(1,560/wide),w=need.map(v=>v*k),rest=560-w.reduce((a,b)=>a+b,0);
   w[0]+=Math.min(rest,120);const total=w.reduce((a,b)=>a+b,0);

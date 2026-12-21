@@ -166,7 +166,10 @@ var Tipkovnica13=(()=>{
  function primijeni(dovedi=false){
   const v=vv(),a=document.activeElement,d=dijalogOd(a);
   if(!v||!d||!polje(a)){ocisti();return;}
-  if(!otvorena(v.height,innerHeight,a)){
+  // Kasni pomak uz smanjeni prozor zadržava već prepoznatu tipkovnicu samo u istom dijalogu.
+  // Sam pomak ne pokreće prilagodbu; ova grana ne vrijedi pri zumu.
+  const nastaviPomak=postavljen===d&&v.scale<=1.05&&v.offsetTop>115&&innerHeight>v.height;
+  if(!otvorena(v.height,innerHeight,a)&&!nastaviPomak){
    ocisti();
    // raspored se smanjio sam (resizes-content) ili tipkovnice nema: samo dovedi polje u vidljivi dio
    if(dovedi)requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'nearest'}));
