@@ -93,7 +93,7 @@ test('P-003: svaki literalni id ikone u kodu postoji u popisu dopuštenih, a pop
   let seen = 0;
   for (const f of jsSources()) {
     const t = readFileSync(join(root, f), 'utf8');
-    for (const m of t.matchAll(/\bicon\('([^']*)'\)/g)) { seen++; assert.ok(ICON_IDS.has(m[1]), `${f}: ${m[1]}`); }
+    for (const m of t.matchAll(/\bicon(?:El)?\('([^']*)'\)/g)) { seen++; assert.ok(ICON_IDS.has(m[1]), `${f}: ${m[1]}`); }
   }
   assert.ok(seen > 20, 'skeniranje mora naći pozive icon()');
   assert.throws(() => icon('"><img>'), /icon/);
@@ -183,4 +183,18 @@ test('P-074: brisanje briše baze, localStorage i predmemoriju (lažna okolina)'
   assert.deepEqual(cachesDeleted.sort(), ['ductura-studio-abc', 'ostalo']);
   assert.equal(unregistered, 1);
   assert.equal(r.caches, 2);
+});
+
+test('P-003: iconEl gradi istu ikonu kao icon, bez HTML niza, i odbija nepoznat id', async () => {
+  const { icon, iconEl } = await import('../src/js/podaci/jezgra.js');
+  const node = (ns, name) => ({ ns, name, attrs: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; }, append(...n) { this.kids.push(...n); } });
+  const text = (n) => `<${n.name}${Object.entries(n.attrs).map(([k, v]) => ` ${k}="${v}"`).join('')}` + (n.kids.length ? `>${n.kids.map(text).join('')}</${n.name}>` : '/>');
+  const before = globalThis.document;
+  globalThis.document = { createElementNS: node };
+  try {
+    const svg = iconEl('check');
+    assert.equal(svg.ns, 'http://www.w3.org/2000/svg');
+    assert.equal(text(svg), icon('check'));
+    for (const id of ['"><img>', 'nema', '', null, undefined, 3]) assert.throws(() => iconEl(id), /icon/);
+  } finally { if (before === undefined) delete globalThis.document; else globalThis.document = before; }
 });
