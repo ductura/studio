@@ -135,10 +135,15 @@ const glyphs11={
  slide:'<path d="m8 5 7 7-7 7"/>',
  adjust:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="#17181a"/><circle cx="15" cy="12" r="2" fill="#17181a"/><circle cx="9" cy="18" r="2" fill="#17181a"/>'
 };
-function hico11(id){if(typeof id==='string'&&Object.hasOwn(glyphs11,id))return '<svg aria-hidden="true" class="ic" viewBox="0 0 24 24">'+glyphs11[id]+'</svg>';try{return icon(id);}catch(e){return icon('book');}} // id iz pohrane ili uvoza: nepoznat pada na 'book' (P-003)
+// Ikona kao element (P-003). Vlastiti znakovi su stalni nizovi gore, čitaju se kao XML (ne HTML), pa nema innerHTML-a.
+function glyph11(id){
+ const doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="ic" viewBox="0 0 24 24">'+glyphs11[id]+'</svg>','image/svg+xml');
+ return document.importNode(doc.documentElement,true);
+}
+function hico11(id){if(typeof id==='string'&&Object.hasOwn(glyphs11,id))return glyph11(id);try{return iconEl(id);}catch(e){return iconEl('book');}} // id iz pohrane ili uvoza: nepoznat pada na 'book' (P-003)
 function hb11(host,name,id,action,cls='',only=false){
  const b=btn('',action,'hBtn11 '+cls,host);b.setAttribute('aria-label',name);b.title=name;
- if(id)b.innerHTML=hico11(id);if(!only)el('span',name,b);return b;
+ if(id)b.replaceChildren(hico11(id));if(!only)el('span',name,b);return b;
 }
 const stats11=d=>(d.strokes?.length||0)+(d.edits?.length||0)+(d.mentoring?.length||0)+(d.board?.length||0)+(d.links?.length||0)+(d.audit?.length||0)+(d.retakes||[]).reduce((a,r)=>a+r.steps.length,0);
 const course11=d=>d.course11??d.project?.course??'';
@@ -239,7 +244,7 @@ function cover11(host,d,wide=false){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};
    if(m?.kind==='image')Media.load(d).then(image).catch(()=>{});else image();return;
  }
- const clip=el('div','',host,'textCover11');clip.innerHTML=hico11('file');
+ const clip=el('div','',host,'textCover11');clip.replaceChildren(hico11('file'));
  el('span',plain7(d).slice(0,155)||d.name,clip);
 }
 function when11(d){
@@ -252,14 +257,14 @@ function feature11(parent,d,detail=false){
  const box=el('section','',parent,'feature11');
  const cover=el('div','',box,'focusCover11');cover11(cover,d,true);
  const info=el('div','',box,'focusInfo11'),category=el('div','',info,'meta11');
- category.innerHTML=hico11(d.studio||'book');el('span',cat11(d),category);
+ category.replaceChildren(hico11(d.studio||'book'));el('span',cat11(d),category);
  if(d.demo11)el('span','Ogledni projekt',category,'flag11');
  else el('span','Privatno',category,'flag11');
  const title=el('h2',d.name,info);title.title=d.name;
  if(course11(d))el('p',course11(d),info,'subTitle11');
  const facts=el('div','',info,'facts11'),rel=relatives11(d);
  const count=el('span','',facts),n=stats11(d);
- count.innerHTML=hico11('wave');
+ count.replaceChildren(hico11('wave'));
  const form=([2,3,4].includes(n%10)&&![12,13,14].includes(n%100))?' izmjene':' izmjena';
  el('span',n.toLocaleString('hr-HR')+form,count);
  const family=hb11(facts,'Varijante · '+rel.length,'split11',()=>tree11(d),'inline11');
@@ -288,7 +293,7 @@ function home11(page=desk11.view,filter=desk11.filter){
  const top=el('div','',main,'homeHead11');
  const menu=hb11(top,'Navigacija','menu',()=>toggle(true),'menuIcon11',true);
  const title=el('h1','',top);
- const search=el('div','',top,'search11');search.innerHTML=hico11('search');
+ const search=el('div','',top,'search11');search.replaceChildren(hico11('search'));
  const find=el('input','',search);find.type='search';find.setAttribute('aria-label','Pretraži projekte');find.placeholder='Pretraži projekte';find.value=desk11.word;
  const newOne=hb11(top,'Novi projekt','plus',()=>editProject11(),'gold11 new11');
  const status=el('div','',main,'warning11');status.setAttribute('role','status');
@@ -325,7 +330,7 @@ function home11(page=desk11.view,filter=desk11.filter){
    sideButton('Oporavak','restore',()=>recovery11(null));
    sideButton('Kopija bilježnice','copy',()=>Bilj13.menu());
    sideButton('Koš','trash',()=>{shelfMode='trash';shelfSearch='';library(true);});
-   const privacy=el('div','',side,'homePrivacy11');privacy.innerHTML=hico11('lock');el('span','Lokalna pohrana',privacy);
+   const privacy=el('div','',side,'homePrivacy11');privacy.replaceChildren(hico11('lock'));el('span','Lokalna pohrana',privacy);
    desk11.status=()=>{
      if(!privacy.isConnected)return;
      const lost=storage11.failed,pendingLocal=pending.size,missing=memory.size;
@@ -378,7 +383,7 @@ function home11(page=desk11.view,filter=desk11.filter){
    }
    if(!list.length){
      const empty=el('div','',container,'empty11');
-     empty.innerHTML=hico11(term?'search':view==='pin'?'pin':'folder');
+     empty.replaceChildren(hico11(term?'search':view==='pin'?'pin':'folder'));
      el('h3',term?'Nema rezultata':view==='pin'?'Nema prikvačenih projekata':'Mapa je prazna',empty);
      if(term)hb11(empty,'Očisti pretragu','',()=>{find.value='';desk11.word='';populate();},'quiet11');
      else if(view==='folder')hb11(empty,'Novi projekt','plus',()=>editProject11(),'quiet11');
@@ -401,7 +406,7 @@ function home11(page=desk11.view,filter=desk11.filter){
      if(d.demo11)hb11(card,'Reproduciraj · '+d.name,'play',()=>replay11(d),'float11',true);
      else{
        hb11(card,'Uredi · '+d.name,'ellipsis',()=>editProject11(d),'float11',true);
-       if(d.pinned){const tag=el('span','',card,'homePinned11');tag.innerHTML=hico11('pin');}
+       if(d.pinned){const tag=el('span','',card,'homePinned11');tag.replaceChildren(hico11('pin'));}
      }
    }
  }
@@ -421,7 +426,7 @@ function project11(d=doc){
  if(!d||d===sample)return home11('all');
  const root=modal('Projekt','project11'),path=el('div','',root,'hPath11');
  hb11(path,'Moji projekti','tiles',()=>home11(),'inline11');
- if(d.folder11&&!d.demo11){path.insertAdjacentHTML('beforeend',hico11('slide'));hb11(path,d.folder11,'folder',()=>home11('folder',d.folder11),'inline11');}
+ if(d.folder11&&!d.demo11){path.append(hico11('slide'));hb11(path,d.folder11,'folder',()=>home11('folder',d.folder11),'inline11');}
  const options=el('div','',path,'pathOpt11');
  if(!d.demo11)hb11(options,'Uredi podatke','adjust',()=>editProject11(d),'quiet11');
  hb11(options,'Izvezi za Ducturu','file',()=>izvoz12(d),'quiet11');

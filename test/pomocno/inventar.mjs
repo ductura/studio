@@ -25,10 +25,13 @@ import estraverse from 'estraverse';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SNIMKA = join(root, 'test', 'globalna-imena.json');
-const PLATNO = ['studio.js', 'notebook.js'];
+const PLATNO = ['studio.js', 'olovka.js', 'notebook.js'];
 // Skripte iz index.html čiji je izlaz paket ES modula, a izvor je modul (Platno K6 i K7): naziv skripte -> izvor u src/js.
 // Analiza ih vodi pod nazivom skripte (studio.js, notebook.js), kao i prije selidbe, pa snimka ostaje usporediva.
 export const IZVORI_PAKETA = { 'studio.js': 'platno/studio.js', 'notebook.js': 'biljeznica/biljeznica.js' };
+// Dodatni moduli paketa js/studio.js (Platno K10): dio istog paketa, analiziraju se kao zasebne datoteke ispod naziva `olovka.js`.
+// Svaki mora biti prijavljen u DODATNI_MODULI da ga inventar, test mostova i test kuka obuhvate.
+export const DODATNI_MODULI = { 'studio.js': { 'olovka.js': 'platno/olovka.js' } };
 const SKRIPTE = /<script[^>]* src="js\/([^"?]+\.js)/g;
 
 // Datoteke klasičnih skripti: one iz index.html i lijene skupine; paketi (main.js) nisu izvorne datoteke.
@@ -157,7 +160,9 @@ export function inventar(izvori) {
 
 export function ucitajIzvore(rootDir = root) {
   const { datoteke } = popisSkripti(rootDir);
-  return Object.fromEntries(datoteke.map((f) => [f, readFileSync(join(rootDir, 'src', 'js', IZVORI_PAKETA[f] || f), 'utf8')]));
+  const dodatni = datoteke.flatMap((f) => Object.entries(DODATNI_MODULI[f] || {}));
+  return Object.fromEntries([...datoteke.map((f) => [f, IZVORI_PAKETA[f] || f]), ...dodatni]
+    .map(([f, putanja]) => [f, readFileSync(join(rootDir, 'src', 'js', putanja), 'utf8')]));
 }
 
 const zbroj = (l) => l.reduce((a, x) => a + x.broj, 0);
