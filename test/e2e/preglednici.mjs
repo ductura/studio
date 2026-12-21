@@ -107,7 +107,7 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   assert.equal(await page.evaluate(() => doc.strokes.length), 1, 'poništavanje');
   await page.locator('#redo').click();
   await tekst(page, 'Opis čiste skice.');
-  const stanje = () => page.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Probni rad'); return d && { text: d.body.replace(/<[^>]*>/g, ''), strokes: JSON.stringify(d.strokes) }; });
+  const stanje = () => page.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Probni rad'); return d && { text: new DOMParser().parseFromString(d.body, 'text/html').body.textContent, strokes: JSON.stringify(d.strokes) }; });
   const prije = await stanje();
   assert.match(prije.text, /Opis čiste skice\./);
   await page.reload();
