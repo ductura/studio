@@ -197,7 +197,7 @@ test('PWA: skupine dobivaju otiske datoteka u popisu, a stampLazy mijenja samo ?
   const g = lazyGroups(stamped);
   for (const [name, list] of Object.entries(g)) {
     assert.equal(list.length, groups[name].length);
-    for (const p of list) assert.match(p, /^js\/[a-z0-9]+\.js\?v=[0-9a-f]{10}$/);
+    for (const p of list) assert.match(p, /^js\/[a-z0-9-]+\.js\?v=[0-9a-f]{10}$/);
   }
   assert.equal(stamped.replace(/id="skupine17">[^<]*/, ''), html.replace(/id="skupine17">[^<]*/, ''));
   assert.throws(() => embedLazy(html, () => 'x</script>y'), /prekinuo/);
