@@ -81,11 +81,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const area=modal(name10(key),'pro10');
  const top=el('div','',area,'proTop10');
  const ident=el('div','',top,'proName10');
- const back=btn('',studios,'proBack10',ident);back.innerHTML=icon('studios')+'Studiji';
+ const back=btn('',studios,'proBack10',ident);back.replaceChildren(iconEl('studios'),'Studiji');
  const name=el('strong',d.name,ident);
  const toolsTop=el('div','',top,'proButtons10');
  const undo=btn('',()=>restore(false),'',toolsTop),redo=btn('',()=>restore(true),'',toolsTop);
- function symbol(b,label,id){b.setAttribute('aria-label',label);b.title=label;b.innerHTML=icon(id);}
+ function symbol(b,label,id){b.setAttribute('aria-label',label);b.title=label;b.replaceChildren(iconEl(id));}
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
