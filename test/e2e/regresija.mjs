@@ -343,7 +343,7 @@ await flow('oblikovanje teksta bez execCommand: podebljano, kurziv, popis, citat
   const body = () => page.evaluate('doc.body');
   const pressed = (cmd) => page.evaluate((c) => document.querySelector(`#format [data-cmd=${c}]`).getAttribute('aria-pressed'), cmd);
   const btn = (cmd) => page.locator(`#format [data-cmd=${cmd}]`).click();
-  const reset = async () => { await page.evaluate("editor.innerHTML='<p><br></p>';focusAtEnd()"); };
+  const reset = async () => { await page.evaluate("editor.innerHTML='<p><br></p>';focusSaved()"); };
   await page.locator('#editor').click();
   // odlomci: Enter daje p, ne div
   await page.keyboard.type('Prvi'); await page.keyboard.press('Enter'); await page.keyboard.type('Drugi');

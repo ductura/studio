@@ -86,7 +86,7 @@ test('P-041: prikaz pogreške ne ovisi o ključu (vrsta se utvrđuje prije izvo�
 });
 
 test('P-007: šifrirana kopija je zadana, nešifrirani JSON ide samo kroz potvrdu', () => {
-  const nb = read('notebook.js'), shelf = read('shelf.js'), conn = read('connect.js');
+  const nb = read('biljeznica/biljeznica.js'), shelf = read('shelf.js'), conn = read('connect.js');
   assert.match(nb, /function plainCopy8\(d,back,run\)/);
   assert.match(nb, /checkbox/);
   assert.match(nb, /go\.disabled=true/);

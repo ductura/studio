@@ -29,7 +29,7 @@ test('P-054: rich13.js je u index.html i sw.js prije korisnika, a pozivi execCom
     assert.ok(at(html, 'js/rich13.js') > 0 && at(html, 'js/rich13.js') < at(html, `js/${user}.js`), user);
     assert.ok(at(sw, "'js/rich13.js'") > 0 && at(sw, "'js/rich13.js'") < at(sw, `'js/${user}.js'`), user);
   }
-  for (const f of ['src/js/notebook.js', 'src/js/sheets-ui.js', 'src/js/ux13.js']) {
+  for (const f of ['src/js/biljeznica/biljeznica.js', 'src/js/sheets-ui.js', 'src/js/ux13.js']) {
     assert.doesNotMatch(read(f), /execCommand|queryCommand/, f);
   }
   const rich = read('src/js/rich13.js');

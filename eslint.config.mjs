@@ -10,6 +10,7 @@ import globals from 'globals';
 import { MOST } from './src/js/podaci/most.js';
 import { IMENA as KUKE } from './src/js/ljuska/kuke.js';
 import { MOST_PLATNO } from './src/js/platno/most.js';
+import { MOST_BILJEZNICA } from './src/js/biljeznica/most.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const jsDir = join(root, 'src', 'js');
@@ -40,6 +41,8 @@ const classicGlobals = topLevelNames();
 const bridged = Object.fromEntries([...Object.keys(MOST), ...KUKE].map((n) => [n, 'readonly']));
 // Imena iz paketa js/studio.js (src/js/platno/studio.js, K6) koja klasične skripte čitaju kao globale: isti popis kao most.
 const platnoBridged = Object.fromEntries(['Platno', ...Object.keys(MOST_PLATNO)].map((n) => [n, 'readonly']));
+// Imena iz paketa js/notebook.js (src/js/biljeznica/biljeznica.js, K7) koja druge skripte čitaju kao globale: isti popis kao most.
+const biljeznicaBridged = Object.fromEntries(Object.keys(MOST_BILJEZNICA).map((n) => [n, 'readonly']));
 
 const shared = {
   'no-undef': 'error',
@@ -79,11 +82,11 @@ export default [
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'script',
-      // portableApp: notebook.js ga provjerava typeof-om, nigdje se ne definira (mrtva grana, vidi izvještaj P-051).
+      // portableApp: biljeznica.js ga provjerava typeof-om, nigdje se ne definira (mrtva grana, vidi izvještaj P-051).
       globals: { ...globals.browser, module: 'readonly', portableApp: 'readonly',
         // ux13.js ih postavlja na window (pretraga i oznake), home11.js ih koristi.
         searchText13: 'readonly', hit13: 'readonly', snippet13: 'readonly', parseTags13: 'readonly', tagList13: 'readonly',
-        ...classicGlobals, ...bridged, ...platnoBridged },
+        ...classicGlobals, ...bridged, ...platnoBridged, ...biljeznicaBridged },
     },
     linterOptions: { reportUnusedDisableDirectives: true },
     // Deklaracije na vrhu su same globalna imena, pa se ne smiju javljati kao ponovne deklaracije ni kao neiskorištene.
@@ -92,7 +95,7 @@ export default [
   {
     // ES moduli: izričiti import/export; klasična imena su samo za čitanje i svako je zapis u docs/MODULI.md.
     files: ['src/js/podaci/**/*.js', 'src/js/ljuska/**/*.js', 'src/js/main.mjs'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...platnoBridged } },
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...platnoBridged, ...biljeznicaBridged } },
     linterOptions: { reportUnusedDisableDirectives: true },
     rules: { ...shared, 'no-restricted-properties': htmlSinks },
   },
@@ -100,7 +103,14 @@ export default [
     // Paket js/studio.js (K6): modul koji čita pomoćnike iz js/main.js (MOST) i imena drugih klasičnih skripti kao globale.
     // Vlastita imena deklarira sam (ne iz platnoBridged); `Platno` je njegova deklaracija.
     files: ['src/js/platno/**/*.js', 'src/js/platno.mjs'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...bridged } },
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...bridged, ...biljeznicaBridged } },
+    linterOptions: { reportUnusedDisableDirectives: true },
+    rules: { ...shared, 'no-restricted-properties': htmlSinks },
+  },
+  {
+    // Paket js/notebook.js (K7): kao paket platna; vlastita imena deklarira sam, imena paketa js/studio.js čita kao globale.
+    files: ['src/js/biljeznica/**/*.js', 'src/js/biljeznica.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, portableApp: 'readonly', ...classicGlobals, ...bridged, ...platnoBridged } },
     linterOptions: { reportUnusedDisableDirectives: true },
     rules: { ...shared, 'no-restricted-properties': htmlSinks },
   },

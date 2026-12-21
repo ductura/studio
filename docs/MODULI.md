@@ -11,7 +11,7 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 - Razvoj: `npm run serve` sklapa `js/main.js` u hodu pri svakom zahtjevu (nesažeto, s izvornom mapom); ostale datoteke idu nesklopljene, pa je osvježavanje stranice dovoljno. `npm run serve -- --dist` poslužuje gotov izlaz builda.
 - Testovi uvoze module izravno (`import { Pohrana13 } from '../src/js/podaci/pohrana13.js'`). Klasične skripte i dalje se učitavaju u `vm` iz `index.html`; `js/main.js` nema datoteku u `src/`, pa pomoćnici (`test/pomocno/izvori.mjs`, `readSrc`) vraćaju sklopljeni tekst.
 
-### Preseljeno u `src/js/podaci/`, `ljuska/` i `platno/`
+### Preseljeno u `src/js/podaci/`, `ljuska/`, `platno/` i `biljeznica/`
 
 | Modul | Izvoz | Napomena |
 | --- | --- | --- |
@@ -25,10 +25,12 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 | `compact11.js` | `Compact11` | val 2: lokalni kodek zapisa, bez ovisnosti |
 | `jezgra.js` | `icon`, `digest`, `payload` | val 2: čiste funkcije izvučene iz `studio.js` (tijela ista; `payload` je `Papers.pack`, Platno K2); `Migracije13` i `Radnik13` uvoze `digest` izričito |
 | `../ljuska/dijalog.js` | `$`, `el`, `btn`, `opt`, `toggle`, `toast`, `modal`, `close`, `endShow8`, `preuzmi`, `Dijalog` | Platno K2 i K3: pomoćnici dijaloga izvučeni iz `studio.js` (tijela ista, `toastTimer` je sada u modulu); `Pogreske13` i `Migracije13` uvoze `el`, `btn`, `toast` izričito. `modal` ima kuku `Dijalog.prijeOtvaranja(fn)` umjesto čitanja `playing` (registrira je `studio.js`); `preuzmi` je izvorni `download` |
-| `../ljuska/kuke.js` | `Kuke`, `IMENA`, `KLASICNA`, `izlozi` | Platno K3, K5 i K6: registar zamjenjivih funkcija. `IMENA` (`modal`, `download`, `updateInfo`, `useDoc`, `storeDoc`, `plan`, `timeUI`, `settingsMenu`, `strokePreview`): glava lanca omota je `Kuke.x`, a `globalThis.x` je accessor nad njim (`izlozi`, zove ga `main.mjs`). `modal` i `download` su u `Kuke` od početka; ostale registrira paket `js/studio.js` na vrhu (`Object.assign(Kuke, {...})`), do tada su `null`. `KLASICNA` (`exportNote`): `Kuke.x` je getter i setter nad golim globalnim imenom dok je još deklaracija u `notebook.js` (ulazi u `IMENA` s K7). Svi omoti idu kroz `Kuke.omotaj`; `studio.js` i `notebook.js` zovu kuke samo kao `Kuke.x(...)`. `Pogreske13` zove `Kuke.modal` |
+| `../ljuska/kuke.js` | `Kuke`, `IMENA`, `izlozi` | Platno K3, K5, K6 i K7: registar zamjenjivih funkcija. `IMENA` (`modal`, `download`, `updateInfo`, `useDoc`, `storeDoc`, `plan`, `timeUI`, `settingsMenu`, `strokePreview`, `exportNote`): glava lanca omota je `Kuke.x`, a `globalThis.x` je accessor nad njim (`izlozi`, zove ga `main.mjs`). `modal` i `download` su u `Kuke` od početka; ostale registriraju paketi `js/studio.js` i `js/notebook.js` (`exportNote`) na vrhu (`Object.assign(Kuke, {...})`), do tada su `null`. Popis `KLASICNA` (kuke koje su još bile deklaracije klasične skripte) nestao je s K7: nema više klasične skripte s tim imenima. Svi omoti idu kroz `Kuke.omotaj`; `studio.js` i `notebook.js` zovu kuke samo kao `Kuke.x(...)`. `Pogreske13` zove `Kuke.modal` |
 | `../platno/studio.js` | `Platno`, stanje i funkcije platna (popis u `platno/most.js`) | Platno K6: nekadašnja klasična skripta `studio.js` (git preimenovanje, kod isti), ulaz `src/js/platno.mjs`, sklopljen u `js/studio.js` na istom (11.) mjestu u `index.html`; `index.html`, `sw.js` i otisci su isti. Drugi pomoćnici (`$`, `el`, `Kuke`, `Dijalog`, `icon`...) i imena klasičnih skripti (`Ink`, `paperID`, `solo`...) ostaju slobodni identifikatori (globali), kao i prije. Vlastita imena su sada privatna u paketu; ono što druge skripte čitaju izvozi `export { ... }` i postavlja `ugradi` |
 | `../platno/most.js` | `MOST_PLATNO`, `ugradi` | Platno K6: jedini izvor popisa imena iz `studio.js` na `globalThis`; čist podatak bez uvoza (čita ga i ESLint). Vrste: `cita` (`let`: getter bez settera, pisanje samo kroz `Platno.x`), `vrijednost` (`const`, funkcije i `Platno`: nepisivo svojstvo), `kuka` (accessor nad `Kuke`, preskače se). Svojstva su `configurable: true, enumerable: false` |
 | `../platno/pristup.js` | `Platno` | Platno K6: ulaz za buduće lijene pakete (K8 i dalje): izvozi `globalThis.Platno`, nikad `studio.js`, da se stanje ne sklopi dvaput |
+| `../biljeznica/biljeznica.js` | stanje i funkcije bilježnice (popis u `biljeznica/most.js`), `pokreni` | Platno K7: nekadašnja klasična skripta `notebook.js` (git preimenovanje, kod isti), ulaz `src/js/biljeznica.mjs`, sklopljen u `js/notebook.js` na istom (27.) mjestu u `index.html`; `index.html`, `sw.js` i otisci su isti. Zadnji dio skripte (`startStudio()` i usmjeravanje po adresi: `?prikaz=`, `?primjer=`, `?studio=`) je funkcija `pokreni()` koju ulaz zove tek nakon mosta (prije toga treba `requestedView` i `startBoth`, koje čita `studio.js`). `exportNote` živi u `Kuke` (`Object.assign(Kuke, {exportNote})` na vrhu). Ostala imena su privatna u paketu |
+| `../biljeznica/most.js` | `MOST_BILJEZNICA`, `ugradi` | Platno K7: isti oblik kao `platno/most.js`: 23 imena iz `notebook.js` koja druge skripte čitaju (1 `cita`: `view`; 21 `vrijednost`, među njima `requestedView` i `startBoth`; 1 `kuka`: `exportNote`) |
 
 Testovi (`test/moduli.test.mjs`) učitavaju paket `js/main.js` u isti `vm` kontekst kao klasične skripte (`test/pomocno/moduli.mjs`), pa `Papers`, `Draft` i `Compact11` vide `Ink`, `Board`, `Design`... kao u pregledniku.
 
@@ -37,7 +39,7 @@ Nisu preseljeni, uz razlog:
 - `paket12.js`: `docs/PAKET.md` jamči Connectu uvoz u Nodeu kroz `new Function('module', ...)`; ostaje klasična dvonamjenska skripta dok se taj ugovor ne promijeni.
 - `snimke13.js`: nije sloj podataka, nego stanje platna (`doc`, `ctx`, `scale`, `sheetView`...); ide s valom platna.
 - `studio.js`: preseljen u paket s Platnom K6 (`src/js/platno/studio.js`, vidi gore); u selidbi nije mijenjano ponašanje ni mjesto u nizu skripti. Stanje se još vodi kao module-level `let` (`doc`, `tool`...) uz fasadu `Platno`; izričit objekt `S` dolazi s K8;
-- `notebook.js`: pokretačka skripta (zove `startStudio()`, gradi početni zaslon, veže tipkovnicu i uređivač) i čita `doc`, `review`, `position`, `timeline` iz `studio.js`; ide poslije `studio.js`;
+- `notebook.js`: preseljen u paket s Platnom K7 (`src/js/biljeznica/biljeznica.js`, vidi gore); ponašanje i mjesto u nizu skripti nisu mijenjani, a pokretanje je funkcija `pokreni()`;
 - `bilj13.js` i `sigurnost12.js`: miješaju podatke i sučelje (34 odnosno 33 poziva `el`, dijalozi `modal`); ideju čistog sloja treba razdvojiti prije selidbe (val ljuske).
 - `kartice13.js`: sučelje.
 
@@ -74,6 +76,18 @@ Klasične skripte čitaju 46 imena iz `studio.js` (plus `Platno` i 7 kuka koje p
 | `kuka` (7, accessor nad `Kuke`) | `updateInfo`, `useDoc`, `storeDoc`, `plan`, `timeUI`, `settingsMenu`, `strokePreview` |
 
 Test `test/moduli.test.mjs` provjerava da je tablica jednaka izvozu `studio.js`, da svako ime koje druga klasična skripta čita (eslint-scope, `through`) u njoj stoji i da u njoj nema imena koje nitko ne čita; `smoke.mjs` u pregledniku provjerava da nijedno ime mosta nije nepromjenjivo svojstvo `window` (poznati sudar: `close`, zamjenjiv kao i prije) i da `let` imena nemaju settera. Pisanje u `doc`, `tool`... izvan paketa baca `TypeError` (strogi način), kao i pisanje u `const`. Kad zadnja klasična skripta koja čita ime postane modul, ime se briše iz tablice.
+
+### Most paketa `js/notebook.js` (jedan izvor: `src/js/biljeznica/most.js`)
+
+Druge skripte (klasične i paket `studio.js`) čitaju 23 imena iz `notebook.js`; `MOST_BILJEZNICA` ima 23 stavke (ostalih 23 imena je privatno u paketu):
+
+| Vrsta | Imena |
+| --- | --- |
+| `cita` (1, getter bez settera) | `view` |
+| `vrijednost` (21) | `app`, `editor`, `textFrame`, `scrollText`, `countWords`, `noteSummary`, `changeView`, `createNote`, `loadWriting`, `showReplayView`, `updateWriting`, `renderWriting`, `focusSaved`, `recordText`, `sketchCanvas`, `refreshArt`, `transfer`, `backup`, `plainCopy8`, `requestedView`, `startBoth` |
+| `kuka` (1, accessor nad `Kuke`) | `exportNote` |
+
+Isti testovi kao za platno (`test/moduli.test.mjs`, jedna petlja nad oba paketa); `pokreni` je jedini izvoz izvan tablice (zove ga ulaz).
 
 ### Obratni most: klasična imena koja moduli još čitaju
 

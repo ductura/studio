@@ -6,20 +6,17 @@
 import { modal, preuzmi } from './dijalog.js';
 
 // IMENA: kuke čija je glava lanca u `Kuke` (globalno ime je accessor, `izlozi`). Prve dvije su od početka u paketu main.js;
-// ostale registrira paket js/studio.js na vrhu (`Object.assign(Kuke, ...)`), pa su do tada `null` (nijedna skripta ih ne čita prije
-// 11. mjesta u nizu). KLASICNA: kuke koje su još deklaracije klasičnih skripti (notebook.js; profiles.js ih samo omata): `Kuke.x`
-// je getter/setter nad golim globalnim imenom. Kad skripta postane modul (K7), ime prelazi u IMENA (samo mjesto pohrane).
-// `strokePreview` nije među devet imena iz plana: dodan jer ga omata profiles.js (P-058).
-export const IMENA = ['modal', 'download', 'updateInfo', 'useDoc', 'storeDoc', 'plan', 'timeUI', 'settingsMenu', 'strokePreview'];
-export const KLASICNA = ['exportNote'];
+// ostale registriraju paketi js/studio.js i js/notebook.js na vrhu (`Object.assign(Kuke, ...)`), pa su do tada `null` (nijedna skripta
+// ih ne čita prije svog paketa u nizu). `strokePreview` nije među devet imenima iz plana: dodan jer ga omata profiles.js (P-058).
+// `exportNote` je ušao s K7 (prije toga je bio deklaracija u klasičnoj notebook.js, pa je `Kuke.exportNote` bio accessor nad golim imenom).
+export const IMENA = ['modal', 'download', 'updateInfo', 'useDoc', 'storeDoc', 'plan', 'timeUI', 'settingsMenu', 'strokePreview', 'exportNote'];
 export const Kuke = {
   modal,
   download: preuzmi,
-  updateInfo: null, useDoc: null, storeDoc: null, plan: null, timeUI: null, settingsMenu: null, strokePreview: null,
+  updateInfo: null, useDoc: null, storeDoc: null, plan: null, timeUI: null, settingsMenu: null, strokePreview: null, exportNote: null,
   // omotaj('modal', izvorni => function (...) { ... izvorni.apply(this, arguments) ... })
   omotaj(ime, tvornica) { Kuke[ime] = tvornica(Kuke[ime]); },
 };
-for (const ime of KLASICNA) Object.defineProperty(Kuke, ime, { get: () => globalThis[ime], set: (v) => { globalThis[ime] = v; }, enumerable: true, configurable: true });
 
 // Postavlja accessore na cilj (globalThis): čitanje i pisanje idu na Kuke. Poziva ga main.mjs.
 export function izlozi(cilj) {

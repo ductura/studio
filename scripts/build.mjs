@@ -98,10 +98,10 @@ export function minify(path, text) {
 // ES moduli (P-048): ulaz src/js/main.mjs sklapa se esbuildom u jednu klasičnu (IIFE) skriptu js/main.js,
 // koja u index.html stoji na mjestu prve skripte i izvršava se sinkrono, pa klasične skripte vide
 // module kao globale. Isti tekst ide u dist/app i, umetnut, u samostalni HTML (CSP otisak se računa u buildu).
-// Izvorne datoteke modula (src/js/main.mjs, podaci/, ljuska/, platno.mjs, platno/) ne idu u dist/app: nijedna stranica ih ne učitava.
-// Paket js/studio.js (Platno K6) ostaje na istom mjestu u nizu skripti i pod istim nazivom (index.html, sw.js i otisci se ne mijenjaju).
-export const BUNDLES = { 'js/main.js': 'js/main.mjs', 'js/studio.js': 'js/platno.mjs' };
-export const MODULE_SOURCES = ['js/main.mjs', 'js/podaci', 'js/ljuska', 'js/platno.mjs', 'js/platno'];
+// Izvorne datoteke modula (src/js/main.mjs, podaci/, ljuska/, platno.mjs, platno/, biljeznica.mjs, biljeznica/) ne idu u dist/app: nijedna stranica ih ne učitava.
+// Paketi js/studio.js (Platno K6) i js/notebook.js (K7) ostaju na istom mjestu u nizu skripti i pod istim nazivom (index.html, sw.js i otisci se ne mijenjaju).
+export const BUNDLES = { 'js/main.js': 'js/main.mjs', 'js/studio.js': 'js/platno.mjs', 'js/notebook.js': 'js/biljeznica.mjs' };
+export const MODULE_SOURCES = ['js/main.mjs', 'js/podaci', 'js/ljuska', 'js/platno.mjs', 'js/platno', 'js/biljeznica.mjs', 'js/biljeznica'];
 export function bundle(entry, { debug = false, sourcemap = false } = {}) {
   const r = buildSync({
     entryPoints: [join(src, entry)], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'esnext',
