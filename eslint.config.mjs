@@ -9,6 +9,7 @@ import * as espree from 'espree';
 import globals from 'globals';
 import { MOST } from './src/js/podaci/most.js';
 import { IMENA as KUKE } from './src/js/ljuska/kuke.js';
+import { MOST_PLATNO } from './src/js/platno/most.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const jsDir = join(root, 'src', 'js');
@@ -37,6 +38,8 @@ function topLevelNames() {
 }
 const classicGlobals = topLevelNames();
 const bridged = Object.fromEntries([...Object.keys(MOST), ...KUKE].map((n) => [n, 'readonly']));
+// Imena iz paketa js/studio.js (src/js/platno/studio.js, K6) koja klasične skripte čitaju kao globale: isti popis kao most.
+const platnoBridged = Object.fromEntries(['Platno', ...Object.keys(MOST_PLATNO)].map((n) => [n, 'readonly']));
 
 const shared = {
   'no-undef': 'error',
@@ -80,7 +83,7 @@ export default [
       globals: { ...globals.browser, module: 'readonly', portableApp: 'readonly',
         // ux13.js ih postavlja na window (pretraga i oznake), home11.js ih koristi.
         searchText13: 'readonly', hit13: 'readonly', snippet13: 'readonly', parseTags13: 'readonly', tagList13: 'readonly',
-        ...classicGlobals, ...bridged },
+        ...classicGlobals, ...bridged, ...platnoBridged },
     },
     linterOptions: { reportUnusedDisableDirectives: true },
     // Deklaracije na vrhu su same globalna imena, pa se ne smiju javljati kao ponovne deklaracije ni kao neiskorištene.
@@ -89,7 +92,15 @@ export default [
   {
     // ES moduli: izričiti import/export; klasična imena su samo za čitanje i svako je zapis u docs/MODULI.md.
     files: ['src/js/podaci/**/*.js', 'src/js/ljuska/**/*.js', 'src/js/main.mjs'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals } },
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...platnoBridged } },
+    linterOptions: { reportUnusedDisableDirectives: true },
+    rules: { ...shared, 'no-restricted-properties': htmlSinks },
+  },
+  {
+    // Paket js/studio.js (K6): modul koji čita pomoćnike iz js/main.js (MOST) i imena drugih klasičnih skripti kao globale.
+    // Vlastita imena deklarira sam (ne iz platnoBridged); `Platno` je njegova deklaracija.
+    files: ['src/js/platno/**/*.js', 'src/js/platno.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...classicGlobals, ...bridged } },
     linterOptions: { reportUnusedDisableDirectives: true },
     rules: { ...shared, 'no-restricted-properties': htmlSinks },
   },

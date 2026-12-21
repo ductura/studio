@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inventar, ucitajIzvore, popisSkripti, sazetak, SNIMKA } from './pomocno/inventar.mjs';
+import { inventar, ucitajIzvore, popisSkripti, sazetak, vrhnjiOpseg, SNIMKA } from './pomocno/inventar.mjs';
 
 const POPRAVAK = 'Ako je promjena namjerna: node test/pomocno/inventar.mjs --zapisi, pa u PR-u obrazloži stavku (docs/PLAN-PLATNO.md odjeljak 2).';
 const SEKCIJE = ['pisanjaStudioBiljeznica', 'pisanjaOstalih', 'omoti', 'dinamickiOmoti', 'dodaciWindow'];
@@ -67,25 +67,30 @@ test('alat prepoznaje pisanja, omote i dodatke (izmišljeni izvori)', () => {
 
 // Platno K5: u studio.js i notebook.js se funkcije koje omataju druge skripte zovu isključivo kroz `Kuke.x`, jer bi golo
 // ime nakon selidbe u modul vezalo lokalnu funkciju i zaobišlo omote (docs/PLAN-PLATNO.md 3.4). Test traži svaku referencu
-// na ta imena (globalnu ili na deklaraciju na vrhu datoteke); lokalno zasjenjena imena su dopuštena.
+// na ta imena (globalnu ili na deklaraciju na vrhu datoteke); lokalno zasjenjena imena su dopuštena. Platno K6: studio.js je
+// modul; jedina dopuštena gola uporaba je registracija `Object.assign(Kuke, { ... })` (početne vrijednosti kuka).
+const goleKuke = (izvor, imena) => {
+  const { ast, g } = vrhnjiOpseg(izvor);
+  const dopusteno = [];
+  for (const n of ast.body) {
+    if (n.type === 'ExpressionStatement' && n.expression.type === 'CallExpression' && n.expression.callee.type === 'MemberExpression'
+      && n.expression.callee.object.name === 'Object' && n.expression.callee.property.name === 'assign'
+      && n.expression.arguments[0]?.name === 'Kuke' && n.expression.arguments[1]?.type === 'ObjectExpression'
+      && n.expression.arguments[1].properties.every((p) => p.shorthand)) dopusteno.push(n.range);
+  }
+  return [...g.through.map((r) => r.identifier), ...g.variables.flatMap((v) => v.references.map((r) => r.identifier))]
+    .filter((id) => imena.has(id.name) && !dopusteno.some(([a, b]) => id.range[0] >= a && id.range[1] <= b)).map((id) => `${id.name}:${id.loc.start.line}`);
+};
 test('studio.js i notebook.js: kuke se zovu kroz Kuke.x, nikad golim imenom', async () => {
-  const eslintScope = await import('eslint-scope');
-  const espree = await import('espree');
   const { KLASICNA, IMENA } = await import('../src/js/ljuska/kuke.js');
   const imena = new Set([...IMENA, ...KLASICNA]);
   const izvori = ucitajIzvore();
   for (const f of ['studio.js', 'notebook.js']) {
-    const ast = espree.parse(izvori[f], { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true });
-    const g = eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType: 'script' }).globalScope;
-    const gole = [
-      ...g.through.map((r) => r.identifier),
-      ...g.variables.flatMap((v) => v.references.map((r) => r.identifier)),
-    ].filter((id) => imena.has(id.name)).map((id) => `${f}:${id.loc.start.line} ${id.name}`);
+    const gole = goleKuke(izvori[f], imena).map((x) => `${f}:${x}`);
     assert.deepEqual(gole, [], `Golo ime kuke; piši Kuke.ime(...) (docs/PLAN-PLATNO.md 3.4):\n${gole.join('\n')}`);
   }
-  // Alat hvata golu uporabu (izmišljeni izvor).
-  const ast = espree.parse('function plan(){} plan(); modal("x"); const o = { download: 1 }; o.download;', { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true });
-  const g = eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType: 'script' }).globalScope;
-  const nadeno = [...g.through, ...g.variables.flatMap((v) => v.references)].map((r) => r.identifier.name).filter((n) => imena.has(n)).sort();
-  assert.deepEqual(nadeno, ['modal', 'plan']);
+  // Alat hvata golu uporabu (izmišljeni izvori), a registraciju na vrhu modula dopušta.
+  assert.deepEqual(goleKuke('function plan(){} plan(); modal("x"); const o = { download: 1 }; o.download;', imena).sort(), ['modal:1', 'plan:1']);
+  assert.deepEqual(goleKuke('Object.assign(Kuke, { plan }); function plan(){} export const x = 1;', imena), []);
+  assert.deepEqual(goleKuke('Object.assign(Kuke, { plan }); function plan(){} plan();', imena), ['plan:1']);
 });

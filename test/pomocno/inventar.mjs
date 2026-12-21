@@ -26,6 +26,9 @@ import estraverse from 'estraverse';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const SNIMKA = join(root, 'test', 'globalna-imena.json');
 const PLATNO = ['studio.js', 'notebook.js'];
+// Skripte iz index.html čiji je izlaz paket ES modula, a izvor je modul (Platno K6): naziv skripte -> izvor u src/js.
+// Analiza ih vodi pod nazivom skripte (studio.js), kao i prije selidbe, pa snimka ostaje usporediva.
+export const IZVORI_PAKETA = { 'studio.js': 'platno/studio.js' };
 const SKRIPTE = /<script[^>]* src="js\/([^"?]+\.js)/g;
 
 // Datoteke klasičnih skripti: one iz index.html i lijene skupine; paketi (main.js) nisu izvorne datoteke.
@@ -36,6 +39,7 @@ export function popisSkripti(rootDir = root) {
   const neposredne = [...html.matchAll(SKRIPTE)].map((m) => m[1]);
   const imena = new Set([...neposredne, ...lijene]);
   const postoje = new Set(readdirSync(join(rootDir, 'src', 'js')).filter((n) => n.endsWith('.js')));
+  for (const n of Object.keys(IZVORI_PAKETA)) postoje.add(n); // izvor je modul u podmapi
   const bundle = [...imena].filter((n) => !postoje.has(n)); // js/main.js: paket modula, bez izvorne datoteke
   return { datoteke: [...imena].filter((n) => postoje.has(n)).sort(), bundle, nenavedene: [...postoje].filter((n) => !imena.has(n)).sort() };
 }
@@ -55,10 +59,26 @@ function nazivFunkcije(n, p) {
 
 const jeFunkcija = (n) => n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression';
 
+// Vrhnji opseg izvora: za klasičnu skriptu globalni, za ES modul (ima import ili export) opseg modula, jer su njegova vrhnja imena
+// privatna, a nerazriješena imena (`through`) su ona koja čita ili piše kao globale.
+export function vrhnjiOpseg(izvor) {
+  const analiza = (sourceType) => {
+    const ast = espree.parse(izvor, { ecmaVersion: 'latest', sourceType, loc: true, range: true });
+    return { ast, globalni: eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType }).globalScope };
+  };
+  try {
+    const { ast, globalni } = analiza('script');
+    return { ast, g: globalni, modul: false };
+  } catch (e) {
+    if (!/'import' and 'export' may appear only with 'sourceType: module'/.test(e.message)) throw e;
+    const { ast, globalni } = analiza('module');
+    return { ast, g: globalni.childScopes[0], modul: true };
+  }
+}
+
 // Jedna datoteka: deklaracije na vrhu, pisanja (opseg i window) s kontekstom.
 function analizirajDatoteku(ime, izvor) {
-  const ast = espree.parse(izvor, { ecmaVersion: 'latest', sourceType: 'script', loc: true, range: true });
-  const g = eslintScope.analyze(ast, { ecmaVersion: 2024, sourceType: 'script' }).globalScope;
+  const { ast, g } = vrhnjiOpseg(izvor);
   const deklaracije = new Map(); // ime -> 'function' | 'varijabla'
   for (const v of g.variables) if (v.defs.length) deklaracije.set(v.name, v.defs[0].type === 'FunctionName' ? 'function' : 'varijabla');
   const pisanjaOpsega = new Map(); // Identifier -> {ime, lokalno}
@@ -137,7 +157,7 @@ export function inventar(izvori) {
 
 export function ucitajIzvore(rootDir = root) {
   const { datoteke } = popisSkripti(rootDir);
-  return Object.fromEntries(datoteke.map((f) => [f, readFileSync(join(rootDir, 'src', 'js', f), 'utf8')]));
+  return Object.fromEntries(datoteke.map((f) => [f, readFileSync(join(rootDir, 'src', 'js', IZVORI_PAKETA[f] || f), 'utf8')]));
 }
 
 const zbroj = (l) => l.reduce((a, x) => a + x.broj, 0);

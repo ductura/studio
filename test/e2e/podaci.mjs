@@ -227,7 +227,7 @@ await scenario('P-012 beforeunload samo kad ima nespremljenog', async () => {
   assert.equal(dialogs, 0, 'sve spremljeno: bez pitanja');
   page = await open(ctx); dialogs = 0;
   page.on('dialog', async (d) => { if (d.type() === 'beforeunload') dialogs++; await d.accept().catch(() => {}); });
-  await page.evaluate(() => { db.close(); db = null; const d = newDoc(false); useDoc(d); d.strokes.push({ sheet: 1, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[0, 0, 0, 1], [9, 9, 80, 1]] }); plan(); storeDoc(d); });
+  await page.evaluate(() => { db.close(); Platno.db = null; const d = newDoc(false); useDoc(d); d.strokes.push({ sheet: 1, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[0, 0, 0, 1], [9, 9, 80, 1]] }); plan(); storeDoc(d); });
   await sleep(500);
   assert.equal(await page.evaluate(() => Kartice13.unsaved()), true);
   assert.ok(await page.locator('#nespremljeno13').isVisible(), 'trajna oznaka nespremljenog');

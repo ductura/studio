@@ -5,15 +5,17 @@
 // i tako uvijek stigne do omotane inačice. Redoslijed omota određuje redoslijed izvršavanja skripti, isti kao prije.
 import { modal, preuzmi } from './dijalog.js';
 
-// IMENA: kuke čija je glava lanca u `Kuke` (globalno ime je accessor, `izlozi`). KLASICNA: kuke koje su još deklaracije u
-// klasičnim skriptama (studio.js, notebook.js, profiles.js); u K5 `Kuke.x` je getter/setter nad golim globalnim imenom, pa se
-// ponašanje ne mijenja. Kad skripta postane modul (K6, K7), pohrana prelazi u `Kuke` (samo mjesto pohrane, ne ponašanje).
+// IMENA: kuke čija je glava lanca u `Kuke` (globalno ime je accessor, `izlozi`). Prve dvije su od početka u paketu main.js;
+// ostale registrira paket js/studio.js na vrhu (`Object.assign(Kuke, ...)`), pa su do tada `null` (nijedna skripta ih ne čita prije
+// 11. mjesta u nizu). KLASICNA: kuke koje su još deklaracije klasičnih skripti (notebook.js; profiles.js ih samo omata): `Kuke.x`
+// je getter/setter nad golim globalnim imenom. Kad skripta postane modul (K7), ime prelazi u IMENA (samo mjesto pohrane).
 // `strokePreview` nije među devet imena iz plana: dodan jer ga omata profiles.js (P-058).
-export const IMENA = ['modal', 'download'];
-export const KLASICNA = ['updateInfo', 'useDoc', 'storeDoc', 'plan', 'timeUI', 'settingsMenu', 'exportNote', 'strokePreview'];
+export const IMENA = ['modal', 'download', 'updateInfo', 'useDoc', 'storeDoc', 'plan', 'timeUI', 'settingsMenu', 'strokePreview'];
+export const KLASICNA = ['exportNote'];
 export const Kuke = {
   modal,
   download: preuzmi,
+  updateInfo: null, useDoc: null, storeDoc: null, plan: null, timeUI: null, settingsMenu: null, strokePreview: null,
   // omotaj('modal', izvorni => function (...) { ... izvorni.apply(this, arguments) ... })
   omotaj(ime, tvornica) { Kuke[ime] = tvornica(Kuke[ime]); },
 };

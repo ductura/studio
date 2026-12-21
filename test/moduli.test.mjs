@@ -8,9 +8,12 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { loadModules, run, ORDER } from './pomocno/moduli.mjs';
 import { jsSources, root } from './pomocno/izvori.mjs';
-import { bundle } from '../scripts/build.mjs';
+import { bundle, BUNDLES, MODULE_SOURCES } from '../scripts/build.mjs';
 import { MOST } from '../src/js/podaci/most.js';
 import { IMENA as KUKE, KLASICNA } from '../src/js/ljuska/kuke.js';
+import { MOST_PLATNO, ugradi } from '../src/js/platno/most.js';
+import { ucitajIzvore, vrhnjiOpseg } from './pomocno/inventar.mjs';
+import { pathToFileURL } from 'node:url';
 
 const { ctx, exports: X, skipped } = loadModules();
 // Moduli se testiraju u istom vm kontekstu kao klasične skripte (čitaju Ink, Board, Design... kao globale).
@@ -79,6 +82,87 @@ test('Kuke: klasična imena (deklaracije) su accessori nad golim globalnim imeno
     assert.equal(run(g, `${ime}(8)`), 8, ime);
     assert.deepEqual(plain(run(g, 'tragovi.splice(0)')), ['w2', 'w1', ime], ime);
   }
+});
+
+// Platno K6: studio.js je paket (modul) na istom mjestu u nizu skripti; klasične skripte ga vide samo kroz most.
+test('paket js/studio.js: ulaz platno.mjs, isto mjesto u nizu, izvor ne ide u dist/app', () => {
+  assert.equal(BUNDLES['js/studio.js'], 'js/platno.mjs');
+  for (const m of ['js/platno.mjs', 'js/platno', 'js/ljuska']) assert.ok(MODULE_SOURCES.includes(m), m);
+  const redom = ORDER.slice(0, ORDER.indexOf('pwa12') + 1);
+  assert.deepEqual(redom.slice(redom.indexOf('versions'), redom.indexOf('versions') + 3), ['versions', 'studio', 'shelf']);
+  assert.ok(!jsSources().includes('src/js/studio.js'), 'klasična studio.js ne smije postojati uz paket');
+});
+
+test('most platna: tablica je točno ono što studio.js izvozi i što druge skripte čitaju', () => {
+  const izvori = ucitajIzvore();
+  const { ast, g } = vrhnjiOpseg(izvori['studio.js']);
+  const deklarirano = new Map(g.variables.filter((v) => v.defs.length).map((v) => [v.name, v.defs[0].type === 'FunctionName' ? 'fn' : v.defs[0].parent?.kind]));
+  const izvezeno = ast.body.filter((n) => n.type === 'ExportNamedDeclaration').flatMap((n) => n.specifiers.map((x) => x.exported.name)).sort();
+  const bezKuka = Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] !== 'kuka').sort();
+  assert.deepEqual(izvezeno, bezKuka, 'export u studio.js i MOST_PLATNO (bez kuka) moraju biti isti popis');
+  // Vrsta u tablici prema deklaraciji: let je getter, ostalo vrijednost; kuke su deklarirane funkcije koje studio.js registrira u Kuke.
+  for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
+    assert.ok(deklarirano.has(ime), `${ime} nije deklariran u studio.js`);
+    if (vrsta === 'cita') assert.equal(deklarirano.get(ime), 'let', ime);
+    else assert.notEqual(deklarirano.get(ime), 'let', ime);
+    if (vrsta === 'kuka') assert.ok(KUKE.includes(ime) && deklarirano.get(ime) === 'fn', ime);
+  }
+  assert.deepEqual(KUKE.filter((n) => !['modal', 'download'].includes(n)).sort(), Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'kuka').sort());
+  // Svako ime iz studio.js koje druga klasična skripta čita (kao slobodni identifikator) mora biti u tablici.
+  const citana = new Map();
+  for (const [f, src] of Object.entries(izvori)) {
+    if (f === 'studio.js') continue;
+    for (const r of vrhnjiOpseg(src).g.through) if (deklarirano.has(r.identifier.name)) citana.set(r.identifier.name, f);
+  }
+  const nedostaje = [...citana].filter(([n]) => !(n in MOST_PLATNO)).map(([n, f]) => `${n} (${f})`);
+  assert.deepEqual(nedostaje, [], 'ime iz studio.js čita klasična skripta, a nije u src/js/platno/most.js');
+  // Obratno: ime u tablici koje nitko ne čita je mrtvo (brisati), 
+  const mrtva = Object.keys(MOST_PLATNO).filter((n) => !citana.has(n) && !KUKE.includes(n));
+  assert.deepEqual(mrtva, [], 'imena u mostu koja nijedna klasična skripta ne čita');
+  // Klasične skripte ne smiju na vrhu deklarirati ime mosta (globalna deklaracija bi se sudarila s accessorom).
+  for (const [f, src] of Object.entries(izvori)) {
+    if (f === 'studio.js') continue;
+    const vlastita = vrhnjiOpseg(src).g.variables.filter((v) => v.defs.length).map((v) => v.name);
+    assert.deepEqual(vlastita.filter((n) => n in MOST_PLATNO), [], `${f} deklarira ime mosta`);
+  }
+});
+
+test('ugradi: let je getter bez settera (živo vezanje), const i funkcije su nepisive vrijednosti, kuke se preskaču', () => {
+  let doc = { id: 1 };
+  const S = {};
+  for (const [ime, vrsta] of Object.entries(MOST_PLATNO)) {
+    if (vrsta === 'cita') Object.defineProperty(S, ime, { get: () => (ime === 'doc' ? doc : 0), enumerable: true });
+    else if (vrsta === 'vrijednost') S[ime] = { ime };
+  }
+  const kontekst = vm.createContext({});
+  const cilj = vm.runInContext('globalThis', kontekst);
+  ugradi(S, cilj);
+  assert.equal(cilj.doc.id, 1);
+  doc = { id: 2 };
+  assert.equal(cilj.doc.id, 2, 'getter prati promjenu u modulu');
+  assert.deepEqual(plain(Object.getOwnPropertyDescriptor(cilj, 'doc')), { enumerable: false, configurable: true });
+  assert.equal(typeof Object.getOwnPropertyDescriptor(cilj, 'doc').get, 'function');
+  assert.equal(Object.getOwnPropertyDescriptor(cilj, 'doc').set, undefined);
+  const v = Object.getOwnPropertyDescriptor(cilj, 'surface');
+  assert.deepEqual([v.writable, v.configurable, v.enumerable], [false, true, false]);
+  assert.equal(cilj.surface.ime, 'surface');
+  // Pisanje u strogom načinu pada glasno (zaboravljeno pisanje `doc = ...` izvan studio.js); ovdje na običnom objektu,
+  // a u pregledniku to provjerava test/e2e/smoke.mjs na stvarnom `window`.
+  const obican = {};
+  ugradi(S, obican);
+  assert.throws(() => { obican.doc = 5; }, TypeError);
+  assert.throws(() => { obican.surface = 5; }, TypeError);
+  for (const ime of Object.keys(MOST_PLATNO).filter((n) => MOST_PLATNO[n] === 'kuka')) assert.ok(!Object.getOwnPropertyDescriptor(cilj, ime), `${ime} postavlja izlozi (Kuke)`);
+  assert.throws(() => ugradi({}, {}), /ne izvozi/);
+});
+
+test('platno/pristup.js izvozi globalThis.Platno, ne vlastitu kopiju', async () => {
+  const stari = globalThis.Platno;
+  globalThis.Platno = { naziv: 'fasada' };
+  try {
+    const m = await import(pathToFileURL(join(root, 'src/js/platno/pristup.js')).href + '?t=' + Date.now());
+    assert.equal(m.Platno, globalThis.Platno);
+  } finally { if (stari === undefined) delete globalThis.Platno; else globalThis.Platno = stari; }
 });
 
 test('moduli podataka nemaju CommonJS izvoz ni "use strict" (ES moduli su strogi)', () => {
