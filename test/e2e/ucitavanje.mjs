@@ -17,14 +17,14 @@ const server = await serve();
 const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']];
 let failed = 0;
 const ready = (page) => page.waitForFunction(() => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
-const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|statjezgra|statizvjestaj|statistika|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|statjezgra|statizvjestaj|statistika|tabljezgra|tablformat|tablfunkcije|tablxlsx|tabluredi|tablracun|tablica|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
 
 // Every card must open its own studio from a cold session, in both distributions.
 const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
   circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
-  stats: 'statistika',
+  stats: 'statistika', calc: 'tablica',
 };
 const families = [...new Set(Object.values(studioFamilies))];
 async function allColdStudios(name, url) {

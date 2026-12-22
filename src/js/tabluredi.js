@@ -1,0 +1,236 @@
+'use strict';
+// Studio Tablica: the saved state and every change of it (entry, fill, copy, move, rows, columns, sheets, look). No DOM, so everything here is tested in Node.
+//  state {v:1, demo, active, pic, sheets, styles, names}; sheets, styles and names are the book of TablXlsx (see there).
+//  pic is the picture for the note: the values as they were shown when the step was saved, so old steps never have to be calculated again.
+const TablUredi=(()=>{
+ const J=TablJezgra,F=TablFormat,L=J.LIMITS,{addr,parseAddr,rawOf}=J;
+ class TableLimit extends RangeError{}
+ const stop=m=>{throw new TableLimit(m);};
+ const key=(r,c)=>addr(r,c),styleOf=e=>Array.isArray(e)?e[1]:0,entry=(raw,x)=>x?[raw,x]:raw;
+ const isFormula=v=>typeof v==='string'&&v[0]==='=';
+ const used=sheet=>{let r=-1,c=-1;for(const a of Object.keys(sheet.cells)){const p=parseAddr(a);if(p[0]>r)r=p[0];if(p[1]>c)c=p[1];}return [r,c];};
+ const total=s=>s.sheets.reduce((n,q)=>n+Object.keys(q.cells).length,0);
+
+ // ---------- state ----------
+ const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k)),HEX=/^#[\da-f]{6}$/,NAME=/^[\p{L}_][\p{L}\p{N}_.]{0,60}$/u;
+ const sheetName=n=>typeof n==='string'&&n.length>0&&n.length<=L.name&&n===n.trim()&&!/[[\]:*?/\\\u0000-\u001f]/.test(n)&&!/^'|'$/.test(n);
+ const VALID={n:v=>typeof v==='string'&&v.length>0&&v.length<=120,b:v=>v===1,i:v=>v===1,u:v=>v===1,w:v=>v===1,a:v=>['l','c','r'].includes(v),c:v=>HEX.test(v),f:v=>HEX.test(v),e:v=>/^t?b?l?r?$/.test(v)&&v!==''};
+ const goodStyle=s=>only(s,Object.keys(VALID))&&Object.entries(s).every(([k,v])=>VALID[k](v));
+ const goodRaw=v=>typeof v==='number'?Number.isFinite(v):typeof v==='boolean'||typeof v==='string'&&v!==''&&v.length<=(v[0]==='='?L.formula:L.text);
+ function goodSheet(s,styles){
+  if(!only(s,['name','cells','w','h','merge','hide','fr'])||!sheetName(s.name)||!only(s.cells,Object.keys(s.cells||{})))return false;
+  for(const [a,e] of Object.entries(s.cells)){
+   const p=parseAddr(a);if(!p||p[0]>=L.rows||p[1]>=L.cols)return false;
+   if(Array.isArray(e)){if(e.length!==2||!int(e[1],1,styles-1)||e[0]!==null&&!goodRaw(e[0]))return false;}else if(!goodRaw(e))return false;
+  }
+  for(const [k,n,lo,hi] of [['w',L.cols,24,600],['h',L.rows,16,400]])if(s[k]!==undefined&&(!only(s[k],Object.keys(s[k]||{}))||!Object.entries(s[k]).every(([i,v])=>/^\d+$/.test(i)&&int(+i,0,n-1)&&int(v,lo,hi))))return false;
+  if(s.hide!==undefined&&(!Array.isArray(s.hide)||s.hide.length>L.rows||!s.hide.every((r,i)=>int(r,0,L.rows-1)&&(!i||s.hide[i-1]<r))))return false;
+  if(s.fr!==undefined&&(!Array.isArray(s.fr)||s.fr.length!==2||!int(s.fr[0],0,20)||!int(s.fr[1],0,8)))return false;
+  return s.merge===undefined||Array.isArray(s.merge)&&s.merge.length<=500&&s.merge.every(m=>typeof m==='string'&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(m)&&(q=>q&&q[2]<L.rows&&q[3]<L.cols)(boxOf(m)));
+ }
+ function boxOf(ref){const q=J.readRef(ref);return q&&J.box(q);}
+ const goodPic=p=>p===null||only(p,['t','w','h','c','m'])&&typeof p.t==='string'&&p.t.length<=60&&[p.w,p.h].every(a=>Array.isArray(a)&&a.length<=40&&a.every(v=>int(v,8,600)))&&int(p.m,0,99999)&&Array.isArray(p.c)&&p.c.length<=600&&
+  p.c.every(q=>Array.isArray(q)&&q.length===5&&int(q[0],0,39)&&int(q[1],0,39)&&typeof q[2]==='string'&&q[2].length<=120&&['l','c','r','x'].includes(q[3])&&int(q[4],0,L.styles));
+ function valid(s){
+  if(!only(s,['v','demo','active','pic','sheets','styles','names'])||s.v!==1||typeof s.demo!=='boolean'||!goodPic(s.pic)||!Array.isArray(s.sheets)||!int(s.sheets.length,1,L.sheets)||!int(s.active,0,s.sheets.length-1))return false;
+  if(!Array.isArray(s.styles)||!int(s.styles.length,1,L.styles)||!s.styles.every(goodStyle)||Object.keys(s.styles[0]).length)return false;
+  if(!s.sheets.every(q=>goodSheet(q,s.styles.length))||new Set(s.sheets.map(q=>q.name.toLowerCase())).size!==s.sheets.length||total(s)>L.cells)return false;
+  return only(s.names,Object.keys(s.names||{}))&&Object.keys(s.names).length<=200&&Object.entries(s.names).every(([n,f])=>NAME.test(n)&&typeof f==='string'&&f.length>0&&f.length<=L.formula);
+ }
+ const blank=()=>({v:1,demo:false,active:0,pic:null,sheets:[{name:'List1',cells:{}}],styles:[{}],names:{}});
+ const fromBook=b=>({v:1,demo:false,active:0,pic:null,sheets:b.sheets,styles:b.styles,names:b.names||{}});
+ // Cells in the order of rows, so that a saved step differs from the one before in one place only.
+ function tidy(s){
+  for(const q of s.sheets){
+   let last=-1,ok=true;const at=a=>{const p=parseAddr(a);return p[0]*L.cols+p[1];};
+   for(const a of Object.keys(q.cells)){const n=at(a);if(n<last){ok=false;break;}last=n;}
+   if(!ok)q.cells=Object.fromEntries(Object.entries(q.cells).map(e=>[at(e[0]),e]).sort((a,b)=>a[0]-b[0]).map(e=>e[1]));
+  }
+  return s;
+ }
+
+ // ---------- cells ----------
+ const raw=(s,si,r,c)=>rawOf(s.sheets[si].cells[key(r,c)]),look=(s,si,r,c)=>s.styles[styleOf(s.sheets[si].cells[key(r,c)])];
+ // Index of a style; unused ones are dropped when the list is full.
+ function styleIndex(s,style){
+  const o={};for(const k of Object.keys(VALID))if(style[k])o[k]=style[k];const t=JSON.stringify(o);let i=s.styles.findIndex(q=>JSON.stringify(q)===t);if(i>=0)return i;
+  if(s.styles.length>=L.styles)stop('Radna knjiga ima najviše '+L.styles+' različitih izgleda ćelija.');
+  return s.styles.push(o)-1;
+ }
+ function cleanStyles(s){
+  const map=new Map([[0,0]]),list=[{}];
+  for(const q of s.sheets)for(const [a,e] of Object.entries(q.cells))if(Array.isArray(e)){if(!map.has(e[1])){map.set(e[1],list.length);list.push(s.styles[e[1]]);}q.cells[a]=[e[0],map.get(e[1])];}
+  s.styles=list;return map;
+ }
+ // Writes one cell and returns the change for the model. style undefined keeps the look the cell has.
+ function put(s,si,r,c,value,style){
+  if(r<0||c<0||r>=L.rows||c>=L.cols)stop('List ima najviše '+L.rows+' redaka i '+L.cols+' stupaca.');
+  if(typeof value==='string'&&value.length>(isFormula(value)?L.formula:L.text))stop(isFormula(value)?'Formula je preduga (najviše '+L.formula+' znakova).':'Tekst u ćeliji može imati najviše '+L.text+' znakova.');
+  const cells=s.sheets[si].cells,a=key(r,c),x=style??styleOf(cells[a]);if(value==='')value=null;
+  if(value===null&&!x)delete cells[a];else{if(!(a in cells)&&total(s)>=L.cells)stop('Radna knjiga ima najviše '+L.cells+' popunjenih ćelija.');cells[a]=entry(value,x);}
+  return [si,r,c,value];
+ }
+ // Many cells at once: the limit is checked once, before anything is written. list: [[r,c,value,style]].
+ function putAll(s,si,list){
+  const cells=s.sheets[si].cells;let n=total(s);
+  for(const [r,c,v,x] of list){if(r<0||c<0||r>=L.rows||c>=L.cols)stop('To ne stane: list ima najviše '+L.rows+' redaka i '+L.cols+' stupaca.');const a=key(r,c),stays=v!==null&&v!==''||(x??styleOf(cells[a]));n+=(stays?1:0)-(a in cells?1:0);}
+  if(n>L.cells)stop('To ne stane: radna knjiga ima najviše '+L.cells+' popunjenih ćelija.');
+  return list.map(([r,c,v,x])=>{const a=key(r,c),y=x??styleOf(cells[a]);if(v==='')v=null;if(v===null&&!y)delete cells[a];else cells[a]=entry(v,y);return [si,r,c,v];});
+ }
+ const cover=(s,si,[r1,c1,r2,c2],fn)=>{for(const a of Object.keys(s.sheets[si].cells)){const [r,c]=parseAddr(a);if(r>=r1&&r<=r2&&c>=c1&&c<=c2)fn(r,c,a);}};
+ // Text typed into a cell. A suggested number format is taken only when the cell has none.
+ function type(s,si,r,c,text){
+  const q=F.read(text),x=s.sheets[si].cells[key(r,c)],own=s.styles[styleOf(x)];
+  const suggested=q.n||(isFormula(q.raw)&&!own.n?formatOf(s,si,q.raw):undefined);
+  return put(s,si,r,c,q.raw,suggested&&(!own.n||own.n!==suggested&&q.n&&F.isDate(q.n)!==F.isDate(own.n))?styleIndex(s,{...own,n:suggested}):undefined);
+ }
+ // A formula takes the format of the first cell it reads (dates, amounts), as long as the result is of the same kind.
+ function formatOf(s,si,f){
+  const m=/^=(?:(?:SUM|AVERAGE|MIN|MAX|ROUND|SUMIFS?|AVERAGEIFS?)\()?\$?([A-Z]{1,3})\$?(\d{1,5})(?::\$?[A-Z]{1,3}\$?\d{1,5})?(?:[)+\-,]|$)/.exec(f);if(!m)return undefined;
+  const n=look(s,si,+m[2]-1,J.colIndex(m[1])).n;return n&&(!F.isDate(n)||/^=\$?[A-Z]+\$?\d+([+-]\d+)?$|^=(MIN|MAX)\(/.test(f))?n:undefined;
+ }
+ const clear=(s,si,box)=>{const list=[];cover(s,si,box,(r,c)=>{if(raw(s,si,r,c)!==null)list.push([r,c,null]);});return putAll(s,si,list);};
+ // patch: {b:1, n:'0%', c:''}; an empty value removes the property.
+ function restyle(s,si,box,patch){
+  const [r1,c1,r2,c2]=box,cells=s.sheets[si].cells,plain=Object.values(patch).every(v=>!v),memo=new Map(),next=x=>{let y=memo.get(x);if(y===undefined)memo.set(x,y=styleIndex(s,{...s.styles[x],...patch}));return y;};
+  // Whole rows and columns change only the cells that have something; a smaller area is formatted cell by cell, also where it is empty.
+  if((r2-r1+1)*(c2-c1+1)>4000||plain){cover(s,si,box,(r,c,a)=>{const x=next(styleOf(cells[a])),v=rawOf(cells[a]);if(v===null&&!x)delete cells[a];else cells[a]=entry(v,x);});return;}
+  const list=[];for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)list.push([r,c,raw(s,si,r,c),next(styleOf(cells[key(r,c)]))]);putAll(s,si,list);
+ }
+ // Lines of an area: 'all', 'out', 'bottom', 'top' or 'none'.
+ function borders(s,si,[r1,c1,r2,c2],kind){
+  if((r2-r1+1)*(c2-c1+1)>4000)stop('Rubovi se mogu postaviti na najviše 4000 ćelija odjednom.');
+  const list=[];for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){
+   const x=look(s,si,r,c),e=kind==='all'?'tblr':kind==='none'?'':[...'tblr'].filter(q=>(x.e||'').includes(q)||(kind==='out'?{t:r===r1,b:r===r2,l:c===c1,r:c===c2}[q]:kind==='top'?q==='t'&&r===r1:q==='b'&&r===r2)).join('');
+   list.push([r,c,raw(s,si,r,c),styleIndex(s,{...x,e})]);
+  }
+  putAll(s,si,list);
+ }
+
+ // ---------- fill ----------
+ const LISTS=[F.MONTHS,F.MONTHS.map(m=>m.slice(0,3)),['ponedjeljak','utorak','srijeda','četvrtak','petak','subota','nedjelja'],['pon','uto','sri','čet','pet','sub','ned']];
+ const same=(a,b)=>Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b));
+ // Continues a line of values: returns k => value for k = n, n+1, … and also for negative k.
+ function series(v,isDate){
+  const n=v.length,repeat=k=>v[((k%n)+n)%n];
+  if(v.every(q=>typeof q==='number')){
+   if(n===1)return isDate?k=>v[0]+k:repeat;
+   const steps=v.slice(1).map((q,i)=>q-v[i]);
+   if(isDate&&steps[0]>=28){// the same day of every month (or every third month, or year)
+    const d=v.map(J.toYmd),m=d.map(q=>q[0]*12+q[1]),gap=m[1]-m[0];
+    if(d.every(q=>q[2]===d[0][2])&&m.every((q,i)=>!i||q-m[i-1]===gap))return k=>{const t=m[0]-1+gap*k,y=Math.floor(t/12),last=new Date(Date.UTC(y,t-y*12+1,0)).getUTCDate();return J.fromYmd(y,t-y*12+1,Math.min(d[0][2],last));};
+   }
+   return steps.every(q=>same(q,steps[0]))?k=>J.round(v[0]+(v.at(-1)-v[0])/(n-1)*k,12):repeat;
+  }
+  if(!v.every(q=>typeof q==='string'))return repeat;
+  const low=v.map(q=>q.toLowerCase());
+  for(const list of LISTS){
+   const at=low.map(q=>list.indexOf(q)),m=list.length;if(at.includes(-1))continue;const step=n>1?(at[1]-at[0]+m)%m:1;if(!at.every((q,i)=>!i||(q-at[i-1]+m)%m===step))return repeat;
+   const form=v[0]===v[0].toUpperCase()?q=>q.toUpperCase():v[0][0]!==low[0][0]?q=>q[0].toUpperCase()+q.slice(1):q=>q;return k=>form(list[(((at[0]+step*k)%m)+m)%m]);
+  }
+  const p=v.map(q=>/^([^]*?)(\d{1,9})(\D{0,3})$/.exec(q));
+  if(p.every(Boolean)&&p.every(q=>q[1]===p[0][1]&&q[3]===p[0][3])){
+   const d=p.map(q=>+q[2]),step=n>1?d[1]-d[0]:1,wide=p[0][2][0]==='0'?p[0][2].length:0;if(!d.every((q,i)=>!i||q-d[i-1]===step))return repeat;
+   return k=>{const q=d[0]+step*k;return q<0?repeat(k):p[0][1]+String(q).padStart(wide,'0')+p[0][3];};
+  }
+  return repeat;
+ }
+ // src was dragged to dst (src is inside dst); the rest of dst is filled, line by line. plain: copy without continuing the series.
+ function fill(s,si,src,dst,plain=false){
+  const down=dst[0]<src[0]||dst[2]>src[2],n=down?src[2]-src[0]+1:src[3]-src[1]+1,list=[];
+  if((dst[2]-dst[0]+1)*(dst[3]-dst[1]+1)>L.cells)stop('Odjednom se može ispuniti najviše '+L.cells+' ćelija.');
+  for(let i=down?src[1]:src[0];i<=(down?src[3]:src[2]);i++){
+   const at=k=>down?[src[0]+k,i]:[i,src[1]+k],v=Array.from({length:n},(_,k)=>raw(s,si,...at(k))),x=Array.from({length:n},(_,k)=>styleOf(s.sheets[si].cells[key(...at(k))]));
+   const formulas=v.some(q=>isFormula(q)||q===null||typeof q==='string'&&q[0]==="'"),next=plain||formulas?null:series(v,F.isDate(s.styles[x[0]].n));
+   for(let k=down?dst[0]-src[0]:dst[1]-src[1],end=down?dst[2]-src[0]:dst[3]-src[1];k<=end;k++){
+    if(k>=0&&k<n)continue;const m=((k%n)+n)%n,[r,c]=at(k);let q=next?next(k):v[m];
+    if(isFormula(q))q=J.shift(q,down?k-m:0,down?0:k-m);list.push([r,c,q,x[m]]);
+   }
+  }
+  return putAll(s,si,list);
+ }
+
+ // ---------- copy, cut, paste ----------
+ function copy(s,si,[r1,c1,r2,c2]){
+  const [R,C]=used(s.sheets[si]),h=Math.min(r2,Math.max(R,r1))-r1+1,w=Math.min(c2,Math.max(C,c1))-c1+1,cells=[];
+  cover(s,si,[r1,c1,r2,c2],(r,c,a)=>{const e=s.sheets[si].cells[a];cells.push([r-r1,c-c1,rawOf(e),s.styles[styleOf(e)]]);});return {sheet:s.sheets[si].name,box:[r1,c1,r1+h-1,c1+w-1],h,w,cells};
+ }
+ // to: the selected area; when it holds the block a whole number of times, the block is repeated. Returns {changes, box}.
+ function paste(s,si,to,block,what='all'){
+  const [r0,c0,r9,c9]=to,H=r9-r0+1,W=c9-c0+1,rows=H%block.h===0&&H<L.rows?H/block.h:1,cols=W%block.w===0&&W<L.cols?W/block.w:1,list=[],own=s.sheets[si].name,memo=new Map();
+  if(rows*cols*block.h*block.w>L.cells*4)stop('To je previše ćelija odjednom.');
+  const grid=new Map(block.cells.map(q=>[q[0]+'/'+q[1],q])),style=o=>{let x=memo.get(o);if(x===undefined)memo.set(o,x=styleIndex(s,o));return x;};
+  for(let i=0;i<block.h*rows;i++)for(let j=0;j<block.w*cols;j++){
+   const q=grid.get(i%block.h+'/'+j%block.w),r=r0+i,c=c0+j;let v=q?q[2]:null;
+   if(isFormula(v)&&block.box)v=J.shift(v,r-block.box[0]-i%block.h,c-block.box[1]-j%block.w);
+   if(what==='values')list.push([r,c,q?.[4]??v,undefined]);else if(what==='look')list.push([r,c,raw(s,si,Math.min(r,L.rows-1),Math.min(c,L.cols-1)),q?style(q[3]):0]);else list.push([r,c,v,q?q[3]?style(q[3]):undefined:block.box?0:undefined]);
+  }
+  void own;return {changes:putAll(s,si,list),box:[r0,c0,r0+block.h*rows-1,c0+block.w*cols-1]};
+ }
+ // Text from another program: TablXlsx.readText gives rows of {raw, n}.
+ function pasteText(s,si,r,c,rows){
+  const list=[];rows.forEach((q,i)=>q.forEach((v,j)=>{const own=look(s,si,Math.min(r+i,L.rows-1),Math.min(c+j,L.cols-1));let t=v.raw;if(typeof t==='string'&&t.length>L.text)t=t.slice(0,L.text);list.push([r+i,c+j,t,v.n&&!own.n?styleIndex(s,{...own,n:v.n}):undefined]);}));
+  return {changes:putAll(s,si,list),box:[r,c,r+rows.length-1,c+Math.max(1,...rows.map(q=>q.length))-1]};
+ }
+ const everyFormula=(s,fn)=>{for(const q of s.sheets)for(const [a,e] of Object.entries(q.cells)){const v=rawOf(e);if(isFormula(v)){const f=fn(v,q.name);if(f!==v)q.cells[a]=entry(f.length>L.formula?'=#REF!':f,styleOf(e));}}for(const [n,f] of Object.entries(s.names))s.names[n]=fn('='+f,'').slice(1);};
+ // Moves a block; formulas that read it follow, also from other sheets. The whole model has to be calculated again.
+ function move(s,from,box,to,r,c){
+  const [r1,c1,r2,c2]=box,dr=r-r1,dc=c-c1,a=s.sheets[from],b=s.sheets[to];if(r+r2-r1>=L.rows||c+c2-c1>=L.cols)stop('To ne stane na list.');if(from===to&&!dr&&!dc)return;
+  const taken=[];cover(s,from,box,(i,j,k)=>{taken.push([i,j,a.cells[k]]);});for(const [i,j] of taken)delete a.cells[key(i,j)];
+  cover(s,to,[r,c,r+r2-r1,c+c2-c1],(i,j,k)=>{delete b.cells[k];});
+  for(const [i,j,e] of taken){let v=rawOf(e);if(from!==to&&isFormula(v))v=J.rewrite(v,q=>q.s===null?{...q,s:a.name}:q);b.cells[key(i+dr,j+dc)]=entry(v,styleOf(e));}
+  everyFormula(s,(f,own)=>J.follow(f,own,a.name,box,dr,dc,b.name));
+ }
+
+ // ---------- rows, columns, sheets ----------
+ // n > 0 inserts empty lines before `at`, n < 0 removes them. axis 0: rows, 1: columns.
+ function lines(s,si,axis,at,n){
+  const q=s.sheets[si],last=used(q)[axis],most=axis?L.cols:L.rows;if(n>0&&last>=at&&last+n>=most)stop('Zadnji '+(axis?'stupci':'redci')+' su popunjeni, pa nema mjesta za nove.');
+  const go=i=>i<at?i:n>0?i+n:i<at-n?-1:i+n,cells={};
+  for(const [a,e] of Object.entries(q.cells)){const p=parseAddr(a);p[axis]=go(p[axis]);if(p[axis]>=0&&p[axis]<most)cells[key(...p)]=e;}
+  q.cells=cells;const k=axis?'w':'h';if(q[k]){q[k]=Object.fromEntries(Object.entries(q[k]).map(([i,v])=>[go(+i),v]).filter(([i])=>i>=0&&i<most));if(!Object.keys(q[k]).length)delete q[k];}
+  if(!axis&&q.hide){q.hide=q.hide.map(go).filter(i=>i>=0&&i<most);if(!q.hide.length)delete q.hide;}
+  if(q.merge){const list=[];for(const m of q.merge){const b=boxOf(m),lo=go(b[axis]),hi=go(b[axis+2]);const x=lo<0?at:lo,y=hi<0?at-1:Math.min(hi,most-1);if(y<x)continue;b[axis]=x;b[axis+2]=y;if(b[0]!==b[2]||b[1]!==b[3])list.push(key(b[0],b[1])+':'+key(b[2],b[3]));}if(list.length)q.merge=list;else delete q.merge;}
+  if(q.fr&&at<q.fr[axis]){q.fr[axis]=Math.max(at,Math.min(axis?8:20,q.fr[axis]+n));if(!q.fr[0]&&!q.fr[1])delete q.fr;}
+  everyFormula(s,(f,own)=>J.adjust(f,own,q.name,axis,at,n));
+ }
+ function size(s,si,axis,list,px){const q=s.sheets[si],k=axis?'w':'h',o=q[k]||={};for(const i of list)if(px)o[i]=Math.round(Math.max(axis?24:16,Math.min(axis?600:400,px)));else delete o[i];if(!Object.keys(o).length)delete q[k];}
+ const freeName=(s,base)=>{let n=base;for(let i=2;s.sheets.some(q=>q.name.toLowerCase()===n.toLowerCase());i++)n=base.slice(0,L.name-4).trim()+' '+i;return n;};
+ function addSheet(s,copyOf){
+  if(s.sheets.length>=L.sheets)stop('Radna knjiga ima najviše '+L.sheets+' listova.');
+  if(copyOf===undefined){let i=s.sheets.length+1;while(s.sheets.some(q=>q.name.toLowerCase()==='list'+i))i++;s.sheets.push({name:'List'+i,cells:{}});return s.sheets.length-1;}
+  const q=structuredClone(s.sheets[copyOf]);if(total(s)+Object.keys(q.cells).length>L.cells)stop('Radna knjiga ima najviše '+L.cells+' popunjenih ćelija.');
+  q.name=freeName(s,q.name);s.sheets.splice(copyOf+1,0,q);return copyOf+1;
+ }
+ function rename(s,si,name){
+  name=name.trim();if(!sheetName(name))stop('Naziv lista ima 1 do '+L.name+' znakova, bez [ ] : * ? / \\ i bez navodnika na početku i kraju.');
+  if(s.sheets.some((q,i)=>i!==si&&q.name.toLowerCase()===name.toLowerCase()))stop('List s tim nazivom već postoji.');
+  const old=s.sheets[si].name;if(old===name)return;s.sheets[si].name=name;everyFormula(s,f=>J.renameSheet(f,old,name));
+ }
+ function removeSheet(s,si){
+  if(s.sheets.length<2)stop('Radna knjiga mora imati barem jedan list.');
+  const [q]=s.sheets.splice(si,1);everyFormula(s,f=>J.rewrite(f,r=>r.s!==null&&r.s.toLowerCase()===q.name.toLowerCase()?null:r));s.active=Math.min(s.active>si?s.active-1:s.active,s.sheets.length-1);
+ }
+ function moveSheet(s,si,to){if(to<0||to>=s.sheets.length)return;const [q]=s.sheets.splice(si,1);s.sheets.splice(to,0,q);s.active=to;}
+ function merge(s,si,box,on){
+  const q=s.sheets[si],hit=m=>{const b=boxOf(m);return b[0]<=box[2]&&box[0]<=b[2]&&b[1]<=box[3]&&box[1]<=b[3];},list=(q.merge||[]).filter(m=>!hit(m)),gone=[];
+  if(on){
+   if(box[0]===box[2]&&box[1]===box[3])stop('Za spajanje odaberi više ćelija.');if(list.length>=500)stop('List ima najviše 500 spojenih područja.');
+   cover(s,si,box,(r,c)=>{if((r!==box[0]||c!==box[1])&&raw(s,si,r,c)!==null)gone.push([r,c,null]);});list.push(key(box[0],box[1])+':'+key(box[2],box[3]));
+  }
+  if(list.length)q.merge=list;else delete q.merge;return putAll(s,si,gone);
+ }
+
+ // ---------- picture for the note ----------
+ const LOOKS={l:'l',c:'c',r:'r'},align=(v,x)=>x.a?LOOKS[x.a]:typeof v==='number'?'r':typeof v==='boolean'||J.isErr(v)?'c':'l';
+ // Top left part of a sheet as shown: get(r,c) returns the value.
+ function picture(s,si,get,width=560,height=300){
+  const q=s.sheets[si],[R,C]=used(q),w=[],h=[],hidden=new Set(q.hide||[]),rows=[];let x=0,y=0;
+  for(let c=0;c<=C&&w.length<40;c++){const v=q.w?.[c]??80;if(x+v>width&&w.length)break;w.push(Math.min(v,width));x+=v;}
+  for(let r=0;r<=R&&rows.length<40;r++){if(hidden.has(r))continue;const v=Math.max(20,q.h?.[r]??22);if(y+v>height&&rows.length)break;rows.push(r);h.push(Math.min(v,height));y+=v;}
+  const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
+  return {t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)};
+ }
+ return {TableLimit,valid,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
+})();
+if(typeof module!=='undefined')module.exports=TablUredi;

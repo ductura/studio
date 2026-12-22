@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// Studio Tablica u pregledniku: unos tipkovnicom, formule, mišem upisane adrese, ispunjavanje, kopiranje i izrezivanje, lijepljenje iz drugog
+// programa, uvoz radne knjige iz LibreOfficea s popisom onoga što nije preneseno, izvoz i ponovno čitanje, listovi, poništavanje, dodir, olovka,
+// povratak u bilježnicu i ponovno otvaranje. Na 1280, 390, 320 i 740 × 330 px provjerava i da ništa ne izlazi iz zaslona.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/tablica.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, file, out, root, serve, waitStorage, obavijestMotora, PREGLEDNIK } from './podaci-pomocno.mjs';
+
+mkdirSync(out, { recursive: true });
+const browser = await launch(), server = await serve();
+let failed = 0;
+for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]]) {
+  const touch = width < 800, errors = [], ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch && PREGLEDNIK !== 'firefox' ? { isMobile: true } : {}), acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
+  const name = (n) => page.locator('#dialog').getByRole('button', { name: n, exact: true });
+  const state = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state)), steps = () => page.evaluate(() => doc.strokes.length);
+  const raw = async (a, i) => { const s = await state(), e = s.sheets[i ?? s.active].cells[a]; return Array.isArray(e) ? e[0] : e ?? null; };
+  const grid = page.locator('.tablGrid'), box = page.locator('.tablName'), alert = page.locator('.proAlert10');
+  const go = async (a) => { await box.fill(a); await box.press('Enter'); };
+  // Tekst ćelije kad je izračun gotov.
+  const shows = (a, t) => page.waitForFunction(([r, c, text]) => document.getElementById('tabl-' + r + '-' + c)?.textContent === text, [+a.slice(1) - 1, a.charCodeAt(0) - 65, t], { timeout: 8000 }).catch(async () => assert.fail(`${a}: ${JSON.stringify(await page.evaluate(([r, c]) => document.getElementById('tabl-' + r + '-' + c)?.textContent, [+a.slice(1) - 1, a.charCodeAt(0) - 65]))} umjesto ${t}`));
+  const middle = async (a) => { const b = await page.locator(`#tabl-${+a.slice(1) - 1}-${a.charCodeAt(0) - 65}`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const type = async (a, ...rows) => { await go(a); for (const t of rows) { await page.keyboard.type(t); await page.keyboard.press('Enter'); } };
+  const open = async (part) => { const d = page.locator('.tablFold', { has: page.locator('summary', { hasText: new RegExp('^' + part + '$') }) }); if (!await d.evaluate((e) => e.open)) await d.locator('summary').click(); };
+  const fits = async (where) => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth - d.clientWidth; }) <= 1, `${where}: sadržaj izlazi iz zaslona na ${width} px`);
+  const paste = (text, html = '') => grid.evaluate((e, [t, h]) => { const d = new DataTransfer(); d.setData('text/plain', t); if (h) d.setData('text/html', h); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, [text, html]);
+  // Kopiranje i lijepljenje događajima, jer preglednik u testu nema pristup sustavskom međuspremniku.
+  const copy = (kind = 'copy') => grid.evaluate((e, k) => { const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent(k, { clipboardData: d, bubbles: true, cancelable: true })); return [d.getData('text/plain'), d.getData('text/html')]; }, kind);
+  const undo = () => page.getByRole('button', { name: 'Poništi promjenu' }).click();
+  try {
+    await page.goto((width === 390 ? server.url + 'index.html' : file) + '?prikaz=plan');
+    await waitStorage(page);
+    await page.evaluate(() => startPro10('calc'));
+    await grid.waitFor(); await fits('Prazna tablica');
+
+    // unos i formule: strelice i Enter, decimalni zarez, točka sa zarezom, zagrada koja nedostaje
+    await type('A1', 'Trošak', '1,5', '2,25', '=SUM(A2:A3', '=IF(A4>3;"da";"ne")');
+    assert.deepEqual([await raw('A1'), await raw('A2'), await raw('A4'), await raw('A5')], ['Trošak', 1.5, '=SUM(A2:A3)', '=IF(A4>3,"da","ne")']);
+    await shows('A4', '3,75'); await shows('A5', 'da');
+    assert.equal(await page.evaluate(() => document.querySelector('.tablGrid').getAttribute('aria-activedescendant')), 'tabl-5-0');
+    if (PREGLEDNIK === 'chromium') assert.equal(page.workers().length, 1, 'izračun je u Workeru');
+    // neispravna formula ostaje u ćeliji s porukom i ne stvara korak
+    const before = await steps(); await go('B1'); await page.keyboard.type('=1+*2'); await page.keyboard.press('Enter');
+    assert.match(await alert.textContent(), /Ovdje ne očekujem/); assert.equal(await steps(), before); await page.keyboard.press('Escape'); assert.equal(await raw('B1'), null);
+    // strelica u formuli upisuje adresu, F4 je čini stalnom; prijedlog funkcije s Tab
+    await go('C2'); await page.keyboard.type('='); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('F4'); await page.keyboard.type('*2'); await page.keyboard.press('Enter');
+    assert.equal(await raw('C2'), '=$A$2*2'); await go('C3'); await page.keyboard.type('=aver'); await page.keyboard.press('Tab'); assert.equal(await page.locator('.tablEdit').inputValue(), '=AVERAGE('); await page.keyboard.type('A2:A3)'); await page.keyboard.press('Enter'); await shows('C3', '1,875');
+    // Tab pa Enter vraća na početak retka; Shift i strelice šire odabir, zbroj je ispod tablice
+    await go('E1'); await page.keyboard.type('1'); await page.keyboard.press('Tab'); await page.keyboard.type('2'); await page.keyboard.press('Enter'); assert.equal(await box.inputValue(), 'E2');
+    await go('A2'); await page.keyboard.press('Shift+ArrowDown'); await page.waitForFunction(() => document.querySelector('.tablInfo').textContent.startsWith('Zbroj: 3,75'));
+
+    // ispunjavanje niza i formule s relativnim adresama
+    await type('G1', '1', '2'); await go('G1:G5'); await name('Ispuni niz').click(); assert.deepEqual([await raw('G3'), await raw('G5')], [3, 5]);
+    await type('H1', '=G1*10'); await go('H1:H5'); await page.keyboard.press('Control+d'); assert.equal(await raw('H5'), '=G5*10');
+    await go('G6'); await name('Zbroji').click(); await page.keyboard.press('Enter'); assert.equal(await raw('G6'), '=SUM(G1:G5)');
+
+    // kopiranje: tekst za druge programe, formula u ovoj tablici; izrezivanje i formule koje ga prate
+    await go('H1:H2'); const [text, html] = await copy(); assert.equal(text, '10\n20\n'); assert.match(html, /<td[^>]*>10<\/td>/);
+    await go('I1'); await paste(text, html); assert.equal(await raw('I2'), '=H2*10'); await go('G1'); const cut = await copy('cut'); await go('J9'); await paste(cut[0]); assert.deepEqual([await raw('H1'), await raw('J9'), await raw('G1')], ['=J9*10', 1, null]); await undo(); assert.equal(await raw('H1'), '=G1*10');
+    // iz drugog programa: brojevi s tisućicama, točan broj iz HTML-a, tekst koji nije formula iz tablice
+    await go('A10'); await paste('Prihod\t1.234,50\n12,3 %\t0,33\n', '<table><tr><td>Prihod</td><td>1.234,50</td></tr><tr><td>12,3 %</td><td x:num="0.3333333333">0,33</td></tr></table>');
+    assert.deepEqual([await raw('B10'), await raw('A11'), await raw('B11')], [1234.5, 0.123, 0.3333333333]); await fits('Unos');
+
+    if (!touch) {
+      // mišem: odabir povlačenjem, adresa u formuli, ručka za ispunjavanje, širina stupca, dvostruki klik
+      const drag = async (a, b, ...m) => { await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 6 }); await page.mouse.up(...m); };
+      await go('C10'); await page.keyboard.type('=SUM('); await drag(await middle('G1'), await middle('H3')); await page.keyboard.press('Enter'); assert.equal(await raw('C10'), '=SUM(G1:H3)');
+      await drag(await middle('G1'), await middle('G2')); assert.equal(await box.inputValue(), 'G1:G2'); await go('L1'); await page.keyboard.type('siječanj'); await page.keyboard.press('Enter'); await go('L1');
+      let k = await page.locator('.tablKnob').boundingBox(); await drag([k.x + 5, k.y + 5], await middle('L4')); assert.equal(await raw('L4'), 'travanj');
+      const cap = await page.locator('.tablCap', { hasText: /^A$/ }).boundingBox(); await drag([cap.x + cap.width - 2, cap.y + 9], [cap.x + cap.width + 58, cap.y + 9]); assert.ok(Math.abs((await state()).sheets[0].w[0] - 140) <= 3);
+      await page.mouse.dblclick(...await middle('A1')); assert.equal(await page.locator('.tablEdit').inputValue(), 'Trošak'); await page.keyboard.type(' (€)'); await name('U bilježnicu').click(); assert.equal(await raw('A1'), 'Trošak (€)', 'izlaz sprema započeti unos'); await page.evaluate(() => openPro10('calc')); await grid.waitFor();
+    } else {
+      // dodir: prvi bira ćeliju, drugi otvara upis; ručka širi odabir
+      await go('A1'); await page.touchscreen.tap(...await middle('A3')); assert.equal(await box.inputValue(), 'A3'); await page.touchscreen.tap(...await middle('A3')); assert.equal(await page.evaluate(() => document.activeElement.className), 'tablEdit'); await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.tablGrab').isVisible(), true); const k = await page.locator('.tablGrab').boundingBox(), end = await middle('B4');
+      await page.evaluate(([x, y, x2, y2]) => { const e = document.querySelector('.tablGrab'), p = document.querySelector('.tablPane'), at = (t, X, Y, el) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'touch', clientX: X, clientY: Y, bubbles: true, cancelable: true })); p.setPointerCapture = () => {}; at('pointerdown', x, y, e); at('pointermove', x2, y2, p); at('pointerup', x2, y2, p); }, [k.x + 10, k.y + 10, ...end]);
+      assert.equal(await box.inputValue(), 'A3:B4');
+      // olovka povlačenjem bira raspon, bez pomicanja
+      const [a, b] = [await middle('A1'), await middle('A3')]; await page.evaluate(([x, y, x2, y2]) => { const p = document.querySelector('.tablPane'), at = (t, X, Y) => p.dispatchEvent(new PointerEvent(t, { pointerId: 2, pointerType: 'pen', clientX: X, clientY: Y, bubbles: true, cancelable: true })); at('pointerdown', x, y); at('pointermove', x2, y2); at('pointerup', x2, y2); }, [...a, ...b]); assert.equal(await box.inputValue(), 'A1:A3');
+    }
+
+    // izgled, listovi, redci
+    await go('A2:A3'); await name('Podebljano').click(); assert.equal((await state()).styles[(await state()).sheets[0].cells.A2[1]].b, 1); await page.locator('.tablBar select').selectOption({ label: 'Iznos u eurima' }); await shows('A2', '1,50 €');
+    await open('Redci i stupci'); await go('A2'); await name('Umetni redak iznad').click(); assert.equal(await raw('A5'), '=SUM(A3:A4)'); await undo(); await open('Redci i stupci');
+    await name('Zamrzni retke iznad i stupce lijevo od ćelije').click(); await go('A200'); assert.equal(await page.locator('#tabl-0-0').isVisible(), true, 'zamrznuti redak ostaje vidljiv');
+    await name('Novi list').click(); await page.keyboard.type(''); await go('A1'); await page.keyboard.type('=List1!A4'); await page.keyboard.press('Enter'); assert.equal((await state()).sheets.length, 2); assert.equal(await raw('A1', 1), '=List1!A4'); await fits('Listovi');
+
+    // uvoz radne knjige iz LibreOfficea: vrijednosti i popis onoga što nije preneseno
+    await open('Datoteka'); await page.locator('.tabl input[type=file]').setInputFiles(join(root, 'test', 'fixtures', 'tablica', 'knjiga.xlsx')); await page.waitForSelector('.tablLost li'); await fits('Uvoz');
+    const s = await state(); assert.ok(s.sheets.length > 1); assert.equal(s.demo, false); assert.match(await alert.textContent(), /Popis onoga što nije preneseno/);
+    await page.locator('.tabl input[type=file]').setInputFiles({ name: 'kriva.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04nije') }); await page.waitForFunction(() => /oštećena/.test(document.querySelector('.proAlert10').textContent)); assert.deepEqual(await state(), s, 'neuspio uvoz ne mijenja tablicu');
+    // izvoz pa ponovno čitanje istim čitačem (test/tablxlsx.test.mjs provjerava čitanje i pisanje prema LibreOfficeu)
+    const download = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), name(n).click()]); return [d.suggestedFilename(), readFileSync(await d.path())]; };
+    const [title, bytes] = await download('Izvezi .xlsx'); assert.match(title, /\.xlsx$/); await page.evaluate((b) => TablXlsx.read(new Uint8Array(b)).then((q) => { window.again = q; }), [...bytes]); assert.deepEqual(await page.evaluate(() => again.book.sheets.map((q) => q.cells)), await page.evaluate(() => { const q = doc.strokes.at(-1).media.state; return TablXlsx.read(TablXlsx.writeXlsx(q)).then((x) => x.book.sheets.map((y) => y.cells)); }));
+    assert.match((await download('Izvezi list kao CSV'))[1].toString('utf8'), /^\ufeff/);
+
+    // primjer je označen, raniji korak se vidi na slici, slika je u bilježnici, rad se ponovno otvara jednak
+    await name('Primjer').click(); await shows('B12', '22.225'); assert.equal((await state()).demo, true); await page.screenshot({ path: join(out, `tablica-${width}.png`) });
+    await page.getByLabel('Korak rada').evaluate((e) => { e.value = '1'; e.dispatchEvent(new Event('input')); }); assert.equal(await page.locator('.proView10 canvas').isVisible(), true); assert.equal(await page.locator('.tablGrid').count(), 0); await name('Nastavi uređivanje').click(); await grid.waitFor(); assert.equal(await page.locator('.tablGrid').count(), 1);
+    await name('U bilježnicu').click(); const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page);
+    assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);
+    await page.evaluate(() => chooseStudy('calc', true)); await page.waitForFunction(() => doc.studio === 'calc' && doc.strokes.length === 3 && doc.name.includes('sladoled'), null, { timeout: 10000 });
+    assert.deepEqual(errors, []);
+    console.log(`${width}x${height}: u redu`);
+  } catch (e) { failed++; console.error(`${width}x${height}:`, e.stack || e, errors); await page.screenshot({ path: join(out, `tablica-pad-${width}.png`) }).catch(() => {}); }
+  await ctx.close();
+}
+await browser.close(); server.stop();
+if (failed) process.exit(1);

@@ -13,7 +13,7 @@ mkdirSync(out, { recursive: true });
 const file = pathToFileURL(resolve(process.argv[2] || join(root, 'dist', 'ductura-studio.html'))).href;
 const { chromium } = await import('playwright');
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'calc', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
 const SIZES = [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 
 // Vraća popis problema među vidljivim gumbima unutar `scope`.

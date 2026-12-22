@@ -263,7 +263,7 @@ const Ux13=(()=>{
    ['O aplikaciji','verzija o aplikaciji',()=>aboutApp()],
   ];
   if(faculty())list.splice(10,0,['Obrana rada','obrana prezentacija',()=>defenseMenu8()],['Mentorstvo','mentor komentari',()=>mentorIntro9()],['Predlošci','predložak zadatak',()=>templates()]);
-  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','tech','arch','art','circuit','music','graphic']){
+  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','calc','tech','arch','art','circuit','music','graphic']){
    if(typeof fields==='undefined'||!fields[key])continue;
    list.push(['Novi studio: '+name10(key),'studio nova bilješka '+key,()=>chooseStudy(key)]);
   }

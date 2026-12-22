@@ -360,7 +360,7 @@ const TablJezgra=(()=>{
   }
   // Order by dependency without recursion (Tarjan), so long chains do not overflow the stack; a group of more than one cell is a cycle.
   calc(list){
-   const pass=this.pass=(this.pass||0)+1,stack=[],work=[];let count=0;used=start=0;
+   this.touched=list;const pass=this.pass=(this.pass||0)+1,stack=[],work=[];let count=0;used=start=0;
    for(const n of list){n.pass=pass;n.ix=-1;n.on=n.done=false;}
    // The next cell of this recalculation that the formula of f.n reads; one at a time, so long ranges take no memory.
    const next=f=>{

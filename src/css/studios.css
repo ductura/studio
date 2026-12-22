@@ -1021,3 +1021,72 @@
 #contents .statGuide h3{margin:0;font-size:21px}
 .statAnswers{display:grid;gap:8px}
 #dialog[data-page=pro10] #contents .statAnswers button{text-align:left;justify-content:flex-start;min-height:52px;font-size:16px;padding:10px 16px}
+
+/* ==== tablica ==== */
+#dialog[data-page=pro10] #contents .tabl{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#contents .tablRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+#contents :is(.tablBar,.tablTabs){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:2px}
+#contents :is(.tablBar,.tablTabs)>*{flex:0 0 auto}
+#dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action{min-height:40px;min-width:40px;padding:5px 11px;margin:0;font-size:14px;white-space:nowrap}
+#dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action[aria-pressed=true]{color:var(--gold);background:var(--gold-14);border-color:var(--gold-66)}
+#dialog[data-page=pro10] #contents button.tablMain{color:var(--gold);border-color:var(--gold-66);font-weight:600}
+#dialog[data-page=pro10] #contents button.tablB{font-weight:700}
+#dialog[data-page=pro10] #contents button.tablI{font-style:italic}
+#dialog[data-page=pro10] #contents button.tablU{text-decoration:underline}
+#contents label.tablPick{font-size:0;gap:0}
+#contents label.tablPick select{max-width:170px;min-height:40px;font-size:15px}
+#contents .tablLine{flex-wrap:nowrap}
+#dialog[data-page=pro10] #contents .tablName{flex:0 0 86px;width:86px;min-height:40px;margin:0;padding:4px 8px;font-size:16px;text-align:center}
+#dialog[data-page=pro10] #contents .tablFx{flex:1;min-width:0;height:40px;min-height:40px;max-height:120px;margin:0;padding:8px 10px;font:16px/22px DM,sans-serif;resize:vertical}
+#contents .tablHint{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+#contents .tablHint:empty{display:none}
+#contents .tablHint small{margin:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.tablGrid{position:relative;overflow:auto;height:clamp(230px,58dvh,720px);border:1px solid var(--white-33);border-radius:8px;background:var(--white);color:var(--c-1b1e22);touch-action:pan-x pan-y;overscroll-behavior:contain;font:13px DM,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tablGrid:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.tablSpace{position:relative}
+.tablPane{position:sticky;left:0;top:0;overflow:hidden;cursor:cell}
+.tablPane>*,.tablLineRow>*,.tablHeads>*{position:absolute;box-sizing:border-box}
+.tablHeads{left:0;top:0;width:100%;z-index:6;background:var(--c-eceef1)}
+.tablLineRow{left:0;width:100%}
+.tablCap,.tablNo,.tablCorner{display:grid;place-items:center;background:var(--c-eceef1);color:#4b535c;font-size:12px;border:solid #c9ced4;border-width:0 1px 1px 0;overflow:hidden}
+.tablCap,.tablCorner{top:0;height:100%}
+.tablCorner,.tablNo{left:0;z-index:7}
+.tablNo{height:100%}
+:is(.tablCap,.tablNo).in{background:#d7e3f3;color:#16324f;font-weight:600}
+.tablCell{top:0;display:flex;align-items:flex-end;padding:2px 4px;border:solid #e1e4e8;border-width:0 1px 1px 0;background:var(--white);overflow:hidden;white-space:pre;line-height:17px;font-variant-numeric:tabular-nums}
+.tablCell.r{justify-content:flex-end}
+.tablCell:is(.c,.x){justify-content:center}
+.tablCell.c{text-align:center}
+.tablCell.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.tablCell.bad{color:#b42318}
+.tablSel,.tablHere,.tablGoal,.tablGuide{pointer-events:none}
+.tablSel,.tablHere,.tablGoal{z-index:5}
+.tablSel{background:#2f6cc01f;border:1px solid var(--c-2f6cc0)}
+.tablHere{border:2px solid var(--c-2f6cc0)}
+.tablGoal{border:2px dashed #b07a1e}
+.tablGuide{background:var(--c-2f6cc0);z-index:8}
+.tablKnob,.tablGrab{z-index:5;touch-action:none;transform:translate(-50%,-50%);background:var(--c-2f6cc0);border:2px solid var(--white)}
+.tablKnob{width:11px;height:11px;cursor:crosshair}
+.tablGrab{width:22px;height:22px;border-radius:50%}
+.tablGrab:after{content:'';position:absolute;inset:-13px}
+#dialog[data-page=pro10] #contents .tablEdit{z-index:7;margin:0;min-height:0;min-width:0;max-width:none;padding:1px 3px;border:2px solid var(--c-2f6cc0);border-radius:0;background:var(--white);color:var(--c-1b1e22);font:16px/20px DM,sans-serif;resize:none;overflow:hidden;outline:0}
+#dialog[data-page=pro10] #contents .tablEdit.away{opacity:0;pointer-events:none}
+#contents .tablFoot{min-height:24px;font-size:14px;justify-content:space-between}
+.tablInfo{white-space:pre-wrap;font-variant-numeric:tabular-nums;color:var(--c-c5c6c7);overflow-wrap:anywhere}
+.tablBusy{color:var(--gold);margin-left:auto}
+.tablPaste{display:flex;flex-wrap:wrap;gap:7px}
+#contents .tablPaste label{display:grid;width:100%;gap:5px;font-size:14px}
+#contents .tablPaste textarea{width:100%;min-height:90px;font-size:16px}
+.tablFold{border-bottom:1px solid var(--white-15);padding:2px 0}
+.tablFold summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px}
+.tablFold summary:after{content:'';margin-left:auto;margin-right:6px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tablFold[open] summary:after{transform:rotate(-135deg)}
+#contents .tablBox{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:2px 0 12px}
+#contents .tablTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:end}
+#contents .tablBox label.f10field :is(select,input){min-height:40px}
+.tablLost{display:grid;gap:7px;justify-items:start;padding:10px 12px;border-left:3px solid var(--gold);background:var(--white-06);font-size:14px;overflow-wrap:anywhere}
+.tablLost ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.tablBox dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 10px;margin:0;font-size:13px}
+.tablBox dd{margin:0;color:var(--muted)}
+@media(min-width:736px){#dialog[data-page=pro10] #contents:has(.tabl){grid-template-columns:minmax(0,1fr) minmax(230px,280px)}}
+@media(max-height:500px){.tablGrid{height:max(190px,70dvh)}}
