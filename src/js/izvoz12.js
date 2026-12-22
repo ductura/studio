@@ -143,6 +143,8 @@ const Izvoz12=(()=>{
            return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),media.ai),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
          },events,media.ai);
        rows.at(-1).data=Pro10.held(media.mode,media.state);
+       // A studio that writes documents (P-092) also gives them as text, so that the receiver can edit them.
+       for(const t of media.kind==='pro10'&&Pro10.get(media.mode)?.texts?.(media.state)||[])add('Skice, modeli i kôd','text','Dokument · „'+t.title+'” · list '+n,async()=>({kind:'text',title:(t.title+' · list '+n).slice(0,200),data:{format:'ductura-tekst-1',paragraphs:t.paragraphs}}),events);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv,

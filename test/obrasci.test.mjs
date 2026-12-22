@@ -1,0 +1,168 @@
+// Studio Stručni obrasci (P-092): stanje, veze, provjera potpunosti, izračuni i dokumenti, bez preglednika.
+// Dodir, ispis i bilješku provjerava test/e2e/obrasci.mjs. Svi ljudi i slučajevi su izmišljeni.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadModules } from './pomocno/moduli.mjs';
+
+const { exports: X } = loadModules();
+const O = X.obrasci, T = X.obrascipredlosci, I = X.obrasciizlaz, UI = X.obrasciui, pro = X.pro10.Pro10;
+// Čitač nesažete arhive: dovoljno je pročitati lokalna zaglavlja redom.
+function unzip(bytes) {
+  const b = Buffer.from(bytes), out = new Map();
+  for (let i = 0; b.readUInt32LE(i) === 0x04034b50;) { const n = b.readUInt32LE(i + 18), l = b.readUInt16LE(i + 26), at = i + 30 + l + b.readUInt16LE(i + 28); out.set(b.toString('utf8', i + 30, i + 30 + l), b.subarray(at, at + n)); i = at + n; }
+  return out;
+}
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const IDS = ['law', 'care', 'lesson', 'support'];
+const example = (id) => O.templates.get(id).example();
+const texts = (s) => plain(O.missing(s)).map((m) => [m.id ? O.code(s, m.part, m.id) : m.part, m.text]);
+const docs = (s) => O.get(s).docs.map((d) => [d, I.blocks(s, d)]);
+
+test('četiri predloška: prazan obrazac i primjer su valjani i ostaju valjani nakon zapisa', () => {
+  assert.deepEqual([...O.templates.keys()], IDS);
+  assert.equal(pro.valid('forms', plain(O.initial())), true);
+  for (const id of IDS) {
+    assert.equal(pro.valid('forms', plain(O.initial(id))), true, id);
+    const s = plain(example(id));
+    assert.equal(pro.valid('forms', s), true, id);
+    assert.equal(s.demo, true, id + ': primjer je označen kao izmišljen');
+    assert.ok(!/[–—]/.test(JSON.stringify(s)), id);
+  }
+  for (const s of pro.get('forms').example()) assert.equal(pro.valid('forms', plain(s)), true);
+});
+
+test('oštećeno stanje se odbija', () => {
+  const bad = (fn) => { const s = plain(example('law')); fn(s); return pro.valid('forms', s); };
+  assert.equal(bad(() => {}), true);
+  for (const fn of [
+    (s) => { s.t = 'x'; }, (s) => { s.t = ''; }, (s) => { s.extra = 1; }, (s) => { s.light = 1; }, (s) => { delete s.demo; }, (s) => { s.next = 1; },
+    (s) => { s.head.nepoznato = 'a'; }, (s) => { s.head.title = ''; }, (s) => { s.head.title = 'a\nb'; }, (s) => { s.head.title = 'a'.repeat(201); }, (s) => { s.head.date = '2026-02-30'; }, (s) => { s.head.title = 'a\u0001b'; },
+    (s) => { s.rows.task = []; }, (s) => { s.rows.facts[0].f.status = 'x'; }, (s) => { s.rows.facts[1].id = s.rows.facts[0].id; }, (s) => { s.rows.facts.shift(); },
+    (s) => { s.rows.apps[0].l.norms = s.rows.norms.map((r) => r.id); }, (s) => { s.rows.apps[0].l.facts = []; }, (s) => { s.rows.apps[0].l.concl = [1]; }, (s) => { s.rows.facts[0].l = null; },
+    (s) => { s.rows.facts = Array.from({ length: 41 }, (_, i) => ({ id: i + 100, f: {}, l: {} })); s.next = 999; },
+  ]) assert.equal(bad(fn), false, String(fn));
+  for (const v of [null, 1, {}, []]) assert.equal(pro.valid('forms', v), false);
+});
+
+test('upis se pročisti, a nevaljan broj ili datum ostaje prazan', () => {
+  const o = {}, put = (kind, v) => O.put(o, { k: 'x', kind, opts: [['a', 'A']] }, v);
+  assert.equal(put('line', 'jedan\r\ndva\u0001'), 'jedan dva ');
+  assert.equal(put('text', ' \n '), ''); assert.equal('x' in o, false);
+  assert.equal(put('num', '045 min'), '45'); assert.equal(put('num', 'abc'), '');
+  assert.equal(put('date', '2026-02-30'), ''); assert.equal(put('date', '2028-02-29'), '2028-02-29');
+  assert.equal(put('pick', 'b'), ''); assert.equal(put('text', 'a'.repeat(9000)).length, 4000);
+});
+
+test('uklanjanje stavke briše i veze na nju; jednostruka veza se zamjenjuje; oznake prate redoslijed', () => {
+  const s = example('law'), [a, b] = s.rows.facts, n = s.rows.norms[1];
+  O.link(s, 'apps', s.rows.apps[0].id, 'norms', n.id, true);
+  assert.deepEqual(plain(s.rows.apps[0].l.norms), [n.id]);
+  assert.equal(O.code(s, 'facts', b.id), 'Č2'); O.move(s, 'facts', b.id, -1); assert.equal(O.code(s, 'facts', b.id), 'Č1');
+  assert.equal(O.move(s, 'facts', b.id, -1), false);
+  O.remove(s, 'facts', a.id);
+  assert.ok(!JSON.stringify(s.rows.apps).includes('"facts":[' + a.id)); assert.equal(O.valid(plain(s)), true);
+  for (const id of s.rows.facts.map((r) => r.id)) O.remove(s, 'facts', id);
+  assert.equal(O.valid(plain(s)), true);
+  for (let i = 0; i < O.LIMITS.rows; i++) assert.ok(O.add(s, 'facts'));
+  assert.equal(O.add(s, 'facts'), null); assert.equal(O.valid(plain(s)), true);
+});
+
+test('pravo: provjera nalazi baš ono što u primjeru nedostaje, a zaključak pokazuje svoje činjenice', () => {
+  const s = example('law');
+  assert.deepEqual(texts(s), [
+    ['Č5', 'Sporna činjenica nema dokaz.'], ['Č5', 'Ne koristi se ni u jednoj primjeni.'], ['PR3', 'Nema činjenice koja je potkrepljuje.'],
+    ['reply', 'Nije upisan broj predmeta.'], ['reply', 'Nema pravnih navoda tuženika.'], ['Z2', 'Primjene na koje se oslanja nemaju nijednu činjenicu.']]);
+  const t = O.get(s).trace(s);
+  assert.deepEqual(plain(t.rows), [['Z1', 'Č1, Č2, Č3 (sporna), Č4', 'PR1, PR2', 'N1', 'P1'], ['Z2', 'nema', 'PR3', 'N2', 'P2']]);
+  assert.match(t.note, /Č5/);
+  // Povezivanje uklanja oba nalaza o Z2 i PR3.
+  O.link(s, 'apps', s.rows.apps[2].id, 'facts', s.rows.facts[4].id, true);
+  assert.deepEqual(texts(s).map((q) => q[0]), ['Č5', 'reply', 'reply']);
+});
+
+test('pravo: tužba i odgovor traže se tek kad su započeti', () => {
+  const s = O.initial('law'), parts = () => new Set(O.missing(s).map((m) => m.part));
+  for (const p of ['court', 'claims', 'suit', 'reply']) assert.equal(parts().has(p), false, p);
+  s.head.stand = 'Osporava.'; assert.ok(parts().has('reply') && parts().has('court')); assert.equal(parts().has('suit'), false);
+  const r = O.add(s, 'claims'); assert.ok(parts().has('suit')); assert.deepEqual(texts(s).filter((q) => q[0] === 'TZ1'), [['TZ1', 'Stavka je prazna.']]);
+  O.remove(s, 'claims', r.id); assert.equal(parts().has('suit'), false);
+});
+
+test('tužba reda činjenice po datumu, a odgovor dijeli sporno od nespornoga', () => {
+  const s = example('law'), [, suit] = docs(s)[1], [, reply] = docs(s)[2], at = (list, t) => list.findIndex((b) => (b.t || '').includes(t));
+  assert.ok(at(suit, '1. Dana 2. 3. 2026.') > 0 && at(suit, '1. Dana 2. 3. 2026.') < at(suit, '2. Dana 10. 3. 2026.') && at(suit, '3. Dana 12. 3. 2026.') < at(suit, '4. Kvar'));
+  const yes = at(reply, 'ne osporava'), no = at(reply, 'koje tuženik osporava');
+  assert.ok(yes < at(reply, 'pisanom porukom') && at(reply, 'pisanom porukom') < no && no < at(reply, 'Kvar matične'));
+  for (const list of [suit, reply]) assert.match(list.at(-1).t, /nije pravni savjet/);
+  // Predložak sam ne navodi nijedan članak zakona.
+  for (const t of O.templates.values()) assert.ok(!/\bčl(an(ak|ka|ku))?\.? ?\d/i.test(JSON.stringify([t, t.example()])), t.id);
+});
+
+test('njega: svaka dijagnoza vodi do podataka, ciljeva, postupaka i vrednovanja', () => {
+  const s = example('care');
+  assert.deepEqual(texts(s), [['PP4', 'Nije povezan ni s jednom dijagnozom.'], ['D3', 'Nema cilja.'], ['C2', 'Nije vrednovan.']]);
+  assert.deepEqual(plain(O.get(s).trace(s).rows), [['D1', 'PP1', 'C1', 'I1, I2', 'V1'], ['D2', 'PP1, PP2', 'C2', 'I2, I3', 'nema'], ['D3', 'PP2, PP3', 'nema', 'I4', 'nema']]);
+  // Postupak bez dijagnoze ne nestaje iz dokumenta.
+  s.rows.acts[3].l = {}; assert.ok(I.plain(docs(s)[0][1]).includes('Bez veze s dijagnozom\n• I4. Pregledati kožu'));
+  for (const [n, t] of [['1', '1 godina'], ['22', '22 godine'], ['78', '78 godina'], ['12', '12 godina']]) { s.head.age = n; assert.ok(I.plain(docs(s)[0][1]).includes('Dob: ' + t + '\n'), t); }
+});
+
+test('priprema za sat: zbroj, razlika, dijelovi i minute po aktivnosti', () => {
+  const s = example('lesson'), q = plain(T.schedule(s));
+  assert.deepEqual([q.total, q.plan, q.left], [42, 45, 3]);
+  assert.deepEqual(q.phases, [['Uvodni dio', 7], ['Središnji dio', 30], ['Završni dio', 5]]);
+  assert.deepEqual(q.list.map((r) => [r.from, r.to]), [[0, 7], [7, 22], [22, 37], [37, 42]]);
+  assert.match(T.timing(s), /3 min nije raspoređeno/);
+  s.rows.acts[3].f.min = '8'; assert.match(T.timing(s), /koliko traje i sat/); assert.ok(!texts(s).some((r) => r[0] === 'acts'));
+  s.rows.acts[3].f.min = '10'; assert.match(T.timing(s), /2 min je previše/);
+  delete s.head.minutes; assert.equal(T.schedule(s).left, null); assert.equal(T.timing(s), 'Zbroj aktivnosti je 47 min.');
+  assert.deepEqual(plain(O.get(s).trace(s).rows), [['I1', 'A2, A3', '30 min', 'V2'], ['I2', 'A1, A4', '17 min', 'V1'], ['I3', 'nema', '0 min', 'nema']]);
+});
+
+test('plan intervencije: snaga ne traži cilj, a kasni rok koraka se navodi', () => {
+  const s = example('support');
+  assert.deepEqual(texts(s), [['P4', 'Nije povezan ni s jednim ciljem.'], ['C2', 'Nema nijednog pokazatelja.'], ['K3', 'Rok koraka je poslije roka cilja C2 (15. 6. 2026.).']]);
+  s.rows.goals[0].l.finds = [s.rows.finds[0].id]; assert.ok(!texts(s).some((q) => q[0] === 'P3'), 'snaga');
+  s.rows.steps[2].f.due = '2026-06-15'; assert.ok(!texts(s).some((q) => q[0] === 'K3'));
+});
+
+test('dokumenti: prazna mjesta su označena, primjer nosi napomenu, a oblici imaju isti tekst', () => {
+  for (const id of IDS) for (const s of [example(id), O.initial(id)]) for (const [d, list] of docs(s)) {
+    const all = I.plain(list); assert.ok(!/[\u0001\u0002]|undefined|null|NaN/.test(all), id + d.id); assert.ok(!/[–—]/.test(all));
+    assert.equal(all.includes('Izmišljeni primjer'), s.demo); assert.equal(list.findIndex((b) => b.k === 'h' && b.n === 1) >= 0, true);
+    assert.equal(I.gaps(list), (JSON.stringify(list).match(/\\u0001/g) || []).length);
+    for (const b of list) if (b.k === 'table') { assert.equal(b.w.length, b.head ? b.head.length : 2); for (const r of b.rows) assert.equal(r.length, b.w.length, id + d.id); }
+    for (const q of I.paragraphs(list)) assert.ok(/^(h1|h2|h3|p|li|blockquote)$/.test(q.style) && q.text.trim());
+  }
+  // Prazan obrazac nema napomenu o izmišljenim osobama samo kod pripreme za sat.
+  assert.deepEqual(IDS.map((id) => O.initial(id).demo), [true, true, false, true]);
+});
+
+test('Word: ispravan ZIP, zaglavlja tablica, stilovi naslova i zaštićen tekst', async () => {
+  const s = example('law'); s.rows.facts[0].f.text = 'A < B & "C" ]]> \ud83d\ude00 \ud800 kraj';
+  const zip = unzip(await I.word(I.blocks(s, O.get(s).docs[0])).arrayBuffer()), read = (n) => new TextDecoder().decode(zip.get(n));
+  assert.deepEqual([...zip.keys()].sort(), ['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/footer1.xml', 'word/numbering.xml', 'word/styles.xml']);
+  const x = read('word/document.xml');
+  assert.ok(x.includes('A &lt; B &amp; "C" ]]&gt; \ud83d\ude00  kraj')); assert.equal((x.match(/<w:tbl>/g) || []).length, 8); assert.equal((x.match(/<w:tblHeader\/>/g) || []).length, 4);
+  // Otvorene i zatvorene oznake se podudaraju.
+  const stack = []; for (const m of x.matchAll(/<(\/?)([\w:]+)[^>]*?(\/?)>/g)) { if (m[3]) continue; if (m[1]) assert.equal(stack.pop(), m[2]); else stack.push(m[2]); } assert.deepEqual(stack, []);
+  const styles = read('word/styles.xml'); for (const m of x.matchAll(/w:(?:pStyle|tblStyle) w:val="(\w+)"/g)) assert.ok(styles.includes('w:styleId="' + m[1] + '"'), m[1]);
+  assert.ok(x.includes('<w:highlight w:val="yellow"/>'));
+});
+
+test('paket za Ducturu dobiva samo započete dokumente, a slika opis kao tablicu', () => {
+  assert.deepEqual(plain(UI.texts(O.initial())), []); assert.deepEqual(plain(UI.texts(O.initial('law'))), []);
+  const s = example('law'); assert.deepEqual(plain(UI.texts(s)).map((t) => t.title), ['Studija slučaja', 'Nacrt tužbe', 'Nacrt odgovora na tužbu']);
+  for (const k of ['stand', 'ask']) delete s.head[k]; assert.equal(UI.texts(s).length, 2);
+  for (const id of IDS) { const d = UI.describe(example(id)); assert.ok(d.rows.length && d.rows.every((r) => r.length === d.head.length)); }
+  assert.ok(UI.describe(O.initial()).title.includes('priprema za sat'));
+});
+
+test('slika veza: stavke stanu na list i na telefonu, a lanac ide samo naprijed i natrag', () => {
+  for (const id of IDS) for (const font of [13, 24]) {
+    const s = example(id), big = example(id); for (const p of O.get(big).parts) if (p.code) while (O.add(big, p.id));
+    for (const q of [s, big]) for (const b of UI.layout(q, font).boxes) assert.ok(b.x >= 0 && b.x + b.w <= 600.01 && b.y >= 0 && b.y + b.h <= 360.01 && b.h >= font, id + font);
+  }
+  const s = example('law'), z = s.rows.concl[1], on = [...UI.chain(s, z.id)].map((id) => { const p = Object.keys(s.rows).find((k) => s.rows[k].some((r) => r.id === id)); return O.code(s, p, id); }).sort();
+  assert.deepEqual(on, ['N2', 'P2', 'PR3', 'TZ1', 'Z2']);
+});

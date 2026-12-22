@@ -19,7 +19,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--lezece');
 const file = pathToFileURL(resolve(args[0] || join(root, 'dist', 'ductura-studio.html'))).href;
 const browser = await launch();
 const chromium = PREGLEDNIK === 'chromium';
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'forms', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 const LANDSCAPE = chromium ? [[667, 280], [740, 330], [844, 300], [844, 390], [932, 430]] : [[667, 280], [844, 300], [844, 390]];
 
