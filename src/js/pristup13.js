@@ -25,7 +25,9 @@ var Pristup13=(()=>{
   if(!o||!o.isConnected){o=document.createElement('div');o.className='srOnly13';o.id='opis13_'+Math.random().toString(36).slice(2,8);canvas.after(o);canvas.__opis13=o;canvas.setAttribute('aria-describedby',o.id);}
   canvas.setAttribute('role','img');
   try{
-   if(key==='economy'&&Array.isArray(s.rows)){
+   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: {title, head, rows}
+   if(d){if(d.rows.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
+   else if(key==='economy'&&Array.isArray(s.rows)){
     let saldo=+s.start||0;
     const redovi=s.rows.map((r,i)=>{
      const q=Math.round(r[0]*(s.volume??100)/100),prihod=q*r[1],rashod=r[3]+r[2]*q,rez=prihod-rashod;saldo+=rez;

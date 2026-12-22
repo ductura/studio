@@ -202,7 +202,10 @@ function measureMenu(){
  });
  el('small','Linija se umeće u sredinu papira. Na zaslonu se nacrt prilagođava prostoru.');
  if(Papers.strokes(doc,paperID).some(s=>s.tool==='eraser')){el('small','Nakon uporabe gumice spremi PNG. Tako obrisane linije ostaju izvan datoteke.');btn('Izvezi PNG',()=>{close();png();},'option');}
- else if(Papers.strokes(doc,paperID).length)btn('Izvezi SVG',()=>{close();saveVector(doc,paperID);},'option');
+ else if(Papers.strokes(doc,paperID).length){
+  btn('Izvezi SVG',()=>{close();saveVector(doc,paperID);},'option');
+  btn('Izvezi DXF',()=>{close();saveDxf(doc,paperID);},'option');
+ }
  btn('Gotovo',close,'minor');
 }
 function saveVector(source,n){
