@@ -337,7 +337,13 @@ function share11(d=doc){
        }
      }
      steps();button(controls,'Pregledaj tijek rada',()=>replay11(d));
-   }catch(e){if(live(id))blank('Puna kopija nije spremna',e.message==='size'?'Kopija prelazi 48 MB. Odaberi pojedine faze.':'Otisak nije dostupan. Provjeri podršku preglednika za SHA-256.');}
+   }catch(e){
+     if(!live(id))return;
+     const drawing=e.message==='slika'||e.message==='hidden';
+     blank('Puna kopija nije spremna',e.message==='size'?'Kopija prelazi 48 MB. Odaberi pojedine faze.':drawing?'Kopija nije pripremljena: jedan se crtež ne da pripremiti za izvoz.':'Otisak nije dostupan. Provjeri podršku preglednika za SHA-256.');
+     // The screen without a copy has no checkbox, so the way back from the choice is a button.
+     if(drawing&&(choice?.trim||pending()?.trim===true))button(controls,'Nastavi bez izostavljanja',()=>open(3,{data:!!choice?.data,trim:false}),true);
+   }
  }
  open(0);
 }

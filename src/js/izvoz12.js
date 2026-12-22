@@ -235,7 +235,11 @@ const Izvoz12=(()=>{
  async function build(d,rows,history,included=false,trim=false){
    const fromVariant=await tag('var_',d.id),blocks=[];
    for(const row of rows){
-     const b=await row.build(included,trim);b.fromVariant=fromVariant;
+     let b;
+     try{b=await row.build(included,trim);}
+     // Without the name the student cannot tell which block to leave out.
+     catch(e){if(e?.code==='velicina')throw e;throw Object.assign(Error('Paket nije složen: blok „'+row.label+'” ne da se pripremiti. Isključi ga ili popravi crtež.'),{code:'blok'});}
+     b.fromVariant=fromVariant;
      if(history){const h=await events(d,row);if(h.length)b.history=h;}
      blocks.push(b);
    }
@@ -313,7 +317,7 @@ function izvoz12(d=doc){
    if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;hc.disabled=data.disabled=trim.disabled=true;
    status.textContent='Slažem paket…';
    try{const p=await pack();if(root.isConnected&&dialog.open)step(p);}
-   catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
+   catch(e){status.textContent=['velicina','blok'].includes(e?.code)?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
    finally{busy=false;list.inert=false;hc.disabled=data.disabled=trim.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
  // Informativna granica pojedinog uvoza; Studio ne ograničava spremanje paketa na tu veličinu.

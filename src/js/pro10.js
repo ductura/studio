@@ -98,7 +98,11 @@ const Pro10=(()=>{
    const list=figures(d),any=holders(payload(d),spare).length>0;
    // Earlier steps can carry what the latest figures do not.
    const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
-   if(!list.length&&!any&&!earlier.length)return null;
+   if(!list.length&&!any&&!earlier.length){
+     // Nothing was detected, which is not the same as nothing being there.
+     if(!holders(payload(d),()=>true).length)return null;
+     el('small',NOTE,el('div','',parent,'hid10'));return {box:null,update(){},checked:false};
+   }
    const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
    const lines=list.map(f=>[f,el('small','',box)]);let c=null;
    if(!list.length){
