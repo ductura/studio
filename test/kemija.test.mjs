@@ -1,0 +1,131 @@
+// Studio Kemija prema neovisnim izvorima, ne prema vlastitom ispisu:
+//   RDKit 2026.09.3 (formule, vodikovi atomi, MOL), periodictable 2.1.0 (molarne mase), chempy 0.10.2 (koeficijenti),
+//   mpmath 1.3.0 (pH kao korijen polinoma bilance naboja na 60 znamenaka); vrijednosti je zapisao test/kemija/reference.py.
+// Mase elemenata: IUPAC/CIAAW, Abridged Standard Atomic Weights 2024. pKa i indikatori: CRC Handbook of Chemistry and Physics.
+// Udžbeničke vrijednosti: D. C. Harris, Quantitative Chemical Analysis; Atkins, Physical Chemistry.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const load = (file, globals = {}) => {
+  const module = { exports: {} };
+  new Function('module', ...Object.keys(globals), readFileSync(join(root, 'src', 'js', file), 'utf8'))(module, ...Object.values(globals));
+  return module.exports;
+};
+const F = load('kemformula.js'), S = load('kemstruktura.js', { KemFormula: F }), O = load('kemotopina.js', { KemFormula: F });
+const P = load('kemplatno.js', { KemFormula: F, KemStruktura: S, KemOtopina: O });
+const ref = JSON.parse(readFileSync(join(root, 'test', 'kemija', 'reference.json'), 'utf8'));
+const near = (a, b, tol, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} umjesto ${b}`);
+const calc = (id, o = {}) => { const c = O.CALCS.find((x) => x.id === id), v = Object.fromEntries(c.fields.map((f) => [f[0], f[2]])); return c.run({ ...v, k: 0, ...o }); };
+const value = (r, i = 0) => F.plain(r.out[i][1]);
+
+test('atomske mase: nasumično odabrane vrijednosti iz tablice IUPAC 2024 i zapis izvora', () => {
+  assert.match(F.VERSION, /IUPAC\/CIAAW 2024/);
+  for (const [e, m] of [['H', 1.008], ['C', 12.011], ['N', 14.007], ['O', 15.999], ['Na', 22.99], ['Cl', 35.45], ['Fe', 55.845], ['Ba', 137.33]]) assert.equal(F.MASS[e], m, e);
+});
+
+test('strukture: formula, vodikovi atomi i molarna masa kao RDKit i periodictable', () => {
+  for (const q of ref.mols) {
+    const { mol } = S.readMol(q.mol);
+    assert.ok(S.valid(mol), q.smiles);
+    assert.deepEqual({ ...S.total(mol).counts }, q.counts, q.smiles);
+    assert.deepEqual(mol.atoms.map((_, i) => S.state(mol, i).h), q.h, q.smiles);
+    assert.equal(S.problems(mol).length, 0, q.smiles);
+    // Skraćene mase odstupaju od punih najviše za zaokruživanje: do 0,01 % po molekuli.
+    near(F.molar(S.total(mol).counts), q.M, q.M * 1e-4, q.smiles);
+    const charge = q.formula.match(/[+-]\d*$/)?.[0] || '';
+    assert.equal(S.formula(mol).replace(/_\{(\d+)\}/g, '$1').replace(/\^\{.*?\}/g, ''), charge ? q.formula.slice(0, -charge.length) : q.formula, q.smiles);
+  }
+});
+
+test('MOL V2000: zapis i ponovno čitanje te uređivanje čuvaju atome, veze, naboje i klinove', () => {
+  const shape = (m) => ({ a: m.atoms.map((a, i) => [a.e, a.q, a.r, S.state(m, i).h]), b: m.bonds.map((b) => [b.a, b.b, b.o, b.s]) });
+  for (const q of ref.mols) {
+    const { mol } = S.readMol(q.mol), text = S.writeMol(mol);
+    assert.match(text, /V2000/);
+    assert.deepEqual(shape(S.readMol(text).mol), shape(mol), q.smiles);
+    const c = S.clean(mol);
+    if (!c.ok) continue;
+    assert.deepEqual(shape(c.mol).a, shape(mol).a, q.smiles);
+    for (const b of c.mol.bonds) near(S.dist(c.mol.atoms[b.a], c.mol.atoms[b.b]), 1, 0.12, 'duljina veze ' + q.smiles);
+  }
+  assert.throws(() => S.readMol('nije mol'), /V2000/);
+  assert.throws(() => S.readMol(ref.mols[0].mol.replace('V2000', 'V3000')));
+});
+
+test('crtanje: kutovi od 120°, spojeni prsten i upozorenje na valenciju', () => {
+  const m = { atoms: [S.atom(0, 0)], bonds: [] };
+  const i = S.extend(m, 0, 'C', 1, 0), j = S.extend(m, i, 'O', 1, 0);
+  const v = (a, b) => Math.atan2(m.atoms[b].y - m.atoms[a].y, m.atoms[b].x - m.atoms[a].x);
+  near(Math.cos(v(i, 0) - v(i, j)), -0.5, 1e-4, 'kut');
+  assert.equal(F.plain(S.formula(m)), 'C₂H₆O');
+  const r = { atoms: [], bonds: [] };
+  S.addRing(r, S.RINGS[0], { x: 0, y: 0 });
+  assert.equal(F.plain(S.formula(r)), 'C₆H₆');
+  S.addRing(r, S.RINGS[0], { bond: 1 });
+  assert.equal(F.plain(S.formula(r)), 'C₁₀H₈');
+  const five = { atoms: [S.atom(0, 0), ...[0, 1, 2, 3, 4].map((k) => S.atom(Math.cos(k * 1.2566), Math.sin(k * 1.2566)))], bonds: [1, 2, 3, 4, 5].map((k) => S.bond(0, k, 1, 0)) };
+  assert.equal(S.problems(five).length, 1); assert.equal(S.state(five, 0).h, 0);
+});
+
+test('izjednačavanje: koeficijenti kao chempy, i očuvani atomi i naboj', () => {
+  const ion = (t) => t.replace(/([+-])(\d*)$/, (_, s, n) => '^' + n + s);
+  for (const q of ref.eqs) {
+    const text = q.left.map(ion).join(' + ') + ' -> ' + q.right.map(ion).join(' + '), r = F.balance(text);
+    assert.equal(r.ok, true, text + ' ' + r.error);
+    assert.deepEqual(r.coef.map(Number), q.coef, text);
+    for (const [, a, b] of r.check) assert.equal(String(a), String(b), text);
+  }
+});
+
+test('izjednačavanje: tražene pogreške dobivaju poruku', () => {
+  for (const t of ['', 'H2 + O2', 'H2 + O2 -> Xx', 'H2 -> O2', 'NaCl -> KCl']) { const r = F.balance(t); assert.equal(r.ok, false, t); assert.ok(r.error.length > 5, t); }
+  assert.equal(F.balance('MnO4^- + H2O2 + H^+ -> Mn^2+ + O2 + H2O').many, true);
+  assert.equal(F.balance('2 H2 + O2 -> 2 H2O').typed, 'ok');
+  assert.equal(F.balance('4 H2 + 2 O2 -> 4 H2O').typed, 'multiple');
+  assert.equal(F.balance('H2 + O2 -> H2O').typed ?? 'none', 'none');
+});
+
+test('polureakcije: permanganat s peroksidom u kiselom i sulfitom u lužnatom (Harris)', () => {
+  const a = F.redox('MnO4^- -> Mn^2+', 'H2O2 -> O2', false), b = F.redox('MnO4^- -> MnO2', 'SO3^2- -> SO4^2-', true);
+  assert.equal(F.plain(a.rich), '2 MnO₄⁻ + 5 H₂O₂ + 6 H⁺ → 2 Mn²⁺ + 5 O₂ + 8 H₂O');
+  assert.equal(F.plain(b.rich), '2 MnO₄⁻ + 3 SO₃²⁻ + H₂O → 2 MnO₂ + 3 SO₄²⁻ + 2 OH⁻');
+});
+
+test('mjerodavni reaktant i iskorištenje', () => {
+  // 2,50 g BaCl2 (208,23) = 12,006 mmol, 2,00 g Na2SO4 (142,04) = 14,08 mmol; BaSO4 233,39 g/mol: 2,802 g.
+  const e = F.balance('BaCl2 + Na2SO4 -> BaSO4 + NaCl'), a = F.amounts(e, [{ u: 1, v: 2.5, c: 0.1 }, { u: 1, v: 2, c: 0.1 }], { p: 0, m: 2.6 });
+  assert.equal(a.ok, true); near(a.result.theory, 2.5 / 208.23 * 233.39, 0.001, 'teorijska masa'); near(a.result.pct, 100 * 2.6 / (2.5 / 208.23 * 233.39), 0.05, 'iskorištenje');
+  assert.match(a.lines.join(' '), /Mjerodavni reaktant je BaCl/);
+});
+
+test('titracija i pH: točni korijeni bilance naboja (mpmath) za slabe kiseline i baze', () => {
+  for (const q of ref.titr) near(O.pHat({ t: q.t, pk: q.pk, c: q.c, V: q.V, ct: q.ct }, q.v), q.pH, 2e-5, JSON.stringify(q));
+  for (const q of ref.strong) assert.equal(value(calc('jaka', { c: Number(q.c) })), F.fixed(q.pH), 'HCl ' + q.c);
+});
+
+test('titracija: točke ekvivalencije i indikatori iz udžbenika', () => {
+  const one = (t, pk) => O.titrate({ t, pk, c: 0.1, V: 25, ct: 0.1 });
+  const a = one(1, [4.756]), b = one(3, [9.25]), c = one(1, [2.16, 7.21, 12.32]);
+  // c(sol) = 0,05: pH = 7 + (pKa + log c)/2 = 8,73 i 7 - (4,75 + log c)/2 = 5,27.
+  near(a.points[0].v, 25, 1e-6, 'V'); near(a.points[0].pH, 7 + (4.756 + Math.log10(0.05)) / 2, 0.01, 'octena'); near(b.points[0].pH, 7 - (4.75 + Math.log10(0.05)) / 2, 0.01, 'amonijak');
+  assert.ok(a.indicators.find((i) => i.name === 'Fenolftalein').fits); assert.ok(!a.indicators.find((i) => i.name.startsWith('Metiloran')).fits);
+  assert.equal(c.points.length, 3); assert.deepEqual(c.points.map((p) => p.clear), [true, true, false]);
+});
+
+test('otopine: udžbeničke vrijednosti i granice', () => {
+  near(parseFloat(value(calc('krutina', { f: 'CuSO4·5H2O', c: 0.1, V: 100, w: 100 })).replace(',', '.')), 2.497, 0.001, 'modra galica 249,68 g/mol');
+  assert.match(value(calc('udio')), /12,0[78]/); // 37 %-tna HCl, 1,19 g/mL
+  assert.match(value(calc('slaba', { k: 0 })), /2,88/); assert.match(value(calc('slaba', { k: 0, t: 1, p1: 9.25 })), /11,12/);
+  assert.match(value(calc('pufer')), /4,76/);
+  assert.throws(() => calc('krutina', { f: 'Nacl' })); assert.throws(() => calc('pufer', { Va: 0, Vb: 0 }));
+});
+
+test('slika: SVG je zatvoren, bez skripte i vanjskih poveznica; prazna ploča nema SVG', () => {
+  const svg = P.svg(S.readMol(ref.mols[3].mol).mol, 1);
+  assert.match(svg, /^<svg[^]*<\/svg>\s*$/); assert.doesNotMatch(svg, /<script|href|on\w+=/i);
+  assert.ok(!P.svg({ atoms: [], bonds: [] }, 1));
+});
