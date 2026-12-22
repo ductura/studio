@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { serve, launch } from './podaci-pomocno.mjs';
 
 const CASES = [
-  { studio: 'circuit', field: 'Otpor u Ω', value: '4700', onChange: true, holds: (s) => s.parts.some((p) => p.n === 4700) },
+  { studio: 'circuit', field: 'Otpor u Ω', value: '4700', holds: (s) => s.parts.some((p) => p.n === 4700) },
   { studio: 'math', field: 'Izraz f', value: 'x^2-7', holds: (s) => JSON.stringify(s).includes('x^2-7') },
   { studio: 'code', field: 'Izvorni kod', value: 'print("kraj")', holds: (s) => JSON.stringify(s).includes('print(\\"kraj\\")') },
   { studio: 'economy', field: '1. mjesec · Cijena', value: '987', holds: (s) => JSON.stringify(s).includes('987') },
@@ -74,7 +74,12 @@ async function kill(context, page) {
 const away = (page) => page.evaluate(() => {
   Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
   document.hasFocus = () => false;
-  document.activeElement.dispatchEvent(new Event('change', { bubbles: true }));
+  const field = document.activeElement;
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+  // After its own change event Chrome fires no second one on blur, until something more is typed.
+  const spent = (e) => { if (e.isTrusted && e.target === field) e.stopImmediatePropagation(); };
+  window.addEventListener('change', spent, true);
+  field.addEventListener('input', () => window.removeEventListener('change', spent, true), { once: true });
   document.dispatchEvent(new Event('visibilitychange'));
 });
 const back = (page) => page.evaluate(() => { delete document.hidden; delete document.hasFocus; document.dispatchEvent(new Event('visibilitychange')); });
@@ -82,7 +87,6 @@ const back = (page) => page.evaluate(() => { delete document.hidden; delete docu
 const lost = [];
 try {
   for (const c of CASES) for (const [way, leave] of Object.entries(WAYS)) {
-    if (way === 'hidden' && c.onChange) continue;
     const { context, page, field } = await studio(c.studio, c.field);
     await type(page, field, c.value);
     await leave(page);
@@ -92,7 +96,7 @@ try {
     assert.deepEqual(page.errors, [], c.studio + ' · ' + way);
     await context.close();
   }
-  for (const c of CASES.filter((q) => !q.onChange)) {
+  for (const c of CASES) {
     const { context, page, field } = await studio(c.studio, c.field);
     await type(page, field, c.value);
     await WAYS.hidden(page);
@@ -168,6 +172,57 @@ try {
       assert.ok(CASES[0].holds(await stored(page)), 'applied on ' + leave + ' after returning');
       await context.close();
     }
+  }
+  { // In the background the value is stored, and the screen stays as it was: same field, same text, same result.
+    const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+    await type(page, field, '4700');
+    const shown = () => page.evaluate(() => [document.querySelector('.proForm10').innerText, document.activeElement?.value, document.activeElement?.tagName]);
+    const before = await shown();
+    await field.evaluate((f) => { window.__field = f; });
+    await away(page); await page.waitForTimeout(600);
+    assert.ok(CASES[0].holds(await stored(page)), 'stored while hidden');
+    assert.deepEqual(await shown(), before, 'nothing moved on the screen');
+    assert.equal(await field.evaluate((f) => f === window.__field && document.activeElement === f), true, 'the very same field');
+    await back(page); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+    assert.notEqual((await shown())[0], before[0], 'Enter applies after returning: the result on screen follows');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  { // Half typed to a number that would change the structure: the structure is not changed behind the student's back.
+    const { context, page } = await studio('beams', 'x');
+    await page.getByLabel('Primjer', { exact: true }).selectOption({ label: 'Gerberov nosač' });
+    await page.waitForTimeout(400);
+    await page.getByLabel('Element', { exact: true }).selectOption({ label: 'Čvor B' });
+    const field = page.locator('#contents').getByLabel('x (m)', { exact: true }).first();
+    const count = async () => (await stored(page)).nodes.length;
+    const nodes = await count();
+    await type(page, field, '2'); await away(page); await page.waitForTimeout(400); await back(page);
+    assert.equal(await field.evaluate((f) => document.activeElement === f && f.value), '2');
+    await page.keyboard.type('5'); await page.keyboard.press('Tab'); await page.waitForTimeout(800);
+    assert.equal(await count(), nodes, 'no node was lost');
+    assert.ok((await stored(page)).nodes.some((n) => n.x === 25), 'x is 25');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  { // The page stays visible but loses focus (two windows): the result follows, as on leaving the field.
+    const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+    await type(page, field, '4700');
+    await page.evaluate(() => { document.hasFocus = () => false; document.activeElement.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(800);
+    assert.ok(CASES[0].holds(await stored(page)), 'applied in a visible window without focus');
+    assert.equal(await page.evaluate(() => document.activeElement?.value), '4700', 'focus stays on the field');
+    await context.close();
+  }
+  { // Return and press a button: the value applies and so does the button.
+    const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+    await type(page, field, '4700'); await away(page); await back(page);
+    const turns = async () => (await stored(page)).parts.find((p) => p.n === 4700)?.r;
+    await page.waitForTimeout(300);
+    const before = await turns();
+    await page.getByRole('button', { name: /Zakreni/ }).click(); await page.waitForTimeout(800);
+    assert.notEqual(await turns(), before, 'the rotation applies too');
+    assert.deepEqual(page.errors, []);
+    await context.close();
   }
   { // Going to the background while an animation runs adds no step.
     const { context, page } = await studio('math', 'x');

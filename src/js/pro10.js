@@ -210,35 +210,91 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  }
  // Leaving without leaving the field first (browser Back, reload, closing the page) does what a blur would do: the field
  // being typed in gets its change event, and anything the studio was still waiting to record is recorded now.
- // Going to the background is not leaving: the student comes back to the same field, possibly half typed ("3," or "47" on
- // the way to "4700"), so no field handler runs then, neither ours nor the one the browser fires by itself. Only what the
- // studio already holds from typing is recorded. A value that only a change event applies therefore waits for the return.
- let typing=null,mounted='',ours=false;
+ // Going to the background is not leaving: the student comes back to the same field, possibly half typed. The value is
+ // then stored by running its handler and putting everything back (stow), so storage has it and the screen does not move.
+ let typing=null,held=false,mounted='',ours=false;
  const typed=t=>t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea');
- const apply=field=>{
-   if(!field?.isConnected||!field.validity.valid||field.type==='number'&&field.value==='')return;
-   ours=true;try{field.dispatchEvent(new Event('change',{bubbles:true}));}finally{ours=false;}
- };
+ // "3,", "0,0" and a lone sign are on the way to a number, not one.
+ const ready=f=>!!f?.isConnected&&f.validity.valid&&!(f.type==='number'&&f.value==='')&&!/^\s*[+-]$|^\s*-?\d+[.,](\d*0)?$/.test(f.value);
+ const change=field=>{ours=true;try{field.dispatchEvent(new Event('change',{bubbles:true}));}finally{ours=false;}};
+ function apply(field){
+   if(typing===field){typing=null;held=false;}
+   if(field?.isConnected&&field.validity.valid&&!(field.type==='number'&&field.value===''))change(field);
+ }
+ // Every object of the state keeps its identity, because the handlers hold on to them.
+ function freeze10(v,out=[]){
+   if(v&&typeof v==='object'&&!ArrayBuffer.isView(v)){
+     const list=Array.isArray(v);out.push([v,list?v.slice():{...v}]);
+     if(!list||typeof v[0]!=='number')for(const q of Object.values(v))freeze10(q,out);
+   }
+   return out;
+ }
+ function thaw10(saved){
+   for(const [v,was] of saved){
+     if(Array.isArray(v)){v.length=0;for(const q of was)v.push(q);}
+     else{for(const k of Object.keys(v))if(!(k in was))delete v[k];Object.assign(v,was);}
+   }
+ }
+ function stow(field){
+   const kept=freeze10(state),values=[...area.querySelectorAll('input,textarea,select')].map(f=>[f,f.type==='file'?null:f.value,f.checked]);
+   const seen=new MutationObserver(()=>{}),options={subtree:true,childList:true,attributes:true,attributeOldValue:true,characterData:true,characterDataOldValue:true};
+   const replace=Element.prototype.replaceChildren;
+   // A rebuild must not take the focused field out of the page, not even for a moment.
+   Element.prototype.replaceChildren=function(...nodes){if(this.contains(field))this.append(...nodes);else replace.apply(this,nodes);};
+   seen.observe(area,options);
+   try{change(field);if(JSON.stringify(state)!==latestText&&Pro10.valid(key,state))commit();}
+   finally{
+     Element.prototype.replaceChildren=replace;
+     const records=seen.takeRecords();seen.disconnect();
+     for(const r of records.reverse()){
+       if(r.type==='childList'){for(const n of r.addedNodes)n.remove();for(const n of r.removedNodes)r.target.insertBefore(n,r.nextSibling?.parentNode===r.target?r.nextSibling:null);}
+       else if(r.type==='characterData')r.target.data=r.oldValue;
+       else if(r.oldValue===null)r.target.removeAttribute(r.attributeName);else r.target.setAttribute(r.attributeName,r.oldValue);
+     }
+     for(const [f,value,checked] of values){if(value!==null&&f.value!==value)f.value=value;f.checked=checked;}
+     thaw10(kept);sync();repaint();
+   }
+ }
  for(const part of [left,right]){
-   part.addEventListener('input',e=>{if(typed(e.target))typing=e.target;});
+   part.addEventListener('input',e=>{if(typed(e.target)){typing=e.target;held=false;}});
+   // The browser fires change by itself when the window loses focus (a tab switch). The field has not been left.
    part.addEventListener('change',e=>{
      if(e.target!==typing&&!typed(e.target))return;
-     if(!ours&&document.activeElement===e.target&&(document.hidden||!document.hasFocus())){e.stopImmediatePropagation();typing=e.target;}
-     else if(e.target===typing)typing=null;
+     const field=e.target;if(ours)return;
+     if(document.activeElement!==field||!document.hidden&&document.hasFocus()){if(field===typing){typing=null;held=false;}return;}
+     e.stopImmediatePropagation();typing=field;held=true;
+     // Two windows side by side: the page stays visible, so the result is shown as if the field had been left.
+     setTimeout(()=>{
+       if(disposed||document.hidden||typing!==field||!held||!ready(field))return;
+       const called=f=>f.getAttribute('aria-label')||f.closest('label')?.textContent,name=called(field);apply(field);
+       if(!field.isConnected&&name)[...area.querySelectorAll('input,textarea')].find(f=>called(f)===name)?.focus({preventScroll:true});
+     },250);
    },true);
-   // A change held back above is not repeated by the browser if the student leaves the field without typing more.
+   // A held change is not repeated by the browser: Enter, leaving the field and the next button apply it.
+   part.addEventListener('keydown',e=>{if(held&&e.key==='Enter'&&e.target===typing&&e.target.tagName==='INPUT')apply(typing);},true);
    part.addEventListener('focusout',e=>{
-     const field=e.target;if(field!==typing)return;
-     setTimeout(()=>{if(!disposed&&typing===field&&document.hasFocus()&&document.activeElement!==field){typing=null;apply(field);}},0);
+     const field=e.target;if(field!==typing||e.relatedTarget?.tagName==='BUTTON')return;
+     setTimeout(()=>{if(!disposed&&typing===field&&document.hasFocus()&&document.activeElement!==field)apply(field);},0);
    });
+   part.addEventListener('click',e=>{
+     const button=e.target.closest?.('button');if(!button||!held||!typing)return;
+     const text=button.textContent,label=button.getAttribute('aria-label');apply(typing);
+     if(button.isConnected)return;
+     e.stopImmediatePropagation();
+     [...area.querySelectorAll('button')].find(x=>x.textContent===text&&x.getAttribute('aria-label')===label)?.click();
+   },true);
  }
  function settle(away=false){
    if(!disposed&&!reviewing){
      const field=typing;
-     if(!away){typing=null;apply(field);}
-     // In the background a running drag or animation is left alone: only typing is recorded.
-     const json=JSON.stringify(state);
-     if(json!==latestText&&(field||!away&&json!==mounted)&&Pro10.valid(key,state))commit();
+     if(away){
+       // A running drag or animation is left alone: only what is being typed is stored.
+       if(field){if(ready(field))stow(field);else if(JSON.stringify(state)!==latestText&&Pro10.valid(key,state))commit();}
+     }else{
+       apply(field);
+       const json=JSON.stringify(state);
+       if(json!==latestText&&(field||json!==mounted)&&Pro10.valid(key,state))commit();
+     }
    }
    flush();
  }
