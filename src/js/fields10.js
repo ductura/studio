@@ -356,7 +356,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   const exp=action(tools,'Izvezi WebM',async()=>{
    stop();exp.disabled=true;
    try{
-    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
     download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;

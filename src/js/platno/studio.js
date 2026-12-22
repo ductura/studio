@@ -86,7 +86,7 @@ function applyTools(){
  }
  document.documentElement.style.setProperty('--selectedInk',pigment||colors()[options.colors.pen]);
  document.documentElement.style.setProperty('--markInk',colors()[options.colors.marker]);
- $('width').title=toolNames[S.tool]+' · '+options.widths[S.tool]+' px';
+ $('width').title=toolNames[S.tool]+' · '+String(options.widths[S.tool]).replace('.',',')+' px';
  $('speed').firstChild.textContent=speedLabel(S.rate);
  $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(S.rate));
  $('loop').setAttribute('aria-pressed',String(S.repeat));
