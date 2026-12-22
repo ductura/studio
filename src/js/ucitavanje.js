@@ -27,7 +27,7 @@ const Ucitavanje=(()=>{
   recovery11:['oporavak','poziv'],
   boardOpen:['platno','poziv'],
   saveDxf:['nacrt','poziv'],readDxf:['nacrt','poziv'],
-  readStl:['stl','poziv'],saveStl:['stl','poziv'],
+  readStl:['stl','poziv'],saveStl:['stl','poziv'],saveObj:['stl','poziv'],
   pdfUvoz:['pdf','poziv'],pdfIzvoz:['pdf','poziv'],
   // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
   Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],

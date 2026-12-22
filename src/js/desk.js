@@ -61,6 +61,7 @@ function specialExample(d,mode){
 }
 function saveItem(m){
  if(Studiji.exportLabel(m))return Studiji.exportRecord(m);
+ if(m.kind==='model'&&m.shape==='obj')return saveObj(m);
  if(m.kind==='model')download(new Blob([Mesh.obj(Mesh.create(m))],{type:'text/plain'}),'Model.obj');
 }
 function modelFor(source,n){

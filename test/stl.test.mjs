@@ -79,3 +79,19 @@ test('uvoz: zlonamjeran tekst ne blokira čitač', () => {
   for (const t of ['solid x\n' + 'facet normal 0 0 1 outer loop vertex a b c '.repeat(250000), 'solid facet normal' + ' '.repeat(11e6) + 'x endfacet', 'solid facet normal 0 0 1 outer loop' + ' vertex 1 2 3'.repeat(800000) + ' endfacet endsolid']) message(Buffer.from(t), /oštećena/);
   assert.ok(Date.now() - start < 5000, 'trajalo ' + (Date.now() - start) + ' ms');
 });
+
+test('OBJ uvezenog modela: naopako okrenut se ispravlja, a upozorenja su ista kao za STL', () => {
+  const vertices = [[0, 0, 0], [10, 0, 0], [10, 20, 0], [0, 20, 0], [0, 0, 30], [10, 0, 30], [10, 20, 30], [0, 20, 30]];
+  const out = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+  const flip = (f) => [...f].reverse();
+  const plain = (faces) => JSON.parse(JSON.stringify(faces));
+  const inward = S.forObj({ vertices, faces: out.map(flip) });
+  assert.deepEqual(plain(inward.mesh.faces), out);
+  assert.equal(inward.warning, '');
+  assert.deepEqual(plain(S.forObj({ vertices, faces: out }).mesh.faces), out);
+  const mixed = out.map((f, i) => (i ? f : flip(f)));
+  const one = S.forObj({ vertices, faces: mixed });
+  assert.deepEqual(plain(one.mesh.faces), mixed, 'miješani smjer ostaje kakav je');
+  assert.match(one.warning, /okrenut je prema unutra/);
+  assert.match(S.forObj({ vertices, faces: out.slice(1) }).warning, /nije zatvoren \(otvorenih bridova: 4\)/);
+});

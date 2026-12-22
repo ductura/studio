@@ -105,14 +105,15 @@ const Stl=(()=>{
    for(const f of faces){up[root(f[1])]=root(f[0]);up[root(f[2])]=root(f[0]);}
    const body=f=>whole?0:root(f[0]),sum=new Map();
    for(const f of faces)sum.set(body(f),(sum.get(body(f))||0)+signed(vertices,f));
-   for(const f of faces)if(sum.get(body(f))<0)f.reverse();
+   let turned=false;for(const f of faces)if(sum.get(body(f))<0){f.reverse();turned=true;}
+   return turned;
  }
  function write(polygons,{scale=1,whole=false}={}){
    const build=builder();
    for(const p of polygons)for(const t of triangles(p.map(v=>v.map(n=>n/scale))))build.add(...t);
    const mesh={vertices:build.vertices,faces:build.faces},state=check(mesh);
    if(!mesh.faces.length)throw fail('empty','Model nema ploha za izvoz.');
-   if(state.closed)orient(mesh,whole);
+   const flipped=state.closed&&orient(mesh,whole);
    const buffer=new ArrayBuffer(84+50*mesh.faces.length),view=new DataView(buffer);
    new Uint8Array(buffer).set(new TextEncoder().encode('Ductura Studio, mm'));// ne smije početi riječju "solid"
    view.setUint32(80,mesh.faces.length,true);
@@ -121,13 +122,18 @@ const Stl=(()=>{
      const n=[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],r=Math.hypot(...n)||1;
      [n.map(x=>x/r),a,b,c].flat().forEach((x,j)=>view.setFloat32(84+50*i+4*j,x,true));
    });
-   return {buffer,count:mesh.faces.length,size:extent(mesh.vertices),...state};
+   return {buffer,count:mesh.faces.length,size:extent(mesh.vertices),flipped,...state};
  }
  const sizeText=size=>size.map(n=>Design.nice(n,n<10?2:1)).join(' × ')+' mm';
  const warning=s=>s.open?'Model nije zatvoren (otvorenih bridova: '+count(s.open)+'). Program za 3D ispis možda ga neće ispravno ispuniti.':
    s.turned?'Dio ploha okrenut je prema unutra. Program za 3D ispis možda ga neće ispravno ispuniti.':
    s.shared?'Model ima više zatvorenih dijelova koji se dodiruju. Program za 3D ispis obično ih spaja.':'';
- return {LIMIT,tooBig,read,write,check,triangles,sizeText,warning};
+ // OBJ uvezenog modela: iste plohe, naopako okrenut model ispravljen i isto upozorenje kao za STL.
+ function forObj(mesh){
+   let state;try{state=write(mesh.faces.map(f=>f.map(i=>mesh.vertices[i])),{whole:true});}catch{return {mesh,warning:''};}
+   return {mesh:state.flipped?{vertices:mesh.vertices,faces:mesh.faces.map(f=>[...f].reverse())}:mesh,warning:warning(state)};
+ }
+ return {LIMIT,tooBig,read,write,forObj,check,triangles,sizeText,warning};
 })();
 // Uvoz (imports.js): datoteka u mrežu za 3D prikaz, opis i upozorenje. Veličina se provjerava prije čitanja u memoriju.
 async function readStl(file){
@@ -142,5 +148,10 @@ async function saveStl(m,{scale=1,name='Model'}={}){
  download(new Blob([file.buffer],{type:'model/stl'}),name+'.stl');
  const text='STL je izvezen · '+Stl.sizeText(file.size)+(scale>1?' u mjerilu 1 : '+scale:'')+'. '+Stl.warning(file);
  toast(text.trim());return text.trim();
+}
+async function saveObj(m){
+ const r=Stl.forObj(Mesh.create(m));
+ download(new Blob([Mesh.obj(r.mesh)],{type:'text/plain'}),'Model.obj');
+ const text=('OBJ je izvezen. '+r.warning).trim();toast(text);return text;
 }
 if(typeof module!=='undefined')module.exports=Stl;
