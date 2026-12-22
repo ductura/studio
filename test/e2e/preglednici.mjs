@@ -121,7 +121,7 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
 // P-088: tekst se uređuje kroz Selection i Range, a motori različito dijele odlomak i spajaju oznake.
 await tok('tekst: boja, marker i okvir', async (page) => {
   await open(page);
-  await page.evaluate(() => { const d = newDoc(false); d.name = 'Boje'; storeDoc(d); useDoc(d, 'text'); });
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Boje'; storeDoc(d); useDoc(d, 'text'); });
   await page.locator('#editor').click(); await page.keyboard.type('Niz teži broju');
   for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
   for (const name of ['Boja teksta: crvena', 'Marker: žuti']) { await page.locator('#colorMenu').click(); await page.locator('#colors14').getByRole('button', { name }).click(); }
