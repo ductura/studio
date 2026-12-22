@@ -361,6 +361,7 @@
 .izRow12:has(input:checked){color:#f1e3c4}
 .izFoot12{display:grid;gap:6px}
 .izHint12{color:var(--c-b9bec0);line-height:1.5;padding-left:36px}
+.hid10{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
 #contents .izPromise12{margin:4px 0 0;font-size:15px;line-height:1.5;color:var(--c-e3c891)}
 .izStatus12{color:var(--c-b9bec0);min-height:1.4em;line-height:1.45}
 .izPreview12{display:grid;gap:8px;background:var(--c-111314);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}

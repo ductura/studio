@@ -50,6 +50,8 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 
 ## Sljedeći koraci, redom
 
+Od 22. 12. 2026. dovršava se samo započeto, a novi rad na Studiju čeka da glavna Ductura bude gotova. Redoslijed nastavka je u [NASTAVAK.md](NASTAVAK.md) i ima prednost pred popisom u nastavku.
+
 1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu. Nakon K6 (#133, `studio.js` kao paket) provjera olovke i reprodukcije na iPadu s Apple Pencilom (koraci 1 do 10 za iPad) još nije napravljena jer uređaj nije bio dostupan; K6 je spojen uz zelene automatske provjere, a revert #133 vraća klasični `studio.js`.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
    - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Plan vala „Platno” je u `docs/PLAN-PLATNO.md` (#109): koraci K1 do K17 kao mali PR-ovi; pitanja 1 do 3 iz §7.1 odlučena su 20. 12. 2026. (vlasnik ih je prepustio Claudeu; odluke su zapisane u §7.1). K1 do K6 su spojeni (#120, #123, #125, #127, #131, #133; K6: `studio.js` je paket `js/platno.mjs`, most `platno/most.js`), sljedeći su K7 i K8 (`studio.js` i `notebook.js` kao paketi, stanje prikaza u `S`). `boardOpen` je već lijen (#118). `paket12.js` čeka odluku o ugovoru s Connectom,
