@@ -93,7 +93,8 @@ function sheets(s,open,memos,old=[]){
 }
 const UNIT=['odlomak','znak'];
 function agreed(g,docs,s){
- if(!g.rows.length)return ['Za slaganje oba kodera moraju kodirati barem jedan isti prijepis.'];
+ if(!g.docs.length)return ['Za slaganje oba kodera moraju kodirati barem jedan isti prijepis.'];
+ if(!g.rows.length)return ['U prijepisima koje su kodirala oba kodera nema odlomaka za usporedbu jer su svi od osobe koja postavlja pitanja.'];
  return ['Jedinica usporedbe je '+UNIT[g.unit]+(g.unit?' (bez oznake kraja odlomka)':': kod je prisutan ako je kodiran bilo koji dio odlomka')+'. Uspoređeno je '+K.pl(g.units,'jedinica','jedinice','jedinica')+' u '+K.pl(g.docs.length,'prijepisu','prijepisa','prijepisa')+' ('+g.docs.map(d=>docs[s.docs.indexOf(d)]).join(', ')+')'+(g.skip?', bez odlomaka osobe koja postavlja pitanja':'')+'.',
   'Prosječno slaganje je '+num(100*g.po,1)+' %, a zajednička Cohenova kapa '+num(g.k,3)+'. Zajednička kapa računa se iz prosjeka opaženog i prosjeka očekivanog slaganja po kodovima (de Vries i sur., 2008). Kodovi koje nijedan koder nije koristio u tim prijepisima ne ulaze u račun.'];
 }
