@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 
 export const commands = (script) => script.split('&&').map((c) => c.trim()).filter((c) => c && c !== 'npm run build');
 
-// Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026.; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
-const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180 };
+// Trajanje u sekundama, izmjereno 22. 12. 2026. u CI-ju, a za trake, preglednici, crtezi, tekst i zvuk* lokalno na spojenom kodu; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
+const SECONDS = { regresija: 135, trake: 135, povijest: 72, pdf: 56, zvuk: 59, ucitavanje: 55, 'zvuk-tekst': 54, preglednici: 84, tipkovnica: 48, 'zvuk-veza': 46, ui13: 45, film: 40, tekst: 39, ux13: 38, crtezi: 32, smoke: 30, privatnost: 30, python: 180 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
 
 // Najdulji test ide u trenutačno najkraći dio; unutar dijela ostaje redoslijed iz popisa.

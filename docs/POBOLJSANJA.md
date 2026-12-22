@@ -1005,6 +1005,8 @@ Mobitel na boku: ploče „Boja i marker”, „Umetni” i „Uredi tablicu” 
 
 Dok se sluša, dodir na riječ ili potez pušta zvuk od dvije sekunde prije nego što je nastao, istaknuto je ono što se tada pisalo i crtalo, a gumbi vode na prethodnu i sljedeću bilješku. Vrijeme riječi čita se iz povijesti izmjena (`zvukkarta.js`): oblikovanje, novi odlomak, izrezivanje i lijepljenje te poništavanje ne mijenjaju vrijeme nastanka. Zapisano prije, u stanci ili poslije, uvezeno i obrisano gumicom nema vezu.
 
+Isto vrijedi za bogati tekst (P-088): boja, marker, okvir te dodavanje i brisanje redaka i stupaca ne sele vrijeme na drugu riječ. Svaka ćelija je zasebna riječ. Ako su obrisani i ostavljeni redak ili stupac isti, ne zna se koji je ostao, pa ta ćelija nema vezu. Dok se sluša, traka za tekst i poništavanje miruju. Provjera: `test/zvuk-karta.test.mjs` i `test/e2e/zvuk-tekst.mjs`.
+
 Poznate granice: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju; varijanta bilješke ne vidi snimke izvornika; crteži iz studija (`stroke.media`) i objekti platna nisu povezani; dok se sluša, skica se ne može povećati ni pomaknuti; ako je rad pisan na drugom uređaju, veza je točna koliko i satovi oba uređaja. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`).
 
 ### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
