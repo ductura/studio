@@ -45,6 +45,34 @@ test('nalaz navodi iste brojeve kao scipy: t test, Welch, ANOVA, hi-kvadrat, kor
   assert.match(said(A.run(state(uv, 'reg', { y: [3], x: [0, 1, 2] }))), new RegExp(`F\\(3, 30\\) = ${hr(R.reg.multiple.f)}; p < 0,001; R² = ${hr(R.reg.multiple.r2)}`));
 });
 
+test('ponovljena mjerenja: ANOVA s korekcijom, Friedman i McNemar navode brojeve iz statsmodelsa, pingouina i scipyja', () => {
+  const m = R.rm, cols = m.cols.map((x, i) => v('Test ' + (i + 1), x)), y = [0, 1, 2, 3];
+  assert.match(said(A.run(state(cols, 'rm', { y }))), new RegExp(`F\\(3, 33\\) = ${hr(m.f)}; p = ${hr(m.p, 3)}; parcijalna η² = ${hr(m.np2)}`));
+  assert.match(said(A.run(state(cols, 'rm', { y, o: { equal: false } }))), new RegExp(`F\\(${hr(3 * m.gg)}; ${hr(33 * m.gg)}\\) = ${hr(m.f)}; p = ${hr(m.pGG, 3)}.*Greenhouse-Geisserova`));
+  const f = R.friedman, r = A.run(state(f.cols.map((x, i) => v('Ocjena ' + (i + 1), x, 1)), 'fr', { y: [0, 1, 2] }));
+  assert.match(said(r), new RegExp(`χ²\\(2\\) = ${hr(f.q[0])}; p < 0,001; W = ${hr(f.w)}`)); assert.match(said(r), /„Ocjena 1” i „Ocjena 2” \(p = 0,005\)/);
+  // Šifre kategorija smiju se razlikovati među varijablama: uspoređuju se natpisi.
+  const [b, c, p] = R.mcnemar[0], pairs = [...Array(20).fill([1, 1]), ...Array(b).fill([1, 2]), ...Array(c).fill([2, 1]), ...Array(9).fill([2, 2])];
+  const before = v('Prije', pairs.map((q) => q[0]), 0, [[1, 'Da'], [2, 'Ne']]), after = v('Poslije', pairs.map((q) => 3 - q[1]), 0, [[2, 'Da'], [1, 'Ne']]);
+  const mn = A.run(state([before, after], 'mn', { y: [0, 1] }));
+  assert.match(said(mn), new RegExp(`„Da” statistički se značajno promijenio .*\\(72,7 %\\).*\\(52,3 %\\).*N = 44; p = ${hr(p, 3)}; omjer izgleda = 4,00`));
+  assert.deepEqual(plain(mn.tables[0].rows.slice(0, 2).map((q) => q.slice(1, 3).map((k) => k.v))), [[20, b], [c, 9]]);
+  assert.match(A.run(state([before, v('Skupina', pairs.map((_, i) => i % 2), 0, [[0, 'A'], [1, 'B']])], 'mn', { y: [0, 1] })).error, /iste dvije kategorije/);
+  assert.match(A.run(state([before, { ...before, name: 'Isto' }], 'mn', { y: [0, 1] })).error, /Nitko nije promijenio/);
+});
+
+test('promjena analize bira varijable po razini mjerenja i čuva izbor koji joj odgovara', () => {
+  const pick = (s) => [s.y.map((i) => s.vars[i].name), s.g < 0 ? null : s.vars[s.g].name], from = (y, ...ids) => { const s = { ...A.initial(), y }; for (const id of ids) A.fit(s, id); return plain(pick(s)); };
+  assert.deepEqual(from([4], 'chi'), [['Prolaz'], 'Skupina']);
+  assert.deepEqual(from([4], 'corr', 'chi'), [['Prolaz'], 'Skupina'], 'San (sati) ima malo različitih vrijednosti, ali nije kategorija');
+  assert.deepEqual(from([6], 'chi')[0], ['Motivacija 1'], 'ordinalni izbor odgovara tablici frekvencija');
+  assert.deepEqual(from([2], 'kw'), [['Učenje (sati)'], 'Skupina']); assert.deepEqual(from([5], 'freq')[0], ['Prolaz']);
+  assert.deepEqual(from([4], 'rm')[0], ['Početni test', 'Završni test', 'Odgođeni test']); assert.deepEqual(from([4], 'mn')[0], ['Plan učenja prije', 'Plan učenja poslije']);
+  // Bez ijedne kategorije nudi se ono što postoji, a brojčana varijabla odabrana unutar analize ostaje.
+  const few = A.fit({ ...A.initial(), vars: [v('a', [1, 2, 1, 2]), v('b', [1, 1, 2, 2])], y: [0], g: -1 }, 'chi'); assert.deepEqual(plain([few.y, few.g]), [[0], 1]);
+  const own = A.fit(A.initial(), 'chi'); own.y = [1]; A.fit(own); assert.deepEqual(plain(own.y), [1]);
+});
+
 test('značajnost: rečenica prati p, a neznačajan nalaz ne tvrdi da razlike nema', () => {
   const no = A.run(state(grouped(R.samples.a, R.samples.b), 't2'));
   assert.match(said(no), /ne razlikuju se statistički značajno/); assert.ok(no.notes.some((n) => /nije dokaz/.test(n.text)));
@@ -86,7 +114,7 @@ test('nominalni prediktor postaje skup usporedbi s prvom kategorijom', () => {
 test('stanje: valid odbija neispravne zapise, a granice veličine vrijede', () => {
   const bad = (f) => { const s = plain(A.initial()); f(s); assert.equal(A.valid(s), false, f.toString()); };
   assert.equal(A.valid(plain(A.initial())), true);
-  for (const f of [(s) => { s.vars = []; }, (s) => s.vars[0].x.pop(), (s) => { s.vars[0].x[0] = '1'; }, (s) => { s.vars[0].x[0] = NaN; }, (s) => { s.vars[1].name = s.vars[0].name; }, (s) => { s.vars[0].name = ' '; }, (s) => { s.test = 'x'; }, (s) => { s.y = [99]; }, (s) => { s.y = [1, 1]; }, (s) => { s.g = 10; }, (s) => { s.o.pair = [1, 1]; }, (s) => { s.view = 2; }, (s) => { s.vars[0].labels.push([1, 'x']); }, (s) => { s.vars[0].level = 3; }, (s) => { delete s.demo; }]) bad(f);
+  for (const f of [(s) => { s.vars = []; }, (s) => s.vars[0].x.pop(), (s) => { s.vars[0].x[0] = '1'; }, (s) => { s.vars[0].x[0] = NaN; }, (s) => { s.vars[1].name = s.vars[0].name; }, (s) => { s.vars[0].name = ' '; }, (s) => { s.test = 'x'; }, (s) => { s.y = [99]; }, (s) => { s.y = [1, 1]; }, (s) => { s.g = 40; }, (s) => { s.o.pair = [1, 1]; }, (s) => { s.view = 2; }, (s) => { s.vars[0].labels.push([1, 'x']); }, (s) => { s.vars[0].level = 3; }, (s) => { delete s.demo; }]) bad(f);
   const big = (rows, vars) => ({ ...plain(A.initial()), vars: Array.from({ length: vars }, (_, i) => v('v' + i, Array(rows).fill(1))), y: [0], g: -1 });
   assert.equal(A.valid(big(1000, 10)), true); assert.equal(A.valid(big(1000, 11)), false); assert.equal(A.valid(big(1001, 1)), false);
 });
@@ -101,7 +129,7 @@ test('nove varijable: prosjek, zbroj, z i logaritam; osoba bez odgovora ostaje b
 test('vodič: svaki put završava analizom koja postoji ili otvorenom napomenom da je nema', () => {
   let ends = 0;
   const walk = (n) => { if (n.a) { assert.ok(n.q.endsWith('?')); n.a.forEach(([t, next]) => { assert.ok(t); walk(next); }); return; } ends++; assert.ok(n.why); if (n.test) assert.ok(A.test(n.test), n.test); else assert.match(n.why, /nema/); };
-  walk(A.GUIDE); assert.ok(ends >= 18);
+  walk(A.GUIDE); assert.ok(ends >= 18); assert.ok(!/ponovljen|Friedman|McNemar/.test(JSON.stringify(plain(A.GUIDE)).match(/"test":null.*?nema/g).join()));
 });
 
 test('modul studija: primjer, opis za čitač zaslona i izvoz CSV s decimalnim zarezom', async () => {
