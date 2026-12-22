@@ -263,6 +263,7 @@ function numeric(a,b,given,x,{tick,slack}){
   if(r.op==='family')return c&&c.own.some(p=>p.r===r)?0:1;
   const own=c&&c.own.find(p=>p.r===r&&(p.zero||p.stop));
   if(own){if(own.zero)return 0;if(!own.stop.defined)return null;if(Number.isFinite(own.stop.y))return Math.sign(own.stop.y);}
+  const mine=c&&c.own.find(p=>p.r===r);if(mine)v=mine.x; // a root moved only by rounding is judged where this line has it
   const w=r.g.wide(v),[l,q]=r.sides.map(s=>s.f(v));if(Number.isNaN(w)||Number.isNaN(l)&&Number.isNaN(q))return Number.isNaN(w)?null:undefined;if(!Number.isFinite(w))return undefined;
   const m=Math.max(r.g.noise(v)/(32*Number.EPSILON),Math.abs(l||0),Math.abs(q||0)),d=Math.abs(w);
   if(d>1e-6*m||!c&&d>1e-11*m)return Math.sign(w);return c&&d<=1e-9*m?0:undefined;

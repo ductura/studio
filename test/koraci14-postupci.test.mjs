@@ -138,3 +138,8 @@ test('cijeli brojevi zaokruženi usred računa: nikad pogrešno, a veća pogreš
   for (const [kind, task, good, wrong] of grubo) { if (state(kind, task, good) === 'bad') krivo.push(task + ' ' + good); if (state(kind, task, wrong) !== 'bad') propusteno.push(task + ' ' + wrong); }
   assert.ok(grubo.length > 200 * UDIO); assert.deepEqual(krivo, []); assert.deepEqual(propusteno, []);
 });
+test('zaokružena decimala uz nepoznanicu koja još nije sama nije izgubljeno rješenje', () => {
+  const states = (task, ...lines) => K.check({ kind: 'jednadzba', task, lines }, { limit: 60000 }).lines.map((l) => l.state);
+  for (const q of [['3x^2=20', 'x^2≈6,67', 'x≈±2,58'], ['3x^2=20', 'x^2≈6,667', 'x≈±2,58'], ['7(x+1)=20', 'x+1≈2,86', 'x≈1,86'], ['3x+1=√50', '3x≈6,07', 'x≈2,02']]) assert.equal(states(...q).join(), 'ok,ok', q.join(' / '));
+  for (const q of [['3x^2=20', 'x^2≈6,87'], ['7(x+1)=20', 'x+1≈2,96'], ['3x+1=√50', '3x≈6,27'], ['3x^2=20', 'x^2≈6,67', 'x≈2,58']]) assert.equal(states(...q).at(-1), 'bad', q.join(' / '));
+});
