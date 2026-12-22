@@ -143,6 +143,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Dopuna (utrka pri spremanju).** Potez dodan ili ponovljen dok se prethodno spremanje još upisivalo vrijedio je kao spremljen, a nije bio u bazi. Rad je nakon ponovnog otvaranja završio među nečitljivim zapisima ili je umjesto novog poteza vratio poništeni. Sada se pamti samo ono što je stvarno upisano (`pohrana-utrka.mjs`, `pohrana13.test.mjs`). Već oštećeni zapisi ostaju među nečitljivima i mogu se izvesti.
 
+**Dopuna (sažimanje segmenata).** Rad koji je nakon ponovnog otvaranja dobio još tridesetak poteza mogao je pri sljedećem otvaranju nestati iz popisa i završiti među nečitljivima: sažimanje je obrisalo samo male segmente, a veliki između njih ostao je unutar sažetoga. Sada se sažima samo niz malih segmenata na kraju i pritom se briše sve od njegova početka. Rad oštećen na taj način otvara se sam i potpun: zaostali segment preskače se samo ako su svi njegovi potezi već pročitani i jednaki, a prvo spremanje zapisuje rad iznova. Svako drugo preklapanje i dalje je oštećenje (`pohrana-segmenti.mjs`, `pohrana13.test.mjs`). Ne vraća se rad koji je korisnik već uklonio iz nečitljivih zapisa; izvezeni sirovi zapis sadrži sve poteze, ali ga Studio ne zna uvesti.
+
 **Veličina.** L
 
 ### P-010 · P1 · Dvije kartice istog projekta stvaraju neočekivanu varijantu
@@ -153,7 +155,7 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Dvije kartice istog projekta: druga prikazuje stanje "otvoreno drugdje", nakon preuzimanja nema nove varijante; izmjene iz jedne kartice vidljive su u drugoj unutar 1 s.
 
-**Dopuna (brza izmjena radova).** Otvaranje A, B, A u istoj kartici naišlo je na vlastitu bravu, pa je A ostao samo za čitanje. Zauzimanje i oslobađanje istog rada sada idu jedno za drugim (`kartice-utrka.mjs`).
+**Dopuna (brza izmjena radova).** Otvaranje A, B, A u istoj kartici naišlo je na vlastitu bravu, pa je A ostao samo za čitanje. Zauzimanje i oslobađanje istog rada sada idu jedno za drugim (`kartice-utrka.mjs`). Rad ne ostaje samo za čitanje ni kad druga kartica preuzme bravu baš dok je ova otpušta.
 
 **Veličina.** M
 
@@ -1158,7 +1160,7 @@ Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zas
 
 ### F1: WebKit i Firefox u automatskim testovima
 
-CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, `pohrana-utrka.mjs`, `kartice-utrka.mjs`, a u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs` i `platno-dodir.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
+CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, `pohrana-utrka.mjs`, `pohrana-segmenti.mjs`, `kartice-utrka.mjs`, a u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs` i `platno-dodir.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
 
 **Playwrightov WebKit na Linuxu nije Safari na iPadu.** Isti je motor, ali bez Apple Pencila, sustavne tipkovnice, dodavanja na početni zaslon, iOS-ovih granica memorije i brisanja podataka nakon 7 dana. Zeleni testovi ne zamjenjuju ručnu provjeru po [PROVJERA-UREDAJI.md](PROVJERA-UREDAJI.md).
 
