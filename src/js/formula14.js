@@ -120,7 +120,7 @@ function omml(source){
 const KEYS=[['a/b','/','Razlomak'],['x²','^2','Kvadrat'],['xⁿ','^','Potencija'],['x₀','_','Donji indeks'],['√','√(','Korijen'],['( )','()','Zagrade'],['·','·','Puta'],['=','=','Jednako'],['≈','≈','Približno'],['≤','≤','Manje ili jednako'],['≥','≥','Veće ili jednako'],['→','→','Strelica'],['π','π','Pi'],['Δ','Δ','Delta'],['α','α','Alfa'],['λ','λ','Lambda'],['∞','∞','Beskonačno']];
 // save(source) puts the formula into the note, remove (when given) takes it out.
 function edit(start,save,remove){
- const box=modal('Formula','formula14'),label=el('label','',box);el('span','Zapis formule',label);
+ const box=modal('Formula','formula14'),label=el('label','',box,'formulaLabel14');el('span','Zapis formule',label);
  const input=el('input','',label);input.type='text';input.value=start;input.maxLength=MAX;input.autocomplete='off';input.spellcheck=false;input.setAttribute('autocapitalize','off');input.placeholder='v = v_0 + a t';
  const view=el('div','',box,'formulaView14'),note=el('small','',box);note.id='formulaNote14';note.setAttribute('role','status');input.setAttribute('aria-describedby',note.id);
  const keys=el('div','',box,'formulaKeys14');keys.setAttribute('role','group');keys.setAttribute('aria-label','Matematički znakovi');

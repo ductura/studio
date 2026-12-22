@@ -1,11 +1,12 @@
 // Formule i popisi za označavanje u tekstu bilješke (P-088). Zapis drži samo upisani izraz (`data-math`), a crtež formule
 // radi formula14.js, koji se učita kad ga bilješka prvi put zatreba. Crtež je u shadow rootu, pa svaki čitatelj teksta
-// (zapis, pretraga, brojač riječi, reprodukcija) i dalje vidi upisani izraz.
+// (zapis, pretraga, brojač riječi, reprodukcija) i dalje vidi upisani izraz. Skriveni <slot> drži taj izraz među prikazanim
+// tekstom, inače bi ga kopiranje i izrezivanje u pregledniku preskočili.
 import { range } from './tablica.js';
 
 let sheet = null;
 function style() {
-  if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync('math{font-size:1.08em}.mat14cases{border-left:1.5px solid;border-radius:9px;padding-left:5px;margin-left:3px;text-align:left}'); }
+  if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(':host{position:relative}span{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}math{font-size:1.08em}.mat14cases{border-left:1.5px solid;border-radius:9px;padding-left:5px;margin-left:3px;text-align:left}'); }
   return sheet;
 }
 const widths = typeof ResizeObserver === 'function' ? new ResizeObserver((list) => { for (const { target } of list) fit(target); }) : null;
@@ -14,7 +15,7 @@ function fit(root) { for (const n of root.querySelectorAll('[data-math]')) { n.c
 function draw(n, editing) {
   const source = Draft.mathText(n);
   let say = source;
-  try { const m = Formula14.draw(source); say = Formula14.say(source); m.setAttribute('aria-hidden', 'true'); const s = n.attachShadow({ mode: 'open' }); s.adoptedStyleSheets = [style()]; s.append(m); } catch { n.classList.add('plain14'); }
+  try { const m = Formula14.draw(source); say = Formula14.say(source); m.setAttribute('aria-hidden', 'true'); const s = n.attachShadow({ mode: 'open' }); s.adoptedStyleSheets = [style()]; const typed = document.createElement('span'); typed.append(document.createElement('slot')); typed.setAttribute('aria-hidden', 'true'); s.append(m, typed); } catch { n.classList.add('plain14'); }
   n.setAttribute('aria-label', (editing ? 'Uredi formulu: ' : 'Formula: ') + say);
 }
 export function showFormulas(root) {
@@ -42,14 +43,18 @@ const itemAt = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('ul[da
 export const currentItem = (editor) => { const r = range(editor); return r && itemAt(r.startContainer); };
 export function toggleItem(li, host) { li.toggleAttribute('data-done'); Platno.changed = true; host.record('check'); }
 export function setupTasks(editor, host) {
+  // Rad otvoren u drugoj kartici samo se čita (kartice13).
+  const locked = () => document.body.classList.contains('citanje13');
   const boxOf = (e) => { const li = itemAt(e.target); return li && editor.contains(li) && e.clientX < li.getBoundingClientRect().left + parseFloat(getComputedStyle(li).paddingLeft) ? li : null; };
   // Pritisak na kućicu ne premješta točku umetanja i ne otvara tipkovnicu.
   editor.addEventListener('mousedown', (e) => { if (boxOf(e)) e.preventDefault(); });
   editor.addEventListener('click', (e) => {
+    if (locked()) return;
     const math = e.target.closest?.('[data-math]'), li = !math && boxOf(e);
     if (math) editFormula(editor, host, math); else if (li) toggleItem(li, host);
   });
   editor.addEventListener('keydown', (e) => {
+    if (locked()) return;
     const math = e.target.closest?.('[data-math]');
     if (math && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); editFormula(editor, host, math); return; }
     const li = e.key === 'Enter' && (e.ctrlKey || e.metaKey) && currentItem(editor);
