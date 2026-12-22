@@ -262,8 +262,16 @@ await tok('formula i popis: reprodukcija, pretraga, ispis, Word, paket, kopiranj
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+c'); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.press('Enter'); await page.keyboard.press('ControlOrMeta+v');
   assert.equal(await body(page), ZADACI + ZADACI);
-  const html = await page.evaluate(async (h) => { const r = document.createElement('section'); r.innerHTML = h; await copyBlocks(Draft.blocks(r), document.createElement('p'), document.createElement('p')); return (await (await navigator.clipboard.read())[0].getType('text/html')).text(); }, ZADACI).catch((e) => String(e));
-  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI, html);
+  const cisti = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(cisti, /Vrijedi v = v_0 \+ a t\n[\s\S]*ponoviti x²\n/, 'običan tekst nosi zapis formule, bez znakova iz crteža');
+  // izrezivanje i lijepljenje natrag ne gubi formulu
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+x'); assert.doesNotMatch(await body(page), /data-math/); await page.keyboard.press('ControlOrMeta+v');
+  assert.equal(await body(page), ZADACI + ZADACI, 'izrezano i zalijepljeno');
+  // „Kopiraj tekst” iz pripreme za Ducturu: isti sadržaj natrag preko cijele bilješke
+  await page.evaluate((h) => { editor.innerHTML = h; recordText('typing'); }, ZADACI);
+  await page.locator('#transfer').click(); await page.getByRole('button', { name: 'Odaberi sve' }).click(); await page.getByRole('button', { name: 'Kopiraj tekst' }).click();
+  await page.waitForFunction(() => /Tekst je kopiran/.test(dialog.textContent)); await page.evaluate(() => close());
+  await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI);
   // nepouzdan sadržaj u formuli ostaje običan tekst
   await page.evaluate(() => { const t = new DataTransfer(); t.setData('text/html', '<p>x <span data-math="1" onclick="alert(1)">a<img src=x onerror=alert(1)>&lt;b&gt;</span></p>'); editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); });
   assert.match(await body(page), /<span data-math="">a&lt;b&gt;<\/span>/); assert.equal(await page.evaluate(() => editor.querySelectorAll('img').length), 0); await provjeri(page); await saved(page);
