@@ -235,6 +235,6 @@ function stress(sec,M,N=0){
 // Rolled steel profiles [name, h, b, tw, tf, r] in mm (EN 10365); A in cm² and Iy in cm⁴ as printed in the tables.
 const PROFILES=[['IPE 100',10.3,171],['IPE 160',20.1,869],['IPE 200',28.5,1943],['IPE 240',39.1,3892],['IPE 300',53.8,8356],['IPE 400',84.5,23130],['HEA 160',38.8,1673],['HEA 200',53.8,3692],['HEA 300',112.5,18260],['HEB 200',78.1,5696],['HEB 300',149.1,25170]].map(([n,A,I])=>({n,E:210,A,I}));
 const MORE=[{n:'Čelik, puni krug 20 mm',E:210,A:3.1416,I:.7854},{n:'Drvo C24, 12/20 cm',E:11,A:240,I:8000},{n:'Beton C30/37, 30/50 cm',E:33,A:1500,I:312500}];
-return {fmt,resultants,reactions,joints,fields,working,formula,validSection,section,stress,corners,PRESETS:[...PROFILES,...MORE]};
+return {fmt,resultants,partsAt,reactions,joints,fields,working,formula,validSection,section,stress,corners,PRESETS:[...PROFILES,...MORE]};
 })();
 if(typeof module!=='undefined')module.exports=NosaciPostupak;
