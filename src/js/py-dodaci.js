@@ -16,14 +16,14 @@ const PyDodaci=(()=>{
    {ime:'pyodide.asm.wasm',bajtova:9597892,sha256:'e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329',izvor:PYODIDE+'pyodide.asm.wasm'},
    {ime:'python_stdlib.zip',bajtova:2545550,sha256:'2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28',izvor:PYODIDE+'python_stdlib.zip'},
   ]},
-  // `bez`: datoteke koje build izbaci iz provjerenog izvornika (`izvorno`) jer nemaju licencu za daljnju objavu.
+  // `bez`: datoteke koje build izbaci iz provjerenog izvornika (`izvorno`) jer uz njih ne piše licenca.
   paketi:{naziv:'numpy, pandas i matplotlib',opis:'računanje, tablice i grafikoni u Pythonu',inacica:'314.0.8',licenca:'numpy, pandas: BSD · matplotlib: PSF',datoteke:[
    {ime:'contourpy-1.3.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:118874,sha256:'0ac15ebf9f820d2d1c3526388aa2818b631cb6c4aae1682efd6b4cc12c1f302c',izvor:PYODIDE+'contourpy-1.3.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
    {ime:'cycler-0.12.1-py3-none-any.whl',bajtova:8321,sha256:'8ee450085f15b47f78b034d60059af6a3649e98fa5dde073363437742cc0b4ea',izvor:PYODIDE+'cycler-0.12.1-py3-none-any.whl'},
    {ime:'fonttools-4.62.1-py3-none-any.whl',bajtova:1152647,sha256:'0d1516e073fd0a8d8e6d9af46417b6a26209a42518024a18f7085e72d2599605',izvor:PYODIDE+'fonttools-4.62.1-py3-none-any.whl'},
    {ime:'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:36616,sha256:'47781998156721147c128a3c74547d5703e0e3cc454d8203e629339368308a93',izvor:PYODIDE+'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
-   {ime:'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:7017911,sha256:'5fa3211cae71d2078ecba37a23d7850801144e4236f616f645beb60ff975b67a',izvor:PYODIDE+'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
-    izvorno:{bajtova:6982033,sha256:'722857932f8f62eac64f8439af15c94d427f9fb945f9590cd242805c983d2d54'},bez:['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf']},
+   {ime:'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:6603535,sha256:'b3699818b9d83dd3af4a9bced3e9c6c543ee4ac1be9bdbe829978a8347f7600f',izvor:PYODIDE+'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+    izvorno:{bajtova:6982033,sha256:'722857932f8f62eac64f8439af15c94d427f9fb945f9590cd242805c983d2d54'},bez:['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf','matplotlib/mpl-data/sample_data/']},
    {ime:'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:2960568,sha256:'a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf',izvor:PYODIDE+'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
    {ime:'packaging-26.1-py3-none-any.whl',bajtova:95852,sha256:'565acbbea54da30348b6d68b6a54373e6f777987db9f1db6966b4b3a5060d303',izvor:PYODIDE+'packaging-26.1-py3-none-any.whl'},
    {ime:'pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:4177749,sha256:'45ff57772cc2f366a8582c7d3097cc4e6676342ecd5a3c08184a43462d5a02ae',izvor:PYODIDE+'pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},

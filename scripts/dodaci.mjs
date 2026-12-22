@@ -33,11 +33,11 @@ function provjereno(b, f, odakle) {
   if (b.length !== f.bajtova || sha(b) !== f.sha256) throw new Error(`${odakle}: sadržaj se ne podudara s otiskom (${b.length} B, ${sha(b)})`);
   return b;
 }
-// Kotač bez navedenih datoteka i bez njihovih redaka u gotovom popisu fontova matplotliba (fontlist.json). Ostali zapisi
+// Kotač bez navedenih datoteka (`mapa/` znači cijelu mapu) i bez njihovih redaka u gotovom popisu fontova matplotliba (fontlist.json). Ostali zapisi
 // prepisuju se bajt po bajt, a izmijenjeni i sažetak izmjena idu nesažeti,
 // pa izlaz ne ovisi o inačici Nodea ni zliba. Sažetak je u samom kotaču jer ga traži licenca matplotliba (točka 3).
 export function bezDatoteka(b, bez) {
-  const kraj = b.length - 22;
+  const kraj = b.length - 22, maknut = (ime) => bez.some((m) => (m.endsWith('/') ? ime.startsWith(m) : ime === m));
   if (b.readUInt32LE(kraj) !== 0x06054b50) throw new Error('Kotač nema očekivani završetak.');
   const zapisi = [];
   for (let i = 0, p = b.readUInt32LE(kraj + 16); i < b.readUInt16LE(kraj + 10); i++) {
@@ -48,18 +48,18 @@ export function bezDatoteka(b, bez) {
     p += duljina;
   }
   const record = zapisi.find((z) => z.ime.endsWith('.dist-info/RECORD')), napomena = record.ime.replace(/RECORD$/, 'IZMJENE.txt');
-  for (const ime of bez) if (!zapisi.some((z) => z.ime === ime)) throw new Error('U kotaču nema datoteke ' + ime);
+  for (const ime of bez) if (!zapisi.some((z) => (ime.endsWith('/') ? z.ime.startsWith(ime) : z.ime === ime))) throw new Error('U kotaču nema datoteke ' + ime);
   const tekst = (z) => (z.sazeto ? inflateRawSync(z.sadrzaj) : z.sadrzaj).toString('utf8');
   const otisak = (ime, s) => `${ime},sha256=${createHash('sha256').update(s).digest('base64url')},${s.length}`;
   const fontovi = zapisi.find((z) => z.ime === 'matplotlib/fontlist.json');
   let popisFontova = null;
   if (fontovi) {
     const j = JSON.parse(tekst(fontovi)), mapa = 'matplotlib/mpl-data/';
-    for (const k of ['ttflist', 'afmlist']) j[k] = j[k].filter((f) => !bez.includes(mapa + f.fname));
+    for (const k of ['ttflist', 'afmlist']) j[k] = j[k].filter((f) => !maknut(mapa + f.fname));
     popisFontova = Buffer.from(JSON.stringify(j, null, 2));
   }
-  const opis = Buffer.from('Changes made by Ductura Studio to the original wheel:\n' + bez.map((ime) => '- removed ' + ime + '\n').join('') + (fontovi ? `- removed its entry from ${fontovi.ime}\n` : '') + '- updated RECORD and added this file\nEverything else is unmodified.\n');
-  const redci = tekst(record).split('\n').filter((r) => !bez.some((ime) => r.startsWith(ime + ',')))
+  const opis = Buffer.from('Changes made by Ductura Studio to the original wheel:\n' + bez.map((ime) => '- removed ' + ime + '\n').join('') + (fontovi ? `- removed entries of these files from ${fontovi.ime}\n` : '') + '- updated RECORD and added this file\nEverything else is unmodified.\n');
+  const redci = tekst(record).split('\n').filter((r) => !maknut(r.slice(0, r.indexOf(','))))
     .map((r) => (fontovi && r.startsWith(fontovi.ime + ',') ? otisak(fontovi.ime, popisFontova) : r));
   redci.splice(redci.findIndex((r) => r.startsWith(record.ime + ',')), 0, otisak(napomena, opis));
   const nesazet = (ime, sadrzaj) => {
@@ -72,7 +72,7 @@ export function bezDatoteka(b, bez) {
     }
     return { ime, opis: Buffer.concat([c, n]), lokalno: Buffer.concat([l, n, sadrzaj]) };
   };
-  const novi = zapisi.filter((z) => z !== record && !bez.includes(z.ime)).map((z) => (z === fontovi ? nesazet(z.ime, popisFontova) : z)).concat(nesazet(napomena, opis), nesazet(record.ime, Buffer.from(redci.join('\n'))));
+  const novi = zapisi.filter((z) => z !== record && !maknut(z.ime)).map((z) => (z === fontovi ? nesazet(z.ime, popisFontova) : z)).concat(nesazet(napomena, opis), nesazet(record.ime, Buffer.from(redci.join('\n'))));
   let mjesto = 0;
   for (const z of novi) { z.opis.writeUInt32LE(mjesto, 42); mjesto += z.lokalno.length; }
   const popisZapisa = Buffer.concat(novi.map((z) => z.opis)), zavrsetak = Buffer.from(b.subarray(kraj));

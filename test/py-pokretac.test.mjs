@@ -110,13 +110,16 @@ test('kotač bez datoteke: ostalo ostaje isto, RECORD i sažetak izmjena odgovar
   const novi = citaj(bezDatoteka(ulaz, ['x/f.ttf'])), N = 'x-1.dist-info/IZMJENE.txt';
   assert.deepEqual(Object.keys(novi), ['x/a.py', N, R]); assert.equal(novi['x/a.py'], 'a = 1\n'); assert.match(novi[N], /removed x\/f\.ttf/);
   assert.equal(novi[R], red('x/a.py', 'a = 1\n') + red(N, novi[N]) + R + ',,\n');
+  // Cijela mapa: ostaje datoteka čije ime samo počinje isto.
+  const u = citaj(bezDatoteka(zip({ 'x/d/1': 'a', 'x/d/e/2': 'b', 'x/d1': 'c', [R]: red('x/d/1', 'a') + red('x/d/e/2', 'b') + red('x/d1', 'c') + R + ',,\n' }), ['x/d/']));
+  assert.deepEqual(Object.keys(u), ['x/d1', N, R]); assert.equal(u[R], red('x/d1', 'c') + red(N, u[N]) + R + ',,\n'); assert.throws(() => bezDatoteka(ulaz, ['x/z/']), /nema datoteke/);
   // Gotov popis fontova matplotliba ne smije pokazivati na uklonjenu datoteku.
   const F = 'matplotlib/fontlist.json', T = 'matplotlib/mpl-data/fonts/ttf/a.ttf', popis = (...n) => JSON.stringify({ ttflist: n.map((x) => ({ fname: `fonts/ttf/${x}.ttf` })), afmlist: [] });
   const s = citaj(bezDatoteka(zip({ [T]: 'font', [F]: popis('a', 'b'), [R]: red(T, 'font') + red(F, popis('a', 'b')) + R + ',,\n' }), [T]));
-  assert.deepEqual(JSON.parse(s[F]), JSON.parse(popis('b'))); assert.match(s[N], /entry from matplotlib\/fontlist\.json/); assert.equal(s[R], red(F, s[F]) + red(N, s[N]) + R + ',,\n');
+  assert.deepEqual(JSON.parse(s[F]), JSON.parse(popis('b'))); assert.match(s[N], /entries of these files from matplotlib\/fontlist\.json/); assert.equal(s[R], red(F, s[F]) + red(N, s[N]) + R + ',,\n');
   assert.throws(() => bezDatoteka(ulaz, ['x/nema']), /nema datoteke/);
   const m = M['py-dodaci'].POPIS.paketi.datoteke.find((f) => f.ime.startsWith('matplotlib-'));
-  assert.deepEqual(plain(m.bez), ['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf']); assert.notEqual(m.sha256, m.izvorno.sha256);
+  assert.deepEqual(plain(m.bez), ['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf', 'matplotlib/mpl-data/sample_data/']); assert.notEqual(m.sha256, m.izvorno.sha256);
 });
 
 test('dodaci: svaki ima otisak, veličinu i izvor s inačicom; veličina na gumbu je zbroj', () => {
