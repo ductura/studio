@@ -58,7 +58,7 @@ const Board=(()=>{
    const board=promptMap(d.board);
    return list.map(o=>{
      if(o.prompt)return o;
-     const row=board.has(o.id)?null:(d.strokes||[]).flatMap(s=>s.media?.ai||[]).find(q=>q.id===o.id&&q.prompt),prompt=row?.prompt||board.get(o.id),title=o.title||row?.title;
+     const row=board.has(o.id)&&o.title?null:(d.strokes||[]).flatMap(s=>s.media?.ai||[]).find(q=>q.id===o.id&&q.prompt),prompt=row?.prompt||board.get(o.id),title=o.title||row?.title;
      return {...o,...(prompt?{prompt}:{}),...(title?{title}:{})};
    });
  }

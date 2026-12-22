@@ -211,3 +211,11 @@ test('sheme: oznake, poveznice, polja prototipa, predug unos i krive jedinice od
   bad('shema-nosaca', nosaci.prosta, (v) => { v.cvorovi[1].x = '2 m'; }, /broj bez jedinice/);
   bad('shema-nosaca', nosaci.prosta, (v) => { v.stapovi[0].do = 'nema'; }, /takvog čvora nema/);
 });
+
+test('sheme: naslov crteža ne gubi se na kasnijim koracima kad je shema i na platnu', () => {
+  const first = { id: 'g', tool: 'Alat', at: 1, prompt: 'upit', title: 'Izmišljeni nosač' }, later = { id: 'g', tool: 'Alat', at: 1 };
+  const strokes = [{ media: { ai: [first] } }, { media: { ai: [later] } }];
+  for (const board of [[], [{ item: { ai: { ...later, prompt: 'upit' } } }]]) {
+    assert.deepEqual(plain(Board.fill({ strokes, board }, [later])), [first], 'platno: ' + board.length);
+  }
+});
