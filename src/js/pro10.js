@@ -308,7 +308,7 @@ function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
    sync();repaint();return true;
  }
  function ensure(){
-   if(reviewing||!commit('Stanje rada'))return false;
+   if(reviewing||Broj13.refused(panel,report)||!commit('Stanje rada'))return false;
    flush();return true;
  }
  function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}

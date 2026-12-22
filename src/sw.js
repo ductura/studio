@@ -30,6 +30,7 @@ const SHELL = [
   'js/main.js',
   'js/ucitavanje.js',
   'js/studiji.js',
+  'js/broj13.js',
   'js/labs.js',
   'js/board.js',
   'js/boardui.js',

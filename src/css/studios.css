@@ -863,7 +863,7 @@
  #dialog[data-page=studios] #contents .studioInner .baseExample10{min-height:27px}
 }
 #dialog[data-page=pro10] #contents textarea.f10code{min-height:clamp(174px,29dvh,350px);width:100%;font:16px/1.53 ui-monospace,Menlo,monospace;background:var(--c-13181f)}
-#dialog[data-page=pro10] #contents .f10grid input[type=number]{padding:6px 3px;min-height:36px;font-variant-numeric:tabular-nums}
+#dialog[data-page=pro10] #contents .f10grid input[data-broj]{padding:6px 3px;min-height:36px;font-variant-numeric:tabular-nums}
 #dialog[data-page=pro10] #contents .proForm10 .f10swatch{padding:0;min-width:32px;min-height:32px;border-radius:50%}
 /* ==== engineering10 ==== */
 #contents .proForm10 .engLabel10{display:flex;flex-direction:column;align-items:stretch;padding:0;gap:4px;line-height:1.28;color:#c9cacc;font-size:14px}
@@ -897,7 +897,8 @@
 #contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:var(--c-ff867c);background:#ff867c10}
 .sigRead10{padding:10px 12px;background:#101314;color:#a6e2d2;border-radius:10px;font-size:14px;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
 #contents label.sigValue10{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}
-#contents .sigValue10 input[type=number]{width:118px}
+#contents .sigValue10 input[data-broj]{width:118px}
+#contents .brojGreska{flex-basis:100%;grid-column:1/-1;text-align:left;color:var(--gold);font-size:13px}
 /* ==== fields10 ==== */
 #contents .f10row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 #contents label.f10field{display:grid;grid-template-columns:1fr;gap:5px;min-width:0;font-size:14px;color:var(--c-c5c6c7);text-align:left;padding:0}
@@ -913,13 +914,13 @@
 #contents .f10frames .f10action span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:108px;padding:3px 4px}
 #contents .f10frames .f10action[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #contents .f10grid{display:grid;grid-template-columns:22px repeat(4,minmax(45px,1fr));align-items:center;gap:5px 3px;text-align:right;font-size:12px;color:var(--c-b9babc);overflow:auto;max-width:100%}
-#contents .f10grid input[type=number]{min-width:0;width:100%;padding:6px 3px;text-align:right;appearance:textfield;min-height:36px;border-radius:6px;font-size:15px}
+#contents .f10grid input[data-broj]{min-width:0;width:100%;padding:6px 3px;text-align:right;appearance:textfield;min-height:36px;border-radius:6px;font-size:15px}
 #contents .f10grid input::-webkit-inner-spin-button,#contents .f10grid input::-webkit-outer-spin-button{appearance:none;margin:0}
 #contents .f10grid span{padding:0 3px}
 #contents textarea.f10code{min-height:224px;width:100%;max-width:100%;resize:vertical;overflow:auto;white-space:pre;tab-size:4;user-select:text;-webkit-user-select:text;background:var(--c-13181f);border:1px solid var(--white-22);color:#eeefea;font:15px/1.53 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px}
 #contents .f10row button.f10swatch{padding:0;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;border:1px solid var(--white-11);margin:2px}
 #contents button.f10swatch[aria-pressed=true]{outline:2px solid var(--white);outline-offset:2px}
-@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
+@media(max-width:735px){#contents .f10grid input[data-broj],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
 /* Programiranje: pokretanje i ispis (py-sucelje.js) */
 #contents .pyStanje{flex:1 1 150px;min-width:0;font-variant-numeric:tabular-nums}
 #contents .pyUnos{display:flex;align-items:end;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid var(--gold-66);border-radius:10px}
