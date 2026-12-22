@@ -205,6 +205,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] .proRight10{max-height:none;padding:0;overflow:visible}
  #dialog[data-page=pro10] :is(.proReplay10,.proInfo10){order:1}
  #dialog[data-page=pro10] .sigRow10 .sigBtn10{flex-basis:40%}
+ /* „Moj postupak” nema crteža uz koji bi se radilo: reci dobivaju cijelu širinu, a slika postupka je na kraju. */
+ #dialog[data-page=pro10] #contents:has(.mat14work){grid-template-columns:minmax(0,1fr)}
+ #dialog[data-page=pro10] #contents:has(.mat14work) :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:1}
+ #dialog[data-page=pro10] #contents:has(.mat14work) .proView10{position:relative;z-index:0;grid-area:auto;order:2;width:min(100%,130dvh);margin:0 auto}
 
  /* Platno preko cijelog zaslona: Natrag, alati i Zatvori u istom retku. */
  #dialog[data-page=board]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0 calc(8px + var(--sr)) calc(4px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}

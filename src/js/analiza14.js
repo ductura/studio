@@ -2,7 +2,7 @@
 // Numeric analysis of a function of x on an interval: breaks (poles, holes, jumps, ends of the domain), limits, zeros,
 // extrema, inflections, asymptotes, definite integral and curve sampling. Works on expression trees of Izraz14, no DOM.
 // Everything is found on the given interval only, and a result that cannot be established reliably is reported as unknown.
-const Analiza14=(()=>{
+const Analiza14Core=()=>{
 const EPS=Number.EPSILON,I=()=>Izraz14;
 const near=(a,b,t=1e-9)=>Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b));
 const uniq=(a,t)=>a.sort((x,y)=>x-y).filter((x,i)=>!i||x-a[i-1]>t);
@@ -314,5 +314,5 @@ function closed(v){
  const w=rational(k/r[1],1000);return n>400?'':part(w[0],w[1],'√'+n);
 }
 return {bind,roots,limit,breaks,study,asymptotes,parity,integral,trace,curve,contour,number,closed,rational};
-})();
+},Analiza14=Analiza14Core();
 if(typeof module!=='undefined')module.exports=Analiza14;
