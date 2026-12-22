@@ -151,3 +151,9 @@ test('asimptote ostalih funkcija nalaze se iz limesa', () => {
   near1('sqrt(x^2+1)/3', [[1 / 3, 0, 1], [-1 / 3, 0, -1]]);
   near1('x+e^(-x)', [[1, 0, 1]]);
 });
+
+test('derivacija nema asimptotu na strani na kojoj funkcija nije definirana', () => {
+  const lines = (f) => [...A.asymptotes(A.study(I.parse("f'(x)", { funcs: { f: I.parse(f) } }), {}, -10, 10))].filter((l) => l.x === undefined);
+  for (const f of ['ln x', 'x^2/2+ln x', 'x^2/2+ln(x-3)', 'x+ln(x)']) assert.deepEqual([...lines(f)].map((l) => l.side), [1], f);
+  assert.equal(lines('x^3/(x^2+1)').length, 2, 'racionalna funkcija zadržava obje strane');
+});

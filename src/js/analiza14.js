@@ -245,7 +245,9 @@ function fraction(r){
  const fits=(P,Q)=>!Q.length||big(P)||big(Q)?null:[P,Q];
  if(r.t==='num'){const m=/^(\d*)[.,]?(\d*)$/.exec(r.s);return m&&m[1]+m[2]?fits(trim([BigInt(m[1]+m[2])]),[10n**BigInt(m[2].length)]):null;}
  if(r.t==='sym')return r.n==='x'?[[0n,1n],[1n]]:null;
- if(r.t==='par'||r.t==='mask')return fraction(r.a);
+ if(r.t==='par')return fraction(r.a);
+ // f'(x) is defined only where f is: ln x has no left side although 1/x has one
+ if(r.t==='mask')return fraction(r.m)&&fraction(r.a);
  if(r.t==='call')return fraction(r.b);
  if(r.t==='neg'){const u=fraction(r.a);return u&&[u[0].map(v=>-v),u[1]];}
  if(!['add','sub','mul','div','pow'].includes(r.t))return null;
@@ -275,7 +277,8 @@ function ratio(n,d){
   if(d>200n&&!(t%d)&&String(m*(t/d)).length<=15){const z=String(m*(t/d)).padStart(k+1,'0');text=z.slice(0,-k)+','+z.slice(-k);}
   else if(m<10n**12n&&d<10n**12n)text=m+'/'+d;
  }
- return {v,text:text===null?'≈ '+number(Math.abs(v)):text,neg:n<0n};
+ const a=Math.abs(v),[digits,power]=a.toExponential(5).split('e'),tiny=a>0&&a<1e-12; // number() writes these as 0
+ return {v,neg:n<0n,approx:text===null,text:text!==null?text:tiny?number(+digits)+' · 10'+[...power].map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''):number(a)};
 }
 // The line y = kx + l of a rational function, found by dividing the polynomials: {} when there is none, null when not rational.
 function quotient(raw){
