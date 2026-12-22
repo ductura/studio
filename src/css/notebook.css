@@ -99,6 +99,8 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 #app[data-view=both] #width{min-width:10%}
 #app[data-view=both] #writingTools{height:58px;margin:20px 12px 0}
 #app[data-view=both] #format{height:58px}
+/* U podijeljenom prikazu gumbi zadržavaju širinu, a traka se pomiče. */
+#app[data-view=both] #format>*{flex:none}
 .focus #writing{display:none}.focus #app[data-view=both] #toptools{height:46px;right:5px;width:50px}
 #replayText:empty:after{content:"Početak bilješke";font-style:italic;color:var(--sub);font-size:.9em}
 #replayText{cursor:default}
