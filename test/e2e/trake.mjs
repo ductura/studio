@@ -260,6 +260,13 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
+    // Stručni obrasci počinju izborom obrasca, bez slike: slika je na kartici Veze ispunjenog obrasca, pa se ondje mjeri.
+    if (key === 'forms') {
+      await page.tap('.obrCard button:has-text("Primjer")');
+      await page.tap('.obrTabs [data-tab=map]');
+      await page.evaluate(() => { dialog.scrollTop = 0; });
+      await buttons(page, `${size} ${key} veze`, '#dialog', min);
+    }
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
