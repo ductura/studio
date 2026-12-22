@@ -270,20 +270,66 @@ await tok('formula i popis: reprodukcija, pretraga, ispis, Word, paket, kopiranj
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+c'); await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.press('Enter'); await page.keyboard.press('ControlOrMeta+v');
   assert.equal(await body(page), ZADACI + ZADACI);
+  const cisti = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(cisti, /Vrijedi v = v_0 \+ a t\n[\s\S]*ponoviti x²\n/, 'običan tekst nosi zapis formule, bez znakova iz crteža');
+  // izrezivanje i lijepljenje natrag ne gubi formulu
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+x'); assert.doesNotMatch(await body(page), /data-math/); await page.keyboard.press('ControlOrMeta+v');
+  assert.equal(await body(page), ZADACI + ZADACI, 'izrezano i zalijepljeno');
+  // „Kopiraj tekst” iz pripreme za Ducturu: isti sadržaj natrag preko cijele bilješke
+  await page.evaluate((h) => { editor.innerHTML = h; recordText('typing'); }, ZADACI);
   await page.locator('#transfer').click(); await page.getByRole('button', { name: 'Odaberi sve' }).click(); await page.getByRole('button', { name: 'Kopiraj tekst' }).click();
-  await page.waitForFunction(() => /Tekst je kopiran/.test(document.querySelector('.totalWords').textContent)); await page.evaluate(() => close());
-  await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI + ZADACI, 'kopirani odlomci iz prijenosa');
-  // izrezivanje nosi formulu sa sobom, a poništavanje je vraća
-  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+v'); await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(editor.querySelector('p')); editor.focus(); getSelection().removeAllRanges(); getSelection().addRange(r); });
-  await page.keyboard.press('ControlOrMeta+x'); assert.doesNotMatch((await body(page)).split('</p>')[0], /data-math/); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI + ZADACI, 'izreži pa zalijepi');
+  await page.waitForFunction(() => /Tekst je kopiran/.test(dialog.textContent)); await page.evaluate(() => close());
+  await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI);
+  // izrezan samo sadržaj jednog odlomka, s formulom, vraća se na isto mjesto
+  await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(editor.querySelector('p')); editor.focus(); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.keyboard.press('ControlOrMeta+x'); assert.doesNotMatch((await body(page)).split('</p>')[0], /data-math/); await page.keyboard.press('ControlOrMeta+v'); assert.equal(await body(page), ZADACI, 'izreži pa zalijepi dio odlomka');
   // nepouzdan sadržaj u formuli ostaje običan tekst
   await page.locator('#editor').focus(); await page.keyboard.press('ControlOrMeta+End');
   await page.evaluate(() => { const t = new DataTransfer(); t.setData('text/html', '<p>x <span data-math="1" onclick="alert(1)">a<img src=x onerror=alert(1)>&lt;b&gt;</span></p>'); editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); });
   assert.match(await body(page), /<span data-math="">a&lt;b&gt;<\/span>/); assert.equal(await page.evaluate(() => editor.querySelectorAll('img').length), 0); await provjeri(page); await saved(page);
   const prije = await body(page); await page.reload(); await waitStorage(page); await page.evaluate(() => { if (dialog.open) close(); useDoc([...docs.values()].find((d) => d.name === 'Zadaci'), 'text'); });
-  assert.equal(await body(page), prije); await page.waitForFunction(() => { const l = [...editor.querySelectorAll('[data-math]')]; return l.length === 5 && l.every((n) => n.shadowRoot || n.classList.contains('plain14')); });
+  assert.equal(await body(page), prije); await page.waitForFunction(() => { const l = [...editor.querySelectorAll('[data-math]')]; return l.length === 3 && l.every((n) => n.shadowRoot || n.classList.contains('plain14')); });
   // točka umetanja iza formule koja završava redak, i nakon ponovnog otvaranja
   await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(editor.querySelector('p')); r.collapse(false); editor.focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }); await page.keyboard.type(' uvijek'); assert.match(await body(page), /a t<\/span> uvijek<\/p>/);
+});
+
+await tok('formula: poništavanje umetanja i uklanjanja, oznake upisane u zapis ostaju tekst', async (page) => {
+  await page.locator('#editor').click(); await page.keyboard.type('a '); await umetni(page, 'Formula'); await formula(page, 'x^2');
+  const s = await body(page); assert.match(s, /^<p>a.<span data-math="">x\^2<\/span><\/p>$/);
+  await page.locator('#undoText').click(); assert.doesNotMatch(await body(page), /data-math/);
+  await page.locator('#redoText').click(); assert.equal(await body(page), s);
+  await page.locator('#editor [data-math]').click(); await page.locator('#dialog').getByRole('button', { name: 'Ukloni formulu' }).click(); assert.doesNotMatch(await body(page), /data-math/);
+  await page.locator('#undoText').click(); assert.equal(await body(page), s); await page.waitForFunction(() => !!editor.querySelector('[data-math]').shadowRoot);
+  // oznake u zapisu formule nikad ne postaju elementi: ni u bilješci, ni u ponovljenom crtežu, ni u Wordu
+  const zlo = 'a = "</span><img src=x onerror=alert(1)>"';
+  await page.keyboard.press('ControlOrMeta+End'); await page.locator('#editor').focus(); await umetni(page, 'Formula'); await formula(page, zlo);
+  assert.match(await body(page), /<span data-math="">a = "&lt;\/span&gt;&lt;img src=x onerror=alert\(1\)&gt;"<\/span>/);
+  assert.deepEqual(await page.evaluate(() => [editor.querySelectorAll('img').length, [...editor.querySelectorAll('[data-math]')].flatMap((n) => [...(n.shadowRoot?.querySelectorAll('img') || [])]).length]), [0, 0]);
+  await provjeri(page);
+  const word = await page.evaluate(async () => { await Ucitavanje.treba('formula'); const r = document.createElement('section'); r.innerHTML = doc.body; return await WordFile.create(Draft.blocks(r), []).text(); });
+  assert.ok(!word.includes('<img'), 'ni u Wordu');
+});
+
+await tok('formula na mobitelu: otvorena tipkovnica, polje, pregled i gumbi dostupni', async (page) => {
+  await page.locator('#editor').tap(); await page.keyboard.type('Put '); await page.locator('#insertMenu').tap(); await page.locator('#insert14').getByRole('button', { name: 'Formula', exact: true }).tap();
+  const dlg = page.locator('#dialog'), polje = dlg.getByLabel('Zapis formule');
+  await page.setViewportSize({ width: 390, height: 480 }); // tipkovnica na zaslonu smanjuje prozor
+  await polje.fill('s = v t');
+  assert.equal(await polje.evaluate((n) => n === document.activeElement), true);
+  await dlg.getByRole('button', { name: 'Kvadrat' }).tap(); assert.equal(await polje.evaluate((n) => n === document.activeElement), true, 'tipka sa znakom ne zatvara tipkovnicu');
+  assert.equal(await polje.inputValue(), 's = v t^2');
+  const mjere = await dlg.evaluate((d) => ({ sirina: document.documentElement.scrollWidth, dijalog: d.scrollWidth - d.clientWidth, male: [...d.querySelectorAll('.formulaKeys14 button')].filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).length }));
+  assert.deepEqual(mjere, { sirina: 390, dijalog: 0, male: 0 });
+  for (const el of [polje, dlg.locator('.formulaView14'), dlg.getByRole('button', { name: 'Umetni', exact: true })]) { await el.scrollIntoViewIfNeeded(); const r = await el.boundingBox(); assert.ok(r.y >= 0 && r.y + r.height <= 480, JSON.stringify(r)); }
+  await dlg.getByRole('button', { name: 'Umetni', exact: true }).tap(); assert.match(await body(page), /<span data-math="">s = v t\^2<\/span>/);
+}, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+await tok('stara bilješka: otvara se i sprema nepromijenjena', async (page) => {
+  const stara = '<h1>Naslov</h1><ul><li>prvo</li><li><span data-ink="red">drugo</span></li></ul><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><div data-box="note"><p>c</p></div><p>kraj</p>';
+  await page.evaluate((h) => { const d = doc; d.name = 'Stara'; d.edits.push(Draft.delta('', h, 1000, 'typing')); d.body = h; d.schemaVersion = 14; storeDoc(d); useDoc(d, 'text'); }, stara); await saved(page);
+  await page.reload(); await waitStorage(page); await page.evaluate(() => { if (dialog.open) close(); useDoc([...docs.values()].find((d) => d.name === 'Stara'), 'text'); });
+  await page.locator('#editor li').first().click({ position: { x: 4, y: 8 } });
+  assert.deepEqual(await page.evaluate(() => [doc.body, doc.edits.length, Draft.version(doc), editor.querySelectorAll('[data-check],[data-done],[data-math]').length]), [stara, 1, 14, 0]);
 });
 
 await tok('nepouzdana oznaka: Draft.clean zadržava samo imena s popisa', async (page) => {

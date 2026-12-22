@@ -112,12 +112,12 @@ export function paste(editor, html) {
   const t = document.createElement('template'); t.innerHTML = Draft.safe(html);
   const list = [...t.content.children], at = where(editor);
   if (at) { if (list.length !== 1 || list[0].nodeName !== 'TABLE') return false; fill(editor, at, list[0]); return true; }
-  const first = host(editor, { endContainer: r.startContainer, endOffset: r.startOffset });
+  const first = r.collapsed ? null : host(editor, { endContainer: r.startContainer, endOffset: r.startOffset });
   r.deleteContents();
   let p = host(editor, r);
   if (!p) editor.append(p = emptyP());
-  // Odabir preko više odlomaka ostavlja prazan prvi.
-  if (first && first !== p && first.isConnected && blank(first)) first.remove();
+  // Odabir preko više blokova ostavlja ispražnjeni prvi; inače bi ostao prazan naslov iznad zalijepljenog.
+  if (first && first !== p && first.parentNode && first.nodeName !== 'TABLE' && blank(first)) first.remove();
   if (list.length === 1 && list[0].nodeName === 'P') {
     if (blank(p) && p.nodeName !== 'UL' && p.nodeName !== 'OL') { p.replaceChildren(); r.setStart(p, 0); r.collapse(true); }
     const last = list[0].lastChild; r.insertNode(list[0]); list[0].replaceWith(...list[0].childNodes);

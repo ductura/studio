@@ -126,6 +126,16 @@ Od P-088 rječnik ima i tri oznake s imenom iz zatvorenog popisa (`Draft.INKS`, 
 | `<div data-box="…">` okvir, samo na vrhu bilješke, sadrži cijele odlomke | `definition`, `exam`, `example`, `note`, `question` |
 | `<table><tbody><tr>` s ćelijama `<th>` i `<td>` | bez atributa; na vrhu bilješke ili u okviru, svi redci iste duljine, u ćeliji samo tekst, oznake i `<br>`, zaglavlje je samo cijeli prvi redak |
 
+Inačica 15 dodaje formule i popise za označavanje:
+
+| Oznaka | Značenje |
+| --- | --- |
+| `<span data-math="">` | formula; unutra je samo upisani zapis (najviše 400 znakova, `Draft.MAX_MATH`), bez oznaka |
+| `<ul data-check="">` | popis za označavanje |
+| `<li data-done="">` | označena stavka tog popisa |
+
+Crtež formule nije u zapisu: `formula14.js` ga pri prikazu slaže kao MathML u shadow rootu, pa pretraga, brojač riječi i povijest čitaju upisani zapis. Pri kopiranju i izrezivanju u međuspremnik ide zapis, ne crtež. Word dobiva jednadžbu (Office Math), a zapis koji se ne može pročitati ostaje običan tekst. U popisu za označavanje Word, paket i kopirani običan tekst stanje nose znakom ☐ ili ☑ ispred stavke.
+
 Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
 
 Izmjena `edits[i]`:
@@ -151,8 +161,6 @@ Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače grešk
 | Nešifrirana kopija, kopija cijele bilježnice, usklađivanje | `Draft.validate` odbija tekst; ništa se ne uvozi, ostali radovi iz bilježnice se uvoze |
 
 Bez oznake u `_log13` stara bi inačica rad prihvatila, a zatim bi pri otvaranju pala s tekstom drugog rada na zaslonu i mogla bi ga spremiti preko novoga. Novi elementi rječnika zato uvijek podižu `Draft.VERSION`, a `TOP8` u `devices.js` ide s njim.
-
-Formula se u tekstu čuva samo kao upisani zapis (`<span data-math="">v = s/t</span>`, najviše 400 znakova), a crtež (MathML) nastaje pri prikazu i ne sprema se. Popis za označavanje je `<ul data-check="">`, a označena stavka `<li data-done="">`.
 
 ## 5. Platno (`board[]`)
 
