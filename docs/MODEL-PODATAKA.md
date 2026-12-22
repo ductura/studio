@@ -136,7 +136,7 @@ Inačica 15 dodaje formule i popise za označavanje:
 
 Crtež formule nije u zapisu: `formula14.js` ga pri prikazu slaže kao MathML u shadow rootu, pa pretraga, brojač riječi i povijest čitaju upisani zapis. Pri kopiranju i izrezivanju u međuspremnik ide zapis, ne crtež. Word dobiva jednadžbu (Office Math), a zapis koji se ne može pročitati ostaje običan tekst. U popisu za označavanje Word, paket i kopirani običan tekst stanje nose znakom ☐ ili ☑ ispred stavke.
 
-Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
+Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word, paket, kopirani i podijeljeni tekst dobivaju ga kao zaseban redak (i kad okvir sadrži samo crtež). Unos ili lijepljenje koje bi tekst učinilo duljim od 2.000.000 znakova (`Draft.MAX_BODY`) editor ne prima. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
 
 Izmjena `edits[i]`:
 
