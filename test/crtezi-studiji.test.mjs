@@ -115,6 +115,10 @@ test('podrijetlo: na svakom koraku studija, upit samo na prvom, a zapis i sažim
   const back = plain(Compact11.unpack(plain(Compact11.pack(Papers.pack(d)))));
   assert.deepEqual(back, plain(Papers.pack(d))); Papers.validate(run(ctx, 'structuredClone')(back));
   assert.deepEqual(plain(Board.fill(d, rows[1].media.ai)), [ai]); assert.equal(Board.prompts(d), 1); assert.equal(Board.fill(d, undefined), null);
+  // Slika lista (paket, Word, platno) i varijanta od kasnijeg koraka nose isti upit i naslov.
+  assert.deepEqual(plain(Board.sheetOrigins(rows)), [ai]);
+  const branch = Pro10.fork(d, rows[1]);
+  assert.deepEqual(plain(Board.fill(branch, branch.strokes[1].media.ai)), [ai]);
 });
 
 test('podrijetlo: tekstni izvozi studija nose oznaku, a naziv alata ne može zatvoriti komentar ni ćeliju', async () => {

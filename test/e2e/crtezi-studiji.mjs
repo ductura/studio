@@ -37,11 +37,11 @@ const SIZES = [[320, 640], [390, 844], [740, 330], [1280, 800]].filter(([w, h]) 
 for (const [width, height] of SIZES) {
   const touch = width < 800, at = `${width}x${height}`;
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, acceptDownloads: true, reducedMotion: 'reduce' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
   const page = await ctx.newPage(), net = [];
   page.on('pageerror', (e) => { throw e; });
   page.on('request', (r) => { if (/^(https?|wss?):/.test(r.url())) net.push(r.url()); });
-  await page.goto(file); await ready(page);
+  // Ne kroz addInitScript: na file:// Chromium tada pri ponovnom učitavanju katkad izgubi cijeli localStorage.
+  await page.goto(file); await page.evaluate(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}')); await page.reload(); await ready(page);
   const press = async (b) => { if (touch) await b.tap(); else { await b.focus(); await page.keyboard.press('Enter'); } };
   for (const [step, c] of CASES.entries()) {
     const what = `${at} ${c.mode}`;
@@ -50,6 +50,15 @@ for (const [width, height] of SIZES) {
     await press(page.getByRole('button', { name: c.kind, exact: true }));
     await page.getByLabel('Što crtež treba prikazati').fill('Izmišljeni zadatak za ' + c.mode);
     assert.match(await page.getByLabel('Upit koji je složio Studio').inputValue(), /Izmišljeni zadatak/);
+    // Bez naziva alata stoji poruka uz polje, a zalijepljeni odgovor i vrsta prežive ponovno učitavanje.
+    if (!step) {
+      await page.getByLabel('Naziv alata koji si koristio').fill(''); await page.getByLabel('Odgovor AI alata').fill(c.answer);
+      await press(page.getByRole('button', { name: 'Provjeri i prikaži' }));
+      assert.match(await page.locator('#aiBezNaziva').innerText(), /Upiši naziv alata/, what);
+      await page.reload(); await ready(page); await page.evaluate(() => { close(); aiCrtez(); });
+      assert.equal(await page.getByLabel('Odgovor AI alata').inputValue(), c.answer, what + ' odgovor je sačuvan');
+      assert.equal(await page.getByRole('button', { name: c.kind, exact: true }).getAttribute('aria-pressed'), 'true');
+    }
     await page.getByLabel('Naziv alata koji si koristio').fill('Izmišljeni alat');
 
     // Sklop koji studio ne može izračunati: poruka i ispravak, bez umetanja.
