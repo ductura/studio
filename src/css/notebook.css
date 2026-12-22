@@ -53,7 +53,7 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 #editor [data-math]{cursor:pointer}#editor [data-math]:hover{box-shadow:0 0 0 2px var(--gold-24)}
 .prose [data-math].wide14{overflow-x:auto;overflow-y:hidden;vertical-align:middle}
 [data-math].plain14{font-family:ui-monospace,monospace;font-size:.88em}
-.formulaLabel14{display:grid;gap:6px}.formulaLabel14 input{box-sizing:border-box;width:100%}
+#contents .formulaLabel14{display:grid;gap:6px}#contents .formulaLabel14 input{box-sizing:border-box;width:100%}
 .formulaView14{min-height:64px;display:grid;align-items:center;overflow-x:auto;padding:8px 4px;font-size:22px;color:var(--text)}
 .formulaView14.old14{opacity:.45}
 .formulaKeys14{display:flex;flex-wrap:wrap;gap:6px}#contents .formulaKeys14 button{min-width:44px;min-height:44px;padding:0 8px}
