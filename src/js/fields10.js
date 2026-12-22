@@ -60,7 +60,7 @@ function register(key,initial,valid,paint,mount,describe){
     if(active!==e.pointerId)return;active=null;if(e.type==='pointerup')move(xy(e));end();
    };
   }
-  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,point:api.point,alive:()=>alive};
+  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,rename:api.rename,point:api.point,alive:()=>alive};
   const dispose=mount(ops);
   return ()=>{alive=false;dispose?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;canvas.style.cursor='';canvas.style.touchAction='';};
  }});

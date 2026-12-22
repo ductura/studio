@@ -29,6 +29,19 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 4. Izradi projekt, spremi, zatvori aplikaciju i otvori ponovno: projekt je tu.
 5. "Izvezi za Ducturu": paket se sprema u Datoteke.
 
+### Zvuk uz bilješku (P-089)
+
+Automatski testovi u WebKitu provjeravaju samo ono za što ne treba mikrofon: spremanje komada, spašavanje nakon pada, slušanje i skok u MP4-u, izvoz i brisanje. Snimanje, MP4 kakav zapisuje sam Safari, zaključan zaslon i poziv ne mogu provjeriti. Prođi oboje: Safari i aplikaciju dodanu na početni zaslon. Zapiši inačicu iOS-a.
+
+1. Zvuk, Počni snimati: prvo se vidi napomena o dopuštenju predavača, tek zatim pitanje iOS-a za mikrofon. Traka snimanja vidi se cijelo vrijeme, i nad dijalogom.
+2. Snimaj 2 minute i piši olovkom ili prstom. Zaustavi jednim dodirom. Poslušaj, skoči na sredinu i na kraj: zvuk svira od tog mjesta, a trajanje je točno.
+3. Snimaj i zaključaj zaslon na 1 minutu. Otključaj. Traka mora reći istinu: ako je mikrofon stao, piše „Mikrofon je prekinut” ili se snimanje nastavilo kao novi dio. Zvuk prije zaključavanja mora biti spremljen. Zapiši što se dogodilo.
+4. Isto s prelaskom u drugu aplikaciju na 1 minutu i s dolaznim pozivom.
+5. Snimaj i zatvori aplikaciju povlačenjem iz popisa. Otvori je: traka javlja koliko je spašeno, a gubi se najviše zadnjih nekoliko sekundi.
+6. Snimaj 60 minuta uz uključen zaslon: zapiši potrošnju baterije, veličinu i ostaje li zaslon uključen sam.
+7. Slušaj, pa dodirni riječ i potez: zvuk kreće odmah, bez drugog dodira, i odgovara onome što se tada govorilo. Tipkovnica se ne otvara. Dodirni nešto napisano poslije: piše da se zvuk tada nije snimao.
+8. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
+
 ### Safarijeva traka u vodoravnom položaju (iPhone, u pregledniku)
 
 1. U Safariju otvori Studio, otvori bilješku i položi mobitel vodoravno: na dnu piše "Povuci zaglavlje prema gore za cijeli zaslon".

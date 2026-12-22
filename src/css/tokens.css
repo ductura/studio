@@ -19,9 +19,19 @@
  --c-101113:#101113;--c-111214:#111214;--c-111314:#111314;--c-121314:#121314;--c-121416:#121416;--c-131416:#131416;--c-13181f:#13181f;--c-151617:#151617;
  --c-151618:#151618;--c-161616:#161616;--c-161719:#161719;--c-171410:#171410;--c-171717:#171717;--c-171719:#171719;--c-171819:#171819;--c-191611:#191611;
  --c-191a1c:#191a1c;--c-1a1b1d:#1a1b1d;--c-1c1d1f:#1c1d1f;--c-1f2021:#1f2021;--c-202123:#202123;--c-222326:#222326;--c-242527:#242527;--c-555555:#555555;
- --c-88888822:#88888822;--c-88888844:#88888844;--c-999999:#999999;--c-a3a5ab:#a3a5ab;--c-a6a8ac:#a6a8ac;--c-a9aaaf:#a9aaaf;--c-a9afb2:#a9afb2;--c-aaaaaa:#aaaaaa;
+ --c-88888822:#88888822;--c-88888844:#88888844;--c-88888877:#88888877;--c-999999:#999999;--c-a3a5ab:#a3a5ab;--c-a6a8ac:#a6a8ac;--c-a9aaaf:#a9aaaf;--c-a9afb2:#a9afb2;--c-aaaaaa:#aaaaaa;
  --c-adafb2:#adafb2;--c-b3c9df14:#b3c9df14;--c-b7c8bd:#b7c8bd;--c-b8b8b9:#b8b8b9;--c-b9babc:#b9babc;--c-b9bec0:#b9bec0;--c-c0c3c4:#c0c3c4;--c-c3c4c6:#c3c4c6;
  --c-c4c5c6:#c4c5c6;--c-c5c6c7:#c5c6c7;--c-cad9ee0a:#cad9ee0a;--c-d6d7d9:#d6d7d9;--c-e1c592:#e1c592;--c-e2c48e:#e2c48e;--c-e3c891:#e3c891;--c-e7e7e5:#e7e7e5;
  --c-eaca90:#eaca90;--c-eacb91:#eacb91;--c-ecece9:#ecece9;--c-eeede7:#eeede7;--c-eeeeee:#eeeeee;--c-efd5a8:#efd5a8;--c-fbfaf6:#fbfaf6;--c-ff867c:#ff867c;
- --c-ffe4ae:#ffe4ae;--c-fff4d8:#fff4d8
+ --c-ffe4ae:#ffe4ae;--c-fff4d8:#fff4d8;--c-31100d:#31100d;--c-f79e94:#f79e94;
+ /* Boje teksta, marker i okviri u bilješci (P-088); kontrast svakog para računa test/tekst14.test.mjs */
+ --ink-red:#ff9d94;--ink-orange:#f2b06a;--ink-green:#8fd6a8;--ink-blue:#9cc4ff;--ink-purple:#cdb1ff;
+ --mark-yellow:#544410;--mark-green:#1d4a33;--mark-blue:#1f4263;--mark-pink:#5c2a45;--mark-orange:#5e3714;
+ --box-definition:#192431;--box-exam:#2f1d1d;--box-example:#18281f;--box-note:#292418;--box-question:#241f30;
+}
+/* Iste boje na svijetlom papiru i u ispisu */
+.light .prose,#print13{
+ --ink-red:#a8261c;--ink-orange:#8a4600;--ink-green:#1a653b;--ink-blue:#1f4fa8;--ink-purple:#6b3aa8;
+ --mark-yellow:#ffe98a;--mark-green:#c3efcf;--mark-blue:#c9e3ff;--mark-pink:#ffd3e3;--mark-orange:#ffdcb0;
+ --box-definition:#eaf1fb;--box-exam:#fcebe9;--box-example:#e8f5ec;--box-note:#f8f0dc;--box-question:#f1ebfa;
 }

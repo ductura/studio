@@ -148,3 +148,26 @@ test('LaTeX i tekstualni opis odgovaraju onome što je na slici', () => {
   assert.equal(R.describe(calc([''])).title, 'Prazna koordinatna mreža.');
   assert.match(R.describe({ ...R.initial(), tab: 1 }).title, /Jedinstveno rješenje/);
 });
+
+test('Moj postupak: sprema se samo upisano, stari zapisi vrijede, slika i opis nemaju presuda', () => {
+  const old = R.initial();
+  assert.equal(old.steps, undefined);
+  assert.ok(R.valid(old), 'zapis bez postupka vrijedi kao prije');
+  assert.ok(!R.valid({ ...old, tab: 2 }), 'treći dio traži postupak');
+  const r = { ...R.initial(), tab: 2, steps: { kind: 1, task: 'x^2 = 6x', given: '', lines: ['x = 6', ''] } };
+  assert.ok(R.valid(r) && R.valid({ ...r, tab: 0 }));
+  for (const bad of [{ kind: 8 }, { kind: 1.5 }, { task: 'x'.repeat(401) }, { given: 5 }, { lines: [] }, { lines: Array(41).fill('x') }, { lines: [null] }]) assert.ok(!R.valid({ ...r, steps: { ...r.steps, ...bad } }), JSON.stringify(bad).slice(0, 40));
+  assert.deepEqual(plain(R.describe(r)), { title: 'Postupak za zadatak: x^2 = 6x.', head: ['Redak', 'Zapis'], rows: [['1', 'x = 6']] });
+  assert.equal(R.latex(r).length, 0);
+  const c = sheet(); R.paint(c.c, r);
+  const texts = c.texts.map((t) => (typeof t === 'string' ? t : t.t ?? t[0]));
+  assert.ok(texts.includes('x = 6'));
+  assert.ok(!/slijedi/i.test(texts.join(' ')));
+  assert.equal(exports.koraci14.LINES, 40); assert.equal(exports.koraci14.CHARS, 400); assert.equal(exports.koraci14.KINDS.length, 8);
+});
+
+test('Moj postupak: primjeri s pogreškom doista imaju pogrešku, a svaka vrsta ima uputu', () => {
+  const P = exports.postupak14, K = exports.koraci14;
+  for (const [name, kind, task, lines] of P.EXAMPLES) assert.notEqual(K.check({ kind, task, lines }).first, null, name);
+  for (const [kind] of K.KINDS) { assert.equal(P.HELP[kind].length, 2); assert.equal(K.check({ kind, task: P.HELP[kind][0], lines: [''] }).task, null, kind); }
+});

@@ -69,7 +69,7 @@ function inTrash(d){
  btn('Vrati u bilježnicu',async()=>{await Recovery11.revive(d.id).catch(()=>{});delete d.trashed;storeDoc(d,false);library();});
  btn('Trajno izbriši',()=>{
    modal('Trajno izbrisati bilješku?');
-   el('p','Bilješka „'+d.name+'” i njezina reprodukcija te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
+   el('p','Bilješka „'+d.name+'” i njezina reprodukcija, snimljeni zvuk te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
    const clear=btn('Trajno izbriši',async()=>{
      if(pending.has(d.id)){close();toast('Brisanje nije uspjelo. Bilješka je još u košu.');return;}
      clear.disabled=true;

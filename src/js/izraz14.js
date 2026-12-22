@@ -3,7 +3,7 @@
 // derivative, Taylor series and output as LaTeX or text. Pure functions, no DOM.
 //  raw tree   what the student typed; graphs and values always use it, so holes and the domain are never simplified away
 //  symbolic   canonical n-ary sums and products with exact rational coefficients; used for derivatives and series
-const Izraz14=(()=>{
+const Izraz14Core=()=>{ // its text also runs in the worker (radnik14.js), so it uses no other global than the cores before it
 // ---------- parser ----------
 const FN={sin:['sin'],cos:['cos'],tan:['tan','tg'],cot:['cot','ctg','cotg'],sec:['sec'],csc:['csc','cosec'],
  asin:['asin','arcsin'],acos:['acos','arccos'],atan:['atan','arctan','arctg'],acot:['acot','arccot','arcctg'],
@@ -54,14 +54,17 @@ function lex(src){
   const one={'·':'*','×':'*','∙':'*','÷':'/',':':'/','−':'-','–':'-','[':'(',']':')','{':'(','}':')','’':"'",'′':"'",',':';'}[c]||c;
   if(c==='√'){push('fn','sqrt',at,++i);out.at(-1).tight=true;}
   else if(c==='\\')fail('LaTeX naredbe ovdje ne rade. Piši običan zapis, na primjer (x+1)/(x-2).',at);
-  else if('+-*/^()|;<>≤≥=\'°'.includes(one))push('op',one,at,++i);
+  else if('+-*/^()|;<>≤≥=\'°'.includes(one)){push('op',one,at,++i);if(c===':'||c==='÷')out.at(-1).colon=true;}
   else fail('Znak „'+c+'” ne razumijem.',at);
  }
  push('end','',src.length,src.length);
  return out;
 }
-// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree.
-function parse(src,{funcs={}}={}){
+// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree. prime: (u)' is the derivative of u in x.
+// loose: the other reading of a line without brackets, 1/2x as 1/(2x) and e^2x as e^(2x).
+// colon: school notation, where a typed fraction of numbers belongs together after the sign :, 6 : 2/3 = 6 : (2/3). Without
+// this option : is the same as /. What can be read in two ways is then refused, and never guessed.
+function parse(src,{funcs={},prime=false,loose=false,colon=false}={}){
  if(typeof src!=='string'||!src.trim())fail('Upiši izraz, na primjer x^2 - 3x.',0);
  if(src.length>400)fail('Izraz je predug (najviše 400 znakova).',400);
  const T=lex(src);let p=0,bars=0,depth=0;
@@ -75,10 +78,17 @@ function parse(src,{funcs={}}={}){
   while(at('+')||at('-')){const t=T[p++].v==='+'?'add':'sub';a={t,a,b:product()};}
   depth--;return a;
  }
+ const twice=i=>fail('Ovo se može čitati na dva načina. Dodaj zagrade, na primjer (x/2) : (x/4) ili 6 : (2x).',T[i].at);
+ function divisor(i){ // what stands after the sign : at the token i
+  let b=unary();const number=r=>r.t==='num'||r.t==='neg'&&r.a.t==='num';
+  if(at('/')&&!T[p].colon){if(!number(b)||T[p+1].t!=='num')twice(i);p++;b={t:'div',a:b,b:unary()};if(b.b.t!=='num'||at('/')&&!T[p].colon)twice(i);}
+  if(starts())twice(i);return b;
+ }
  function product(){
-  let a=unary();
+  let a=unary(),slash=false;
   for(;;){
-   if(at('*')||at('/')){const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};}
+   if(colon&&at('/')){const i=p++,two=T[i].colon;if(slash&&!two)twice(i);a={t:'div',a,b:two?divisor(i):unary()};slash=!two;if(loose&&!two)while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
+   else if(at('*')||at('/')){slash=false;const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};if(loose&&t==='div')while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
    else if(starts()){
     if(T[p].t==='num'){
      const q=T[p-1],s=src.slice(q.at,q.end),v=src.slice(T[p].at,T[p].end);
@@ -96,7 +106,11 @@ function parse(src,{funcs={}}={}){
  function power(){
   let a=primary();
   while(eat('°'))a={t:'div',a:{t:'mul',a,b:{t:'sym',n:'π'}},b:{t:'num',s:'180'}};
-  return eat('^')?{t:'pow',a,b:unary()}:a;
+  let d=0;while(prime&&eat("'"))d++;
+  if(d)a={t:'mask',a:derivative(a,'x',Math.min(d,4)).raw,m:a};
+  if(!eat('^'))return a;
+  let b=unary();if(loose)while(starts()&&T[p].t!=='num')b={t:'mul',a:b,b:power()};
+  return {t:'pow',a,b};
  }
  function bare(){ // argument without brackets: sin 2x, ln x, sin x cos x
   const minus=eat('-');let a=power();
@@ -832,5 +846,5 @@ function literal(v){
 function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!c.k.includes('{')&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
 const latex=r=>tex(layout(r)),plain=r=>text(layout(r));
 return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,antiderivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
-})();
+},Izraz14=Izraz14Core();
 if(typeof module!=='undefined')module.exports=Izraz14;

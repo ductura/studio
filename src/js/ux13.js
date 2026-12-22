@@ -248,6 +248,7 @@ const Ux13=(()=>{
    ['Studiji','studio odaberi',()=>studios()],
    ['Platno','beskonačno platno ploča',()=>boardOpen()],
    ['Crtež uz AI alat','dijagram toka organigram mentalna mapa vremenska crta ai upit',()=>aiCrtez()],
+   ['Zvuk uz bilješku','snimi snimanje predavanje mikrofon audio slušaj',()=>zvuk13()],
    ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
    ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
    ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],
@@ -385,7 +386,7 @@ const Ux13=(()=>{
 
  // ---------- P-080: prečaci na tipkovnici ----------
  const KEYS=[
-  ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],
+  ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],['Ctrl+Shift+H','Marker na označenom tekstu'],['Tab','Sljedeća ćelija tablice'],['Escape pa Tab','Izlaz iz tablice'],
   ['P','Olovka'],['M','Marker'],['E','Gumica'],['[','Tanji potez'],[']','Deblji potez'],
   ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Page Up i Page Down','Pomak po stranici PDF-a i na susjednu stranicu'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
  ];
