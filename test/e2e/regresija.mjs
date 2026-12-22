@@ -18,7 +18,7 @@ try { ({ chromium } = await import('playwright')); } catch {
 }
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
 
 async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
   ctx ||= await browser.newContext({ viewport, acceptDownloads: true, bypassCSP: true });
@@ -318,7 +318,7 @@ await flow('mobilni prikaz: početna i studiji bez pogrešaka', async ({ page, c
   const m = await open('?primjer=kuca', { width: 390, height: 844 });
   await m.page.screenshot({ path: join(out, 'regresija_mob.png') });
   await studios(m.page);
-  assert.equal(await m.page.locator('.studioCard').count(), 12);
+  assert.equal(await m.page.locator('.studioCard').count(), 13);
   assert.deepEqual(m.errors, []);
   await m.ctx.close();
 });

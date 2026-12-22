@@ -900,6 +900,66 @@
 #contents .f10row button.f10swatch{padding:0;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;border:1px solid var(--white-11);margin:2px}
 #contents button.f10swatch[aria-pressed=true]{outline:2px solid var(--white);outline-offset:2px}
 @media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code{font-size:16px}}
+/* ==== statistika ==== */
+.statTabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+#contents .statTabs .f10action{flex:1 1 auto;min-height:44px}
+#contents .statTabs .f10action[aria-pressed=true],#contents .statChips .f10action[aria-pressed=true]{color:var(--gold);background:var(--gold-14);border-color:var(--gold-66)}
+#dialog[data-page=pro10] #contents button.statMain{color:var(--gold);border-color:var(--gold-66);font-weight:600}
+#contents .statWide{width:100%;gap:8px}
+#contents .statPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;width:100%;align-items:end}
+#contents :is(.statPick,.statBox) label.f10field{display:grid;gap:5px;font-size:14px}
+#contents :is(.statPick,.statBox) label.f10field :is(select,input){width:100%;max-width:100%;min-height:44px}
+#contents .statChips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;font-size:14px;color:var(--c-c5c6c7)}
+#contents .statChips span{width:100%}
+#contents .statChips .f10action{min-height:40px;max-width:100%}
+#contents .statMore{display:flex;flex-wrap:wrap;gap:2px 20px;width:100%}
+#contents label.statCheck{display:flex;align-items:center;gap:9px;font-size:14px;padding:4px 0;color:var(--c-c5c6c7)}
+.statGrid,.statTable{overflow:auto;max-width:100%;scrollbar-width:thin}
+.statGrid{width:100%;max-height:62dvh;border:1px solid var(--white-15);border-radius:10px;background:var(--c-13181f)}
+.statGrid table{border-collapse:separate;border-spacing:0;min-width:100%}
+.statGrid :is(th,td){padding:0;border-bottom:1px solid var(--white-0f);border-right:1px solid var(--white-0f);min-width:92px}
+.statGrid tr>th:first-child{position:sticky;left:0;z-index:1;min-width:50px;background:var(--c-13181f)}
+.statGrid thead th{position:sticky;top:0;z-index:2;background:var(--panel)}
+.statGrid thead th:first-child{z-index:3;background:var(--panel)}
+#dialog[data-page=pro10] #contents .statGrid input{width:100%;min-width:84px;min-height:38px;border:0;border-radius:0;background:none;padding:4px 9px;font-size:15px;font-variant-numeric:tabular-nums}
+#dialog[data-page=pro10] #contents .statGrid input.statMissing{color:var(--muted);text-decoration:line-through}
+#dialog[data-page=pro10] #contents .statGrid button{border:0;border-radius:0;background:none;width:100%;margin:0}
+#contents .statGrid .statName{display:grid;justify-content:start;gap:1px;text-align:left;padding:7px 9px;max-width:190px}
+#contents .statGrid .statName :is(strong,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#contents .statGrid .statName small{font-size:12px;color:var(--muted);margin:0}
+#dialog[data-page=pro10] #contents .statGrid .statName[aria-pressed=true]{box-shadow:inset 0 -3px var(--gold);color:var(--gold)}
+#contents .statGrid .statRow{color:var(--muted);min-height:38px;padding:4px}
+#dialog[data-page=pro10] #contents .statGrid .statDrop{color:var(--gold)}
+.statBox,.statStack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.statBox{width:100%}
+.statBox+.statBox{border-top:1px solid var(--white-15);padding-top:14px}
+#contents .statBox h3{margin:0;font-size:16px;letter-spacing:-.01em}
+#contents .statBox :is(p,small){margin:0}
+.statLabels{display:grid;gap:10px;min-width:0;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#contents .statPaste{width:100%;min-height:130px;font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto}
+.statPreview:empty{display:none}
+#contents .statPreview{display:grid;gap:6px;font-size:14px;overflow-wrap:anywhere}
+.statPreview ul{margin:0;padding-left:18px}
+#contents .statSaid{display:grid;gap:8px;font-size:16px;line-height:1.5;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+#contents .statDemo{margin:0;color:var(--gold);font-size:14px}
+.statTable table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;border-block:1.5px solid var(--white-33);min-width:100%}
+.statTable :is(th,td){padding:6px 5px;text-align:right;white-space:nowrap;font-weight:400}
+.statTable thead th{border-bottom:1px solid var(--white-33);color:var(--muted)}
+.statTable :is(th,td):first-child{text-align:left;padding-left:2px}
+.statTable tbody th{white-space:normal;min-width:104px}
+.statNotes{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px;line-height:1.45}
+.statNote{padding-left:11px;border-left:3px solid var(--white-26)}
+.statNote.warn{border-color:var(--gold)}
+.statNote.warn strong{color:var(--gold)}
+.statNote.ok{border-color:#2f9e80}
+#contents .statNote button{display:block;margin-top:7px}
+.statGuide{width:100%;max-width:720px;display:grid;gap:14px;padding:8px 2px}
+.statGuide ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.statGuide ol li{display:grid;gap:3px;justify-items:start}
+#contents .statGuide h3{margin:0;font-size:21px}
+.statAnswers{display:grid;gap:8px}
+#dialog[data-page=pro10] #contents .statAnswers button{text-align:left;justify-content:flex-start;min-height:52px;font-size:16px;padding:10px 16px}
+
 /* Statika nosača (nosaciui.js) */
 #contents .stkRow{display:flex;flex-flow:row wrap;gap:6px;width:100%;justify-content:center}
 #contents .stkRow+.stkRow{margin-top:2px}
