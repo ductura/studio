@@ -1,0 +1,23 @@
+name: istraga
+on:
+  push: { branches: [claude/trusting-galileo-6cc3g1-lezece-istraga] }
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: { PREGLEDNIK: webkit }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps webkit
+      - run: npm run build && cp dist/ductura-studio.html /tmp/prije.html
+      - run: node istraga.mjs /tmp/prije.html prije
+      - run: node -e "const f=require('fs'),p='src/js/ljuska/dijalog.js',s=f.readFileSync(p,'utf8'),a='if(!dialog.open)dialog.showModal();';if(!s.includes(a))process.exit(1);f.writeFileSync(p,s.replace(a,a+'dialog.scrollTop=0;'))" && npm run build
+      - run: node istraga.mjs dist/ductura-studio.html poslije
+      - if: ${{ !cancelled() }}
+        run: node test/e2e/trake.mjs --lezece
