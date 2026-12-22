@@ -17,7 +17,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
   const dialog = page.locator('#dialog'), press = async (l) => { await l.scrollIntoViewIfNeeded(); await (touch ? l.tap() : l.click()); }, button = (n) => dialog.getByRole('button', { name: n, exact: true });
-  const state = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state)), alert = page.locator('.proAlert10'), box = page.locator('.tablName');
+  const state = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state)), alert = page.locator('#traka14'), box = page.locator('.tablName');
   const go = async (a) => { await box.fill(a); await box.press('Enter'); }, card = page.locator('.tablChart'), read = card.locator('.tablRead').first();
   const open = async (part) => { const d = page.locator('.tablFold', { has: page.locator('summary', { hasText: new RegExp('^' + part + '$') }) }); if (!await d.evaluate((e) => e.open)) await press(d.locator('summary')); };
   // Svaki vidljivi gumb i polje: dovoljno velik, unutar zaslona i ničim prekriven kad se do njega dođe.
@@ -61,7 +61,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     // PNG, slika u tekstu, .xlsx i ponovno čitanje
     const download = async (l) => { const [d] = await Promise.all([page.waitForEvent('download'), press(l)]); return [d.suggestedFilename(), readFileSync(await d.path())]; };
     const [png, bytes] = await download(button('PNG')); assert.equal(png, 'Prihod, trošak i dobit.png'); assert.equal(bytes.readUInt32BE(16), 2400);
-    await press(button('Dodaj u tekst')); await page.waitForFunction(() => /na kraju teksta/.test(document.querySelector('.proAlert10').textContent)); assert.equal(await page.evaluate(() => editor.querySelectorAll('[data-fig]').length), 1); assert.equal((await state()).sheets[0].charts[0].f, 1);
+    await press(button('Dodaj u tekst')); await page.waitForFunction(() => /na kraju teksta/.test(['trakaPoruka', 'trakaPotvrda'].map((i) => document.getElementById(i).textContent).join(' ').trim())); assert.equal(await page.evaluate(() => editor.querySelectorAll('[data-fig]').length), 1); assert.equal((await state()).sheets[0].charts[0].f, 1);
     await press(button('Dodaj u tekst')); assert.equal(await page.evaluate(() => editor.querySelectorAll('[data-fig]').length), 1);
     const [, book] = await download(button('Izvezi .xlsx')); const back = await page.evaluate((b) => TablXlsx.read(new Uint8Array(b)).then((q) => q.book.sheets[0].charts.map((g) => [g.k, g.t, g.l, g.s.length])), [...book]); assert.deepEqual(back, [['line', 'Prihod, trošak i dobit', 'B7:B11', 3]]);
 

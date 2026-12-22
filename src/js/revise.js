@@ -256,8 +256,9 @@ async function openRetake10(d,q,example=false,previous=null){
    p.push(next);
  }
  cv.onpointerdown=e=>{
-   if(!loaded||!working||drag||e.button!==0||!Ink.input.accept(e))return;
+   if(!loaded||!working||drag||e.button!==0||!Ink.input.accept(e,t=>status.textContent=t))return;
    e.preventDefault();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,t:e.timeStamp};
+   Ink.input.hold(e,()=>{brush=drag=null;draw();});
    brush={op:mode,c:Revise10.colors[tone],w:width,p:[],at:Date.now()};addPt(e);draw();
  };
  cv.onpointermove=e=>{if(e.pointerId!==drag?.id)return;e.preventDefault();for(const m of Ink.samples(e))addPt(m);if(!drag.frame)drag.frame=requestAnimationFrame(()=>{if(drag)drag.frame=0;draw();});};

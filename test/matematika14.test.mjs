@@ -42,10 +42,16 @@ test('unos: pozivi drugih funkcija i njihovih derivacija', () => {
   assert.ok(Number.isNaN(I.compile(I.parse("g'(x)", { funcs }))({ x: -2 })));
 });
 
+test('broj e uz broj: samo zapis poput 1e-3 je dvosmislen', () => {
+  const e = Math.E;
+  for (const [s, v] of [['2e', 2 * e], ['2e^x', 2 * e ** 3], ['e^x', e ** 3], ['2e^-3', 2 * e ** -3], ['2e-x', 2 * e - 3], ['2e + 1', 2 * e + 1], ['1·e − 3', e - 3], ['1·e-3', e - 3], ['1e - 3', e - 3], ['1·10^(-3)', .001], ['2,5·10^4', 25000], ['2·e·3', 6 * e], ['x e-3', 3 * e - 3], ['2ex', 6 * e]]) close(value(s, { x: 3 }), v, 1e-14, s);
+});
+
 test('pogrešan unos daje hrvatsku poruku i mjesto pogreške', () => {
   const cases = [['', /Upiši izraz/], ['(x+1', /Nedostaje zatvorena zagrada/, 0], ['x+1)', /Višak zatvorene zagrade/, 3], ['x+', /nedovršen/], ['x2', /x\^2/, 1], ['3 4', /nedostaje znak/, 2], ['sim(x)', /Ne poznajem naziv „sim”/, 0],
     ['sin', /nedostaje argument/, 0], ['max(1,2)', /Zarez između znamenki je decimalni/], ['f(x)', /f još nije zadana/], ['sin^-1(x)', /arcsin/], ['x $ 2', /Znak „\$” ne razumijem/, 2], ['\\frac{1}{x}', /LaTeX/], ['x*/2', /Ovdje ne može stajati „\/”/, 2],
-    ['()', /Zagrada je prazna/], ['x=2', /Znak =/, 1], ['x<2', /ako\(/, 1], ['|x', /drugi znak \|/, 0], ['x,', /Zarez/], ['x'.repeat(401), /predug/], ['('.repeat(100) + 'x', /previše|presložen/], ['ako(x;1)', /uvjet/]];
+    ['()', /Zagrada je prazna/], ['x=2', /Znak =/, 1], ['x<2', /ako\(/, 1], ['|x', /drugi znak \|/, 0], ['x,', /Zarez/], ['x'.repeat(401), /predug/], ['('.repeat(100) + 'x', /previše|presložen/], ['ako(x;1)', /uvjet/],
+    ['1e-3', /Zapis „1e-3” nije jednoznačan. Za potenciju broja 10 piši 1·10\^\(-3\), a za broj e piši 1·e − 3\./, 0], ['x + 2,5E+4', /2,5·10\^4, a za broj e piši 2,5·e \+ 4/, 4], ['2e3', /2·10\^3, a za broj e piši 2·e·3/, 0], ['1e−3', /1·10\^\(-3\)/, 0]];
   for (const [s, re, at] of cases) {
     const e = error(s);
     assert.match(e.message, re, s);

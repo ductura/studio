@@ -9,15 +9,37 @@ var Pristup13=(()=>{
   const b=t.createTBody();for(const r of redovi){const tr=b.insertRow();r.forEach((x,i)=>{const td=document.createElement(i?'td':'th');if(!i)td.scope='row';td.textContent=x;tr.append(td);});}
   opis.replaceChildren(t);
  }
- function sazetak(s){
-  const d=[];
-  for(const [k,v] of Object.entries(s||{})){
-   if(typeof v==='number')d.push(k+' '+broj(v));
-   else if(typeof v==='boolean')d.push(k+' '+(v?'da':'ne'));
-   else if(typeof v==='string'&&v.length<=60)d.push(k+' '+v);
-   else if(Array.isArray(v))d.push(k+': '+v.length+' stavki');
-  }
-  return d.slice(0,24).join(', ');
+ // Hrvatska rečenica po studiju. Ključevi i sirove vrijednosti stanja ne idu čitaču zaslona.
+ const tocno=n=>Number(n).toLocaleString('hr-HR',{maximumSignificantDigits:4});
+ const imena=l=>l.map(x=>x.name).join(', ');
+ const OPIS={
+  code:s=>'datoteke '+imena(s.files)+'. Otvorena je '+s.files[s.i].name+'.',
+  cinema:s=>'kadrovi '+s.shots.map(q=>q.name+' ('+q.sec+' s)').join(', ')+'. Odabran je '+s.shots[s.i].name+'.',
+  fashion:s=>{const p=s.pieces[s.i],w=(typeof Pro10==='undefined'?null:Pro10.get('fashion')?.hemWidth)?.(p)??p.hem;return 'modela '+s.pieces.length+'. Odabran je '+p.name+': duljina '+p.d+', rukav '+p.sleeve+', struk '+p.waist+', širina ruba '+(w<p.hem?w+' (ograničena, upisano '+p.hem+')':p.hem)
+   +', tkanina '+['jednobojna','pruge','karirana','točkice','kose linije'][p.print]+', ovratnik '+['okrugli','V izrez','četvrtasti'][p.neck]+'.';},
+  anatomy:s=>['kostur','obris','vlastita slika'][s.layer]+(s.hide?', oznaka '+s.points.length+', nazivi su skriveni.'
+   :', oznake '+imena(s.points)+'.'+(s.points[s.i]?' Odabrana je '+s.points[s.i].name+'.':'')),
+  tech:s=>(s.cut?'presjek sklopa':'cijeli sklop')+', provrt '+tocno(s.bore)+' mm, duljina '+tocno(s.length)+' mm, vanjski promjer '+tocno(s.outer)+' mm, razmak dijelova '+tocno(s.spread)+' mm. Vidljivo: '
+   +[...['Osovina','Čahura','Prsten'].filter((_,i)=>s.mask&(1<<i)),...(s.more||[]).map((_,i)=>'Prsten '+(i+2))].join(', ')+'.',
+  arch:s=>{const kat=i=>i?i+'. kat':'prizemlje',n=s.levels.length,jedna=s.single||s.inside;
+   return (n===1?'prizemlje':jedna?'etaža '+kat(s.level)+' (od ukupno '+n+')':'sve etaže ('+n+')')+', pogled '+(s.inside?'iznutra':'izvana')
+    +', namještaja '+(jedna?s.levels[s.level].seats.length:s.levels.reduce((t,f)=>t+f.seats.length,0))+'.';},
+  art:s=>'slojevi '+s.layers.map(l=>l.name+(l.visible?'':' (skriven)')).join(', ')+'. Odabran je '+s.layers[s.idx].name+'. Podloga '+['glatka','papir','lan'][s.texture]+', '
+   +['bez vodilica','perspektiva s jednom točkom','perspektiva s dvije točke'][s.grid]+'.',
+  circuit:s=>{
+   if(!s.parts)return 'izvor '+tocno(s.volts)+' V, otpornici '+tocno(s.a)+' Ω i '+tocno(s.b)+' Ω, spojeni '+(s.parallel?'paralelno':'serijski')+'.';
+   const vrste={V:['Izvor','V'],R:['Otpornik','Ω'],L:['Žaruljica','Ω'],S:['Sklopka'],C:['Kondenzator','F'],H:['Zavojnica','H'],A:['Strujni izvor','A']};
+   return s.parts.map(p=>{const [ime,j]=vrste[p.type];return ime+(j?' '+Number(p.n).toLocaleString('hr-HR',{maximumFractionDigits:12})+' '+j:p.type==='S'?(p.n?' zatvorena':' otvorena'):'');}).join(', ')+'. Vodiča: '+s.wires.length+'.';},
+  music:s=>'tempo '+s.bpm+(s.notes?', instrument '+['Klavir','Flauta','Orgulje','Sintetizator','Gitara','Bas'][s.instrument]:'')+', nota '+(s.notes||s.seq).length+'.',
+  graphic:s=>{
+   if(!s.pages)return 'tekst '+[s.heading,s.sub,s.date].filter(Boolean).join(', ')+'.';
+   const items=s.pages[s.page].items,text=items.map(i=>i.text).filter(Boolean).join('; ').slice(0,300);
+   return 'stranica '+(s.page+1)+' od '+s.pages.length+', objekata '+items.length+'.'+(text?' Tekst: '+text+'.':'');},
+  model:s=>({gear:'zupčanik',vase:'vaza',plate:'ploča s provrtima',walls:'zidovi',parts:'tijela iz crteža',obj:'uvezen model'}[s.shape]||'tijelo')+'.'
+ };
+ function sazetak(key,s,naslov){
+  const ime=naslov||(typeof fields!=='undefined'&&fields[key]?.title)||{code:'Programiranje',cinema:'Film i animacija',fashion:'Modni dizajn',anatomy:'Anatomija',tech:'Tehničko crtanje',arch:'Arhitektura',art:'Likovni atelje',circuit:'Elektrotehnika',music:'Glazba',graphic:'Grafički dizajn',model:'3D model'}[key]||key;
+  try{return ime+': '+OPIS[key](s);}catch{return ime+'.';}
  }
  function opisi(canvas,key,s,naslov){
   if(!canvas||!canvas.isConnected||!s)return;
@@ -44,8 +66,8 @@ var Pristup13=(()=>{
      tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
    }
-   else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
-  }catch{o.textContent='';}
+   else o.textContent=sazetak(key,s,naslov);
+  }catch{o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+'.';}
  }
  // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
  let skala=1;
@@ -56,7 +78,7 @@ var Pristup13=(()=>{
   skala=w>0&&w<600?600/w:1;return prije;
  }
  const najmanjiTekst=()=>Math.min(24,12*skala);
- return {opisi,broj,skalaTeksta,najmanjiTekst};
+ return {opisi,sazetak,broj,skalaTeksta,najmanjiTekst};
 })();
 
 
@@ -209,7 +231,12 @@ var Tipkovnica13=(()=>{
  const vv=()=>window.visualViewport;
  const polje=e=>!!e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]):not([type=file]),textarea,select,[contenteditable=true],[contenteditable=""]');
  const dijalogOd=e=>e&&e.closest?e.closest('dialog[open]'):null;
- let postavljen=null;
+ let postavljen=null,prst=false,dodir=0;
+ // stranica se ne pomiče pod prstom: odgođeni pomak na polje ne smije doći između dodira i klika na gumb
+ const pomakni=(a,block)=>requestAnimationFrame(()=>{if(!prst)a.scrollIntoView({block,inline:'nearest'});});
+ document.addEventListener('pointerdown',()=>{prst=true;dodir++;},true);
+ for(const t of ['click','pointercancel'])document.addEventListener(t,()=>{prst=false;},true);
+ document.addEventListener('pointerup',()=>setTimeout(()=>{prst=false;},400),true);
  // Najveća visina rasporeda pri ovoj širini: niži raspored od nje znači da ga je smanjila tipkovnica (resizes-content).
  let puna={w:innerWidth,h:innerHeight};
  function smanjen(){
@@ -228,7 +255,7 @@ var Tipkovnica13=(()=>{
    ocisti();
    // raspored se smanjio sam (resizes-content): dovedi polje u vidljivi dio. Bez tipkovnice se ne pomiče ništa: fokus je
    // ili sam doveo polje u prikaz, ili ga je pozivatelj namjerno postavio uz preventScroll (npr. novi grafikon).
-   if(dovedi&&smanjen())requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'nearest'}));
+   if(dovedi&&smanjen())pomakni(a,'nearest');
    return;
   }
   if(postavljen&&postavljen!==d)ocisti();
@@ -236,7 +263,7 @@ var Tipkovnica13=(()=>{
   document.documentElement.classList.add('kbd13');
   document.documentElement.style.setProperty('--vvh13',Math.round(v.height)+'px');
   d.style.top=Math.round(v.offsetTop)+'px';d.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
-  requestAnimationFrame(()=>a.scrollIntoView({block:'center',inline:'nearest'}));
+  pomakni(a,'center');
  }
  function ocisti(){
   if(postavljen){postavljen.style.top='';postavljen.style.bottom='';postavljen=null;}
@@ -244,7 +271,7 @@ var Tipkovnica13=(()=>{
   document.documentElement.classList.remove('kbd13');
   document.documentElement.style.removeProperty('--vvh13');
  }
- document.addEventListener('focusin',e=>{if(dijalogOd(e.target)&&polje(e.target))setTimeout(()=>primijeni(true),320);});
+ document.addEventListener('focusin',e=>{if(dijalogOd(e.target)&&polje(e.target)){const n=dodir;setTimeout(()=>primijeni(n===dodir),320);}});
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!polje(document.activeElement))ocisti();},60));
  if(vv()){vv().addEventListener('resize',()=>primijeni(true));vv().addEventListener('scroll',()=>primijeni(false));}
  document.addEventListener('close',ocisti,true);// događaj close ne propagira, pa hvatanje u fazi snimanja

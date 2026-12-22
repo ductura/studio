@@ -463,13 +463,74 @@ const StatJezgra=(()=>{
  }
  const NONE=new Set(['','na','n/a','#n/a','#n/d','nan','null','.','-','–']);
  const blank=t=>NONE.has(t.trim().toLowerCase());
+ const tidyNumber=t=>t.trim().replace(/^[−–]/,'-').replace(/[\s\u00a0\u202f]/g,'').replace(/%$/,'');
+ // "1.234" and "1,234": one sign and exactly three digits after 1 to 999. The sign may be the decimal one or group thousands.
+ // The column decides which sign is its decimal one (`evidence`); what the column does not decide is reported on the screen.
+ const AMBIGUOUS=/^[+-]?[1-9]\d{0,2}([.,])\d{3}$/;
+ const ambiguous=text=>AMBIGUOUS.test(tidyNumber(text));
+ // The decimal sign these texts allow. mark: 'point' or 'comma'. strong: the sign is followed by a decimal part ("1.5", "0,125",
+ // "1.234,5"), which may also decide for another column; several groups alone ("1.234.567", an ID or an address) may not.
+ function evidence(texts){
+  const found={point:0,comma:0},strong={point:0,comma:0};
+  for(const t of texts){
+   const s=tidyNumber(t);if(AMBIGUOUS.test(s))continue;
+   let mark=null,part=true;
+   if(/^[+-]?[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(s))mark='point';
+   else if(/^[+-]?[1-9]\d{0,2}(\.\d{3})+,\d+$/.test(s))mark='comma';
+   else if(/^[+-]?[1-9]\d{0,2}(,\d{3}){2,}$/.test(s)){mark='point';part=false;}
+   else if(/^[+-]?[1-9]\d{0,2}(\.\d{3}){2,}$/.test(s)){mark='comma';part=false;}
+   else{const q=/^[+-]?\d*([.,])\d+(e[+-]?\d+)?$/i.exec(s);if(q)mark=q[1]==='.'?'point':'comma';}
+   if(mark){found[mark]++;if(part)strong[mark]++;}
+  }
+  const one=c=>c.point&&!c.comma?'point':c.comma&&!c.point?'comma':null;
+  return {mark:one(found),conflict:!!(found.point&&found.comma),strong};
+ }
  // A number written with a decimal point or a decimal comma; thousands may be grouped by the other sign or by spaces.
- function number(text,comma=true){
-  const t=text.trim().replace(/^[−–]/,'-').replace(/[\s\u00a0\u202f]/g,'');let s=t.endsWith('%')?t.slice(0,-1):t;
-  const group=comma?/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/:/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/;
-  if(group.test(s))s=s.replaceAll(comma?'.':',','');
-  if(comma)s=s.replace(',','.');
+ // A group never starts with 0. `how` settles "1.234" and "1,234": 'point' or 'comma' (the decimal sign; false means 'point'),
+ // 'decimal' or 'thousands' (whatever the sign). Without it the sign as written is the decimal one.
+ function number(text,how){
+  let s=tidyNumber(text);const q=AMBIGUOUS.exec(s);
+  if(q){
+   const mark=how===false?'point':how,thousands=mark==='thousands'||mark==='point'&&q[1]===','||mark==='comma'&&q[1]==='.';
+   s=thousands?s.replace(q[1],''):s.replace(',','.');
+  }else if(/^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s))s=s.replaceAll('.','').replace(',','.');
+  else if(/^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s))s=s.replaceAll(',','');
+  else s=s.replace(',','.');
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)&&Number.isFinite(+s)&&abs(+s)<=1e12?+s:null;
+ }
+ // One typed or pasted cell. State of its column: choice ('decimal'|'thousands', the student's switch), proven ('point'|
+ // 'comma', a decimal sign the column itself showed), hint ('comma' from another column), mixed (both signs were seen).
+ // A comma before three digits is a decimal unless the student chose thousands, since that is how the app shows numbers.
+ // Proof is only ever added: one value never replaces a proven sign or a choice. A single typed decimal comma (typed) is
+ // only a hint. noted {'.'|',': 'decimal'|'thousands'} is how the listed cells of the column stand; a new cell follows them.
+ function cellProve(state,texts,typed=false){
+  const next={choice:null,proven:null,hint:null,mixed:false,...state},e=evidence(texts),{point,comma}=e.strong;
+  if(!point&&!comma)return next;
+  if(typed&&!point&&!texts.some(t=>/\.\d{3},\d/.test(t))){if(!next.proven)next.hint='comma';return next;}
+  if(!next.proven&&!next.mixed){if(point&&comma)next.mixed=true;else next.proven=point?'point':'comma';}
+  // A plain decimal comma in a point column is how the app itself writes it; only "1.234,5" contradicts the point.
+  else if(next.proven==='comma'?point:next.proven==='point'&&texts.some(t=>/\.\d{3},\d/.test(t)))next.mixed=true;
+  return next;
+ }
+ function cellRead(text,state){
+  const next=cellProve(state,[text],true),conflict=next.mixed&&!state?.mixed,q=AMBIGUOUS.exec(tidyNumber(text));
+  if(!q)return {value:number(text),open:false,conflict,state:next};
+  const before={choice:null,proven:null,hint:null,mixed:false,...state},point=q[1]==='.';
+  const standing=before.noted?.[q[1]];
+  const how=before.choice||standing||(point&&(before.proven||before.hint)==='comma'?'thousands':'decimal');
+  const quiet=!before.choice&&!standing&&!before.mixed&&(point?!!before.proven:before.proven==='comma');
+  return {value:number(text,how),open:!quiet,conflict,state:next};
+ }
+ // What the app shows: the decimal comma, with one more zero where the column would read it back differently.
+ function cellShow(value,state){
+  const text=String(value).replace('.',',');
+  return cellRead(text,state).value===value?text:text+'0';
+ }
+ // Measurement level of a column of numbers: two kinds of whole numbers are categories, a few small ones an order.
+ function levelOf(good){
+  const kinds=new Set(good),whole=good.every(Number.isInteger);
+  if(whole&&kinds.size<=2)return 0;
+  return whole&&kinds.size<=7&&good.length>=2*kinds.size&&min(...good)>=0&&max(...good)<=10?1:2;
  }
  // Rows of a CSV text; quotes may hold the separator and line breaks. Empty rows are dropped unless `keep` is set.
  function cells(text,sep,keep=false){
@@ -495,29 +556,37 @@ const StatJezgra=(()=>{
  const unique=(name,used)=>{let n=name,i=2;while(used.has(n)){const tail=' '+i++;n=name.slice(0,LIMITS.name-tail.length)+tail;}used.add(n);return n;};
  // Text of a table -> {vars, notes, header, sep}. Text columns become codes 1..k with labels. A column that looks like a
  // name or a time stamp (nearly every value is different) is left out. A table over the limits throws RangeError.
+ // opt.point {source column: 'decimal'|'thousands'} overrides the reading of "1.234" and "1,234". `ambiguous` lists the columns
+ // that did not decide it themselves or were overridden, with texts and rows; `reading` says for each numeric variable how it was read and whether it decided that itself.
  function parseTable(text,opt={}){
   text=text.replace(/^\ufeff/,'');
   const sep=opt.sep||separator(text),raw=cells(text,sep),width=raw.reduce((w,r)=>max(w,r.length),0),notes=[];
   if(!raw.length)throw new RangeError('Nema podataka za uvoz.');
   const at=(r,j)=>(r[j]??'').trim();
   const comma=sep!==','&&raw.some(r=>r.some(c=>/^\s*[+\-−–]?[\d.\s\u00a0]*,\d+\s*%?\s*$/.test(c)));
-  const num=c=>number(c,comma),isText=c=>!blank(c)&&num(c)===null;
+  const num=c=>number(c,sep===','?'point':undefined),isText=c=>!blank(c)&&num(c)===null;
   const cols=Array.from({length:width},(_,j)=>j);
   const guess=cols.every(j=>blank(at(raw[0],j))||isText(at(raw[0],j)))&&cols.some(j=>{const first=at(raw[0],j);return isText(first)&&(raw.slice(1).some(r=>num(at(r,j))!==null)||raw.slice(1).every(r=>at(r,j)!==first));});
   const header=opt.header??guess,body=raw.slice(header?1:0),n=body.length;
   if(!n)throw new RangeError('Ispod naziva varijabli nema redaka s podacima.');
   if(n>LIMITS.rows)throw new RangeError('Tablica ima '+n+' redaka, a granica je '+LIMITS.rows+'.');
-  const used=new Set(),vars=[];
+  const used=new Set(),vars=[],doubt=[],reading=[],owns=cols.map(j=>evidence(body.map(r=>at(r,j))));
+  // What the other columns say, for a column that does not decide itself.
+  const others=j=>{const sum={point:0,comma:0};owns.forEach((e,i)=>{if(i!==j){sum.point+=e.strong.point;sum.comma+=e.strong.comma;}});return sum.point&&!sum.comma?'point':sum.comma&&!sum.point?'comma':null;};
   for(const j of cols){
-   const c=body.map(r=>at(r,j)),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
+   // Outside a comma separated file a comma stays the decimal sign: a point in another column never turns "3,361" into thousands.
+   const c=body.map(r=>at(r,j)),own=owns[j],other=own.mark||own.conflict?null:others(j),how=opt.point?.[j]||own.mark||(other==='point'&&sep!==','?'decimal':other)||(sep===','?'point':'decimal'),num=t=>number(t,how),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
    if(!filled.length){if(title)notes.push('Stupac „'+title+'” je prazan i nije uvezen.');continue;}
    const name=title||'Varijabla '+(j+1),nums=filled.map(num),good=nums.filter(v=>v!==null);
    let x,labels=[],level=2;
    if(good.length>=.8*filled.length){
     x=c.map(v=>blank(v)?null:num(v));
+    reading[vars.length]={choice:opt.point?.[j]||null,proven:own.mark,hint:other==='comma'?'comma':null,mixed:own.conflict};
+    const cells=c.flatMap((t,i)=>ambiguous(t)?[[i,t]]:[]);
+    if(cells.length&&(!own.mark||opt.point?.[j]))doubt.push({column:j,index:vars.length,name:unique(name,new Set(used)),how,cells});
+    if(own.conflict)notes.push('Stupac „'+name+'” ima i decimalne točke i decimalne zareze. Provjeri pročitane vrijednosti.');
     if(good.length<filled.length){const bad=filled.filter(v=>num(v)===null);notes.push('U stupcu „'+name+'” ćelije koje nisu brojevi ('+bad.length+', npr. „'+bad[0].slice(0,30)+'”) ostavljene su praznima.');}
-    const kinds=new Set(good),whole=good.every(Number.isInteger);
-    if(whole&&kinds.size<=2)level=0;else if(whole&&kinds.size<=7&&good.length>=2*kinds.size&&min(...good)>=0&&max(...good)<=10)level=1;
+    level=levelOf(good);
    }else{
     const kinds=[...new Set(filled.map(v=>v.slice(0,LIMITS.label)))].sort((a,b)=>a.localeCompare(b,'hr',{numeric:true}));
     if(kinds.length>LIMITS.labels||(kinds.length>12&&kinds.length>filled.length/2)){notes.push('Stupac „'+name+'” nije uvezen jer ima previše različitih tekstova ('+kinds.length+'), pa je vjerojatno ime, oznaka ili vrijeme.');continue;}
@@ -529,7 +598,7 @@ const StatJezgra=(()=>{
   if(!vars.length)throw new RangeError('Nema stupca s podacima koji se mogu analizirati.');
   if(vars.length>LIMITS.vars)throw new RangeError('Tablica ima '+vars.length+' varijabli, a granica je '+LIMITS.vars+'.');
   if(vars.length*n>LIMITS.cells)throw new RangeError('Tablica ima '+vars.length*n+' ćelija, a granica je '+LIMITS.cells+'. Uvezi samo stupce koje trebaš.');
-  return {vars,notes,header,sep,comma};
+  return {vars,notes,header,sep,comma,ambiguous:doubt,reading};
  }
  // Bytes of a file as text: UTF-8, UTF-16 with a mark, otherwise the Central European code page of older Excel files.
  function decode(bytes){
@@ -540,6 +609,6 @@ const StatJezgra=(()=>{
  }
  return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,lgamma,invert,nctCdf,nctLimits,tukeySf,tukeyPpf,
   mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,rmAnova,rmPairs,mannWhitney,wilcoxon,holm,kruskal,friedman,
-  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cells,separator,parseTable,decode};
+  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cellRead,cellShow,cellProve,ambiguous,evidence,levelOf,cells,separator,parseTable,decode};
 })();
 if(typeof module!=='undefined')module.exports=StatJezgra;

@@ -7,6 +7,8 @@ const Pro10=(()=>{
    if(modules.has(key)||!['initial','valid','mount','paint'].every(p=>typeof api[p]==='function'))throw Error(key);
    modules.set(key,api);
  }
+ // A studio that fails to draw is reported once, so that tests and the error log see it.
+ const logged=new Set(),logDraw=(key,e)=>{if(!logged.has(key)){logged.add(key);console.error('Studio '+key+': prikaz nije nacrtan ('+String(e?.message||e).slice(0,200)+')');}};
  function valid(key,s){try{return !!modules.get(key)?.valid(s);}catch{return false;}}
  function paint(c,key,s){
    // Studio čija skripta još nije učitana (P-017): ne crta, učita je u pozadini; sljedeće crtanje je prikazuje.
@@ -14,7 +16,11 @@ const Pro10=(()=>{
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
-   try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   // A record that cannot be drawn shows a card instead: the rest of the screen, opening and export go on.
+   const {save,restore}=c;let open=0;c.save=()=>{open++;save.call(c);};c.restore=()=>{open--;restore.call(c);};let failed=false;
+   try{modules.get(key).paint(c,s);}catch(e){failed=true;logDraw(key,e);}finally{c.save=save;c.restore=restore;while(open-->0)c.restore();if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   if(failed){c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.fillStyle='#e7e5e1';c.font='20px DM, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Ovaj prikaz nije moguće nacrtati.',300,180);c.restore();}
+   return !failed;
  }
  // `checked`: the caller has just validated this state. A studio may give a faster copy(state) than structuredClone.
  function record(key,state,label,sheet,op='change',checked=false){
@@ -72,6 +78,21 @@ const Pro10=(()=>{
    }
    return copy;
  }
+ // Studios whose saved state holds more than the picture shows (`notice` in the registry) say so, once each.
+ const notice=(mode,state)=>Studiji.get(mode)?.notice?.(state)||'';
+ function notices(v,out=new Set()){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)notices(q,out);}
+   else if(v&&typeof v==='object'){
+     const own=v.kind==='pro10'?v:v.pro;
+     if(own){const t=notice(own.mode,own.state);if(t)out.add(t);}
+     else for(const k of Object.keys(v))if(k!=='p')notices(v[k],out);
+   }
+   return [...out];
+ }
+ const warn=(d,parent)=>{for(const t of notices(d))el('p',t,parent);};
+ // One short line beside an export button of a screen that does not list what goes along.
+ const REMINDER='Rad sadrži stručni obrazac: prije slanja provjeri da u njemu nema podataka o stvarnim osobama.';
+ const remind=(d,parent)=>{if(notices(d).length)el('small',REMINDER,parent);};
  // A copy whose figures carry only what they show, as far as the studio allows it (`hidden` in studiji.js). Earlier steps too.
  const found=(mode,state)=>{try{return Studiji.hidden(mode,state);}catch{return [];}};
  const spare=(mode,state)=>found(mode,state).some(q=>q.cut);
@@ -135,32 +156,57 @@ const Pro10=(()=>{
  }
  const without=v=>{const {from,seen,points}=about(v);return 'Bez toga primatelj iz '+from+' vidi samo '+seen+'.'+points;};
  const outcome=(v,included)=>{const {from,seen,points}=about(v);return included?'Uključeni su podaci iz '+from+': primatelj vidi cijelu tablicu, i iz ranijih koraka.':'Podaci iz '+from+' nisu uključeni: primatelj vidi samo '+seen+'.'+points;};
- const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz '+about(d).from+': cijelu tablicu, i iz ranijih koraka.',parent);};
+ const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz '+about(d).from+': cijelu tablicu, i iz ranijih koraka.',parent);warn(d,parent);};
  // The one choice, always unticked at first.
  function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
  const choose=(parent,cls)=>pick(CHOICE,parent,cls);
- return {held,hasData,withoutData,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,without,outcome,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,notice,notices,warn,remind,REMINDER,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,without,outcome,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
 let stopPro10=null;
+// Refused changes (cap or invalid state), by work, studio and sheet. They stay here until saved or given up, so closing a
+// studio does not throw them away; leaving the page with some still here asks first.
+const unsaved10=new Map();
+if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(unsaved10.size)e.preventDefault();});
+// A dialog that hands the work on says that the unsaved change is not in it.
+if(typeof Kuke!=='undefined')Kuke.omotaj('modal',original=>function(title,page){
+ const box=original.apply(this,arguments);
+ if(['kopija13','izvoz12','transfer','send8','share11','plain8','sync11'].includes(page)&&[...unsaved10.keys()].some(k=>page==='kopija13'||page==='sync11'||k.startsWith(doc.id+'|')))
+  el('p','Izmjena u studiju nije spremljena i nema je u onome što ovdje izvoziš ili šalješ.',box,'warning11');
+ return box;
+});
+// The texts of `now` that the saved state does not have, so that they can be copied.
+function changedTexts10(now,old,out=[]){
+ if(typeof now==='string'){if(now!==old&&now.trim()&&!now.startsWith('data:'))out.push(now);}
+ else if(now&&typeof now==='object')for(const k of Object.keys(now))changedTexts10(now[k],old?.[k],out);
+ return out;
+}
 function canvas10(key,s,width=1200){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
- const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
+ const c=cv.getContext('2d');c.scale(width/600,width/600);cv.failed=Pro10.paint(c,key,s)===false;return cv;
 }
-function startPro10(key){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
- const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
+// The card of a picture that cannot be drawn never becomes an image on the board, from where it would go into a package.
+async function toBoard10(d,key,content,boardId,report){
+ const cv=canvas10(key,content);
+ if(cv.failed)return report('Ovaj prikaz nije moguće nacrtati, pa ne ide na platno. Rad je sačuvan.');
+ await addProBoard10(d,cv,key,content,boardId);
 }
-function openPro10(key,d=doc,seedState=null,boardId=''){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
+// `open` {label, edit}: a new work opened at one part of the studio, for example the student's own working
+function startPro10(key,open=null){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key,open));
+ const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');
+ const seed=open?Pro10.get(key).initial():null;if(open)open.edit(seed);openPro10(key,d,seed,'',open?.label);
+}
+function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId,label));
  const spec=Pro10.get(key);if(!spec)return;
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
  // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
  // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
- let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ let origin=null,firstLabel=seedState?label:'Početni prikaz';
  if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
    const old=latestItem(d,paperID);
    if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
@@ -184,7 +230,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
-   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId);
+   await toBoard10(d,key,structuredClone(latest()),boardId,report);
  },'',toolsTop);
  const done=btn('U bilježnicu',()=>{if(!ensure())return;close();showSheet(n);},'go10',toolsTop);
  const left=el('div','',area,'proLeft10'),view=el('div','',left,'proView10');
@@ -196,7 +242,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const fork=btn('Izdvoji korak',()=>branch(),'',info);
  if(typeof replay11==='function')btn('Cijeli tijek',()=>{if(reviewing||ensure()){halt();flush();replay11(d);}},'',info);
  const history=btn('Nastavi uređivanje',()=>live(),'',info);
- const alert=el('small','',left,'proAlert10');alert.setAttribute('role','status');
+ const alert=$('trakaPoruka');
  const right=el('div','',area,'proRight10'),panel=el('div','',right,'proForm10');
  const editing=el('div','',right,'proRead10');editing.hidden=true;
  el('strong','Raniji korak',editing);el('p','Za nastavak od ovog mjesta napravi varijantu. Izvorni rad zadržava sve korake.',editing);
@@ -204,14 +250,60 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  btn('Natrag na zadnji korak',()=>live(),'',editing);
  let canvas,cleanup,playingNow=false,cursor=frames.length-1,tid=0,dirty=false,delay=0,reviewing=false,disposed=false;
  let size=new Blob([JSON.stringify(payload(d))]).size;
- const report=t=>alert.textContent=String(t||'');
+ // A message stays until the next saved change; one given in the same moment as that change stays.
+ let justSaid=false;
+ let lastSaid='';
+ // `confirmation` marks a message that only confirms; everything else is kept until it is closed or a change is saved.
+ const report=(t,confirmation=false)=>{
+  t=String(t||'');if(confirmation){poruka(t,true);return;}
+  if(!t&&alert.textContent!==lastSaid)return;lastSaid=t;poruka(t);if(t){justSaid=true;setTimeout(()=>{justSaid=false;},0);}
+ };
+ const NEAR='Približavaš se granici za prijenos.';
+ // "Nije spremljeno": a lasting mark at the bottom of the studio, which no message can cover, until a step is saved.
+ const id10=d.id+'|'+key+'|'+n,bar=el('div','',$('trakaStalno'),'proUnsaved14'),said=el('div','',bar);said.setAttribute('role','status');
+ const why=el('div','',bar,'proWhy14'),acts=el('div','',bar,'proActs14'),texts=el('details','',bar),textsBox=(el('summary','Nespremljeni tekst',texts),el('textarea','',texts));
+ textsBox.readOnly=true;textsBox.rows=4;textsBox.setAttribute('aria-label','Nespremljeni tekst');
+ const again=btn('Pokušaj spremiti',()=>{commit('Spremljena izmjena');},'sigBtn10',acts),onward=btn('Nastavi u novoj bilješci',()=>continueNew(),'go10',acts);
+ btn('Vrati na spremljeno',()=>{asking=true;show10();},'sigBtn10',acts);
+ // Throwing the unsaved changes away cannot be undone, so it is said how much goes and asked first.
+ let asking=false;const ask=el('div','',bar,'proAsk14'),askText=el('div','',ask),askActs=el('div','',ask,'proActs14');
+ btn('Odbaci nespremljeno',()=>{asking=false;unblock();live();report('Vraćeno na zadnje spremljeno stanje.',true);},'sigBtn10',askActs);
+ btn('Zadrži',()=>{asking=false;show10();},'go10',askActs);
+ btn('Kopiraj tekst',()=>{textsBox.select();navigator.clipboard?.writeText(textsBox.value).then(()=>report('Tekst je kopiran.',true),()=>report('Označi tekst i kopiraj ga ručno.'));},'sigBtn10',texts);
+ const blocked=()=>unsaved10.has(id10);
+ function show10(){
+  const held=unsaved10.get(id10);bar.toggleAttribute('data-on',!!held);why.hidden=acts.hidden=!held;ask.hidden=!held||!asking;if(held&&asking){acts.hidden=true;askText.textContent='Odbacit će se nespremljene izmjene ('+held.count+'). To se ne može poništiti.';}
+  // The live region stays in the page while empty, so that its first text is read.
+  if(!held){asking=false;said.replaceChildren();texts.hidden=true;return;}
+  // The live region changes only when the reason does, so it is read once.
+  if(said.dataset.why!==held.why){said.dataset.why=held.why;said.replaceChildren();el('strong','Nije spremljeno. ',said);said.append(held.why);}
+  why.textContent=held.full?'Nastavi u novoj bilješci iz sadašnjeg stanja. Ona dobiva samo ovo stanje; tekst, druge skice i ranija povijest ostaju u izvorniku, koji se ne mijenja.':'Ispravi označeno pa se sprema samo.';
+  onward.hidden=!held.full;const list=latest()?changedTexts10(held.state,latest()):[];texts.hidden=!list.length;textsBox.value=list.join('\n\n');
+ }
+ // The picture follows the screen state too, so that it does not disagree with the fields beside it.
+ function block(reason,full){
+  const was=unsaved10.get(id10),json=JSON.stringify(state);
+  unsaved10.set(id10,{state,why:reason,full,last:json,count:(was?.count||0)+(was?.last===json?0:1)});show10();sync();if(full)repaint();}
+ function unblock(){if(!unsaved10.delete(id10))return;delete said.dataset.why;show10();sync();}
+ show10();
+ async function continueNew(){
+  if(!Pro10.valid(key,state))return;
+  const copy=Object.assign(newDoc(false),{name:uniqueTitle(d.name.slice(0,39)+' · nastavak'),studio:key});
+  if(d.ratio!==undefined)copy.ratio=d.ratio;
+  if(typeof setParent11==='function')setParent11(copy,d,Date.now(),'Nastavak iz sadašnjeg stanja');
+  copy.strokes.push(Pro10.record(key,state,'Nastavak iz sadašnjeg stanja',1,'start'));
+  try{await Media.load(copy);}catch{report('Nije moguće prikazati sve izvore. Izvornik ostaje sačuvan.');return;}
+  if(disposed||!area.isConnected)return;
+  unblock();close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
+  toast('Nastavljaš u novoj bilješci. Izvornik sa svom poviješću nije mijenjan.',true);
+ }
  const repaint=()=>{
    if(disposed||!canvas)return;
    const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);Pro10.paint(c,key,reviewing?frames[cursor].media.state:state);
    if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,key,reviewing?frames[cursor].media.state:state);
  };
  function sync(){
-    const h=stack;undo.disabled=reviewing||h.kept.length<2;redo.disabled=reviewing||!h.redo.length;
+    const h=stack;undo.disabled=reviewing||blocked()||h.kept.length<2;redo.disabled=reviewing||blocked()||!h.redo.length;
     range.max=Math.max(0,frames.length-1);range.value=cursor;range.disabled=play.disabled=frames.length<2;
     symbol(play,playingNow?'Pauziraj korake':'Pokreni korake',playingNow?'pause':'play');
     counter.textContent=(cursor+1)+' / '+frames.length;
@@ -233,40 +325,50 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  function add(row,json=JSON.stringify(row.media.state)){
     const len=(typeof Compact11!=='undefined'?Compact11.size(row,json):new Blob([JSON.stringify(row)]).size)+(d.strokes.length?1:0);
     if(size+len>42000000||d.strokes.length>=49500){
-      report('Ova izmjena nije spremljena. Studio čuva do 49 500 koraka skiciranja i 42 MB nekomprimirane povijesti za prijenos. Izvezi spremljeni rad i nastavi u novom dokumentu.');
+      const reason='Povijest ovog rada je puna: Studio čuva do 49 500 koraka skiciranja i 42 MB.';
+      // At opening there is no studio to mark yet.
+      if(frames.length)block(reason,true);else toast(reason);
       return false;
     }
     size+=len;latestText=json;
     Pro10.advance(stack,frames.length,row.media.op);
     frames.push(row);d.strokes.push(row);cursor=frames.length-1;persist();
-    if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi kopiju.');
+    // Stays for as long as the work is near the limit; shown again only if it was closed or replaced.
+    if((size>38000000||d.strokes.length>=45000))report(NEAR+' Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi kopiju.');
     return true;
  }
  function commit(label='Izmjena',op='change'){
    if(disposed||reviewing)return false;
-   if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
+   if(!Pro10.valid(key,state)){block('Provjeri unesene vrijednosti prije spremanja.',false);return false;}
    const json=JSON.stringify(state);
-   if(op==='change'&&json===latestText){repaint();return true;}
+   if(op==='change'&&json===latestText){unblock();repaint();return true;}
+   Ink.input.drop();
+   // The warning about the limit stays; the other messages of the last change go.
+   if(!justSaid&&alert.textContent&&!alert.textContent.startsWith(NEAR))report('');
    const ok=add(Pro10.record(key,state,label,n,op,true),json);if(!ok)return false;
+   unblock();
    sync();repaint();return true;
  }
  function ensure(){
-   if(reviewing||!commit('Stanje rada'))return false;
+   if(reviewing||Broj13.refused(panel,report)||!commit('Stanje rada'))return false;
    flush();return true;
  }
  // A studio may save a step a little later (a large table waits for its results); whatever still waits is saved before the state changes hands.
  function settle(){if(typeof cleanup==='function')cleanup.settle?.();}
- function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
+  function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
  }
  function mount(){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
+   // A change that could not be saved is still the state being worked on.
+   const held=unsaved10.get(id10);if(held)held.state=state=structuredClone(held.state);
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
-   sync();repaint();
+   try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,rename});}
+   catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. '+(stack.kept.length>1?'Poništi zadnju izmjenu':'Raniju verziju rada otvori iz izbornika Oporavak')+'; rad je sačuvan.');}
+   sync();repaint();show10();
  }
  function restore(again){
    if(!reviewing)settle();
@@ -275,6 +377,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    state=structuredClone(frames[j].media.state);
    if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(latest());
    mount();
+ }
+ // a name that says what the work holds, only while it still has the name it was created with
+ function rename(label){
+   const start=Studiji.get(key).start;if(!start||d.name.replace(/ \(\d+\)$/,'')!==start)return;
+   d.name=uniqueTitle(label);name.textContent=d.name;
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){
@@ -302,7 +409,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    try{await Media.load(copy);if(copy.board?.length)await warmBoard(copy.board);}catch{report('Nije moguće prikazati sve izvore. Izvornik ostaje sačuvan.');return;}
    if(disposed||!area.isConnected)return;
    copy.openSheet=n;close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
-   toast('Varijanta je u portfelju. Izvornik je sačuvan.');
+   toast('Varijanta je u portfelju. Izvornik je sačuvan.',true);
  }
  function leaving(){settle();flush();}
  function hidden(){if(document.hidden)leaving();}
@@ -310,7 +417,9 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!d.studio)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',leaving);document.removeEventListener('visibilitychange',hidden);
+   // A step still waiting is saved, then the studio is torn down, so that it can still save what was being typed.
+   settle();clearTimeout(tid);detach();disposed=true;flush();report('');bar.remove();
+   if(blocked())toast('Zadnje izmjene u studiju nisu spremljene. Otvori isti studio da ih spremiš ili kopiraš.');window.removeEventListener('pagehide',leaving);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
  window.addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',hidden);

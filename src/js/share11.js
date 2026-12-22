@@ -30,7 +30,7 @@ const Share11=(()=>{
    const sections=list.map(({data,kind},i)=>{
      if(typeof data!=='string')throw Error('data');
      let visible;
-     if(kind==='image'&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
+     if(kind==='image'&&Board.RASTER.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
      else if(kind==='text')visible='<p>'+esc(data)+'</p>';
      else throw Error('not a rendered frame');
      return '<section>'+visible+'</section>';
@@ -152,7 +152,7 @@ function share11(d=doc){
        if(!revoke()){note.textContent='Lokalna pohrana nije dostupna. Opoziv nije potvrđen.';return;}
        open(0);note.textContent='Zahtjev je opozvan na ovom uređaju. Nove potvrde za taj zahtjev više ne vrijede.';
      },true);
-   }else button(controls,'Zadrži privatno',()=>{if(pending()&&!revoke()){open(0);return;}close();toast('Projekt ostaje privatan.');},true);
+   }else button(controls,'Zadrži privatno',()=>{if(pending()&&!revoke()){open(0);return;}close();toast('Projekt ostaje privatan.',true);},true);
    button(controls,'Pregledaj svoj tijek rada',()=>replay11(d));
    const part=el('div','',controls,'shRecipient11');
    el('strong','Za nastavnika',part);
@@ -182,6 +182,7 @@ function share11(d=doc){
    const choices=[],sets=new Map();
    const area=el('div','',controls,'shList11');
    const counter=el('small','',controls);
+   Pro10.remind(payload(d),controls);
    const get=button(controls,'Izvezi prikaz',()=>{},true);get.disabled=true;
    const warn=el('small','',controls);warn.setAttribute('role','status');
    function row(item,parent,start){
@@ -250,6 +251,7 @@ function share11(d=doc){
    const id=renderId;
    intro('Puna kopija rada','Najprije preuzmi zahtjev bez sadržaja rada. Nastavnik ga otvara pod „Privatno” i vraća datoteku prihvata.');
    el('p','Puna kopija može otkriti obrisani tekst, skrivene slojeve, komentare, privatne odgovore i nacrte, povijest promjena, vremena te nazive povezanih datoteka.',controls,'shCaution11');
+   Bilj13.bezZvuka(controls);
    blank('Učitavam sadržaj kopije…','', 'wave');
    note.textContent='Zahtjev vrijedi sedam dana za jednu verziju rada. Datoteke ne provjeravaju identitet sudionika. Otisak sam ne dokazuje autorstvo ni vrijeme nastanka.';
    try{
@@ -265,6 +267,7 @@ function share11(d=doc){
        const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,{data:data.checked,trim});
        el('small',Pro10.outcome(payload(d),included),controls);
      }
+     Pro10.warn(payload(d),controls);
      const extra=Pro10.review(d,controls,'shCheck11',()=>included);
      if(extra?.box){extra.box.checked=trim;extra.update();extra.box.onchange=()=>open(3,{data:included,trim:extra.box.checked});}
      screen.replaceChildren();

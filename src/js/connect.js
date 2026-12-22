@@ -169,7 +169,7 @@ function handoff7(loaded=false){
  }
  const box=modal('Prenesi u Ducturu','handoff');
  const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
- const blocks=Draft.blocks(root).filter(b=>b.style!=='art');
+ const blocks=Draft.titled(Draft.blocks(root)).filter(b=>b.style!=='art');
  el('small','U studentskom editoru otvori „Uvezi tekst iz datoteke”, odaberi IPYNB i pregledaj sadržaj. Odabrani tekst i kod prenose se bez privatne povijesti.');
  const list=el('div','',box,'review7');
  const flags=[];
@@ -221,7 +221,7 @@ async function integrity7(){
 function privacy7(){
  const d=doc;const box=modal('Pristup nastavnika','connect');
  el('p','Zadano je privatno. Studio ne šalje sadržaj nastavniku. Razmjena suglasnosti radi putem datoteka i ne provjerava identitet potpisnika.');
- opt('lock','Privatno','Zadrži bilješku na uređaju i opozovi otvoreni zahtjev',()=>{try{localStorage.removeItem('req7.'+d.id);}catch{}close();toast('Bilješka je privatna.');});
+ opt('lock','Privatno','Zadrži bilješku na uređaju i opozovi otvoreni zahtjev',()=>{try{localStorage.removeItem('req7.'+d.id);}catch{}close();toast('Bilješka je privatna.',true);});
  if(d!==sample){
    opt('file','Završni rezultat','Prvo pregledaj tekst i slike bez povijesti.',()=>curate([d]));
    opt('split','Odabrane faze','Odaberi pojedinačne prikaze iz povijesti.',()=>phases7(d));
@@ -255,8 +255,10 @@ async function consent7(d){
  const box=modal('Zahtjev za punu povijest','connect');
  Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
+ Bilj13.bezZvuka(box);
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small',Pro10.without(payload(d)),box);
+ Pro10.warn(payload(d),box);
  const extra=Pro10.review(d,box,'shCheck11',()=>!!data?.checked);
  const failed=el('small','Zahtjev nije pripremljen: jedan se crtež ne da pripremiti za izvoz. Promijeni izbor ili pokušaj ponovno.');failed.setAttribute('role','alert');failed.hidden=true;
  // The fingerprint is that of the version that will be exported, so the choice comes before the request.
@@ -293,6 +295,7 @@ function readConsent(d){
        modal('Potvrda izvoza','connect');
        el('p','Prihvat odgovara ovom zahtjevu. Puna kopija sadrži i nacrte odgovora, sve korake dorade, obrisani tekst, skice, spremljene obrane, komentare i cijeli tijek mentorstva, nazive i otiske povezanih datoteka i ranije verzije. Datoteku nakon slanja nije moguće opozvati.');
        if(Pro10.hasData(payload(d)))el('p',Pro10.outcome(payload(d),req.data===true));
+       Pro10.warn(payload(d));
        if(req.trim===true)el('p','Izostavljeni su dijelovi koje Studio zna ukloniti; u zapisu mogu ostati i drugi koje slika ne pokazuje.');
        const check=el('label'),yes=el('input','',check);yes.type='checkbox';el('span','Pristajem izvesti punu povijest ove verzije.',check);
        const save=btn('Izvezi punu povijest',async()=>{
@@ -454,7 +457,7 @@ function followWord7(d,handle){
      if(file.lastModified===task.stamp&&file.size===task.size)return;
      const snapshot=await wordSnapshot7(file);
      if(task!==watcher||doc!==d||review||playing||draft||dialog.open)return;
-     if(appendWord7(d,snapshot)){loadWriting(d,'text');plan();storeDoc();toast('Spremljena verzija iz Worda · '+d.edits.length);}
+     if(appendWord7(d,snapshot)){loadWriting(d,'text');plan();storeDoc();toast('Spremljena verzija iz Worda · '+d.edits.length,true);}
      task.stamp=file.lastModified;task.size=file.size;
    }catch{if(task===watcher){stopConnect();updateInfo();toast('Provjeri DOCX. Veza s Wordom je prekinuta.');}}
    finally{task.checking=false;}

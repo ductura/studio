@@ -30,7 +30,7 @@ function makeCopy(suggestion,source,fromTime=false){
    if(fromTime&&solo)for(const s of copy.strokes)s.sheet=1;
    if(fromTime&&doc!==sample&&!docs.has(doc.id))storeDoc();
    await Media.load(copy);close();useDoc(copy,copy.edits.length&&copy.strokes.length?'both':copy.edits.length?'text':'ink');
-   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.');
+   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.',true);
  };
  title.onkeydown=e=>{if(e.key==='Enter')accept();};btn('Otvori varijantu',accept);
  btn('Odustani',close,'minor');
@@ -69,7 +69,7 @@ function inTrash(d){
  btn('Vrati u bilježnicu',async()=>{await Recovery11.revive(d.id).catch(()=>{});delete d.trashed;storeDoc(d,false);library();});
  btn('Trajno izbriši',()=>{
    modal('Trajno izbrisati bilješku?');
-   el('p','Bilješka „'+d.name+'” i njezina reprodukcija te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
+   el('p','Bilješka „'+d.name+'” i njezina reprodukcija, snimljeni zvuk te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
    const clear=btn('Trajno izbriši',async()=>{
      if(pending.has(d.id)){close();toast('Brisanje nije uspjelo. Bilješka je još u košu.');return;}
      clear.disabled=true;
@@ -87,7 +87,7 @@ function makeThumb(d,holder){
  const thumb=el('span','',holder,'thumb');
  thumb.setAttribute('aria-hidden','true');
  if(!d.strokes.length){
-    if(d.board?.length){warmBoard(d.board).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
+    if(d.board?.length){warmBoard(d.board,true).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
     thumb.replaceChildren(iconEl('file'));return;
  }
  const draw=()=>{

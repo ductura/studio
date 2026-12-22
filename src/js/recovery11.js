@@ -320,7 +320,7 @@ function recovery11(d=doc,all=false,feedback=''){
      if(source.body)el('p',plain7(source).slice(0,600),preview);
      if(source.board?.length||source.strokes.length){
        const holder=el('div','',preview,'rcPic11');
-       if(source.board?.length){await warmBoard(source.board);if(active())holder.append(boardShot(source.board,840));}
+       if(source.board?.length){await warmBoard(source.board,true);if(active())holder.append(boardShot(source.board,840));}
        else{
          const strokes=Papers.strokes(source,Papers.firstWithInk(source));
          await Media.load({strokes});if(active())holder.append(sketchCanvas(strokes,0,840));

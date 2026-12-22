@@ -20,7 +20,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
   const name = (n) => page.locator('#dialog').getByRole('button', { name: n, exact: true });
   const state = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state)), steps = () => page.evaluate(() => doc.strokes.length);
   const raw = async (a, i) => { const s = await state(), e = s.sheets[i ?? s.active].cells[a]; return Array.isArray(e) ? e[0] : e ?? null; };
-  const grid = page.locator('.tablGrid'), box = page.locator('.tablName'), alert = page.locator('.proAlert10');
+  const grid = page.locator('.tablGrid'), box = page.locator('.tablName'), alert = page.locator('#traka14');
   const go = async (a) => { await box.fill(a); await box.press('Enter'); };
   // Tekst ćelije kad je izračun gotov.
   const shows = (a, t) => page.waitForFunction(([r, c, text]) => document.getElementById('tabl-' + r + '-' + c)?.textContent === text, [+a.slice(1) - 1, a.charCodeAt(0) - 65, t], { timeout: 8000 }).catch(async () => assert.fail(`${a}: ${JSON.stringify(await page.evaluate(([r, c]) => document.getElementById('tabl-' + r + '-' + c)?.textContent, [+a.slice(1) - 1, a.charCodeAt(0) - 65]))} umjesto ${t}`));
@@ -95,7 +95,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     // uvoz radne knjige iz LibreOfficea: vrijednosti i popis onoga što nije preneseno
     await open('Datoteka'); await page.locator('.tabl input[type=file]').setInputFiles(join(root, 'test', 'fixtures', 'tablica', 'knjiga.xlsx')); await page.waitForSelector('.tablLost li'); await fits('Uvoz');
     const s = await state(); assert.ok(s.sheets.length > 1); assert.equal(s.demo, false); assert.match(await alert.textContent(), /Popis onoga što nije preneseno/);
-    await page.locator('.tabl input[type=file]').setInputFiles({ name: 'kriva.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04nije') }); await page.waitForFunction(() => /oštećena/.test(document.querySelector('.proAlert10').textContent)); assert.deepEqual(await state(), s, 'neuspio uvoz ne mijenja tablicu');
+    await page.locator('.tabl input[type=file]').setInputFiles({ name: 'kriva.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04nije') }); await page.waitForFunction(() => /oštećena/.test(['trakaPoruka', 'trakaPotvrda'].map((i) => document.getElementById(i).textContent).join(' ').trim())); assert.deepEqual(await state(), s, 'neuspio uvoz ne mijenja tablicu');
     // izvoz pa ponovno čitanje istim čitačem (test/tablxlsx.test.mjs provjerava čitanje i pisanje prema LibreOfficeu)
     const download = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), name(n).click()]); return [d.suggestedFilename(), readFileSync(await d.path())]; };
     // redak 6 je u toj datoteci skriven, pa se to kaže prije spremanja
@@ -144,14 +144,14 @@ if (!only || only === '1280') {
   page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
   // Poruke Workeru mogu se zadržati, pa je izračun spor kad to test zatraži.
   await page.addInitScript(() => { const W = window.Worker; window.Worker = class extends W { postMessage(m) { const d = window.kasni || 0; if (d) setTimeout(() => super.postMessage(m), d); else super.postMessage(m); } }; });
-  const dialog = page.locator('#dialog'), name = (n) => dialog.getByRole('button', { name: n, exact: true }), grid = page.locator('.tablGrid'), box = page.locator('.tablName'), alert = page.locator('.proAlert10');
+  const dialog = page.locator('#dialog'), name = (n) => dialog.getByRole('button', { name: n, exact: true }), grid = page.locator('.tablGrid'), box = page.locator('.tablName'), alert = page.locator('#traka14');
   const go = async (a) => { await box.fill(a); await box.press('Enter'); }, state = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
   const column = async (c, n = 4) => { const s = await state(); return Array.from({ length: n }, (_, r) => [s.sheets[0].cells[c + (r + 1)] ?? null].flat()[0]); };
   const copy = (kind = 'copy') => grid.evaluate((e, k) => { const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent(k, { clipboardData: d, bubbles: true, cancelable: true })); return d.getData('text/plain'); }, kind);
   const type = async (a, v) => { await go(a); await page.keyboard.type(v); await page.keyboard.press('Enter'); };
   const open = async (part) => { const d = page.locator('.tablFold', { has: page.locator('summary', { hasText: new RegExp('^' + part + '$') }) }); if (!await d.evaluate((e) => e.open)) await d.locator('summary').click(); };
   const info = (re) => page.waitForFunction((t) => new RegExp(t).test(document.querySelector('.tablInfo').textContent), re, { timeout: 8000 });
-  const says = (re) => page.waitForFunction((t) => new RegExp(t).test(document.querySelector('.proAlert10').textContent), re, { timeout: 8000 }).catch(async () => assert.fail(`poruka: ${await alert.textContent()} umjesto ${re}`));
+  const says = (re) => page.waitForFunction((t) => new RegExp(t).test(['trakaPoruka', 'trakaPotvrda'].map((i) => document.getElementById(i).textContent).join(' ').trim()), re, { timeout: 8000 }).catch(async () => assert.fail(`poruka: ${await alert.textContent()} umjesto ${re}`));
   const start = async (cells) => { await page.evaluate((c) => { if (dialog.open) close(); const s = TablUredi.blank(); s.sheets[0].cells = c; const d = newDoc(false); useDoc(d, 'ink'); openPro10('calc', d, s); }, cells); await grid.waitFor(); await open('Sortiraj i filtriraj'); };
   const sieve = async (v) => { await dialog.getByLabel('Vrijednost', { exact: true }).fill(v); await name('Filtriraj').click(); };
   try {
@@ -175,7 +175,7 @@ if (!only || only === '1280') {
     await go('A1'); await name('Grafikon').click(); await page.locator('.tablChart').waitFor();
     await page.evaluate(() => { window.kasni = 60000; }); await type('B3', '7'); await name('Zaustavi').click(); const before = JSON.stringify((await state()).sheets); let downloads = 0; page.on('download', () => downloads++);
     for (const [button, where] of [['Od manjeg prema većem (A do Ž)', 'C2'], ['Filtriraj', 'A1'], ['Dodaj u tekst', 'A1'], ['PNG', 'A1']]) {
-      await go(where); await page.evaluate(() => { document.querySelector('.proAlert10').textContent = ''; }); if (button === 'Filtriraj') await sieve('Zagreb'); else await name(button).click(); await says('Izračun je zaustavljen');
+      await go(where); await page.evaluate(() => { document.getElementById('trakaPoruka').textContent = document.getElementById('trakaPotvrda').textContent = ''; }); if (button === 'Filtriraj') await sieve('Zagreb'); else await name(button).click(); await says('Izračun je zaustavljen');
     }
     assert.equal(JSON.stringify((await state()).sheets), before); assert.equal(downloads, 0); assert.equal(await page.evaluate(() => editor.querySelectorAll('[data-fig]').length), 0);
     await page.evaluate(() => { window.kasni = 0; }); await name('Izračunaj').click();

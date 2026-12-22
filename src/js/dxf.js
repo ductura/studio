@@ -128,6 +128,6 @@ const Nacrt=(()=>{
 function saveDxf(source,n){
  const file=Nacrt.write(Papers.strokes(source,n),source.studio,source.ratio||50,source.name+' · skica '+n);
  download(new Blob([file.text],{type:'application/dxf'}),'Nacrt-'+n+'.dxf');
- toast('DXF je izvezen u milimetrima · slojevi: '+file.layers.filter(l=>l!=='NASLOV').join(', '));
+ toast('DXF je izvezen u milimetrima · slojevi: '+file.layers.filter(l=>l!=='NASLOV').join(', '),true);
 }
 if(typeof module!=='undefined')module.exports=Nacrt;
