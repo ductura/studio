@@ -12,9 +12,10 @@ const Board=(()=>{
    return only?live:linked(live);
  };
  // Podrijetlo iz AI alata (P-091): studentova izjava uz element. `prompt` nosi samo prvi element umetanja; dnevnik se samo dopunjuje, pa ostaje dostupan.
+ // Naslov se mjeri u znakovima kao u CrtezZapis (emoji je jedan znak, a dvije jedinice UTF-16).
  function origin(o){
    if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>120||typeof o.tool!=='string'||!o.tool||o.tool.length>60||!Number.isSafeInteger(o.at)||o.at<0||o.at>8.64e15||
-     o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>100)||
+     o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>200||[...o.title].length>100)||
      Object.keys(o).some(k=>!['id','tool','at','prompt','title'].includes(k)))throw Error('origin');
    // Uvezeni naziv prolazi isto čišćenje kao upisani: nevidljivi i usmjerivački znakovi ne smiju sakriti ni preokrenuti izjavu.
    o.tool=toolName(o.tool)||'alat bez čitljivog naziva';
