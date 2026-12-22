@@ -16,15 +16,16 @@ const Kartice13=(()=>{
 
  async function viaLocks(id,steal){
    return new Promise(resolve=>{
-     let answered=false;
+     let answered=false,own=null;
      const answer=v=>{if(!answered){answered=true;resolve(v);}};
      try{
        const done=navigator.locks.request(name(id),steal?{steal:true}:{ifAvailable:true},lock=>{
          if(!lock){answer(false);return;}
          answer(true);
-         return new Promise(release=>{held.set(id,{release,done:()=>done});});
+         return new Promise(release=>{own={release,done:()=>done};held.set(id,own);});
        }).catch(e=>{
-         if(e?.name==='AbortError'){held.delete(id);markLost(id);}
+         // Preuzeta je brava koju ova kartica više ne drži (rad je zatvoren ili zauzet iznova): to nije gubitak rada.
+         if(e?.name==='AbortError'&&own&&held.get(id)===own){held.delete(id);markLost(id);}
          answer(false);
        });
      }catch(e){answer(null);}
@@ -45,6 +46,7 @@ const Kartice13=(()=>{
    let ok=null;
    if(typeof navigator!=='undefined'&&navigator.locks&&lockMode!=='kanal')ok=await viaLocks(id,steal);
    if(ok===null){lockMode='kanal';ok=await viaChannel(id,steal);}
+   if(ok)lost.delete(id);
    return ok;
  }
  function release(id){
@@ -82,7 +84,7 @@ const Kartice13=(()=>{
      if(current!==id||!lost.has(id))return;
      const ok=await claim(id,true);
      if(ok&&current!==id){await release(id);return;}
-     if(ok){lost.delete(id);await reloadFresh(id,true);}
+     if(ok)await reloadFresh(id,true);
    });
    refresh();
  }

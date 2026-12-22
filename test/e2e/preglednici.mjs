@@ -4,8 +4,10 @@
 // zaslon ni iOS-ovih granica memorije. Ti koraci ostaju ručni (docs/PROVJERA-UREDAJI.md).
 // Pokretanje: npm run build && PREGLEDNIK=webkit node test/e2e/preglednici.mjs [dio naziva toka]
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { devices } from 'playwright';
 import { napraviPdf } from '../pomocno/pdf.mjs';
@@ -320,5 +322,9 @@ await tok('bez mreže: ponovno otvaranje kroz service worker', async (page, erro
 
 await browser.close();
 server.stop();
+// U Chromiumu su ovo zasebni koraci u test:e2e; WebKit i Firefox ih vrte ovdje.
+if (!chromium && !process.argv[2]) for (const f of ['pohrana-segmenti.mjs', 'kartice-utrka.mjs']) {
+  if (spawnSync(process.execPath, [fileURLToPath(new URL(f, import.meta.url))], { stdio: 'inherit' }).status !== 0) { failed++; console.error('FAIL', f); }
+}
 if (failed) { console.error(`${PREGLEDNIK}: palo tokova: ${failed}`); process.exit(1); }
 console.log(`${PREGLEDNIK}: svi tokovi prošli`);
