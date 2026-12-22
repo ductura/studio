@@ -8,53 +8,58 @@ import { iconEl } from '../podaci/jezgra.js';
 export const $=id=>document.getElementById(id);
 let toastTimer;
 export function toast(msg){
- // Modalni dijalog prekriva sve izvan sebe (i čitaču zaslona), pa dok je otvoren obavijest ide u njega.
- const dialog=$('dialog');
- if(dialog?.open&&$('toastD')){$('toast').hidden=true;if(!dialog.dataset.toast){dialog.dataset.toast='1';dialog.addEventListener('close',prenesi);}poruka($('toastD'),msg);return;}
+ // Modalni dijalog prekriva sve izvan sebe (i čitaču zaslona), pa dok je otvoren obavijest ide u njegovu traku.
+ if($('dialog')?.open&&$('trakaPoruka')){$('toast').hidden=true;poruka(msg);return;}
  $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);
  toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
 }
-// Dijalog zatvoren dok je obavijest još na zaslonu: ona ostaje vidljiva na stranici.
-function prenesi(){
- const n=$('toastD');if(!n.textContent||n.classList.contains('prosla')||$('dialog').open)return;
- const t=n.textContent;poruka(n,'');toast(t);
+// Traka poruka na donjem rubu dijaloga (iznad tipkovnice na zaslonu). Ne leži preko sadržaja: dijalogu se oduzima
+// njezina visina, pa sadržaj samo dobije niži prozor. Drži jednu poruku (#trakaPoruka, živo područje) i trajno stanje
+// studija (#trakaStalno). Odbijena radnja ostaje dok je korisnik ne zatvori ili se nešto ne spremi.
+const ODBIJENO=/(^|[\s(„])(nije|nisu|nema|ne|bez|odaberi|provjeri|najviše|najprije|već|dosegnut[ao]?|prevelik[ao]?|mora)([\s.,:;”)]|$)/i;
+let porukaTimer,porukaU=0,crta=false,ceka=false,spremno=false,prije=null,prijeRadnje=0;
+export function poruka(text){
+ const n=$('trakaPoruka');if(!n)return;pripremi();clearTimeout(porukaTimer);n.textContent=String(text||'');porukaU=Date.now();
+ if(n.textContent&&!ODBIJENO.test(n.textContent))porukaTimer=setTimeout(()=>poruka(''),Math.max(7000,n.textContent.length*90));
+ slozi();
 }
-// Poruka unutar otvorenog dijaloga (studio ili obavijest): stoji u vidljivom dijelu zaslona, gdje god je sadržaj pomaknut,
-// iznad tipkovnice na zaslonu, na mjestu na kojem najmanje smeta polju, crtežu i gumbima. Dodir prolazi kroz nju.
-// Element ostaje u stablu pristupačnosti (živo područje); nakon nekog vremena samo se prestane vidjeti.
-const vrijeme=new WeakMap(),vidljive=new Set();let prati=false;
-export function poruka(node,text){
- clearTimeout(vrijeme.get(node));node.classList.remove('prosla');node.textContent=String(text||'');
- if(!node.textContent){vidljive.delete(node);return;}
- vidljive.add(node);smjesti(node);
- // Studio nakon poruke često presloži ploču ili premjesti fokus: mjesto se provjeri još jednom.
- setTimeout(()=>{if(node.isConnected&&vidljive.has(node))smjesti(node);},60);
- vrijeme.set(node,setTimeout(()=>{node.classList.add('prosla');vidljive.delete(node);},Math.max(7000,node.textContent.length*90)));
- if(!prati&&window.visualViewport){prati=true;for(const e of ['resize','scroll'])window.visualViewport.addEventListener(e,()=>{for(const n of vidljive)if(n.isConnected)smjesti(n);});}
+function pripremi(){
+ if(spremno)return;spremno=true;const dialog=$('dialog');
+ $('trakaZatvori').onclick=()=>poruka('');
+ // Koja je poruka bila na zaslonu kad je radnja počela: ona koja stigne usred poteza ostaje.
+ for(const t of ['pointerdown','keydown'])window.addEventListener(t,()=>{prijeRadnje=porukaU;},true);
+ // Potvrda (nije odbijanje) odlazi i sa sljedećom radnjom, da ne zauzima mjesto na niskom zaslonu. Nakon klika, da se
+ // gumb ne pomakne pod prstom; poruka koju je sam klik izrekao ostaje.
+ dialog.addEventListener('click',e=>{const n=$('trakaPoruka'),kad=porukaU;if(prijeRadnje!==kad||!n.textContent||ODBIJENO.test(n.textContent)||$('traka14').contains(e.target))return;setTimeout(()=>{if(porukaU===kad)poruka('');},0);},true);
+ // Dok olovka crta, traka čeka: platno se ne smije pomaknuti pod njom.
+ window.addEventListener('pointerdown',e=>{if(e.target.closest?.('canvas,[role="application"],.dgmBoard'))crta=true;},true);
+ for(const t of ['pointerup','pointercancel'])window.addEventListener(t,()=>{if(crta){crta=false;if(ceka)setTimeout(slozi,0);}},true);
+ for(const e of ['resize','scroll'])window.visualViewport?.addEventListener(e,slozi);
+ window.addEventListener('resize',slozi);
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(slozi).observe($('trakaStalno'));
+ new MutationObserver(slozi).observe($('trakaStalno'),{subtree:true,childList:true,attributes:true,attributeFilter:['data-on']});
+ // Zatvaranje dijaloga: poruka izrečena u istom trenutku prelazi na stranicu; ona koja je već pročitana ne ponavlja se.
+ dialog.addEventListener('close',()=>{const n=$('trakaPoruka'),t=n.textContent,nova=Date.now()-porukaU<300;if(dialog.open)return;poruka('');if(t&&nova)toast(t);});
+ new MutationObserver(slozi).observe(dialog,{attributes:true,attributeFilter:['open','data-page']});
 }
-function smjesti(node){
- const dialog=$('dialog'),vv=window.visualViewport,top=vv?vv.offsetTop:0,left=vv?vv.offsetLeft:0,W=vv?vv.width:window.innerWidth,H=vv?vv.height:window.innerHeight;
- const d=dialog.getBoundingClientRect(),lo=Math.max(left,d.left)+8,hi=Math.min(left+W,d.right)-8,first=Math.max(top,d.top)+8,end=Math.min(top+H,d.bottom)-8;
- node.style.maxWidth=Math.min(520,hi-lo)+'px';node.style.left='0px';node.style.top='0px';
- const size=node.getBoundingClientRect(),w=Math.ceil(size.width),h=Math.ceil(size.height),last=Math.max(first,end-h);
- const active=document.activeElement,typing=active&&dialog.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]')?active:null;
- const taken=[];
- for(const e of dialog.querySelectorAll('.proUnsaved14,button,input,select,textarea,summary,canvas,svg[tabindex],[role="application"],.dialogHead h2')){
-  const r=e.getBoundingClientRect();if(r.width&&r.height)taken.push([r,e===typing?1000:e.matches('canvas,[role="application"]')?3:10]);
- }
- // Obavijest ne prekriva drugu poruku.
- for(const n of vidljive)if(n!==node&&n.isConnected)taken.push([n.getBoundingClientRect(),50]);
- const columns=[...new Set([(lo+hi-w)/2,lo,hi-w].map(x=>Math.round(Math.max(lo,x))))];
- let best=null;
- for(let y=last;;y=Math.max(first,y-12)){
-  for(const x of columns){
-   let cost=0;for(const [r,k] of taken){const a=Math.min(x+w,r.right)-Math.max(x,r.left),b=Math.min(y+h,r.bottom)-Math.max(y,r.top);if(a>0&&b>0)cost+=a*b*k;}
-   if(!best||cost<best.cost)best={cost,x,y};
-   if(!cost)break;
-  }
-  if(!best.cost||y<=first)break;
- }
- node.style.left=Math.round(best.x)+'px';node.style.top=Math.round(best.y)+'px';
+function slozi(){
+ const dialog=$('dialog'),traka=$('traka14');if(!traka)return;
+ const ima=dialog.open&&(!!$('trakaPoruka').textContent||[...$('trakaStalno').children].some(c=>c.hasAttribute('data-on')));
+ if(ima&&crta){ceka=true;return;}ceka=false;
+ // Vraća se samo ono što je traka sama postavila: visinu uz tipkovnicu postavljaju i druge skripte.
+ if(prije){[dialog.style.bottom,dialog.style.maxHeight]=prije;prije=null;}
+ traka.classList.toggle('prazna',!ima);$('trakaZatvori').hidden=!$('trakaPoruka').textContent;
+ if(!ima)return;
+ const vv=window.visualViewport,top=vv?vv.offsetTop:0,H=vv?vv.height:window.innerHeight,natural=dialog.getBoundingClientRect();
+ traka.style.width=Math.round(natural.width)+'px';traka.style.left=Math.round(natural.left)+'px';traka.style.maxHeight=Math.floor(H/3)+'px';
+ const h=Math.ceil(traka.getBoundingClientRect().height);
+ // Dijalog preko cijelog zaslona skraćuje se za traku; manji dijalog pomiče se iznad nje.
+ const full=natural.height>=H-1;
+ prije=[dialog.style.bottom,dialog.style.maxHeight];
+ dialog.style.maxHeight=Math.floor(H-h-(full?0:16))+'px';dialog.style.bottom=Math.max(0,Math.round(window.innerHeight-top-H)+h)+'px';
+ traka.style.top=Math.round(Math.min(top+H-h,dialog.getBoundingClientRect().bottom))+'px';
+ const a=document.activeElement;
+ if(a&&$('contents').contains(a)){const r=a.getBoundingClientRect(),d=dialog.getBoundingClientRect();if(r.bottom>d.bottom||r.top<d.top)a.scrollIntoView({block:'nearest'});}
 }
 export function el(tag,text,parent=$('contents'),className=''){
  let n=document.createElement(tag);if(text)n.textContent=text;n.className=className;parent.appendChild(n);return n;
