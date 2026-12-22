@@ -9,7 +9,10 @@ import { launch, PREGLEDNIK } from './preglednik.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const browser = await launch();
 const errors = [];
+// DIO=1,390 pokreće samo prvi (1) ili drugi (2) dio i, po želji, samo zadane širine; bez njega ide sve
+const part = (process.env.DIO || '').split(',').filter(Boolean).map(Number), wanted = (n, w) => !part.length || part[0] === n && (part.length < 2 || part.includes(w, 1));
 for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [320, 640, true], [740, 330, true]]) {
+  if (!wanted(1, width)) continue;
   const page = await (await browser.newContext({ viewport: { width, height }, hasTouch })).newPage();
   page.on('pageerror', (e) => errors.push(width + ': ' + e.stack));
   await page.goto(pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href);
@@ -112,6 +115,7 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
 // (gumb se pri izlasku iz polja ne smije pomaknuti), svi su znakovi na zaslonu, a ništa se ne ponavlja i nije odrezano
 const phone = PREGLEDNIK === 'firefox' ? {} : { isMobile: true };
 for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [667, 280, true], [844, 390, true], [1280, 800, false]]) {
+  if (!wanted(2, width)) continue;
   const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch ? phone : {}) })).newPage();
   page.on('pageerror', (e) => errors.push(width + ': ' + e.stack));
   await page.goto(pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href);
@@ -125,20 +129,31 @@ for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [667, 
   await find.fill('pogriješio'); await press(tool); await task.waitFor();
   assert.ok(await page.getByRole('heading', { name: 'Gdje sam pogriješio?' }).isVisible(), 'naziv je na zaslonu');
 
-  await press(task); await page.keyboard.type('5x - 3 = 2x + 9'); await press(line(1)); await page.keyboard.type('5x + 2x = 9 + 3');
+  // polje se nakon žarišta dovodi u vidljivi dio (pristup13.js, 320 ms), pa se čeka da se stranica smiri; gumb se nakon toga ne smije pomaknuti
+  const calm = () => page.evaluate(async () => { const d = document.getElementById('dialog'); let last = -1, n = 0; for (let i = 0; i < 200 && n < 14; i++) { n = d.scrollTop === last ? n + 1 : 0; last = d.scrollTop; await new Promise((r) => setTimeout(r, 30)); } });
+  await press(task); await page.keyboard.type('5x - 3 = 2x + 9'); await calm(); await press(line(1)); await page.keyboard.type('5x + 2x = 9 + 3');
   const main = page.locator('.mat14main'), top = () => main.evaluate((e) => e.getBoundingClientRect().y);
   for (const more of [false, true]) {
-    if (more) { await press(line(1)); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('7x = 12'); await page.keyboard.press('Enter'); await page.keyboard.type('x = 12/7'); }
+    if (more) { await calm(); await press(line(1)); await calm(); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('7x = 12'); await page.keyboard.press('Enter'); await page.keyboard.type('x = 12/7'); }
     for (const block of ['center', 'end']) {
-      await line(1).evaluate((e) => e.focus()); await page.keyboard.press('End'); await page.keyboard.type(' ');
-      await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block);
+      await line(1).evaluate((e) => e.focus()); await page.keyboard.press('End'); await page.keyboard.type(' '); await calm();
+      await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block); await calm();
       const y = await top(); await page.evaluate(() => { document.activeElement.blur(); document.body.offsetHeight; }); await page.waitForTimeout(60);
       assert.ok(Math.abs((await top()) - y) < 1, `${width}: gumb se pri izlasku iz polja pomaknuo za ${(await top()) - y}`);
-      await line(1).evaluate((e) => e.focus({ preventScroll: true })); await page.keyboard.type(' '); await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block);
+      await line(1).evaluate((e) => e.focus({ preventScroll: true })); await page.keyboard.type(' '); await calm(); await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block); await calm();
+      assert.ok(await line(1).evaluate((e) => e === document.activeElement), 'polje je još u žarištu');
+      await page.evaluate(() => { window.moved = []; for (const t of ['pointerdown', 'pointerup', 'click']) document.addEventListener(t, () => moved.push(document.querySelector('.mat14main').getBoundingClientRect().y), true); });
       // jedan dodir na mjesto na kojem gumb jest, bez ponavljanja i pomicanja koje radi Playwright
       const r = await main.boundingBox(); await (touch ? page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2) : page.mouse.click(r.x + r.width / 2, r.y + r.height / 2));
       await result(); assert.match(await page.locator('.mat14work [role=status]').innerText(), /Prvi redak koji ne slijedi je 1\. redak/, `${width}: prvi dodir`);
+      const at = await page.evaluate(() => moved.slice(0, 3)); assert.ok(at.length === 3 && Math.max(...at) - Math.min(...at) < 1, `${width}: gumb miruje od dodira do klika, ${at}`);
     }
+  }
+  // brz dodir odmah nakon žarišta: odgođeni pomak na polje ne stiže između dodira i klika
+  if (touch) {
+    await calm(); await page.evaluate(() => { document.activeElement.blur(); document.querySelector('.mat14row input').focus({ preventScroll: true }); document.querySelector('.mat14main').scrollIntoView({ block: 'center' }); });
+    await main.dispatchEvent('pointerdown'); const y = await top(); await page.waitForTimeout(500);
+    assert.ok(Math.abs((await top()) - y) < 1, `${width}: stranica se pomaknula pod prstom`); await main.dispatchEvent('pointercancel');
   }
   assert.equal(await page.evaluate(() => doc.name), 'Moj postupak', 'spremljeni rad ima naziv');
 
@@ -148,11 +163,11 @@ for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [667, 
   await press(main); await result();
   assert.match(await page.locator('.mat14work [role=status]').innerText(), /Svi koraci slijede/);
   assert.doesNotMatch(await page.locator('.mat14lines').innerText(), /Slijedi\W+Slijedi/, 'riječ se ne ponavlja');
-  const seen = await page.evaluate(() => {
+  const seen = await page.evaluate((min) => {
     const w = document.documentElement.clientWidth, keys = [...document.querySelectorAll('.mat14work .mat14keys button')];
     const s = [...document.querySelectorAll('.mat14work select')].map((e) => { const c = document.createElement('canvas').getContext('2d'), q = getComputedStyle(e); c.font = q.font; return Math.max(...[...e.options].map((o) => c.measureText(o.text).width)) + parseFloat(q.paddingLeft) + parseFloat(q.paddingRight) - e.clientWidth; });
-    return { keys: keys.length, off: keys.filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > w || r.width < 40 || r.height < 40; }).map((b) => b.textContent), cut: s.filter((d) => d > 0), wide: document.getElementById('dialog').scrollWidth - document.getElementById('dialog').clientWidth };
-  });
+    return { keys: keys.length, off: keys.filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > w || b.offsetWidth < min || b.offsetHeight < min; }).map((b) => b.textContent), cut: s.filter((d) => d > 0), wide: document.getElementById('dialog').scrollWidth - document.getElementById('dialog').clientWidth };
+  }, touch ? 40 : 32); // mišem i niže tipke
   assert.deepEqual(seen, { keys: 20, off: [], cut: [], wide: 0 }, `${width}: znakovi i popisi`);
   if (process.env.SNIMKE) for (const [i, sel] of ['.mat14work h3', '.mat14lines', '.mat14keys'].entries()) { await page.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: join(process.env.SNIMKE, `upis-${width}-${i}.png`) }); }
   if (process.env.SNIMKE) { await page.evaluate(() => home11()); await find.fill('provjera'); await page.screenshot({ path: join(process.env.SNIMKE, `trazi-${width}.png`) }); }

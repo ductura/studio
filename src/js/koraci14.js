@@ -388,11 +388,13 @@ function judgeStatements(a,b,x){
  for(const n of free)for(const r of bent.filter(r=>letters(r).includes(n)).slice(0,6)){const others=Object.fromEntries(Object.entries(envs[0]).filter(([k])=>k!==n)),T=R.turns(put(r,others),n,x.tick);if(!T.sure)bends=true;for(const l of R.probes(T.points).slice(0,8)){const v=+(l[0]||l[2]).toPrecision(3);if(v&&!envs.some(e=>e[n]===v&&Object.entries(others).every(([k,z])=>e[k]===z)))envs.push({...others,[n]:v});}} // never 0, a x = b is then a different task
  const large=free.length?[[97,-83,61,103,-59],[-1000,1009,-997,1013,991],[1013,997,-1009,-991,1000]].map(l=>Object.fromEntries(free.map((n,i)=>[n,l[i]]))):[];
  const givenOk=env=>!x.given||x.given.or.some(l=>l.every(r=>!r.l||letters(r.l,r.r).some(n=>!(n in env))||OPS[r.op](I.compile(sub(r.l,r.r))(env))));
- const ref=trees(a).flatMap(t=>decimals(t,true)),dec=trees(b).some(t=>slack(t,x,ref))||trees(a).some(t=>slack(t,x,null));
+ const ref=trees(a).flatMap(t=>decimals(t,true)),dec=trees(b).some(t=>slack(t,x,ref))||trees(a).some(t=>slack(t,x,null)),again=b.or.flat().some(t=>(t.op==='family'||explicit(t,w))&&decimals(t.op==='family'?t.e:t.r).some(d=>ref.includes(d)));
  const run=(p,q,env)=>{
   const [u,v]=[bind(p,env),bind(q,env)],given=x.given&&bind(x.given,env),o={x:w,given,tick:x.tick};let r=R.compare(u,v,o);
-  if(!r.same&&dec){
-   const own=new Set(v.or.flat()),s=R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,x,own.has(t)?ref:null);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
+  if(!r.same&&(dec||again)){
+   // sin x = 0,3 → x = 0,3 + 2kπ: in a solution also a decimal that stands in the previous line may be a rounded one
+   const own=new Set(v.or.flat()),round=free=>R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,x,own.has(t)?free&&(t.op==='family'||explicit(t,w))?[]:ref:null);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
+   let s=round(false);if(!s.same&&again){const f=round(true);if(!f.unsure&&f.lost.length+f.added.length<s.lost.length+s.added.length){if(r.exact&&f.same)return {...r,unsure:true,env};s=f;}} // 0,5x = 0,26 → x = 0,5 may be rounded or copied
    if(s.same&&!s.unsure||r.exact===false)r=s;
   }
   return {...r,env};

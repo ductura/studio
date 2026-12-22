@@ -90,6 +90,11 @@ test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   assert.match(check('jednadzba', '(x-1)(x+2)=0', ['x=1', 'x=-2']).lines[0].text, /slučaj.*retku 2/);
 });
 
+test('zaokružena trigonometrijska rješenja: poruka kaže koja obitelj nedostaje', () => {
+  const l = check('jednadzba', 'sin x=0,3', 'x=0,3+2kπ').lines[0];
+  assert.equal(l.kind, 'lost'); assert.match(l.text, /nedostaje rješenje/); assert.match(l.counter, /^x = 2,83/);
+});
+
 test('limes: prihvaća se i zapis x→0: f(x), sa strelicom -> i bez riječi lim', () => {
   for (const t of ['x→0: sin(3x)/x', 'x->0: sin(3x)/x', 'x -> 0 : sin(3x)/x', 'lim x->0: sin(3x)/x', 'lim_(x->0): sin(3x)/x', 'x→0, sin(3x)/x', 'x→0 sin(3x)/x', 'lim x->0 sin(3x)/x']) {
     assert.equal(states(check('limes', t, [t, '3'])), 'oo', t);

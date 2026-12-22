@@ -124,8 +124,8 @@
 #contents .orbitBtns11 button:hover{background:#393d41}
 .alati11{display:grid;gap:10px;margin-top:20px;justify-items:start}
 .alati11 h3{margin:0;font-size:18px}
-#contents .alati11 .hBtn11{display:flex;flex-wrap:wrap;gap:4px 10px;text-align:left;height:auto;padding:9px 16px}
-.alat11{flex-basis:100%;font-size:14px;color:var(--c-b9babc)}
+#contents .alati11 button.hBtn11{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center;text-align:left;white-space:normal;height:auto;padding:11px 16px;line-height:1.35}
+#contents .alati11 .alat11{grid-column:2;font-size:14px;color:var(--c-b9babc)}
 .cardsHead11{margin:32px 0 16px;justify-content:space-between}
 .cardsHead11 h3,#dialog h3.hGroup11{margin:0;font-size:21px;font-weight:600;letter-spacing:-.035em}
 .cardsToggle11{gap:3px}

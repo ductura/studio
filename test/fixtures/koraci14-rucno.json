@@ -542,5 +542,16 @@
 ["jednadzba","x^2>4",["x ∈ <-∞, -2> ∪ <2, +∞>"],"o"],
 ["jednadzba","x^2>4",["x ∈ <-2, 2>"],"b"],
 ["jednadzba","x^2≥0",["x ∈ <-∞, ∞>"],"o"],
-["jednadzba","x^2-2x-1<0",["x ∈ <1-√2, 1+√2>"],"o"]
+["jednadzba","x^2-2x-1<0",["x ∈ <1-√2, 1+√2>"],"o"],
+["jednadzba","sin x=0,3",["x=0,3+2kπ"],"b"],
+["jednadzba","sin x=0,3",["x=0,3+2kπ ili x=2,8+2kπ"],"o"],
+["jednadzba","sin x=0,3",["x=0,3047+2kπ ili x=2,8369+2kπ"],"o"],
+["jednadzba","sin x=0,3",["x=0,31+2kπ ili x=2,8+2kπ"],"b"],
+["jednadzba","cos x=0,2",["x=±1,3694+2kπ"],"o"],
+["jednadzba","cos x=0,2",["x=±1,3594+2kπ"],"b"],
+["jednadzba","tg x=2",["x=1,107+kπ"],"o"],
+["jednadzba","0,5x=0,26",["x=0,6"],"b"],
+["jednadzba","0,5x=0,26",["x=0,5"],"u"],
+["jednadzba","x^2=0,09",["x=0,3"],"b"],
+["neodredeni","∫ (2x/(e^x+2)-x^2 e^x/(e^x+2)^2) dx",["x^2/(e^x+2)+C"],"o"]
 ]
