@@ -67,6 +67,23 @@ test('odluka: postavke unosa', () => {
   assert.equal(Ink.decide({ type: 'touch', size: 90 }), 'draw');
 });
 
+test('studijska platna: olovka preuzima platno od dlana, a ne obrnuto; bez olovke sve ostaje isto', () => {
+  const press = (pointerType, extra) => ({ pointerType, timeStamp: 100000, width: 10, height: 10, ...extra });
+  assert.equal(Ink.input.claim(press('touch'), ''), 'start');
+  assert.equal(Ink.input.claim(press('mouse'), ''), 'start');
+  assert.equal(Ink.input.claim(press('pen'), 'touch'), 'take');
+  assert.equal(Ink.input.claim(press('touch'), 'touch'), '');
+  assert.equal(Ink.input.claim(press('touch'), 'pen'), '');
+  assert.equal(Ink.input.claim(press('pen'), 'mouse'), '');
+  const { penSeen } = Ink.input;
+  Ink.input.penSeen = true;
+  try {
+    assert.equal(Ink.input.claim(press('touch'), ''), '');
+    assert.equal(Ink.input.claim(press('touch'), '', true), 'start');
+    assert.equal(Ink.input.claim(press('touch', { width: 90 }), '', true), '');
+  } finally { Ink.input.penSeen = penSeen; }
+});
+
 test('stari zapis točaka [x,y,ms,širina] i dalje prolazi provjeru', () => {
   const old = { name: 'Stara', strokes: [{ tool: 'pen', c: 0, w: 3.3, at: 1, p: [[0, 0, 0, 1], [4.5, 2, 16, 1.2], [9, 3, 40, 0.88]] }] };
   assert.equal(Ink.validate(old), true);

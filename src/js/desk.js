@@ -134,7 +134,11 @@ function openDesk(){
    select('Prikaz','wire',[[false,'Plohe'],[true,'Bridovi']]);
    let gesture=null;
    canvas.classList.add('orbit');
-   canvas.onpointerdown=e=>{if(gesture)return;canvas.setPointerCapture(e.pointerId);gesture=[e.pointerId,e.clientX,e.clientY,m.turn,m.tilt];};
+   canvas.onpointerdown=e=>{
+     const claim=Ink.input.claim(e,gesture?.[5],true);if(!claim)return;
+     if(claim==='take'){m.turn=gesture[3];m.tilt=gesture[4];}
+     canvas.setPointerCapture(e.pointerId);gesture=[e.pointerId,e.clientX,e.clientY,m.turn,m.tilt,e.pointerType];
+   };
    canvas.onpointermove=e=>{if(!gesture||gesture[0]!==e.pointerId)return;m.turn=((Math.round(gesture[3]+(e.clientX-gesture[1])*.66)+540)%360+360)%360-180;m.tilt=Ink.clamp(Math.round(gesture[4]+(gesture[2]-e.clientY)*.48),-90,90);a();b();paint();};
    canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(gesture?.[0]===e.pointerId){gesture=null;record();}};
    const desc={plate:'Ogledna spojna ploča s pet provrta.',walls:'Zidovi i prostorije bez namještaja.',gear:'Predložak zupčanika.',parts:'Izvučeni puni pravokutnici i krugovi.',vase:'Rotacijska skulptura.',obj:'Uvezeni model bez materijala i tekstura.'};

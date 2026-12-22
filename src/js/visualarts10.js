@@ -32,12 +32,15 @@
      n.onchange=()=>{n.oninput();commit(title);};
      return n;
    }
-   function touch(begin,move,end){
-     let active=null;
+   function touch(begin,move,end,cancel){
+     let active=null,held='';
      const pos=e=>api.point(e).map((x,i)=>round(clamp(x,0,i?360:600)));
      canvas.onpointerdown=e=>{
-       if(active!==null||e.button!==0||!Ink.input.accept(e)||begin(pos(e),e)===false)return;
-       active=e.pointerId;canvas.setPointerCapture(active);e.preventDefault();
+       if(e.button!==0)return;
+       const claim=Ink.input.claim(e,active===null?'':held);if(!claim)return;
+       if(claim==='take'){active=null;cancel();}
+       if(begin(pos(e),e)===false)return;
+       held=e.pointerType;active=e.pointerId;canvas.setPointerCapture(active);e.preventDefault();
      };
      canvas.onpointermove=e=>{if(active===e.pointerId){e.preventDefault();move(pos(e),e,Ink.samples(e).map(ev=>[pos(ev),ev]));}};
      canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
@@ -234,15 +237,16 @@
        });
      });
      button(bar,'Prazna podloga',()=>{for(const l of s.layers)l.visible=false;s.idx=s.layers.push(layer('Novi crtež'))-1;render();commit('Prazna podloga');});
-     let ink=null;
+     let ink=null,drawn=null,grid=null;
      function point(p,e){return [...p,e.pointerType==='pen'?Math.round(e.pressure*100)/100:.5];}
      function guide([x,y]){s.grid||=1;s.vp=x;s.horizon=y;support.querySelectorAll('select')[1].selectedIndex=s.grid;paint();}
      ui.touch((p,e)=>{
-       if(b.tool===3){guide(p);return;}
+       grid=null;if(b.tool===3){grid={grid:s.grid,vp:s.vp,horizon:s.horizon};guide(p);return;}
        const l=s.layers[s.idx];
        if(l.lock||!l.visible||!l.alpha){report('Odaberi vidljiv, otključan sloj s neprozirnošću većom od nule.');return false;}
-       ink={tool:b.tool,color:mix(),w:b.w,p:[point(p,e)]};l.ink.push(ink);paint();
-     },(p,e,all)=>{if(!ink)guide(p);else{for(const [q,ev] of all||[[p,e]])ink.p.push(point(q,ev));paint();}},()=>{commit(ink?'Potez · '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;});
+       ink={tool:b.tool,color:mix(),w:b.w,p:[point(p,e)]};drawn=l.ink;drawn.push(ink);paint();
+     },(p,e,all)=>{if(!ink)guide(p);else{for(const [q,ev] of all||[[p,e]])ink.p.push(point(q,ev));paint();}},()=>{commit(ink?'Potez · '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;},
+     ()=>{if(ink){drawn.splice(drawn.indexOf(ink),1);ink=null;}else if(grid)Object.assign(s,grid);paint();});
      return ui.clear;
    }
  };
@@ -447,14 +451,15 @@
      let drag;
      ui.touch(([x,y])=>{
        const arr=page().items,v=arr[s.sel];
+       drag=null;const was=s.sel,back=o=>{const at={x:o.x,y:o.y,w:o.w,h:o.h};return ()=>{Object.assign(o,at);s.sel=was;};};
        if(v){
          const [u,w]=local(v,x,y);
-         if(Math.abs(Math.abs(u)-v.w/2-3)<8&&Math.abs(Math.abs(w)-v.h/2-3)<8){drag={scale:true};return;}
+         if(Math.abs(Math.abs(u)-v.w/2-3)<8&&Math.abs(Math.abs(w)-v.h/2-3)<8){drag={scale:true,undo:back(v)};return;}
        }
        s.sel=arr.findLastIndex(o=>{const [u,w]=local(o,x,y);return Math.abs(u)<=o.w/2+3&&Math.abs(w)<=o.h/2+3;});
        const n=arr[s.sel];render();paint();
        if(!n)return false;
-       drag={dx:n.x-x,dy:n.y-y};
+       drag={dx:n.x-x,dy:n.y-y,undo:back(n)};
      },([x,y])=>{
        const v=page().items[s.sel];if(!v)return;
        if(drag.scale){
@@ -466,7 +471,7 @@
          v.y=clamp(round(s.grid?Math.round(w/s.step)*s.step:w),0,360);
        }
        drag.moved=true;paint();
-     },()=>{if(drag.moved)refresh(drag.scale?'Promjena veličine':'Pomak objekta');});
+     },()=>{if(drag.moved)refresh(drag.scale?'Promjena veličine':'Pomak objekta');},()=>{drag?.undo();drag=null;render();paint();});
      render();
      return ui.clear;
    }

@@ -437,7 +437,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(e.button!==0)return;
    const role=Ink.input.role(e);
    if(role==='ignore'){e.preventDefault();return;}
-   if(e.pointerType==='pen'&&pointers.size&&drag?.type!=='draw'){pointers.clear();measure=null;drag=pts=null;}
+   if(e.pointerType==='pen'&&pointers.size&&!drag?.pen){pointers.clear();measure=null;drag=pts=ghost=null;}
    if(pointers.size>=2)return;
    if(e.pointerType==='touch'&&drag?.type==='draw'&&drag.pen)return;
    e.preventDefault();canvas.setPointerCapture(e.pointerId);

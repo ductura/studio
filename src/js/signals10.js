@@ -491,7 +491,9 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    });
  }
  canvas.onpointerdown=e=>{
-   if(drag||e.button!==0)return;
+   if(e.button!==0)return;
+   const claim=Ink.input.claim(e,drag?.type);if(!claim)return;
+   if(claim==='take'){drag.obj.x=drag.X;drag.obj.y=drag.Y;drag=null;}
    const [x,y]=point(e);
    const closest=ports().map(k=>{const [a,b]=pin(s,k);return [Math.hypot(a-x,b-y),k];}).sort((a,b)=>a[0]-b[0])[0];
    if(closest[0]<16){
@@ -505,7 +507,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
      const index=s.parts.findLastIndex(o=>Math.abs(x-o.x)<=26&&Math.abs(y-o.y)<=26);
      if(index>=0){
        const obj=s.parts[index];s.selected=index;
-       drag={obj,x,y,X:obj.x,Y:obj.y,id:e.pointerId};
+       drag={obj,x,y,X:obj.x,Y:obj.y,id:e.pointerId,type:e.pointerType};
        canvas.setPointerCapture(e.pointerId);
      }else{
        const i=s.wires.findLastIndex(w=>wire(s,w).some(([a,b],k,arr)=>{

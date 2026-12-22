@@ -303,15 +303,21 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  // change() with a label that is known only after the edit.
  function change2(fn,label){const q=structuredClone({nodes:s.nodes,members:s.members,loads:s.loads});if(fn(q)===false)return false;return change(label(),n=>{assign(n,q);});}
  canvas.onpointerdown=e=>{
-  if(drag||e.button!==0||s.show===6)return;const [x,y]=point(e);report('');
+  if(e.button!==0||s.show===6)return;
+  const claim=Ink.input.claim(e,drag?.type,true);if(!claim)return;
+  // A hand that came down before the pen gives way to it, and what it dragged goes back.
+  if(claim==='take'){if(drag.before)assign(s,drag.before);if(drag.view)Object.assign(s.view,drag.view);v.ghost=null;drag=null;}
+  const [x,y]=point(e),type=e.pointerType;report('');
+  // As on the main canvas, a finger only moves the view once a pen is in use.
+  if(Ink.input.role(e)==='navigate'){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,type,x,y,kind:'pan',view:{...s.view}};return;}
   if(v.tool>1&&!s.show){e.preventDefault();use(x,y);return;}
   canvas.setPointerCapture(e.pointerId);
-  if(v.tool===1&&!s.show){const from=spot(x,y);drag={id:e.pointerId,kind:'link',from,moved:false};v.ghost={from:v.start||from,to:from};paint();return;}
+  if(v.tool===1&&!s.show){const from=spot(x,y);drag={id:e.pointerId,type,kind:'link',from,moved:false};v.ghost={from:v.start||from,to:from};paint();return;}
   const n=nodeAt(x,y),l=n===null?loadAt(x,y):null,m=n===null&&l===null?memberAt(x,y):null;
   v.sel=n!==null?['node',n]:l!==null?['load',l]:m?['member',m.i]:null;
   if(m&&s.show)v.probe={k:m.i,x:m.d};
   if(v.sel&&!s.show)openTab=0;else if(m&&openTab!==2)openTab=1;
-  drag={id:e.pointerId,x,y,kind:n!==null&&!s.show?'node':l!==null&&s.loads[l].k!=='q'&&s.loads[l].at==='m'?'load':v.sel?'none':'pan',i:n??l,view:{...s.view},before:structuredClone({nodes:s.nodes,members:s.members,loads:s.loads})};
+  drag={id:e.pointerId,type,x,y,kind:n!==null&&!s.show?'node':l!==null&&s.loads[l].k!=='q'&&s.loads[l].at==='m'?'load':v.sel?'none':'pan',i:n??l,view:{...s.view},before:structuredClone({nodes:s.nodes,members:s.members,loads:s.loads})};
   refresh();paint();
  };
  canvas.onpointermove=e=>{

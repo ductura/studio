@@ -277,17 +277,21 @@ function mount(ui){
  }
  function settle(){R.setMoving(false);show();paint();}
  // ---------- hands on the graph: one finger moves the graph or the point, two fingers zoom, the pen or the writing mode writes ----------
- const down=new Map();let act=null,start=null,mark=null,moved=false;
+ const down=new Map();let act=null,start=null,mark=null,moved=false,byPen=false;
  const world=([x,y])=>[r.view[0]+(r.view[1]-r.view[0])*x/600,r.view[3]-(r.view[3]-r.view[2])*y/360];
  const setX=x=>{const w=(r.view[1]-r.view[0])/600,step=10**Math.floor(Math.log10(w*4));r.x=+(Math.round(x/step)*step).toPrecision(12);};
  const nearPoint=p=>{if(r.tool)return false;const o=R.point(r);if(o.error||Number.isNaN(o.y))return false;const [a,b,c,d]=r.view,x=(o.x-a)/(b-a)*600,y=360-(o.y-c)/(d-c)*360,k=600/Math.max(1,canvas.clientWidth);return Math.hypot(p[0]-x,p[1]-y)<24*k;};
- function pinch(){const [p,q]=[...down.values()];return {d:Math.max(8,Math.hypot(p[0]-q[0],p[1]-q[1])),c:[(p[0]+q[0])/2,(p[1]+q[1])/2],view:[...r.view]};}
+ function pinch(){const [p,q]=[...down.values()];return {d:Math.max(8,Math.hypot(p[0]-q[0],p[1]-q[1])),c:[(p[0]+q[0])/2,(p[1]+q[1])/2],view:[...r.view],x:r.x};}
  canvas.onpointerdown=e=>{
-  if(r.tab||e.button!==0||down.size>1)return;
+  if(r.tab||e.button!==0)return;
   const role=typeof Ink==='undefined'?'draw':Ink.input.role(e);if(role==='ignore')return;
+  // A hand that came down before the pen gives way to it: its mark, point and view change are taken back.
+  if(e.pointerType==='pen'&&down.size&&!byPen){if(mark){r.ink.pop();mark=null;}if(act){r.view=[...start.view];r.x=start.x;R.setMoving(false);}act=null;down.clear();}
+  if(down.size>1)return;
+  if(!down.size)byPen=e.pointerType==='pen';
   e.preventDefault();const p=point(e);down.set(e.pointerId,p);try{canvas.setPointerCapture(e.pointerId);}catch{/* the pointer is already gone */}
   if(down.size===2){if(mark){r.ink.pop();mark=null;}act='pinch';start=pinch();R.setMoving(true);return;}
-  moved=false;start={p,view:[...r.view]};
+  moved=false;start={p,view:[...r.view],x:r.x};
   if(e.pointerType==='pen'||mode&&role==='draw'){
    if(r.ink.length>=300){report('Na grafu je 300 poteza. Ukloni neki za nastavak.');act=null;return;}
    act='ink';r.ink.push(mark={color:ink,pts:[world(p)]});paint();

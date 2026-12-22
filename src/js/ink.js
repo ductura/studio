@@ -176,6 +176,13 @@ const Ink = (() => {
      else if(e.type==='pointerup'||e.type==='pointercancel')input.down.delete(e.pointerId);
    },
    role(e){return decide({type:e.pointerType,mode:input.mode,penSeen:input.penSeen,penDown:e.timeStamp-input.lastPen<5000?input.down.size:0,lastPen:input.lastPen,now:e.timeStamp,size:Math.max(e.width||0,e.height||0)});},
+   // May this pointer start a gesture on a studio surface that runs one at a time? `held` is the pointer type of the
+   // running gesture, if any. 'take': a pen replaces a finger or palm that came down first, and the caller drops what
+   // that touch did. `navigates`: the surface has a view a finger may still move after a pen.
+   claim(e,held,navigates){
+     if(held)return e.pointerType==='pen'&&held==='touch'?'take':'';
+     return (navigates?input.role(e)!=='ignore':input.accept(e))?'start':'';
+   },
    // Surfaces without a view to move: a finger draws unless it is a palm.
    accept(e){const r=input.role(e);return r==='draw'||(r==='navigate'&&input.mode==='auto'&&!input.penSeen);}
  };
