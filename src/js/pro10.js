@@ -138,9 +138,10 @@ const Pro10=(()=>{
    const note=el('small','',box);
    const update=()=>{
      // What the lines above name is not repeated; decided by what is shown now, not by what the figures hold.
-     let shown=0;const named=new Set(),more=new Map();
-     for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length){shown++;for(const q of items)named.add(f.name.slice(f.name.indexOf(' · ')+3)+': '+q.text);}}
-     for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state))){const studio=Studiji.name(mode);if(!named.has(studio+': '+q.text))more.set(studio,(more.get(studio)||new Map()).set(q.text,q));}
+     // The same words can stand for a part that can be left out and for one that cannot, so both say which they are.
+     let shown=0;const named=new Set(),more=new Map(),id=q=>q.text+!!q.cut;
+     for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length){shown++;for(const q of items)named.add(f.name.slice(f.name.indexOf(' · ')+3)+': '+id(q));}}
+     for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state))){const studio=Studiji.name(mode);if(!named.has(studio+': '+id(q)))more.set(studio,(more.get(studio)||new Map()).set(id(q),q));}
      old.hidden=!more.size;old.textContent='Raniji koraci: '+Array.from(more,([studio,q])=>studio+': '+words([...q.values()],c?.checked,3).replace(/\.$/,'')+'.').join(' ');if(more.size)shown++;
      head.hidden=!shown;
      note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length&&shown?'Isto vrijedi za ranije korake. ':'')+NOTE;

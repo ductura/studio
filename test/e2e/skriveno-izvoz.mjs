@@ -165,5 +165,30 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   console.log('napomena o podacima samo uz Tablicu');
   await ctx.close();
 }
+// Isti studio u zadnjem crtežu i u ranijem koraku: stavke se razlikuju i po tekstu i po tome mogu li se izostaviti.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  const box = page.locator('#dialog'), FLOORS = /Još \d etaž\S+ s namještajem/;
+  const show = (earlier, latest) => page.evaluate(async ([before, now]) => {
+    if (dialog.open) close(); await Ucitavanje.treba('studiji', 'veza'); await Ucitavanje.studio('arch'); await Ucitavanje.studio('anatomy');
+    const arch = (how) => { const s = Pro10.get('arch').initial(); if (how !== 'initial') { s.levels.push(structuredClone(s.levels[0])); s[how] = true; } return s; };
+    const a = Pro10.get('anatomy').initial(); a.hide = true; // drugi list: kvačica za izostavljanje uvijek postoji
+    const d = newDoc(false); d.strokes.push(Pro10.record('arch', arch(before), 'Korak', 1), Pro10.record('arch', arch(now), 'Korak', 1), Pro10.record('anatomy', a, 'Korak', 2)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  }, [earlier, latest]);
+  const lines = async () => { await box.getByText('Popis ne mora biti potpun').waitFor(); const all = (await box.innerText()).split('\n'); return [all.find((l) => l.startsWith('List 1 · Arhitektura')) || '', all.find((l) => l.startsWith('Raniji koraci: ')) || '']; };
+  for (const [name, earlier, latest, now] of [['isti tekst: sad se može izostaviti, ranije ne', 'inside', 'single', FLOORS], ['zadana stavka sad, druga ranije', 'inside', 'initial', /Cijeli 3D model/]]) {
+    await show(earlier, latest);
+    for (const trim of [false, true]) {
+      if (trim) await box.getByLabel(TRIM).check();
+      const [line, old] = await lines();
+      assert.match(line, now, name); assert.match(old, /Arhitektura: /, name + (trim ? ', uz izbor' : '')); assert.match(old, FLOORS, name); assert.doesNotMatch(old, /Cijeli 3D model/, name);
+      if (trim) assert.doesNotMatch(old, /Izostavljeno/, name + ': ta stavka ide i dalje');
+    }
+  }
+  assert.deepEqual(errors, []); console.log('isti studio sad i ranije: obje stavke imenovane');
+  await ctx.close();
+}
 await browser.close();
 console.log('skriveno-izvoz: svi putovi provjereni');
