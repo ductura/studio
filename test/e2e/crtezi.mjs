@@ -98,10 +98,10 @@ for (const [width, height] of SIZES) {
   await page.screenshot({ path: join(out, `crtezi-platno-${at}.png`) });
 
   // Jedno poništavanje uklanja cijeli crtež, jedno ponavljanje ga vraća s oznakom.
-  await page.getByRole('button', { name: 'Poništi' }).first().click();
+  await page.locator('.boardTop').getByRole('button', { name: 'Poništi' }).click();
   assert.equal(await page.evaluate(() => Board.visible(doc.board).size), 0);
   assert.equal(await page.locator('.aiKey').isHidden(), true);
-  await page.getByRole('button', { name: 'Ponovi' }).first().click();
+  await page.locator('.boardTop').getByRole('button', { name: 'Ponovi' }).click();
   assert.equal(await page.evaluate(() => [...Board.visible(doc.board).values()].filter((p) => p.ai).length), 13);
 
   // Element je običan objekt: pomak pokazivačem, veza ga prati, tekst se ispravlja.

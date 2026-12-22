@@ -206,7 +206,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      }
    }
    const b=Board.bounds(pick);
-   cx=b.x;cy=b.y;z=Ink.clamp(Math.min((w-48)/b.w,(h-100)/b.h),.025,1.8);
+   cx=b.x;cy=b.y;z=Ink.clamp(Math.min((w-48)/b.w,(h-Math.min(100,h*.2))/b.h),.025,1.8);
    redraw();
  }
  const playButton=button(playbar,'Pokreni platno','play',()=>raf?stop(true):playBoard(),'iconOnly');
