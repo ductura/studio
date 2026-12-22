@@ -89,6 +89,17 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
  #toast{bottom:calc(var(--dno) + 12px)}
 
+ /* Safari na iPhoneu skriva svoju traku samo kad se pomiče dokument (pristup13.js): dokument je zato viši od zaslona,
+    a aplikacija stoji na mjestu i uzima oslobođenu visinu. --visina14 je drži nepromijenjenom dok se crta. */
+ html.pomak14{height:auto}
+ html.pomak14 body{height:200lvh}
+ html.pomak14,html.pomak14 body{overflow:visible}
+ html.pomak14 #app{position:fixed;inset:0 0 auto;height:var(--visina14,100dvh)}
+ #mjera14{position:fixed;top:0;width:0;height:calc(100lvh - 100dvh);visibility:hidden;pointer-events:none}
+ /* Dok se traka vidi, povlačenje po stupcima alata pomiče dokument; povlačenje po tekstu nikad. */
+ html.traka14 #app[data-view] :is(#paper #tools,#paper #special,#writing #format,#writing #writingFoot){overscroll-behavior:auto}
+ html.pomak14 #scrollText::after{content:'';position:absolute;top:100%;width:1px;height:1px}
+
  /* Zaglavlje: naziv, prikazi, poništavanje skice, prikaz bez ometanja, izvoz, nova bilješka, ladica. */
  #app header{z-index:0;height:var(--hit);padding:0 4px}
  #app #modes{position:static;flex:none;transform:none;margin-left:4px;padding:0;gap:0;border:0;background:none}

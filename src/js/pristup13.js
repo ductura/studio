@@ -157,6 +157,40 @@ var Pristup13=(()=>{
  };
 })();
 
+// Mobitel na boku u Safariju na iPhoneu: Safari skriva svoju traku samo kad korisnik pomiče dokument, a Studio ga inače
+// ne pomiče. Samo ondje je dokument viši od zaslona (access.css, .pomak14), pa ga povlačenje po zaglavlju ili stupcima
+// alata pomakne i traka nestane. Uputa se prikazuje jednom, u traci na dnu koja ne prekriva alate.
+(function(){
+ const ua=navigator.userAgent,root=document.documentElement,VIDENO='ductura.skice.v1.traka14';
+ if(!/iPhone|iPod/.test(ua)||!/Version\/\d.*Safari\//.test(ua)||/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua))return;
+ if(navigator.standalone===true||matchMedia('(display-mode: standalone)').matches)return;
+ const bok=matchMedia('(orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse)');
+ // Visina ovog elementa je dio zaslona koji Safarijeva traka još zauzima.
+ const mjera=el('div','',document.body);mjera.id='mjera14';mjera.setAttribute('aria-hidden','true');
+ const uputa=el('div','',document.body,'traka13');uputa.id='uputa14';uputa.setAttribute('role','status');uputa.hidden=true;
+ let gotovo=false;try{gotovo=!!localStorage.getItem(VIDENO);}catch{}
+ const zavrsi=()=>{gotovo=true;uputa.hidden=true;try{localStorage.setItem(VIDENO,'1');}catch{}};
+ el('span','Povuci zaglavlje prema gore za cijeli zaslon.',uputa);btn('U redu',zavrsi,'',uputa);
+ // Povratak kroz povijest (Natrag u dijalogu) ne smije vratiti stari pomak dokumenta, a s njim i traku.
+ history.scrollRestoration='manual';
+ function stanje(){
+  const ukljuceno=bok.matches,vidi=ukljuceno&&mjera.offsetHeight>20;
+  if(!ukljuceno&&root.classList.contains('pomak14'))scrollTo(0,0);
+  root.classList.toggle('pomak14',ukljuceno);root.classList.toggle('traka14',vidi);
+  if(ukljuceno&&!vidi&&!uputa.hidden)zavrsi();
+  uputa.hidden=gotovo||!vidi;
+ }
+ bok.addEventListener('change',stanje);new ResizeObserver(stanje).observe(mjera);stanje();
+ // Potez u tijeku: visina aplikacije i gumba ostaje ista i kad se traka pojavi ili nestane.
+ const pusti=()=>{for(const p of ['--visina14','--hit'])document.body.style.removeProperty(p);};
+ $('surface').addEventListener('pointerdown',()=>{
+  if(!root.classList.contains('pomak14'))return;
+  const {style}=document.body;
+  style.setProperty('--hit',getComputedStyle(document.body).getPropertyValue('--hit'));style.setProperty('--visina14',$('app').offsetHeight+'px');
+ },true);
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,()=>requestAnimationFrame(pusti));
+})();
+
 // P-032: virtualna tipkovnica u dijalozima (svako polje u svakom otvorenom dijalogu: naziv rada, mapa, pretraga, brojevi
 // u studijima, kod prijenosa, paleta naredbi). Na iOS-u se raspored ne smanjuje, pa dijalog slijedi visualViewport;
 // aktivno polje se pomiče u vidljivi dio. Chrome na Androidu smanjuje raspored sam (interactive-widget=resizes-content):
