@@ -57,6 +57,21 @@ test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   assert.match(check('jednadzba', '(x-1)(x+2)=0', ['x=1', 'x=-2']).lines[0].text, /slučaj.*retku 2/);
 });
 
+test('limes: prihvaća se i zapis x→0: f(x), sa strelicom -> i bez riječi lim', () => {
+  for (const t of ['x→0: sin(3x)/x', 'x->0: sin(3x)/x', 'x -> 0 : sin(3x)/x', 'lim x->0: sin(3x)/x', 'lim_(x->0): sin(3x)/x', 'x→0, sin(3x)/x', 'x→0 sin(3x)/x', 'lim x->0 sin(3x)/x']) {
+    assert.equal(states(check('limes', t, [t, '3'])), 'oo', t);
+    assert.equal(states(check('limes', t, '1')), 'b', t);
+  }
+  assert.equal(states(check('limes', 'x->0,5: 2x', '1')), 'o');
+  assert.equal(states(check('limes', 'x->0+: x ln x', '0')), 'o');
+  assert.equal(states(check('limes', 'n->∞: (1+1/n)^n', 'e')), 'o');
+});
+
+test('kad treba uvjet, redak to javlja oznakom za sučelje', () => {
+  assert.ok(check('izraz', '√(x^2)', 'x').lines[0].given);
+  assert.ok(check('jednadzba', 'E=m v^2/2', 'v=√(2E/m)').lines[0].given);
+});
+
 test('nedovršen odgovor se razlikuje od pogrešnog', () => {
   assert.match(check('jednadzba', '2x+4=10', '2x=6').final, /još nije napisano do kraja/);
   assert.match(check('matrica', '1 2 | 3; 4 5 | 6', '4 5 | 6; 1 2 | 3').final, /stepenastom/);

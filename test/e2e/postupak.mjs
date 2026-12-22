@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// "Moj postupak" u studiju Matematika: unos redaka, presude, upute po razinama, tipkovnica i dodir, bez mreže.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/postupak.mjs
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const { chromium } = await import('playwright');
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const errors = [];
+for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [320, 640, true], [740, 330, true]]) {
+  const page = await (await browser.newContext({ viewport: { width, height }, hasTouch })).newPage();
+  page.on('pageerror', (e) => errors.push(width + ': ' + e.stack));
+  await page.goto(pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href);
+  await page.waitForFunction(() => typeof startPro10 === 'function');
+  const requests = []; page.on('request', (q) => { if (/^https?:/.test(q.url())) requests.push(q.url()); });
+  await page.evaluate(() => startPro10('math'));
+  const press = (l) => (hasTouch ? l.tap() : l.click());
+  const button = (name) => page.getByRole('button', { name, exact: true }), line = (n) => page.getByRole('textbox', { name: 'Redak ' + n, exact: true });
+  const verdicts = page.locator('.mat14verdict'), status = page.locator('.mat14work [role=status]');
+  const saved = () => page.evaluate(() => doc.strokes.filter((s) => s.media?.mode === 'math').at(-1).media.state.racun);
+  const tight = async (what) => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth <= d.clientWidth; }), `${width}: vodoravni pomak, ${what}`);
+  await press(button('Moj postupak'));
+  await page.getByRole('textbox', { name: 'Zadatak' }).waitFor();
+
+  // unos tipkovnicom: Enter otvara novi redak, Ctrl+Enter provjerava
+  await page.getByRole('textbox', { name: 'Zadatak' }).fill('x^2 = 6x');
+  await line(1).fill('x^2 - 6x = 0'); await line(1).press('Enter');
+  assert.ok(await line(2).evaluate((e) => e === document.activeElement), 'žarište je u novom retku');
+  await page.keyboard.type('x = 6'); await page.keyboard.press('Control+Enter');
+  await page.waitForFunction(() => /2\. redak/.test(document.querySelector('.mat14work [role=status]').innerText));
+  assert.match(await verdicts.nth(0).innerText(), /Slijedi/);
+  assert.match(await verdicts.nth(1).innerText(), /Ne slijedi/);
+  assert.doesNotMatch(await verdicts.nth(1).innerText(), /x = 0/, 'rješenje se ne otkriva bez traženja');
+  await tight('presude');
+
+  // upute se otvaraju jedna po jedna
+  await press(button('Uputa, redak 2'));
+  assert.match(await verdicts.nth(1).innerText(), /sva rješenja/);
+  await press(button('Protuprimjer (otkriva rješenje), redak 2'));
+  assert.match(await verdicts.nth(1).innerText(), /x = 0/);
+
+  // promjena retka briše staru presudu, a ispravljen postupak prolazi
+  await line(2).fill('x = 0 ili x = 6');
+  assert.equal(await verdicts.nth(1).innerText(), '');
+  assert.match(await status.innerText(), /ponovno/);
+  await press(button('Provjeri postupak'));
+  await page.waitForFunction(() => /Svi koraci slijede/.test(document.querySelector('.mat14work [role=status]').innerText));
+  assert.match(await verdicts.nth(1).innerText(), /Provjereno/, 'piše na čemu presuda počiva');
+
+  // redak koji se ne može pročitati nije pogrešan
+  await line(1).fill('x^2 - 6x = = 0'); await press(button('Provjeri postupak'));
+  await page.waitForFunction(() => /Ne može se provjeriti/.test(document.querySelector('.mat14verdict').innerText));
+
+  // uvjet se traži uz sam redak i ondje se može upisati
+  await page.getByLabel('Vrsta zadatka').selectOption({ label: 'Pojednostavljenje izraza' });
+  await page.getByRole('textbox', { name: 'Zadatak' }).fill('√(x^2)'); await line(1).fill('x'); await line(2).fill('');
+  await press(button('Provjeri postupak'));
+  const near = page.getByRole('textbox', { name: 'Uvjeti, uz redak 1', exact: true });
+  await near.waitFor(); await near.fill('x > 0'); await near.press('Enter');
+  await page.waitForFunction(() => /Svi koraci slijede/.test(document.querySelector('.mat14work [role=status]').innerText));
+  assert.equal((await saved()).steps.given, 'x > 0');
+
+  // tipke s matematičkim znakovima, ciljevi za prst i brisanje praznog retka
+  await line(2).fill('x'); await press(button('±')); assert.equal(await line(2).inputValue(), 'x±');
+  const small = await page.evaluate(() => [...document.querySelectorAll('.mat14work button')].filter((b) => { const q = b.getBoundingClientRect(); return q.width < 24 || q.height < 24; }).map((b) => b.textContent));
+  assert.deepEqual(small, []);
+  if (hasTouch) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.mat14work button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.textContent)), []);
+  await line(2).fill(''); await line(2).press('Backspace'); assert.equal(await line(2).count(), 0);
+
+  // primjer; sprema se samo upisano, bez presude; ponovno otvaranje čuva postupak
+  await page.getByLabel('Primjer s pogreškom').selectOption({ label: 'Određeni integral' });
+  await press(button('Provjeri postupak'));
+  await page.waitForFunction(() => /2\. redak/.test(document.querySelector('.mat14work [role=status]').innerText));
+  await press(button('Uputa, redak 2')); await press(button('Pravilo, redak 2'));
+  assert.match(await verdicts.nth(1).innerText(), /Minus ispred zagrade/);
+  assert.match(await verdicts.nth(2).innerText(), /raniji redak/);
+  await tight('primjer');
+  if (process.env.SNIMKE) await page.screenshot({ path: join(process.env.SNIMKE, `postupak-${width}.png`) });
+  const r = await saved();
+  assert.deepEqual(Object.keys(r.steps).sort(), ['given', 'kind', 'lines', 'task']);
+  assert.ok(await page.evaluate(() => Racun14.valid(doc.strokes.filter((s) => s.media?.mode === 'math').at(-1).media.state.racun)));
+  await press(button('Graf')); await page.getByRole('textbox', { name: 'Izraz f', exact: true }).waitFor();
+  await press(button('Moj postupak')); assert.equal(await line(3).inputValue(), '14/3');
+  assert.deepEqual(requests, [], 'nema mrežnih zahtjeva');
+  await page.close();
+}
+await browser.close();
+if (errors.length) { console.error(errors); process.exit(1); }
+console.log('postupak: sve prolazi');

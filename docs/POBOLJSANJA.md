@@ -979,6 +979,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 Granice: sustavi samo linearni s racionalnim koeficijentima; determinanta i nepravi integral se ne provjeravaju; rješenja koja nisu polinomna traže se za |x| do 150, a periodična se uspoređuju na manjem rasponu; jednakost izraza s funkcijama provjerava se u točkama. Provjera: `test/koraci14.test.mjs` s koracima iz SymPyja (`test/pomocno/koraci14.py` ispisuje `test/fixtures/koraci14.json`) i ručno pisanim postupcima (`test/fixtures/koraci14-rucno.json`). Sučelje je u drugom dijelu.
 
+**Nastavak (drugi dio: sučelje).** Treći dio studija Matematika, "Moj postupak" (`postupak14.js` u skupini `koraci`, stanje `racun.steps`). Student bira vrstu zadatka, upisuje zadatak i retke te sam pokreće provjeru. Enter otvara novi redak, Ctrl+Enter provjerava, a zalijepljeni tekst dijeli se na retke. Uz prvi redak koji ne slijedi najprije je protuprimjer, a uputa i pravilo otvaraju se jedno po jedno; protuprimjer koji otkriva rješenje otvara se samo na zahtjev. Promjena retka uklanja stare presude. Spremaju se i crtaju samo upisani reci, a presude nikad, pa ih nema ni u izvozu ni u podijeljenom radu. Stari zapisi vrijede nepromijenjeni. Provjera: `test/racun14.test.mjs` i `test/e2e/postupak.mjs` (1280, 390, 320 i 740 × 330 px).
+
 ## Redoslijed rada u valovima
 
 ### Val 0: odmah, prije spajanja paralelnih paketa

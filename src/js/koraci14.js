@@ -235,7 +235,7 @@ function judgeTrees(a,b,x,{what='vrijednost',kinds=exprKind,left=ALWAYS+' ima '+
  if(s.r==='no'){
   // a plain number would be the answer itself, so only the direction is told
   const val=v=>typeof v==='number'?v:R.num(v),counter=!own&&!Object.keys(s.env).length?'ovaj redak ima vrijednost '+shown(s.b)+', a prethodni ima '+(val(s.a)>val(s.b)?'veću.':'manju.'):(Object.keys(s.env).length?'Za '+where(s.env)+' ':'')+left+' '+shown(s.a)+', a '+right+' '+shown(s.b)+'.',c=counter[0].toUpperCase()+counter.slice(1);
-  if(s.cond)return unknown('Redak vrijedi samo uz uvjet. Ako je uvjet zadan, upiši ga u polje Uvjeti, na primjer x > 0.',{counter:c});
+  if(s.cond)return unknown('Redak ne vrijedi za sve vrijednosti. Ako je u zadatku zadan uvjet, upiši ga u polje Uvjeti, na primjer x > 0.',{counter:c,given:true});
   return kinds(bad('other','Redak nije jednak prethodnom.',{counter:c}),a,b,x);
  }
  const warn=[],n=l=>letters(a,b).length===1&&l.length<4?l.map(where).join(', '):'';
@@ -376,7 +376,7 @@ function judgeStatements(a,b,x){
  }
  if(all.some(r=>r.unsure)||all.some(r=>[...r.lost,...r.added].some(c=>!c.q&&!Number.isFinite(c.x))))return sure()?good(BASIS.exact,'Slijedi: obje su strane promijenjene na isti način.'):unknown('Rješenja ovih redaka ne mogu pouzdano usporediti.');
  const off=all.filter(r=>!r.same),r=off[0],pos=o=>Object.values(o.env).every(v=>v>0);
- if(free.length&&!off.some(pos))return unknown('Redak vrijedi za pozitivne vrijednosti ostalih slova, ali ne za sve. Ako je u zadatku zadan uvjet, upiši ga u polje Uvjeti.');
+ if(free.length&&!off.some(pos))return unknown('Redak vrijedi za pozitivne vrijednosti ostalih slova, ali ne za sve. Ako je u zadatku zadan uvjet, upiši ga u polje Uvjeti.',{given:true});
  const lost=r.lost,added=r.added,first=l=>[...l].sort((u,v)=>u.gap-v.gap||Math.abs(u.x)-Math.abs(v.x)||v.x-u.x)[0];
  if(!lost.length){
   const c=first(added.filter(q=>!q.dead))||first(added);
@@ -639,6 +639,7 @@ function limitOf(o,x){
 const LIMIT={
  read(s,x){
   return segments(s).map(q=>{
+   q=q.replace(/^(?=[a-z] ?(?:→|->))/i,'lim ').replace(/^(lim ?_?[{(]? ?[a-z] ?(?:→|->) ?[^ ){}:]+?) ?([)}]?) ?(?::|,(?= ))/i,'$1$2 '); // also x→0: sin(3x)/x
    const m=LIM.exec(q);if(m){if(m.index)stop('Provjeravam samo jedan lim, na početku retka.');q=q.slice(m[0].length);if(m[2]&&x.first&&!x.to)x.to=toward(m[2]);if(m[1]&&x.first)x.name=m[1];if(/lim/i.test(q))stop('Provjeravam samo jedan lim, na početku retka.');}
    if(/^\+?∞$/.test(q))return {inf:1};if(/^- ?∞$/.test(q))return {inf:-1};if(/^ne postoji\.?$/i.test(q))return {none:true};
    if(/∞/.test(q))stop('S beskonačnosti se ovdje ne računa. Napiši izraz ili konačni rezultat.');return {e:tree(q,x.opt)};
