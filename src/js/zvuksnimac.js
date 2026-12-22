@@ -82,9 +82,9 @@ const ZvukSnimac=(()=>{
      const {note,name}=cur.rec;release();s=null;try{if(cur.part&&cur.part.recorder.state!=='inactive')cur.part.recorder.stop();}catch{}
      emit();env.ongone?.({note,name});
    }
-   function release(){
-     for(const t of s?.stream?.getTracks()||[]){t.onmute=t.onunmute=t.onended=null;t.stop();}
-     if(s)s.stream=null;
+   function release(cur=s){
+     for(const t of cur?.stream?.getTracks()||[]){t.onmute=t.onunmute=t.onended=null;t.stop();}
+     if(cur)cur.stream=null;
    }
    // Mikrofon je stao bez studentove radnje. auto: uređaj ga može vratiti (unmute); inače treba novi dodir.
    function interrupt(auto){
@@ -133,11 +133,12 @@ const ZvukSnimac=(()=>{
      const cur=s;
      if(cur.phase==='trazi'&&!cur.parts){release();s=null;emit();await store.remove(cur.rec.id).catch(()=>{});return true;}
      cur.phase='zavrsava';const closed=closePart();emit();
-     await closed;release();
+     await closed;release(cur);// u međuvremenu je snimka mogla nestati, a nova početi
      return settle(cur);
    }
    async function settle(cur){
      if(cur.draining)await cur.draining;
+     if(s!==cur)return false;
      await drain();
      if(s!==cur)return false;
      if(!cur.queue.length){

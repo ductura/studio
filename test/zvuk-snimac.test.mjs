@@ -186,3 +186,13 @@ test('nova oznaka rada vrijedi kao zapisana tek kad je u bazi; neuspjeli upis se
   await prodi(3000);
   assert.equal([...w.snimke.values()][0].note, 'varijanta', 'bez zaustavljanja snimanja: pad kartice sada ne bi odvojio zvuk od rada');
 });
+
+test('snimka obrisana dok se zaustavlja: zaustavljanje javlja, ne baca grešku i ne gasi novu snimku', async () => {
+  const javljeno = [], { w, r, prodi, doc } = okolina({ ongone: (x) => javljeno.push(x.note) });
+  await r.start(doc); await prodi(6000);
+  w.snimke.clear();
+  assert.equal(await r.stop(), false); // zadnji komad stiže tek pri zaustavljanju, a retka više nema
+  assert.deepEqual([r.status().phase, w.snimke.size, javljeno], ['mir', 0, ['rad']]);
+  assert.ok(await r.start(doc)); await prodi(3000);
+  assert.equal(w.tracks.at(-1).readyState, 'live'); assert.equal(await r.stop(), true);
+});
