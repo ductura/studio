@@ -34,7 +34,7 @@ const RULES={
  other:['Usporedi jednadžbu sa slikom konstrukcije, silu po silu.',''],
 };
 const ok=(text,o={})=>({state:'ok',text,...o}),bad=(kind,text,o={})=>({state:'bad',kind,text,hint:RULES[kind][0],rule:RULES[kind][1],...o}),unknown=(text,o={})=>({state:'unknown',text,...o});
-const ONE='Zaokruženo na jednu znamenku ne mogu provjeriti. Napiši barem dvije značajne znamenke.',NEAR='Razlika prema točnoj vrijednosti je najviše 2 % i može biti od zaokruživanja, pa redak ne ocjenjujem. Računaj s više decimala.',EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
+const ONE='Zaokruženo na jednu znamenku ne mogu provjeriti. Napiši barem dvije značajne znamenke.',NEAR='Razlika prema točnoj vrijednosti je mala i može biti od zaokruživanja, pa redak ne mogu provjeriti. Računaj s više decimala.',TURNED='Redak se slaže ako su sinus i kosinus kosog opterećenja zaokruženi na jednu decimalu, pa ga ne mogu provjeriti. Računaj s barem dvije decimale.',EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
 const num=x=>P.fmt(x),kids=t=>t.t==='fn'?t.a:[t.a,t.b].filter(Boolean),count=t=>kids(t).reduce((a,q)=>a+count(q),1);
 // A unit only after a number, a bracket or x; elsewhere the same letters are a symbol of the student's own.
 const UNIT=/(?<=[\d)\]x²³] ?)(?:kNm|kN\/m|kN(?: ?m)?|m)(?:\^-?[123]|[²³]|⁻[¹²³])?(?![A-Za-z_])/g;
@@ -58,23 +58,32 @@ function measured(tree,rounded){
 const HEIGHTS={'IPE 100':100,'IPE 160':160,'IPE 200':200,'IPE 240':240,'IPE 300':300,'IPE 400':400,'HEA 160':152,'HEA 200':190,'HEA 300':290,'HEB 200':200,'HEB 300':300,'Čelik, puni krug 20 mm':20,'Drvo C24, 12/20 cm':200,'Beton C30/37, 30/50 cm':500};
 const nameEnd=out=>{delete out.used;delete out.declared;delete out.turned;delete out.seen;return out;};
 // The worker is stopped after Radnik14.LIMIT and then nothing is shown, so the check stops itself well before that
-const BUDGET=4000,LATE='Provjera je trajala predugo, pa ovaj redak nije ocijenjen. Skrati postupak i provjeri ponovno.';
+const BUDGET=2000, // of which the first certain error may take as much again
+LATE='Provjera je trajala predugo, pa ovaj redak nije ocijenjen. Skrati postupak i provjeri ponovno.';
 // A wrong line (or one resting on it) that becomes right when some reactions, whose direction is not declared, point the other
 // way cannot be judged, unless an earlier correct line rules that out.
-function check({s,lines,dirs={},budget=BUDGET}){
+// A line is confirmed within 2 % of its largest term and called wrong only beyond LIMIT (bar forces of a truss beyond BARS)
+const LIMIT=.04,BARS=.06;
+function check({s,lines,dirs={},budget=BUDGET,clock=Date.now}){
  const res=N.solve(s);if(!res.ok)return {lines:[],first:null,error:res.message,final:''};
- const start=Date.now(),deadline=start+budget,base=judgeAll(s,lines,dirs,res,deadline);
+ const start=clock(),deadline=start+budget,base=judgeAll(s,lines,dirs,res,deadline,clock);
  const names=base.used.filter(n=>!(n in dirs)),mentions=i=>base.seen[i]?.some(n=>names.includes(n));
- const doubt=base.lines.flatMap((l,i)=>(l.state==='bad'||l.after)&&mentions(i)?[i]:[]);if(!doubt.length)return nameEnd(base);
+ const wrong=base.lines.flatMap((l,i)=>l.state==='bad'||l.after?[i]:[]),open=new Map(),turned=coarseTurns(s);
+ // a student may round the sine and cosine of an inclined load to one decimal: what is right then is not judged
+ if(wrong.length&&turned){
+  const rough=N.solve(turned),alt=rough.ok&&judgeAll(turned,lines.slice(0,wrong.at(-1)+1),dirs,rough,start+2*budget,clock);
+  for(const i of wrong){const l=alt&&alt.lines[i];if(l&&l.state!=='bad'&&!l.after&&!l.late&&!l.unread)open.set(i,TURNED);}
+ }
+ const doubt=wrong.filter(i=>!open.has(i)&&mentions(i));if(!doubt.length&&!open.size)return nameEnd(base);
  // every set of at most eight reactions, the smallest first
  const tried=names.slice(0,8);let sets=[[]];for(const n of tried)sets=sets.concat(sets.map(q=>[...q,n]));
  sets=sets.slice(1).sort((a,b)=>a.length-b.length);
- const excused=new Map(),open=new Map();
+ const excused=new Map();
  function search(rest,until){
   for(const F of sets){
    if(!rest.size)return;
-   if(Date.now()>until){for(const i of rest)open.set(i,LATE);return;}
-   const alt=judgeAll(s,lines.slice(0,Math.max(...rest)+1),{...dirs,...Object.fromEntries(F.map(n=>[n,-1]))},res,until);
+   if(clock()>until){for(const i of rest)open.set(i,LATE);return;}
+   const alt=judgeAll(s,lines.slice(0,Math.max(...rest)+1),{...dirs,...Object.fromEntries(F.map(n=>[n,-1]))},res,until,clock);
    const clash=base.lines.findIndex((l,j)=>l.state==='ok'&&!l.after&&alt.lines[j]&&alt.lines[j].state==='bad');
    // not wrong the other way round: right, or not to be judged
    const holds=l=>l&&(l.state==='ok'&&!l.after||l.fits||l.rounding);
@@ -86,7 +95,7 @@ function check({s,lines,dirs={},budget=BUDGET}){
  // one by one until an error is certain (with time of its own, so there is one to show), then the others together
  let next=0;
  while(next<doubt.length){const i=doubt[next++];search(new Set([i]),start+2*budget);if(!excused.has(i)&&!open.has(i)&&base.lines[i].state==='bad')break;}
- if(next<doubt.length)search(new Set(doubt.slice(next)),deadline);
+ if(next<doubt.length)search(new Set(doubt.slice(next)),start+2*budget);
  if(!excused.size&&!open.size)return nameEnd(base);
  let first=null;
  base.lines=base.lines.map((l,i)=>{
@@ -102,7 +111,17 @@ function check({s,lines,dirs={},budget=BUDGET}){
  });
  base.first=first;base.final='';return nameEnd(base);
 }
-function judgeAll(s,lines,dirs,res,deadline){
+// The structure with the sine and cosine of every inclined force rounded to one decimal, or null if none is inclined
+function coarseTurns(s){
+ let any=false;
+ const loads=s.loads.map(l=>{
+  if(l.k!=='F'||Math.abs(l.g/90-Math.round(l.g/90))<1e-9)return l;any=true;
+  const [x,y]=[Math.cos,Math.sin].map(f=>Math.round(f(l.g*Math.PI/180)*10)/10);
+  return {...l,v:l.v*Math.hypot(x,y),g:Math.atan2(y,x)*180/Math.PI};
+ });
+ return any?{...s,loads}:null;
+}
+function judgeAll(s,lines,dirs,res,deadline,clock){
  const out={lines:[],first:null,error:'',final:'',seen:[]},mentioned=new Set();
  const M=N.prepare(s),loads=P.resultants(s),size=Math.max(1,...M.members.map(m=>m.L)),scale=Math.max(1e-6,...loads.map(l=>l.size)),mode={...dirs},eps=1e-9*scale*size;
  const U=P.reactions(s,res).values.map((u,j)=>{const r=res.reactions.find(q=>q.i===u.i);return {...u,j,c:HOLD[j],v:u.f?r.x*u.d[0]+r.y*u.d[1]:r.m};});
@@ -113,7 +132,15 @@ function judgeAll(s,lines,dirs,res,deadline){
  // term. A line within 2 % is never called wrong, and one more than 2 % off the truth is never confirmed.
  let gap={t:Infinity,m:Infinity};
  const share=(diff,...sizes)=>{const big=Math.max(0,...sizes.map(Math.abs));return Math.abs(diff)<=eps?0:big>eps?Math.abs(diff)/big:Infinity;};
- const terms=t=>t.t==='add'||t.t==='sub'?[...terms(t.a),...terms(t.b)]:t.t==='neg'?terms(t.a):[t],largestTerm=(trees,env)=>Math.max(0,...trees.flatMap(terms).map(q=>Math.abs(I.compile(q)(env))||0));
+ const terms=t=>t.t==='par'?terms(t.a):t.t==='add'||t.t==='sub'?[...terms(t.a),...terms(t.b)]:t.t==='neg'?terms(t.a):[t];
+ const sizes=(t,env)=>{
+  if(t.t==='par')return sizes(t.a,env);
+  if(t.t==='add'||t.t==='sub')return [...sizes(t.a,env),...sizes(t.b,env)];
+  if(t.t==='neg')return sizes(t.a,env);
+  if(t.t==='div'){const d=I.compile(t.b)(env);return sizes(t.a,env).map(v=>v/d);}
+  if(t.t==='mul'){const a=sizes(t.a,env),b=sizes(t.b,env);if(a.length*b.length<=64)return a.flatMap(x=>b.map(y=>x*y));}
+  return [I.compile(t)(env)];
+ },largestTerm=(trees,env)=>Math.max(0,...trees.flatMap(q=>sizes(q,env)).map(v=>Math.abs(v)||0));
  // half a unit of a result typed as a bare number; a difference it explains is none
  const lastHalf=t=>{while(t.t==='neg')t=t.a;return t.t==='num'?half(t.s):0;},beyond=(diff,h)=>Math.abs(diff)<=h*(1+1e-6)+eps?0:Math.abs(diff);
  // Which earlier value a line rests on. `from` lists [name, line]; the line to correct first is the first wrong one.
@@ -177,15 +204,15 @@ function judgeAll(s,lines,dirs,res,deadline){
   const main=e.has.reduce((m,h,j)=>h&&Math.abs(a[j])>1e-9&&(m<0||Math.abs(a[j])>Math.abs(a[m]))?j:m,-1);if(main<0)return null;
   const q=e.c[main].v/a[main];if(Math.abs(q)<1e-9)return null;const loose=e.c[main].tol/Math.abs(a[main]),Q=Math.abs(q);
   const miss=a.flatMap((v,j)=>e.has[j]&&Math.abs(e.c[j].v-q*v)>e.c[j].tol+loose*Math.abs(v)+1e-9*size*Q?[j]:[]),d=Math.abs(e.k.v-q*k),rest=d>e.k.tol+loose*Math.abs(k)+room*Q+eps*Q;
-  return {same:!miss.length&&!rest,miss,rest,round:d>10*eps*Q};
+  return {same:!miss.length&&!rest,miss,rest,round:d>10*eps*Q,by:Q};
  }
  const real=u=>({v:truth(u),tol:0}),mine=u=>own.get(u.j)||real(u),equations=[];
- // Does every product of numbers in the line stand for a load, or a sum of loads, of the equation to within 2 %? Rounded
- // numbers elsewhere in the line could otherwise hide a wrong load.
- function matchesLoads(t,pool){
-  const sums=pool.flatMap(r=>r.l.reduce((a,x)=>a.length>64?[...a,x.v]:[...a,...a.map(q=>q+x.v),x.v],[])).map(Math.abs);
+ // Does every moment or force written as a number (a product, or already multiplied out) stand for a load, or a sum of
+ // loads, of the equation? Rounded numbers elsewhere in the line could otherwise hide a wrong load.
+ function matchesLoads(e,t,pool,by){
+  const sums=pool.flatMap(r=>[...r.l.map(x=>x.v),...r.a.flatMap((v,j)=>e.has[j]||!v?[]:[v*truth(U[j]),v*sign(U[j])*mine(U[j]).v])].reduce((a,x)=>a.length>64?[...a,x]:[...a,...a.map(q=>q+x),x],[])).map(Math.abs);
   const product=q=>q.t==='mul'||q.t==='div'||q.t==='pow';
-  return terms(t).every(q=>{if(!product(q)||I.symbols(q).size)return true;const w=Math.abs(I.compile(q)({}));return sums.some(v=>Math.abs(v-w)<=.02*v+eps);});
+  return terms(t).every(q=>{if(!(product(q)||q.t==='num')||I.symbols(q).size)return true;const w=Math.abs(I.compile(q)({}))/by;return w<=eps||sums.some(v=>Math.abs(v-w)<=Math.max(.02*v,lastHalf(q)/by)+eps);});
  }
  function equation(label,t){
   const e=linear(t),pool=label?rows.filter(r=>r.label===label):rows,save=state=>{equations.push({e,state,i:out.lines.length});};
@@ -199,7 +226,9 @@ function judgeAll(s,lines,dirs,res,deadline){
    return U.some(off)?waits(wrongs()):bad('arithmetic','Zbroj u ovom retku nije 0.',{counter:'Lijeva strana iznosi '+num(e.k.v)+'.'});
   }
   const hit=pool.map(r=>equals(e,r,real)).find(q=>q?.same);
-  if(hit){save('ok');if(hit.round&&!matchesLoads(t,pool))return unknown(NEAR,{rounding:true});return ok(label?'Jednadžba je točna.':'Ovo je jednadžba ravnoteže.',{proof:hit.round?ROUND:EXACT});}
+  // also when the sum comes out exactly: a rounded term can make up for a wrong load
+  const offTerm=()=>terms(t).some(q=>q.t==='num'&&+q.s&&!pool.some(r=>r.l.some(x=>Math.abs(Math.abs(x.v)*hit.by-+q.s)<1e-6*(1+ +q.s))));
+  if(hit){save('ok');if((hit.round||offTerm())&&!matchesLoads(e,t,pool,hit.by))return unknown(NEAR,{rounding:true});return ok(label?'Jednadžba je točna.':'Ovo je jednadžba ravnoteže.',{proof:hit.round?ROUND:EXACT});}
   if(pool.some(r=>equals(e,r,mine)?.same)){save('own');return carry(wrongs((u,j)=>pool.some(r=>Math.abs(r.a[j])>1e-9)));}
   if(fits){save('ok');return unknown('Točne reakcije zadovoljavaju ovu jednadžbu, ali '+(label?'ona nije '+label+' = 0.':'ne prepoznajem o kojoj je jednadžbi ravnoteže riječ.'),{fits:true});}
   save('bad');
@@ -217,7 +246,7 @@ function judgeAll(s,lines,dirs,res,deadline){
  }
 
  // ---- reactions ----
- const typed=(t,env,about)=>{const q=measured(t,x=>about||x.includes('.')||seen.has(x)||near(x)||soft(x))(env);if(!Number.isFinite(q.v))stop('Izraz ondje nije definiran.');return q;};
+ const typed=(t,env,about)=>{const q=measured(t,x=>about||x.includes('.')&&!given(+x)||seen.has(x)||near(x)||soft(x))(env);if(!Number.isFinite(q.v))stop('Izraz ondje nije definiran.');return q;};
  const literals=t=>t.t==='num'?[+t.s]:kids(t).flatMap(literals);
  function reaction(u,parts,about){
   const T=truth(u),env=Object.fromEntries(U.map(q=>[q.c,mine(q).v])),before=new Map(own),wrong=U.some(q=>q!==u&&off(q));let v=null,split=null;
@@ -287,6 +316,16 @@ function judgeAll(s,lines,dirs,res,deadline){
   for(const l of shifted())if(l.from.length&&holds(l).state==='ok')return carry(l.from);
   return other||v;
  }
+ // In a moment at x = a the number before a² or (a − d)² is half of a uniform load, to within 2 % or its own rounding
+ function halfLoads(parts,env,a){
+  const q=s.loads.filter(l=>l.k==='q');if(!q.length||q.some(l=>l.q1!==l.q2))return true;
+  const halves=q.reduce((sum,l)=>[...sum,...sum.map(v=>v+l.q1/2),l.q1/2],[]).slice(0,64).map(Math.abs),arms=[a,...q.flatMap(l=>[a-l.d1,a-l.d2])].map(Math.abs).filter(v=>v>1e-9);
+  const factors=t=>t.t==='par'?factors(t.a):t.t==='mul'||t.t==='div'?[...factors(t.a),...factors(t.b)]:t.t==='neg'?factors(t.a):[t];
+  return parts.flatMap(terms).every(t=>factors(t).every(f=>{
+   if(f.t!=='pow'||I.compile(f.b)(env)!==2)return true;const base=Math.abs(I.compile(f.a)(env));if(!arms.some(v=>Math.abs(v-base)<1e-9))return true;
+   const c=Math.abs(I.compile(t)(env))/(base*base);return halves.some(v=>Math.abs(v-c)<=Math.max(.02*v,.05)+eps);
+  }));
+ }
  function diagram(key,id,arg,parts,range,about){
   const sets=[];
   if(id){
@@ -294,7 +333,7 @@ function judgeAll(s,lines,dirs,res,deadline){
    sets.push(pieces(key,[{k:i,x0:0,turn:k<0}]));const g=chain?.find(q=>q.k===i);if(g?.x0)sets.push(pieces(key,[g]));
   }else if(chain)sets.push(pieces(key,chain));
   else return unknown('Napiši i štap, na primjer '+key+'_'+N.letter(M.members[0].a)+N.letter(M.members[0].b)+'('+arg+').');
-  const env=Object.fromEntries(U.map(q=>[q.c,truth(q)])),big=10*Math.max(eps,res.scale*1e-9),f=parts.map(t=>measured(t,x=>about||soft(x)||(arg==='x'?rounded(x):x.includes('.'))));
+  const env=Object.fromEntries(U.map(q=>[q.c,truth(q)])),big=10*Math.max(eps,res.scale*1e-9),place=arg==='x'?null:I.compile(read(arg))(env),f=parts.map(t=>measured(t,x=>about||(arg==='x'?soft(x)||rounded(x):Math.abs(+x-place)>1e-9&&(soft(x)||x.includes('.')&&!given(+x)))));
   // every side of the chain must be the value; one that repeats the side before keeps that side's rounding room
   const agree=(p,x,k=1,at=x)=>{let last=null;return f.every((g,i)=>{
    const q=g({...env,x:at}),int=arg!=='x'&&i===f.length-1?whole(parts[i]):null;
@@ -302,19 +341,20 @@ function judgeAll(s,lines,dirs,res,deadline){
    if(int!==null&&digits(int)>1)q.tol=Math.max(q.tol,.5);
    last=q;return Math.abs(q.v-k*p.at(x))<=q.tol+big;});};
   // the distance from the diagram of this piece, against the largest term of the line at these places
-  // a value at a section is made of reactions and their arms, which can dwarf the result: that counts when it would be wrong,
-  // never when it would be confirmed
-  const made=x=>Math.max(...U.map(u=>Math.abs(u.v)))*(key==='M'?Math.max(1,Math.abs(x)):1);
+  // a moment typed as a bare number shows no terms: those are the reactions left of the section times their arms
+  const bare=t=>t.t==='num'||t.t==='neg'&&bare(t.a);
+  const made=x=>key!=='M'||id||!chain||!parts.every(bare)?0:Math.max(0,...U.map(u=>{const arm=x-(M.nodes[u.i].x-M.nodes[M.members[chain[0].k].a].x);return arm<-1e-9?0:Math.abs(u.v)*(u.f?arm*Math.abs(u.d[1]):1);}));
   const measure=(p,xs,h=0)=>{
-   let diff=[0,0],size=0,terms_=0;
-   for(const x of xs){const e={...env,x},v=p.at(x);size=Math.max(size,Math.abs(v),largestTerm(parts,e));terms_=Math.max(terms_,made(x));f.forEach((g,i)=>{const q=g(e).v;[1,-1].forEach((k,j)=>diff[j]=Math.max(diff[j],beyond(q-k*v,i===f.length-1?h:0)));});}
-   const way=shown===res.members?'t':'m';gap[way]=Math.min(gap[way],share(Math.min(...diff),size,terms_));if(way==='t')gap.s=Math.min(gap.s,share(Math.min(...diff),size));
+   let diff=[0,0],size=0,across=0;
+   for(const x of xs){const e={...env,x},v=p.at(x);size=Math.max(size,Math.abs(v),largestTerm(parts,e));across=Math.max(across,made(x));f.forEach((g,i)=>{const q=g(e).v;[1,-1].forEach((k,j)=>diff[j]=Math.max(diff[j],beyond(q-k*v,i===f.length-1?h:0)));});}
+   const way=shown===res.members?'t':'m';gap[way]=Math.min(gap[way],share(Math.min(...diff),size,across));if(way==='t')gap.s=Math.min(gap.s,share(Math.min(...diff),size));
   };
   if(arg!=='x'){
-   const a=I.compile(read(arg))(env);if(!Number.isFinite(a))stop('Mjesto presjeka nije broj.');
+   const a=place;if(!Number.isFinite(a))stop('Mjesto presjeka nije broj.');
    const here=sets.flatMap(l=>l.filter(p=>a>=p.x0-1e-6&&a<=p.x1+1e-6)),x=p=>Math.min(p.x1,Math.max(p.x0,a));if(!here.length)return unknown('Presjek x = '+num(a)+' nije na štapu.');
    for(const p of here)measure(p,[x(p)],lastHalf(parts.at(-1)));
    const hit=here.filter(p=>agree(p,x(p)));
+   if(hit.length&&!halfLoads(parts,env,a))return unknown(NEAR,{rounding:true});
    if(hit.length)return ok('Vrijednost je točna.',{proof:EXACT,warn:here.some(p=>Math.abs(p.at(x(p))-hit[0].at(x(hit[0])))>big)&&sets.length===1?['Na tom mjestu dijagram ima skok. Vrijednost vrijedi s jedne strane.']:[]});
    if(here.some(p=>agree(p,x(p),-1)))return unknown(flipped);
    return later()||bad('field','Vrijednost u tom presjeku nije točna.');
@@ -336,7 +376,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   const right=hits(res.members)||roundings().some(l=>hits(l.members));
   const against=l=>Math.min(...extremes(l).map(w=>share(Math.max(...q.map((p,i)=>beyond(Math.abs(p.v)-Math.abs(w),i===q.length-1?lastHalf(parts[i]):0))),w,largestTerm(parts,env))));
   gap={t:against(res.members),m:Math.min(Infinity,...shifted().map(l=>against(l.members)))};
-  bent.push({v:Math.abs(q.at(-1).v),tol:q.at(-1).tol,i:out.lines.length,right:right||gap.t<=.02,name:'M_max'});
+  bent.push({v:Math.abs(q.at(-1).v),tol:q.at(-1).tol,i:out.lines.length,right:right||gap.t<=LIMIT,name:'M_max'});
   return right?ok('Vrijednost je točna.',{proof:EXACT}):(from=>from?carry(from):later())(shifted().find(l=>l.from.length&&hits(l.members))?.from)||bad('field','To nije najveći moment na konstrukciji.');
  }
 
@@ -388,7 +428,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   if(name==='W'){
    const e=edges(0);if(!alike1('I')||!alike1('A'))return unknown('Štapovi imaju različite presjeke, pa ne znam na koji se W odnosi.');if(!e)return unknown(noSection);
    const v=amounts(text,'W').last,t=[e.b,e.t].sort((a,b)=>Math.abs(a-Math.abs(v.v))-Math.abs(b-Math.abs(v.v)))[0],q=amount(text,'W',t,'modulus',Math.abs(e.b/e.t-1)>1e-6?{note:' Presjek ima dva momenta otpora, za donji i za gornji rub.'}:{});
-   moduli.push({v:Math.abs(v.v),i:out.lines.length,right:q.state==='ok'||gap.t<=.02});return q;
+   moduli.push({v:Math.abs(v.v),i:out.lines.length,right:q.state==='ok'||gap.t<=LIMIT});return q;
   }
   const key=name[0];if(!alike1(key))return unknown('Štapovi imaju različite podatke, pa ne znam na koji se redak odnosi.');
   return amount(text,key==='E'?'stress':key,s.members[0][key]*{E:1e3,I:1e4,A:100}[key],'data');
@@ -485,7 +525,7 @@ function judgeAll(s,lines,dirs,res,deadline){
     const inx=parts.filter(q=>I.symbols(q).has('x'));
     if(arg==='x'&&inx.length&&inx.length<parts.length){const w=run(inx);return w.state==='bad'?w:unknown('Ne znam na kojem mjestu x vrijedi broj na kraju. Napiši ga u zaseban redak, na primjer M(2) = 16.');}
     const v=run(parts);if(letters)return v;
-    if(m[1]==='M'&&arg!=='x'&&(v.state==='bad'||v.after)&&gap.t>.02)bent.push({v:Math.abs(typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v),i:out.lines.length,right:false,name:'M('+arg+')'});return v;
+    if(m[1]==='M'&&arg!=='x'&&(v.state==='bad'||v.after)&&gap.t>LIMIT)bent.push({v:Math.abs(typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v),i:out.lines.length,right:false,name:'M('+arg+')'});return v;
    }
    const top=/^M_?\(?max\)? ?=(.+)$/i.exec(t);if(top){const {parts}=chainOf(top[1]);return peak(parts,about);}
    const rod=/^[SN]_?([A-Z]\d*)([A-Z]\d*) ?=(.+)$/.exec(t);
@@ -513,13 +553,18 @@ function judgeAll(s,lines,dirs,res,deadline){
  const keep=()=>{const o=new Map(own),m={...mode},w=new Set(seen),n=[equations.length,bent.length,moduli.length];return ()=>{own.clear();for(const [k,v] of o)own.set(k,v);for(const k in mode)delete mode[k];Object.assign(mode,m);seen.clear();for(const x of w)seen.add(x);[equations.length,bent.length,moduli.length]=n;partial=false;};};
  const attempt=(raw,again=false)=>{loose=again;gap={t:Infinity,m:Infinity,s:Infinity};try{return raw.length>CHARS?unknown('Redak je predug (najviše '+CHARS+' znakova).'):judge(raw);}catch(e){if(e instanceof Unread)return unknown(e.message,{unread:true});throw e;}finally{loose=false;}};
  // Wrong only as typed to the last digit: right with its numbers taken as rounded is right. Then the 2 % rule.
+ const written=raw=>(raw.match(/\d+(?:,\d+)?/g)||[]).map(q=>q.replace(',','.'));
+ const coarse=new Set(s.loads.flatMap(l=>l.k==='F'?[Math.cos,Math.sin].flatMap(f=>{const v=Math.abs(f(l.g*Math.PI/180)),r=Math.round(v*10)/10;return Math.abs(v-r)>1e-9?[String(r)]:[];}):[]));
  function read1(raw){
   const back=keep();let v=attempt(raw);
   if(v.state==='bad'||v.after){back();const w=attempt(raw,true);if(w.state==='ok'&&!w.after)v=w;else{back();v=attempt(raw);}}
   const strict=gap.s<Infinity?gap.s:gap.t; // what confirms a line, or calls it a consequence, takes the smaller of its terms
-  if(v.state==='bad'&&Math.min(gap.t,gap.m)<=.02||v.state==='ok'&&!v.after&&strict>.02&&strict<Infinity||v.after&&strict<=.02)v=unknown(NEAR,{rounding:true});
+  // a sine or cosine kept to one decimal is too coarse to confirm anything with: it can hide a wrong load
+  if(v.state==='ok'&&!v.after&&written(raw).some(q=>coarse.has(q)&&!given(+q)))v=unknown(TURNED,{rounding:true});
+  const limit=res.truss&&/^\s*[SN]_?[A-Z]\d*[A-Z]/.test(raw)?BARS:LIMIT;
+  if(v.state==='bad'&&Math.min(gap.t,gap.m)<=limit||v.state==='ok'&&!v.after&&strict>.02&&strict<Infinity||v.after&&strict<=limit)v=unknown(NEAR,{rounding:true});
   const numbers=(raw.match(/\d+(?:[.,]\d+)?/g)||[]).map(q=>+q.replace(',','.'));
-  if(v.state==='bad'&&v.kind!=='arithmetic'&&numbers.some(q=>carried.has(q)))v=unknown('Redak koristi broj iz ranijeg retka koji je samo približno točan, pa ga ne ocjenjujem.',{rounding:true});
+  if(v.state==='bad'&&v.kind!=='arithmetic'&&Math.min(gap.t,gap.m)<=.1&&numbers.some(q=>carried.has(q)))v=unknown('Redak koristi broj iz ranijeg retka koji je samo približno točan, pa ga ne ocjenjujem.',{rounding:true});
   if((v.rounding||v.state==='ok'&&!v.after&&v.proof===ROUND)&&/=[^=]*$/.test(raw)&&digits(String(result(raw)))>1&&!given(result(raw)))carried.add(result(raw));
   if(partial){
    if(v.state==='ok')v={...v,warn:[...v.warn||[],'Dio s općim slovima nije provjeren, samo brojevi.']};
@@ -531,7 +576,7 @@ function judgeAll(s,lines,dirs,res,deadline){
  for(const raw of (lines||[]).slice(0,LINES).map(q=>String(q??''))){
   const i=out.lines.length;if(!raw.trim()){out.lines.push({state:'empty',text:''});continue;}
   mentioned.clear();
-  const v=Date.now()>deadline?unknown(LATE):read1(raw);
+  const v=clock()>deadline?unknown(LATE,{late:true}):read1(raw);
   out.seen[i]=[...mentioned];
   if(v.state==='bad'){if(out.first===null)out.first=i;else v.later=true;}
   out.lines.push(v);

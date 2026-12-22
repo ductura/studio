@@ -46,11 +46,11 @@ test('zasebno riješene konstrukcije: nijedna točna tvrdnja nije proglašena po
     const l = K.check({ s, lines: [...before, line], dirs: declared(s) }).lines.at(-1), what = tag + ': ' + line + ' -> ' + l.state;
     if (truth !== 0) { const free = K.check({ s, lines: [...before, line] }).lines.at(-1); if (free.state === 'bad') wrong.push('bez smjera ' + tag + ': ' + line + ' -> bad'); }
     if (truth === 1 ? l.state === 'bad' : truth === 2 ? l.state !== 'ok' || !l.after : l.state === 'ok') wrong.push(what);
-    else if (l.state === 'unknown') /najviše 2 %/.test(l.text) ? close++ : open++;
+    else if (l.state === 'unknown') /točnoj vrijednosti je mala/.test(l.text) ? close++ : open++;
   }
   assert.deepEqual(wrong, []);
   assert.ok(open < rows.length * .02, 'neprovjerenih: ' + open);
-  assert.ok(close <= 36, 'unutar 2 %: ' + close); // wrong lines the 2 % rule leaves open
+  assert.ok(close <= 95, 'unutar 4 %: ' + close); // wrong lines the 4 % limit leaves open
 });
 
 test('udžbenik: 32 slučaja, točne vrijednosti prolaze, a pogrešne ne', () => {
@@ -91,7 +91,7 @@ T('uni',uni,['ΣM_A: -10*6*3 + By*6 = 0','By = 30','ΣF_y: Ay + By - 60 = 0','Ay
 T('unibad',uni,['ΣM_A: -10*6*6 + By*6 = 0','By = 60'],'b oa');T('unibad2',uni,['ΣM_A: -10*3 + By*6 = 0'],'b');T('fieldbad',uni,['M(x) = 30x - 10x^2'],'b');T('signV',uni,['V(x) = 10x-30'],'u');
 T('cant',cant,['ΣM_A: M_A - 5*3 = 0','M_A = 15','ΣF_y: A_y = 5','A_y=5','M(x) = -15+5x','M(x)=-5x'],'o o o o o u');
 T('over',over,['ΣM_A: 4B_y - 10*6 = 0','B_y=15','A_y = 10-15 = -5','M(4) = -20','M_BC(0)=-20','M_BC(x) = -20+10x','V(5)=10','M_max=20'],'o o o o o o o o');
-T('round',{...beam,nodes:[n(0,0,2),n(7,0,3)]},['ΣM_A: -24 + 7B_y=0','B_y = 3,43','A_y = 12-3,43=8,57','M(2)=17,14','B_y=3,4','B_y=3,44','B_y=3,5'],'o o o o o u b');
+T('round',{...beam,nodes:[n(0,0,2),n(7,0,3)]},['ΣM_A: -24 + 7B_y=0','B_y = 3,43','A_y = 12-3,43=8,57','M(2)=17,14','B_y=3,4','B_y=3,44','B_y=3,5','B_y=3,6'],'o o o o o u u b');
 T('odd',beam,['hello','ΣM_Z: 3=0','B_y','ΣM_A','A_y^2=64','','C_y=3','ΣM_A = 0','B_y ='+'('.repeat(80),'σ=4'],'u u u u u e u u u u');
 
 test('ručno pisani postupci: presuda za svaki redak', () => {
@@ -122,14 +122,15 @@ const long = { nodes: [n(0, 0, 2), n(14, 0, 3)], members: [b(0, 1)], loads: [F(0
 test('zaokruživanje: točan korak sa zaokruženim brojem nije pogreška', block([
   [long, ['B_y = 57', 'A_y = 200 - 57 = 143', 'M(4) = 143*4 = 572'], 'ooo'],
   [long, ['B_y = 57 kN', 'A_y = 143'], 'oo'],
-  [long, ['M_max = 571'], 'o'], [long, ['B_y = 58'], 'u'], [long, ['B_y = 56'], 'u'], [long, ['B_y = 59'], 'b'], [long, ['B_y = 55'], 'b'], // within 2 % is not judged
+  [long, ['M_max = 571'], 'o'], [long, ['B_y = 58'], 'u'], [long, ['B_y = 56'], 'u'], [long, ['B_y = 59'], 'u'], [long, ['B_y = 55'], 'u'], [long, ['B_y = 60'], 'b'], [long, ['B_y = 54'], 'b'], // within 4 % is not judged
   [seven, ['B_y = 3'], 'u'], [seven, ['A_y = 9'], 'u'], [seven, ['B_y = 4'], 'b'],
   [seven, ['M(2) = 17'], 'o'], [seven, ['M(2) = 8,6*2 = 17,2'], 'o'], [seven, ['A_y = 8,6', 'M(2) = 8,6*2 = 17,2'], 'oo'],
   [seven, ['A_y = 8,6', 'M(2) = 17,2'], 'oo'], [seven, ['M(2) = 17,2'], 'o'], [seven, ['M_max = 17,2'], 'o'], [seven, ['M(x) = 8,6x za 0 ≤ x ≤ 2'], 'o'],
   [seven, ['ΣM_B: 12*5 - 8,6*7 = 0'], 'o'], [seven, ['ΣF_y: 8,6 + 3,4 - 12 = 0'], 'o'],
   [seven, ['B_y = 12 - 8,6 = 3,4'], 'o'],
   [seven, ['M(2) = 17,4'], 'u'], [seven, ['M(2) = 8,7*2 = 17,4'], 'u'], [seven, ['B_y = 3,44'], 'u'],
-  [seven, ['M(2) = 17,6'], 'b'], [seven, ['M(2) = 8,8*2 = 17,6'], 'b'], [seven, ['B_y = 3,5'], 'b'],
+  [seven, ['M(2) = 17,6'], 'u'], [seven, ['M(2) = 8,8*2 = 17,6'], 'u'], [seven, ['B_y = 3,5'], 'u'],
+  [seven, ['M(2) = 18'], 'b'], [seven, ['M(2) = 9*2 = 18'], 'b'], [seven, ['B_y = 3,6'], 'b'],
 ]));
 
 test('uobičajeni zapisi: jedinica s točkom, strelica, ΣM bez znaka zbroja i dulji lanac', block([
@@ -262,18 +263,23 @@ test('deveta reakcija suprotnog smjera nije pogreška, a predugu provjeru prekid
   const right = values.slice(0, 8).map(([name, v]) => name + ' = ' + v.toFixed(3).replace('.', ',')), [name, v] = values[8];
   const r = K.check({ s, lines: [...right, name + ' = ' + (-v).toFixed(3).replace('.', ',')] });
   assert.equal(states(r), 'oooooooou');
-  const wrong = 'ΣM_A = 0: ' + values.map((q) => q[0]).join(' + ') + ' - 999 = 0', t = Date.now();
-  const slow = K.check({ s: many(8), lines: ['2 + 2 = 4', ...Array(39).fill(wrong.replace(/ \+ I_y \+ J_y \+ K_y/, ''))], budget: 500 });
-  assert.ok(Date.now() - t < 8000); assert.equal(slow.lines.length, 40); assert.equal(slow.lines[0].state, 'ok'); assert.ok(slow.lines.every((l) => l.state !== 'bad' || l === slow.lines[0]));
+  const wrong = 'ΣM_A = 0: ' + values.map((q) => q[0]).join(' + ') + ' - 999 = 0';
+  let t = 0;
+  const slow = K.check({ s: many(8), lines: ['2 + 2 = 4', ...Array(39).fill(wrong.replace(/ \+ I_y \+ J_y \+ K_y/, ''))], budget: 500, clock: () => t++ });
+  assert.equal(slow.lines.length, 40); assert.equal(slow.lines[0].state, 'ok');
+  // the first certain error is still given; the others are left open
+  assert.equal(slow.first, 1); assert.equal(slow.lines[1].state, 'bad'); assert.ok(slow.lines.slice(2).every((l) => l.state !== 'bad'));
+  assert.ok(slow.lines.some((l) => /predugo/.test(l.text)), 'rok je istekao');
 });
 
 // Correct workings on eight kinds of structure, rounded at every step (test/pomocno/koracistatike-fuzz.mjs), and wrong ones
 test('sjemenom zadani postupci: nijedan točan redak nije pogrešan, nijedan pogrešan nije potvrđen', () => {
   const r = total(measure(K.check, [...cases(1, 40), ...cases(4, 40)]));
-  assert.ok(r.lines > 500 && r.wrong > 700);
-  assert.deepEqual(r.bad, []);
+  assert.ok(r.lines > 500 && r.wrong > 700 && r.load > 100);
+  assert.deepEqual(r.bad.concat(r.carried), []);
+  assert.equal(r.loadAccepted, 0);
   assert.deepEqual(r.accepted.map((q) => q.line), []);
-  assert.ok(r.caught / r.wrong > 0.85, 'uhvaćeno ' + r.caught + ' od ' + r.wrong);
+  assert.ok(r.caught / r.wrong > 0.75, 'uhvaćeno ' + r.caught + ' od ' + r.wrong);
 });
 
 const over44 = { nodes: [n(0, 0, 2), n(4.4, 0, 3), n(5.9, 0)], members: [b(0, 1), b(1, 2)], loads: [q(0, 0, 4.4, 7.6), q(1, 0, 1.5, 7.6), F(1, 1.5, 4.5)] };
@@ -296,6 +302,50 @@ test('zaokruživanje na jednu znamenku ne proglašava se pogreškom, a „2+2=5�
   assert.equal(states(K.check({ s: beam, lines: ['20/3 = 7'] })), 'u'); assert.equal(states(K.check({ s: beam, lines: ['V(3) = -3'] })), 'b');
   assert.equal(states(K.check({ s: uni, lines: ['V(3,95) = -9'] })), 'u');
   const wrong = 'ΣM_A = 0: ' + Array.from({ length: 8 }, (_, i) => 'ABCDEFGH'[i] + '_y').join(' + ') + ' - 999 = 0';
-  const r = K.check({ s: many(8), lines: [wrong, ...Array(30).fill(wrong), '2 + 2 = 5'], budget: 1000 });
+  let t = 0;
+  const r = K.check({ s: many(8), lines: [wrong, ...Array(30).fill(wrong), '2 + 2 = 5'], budget: 400, clock: () => t++ });
   assert.equal(r.first, 0); assert.equal(r.lines[0].state, 'bad'); assert.equal(r.lines.at(-1).state, 'bad');
+  assert.ok(r.lines.some((l) => /predugo/.test(l.text)), 'rok je istekao'); assert.ok(t < 2000, 'koraka: ' + t);
 });
+
+// Fourth review. 2 % confirms a line, more than 4 % (bar forces 6 %) is needed to call it wrong
+const span6 = (F_, g) => ({ nodes: [n(0, 0, 2), n(6, 0, 3)], members: [b(0, 1)], loads: [F(0, 3, F_, g)] });
+test('granica za pogrešno je 4 %, a za silu u štapu 6 %', block([
+  [beam, ['B_y = 4,06'], 'u'], [beam, ['B_y = 4,14'], 'u'], [beam, ['B_y = 4,2'], 'b'],
+  [tr, ['S_AB = 5,27'], 'u'], [tr, ['S_AB = 5,4'], 'b'],
+  [beam, ['B_y = (40,2 - 18,3)/3,1 = 7,4'], 'b'], [beam, ['B_y = (60 - 47,1)/3 = 4,3'], 'u'], // a bracket is measured by its terms
+]));
+
+test('kosa sila sa sinusom i kosinusom na jednu decimalu nije pogreška', block([
+  [span6(20, -60), ['ΣM_A = 0: 6B_y - 20*0,9*3 = 0', '6B_y - 18*3 = 0', 'M_max = 9*3 = 27'], 'uuu'],
+  [span6(20, -30), ['ΣF_x = 0: A_x + 18 = 0'], 'u'],
+  [span6(20, -60), ['ΣM_A = 0: 6B_y - 20*0,7*3 = 0'], 'b'],
+]));
+
+test('sinus na jednu decimalu i zaokružen član ne potvrđuju pogrešno opterećenje', () => {
+  // F = 37,5 at 60°, q = 2,9: with 0,9 for the sine a load of 35,4 gives almost the right moment
+  const s = { nodes: [n(0, 0, 2), n(6, 0, 3)], members: [b(0, 1)], loads: [F(0, 4.5, 37.5, -60), q(0, 0, 6, 2.9)] };
+  assert.equal(states(K.check({ s, lines: ['ΣM_A = 0: 6B_y - 35,4*0,9*4,5 - 52,2 = 0'] })), 'u');
+  // F = 21,9 at 30°, q = 8,6: 19,9 and the rounded 108 add up to the exact sum
+  const t = { nodes: [n(0, 0, 2), n(5, 0, 3)], members: [b(0, 1)], loads: [F(0, 0.5, 21.9, -30), q(0, 0, 5, 8.6)] };
+  assert.equal(states(K.check({ s: t, lines: ['ΣM_A = 0: 5B_y - 19,9*0,5*0,5 - 108 = 0'] })), 'u');
+});
+
+test('jedan zaokružen rezultat ne skriva kasnije pogreške', () => {
+  const s = { nodes: [n(0, 0, 2), n(7, 0, 3)], members: [b(0, 1)], loads: [F(0, 2, 12)] };
+  for (const [first, line] of [['B_y = 3,43', 'A_y = 12 + 3,43 = 15,43'], ['A_y = 8,57', 'M(2) = 8,57*7 = 60'], ['A_y = 8,57', 'V(3) = 8,57']]) {
+    assert.equal(states(K.check({ s, lines: [first, line] })), 'ob', line);
+  }
+});
+
+// Cantilever 4 m, q = 5, P = 10 at the end: A_y = 30, M_A = 80
+const tip = { nodes: [n(0, 0, 1), n(4, 0)], members: [b(0, 1)], loads: [q(0, 0, 4, 5), Fn(1, 10)] };
+test('u retku M(broj) mjesto presjeka i zadani brojevi su točni, pa se pogrešno opterećenje ne potvrđuje', () => {
+  assert.equal(states(K.check({ s: tip, lines: ['M(0,5) = -80 + 30*0,5 - 2,5*0,5^2 = -65,6', 'M(0,8) = -80 + 30*0,8 - 2,5*0,8^2 = -57,6'] })), 'oo');
+  for (const line of ['M(0,5) = -80 + 30*0,5 - 5*0,5^2 = -66,3', 'M(0,5) = -80 + 30*0,5 = -65', 'M(0,8) = -80 + 28*0,8 - 2,5*0,8^2 = -59,2']) assert.notEqual(K.check({ s: tip, lines: [line] }).lines[0].state, 'ok', line);
+});
+
+test('već izmnožen moment u zaokruženoj jednadžbi mora odgovarati opterećenju', block([
+  [span(6.5, [q(0, 0, 6.5, 6.2), F(0, 0.5, 10)]), ['ΣM_A = 0: 6,5B_y - 131 - 5 = 0'], 'o'],
+  [span(6.5, [q(0, 0, 6.5, 6.2), F(0, 0.5, 10)]), ['ΣM_A = 0: 6,5B_y - 131 - 4,6 = 0'], 'u'],
+]));
