@@ -45,7 +45,7 @@ function mount(ui){
  const {s,panel,tools,canvas,action,row,select,commit,refresh,report,point}=ui,r=s.racun,m=r.mat;
  let mode=0,ink=1,field=null,result=null,sliders=null,timer=0,frame=0,spin=0,alive=true;
  const paint=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(alive){refresh();}});};
- const later=label=>{clearTimeout(timer);timer=setTimeout(()=>{if(alive)commit(label);},700);};
+ const later=label=>{clearTimeout(timer);timer=setTimeout(()=>{if(!alive)return;const {held}=Ink.input;Ink.input.held=null;commit(label);Ink.input.held=held;},700);}; // a late save of the last move does not end the next one
  const save=label=>{clearTimeout(timer);commit(label);};
  // ---------- small parts ----------
  function input(parent,name,value,max,change,done=name){
@@ -277,17 +277,29 @@ function mount(ui){
  }
  function settle(){R.setMoving(false);show();paint();}
  // ---------- hands on the graph: one finger moves the graph or the point, two fingers zoom, the pen or the writing mode writes ----------
- const down=new Map();let act=null,start=null,mark=null,moved=false;
+ const down=new Map();let act=null,start=null,mark=null,moved=false,from=null;
+ const unmark=()=>{const i=r.ink.indexOf(mark);if(i>=0)r.ink.splice(i,1);mark=null;};
  const world=([x,y])=>[r.view[0]+(r.view[1]-r.view[0])*x/600,r.view[3]-(r.view[3]-r.view[2])*y/360];
  const setX=x=>{const w=(r.view[1]-r.view[0])/600,step=10**Math.floor(Math.log10(w*4));r.x=+(Math.round(x/step)*step).toPrecision(12);};
  const nearPoint=p=>{if(r.tool)return false;const o=R.point(r);if(o.error||Number.isNaN(o.y))return false;const [a,b,c,d]=r.view,x=(o.x-a)/(b-a)*600,y=360-(o.y-c)/(d-c)*360,k=600/Math.max(1,canvas.clientWidth);return Math.hypot(p[0]-x,p[1]-y)<24*k;};
  function pinch(){const [p,q]=[...down.values()];return {d:Math.max(8,Math.hypot(p[0]-q[0],p[1]-q[1])),c:[(p[0]+q[0])/2,(p[1]+q[1])/2],view:[...r.view]};}
  canvas.onpointerdown=e=>{
-  if(r.tab||e.button!==0||down.size>1)return;
-  const role=typeof Ink==='undefined'?'draw':Ink.input.role(e);if(role==='ignore')return;
+  if(r.tab||e.button!==0)return;
+  const role=Ink.input.role(e);if(role==='ignore'||down.size>1)return;
+  // The last finger of a finished zoom does not start another one with the pen.
+  if(e.pointerType==='pen'&&act==='pinch'){act=null;down.clear();settle();later('Pomak prikaza');}
   e.preventDefault();const p=point(e);down.set(e.pointerId,p);try{canvas.setPointerCapture(e.pointerId);}catch{/* the pointer is already gone */}
-  if(down.size===2){if(mark){r.ink.pop();mark=null;}act='pinch';start=pinch();R.setMoving(true);return;}
+  const first=down.size===1;if(first)from={view:[...r.view],x:r.x};
+  const give=pen=>{
+   if(pen&&act==='pinch'&&moved){Ink.input.hold(e,give);return;} // two fingers that really moved are a zoom, not a palm
+   const was=act;act=null;down.clear();if(was)R.setMoving(false);
+   if(pen){unmark();if(was)r.view=from.view;if(was==='point'){r.x=from.x;show();}paint();}
+   mark=null;canvas.style.cursor=mode?'crosshair':'grab';
+  };
+  Ink.input.hold(e,give);
+  if(!first){unmark();moved=false;act='pinch';start=pinch();R.setMoving(true);return;}
   moved=false;start={p,view:[...r.view]};
+  if(mode&&role==='navigate')report('Uz olovku prst pomiče graf, a ne piše.');
   if(e.pointerType==='pen'||mode&&role==='draw'){
    if(r.ink.length>=300){report('Na grafu je 300 poteza. Ukloni neki za nastavak.');act=null;return;}
    act='ink';r.ink.push(mark={color:ink,pts:[world(p)]});paint();
@@ -296,7 +308,7 @@ function mount(ui){
  canvas.onpointermove=e=>{
   if(!down.has(e.pointerId))return;const p=point(e);down.set(e.pointerId,p);
   if(act==='pinch'){
-   if(down.size<2)return;const n=pinch();r.view=[...start.view];const k=start.d/n.d;zoom(k,...start.c);const v=[...r.view],dx=(n.c[0]-start.c[0])/600*(v[1]-v[0]),dy=(n.c[1]-start.c[1])/360*(v[3]-v[2]),w=[v[0]-dx,v[1]-dx,v[2]+dy,v[3]+dy];
+   if(down.size<2)return;const n=pinch();if(Math.max(Math.abs(n.d-start.d),Math.hypot(n.c[0]-start.c[0],n.c[1]-start.c[1]))>12)moved=true;r.view=[...start.view];const k=start.d/n.d;zoom(k,...start.c);const v=[...r.view],dx=(n.c[0]-start.c[0])/600*(v[1]-v[0]),dy=(n.c[1]-start.c[1])/360*(v[3]-v[2]),w=[v[0]-dx,v[1]-dx,v[2]+dy,v[3]+dy];
    if(R.validView(w))r.view=w;paint();return;
   }
   if(Math.hypot(p[0]-start.p[0],p[1]-start.p[1])>4)moved=true;

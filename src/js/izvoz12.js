@@ -18,7 +18,8 @@ const Izvoz12=(()=>{
    return out;
  }
  const utf8=s=>new TextEncoder().encode(s);
- const pngAsset=(name,url)=>({name,type:'image/png',bytes:bytesOf(url)});
+ // A picture leaves in the form it is stored in: a JPEG one is not labelled PNG.
+ const pngAsset=(name,url)=>url.startsWith('data:image/jpeg')?{name:name.replace(/png$/,'jpg'),type:'image/jpeg',bytes:bytesOf(url)}:{name,type:'image/png',bytes:bytesOf(url)};
  function size(n){return n<1e6?Math.max(1,Math.round(n/1e3))+' kB':(n/1e6).toFixed(1).replace('.',',')+' MB';}
  async function tag(prefix,value){return prefix+(await DucturaPaket.sha256(String(value))).slice(0,20);}
  function sections(body){
