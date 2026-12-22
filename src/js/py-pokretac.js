@@ -277,7 +277,7 @@ const PyPokretac=(()=>{
   [/^SQL: .*syntax error/,()=>'Provjeri naredbu uz označeni redak: redoslijed je SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY.'],
   [/^SQL: \d+ values for|^SQL: table \S+ has \d+ columns/,()=>'Broj vrijednosti nije jednak broju stupaca.'],
   [/^(?:SQL|U datoteci|Datoteka)/,()=>''],
-  [/import\(\) nije/,()=>'Kod radi bez mreže i ne može učitavati druge skripte.'],
+  [/import\(\) nije/,()=>'Kod radi bez mreže i ne može učitavati druge skripte. Odbija se i kad riječ import sa zagradom stoji u tekstu ili komentaru: preimenuj je.'],
   [/^Samostalna datoteka$/,()=>'Ovaj preglednik ne pokreće kod iz samostalne datoteke. Otvori Studio na njegovoj adresi.'],
   [/Previše ispisa/,()=>'Program ispisuje previše redaka. Provjeri uvjet petlje.'],
   [/(?:Can't find variable: (\S+)|ReferenceError: (\S+) is not defined)/,m=>'Ime "'+(m[1]||m[2])+'" nije definirano. Provjeri je li napisano jednako kao pri deklaraciji.'],

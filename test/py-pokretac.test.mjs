@@ -11,6 +11,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x));
 
 test('import() i import.meta se odbijaju u svakom zapisu, svojstvo i riječ u tekstu prolaze', () => {
   for (const k of ["import('/x')", 'a;\nimport ("x")', 'import/*a*/("x")', 'import//a\u2028("x")', 'import<!--a\n("x")', 'import\n-->\n("x")', 'import.meta', 'import.source("x")', '$import("x")']) assert.ok(P.zabranjeno(k), k);
+  assert.ok(P.zabranjeno('// import(x)'), 'i u komentaru'); assert.match(P.objasni('SyntaxError: import() nije dostupan'), /tekstu ili komentaru/);
   assert.equal(P.zabranjeno("let a;\n\nimport('/x')"), 3, 'redak');
   for (const k of ['const importi=1', 'o.import=1', 'console.log("import podataka")', 'import x from "y"']) assert.equal(P.zabranjeno(k), 0, k);
 });
