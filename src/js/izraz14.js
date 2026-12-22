@@ -237,9 +237,10 @@ function build(r){
 }
 // Size of the numbers whose rounding decides the result: value noise is about eps times this. A difference of two large
 // close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it. It is infinite
-// where a denominator is inside its own rounding error, because there the value cannot be told from a pole.
-const BLUR=32*Number.EPSILON,most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
-function scale(r){
+// where a denominator is inside blur × its own size (by default the rounding error), because there the value cannot be
+// told from a pole.
+const most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
+function scale(r,blur=32*Number.EPSILON){
  const go=q=>{ // o => [value, scale]
   if(q.t==='num'||q.t==='sym'){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='call')return go(q.b);
@@ -248,15 +249,16 @@ function scale(r){
   if(q.t==='ako'||q.t==='fn'&&q.a.length>1){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='fn'){
    const a=go(q.a[0]),f=build({...q,a:[{t:'sym',n:'#'}]});
-   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity)return [v,u];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
+   const open=['tan','sec','cot','csc','coth'].includes(q.n);
+   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity||open&&Math.abs(v)*blur*u>=1)return [v,Infinity];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
   }
   const a=go(q.a),b=go(q.b);
   return o=>{
    const [x,u]=a(o),[y,w]=b(o),X=Math.abs(x),Y=Math.abs(y);
    if(q.t==='add'||q.t==='sub')return [q.t==='add'?x+y:x-y,Math.max(u,w)];
    if(q.t==='mul')return [times(x,y),most(Math.max(u*Y,w*X),u,w)];
-   if(q.t==='div'){const v=over(x,y);return [v,Y<=BLUR*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
-   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=BLUR*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
+   if(q.t==='div'){const v=over(x,y);return [v,Y<=blur*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
+   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=blur*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
   };
  };
  const f=go(r);return o=>{const [v,m]=f(o);return Number.isNaN(v)?0:Number.isNaN(m)?Infinity:m;};

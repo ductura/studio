@@ -120,7 +120,7 @@ const through=(k,x,y)=>{ // slope tree or null, exact y or null, then numbers
 };
 const short=x=>lit(+x.toPrecision(6));
 function point(r){return memo('point'+JSON.stringify([r.fns,r.par,r.sel,r.x]),()=>safe(()=>{
- const q=active(r),v=values(r),x=r.x,y=A.bind(q.raw,v).f(x),o={q,x,y,exact:I.exact(at(q.raw,v,x))};
+ const q=active(r),v=values(r),x=r.x,y=A.bind(q.raw,v).value(x),o={q,x,y,exact:I.exact(at(q.raw,v,x))};
  if(Number.isNaN(y))return {...o,note:'Funkcija u x = '+A.number(x)+' nije definirana.'};
  const d=I.derivative(q.raw).raw,k=A.bind(d,v).f(x),side=[-1,1].map(s=>A.limit(d,v,x,s));o.d=d;
  const same=(a,b)=>a!==undefined&&b!==undefined&&Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a));
@@ -146,7 +146,7 @@ function limits(r){return memo('lim'+JSON.stringify([r.fns,r.par,r.sel,r.lim]),(
  const q=active(r),v=values(r),t=r.lim.trim().replace(/[−–]/g,'-').replace(/\s/g,'');
  if(/^[+]?(∞|inf|oo)$/i.test(t))return {q,at:Infinity,one:A.limit(q.raw,v,Infinity,1)};
  if(/^-(∞|inf|oo)$/i.test(t))return {q,at:-Infinity,one:A.limit(q.raw,v,-Infinity,1)};
- const c=constant(r.lim,v,'Točka'),[left,right]=[-1,1].map(s=>A.limit(q.raw,v,c.v,s)),o={q,at:c.v,left,right,y:A.bind(q.raw,v).f(c.v)};
+ const c=constant(r.lim,v,'Točka'),[left,right]=[-1,1].map(s=>A.limit(q.raw,v,c.v,s)),o={q,at:c.v,left,right,y:A.bind(q.raw,v).value(c.v)};
  if(left.v!==undefined&&right.v!==undefined&&Math.abs(left.v-right.v)<=1e-7*Math.max(1,Math.abs(left.v)))o.both={v:Math.abs(left.err)<=Math.abs(right.err)?left.v:right.v};
  else if(left.inf&&left.inf===right.inf)o.both={inf:left.inf};
  return o;
@@ -162,7 +162,7 @@ function table(r){return safe(()=>{
  if(!list.length)throw new I.MathError('Nema vidljive funkcije za tablicu.');
  if(!(h>0)||!(b>=a))throw new I.MathError('Korak mora biti veći od 0, a kraj veći od početka.');
  const n=Math.floor((b-a)/h+1e-9);if(n>200)throw new I.MathError('Tablica bi imala više od 201 retka. Povećaj korak.');
- return {list,rows:Array.from({length:n+1},(_,i)=>{const x=+(a+i*h).toPrecision(12);return [x,...list.map(q=>A.bind(q.raw,v).f(x))];})};
+ return {list,rows:Array.from({length:n+1},(_,i)=>{const t=a+i*h,x=+t.toPrecision(12);return [x,...list.map(q=>{const {value}=A.bind(q.raw,v),y=value(x);return Math.abs(y)>1e9?value(t)&&y:y;})];})};
 });}
 const tour=r=>safe(()=>{const q=active(r);return {q,...study(q,values(r),r.view[0],r.view[1])};});
 // ---------- matrices ----------
@@ -345,7 +345,7 @@ function describe(r){
  if(r.tab===1){const m=compute(r.mat);return {title:m.error||m.title+(m.lines?': '+m.lines.join(' '):''),head:['Redak','Vrijednosti'],rows:m.error?[]:(m.eq?m.eq.at(-1):m.result||m.steps.at(-1).M).map((q,i)=>[String(i+1),q.map(M.text).join('; ')])};}
  const list=rows(r).filter(q=>q.on&&q.kind==='fn').slice(0,4),v=values(r),[a,b]=r.view;
  const names=rows(r).filter(q=>q.on&&!['bad','empty'].includes(q.kind)).map(label).join('; ');
- return {title:names?'Graf: '+names+'. Odabrani x = '+A.number(r.x)+'.':'Prazna koordinatna mreža.',head:['x',...list.map(q=>q.name+'(x)')],rows:list.length?Array.from({length:9},(_,i)=>{const x=+(a+(b-a)*i/8).toPrecision(4);return [A.number(x),...list.map(q=>A.number(A.bind(q.raw,v).f(x),4))];}):[]};
+ return {title:names?'Graf: '+names+'. Odabrani x = '+A.number(r.x)+'.':'Prazna koordinatna mreža.',head:['x',...list.map(q=>q.name+'(x)')],rows:list.length?Array.from({length:9},(_,i)=>{const x=+(a+(b-a)*i/8).toPrecision(4);return [A.number(x),...list.map(q=>A.number(A.bind(q.raw,v).value(x),4))];}):[]};
 }
 // LaTeX lines of everything on the picture and of the open tool
 function latex(r){

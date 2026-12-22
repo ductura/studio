@@ -7,11 +7,12 @@ const EPS=Number.EPSILON,I=()=>Izraz14;
 const near=(a,b,t=1e-9)=>Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b));
 const uniq=(a,t)=>a.sort((x,y)=>x-y).filter((x,i)=>!i||x-a[i-1]>t);
 // Function with free letters fixed: raw tree, value and size of its rounding error.
+// value(x) is f(x) for showing: undefined when x is a pole to the last digits, as tan(π/2), where the double is a number.
 function bind(raw,values={}){
  for(const [k,v] of Object.entries(values))if(k!=='x')raw=I().substitute(raw,k,I().literal(v));
- const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);
+ const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);let strict=null;
  // unsure: the value may as well be undefined (a denominator inside its own rounding error) or both terms have underflowed
- return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300;}};
+ return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),value:x=>{const v=c({x});return Math.abs(v)>1e9&&(strict||=I().scale(raw,4*EPS))({x})===Infinity?NaN:v;},unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300;}};
 }
 // Sign of g at x: ±1, 0 when the value is inside its rounding error, null when it is undefined or cannot be told from undefined.
 const signOf=(g,x)=>{const v=g.f(x);return Number.isNaN(v)?null:Math.abs(v)>g.noise(x)?Math.sign(v):g.unsure(x)?null:0;};

@@ -188,7 +188,7 @@ function mount(ui){
   facts(list);say(result,'Zeleno je dio s pozitivnim, crveno s negativnim doprinosom. Vrijednost je izračunata numerički (Gauss-Kronrod)'+(o.exact?', a točni oblik iz primitivne funkcije slaže se s njom.':'.'));
  }
  function showTaylor(){
-  const o=R.taylor(r);if(o.error)return problem(o);const x=r.x,p=A.bind(o.raw).f,f=A.bind(o.q.raw,R.values(r)).f,at=o.x0.v+1;
+  const o=R.taylor(r);if(o.error)return problem(o);const x=r.x,p=A.bind(o.raw).f,f=A.bind(o.q.raw,R.values(r)).value,at=o.x0.v+1;
   formula(result,'T(x) = ',o.raw);facts([['Koeficijenti',o.exact?'točni':'zaokruženi na 6 znamenaka'],['Odstupanje u x = '+N(at),Number.isNaN(f(at))?'funkcija ondje nije definirana':N(Math.abs(f(at)-p(at)),3)],['Odstupanje u x = '+N(x),Number.isNaN(f(x))?'funkcija ondje nije definirana':N(Math.abs(f(x)-p(x)),3)]]);
   say(result,'Crtkana krivulja je polinom. Odstupanje je |'+o.q.name+'(x) − T(x)| u jednoj točki, ne ocjena ostatka na intervalu.');
  }

@@ -148,3 +148,14 @@ test('LaTeX i tekstualni opis odgovaraju onome što je na slici', () => {
   assert.equal(R.describe(calc([''])).title, 'Prazna koordinatna mreža.');
   assert.match(R.describe({ ...R.initial(), tab: 1 }).title, /Jedinstveno rješenje/);
 });
+
+test('vrijednost u polu nije broj, a velika stvarna vrijednost ostaje', () => {
+  const at = (f, x) => R.point(calc([f], { x })), H = Math.PI / 2;
+  for (const [f, x] of [['tg x', H], ['tg x', -5 * H], ['1/cos x', H], ['sec x', 3 * H], ['ctg x', Math.PI], ['csc x', 2 * Math.PI], ['1/(x^2-2)', Math.SQRT2], ['(x^2-2)^(-2)', Math.SQRT2], ['3 + 1/(x^2-3)', Math.sqrt(3)], ['x/(5x^2-1)', Math.sqrt(.2)]]) {
+    const o = at(f, x); assert.ok(Number.isNaN(o.y), `${f} u ${x}: ${o.y}`); assert.match(o.note, /nije definirana/);
+  }
+  for (const [f, x, y] of [['tg x', 1.5707963, 1 / (H - 1.5707963)], ['tg x', 1.57079632679, 1 / (H - 1.57079632679)], ['1/(x^2-2)', 1.4142135623731, 1 / (1.4142135623731 ** 2 - 2)], ['1/x', 1e-20, 1e20], ['1/x^2', 1e-8, 1e16], ['1/(3x-1)', .333333333333333, 1 / (3 * .333333333333333 - 1)],
+    ['e^x', 50, Math.exp(50)], ['x^9', 1e3, 1e27], ['10^12 x', 3, 3e12], ['1/(x-1)', 1 + 2 ** -40, 2 ** 40]]) near(at(f, x).y / y, 1, 1e-4); // π/2 je u zapisu poznat na 6e-17
+  const r = calc(['1/(x^2-2)'], { lim: 'sqrt(2)', from: 'sqrt(2)', to: '3', by: '1' });
+  assert.ok(Number.isNaN(R.limits(r).y)); assert.ok(Number.isNaN(R.table({ ...calc(['tg x']), from: 'π/2', to: '2', by: '1' }).rows[0][1]));
+});
