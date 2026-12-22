@@ -165,6 +165,17 @@ const KodJezgra=(()=>{
   const r=remap(s,d,text,list);d.text=text;d.who=who;d.n=text.length;d.key=key(text,who);join(s);return r;
  }
 
+ // An edited text. A label that was not in the text before, and that comes back or is a usual word for a speaker, is a new speaker;
+ // one that the student left as ordinary text stays text.
+ function edit(s,d,raw){
+  const known=d.speakers.map(p=>p.n),had=speakers(d.text,true),names=[...known,...speakers(raw).filter(n=>!known.includes(n)&&!had.includes(n))].slice(0,L.speakers);
+  const {text,who}=parse(raw,names),used=new Set(who),to=names.map((_,i)=>i<known.length?i:-1);
+  const added=names.filter((_,i)=>i>=known.length&&used.has(i));
+  added.forEach((n,i)=>{to[names.indexOf(n)]=known.length+i;});
+  d.speakers.push(...added.map(n=>({n:n.slice(0,L.speaker),q:ASKS.test(n)})));
+  return {...setText(s,d,text,who.map(i=>i<0?i:to[i])),added};
+ }
+
  // ---------- state ----------
  const doc=(s,id)=>s.docs.find(d=>d.id===id),code=(s,id)=>s.codes.find(c=>c.id===id);
  const blank=()=>({docs:[],codes:[],marks:[],by:0,coders:['Koder 1','Koder 2'],memo:'',next:1,demo:false,light:false,pic:0,roll:false,unit:0,skip:false});
@@ -413,6 +424,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;
