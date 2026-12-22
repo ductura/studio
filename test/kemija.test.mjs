@@ -254,3 +254,12 @@ test('slijepljena strelica uz ione dobiva uputu, a teorijska masa slijedi iz isp
   const [n, M, m] = [...line.matchAll(/= ([\d,.]+) mol · ([\d,]+) g\/mol = ([\d,]+) g/g)][0].slice(1).map((x) => Number(x.replace(',', '.')));
   near(n * M, m, 0.005, line);
 });
+
+test('znamenka ispred odvojenog predznaka: kao slijepljeno i s napomenom, osim superoksida', () => {
+  for (const [text, charge, count] of [['S2 -', -2, ['S', 1]], ['N3 -', -3, ['N', 1]], ['SO42 -', -2, ['O', 4]], ['[Fe(CN)6] 4 -', -4, ['C', 6]], ['O2 -', -1, ['O', 2]], ['NO3 -', -1, ['O', 3]]]) {
+    const q = F.species(text); assert.equal(q.charge, charge, text); assert.equal(q.counts[count[0]], count[1], text);
+  }
+  assert.ok(F.species('S2 -').note); assert.ok(F.species('N3 -').note);
+  assert.equal(F.balance('S + 2e- -> S2 -').ok, true);
+  assert.equal(F.species('2CuSO4·H2O').hint, ''); assert.match(F.species('2CaSO4·H2O').hint, /\(CaSO4\)2/);
+});

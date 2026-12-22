@@ -36,7 +36,8 @@ const given=(u=0,v=1,c=.1)=>({u,v,c}),EQUATIONS=[
 const equation=(o={})=>({mode:0,text:'',a:'',b:'',base:false,given:[],p:0,m:0,...structuredClone(o)});
 const TITRATIONS=['Jaka kiselina s jakom bazom','Slaba kiselina s jakom bazom','Jaka baza s jakom kiselinom','Slaba baza s jakom kiselinom'];
 function build(o={}){const mol=o.mol||unpack(MOLECULES[0][1]);return {show:0,light:false,labels:1,view:P.fit(mol),mol,eq:equation(EQUATIONS[0][1]),lab:{k:0,vals:{},ind:6,t:{t:1,pk:[4.756],c:.1,V:25,ct:.1}},...o};}
-const initial=()=>build();
+// The first step carries its name like every later one.
+const initial=()=>build({title:MOLECULES[0][0]});
 const calcOf=id=>O.CALCS.find(c=>c.id===id);
 const defaults=c=>Object.fromEntries(c.fields.map(f=>[f[0],f[3]==='preset'?1:f[2]]));
 const okVal=(f,x)=>f[3]==='t'?str(x,120):Array.isArray(f[3])?int(x,0,f[3].length-1):f[3]==='preset'?int(x,0,30):fin(x,f[3],f[4]);
@@ -85,23 +86,32 @@ const EMPTY='Nova molekula',plainName=n=>n.replace(/ \(\d+\)$/,''),ours=n=>[EMPT
 const TOOLS=['Atom','Veza','Prsten','Skupina','Naboj +','Naboj −','Odaberi','Obriši'],ELEMENTS=['C','N','O','S','P','F','Cl','Br','I','H'],BONDS=[['Jednostruka',1,0],['Dvostruka',2,0],['Trostruka',3,0],['Klin naprijed',1,1],['Klin natrag',1,2]];
 const HINTS=['Dodirni praznu ploču ili atom. Povuci iz atoma za novu vezu s tim elementom.','Povuci iz atoma ili ga dodirni za novu vezu. Dodir na vezu mijenja njezin red.','Dodirni praznu ploču, atom ili vezu. Na vezi se prsteni spajaju.','Dodirni atom na koji ide skupina.','Dodirni atom za pozitivniji naboj.','Dodirni atom za negativniji naboj.','Dodirni atom ili vezu. Povuci atom da ga pomakneš, praznu ploču da pomakneš prikaz.','Dodirni atom ili vezu koju želiš ukloniti.'];
 // The chosen tool outlives an undo, which mounts the studio again.
-const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true};
+// `given` is the name the studio last gave the note `id`: only that name is ever replaced, so a typed one stays.
+const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true,id:null,given:'',panel:null};
+// The name that belongs to a step: the one saved with it, otherwise the one that follows from the molecule alone.
+const nameOf=s=>{if(s.title)return s.title;if(!s.mol.atoms.length)return EMPTY;const j=JSON.stringify(s.mol);return MOLECULES.find(m=>JSON.stringify(unpack(m[1]))===j)?.[0]||EMPTY;};
 function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
- const v={sel:null,ghost:null};views.set(s,v);
+ const v={sel:null,ghost:null,refused:new Map()};views.set(s,v);
  // A field that is being edited is saved before the button acts; Safari leaves the focus in it. `keep` is for keys that write into the field.
  const settle=()=>{const f=document.activeElement;if(f?.matches?.('input:not([type=file],[type=checkbox],[type=range])')&&panel.contains(f))f.blur();};
  const button=(parent,name,fn,on,keep)=>{const b=btn(name,()=>{if(!keep)settle();fn();},'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls),rich=(t,parent)=>{for(const r of F.runs(t))r.k?el(r.k<0?'sub':'sup',r.t,parent):parent.append(r.t);return parent;};
  const say=(t,parent,tag='p',cls='')=>rich(t,el(tag,'',parent,cls));
  // The name the studio gave goes into the step with the molecule, so undo and redo bring both back. A typed name is left alone.
- const save=label=>{v.ghost=null;if(doc!==sample&&ours(doc.name))s.title=plainName(doc.name);else delete s.title;const ok=commit(label);refresh();return ok;};
- function rename(name){if(doc===sample||!ours(doc.name)||plainName(doc.name)===name)return;doc.name=uniqueTitle(name);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
- if(s.title)rename(s.title);
+ const save=label=>{v.ghost=null;s.title=given()?memo.given:'';const ok=commit(label);refresh();return ok;};
+ const given=()=>doc!==sample&&memo.id===doc.id&&plainName(doc.name)===memo.given;
+ function rename(name){if(!given())return;memo.given=name;if(plainName(doc.name)===name)return;doc.name=uniqueTitle(name);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
+ // A new visit starts from the step on screen; a remount after undo or redo gives the name of the restored step.
+ if(memo.panel!==panel){memo.panel=panel;memo.id=doc.id;const n=plainName(doc.name);
+  // An empty saved name means the student typed one. An old record has none at all, so a studio name on it is the studio's.
+  memo.given=s.title??(ours(doc.name)?n:'');}
+ else rename(nameOf(s));
  // The molecule is changed on a copy and taken over only when the result is valid.
- function change(label,fn){
+ // `name` is given to the note before the step is saved, and only when the change is accepted.
+ function change(label,fn,name){
   const m=structuredClone(s.mol);if(fn(m)===false)return false;
   if(!S.valid(m)){report('Ta promjena nije moguća (najviše '+S.LIMIT.atoms+' atoma).');refresh();repaint();return false;}
-  s.mol=m;if(v.sel&&!m[v.sel[0]==='atom'?'atoms':'bonds'][v.sel[1]])v.sel=null;
+  if(name)rename(name);s.mol=m;if(v.sel&&!m[v.sel[0]==='atom'?'atoms':'bonds'][v.sel[1]])v.sel=null;
   if(m.atoms.some(a=>{const [x,y]=P.toCanvas(s.view,a.x,a.y);return x<12||x>588||y<12||y>P.FLOOR-10;}))s.view=P.fit(m);
   const bad=S.problems(m)[0];report(bad?.text||'');return save(label);
  }
@@ -109,12 +119,15 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   // A text field: a number field drops the decimal comma in a browser with an English interface and reads "0,5" as 5.
   const l=el('label',title,parent,'sigValue10'),f=el('input','',l),shown=()=>String(val).replace('.',',');f.type='text';f.inputMode=min<0?'text':'decimal';f.autocomplete='off';f.value=shown();f.setAttribute('aria-label',title);
   f.onkeydown=e=>{if(e.key==='Enter')f.blur();};
-  // A refused number stays in the field with its reason under it; the next accepted edit rebuilds the panel without it.
-  let note=null;const refuse=why=>{note?.remove();note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);note.scrollIntoView({block:'nearest'});};
+  // A refused number stays in its field with the reason under it until that field gets a good one.
+  const key=s.show+':'+s.lab.k+':'+title;let note=null;
+  const mark=why=>{note?.remove();note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);};
+  const refuse=why=>{v.refused.set(key,{text:f.value,why});mark(why);note.scrollIntoView({block:'nearest'});};
+  const kept=v.refused.get(key);if(kept){f.value=kept.text;mark(kept.why);}
   f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;
    // "1.000" is a thousand for some and one for others (the studio itself prints ten thousand as "10.000").
-   if(/^-?[1-9]\d{0,2}\.\d{3}$/.test(f.value.trim())){refuse('„'+f.value+'” nije jasan broj. Za tisuću upiši 1000, a za jedan cijeli 1,000.');return;}
-   if(!fin(x,min,max)){refuse((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');return;}note?.remove();report('');fn(x);};return f;
+   if(/^-?[1-9]\d{0,2}\.\d{3}$/.test(f.value.trim())){const typed=f.value.trim();refuse('„'+typed+'” nije jasan broj. Upiši '+typed.replace('.',',')+' ili '+typed.replace('.','')+'.');return;}
+   if(!fin(x,min,max)){refuse((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');return;}v.refused.delete(key);note?.remove();report('');fn(x);};return f;
  }
  function select(parent,title,options,value,fn){const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;}
  let caret=null;
@@ -146,7 +159,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(memo.tool===1)pick(BONDS,'bond',x=>x[0]);if(memo.tool===2)pick(S.RINGS,'ring',x=>x[0]);if(memo.tool===3)pick(S.GROUPS,'group',x=>x[0]);
   const z=line(tools,'stkRow'),small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label),zoom=f=>{s.view.k=clamp(s.view.k*f,8,160);repaint();};
   small('−','Umanji prikaz',()=>zoom(.8));small('+','Uvećaj prikaz',()=>zoom(1.25));small('Uklopi','Uklopi cijelu molekulu',()=>{s.view=P.fit(s.mol);repaint();});
-  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;rename(EMPTY);s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];});});
+  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];},EMPTY);});
   el('small',HINTS[memo.tool],tools,'stkHint');again();
  }
  function elementPick(parent,value,fn){const all=[...F.SYMBOLS].sort(),i=all.indexOf(value);return select(parent,'Element',all,i,k=>fn(all[k]));}
@@ -171,7 +184,9 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   else{const r=line(box);button(r,'Dodaj atom '+memo.el,()=>{const x=n?Math.max(...m.atoms.map(a=>a.x))+1.5:0;v.sel=['atom',n];change('Dodan atom '+memo.el,q=>{q.atoms.push(S.atom(x,n?m.atoms.at(-1).y:0,memo.el));});});button(r,'Dodaj prsten',()=>change('Dodan prsten',q=>{S.addRing(q,S.RINGS[memo.ring],{x:n?Math.max(...m.atoms.map(a=>a.x))+2.5:0,y:0});}));}
   const e=line(panel);button(e,'Izvezi SVG',()=>saveSvg(s));button(e,'Izvezi PNG',()=>{const cv=P.png(s.mol,s.labels);if(!cv)return report(NOTHING);cv.toBlob(b=>{if(b)download(b,fileName(s,'png'));});});button(e,'Izvezi MOL',()=>{if(!n)return report(NOTHING);download(new Blob([S.writeMol(s.mol)],{type:'chemical/x-mdl-molfile'}),fileName(s,'mol'));});
   const file=el('input','',e);file.type='file';file.accept='.mol,.sdf,.mdl';file.hidden=true;file.setAttribute('aria-label','MOL datoteka');button(e,'Uvezi MOL',()=>file.click());
-  file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;try{if(f.size>1e6)throw Error('Datoteka je prevelika.');const r=S.readMol(await f.text());if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);})){rename(EMPTY);report(['Molekula je uvezena.',...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' '));}}catch(x){report(x.message);}};
+  file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;try{if(f.size>1e6)throw Error('Datoteka je prevelika.');const r=S.readMol(await f.text());
+   // The studio may have been closed while the file was read; the note on screen is then another one.
+   if(!panel.isConnected)return;if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);},EMPTY)){report(['Molekula je uvezena.',...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' '));}}catch(x){report(x.message);}};
   button(e,'Formula u bilježnicu',()=>insert());
   const d=more('Prikaz i sastav');select(d,'Natpisi na ugljiku',LABELS,s.labels,i=>{s.labels=i;save('Natpisi: '+LABELS[i]);});
   check(d,'Kutovi od 120° pri crtanju',memo.snap,x=>{memo.snap=x;});light(d);

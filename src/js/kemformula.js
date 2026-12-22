@@ -67,7 +67,10 @@ function species(input){
  if(/(?:[·\s])\s*\d+[.,]\d+\s*H2O$/.test(s))fail('Dio molekule vode („'+typedText+'”) nije podržan. Hemihidrat upiši kao (CaSO4)2·H2O.');
  const water=/^(.*?[A-Za-z\d)\]}])(\s*[·.]\s*|\s+)(\d*)\s*H2O$/.exec(s);
  if(water){s=water[1]+'·'+water[3]+'H2O';if(!/[·.]/.test(water[2]))guess=s;}
- s=s.replace(/\s+(?=\^)/,'').replace(/\s+(?=\d*[+-]$)/,'^');
+ // "SO4 2-" and "[Fe(CN)6] 4 -" name the charge. A lone sign after a digit is read as if written together ("S2 -" is S^{2−}, and
+ // says so), except for the superoxide and ozonide ions.
+ const lone=/\d\s+[+-]$/.test(s);
+ s=s.replace(/\s+(?=\^)/,'').replace(/\s+(\d+)\s*([+-])$/,'^$1$2').replace(/^(O[23])\s+(?=[+-]$)/,'$1^').replace(/(\d)\s+(?=[+-]$)/,'$1').replace(/\s+(?=[+-]$)/,'^');
  if(/\d\s+[\dA-Za-z([{]/.test(s))fail('Razmak u formuli „'+typedText+'” nije jasan. Napiši formulu bez razmaka, a između dviju tvari stavi znak +.');
  s=s.replace(/\s+/g,'');
  let charge=0,m;
@@ -98,7 +101,8 @@ function species(input){
  });
  if(charge)rich+='^{'+sign(charge)+'}';
  if(note)note=plain(rich);
- const hint=[counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'',coef!==null&&/·H2O$/.test(s)?'Broj ispred formule vrijedi za cijelu tvar. Hemihidrat upiši kao (CaSO4)2·H2O.':''].filter(Boolean).join(' ');
+ const hint=[counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'',coef===2&&s==='CaSO4·H2O'?'Broj ispred formule vrijedi za cijelu tvar. Hemihidrat upiši kao (CaSO4)2·H2O.':''].filter(Boolean).join(' ');
+ if(lone&&!note&&charge)note='1';
  if(guess)guess=plain(rich);
  return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note,hint,guess};
 }
