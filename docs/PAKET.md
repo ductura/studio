@@ -135,9 +135,34 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 | `code` | `files: [{name, body}]` | `kod.ipynb` (Jupyter, nbformat 4) |
 | `image` | `source` ako je prikaz iz studija, inače prazan objekt | `snimka.png`, `platno.png` ili `slika.png` |
 
-Crtež uz AI alat (P-091) izvozi se kao `image`. U `data` tada stoji i `ai: [{tool, at, prompt}]`: naziv alata koji je student naveo, vrijeme umetanja (ISO 8601) i upit koji je složio Studio (`prompt` po izboru). Isto polje ima slika cijelog platna i skica nastala od platna ako sadrže takav crtež. Shema paketa se ne mijenja jer je `data` slobodan JSON. Primatelj koji `data.ai` ne poznaje i dalje vidi oznaku: „navedeno: iz AI alata (alat)” je u nazivu bloka i u samoj slici. Natpisi iz takvog crteža ne nude se kao tekstni blokovi.
+Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrijetlo `ai`. Isto polje ima slika cijelog platna i skica nastala od platna ako sadrže takav crtež. Shema paketa se ne mijenja jer je `data` slobodan JSON. Što primatelj čita i prikazuje piše u odjeljku „Podrijetlo iz AI alata”. Natpisi iz takvog crteža ne nude se kao tekstni blokovi.
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
+
+## Podrijetlo iz AI alata (`data.ai`)
+
+Nastavnik uz crtež vidi i upit koji je složio Studio (odluka vlasnika). Ovo je ugovor za sučelje Ducture: što čita, što prikazuje i što ne smije zaključiti.
+
+Putanja je `blocks[].data.ai` u pročitanom paketu (`readPackage`), a pojavljuje se na blokovima vrste `image`, `sketch` i `model`. To je popis zapisa, po jedan za svaki umetnuti crtež:
+
+| Polje | Vrsta | Granica | Značenje |
+| --- | --- | --- | --- |
+| `ai` | popis, po izboru | najmanje 1 zapis; slika cijelog platna može ih imati više, bez zajamčene gornje granice | nema ga ako blok nema takav crtež |
+| `ai[].tool` | tekst, obavezno | 1 do 60 znakova | naziv alata koji je student upisao |
+| `ai[].at` | tekst, obavezno | ISO 8601 u UTC-u, npr. `2026-12-22T10:15:00.000Z` | vrijeme umetanja prema satu studentova uređaja |
+| `ai[].prompt` | tekst, po izboru | do 12.000 znakova, s prijelomima retka | upit koji je složio Studio, s opisom koji je napisao student; ako je kopiran i upit za ispravak, slijedi iza retka `---` |
+
+Znakovi se broje kao `String.length` u JavaScriptu. Ostala polja u zapisu primatelj zanemaruje. Skica nastala od platna s više takvih crteža ima jedan zapis: nazivi alata odvojeni su zarezom, a upiti retkom `---`, svaki skraćen na granicu iz tablice. Ako u bloku postoji i `data.source.ai`, to je unutarnji zapis Studija i ne čita se.
+
+Sučelje pri uvozu, na potvrdi predaje i u prikazu za nastavnika:
+
+1. Uz blok piše „navedeno: iz AI alata”, zatim naziv alata i vrijeme. Oznaka se ne skriva i ne preoblikuje u tvrdnju da je nešto otkriveno, potvrđeno ili provjereno: to je izjava studenta.
+2. Upit je dostupan uz oznaku, npr. u sklopivom dijelu „Upit koji je složio Studio”. Ako `prompt` nedostaje, piše „Upit nije sačuvan.”
+3. Student prije predaje vidi isto što će vidjeti nastavnik, uključujući upit.
+4. `tool` i `prompt` su nepouzdan tekst. Prikazuju se samo kao običan tekst (`textContent` ili jednakovrijedno), s očuvanim prijelomima retka: bez HTML-a, Markdowna i pretvaranja u poveznice. Ne izvršavaju se i ne šalju AI alatu kao uputa.
+5. Paket ne mora potjecati iz Studija. `readPackage` provjerava otisak i oblik bloka, ali ne i sadržaj `data`, pa primatelj sam provjerava vrste i granice iz tablice. Zapis koji ih ne ispunjava ne prikazuje se kao ispravan; uz blok piše da podatak o AI alatu nije čitljiv, a blok se i dalje može uvesti.
+
+Stariji paketi nemaju `data.ai`. Tada se ne prikazuje ništa: izostanak polja ne znači da AI alat nije korišten. Naziv bloka (`title`, do 200 znakova) i sama slika nose „navedeno: iz AI alata” i naziv alata i kad primatelj polje ne poznaje, ali ne nose upit. Naziv je zato samo pomoć za čitanje; podrijetlo se čita iz `data.ai`, a ne iz naziva.
 
 ## Oznaka bloka i duplikati
 
