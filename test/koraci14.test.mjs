@@ -91,8 +91,10 @@ test('slova kvadratne formule: vrijednost daje student ili jednadžba, a slovo b
   const D = check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25+24']).lines[0];
   assert.equal(D.state, 'bad');
   assert.match(D.counter, /je 1, a desno 49/);
-  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25-24=1']).lines[0].text, /Račun u retku je točan/);
-  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac', 'D=49']).lines[1].text, /^D nema tu vrijednost/);
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25-24=1']).lines[0].text, /^Diskriminanta .* točno/);
+  // D = 49 odgovara jednadžbi pomnoženoj sa 7, pa bez međukoraka nije dokazano pogrešno; D = 48 ne odgovara nijednoj
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac', 'D=49']).lines[1].text, /pomnožena ili podijeljena/);
+  assert.equal(states(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=48'])), 'b');
   for (const line of ['x=-p/2±√(p^2/4-q)=5/2±1/2', 'a+b=5=2+3', 'S=b/a=5', 'm=n=3', 'D=m^2-4n=1=2-1']) assert.equal(states(check('jednadzba', 'x^2-5x+6=0', [line])), 'u', line);
   const t = Date.now(); // definicije koje se međusobno umnažaju ne smiju narasti
   check('jednadzba', 'x^2-5x+6=0', ['a=b*b+b', 'b=c*c+c', 'c=d*d+d', 'd=f*f+f', 'f=g*g+g', 'g=h*h+h', 'h=2', 'D=a+b', 'x=a']);
