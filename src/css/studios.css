@@ -1043,3 +1043,35 @@
 #contents .statGuide h3{margin:0;font-size:21px}
 .statAnswers{display:grid;gap:8px}
 #dialog[data-page=pro10] #contents .statAnswers button{text-align:left;justify-content:flex-start;min-height:52px;font-size:16px;padding:10px 16px}
+
+/* Statika nosača (nosaciui.js) */
+#contents .stkRow{display:flex;flex-flow:row wrap;gap:6px;width:100%;justify-content:center}
+#contents .stkRow+.stkRow{margin-top:2px}
+#contents .stkRow .sigBtn10{flex:0 1 auto;padding:0 11px;font-size:14px}
+#contents .stkTabs{justify-content:flex-start;margin-bottom:12px}
+#contents .stkTabs .sigBtn10{flex:1 1 40%}
+.stkHint{width:100%;text-align:center;min-height:2.8em;line-height:1.4}
+.stkMore{margin-top:14px;border-top:1px solid var(--border)}
+.stkMore summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--gold)}
+.stkTable{overflow-x:auto;margin:10px 0 16px}
+.stkTable table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.stkTable caption{text-align:left;font-weight:600;padding:4px 0 6px}
+.stkTable :is(th,td){padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+.stkTable :is(th,td):first-child{text-align:left}
+.stkTable.stkWide{margin-bottom:4px;scrollbar-width:thin}
+#contents .stkMoreCols{display:block;color:var(--gold);margin-bottom:14px}
+.stkTable thead th{color:var(--muted);font-weight:500}
+.stkWork{margin:14px 0 20px}
+.stkWork h3{font-size:17px;margin:0 0 6px}
+.stkStep{margin:10px 0;padding-left:10px;border-left:2px solid var(--border)}
+.stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stkWork .stkResult{color:var(--gold)}
+.stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}
+.stkBad strong{color:#f3998c}
+.stkNote{display:block;margin-top:12px}
+/* Na telefonu crtež ostaje vidljiv dok se mijenjaju polja ispod njega. */
+@media(max-width:735px) and (orientation:portrait){
+ #dialog[data-page=pro10] #contents:has(.stkTabs){display:flex;flex-direction:column;align-items:stretch}
+ #dialog[data-page=pro10] #contents:has(.stkTabs) .proLeft10{display:contents}
+ #dialog[data-page=pro10] #contents:has(.stkTabs) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
+}

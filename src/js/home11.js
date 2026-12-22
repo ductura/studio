@@ -375,7 +375,7 @@ function home11(page=desk11.view,filter=desk11.filter){
    const list=demo&&!term?rows.slice(1):rows;
    if(!demo||term)el('span',String(list.length),left);
    const actions=el('div','',head,'cardsToggle11');
-   if(demo&&!term)hb11(actions,'Svih 13 studija','',studios,'inline11');
+   if(demo&&!term)hb11(actions,'Svih '+Studiji.ids().length+' studija','',studios,'inline11');
    else{
      for(const [name,id,v] of [['Kartice','tiles',false],['Popis','lines',true]]){
        hb11(actions,name,id,()=>{desk11.list=v;populate();},'',true).setAttribute('aria-pressed',String(desk11.list===v));

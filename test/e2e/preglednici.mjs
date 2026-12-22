@@ -17,7 +17,7 @@ const server = await serve();
 const app = server.url + 'index.html';
 const chromium = PREGLEDNIK === 'chromium';
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
-const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic', 'stats'];
+const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'stats'];
 let failed = 0;
 console.log(PREGLEDNIK, browser.version());
 
@@ -79,7 +79,7 @@ for (const [naziv, url] of [['samostalni HTML', file], ['dist/app', app]]) {
   });
 }
 
-await tok('svih 13 studija', async (page) => {
+await tok('svih studija', async (page) => {
   await open(page);
   for (const k of STUDIJI) {
     for (const ogledni of [false, true]) {

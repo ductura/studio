@@ -67,6 +67,8 @@ const SHELL = [
   'js/signals10.js',
   'js/nosaci.js',
   'js/nosacipostupak.js',
+  'js/nosaciplatno.js',
+  'js/nosaciui.js',
   'js/izraz14.js',
   'js/analiza14.js',
   'js/matrice14.js',
