@@ -701,11 +701,11 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  label(s.chart?'Stanje na kraju mjeseca':'Prihodi i rashodi po mjesecima',22,335,15,s.chart?blue:fg);
  label('Završno stanje  '+money(cash),578,335,15,cash<0?red:blue,'right',280);
 },ui=>{
- const {s,panel,tools,select,row,action,range,commit,refresh}=ui;
+ const {s,panel,tools,select,row,action,range,commit,refresh,report}=ui;
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Izvezi CSV',()=>Studiji.exportState('economy',s));
+  action(tools,'Izvezi CSV',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('economy',s);});
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
   function input(parent,obj,key,title,step,after){

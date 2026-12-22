@@ -14,15 +14,32 @@ const Broj13=(()=>{
   return Number.isFinite(value)?{value}:{error:'format'};
  }
  const places=step=>(String(step).split('.')[1]||'').length;
+ // A limit as it is shown: a few decimals, rounded inwards, so that the number in the message is itself accepted.
+ function limit(x,up){
+  const d=Math.max(4,Math.ceil(-Math.log10(Math.abs(x)||1))),k=10**d;
+  return show(((up?Math.ceil:Math.floor)(Number((x*k).toPrecision(12)))/k).toFixed(d).replace(/\.?0+$/,'')).replace('-','\u2212');
+ }
  // The value, or the message for the student. `step` is the smallest part that counts, as of `type=number` with min 0.
  function check(text,{min=-Infinity,max=Infinity,step}={}){
-  const r=read(text),shown=x=>show(x).replace('-','\u2212');
-  if(r.error==='ambiguous'){const t=String(text).trim();return {message:'Nejasan zapis. Upiši '+t.replace(/\./g,'')+(t.indexOf('.')===t.lastIndexOf('.')?' ili '+t.replace('.',','):'')+'.'};}
+  const r=read(text);
+  if(r.error==='ambiguous'){
+   // Thousands, and with a single point also decimals: only what this field would accept is offered.
+   const t=String(text).trim(),ways=[t.replace(/\./g,'')];if(t.indexOf('.')===t.lastIndexOf('.'))ways.push(t.replace('.',','));
+   const rule={min,max,step},ok=ways.filter(w=>'value' in check(w,rule));
+   return ok.length?{message:'Nejasan zapis. Upiši '+ok.join(' ili ')+'.'}:check(ways.at(-1),rule);
+  }
   if(r.error)return {message:step===1?'Upiši cijeli broj.':'Upiši broj, na primjer 2,5.'};
   const v=r.value;
-  if(v<min||v>max)return {message:'Dopušteno je od '+shown(min)+' do '+shown(max)+'.'};
+  if(v<min||v>max)return {message:'Dopušteno je od '+limit(min,true)+' do '+limit(max,false)+'.'};
   if(step&&Math.abs(v/step-Math.round(v/step))>1e-6)return {message:step===1?'Upiši cijeli broj.':'Dopuštene su najviše '+places(step)+' decimale.'};
-  return {value:v};
+  return {value:step?Number((Math.round(v/step)*step).toFixed(places(step))):v};
+ }
+ // Before the work leaves the studio (note, board, export): a refused value is not passed over in silence, since what
+ // would leave is the value before it. Closing the studio does not ask.
+ function refused(root,report){
+  const a=document.activeElement;if(root.contains(a)&&'broj' in a.dataset)a.blur();
+  const f=root.querySelector('[data-broj][aria-invalid]');if(!f)return false;
+  f.focus();report('Ispravi označeno polje.');f.addEventListener('input',()=>report(''),{once:true});return true;
  }
  let ids=0;
  // Turns `f`, an input without a type, into a number field. `change` gets a readable value once per edit and may refuse it
@@ -33,13 +50,16 @@ const Broj13=(()=>{
   f.inputMode=min<0?'text':step===1?'numeric':'decimal';f.autocomplete='off';f.spellcheck=false;f.dataset.broj='';f.value=show(value);
   function clear(){note?.remove();note=null;f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby');}
   f.oninput=()=>{clear();if(input){const r=check(f.value,rule);input('value' in r?r.value:null,stored);}};
+  function mark(message){
+   note=document.createElement('small');note.className='brojGreska';note.id='broj13-'+ ++ids;note.setAttribute('role','alert');note.textContent=message;
+   after().after(note);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',note.id);
+  }
+  // No `change` comes when the text ends as it was at the last one (a refused value typed again), so leaving the field
+  // marks it too. An untouched field is left alone.
+  f.onblur=()=>{if(note||f.value===show(stored))return;const r=check(f.value,rule);if(r.message)mark(r.message);};
   f.onchange=()=>{
    clear();const r=check(f.value,rule);
-   if(r.message){
-    input?.(null,stored);
-    note=document.createElement('small');note.className='brojGreska';note.id='broj13-'+ ++ids;note.setAttribute('role','alert');note.textContent=r.message;
-    after().after(note);f.setAttribute('aria-invalid','true');f.setAttribute('aria-describedby',note.id);return;
-   }
+   if(r.message){input?.(null,stored);mark(r.message);return;}
    if(change(r.value)===false){f.value=show(stored);return;}
    stored=r.value;f.value=show(stored);
   };
@@ -56,6 +76,6 @@ const Broj13=(()=>{
   };
   return f;
  }
- return {show,read,check,field};
+ return {show,read,check,field,refused};
 })();
 if(typeof module!=='undefined')module.exports=Broj13;

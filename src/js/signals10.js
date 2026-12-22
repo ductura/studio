@@ -421,8 +421,8 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    s.parts.push(o);s.selected=s.parts.length-1;record('Dodano · '+names[type]);
  }
  for(const type of ['V','A','R','L','C','H','S'])button(tools,'+ '+names[type],()=>add(type));
- button(tools,'SPICE',()=>Studiji.exportState('circuit-spice',s));
- button(tools,'Primjer u C-u',()=>Studiji.exportState('circuit',s));
+ button(tools,'SPICE',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('circuit-spice',s);});
+ button(tools,'Primjer u C-u',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('circuit',s);});
  const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
@@ -794,7 +794,7 @@ function click(delay,accent){
      s.notes.push(...fresh);s.notes.sort((a,b)=>a[0]-b[0]);commit('Uvezen MIDI · '+fresh.length+' nota');refresh();
    }catch{report('Datoteka nije valjan MIDI (podržani su formati 0 i 1).');}
  };
- const downloadMidi=button(panel,'Izvezi MIDI',()=>Studiji.exportState('music',s));
+ const downloadMidi=button(panel,'Izvezi MIDI',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('music',s);});
  el('small','Sviraj dodirom ili tipkama A do L. Snimanje nota počinje prvom tipkom. Za spremanje otpusti tipke i završi snimanje. Novi glas se slaže na postojeće note, inače se izvedba dodaje na kraj.',panel);
  function refresh(){
    record.textContent=v.record?'Završi snimanje':'Snimi';record.setAttribute('aria-pressed',String(v.record));

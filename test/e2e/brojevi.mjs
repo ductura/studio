@@ -12,24 +12,11 @@ mkdirSync(out, { recursive: true });
 let failed = 0;
 for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-HR', { width: 390, height: 844 }]]) {
   // type=number followed the language of the browser itself, not only of the page, so each language gets its own browser.
-  // LANGUAGE sets that language; the context `locale` sets navigator.language, which headless Chrome otherwise leaves at en-US.
+  // LANGUAGE sets that language; the context `locale` sets navigator.language.
   const browser = await launch(null, PREGLEDNIK === 'chromium'
     ? { args: ['--no-sandbox', '--lang=' + locale], env: { ...process.env, LANGUAGE: locale.replace('-', '_'), LANG: locale.replace('-', '_') + '.UTF-8' } } : {});
   const chromium = PREGLEDNIK === 'chromium';
   const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
-  try {
-    const probe = await ctx.newPage();
-    // With the language of the app's own page, as the replaced fields had it.
-    await probe.setContent('<!doctype html><html lang="hr"><body><input type="number" step="any">');
-    assert.equal(await probe.evaluate(() => navigator.language), locale);
-    // The browser really speaks that language: its own number field reads the comma only in Croatian.
-    if (chromium) {
-      await probe.locator('input').click(); await probe.keyboard.type('0,5');
-      assert.equal(await probe.locator('input').evaluate((e) => e.valueAsNumber), locale === 'hr-HR' ? 0.5 : 5);
-    }
-    await probe.close();
-    console.log('ok', locale, 'jezik preglednika');
-  } catch (e) { failed++; console.error('PAD', locale, 'jezik preglednika', e.message.split('\n').slice(0, 8).join('\n')); }
   const open = async (key) => {
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -78,6 +65,19 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
     return { page, field, saved, type, takes, refuses, shot, close };
   };
   const scenarios = {
+    // The browser really speaks that language: a native number field, put where the replaced ones were, reads the comma
+    // only in Croatian.
+    async 'jezik preglednika'() {
+      const h = await open('economy');
+      assert.equal(await h.page.evaluate(() => navigator.language), locale);
+      if (chromium) {
+        await h.page.evaluate(() => { const i = document.createElement('input'); i.type = 'number'; i.step = 'any'; i.id = 'sonda'; document.querySelector('#contents .proForm10').prepend(i); });
+        const probe = h.page.locator('#sonda');
+        await probe.click(); await h.page.keyboard.type('0,5');
+        assert.equal(await probe.evaluate((e) => e.valueAsNumber), locale === 'hr-HR' ? 0.5 : 5);
+      }
+      await h.close();
+    },
     async Statika() {
       const h = await open('beams');
       await h.field('Element').selectOption({ index: 2 });// Čvor B
@@ -89,7 +89,7 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       await h.refuses('y (m)', '', y, /Upiši broj/);
       await h.refuses('y (m)', 'abc', y, /Upiši broj/);
       await h.shot('statika_odbijeno', 'y (m)');
-      await h.refuses('y (m)', '1.234', y, /1234 ili 1,234/);
+      await h.refuses('y (m)', '1.234', y, /Upiši 1,234\./);// 1234 m is out of range, so it is not offered
       await h.refuses('y (m)', '900', y, /Dopušteno je od/);
       assert.equal(await h.field('y (m)').getAttribute('inputmode'), 'text', 'tipkovnica s minusom');
       assert.ok((await h.saved(x))[1] > 0);
@@ -111,6 +111,8 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       await h.shot('krug_odbijeno', 'Otpor u Ω');
       await h.refuses('Otpor u Ω', '-2,5', r, /Dopušteno/);
       await h.refuses('Otpor u Ω', '', r, /Upiši broj/);
+      await h.refuses('Otpor u Ω', 'abc', r, /Upiši broj/);
+      // Typed again the same: no `change` comes from the browser, the mark is there all the same.
       await h.refuses('Otpor u Ω', 'abc', r, /Upiši broj/);
       assert.equal(await h.field('Otpor u Ω').getAttribute('inputmode'), 'decimal');
       await h.page.locator('#contents').getByRole('button', { name: /^Analiza: DC/ }).click();
@@ -170,6 +172,53 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       await button('Završi snimanje').click();
       assert.match(await info.textContent(), /Trajanje · \d+,\d s$/);
       await h.close();
+    },
+    // A refused value stops what would take the earlier one out of the studio, also when the button is pressed straight
+    // from the field, without Tab. Closing is never stopped.
+    async 'Odbijena vrijednost ne izlazi'() {
+      const dialogOpen = (h) => h.page.locator('#dialog').evaluate((d) => d.open);
+      const guard = async (key, label, bad, read, names) => {
+        const h = await open(key);
+        let downloads = 0; h.page.on('download', () => { downloads++; });
+        await h.type(label, '7');
+        const before = await h.saved(read);
+        for (const name of names) {
+          await h.field(label).click(); await h.page.keyboard.press('Control+A'); await h.page.keyboard.type(bad);
+          const button = h.page.locator('#dialog').getByRole('button', { name, exact: true }).first();
+          await button.click();
+          // The message under a field can move a button below it away from the first press.
+          if (await h.page.locator('.proAlert10').textContent() !== 'Ispravi označeno polje.') await button.click();
+          await h.page.waitForTimeout(150);
+          assert.equal(await h.page.locator('.proAlert10').textContent(), 'Ispravi označeno polje.', `${key} ${name}`);
+          assert.equal(await dialogOpen(h), true, `${key} ${name}: studio ostaje otvoren`);
+          assert.equal(await h.field(label).evaluate((e) => e === document.activeElement), true, `${key} ${name}: fokus na polju`);
+          assert.deepEqual(await h.saved(read), before, `${key} ${name}`);
+          assert.equal(downloads, 0, `${key} ${name}: ništa se ne izvozi`);
+        }
+        return h;
+      };
+      const circuit = await guard('circuit', 'Otpor u Ω', '0,5', 's.parts[2].n', ['U bilježnicu', 'Na platno', 'SPICE', 'Primjer u C-u']);
+      // Once put right, the same button goes through.
+      await circuit.type('Otpor u Ω', '8');
+      await circuit.page.locator('#dialog').getByRole('button', { name: 'U bilježnicu', exact: true }).click();
+      await circuit.page.waitForFunction(() => !document.querySelector('#dialog').open);
+      await circuit.close();
+      const plan = await guard('economy', 'Početno stanje', '-2', 's.start', ['Izvezi CSV', 'U bilježnicu']);
+      await plan.field('Početno stanje').click(); await plan.page.keyboard.press('Control+A'); await plan.page.keyboard.type('-3');
+      await plan.page.locator('#dialog').getByRole('button', { name: 'Studiji', exact: true }).first().click();
+      await plan.page.waitForFunction(() => !document.querySelector('.proForm10') || !document.querySelector('#dialog').open);
+      await plan.close();
+      const music = await open('music');
+      let midi = 0; music.page.on('download', () => { midi++; });
+      await music.page.locator('#contents').getByRole('button', { name: 'Snimi', exact: true }).click();
+      await music.page.keyboard.press('a');
+      await music.page.locator('#contents').getByRole('button', { name: 'Završi snimanje', exact: true }).click();
+      await music.field('Tempo u BPM').click(); await music.page.keyboard.press('Control+A'); await music.page.keyboard.type('999');
+      const out = music.page.locator('#contents').getByRole('button', { name: 'Izvezi MIDI', exact: true });
+      await out.click(); await out.click(); await music.page.waitForTimeout(150);
+      assert.equal(await music.page.locator('.proAlert10').textContent(), 'Ispravi označeno polje.');
+      assert.equal(midi, 0);
+      await music.close();
     },
   };
   for (const [name, run] of Object.entries(scenarios)) {

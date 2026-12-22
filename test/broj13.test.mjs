@@ -20,6 +20,17 @@ test('broj se prikazuje sa zarezom', () => {
   assert.equal(Broj13.show(-2.5), '-2,5');
   assert.equal(Broj13.show(1e-9), '1e-9');
 });
+test('nude se samo zapisi koje polje prima, granice su čitljive, a primljena vrijednost leži na koraku', () => {
+  assert.equal(Broj13.check('12.345', { min: 0, max: 999999, step: 0.01 }).message, 'Nejasan zapis. Upiši 12345.');
+  assert.equal(Broj13.check('1.500', { min: 0, max: 999999, step: 1 }).message, 'Nejasan zapis. Upiši 1500.');
+  assert.equal(Broj13.check('1.500', { min: 0, max: 100 }).message, 'Nejasan zapis. Upiši 1,500.');
+  assert.equal(Broj13.check('12.345', { min: 0, max: 10, step: 0.01 }).message, 'Dopušteno je od 0 do 10.');
+  assert.equal(Broj13.check('7', { min: 0, max: 6.0827625302982185 }).message, 'Dopušteno je od 0 do 6,0827.');
+  assert.equal(Broj13.check('2', { min: 1e-9, max: 1 }).message, 'Dopušteno je od 0,000000001 do 1.');
+  assert.equal(Broj13.check('0', { min: 0.1, max: 48 }).message, 'Dopušteno je od 0,1 do 48.');
+  assert.deepEqual(Broj13.check('2,0000001', { step: 1 }), { value: 2 });
+  assert.deepEqual(Broj13.check('0,2900000001', { step: 0.01 }), { value: 0.29 });
+});
 test('granice i korak daju kratku poruku', () => {
   assert.deepEqual(Broj13.check('0,5', { min: 0.1, max: 48 }), { value: 0.5 });
   assert.equal(Broj13.check('-2,5', { min: 0.1, max: 48 }).message, 'Dopušteno je od 0,1 do 48.');

@@ -205,7 +205,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const read=el('output','',box,'sigRead10'),sync=()=>{const x=L*q.value/200,m=res.members[k],z=1e-7*res.scale,f=key=>{const a=at(m,key,x,true),b=at(m,key,x),n=y=>fmt(Math.abs(y)<z?0:y);return Math.abs(a-b)>1e-6*res.scale?n(a)+' | '+n(b):n(b);};
    txt.textContent='x = '+fmt(x)+' m od čvora '+letter(m.a);read.textContent='N = '+f('N')+' kN\nV = '+f('V')+' kN\nM = '+f('M')+' kNm\nprogib = '+fmt(at(m,'w',x)*1000,3)+' mm';};
   q.oninput=()=>{v.probe={k,x:L*q.value/200};sync();paint();};sync();
-  const r=line(box);button(r,'Izvezi PNG',()=>canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Statika.png');}));button(r,'Izvezi CSV',()=>Studiji.exportState('beams',s));button(r,'Tablica u bilježnicu',()=>insert(t,res));
+  const r=line(box);button(r,'Izvezi PNG',()=>{if(!Broj13.refused(panel,report))canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Statika.png');});});button(r,'Izvezi CSV',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('beams',s);});button(r,'Tablica u bilježnicu',()=>{if(!Broj13.refused(panel,report))insert(t,res);});
   el('small','Predznaci: N > 0 je vlak. V > 0 zakreće odrezani dio u smjeru kazaljke na satu. M > 0 rasteže donju (iscrtkanu) stranu, a dijagram M crta se na vlačnoj strani. Reakcije: desno, gore i suprotno od kazaljke su pozitivne. U tablici je w progib okomito na štap, negativan prema dolje.',panel);note();
  }
  function note(){el('small','Rezultati služe za učenje i nisu dokaz nosivosti. Vrijede teorija malih pomaka i linearno elastičan materijal, bez utjecaja posmika, izvijanja i vlastite težine.',panel,'stkNote');}
@@ -244,7 +244,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const res=solved(s),w=line(box);
   if(res.ok)button(w,'Uzmi najveći M s nosača',()=>{let best=0;for(const m of res.members){const e=Nosaci.extremes(m,'M');for(const x of [e.max.v,e.min.v])if(Math.abs(x)>Math.abs(best))best=x;}set('Moment s nosača',()=>{q.M=Math.abs(best)<1e-7*res.scale?0:r6(best);});});
   if(sec&&s.members.length)button(w,'Presjek na sve štapove',()=>change('Vlastiti presjek na štapovima',x=>{for(const m of x.members)Object.assign(m,{n:'Vlastiti',A:sec.A/100,I:sec.Iy/1e4});}));
-  if(sec)button(w,'Izvezi PNG',()=>canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Presjek.png');}));
+  if(sec)button(w,'Izvezi PNG',()=>{if(!Broj13.refused(panel,report))canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Presjek.png');});});
   if(!sec)return;
   table(panel,'Težište i Steinerov poučak',['Dio','A (cm²)','z_i (mm)','I_0 (cm⁴)','A·d² (cm⁴)'],sec.rows.map((x,i)=>[i+1,fmt(x.A/100),fmt(x.z),fmt(x.Iy/1e4),fmt(x.A*x.dz*x.dz/1e4)]));
   const st=NosaciPostupak.stress(sec,q.M,q.N),b=el('section','',panel,'stkWork'),p=t=>rich(t,el('p','',b));el('h3','Postupak',b);
