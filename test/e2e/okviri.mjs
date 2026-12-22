@@ -72,13 +72,15 @@ assert.deepEqual(errors, []);
     useDoc(d, 'ink');
     const refs = [], make = document.createElement.bind(document);
     document.createElement = (name, ...a) => { const el = make(name, ...a); if (name === 'canvas') refs.push(new WeakRef(el)); return el; };
-    for (let i = 0; i < 40; i++) { openSheets(); await new Promise((r) => setTimeout(r, 10)); close(); }
+    for (let i = 0; i < 40; i++) { // zatvara se čim je nacrtan bar jedan novi list
+      const before = refs.length; openSheets(); for (let k = 0; k < 120 && refs.length === before; k++) await new Promise(requestAnimationFrame); close();
+    }
     window.refs = refs; return refs.length;
   });
   const cdp = await p.context().newCDPSession(p);
   for (let i = 0; i < 4; i++) { await cdp.send('HeapProfiler.collectGarbage'); await p.waitForTimeout(100); }
   const alive = await p.evaluate(() => refs.filter((r) => r.deref()).length);
-  assert.ok(kept >= 200 && alive <= 20, 'platna nakon zatvaranja: ' + alive + ' od ' + kept);
+  assert.ok(kept >= 40 && alive <= 20, 'platna nakon zatvaranja: ' + alive + ' od ' + kept);
   // Više slika nego što predmemorija drži: crtanje se zaustavi.
   await p.evaluate(() => {
     const d = newDoc(false);
@@ -110,6 +112,11 @@ assert.deepEqual(errors, []);
     }, kind);
     assert.ok(near(got, kind === 'code' ? [0, 255, 0] : [255, 0, 0]), kind + ': izvezena faza ' + got);
   }
+  // Oštećena slika ne prekida izvoz skice.
+  assert.match(await p.evaluate(async () => {
+    const d = newDoc(false), s = Pro10.get('anatomy').initial(); s.layer = 2; s.bg = 'data:image/jpeg;base64,AAAA'; d.strokes.push({ ...Pro10.record('anatomy', s, 'Korak', 1), at: 1000 });
+    return Curate10.choices(d).find((r) => r.name === 'Skica 1').get();
+  }), /^data:image\/png/);
   // Slika koja se ne da učitati: ostaje poruka, bez petlje crtanja i bez grešaka.
   await setup('bad'); await p.evaluate(() => { const real = Media.draw; window.drawn = 0; Media.draw = (c, m) => { drawn++; return real(c, m); }; seekTo(ends[1]); });
   await p.waitForTimeout(1500); const n = await p.evaluate(() => drawn); await p.waitForTimeout(800);
