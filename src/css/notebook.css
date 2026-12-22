@@ -38,10 +38,10 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 :is(.prose,#print13) [data-box]{margin:.9em 0;padding:.7em 1em .75em;background:var(--fill);border:1px solid var(--c-88888877);border-radius:12px}
 :is(.prose,#print13) [data-box]::before{display:block;margin-bottom:.35em;font:600 .72em/1.4 DM,system-ui,sans-serif;letter-spacing:.02em;color:var(--edge)}
 :is(.prose,#print13) [data-box]>:last-child{margin-bottom:0}
-:is(.prose,#print13) table{margin:.9em 0;border-collapse:collapse;font-size:.88em;line-height:1.45}
+:is(.prose,#print13:not(.obrDoc)) table{margin:.9em 0;border-collapse:collapse;font-size:.88em;line-height:1.45}
 .prose table{display:block;overflow-x:auto;max-width:100%}
-:is(.prose,#print13) :is(td,th){min-width:3.4em;padding:.4em .7em;border:1px solid var(--c-88888877);text-align:left;vertical-align:top}
-:is(.prose,#print13) th{background:var(--c-88888822);font-weight:600}
+:is(.prose,#print13:not(.obrDoc)) :is(td,th){min-width:3.4em;padding:.4em .7em;border:1px solid var(--c-88888877);text-align:left;vertical-align:top}
+:is(.prose,#print13:not(.obrDoc)) th{background:var(--c-88888822);font-weight:600}
 :is(.prose,#print13) [data-box=definition]::before{content:"Definicija"}:is(.prose,#print13) [data-box=exam]::before{content:"Važno za ispit"}:is(.prose,#print13) [data-box=example]::before{content:"Primjer"}:is(.prose,#print13) [data-box=note]::before{content:"Napomena"}:is(.prose,#print13) [data-box=question]::before{content:"Pitanje"}
 #colorMenu span,.swatch14 span{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;font:18px Literata,Georgia,serif}
 #format [aria-expanded=true]{background:var(--gold-24)}

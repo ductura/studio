@@ -152,7 +152,7 @@ function share11(d=doc){
        if(!revoke()){note.textContent='Lokalna pohrana nije dostupna. Opoziv nije potvrđen.';return;}
        open(0);note.textContent='Zahtjev je opozvan na ovom uređaju. Nove potvrde za taj zahtjev više ne vrijede.';
      },true);
-   }else button(controls,'Zadrži privatno',()=>{if(pending()&&!revoke()){open(0);return;}close();toast('Projekt ostaje privatan.');},true);
+   }else button(controls,'Zadrži privatno',()=>{if(pending()&&!revoke()){open(0);return;}close();toast('Projekt ostaje privatan.',true);},true);
    button(controls,'Pregledaj svoj tijek rada',()=>replay11(d));
    const part=el('div','',controls,'shRecipient11');
    el('strong','Za nastavnika',part);

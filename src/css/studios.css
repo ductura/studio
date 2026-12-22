@@ -733,14 +733,34 @@
 .proForm10 button,.proTools10 button{overflow-wrap:anywhere}
 .proForm10 label>input,.proForm10 label>select,.proForm10 textarea{min-width:0}
 .proTools10{margin:12px 0;justify-content:center}
-#contents :is(.proTools10,.proAlert10):empty{display:none}
+#contents .proTools10:empty{display:none}
 .proReplay10,.revPlay10{margin-top:12px;gap:12px;border-top:1px solid var(--white-11);padding:12px 0 6px}
 #dialog:is([data-page=pro10],[data-page=rev10]) #contents :is(.proReplay10,.revPlay10) button{width:42px;height:42px;border-radius:50%;background:var(--gold);color:var(--c-171717)}
 #contents :is(.proReplay10,.revPlay10) input[type=range]{min-width:34px;flex:1}
 .proCount10,.revPlay10 span{font-variant-numeric:tabular-nums;font-size:14px}
 .proInfo10{color:#c6c6c5;font-size:14px;margin-top:3px}
 .proInfo10>span{margin-right:auto;overflow-wrap:anywhere}
-#contents .proAlert10{color:#e9c78e}
+/* Traka poruka (ljuska/dijalog.js): na donjem rubu dijaloga, izvan područja koje se pomiče. */
+#dialog .traka14{position:fixed;left:0;top:0;z-index:30;box-sizing:border-box;overflow:auto;border-top:1px solid var(--white-15);background:var(--c-2c2d30);color:var(--text);font-size:.875rem;line-height:1.45}
+#dialog .traka14.prazna{height:0;overflow:hidden;border:0}
+#dialog .trakaRed14{display:flex;align-items:flex-start;gap:8px}
+#dialog .trakaTekst14{flex:1;min-width:0;overflow-wrap:anywhere}
+#dialog #trakaPoruka{margin:0;padding:10px 0 10px 14px;color:var(--gold)}
+#dialog #trakaPotvrda{padding:10px 0 10px 14px}
+#dialog :is(#trakaPoruka,#trakaPotvrda):empty{padding:0}
+#dialog #trakaZatvori{flex:none;width:44px;min-height:44px;margin:0 4px 0 0;font-size:20px}
+#dialog.niska14[data-page] #contents[id] .proView10{position:relative;top:0}
+/* Nespremljena izmjena (pro10.js): trajno stanje u istoj traci. */
+#dialog .proUnsaved14[data-on]{padding:10px 14px;border-top:1px solid var(--gold)}
+#dialog .proUnsaved14 button{padding:0 14px;border:1px solid var(--white-15);border-radius:10px;background:var(--c-151618);color:var(--text);font-size:14px}
+#dialog .proActs14 button.go10{border-color:var(--gold);background:var(--gold);color:var(--c-171717);font-weight:600}
+#dialog #trakaZatvori{border:0;background:none;color:var(--text)}
+#dialog .proWhy14{color:var(--muted);margin-top:4px}
+#dialog .proActs14{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#dialog .proUnsaved14 button{min-height:44px}
+#dialog .proUnsaved14 summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+#dialog .proUnsaved14 textarea{box-sizing:border-box;width:100%;font-size:16px}
+@media (prefers-reduced-motion:no-preference){#dialog .poruka14{transition:opacity .2s}}
 .revTop10 strong{margin-right:auto}
 .revTop10 span{color:#acadaf;font-size:14px}
 .revBar10{justify-content:space-between;margin-bottom:12px;gap:8px}
@@ -843,7 +863,7 @@
  #dialog[data-page=studios] #contents .studioInner .baseExample10{min-height:27px}
 }
 #dialog[data-page=pro10] #contents textarea.f10code{min-height:clamp(174px,29dvh,350px);width:100%;font:16px/1.53 ui-monospace,Menlo,monospace;background:var(--c-13181f)}
-#dialog[data-page=pro10] #contents .f10grid input[type=number]{padding:6px 3px;min-height:36px;font-variant-numeric:tabular-nums}
+#dialog[data-page=pro10] #contents .f10grid input[data-broj]{padding:6px 3px;min-height:36px;font-variant-numeric:tabular-nums}
 #dialog[data-page=pro10] #contents .proForm10 .f10swatch{padding:0;min-width:32px;min-height:32px;border-radius:50%}
 /* ==== engineering10 ==== */
 #contents .proForm10 .engLabel10{display:flex;flex-direction:column;align-items:stretch;padding:0;gap:4px;line-height:1.28;color:#c9cacc;font-size:14px}
@@ -877,7 +897,8 @@
 #contents .sigRecord10[aria-pressed=true]{color:#ffb5ab;border-color:var(--c-ff867c);background:#ff867c10}
 .sigRead10{padding:10px 12px;background:#101314;color:#a6e2d2;border-radius:10px;font-size:14px;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
 #contents label.sigValue10{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}
-#contents .sigValue10 input[type=number]{width:118px}
+#contents .sigValue10 input[data-broj]{width:118px}
+#contents .brojGreska{flex-basis:100%;grid-column:1/-1;text-align:left;color:var(--gold);font-size:13px}
 /* ==== fields10 ==== */
 #contents .f10row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
 #contents label.f10field{display:grid;grid-template-columns:1fr;gap:5px;min-width:0;font-size:14px;color:var(--c-c5c6c7);text-align:left;padding:0}
@@ -893,13 +914,13 @@
 #contents .f10frames .f10action span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:108px;padding:3px 4px}
 #contents .f10frames .f10action[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 #contents .f10grid{display:grid;grid-template-columns:22px repeat(4,minmax(45px,1fr));align-items:center;gap:5px 3px;text-align:right;font-size:12px;color:var(--c-b9babc);overflow:auto;max-width:100%}
-#contents .f10grid input[type=number]{min-width:0;width:100%;padding:6px 3px;text-align:right;appearance:textfield;min-height:36px;border-radius:6px;font-size:15px}
+#contents .f10grid input[data-broj]{min-width:0;width:100%;padding:6px 3px;text-align:right;appearance:textfield;min-height:36px;border-radius:6px;font-size:15px}
 #contents .f10grid input::-webkit-inner-spin-button,#contents .f10grid input::-webkit-outer-spin-button{appearance:none;margin:0}
 #contents .f10grid span{padding:0 3px}
 #contents textarea.f10code{min-height:224px;width:100%;max-width:100%;resize:vertical;overflow:auto;white-space:pre;tab-size:4;user-select:text;-webkit-user-select:text;background:var(--c-13181f);border:1px solid var(--white-22);color:#eeefea;font:15px/1.53 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px}
 #contents .f10row button.f10swatch{padding:0;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;border:1px solid var(--white-11);margin:2px}
 #contents button.f10swatch[aria-pressed=true]{outline:2px solid var(--white);outline-offset:2px}
-@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
+@media(max-width:735px){#contents .f10grid input[data-broj],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
 /* Programiranje: pokretanje i ispis (py-sucelje.js) */
 #contents .pyStanje{flex:1 1 150px;min-width:0;font-variant-numeric:tabular-nums}
 #contents .pyUnos{display:flex;align-items:end;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid var(--gold-66);border-radius:10px}

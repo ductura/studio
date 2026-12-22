@@ -173,7 +173,7 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undef
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  if(typeof Racun14!=='undefined')action(tools,'Otvori u novom računu',()=>{s.racun=Racun14.convert(s);commit('Novi račun');canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;panel.replaceChildren();later=Matematika14.mount(ui);});
- action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
+ action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t,true),()=>report(t));});
  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
@@ -375,7 +375,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
    stop();exp.disabled=true;
    try{
     const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
-    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
+    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.',true);
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;
   });
@@ -522,7 +522,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   action(tools,'Ispis na A4 listove',()=>{
    const sheets=patternPages(pattern(p),p.name);
    const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Krojni arak</title><style>@page{size:210mm 297mm;margin:0}body{margin:0;background:#888}svg{display:block;width:210mm;height:297mm;margin:0 auto 6px;background:#fff;page-break-after:always}@media print{body{background:none}svg{margin:0}}</style></head><body>'+sheets.pages.map(q=>q.svg).join('')+'</body></html>';
-   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.');
+   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.',true);
   });
   el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
@@ -720,24 +720,26 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  label(s.chart?'Stanje na kraju mjeseca':'Prihodi i rashodi po mjesecima',22,335,15,s.chart?blue:fg);
  label('Završno stanje  '+money(cash),578,335,15,cash<0?red:blue,'right',280);
 },ui=>{
- const {s,panel,tools,select,row,action,range,commit,refresh}=ui;
+ const {s,panel,tools,select,row,action,range,commit,refresh,report}=ui;
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Izvezi CSV',()=>Studiji.exportState('economy',s));
+  action(tools,'Izvezi CSV',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('economy',s);});
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
-  function input(parent,obj,key,title,step){
-   const f=el('input','',parent);f.type='number';f.min=0;f.max=999999;f.step=step;f.inputMode=step===1?'numeric':'decimal';f.value=obj[key];f.setAttribute('aria-label',title);
-   f.oninput=()=>{if(f.validity.valid&&f.value!==''){obj[key]=+f.value;sync();refresh();}};
-   f.onchange=()=>{if(!f.validity.valid||f.value==='')f.value=obj[key];else commit(title);};
+  function input(parent,obj,key,title,step,after){
+   const f=el('input','',parent);f.setAttribute('aria-label',title);
+   const set=v=>{obj[key]=v;sync();refresh();};
+   // While the text cannot be read, the value before this edit stands.
+   return Broj13.field(f,{value:obj[key],min:0,max:999999,step,after,input:(v,before)=>set(v??before),change:v=>{set(v);commit(title);}});
   }
   const header=['Mj.','Kom.','Cijena','Trošak','Stalni'];
   const grid=el('div','',panel,'f10grid');
   header.forEach(name=>el('span',name,grid));
   s.rows.forEach((r,i)=>{
    el('span',String(i+1),grid);
-   r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01));
+   // A message goes under the whole row, so the columns stay in place.
+   let last;r.forEach((_,k)=>{last=input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01,()=>last);});
   });
   const buttons=row();
   action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===36;

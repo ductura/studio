@@ -157,6 +157,26 @@ for (const [width, height] of sizes) {
     await press('Ispis ili PDF');
     assert.match(await page.evaluate(() => window.printed), /<h1>Tužba<\/h1>/);
     const pdf = await page.pdf({ preferCSSPageSize: true, format: 'A4' }); writeFileSync(join(out, 'obrasci-tuzba.pdf'), pdf); assert.ok(pdf.length > 5000);
+    // Ispisan obrazac zadržava svoje tablice: na širini lista A4 nijedna se riječ u ćeliji ne lomi.
+    const size = page.viewportSize(); await page.setViewportSize({ width: 658, height: 900 }); await page.emulateMedia({ media: 'print' });
+    assert.deepEqual(await page.evaluate(async () => {
+      const broken = []; let cells = 0; await document.fonts.ready;
+      for (const name of ['law', 'lesson', 'care', 'support']) {
+        const t = Obrasci.templates.get(name), s = t.example();
+        for (const d of t.docs) {
+          dispatchEvent(new Event('afterprint')); ObrasciIzlaz.print(ObrasciIzlaz.blocks(s, d)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          for (const cell of document.querySelectorAll('#print13 :is(td,th)')) {
+            cells++; const walk = document.createTreeWalker(cell, 4); let node;
+            while ((node = walk.nextNode())) for (const w of node.data.matchAll(/[^\s/-]+/g)) {
+              const r = document.createRange(); r.setStart(node, w.index); r.setEnd(node, w.index + w[0].length);
+              if (new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) broken.push(name + ': ' + w[0]);
+            }
+          }
+        }
+      }
+      return [cells > 20, broken];
+    }), [true, []]);
+    await page.emulateMedia({ media: null }); await page.setViewportSize(size);
     await page.evaluate(() => dispatchEvent(new Event('afterprint')));
     assert.equal(await page.evaluate(() => document.getElementById('print13').className), '');
     await press('Dodaj u bilješku');

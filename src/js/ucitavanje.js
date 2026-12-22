@@ -97,7 +97,7 @@ const Ucitavanje=(()=>{
  // Kratka poruka samo ako učitavanje potraje; lokalno iz predmemorije obično traje manje.
  function obavijest(obecanje){
    if(!hasDoc||typeof toast!=='function')return obecanje;
-   const t=setTimeout(()=>toast('Učitavanje…'),250);
+   const t=setTimeout(()=>toast('Učitavanje…',true),250);
    const gotovo=()=>clearTimeout(t);
    obecanje.then(gotovo,gotovo);
    return obecanje;

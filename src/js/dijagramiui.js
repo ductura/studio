@@ -273,7 +273,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    doc.strokes.push(Pro10.record('diagrams',{...structuredClone(s),part:[i,j,n,m]},'Dio '+(j*n+i+1)+' od '+n*m,at,'start'));list.push(at);
   }
   const f=document.createElement('template');f.innerHTML=list.map(x=>Draft.figure(x)).join('')+'<p><br></p>';editor.append(f.content);
-  recordText('figure');for(const x of list)refreshArt(x);storeDoc(doc);report(list.length>1?'Dijelovi ('+list.length+') su na kraju teksta u bilježnici.':'Slika je na kraju teksta u bilježnici.');
+  recordText('figure');for(const x of list)refreshArt(x);storeDoc(doc);report(list.length>1?'Dijelovi ('+list.length+') su na kraju teksta u bilježnici.':'Slika je na kraju teksta u bilježnici.',true);
  }
  // ---- pointer ----
  const touch=new Map();let drag=null,pinch=null;

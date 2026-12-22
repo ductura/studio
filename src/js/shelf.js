@@ -30,7 +30,7 @@ function makeCopy(suggestion,source,fromTime=false){
    if(fromTime&&solo)for(const s of copy.strokes)s.sheet=1;
    if(fromTime&&doc!==sample&&!docs.has(doc.id))storeDoc();
    await Media.load(copy);close();useDoc(copy,copy.edits.length&&copy.strokes.length?'both':copy.edits.length?'text':'ink');
-   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.');
+   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.',true);
  };
  title.onkeydown=e=>{if(e.key==='Enter')accept();};btn('Otvori varijantu',accept);
  btn('Odustani',close,'minor');

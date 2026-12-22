@@ -294,7 +294,7 @@ $('play').onclick=$('try').onclick=play;
 $('back').onclick=()=>{pause();seekTo(0);};
 $('next').onclick=()=>{pause();seekTo(S.timeline.end);};
 $('resume').onclick=toEdit;
-$('loop').onclick=()=>{S.repeat=!S.repeat;applyTools();toast(S.repeat?'Ponavljanje uključeno':'Ponavljanje isključeno');};
+$('loop').onclick=()=>{S.repeat=!S.repeat;applyTools();toast(S.repeat?'Ponavljanje uključeno':'Ponavljanje isključeno',true);};
 $('seek').onpointerdown=()=>{S.seekPointer=true;S.wasPlaying=S.playing;pause();};
 $('seek').oninput=e=>{if(S.playing)pause();seekTo(Number(e.target.value));};
 for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{

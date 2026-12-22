@@ -142,7 +142,7 @@ const Zvuk13=(()=>{
      keys.replaceChildren();el('small','Zvuk se briše trajno. Bilješke i kontrolne kopije ostaju.',keys);
      btn('Obriši',async()=>{
        if(listening?.rec.id===r.id)stopListening();
-       try{await ZvukSpremnik.remove(r.id);toast('Zvuk je obrisan. Oslobođeno '+mb(r.bytes)+'.');}catch{toast('Brisanje nije uspjelo.');}
+       try{await ZvukSpremnik.remove(r.id);toast('Zvuk je obrisan. Oslobođeno '+mb(r.bytes)+'.',true);}catch{toast('Brisanje nije uspjelo.');}
        if(recorder.status().full)recorder.retry();
        if(named)all();else menu();
      },'warn',keys).focus();

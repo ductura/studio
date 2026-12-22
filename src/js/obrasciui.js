@@ -263,7 +263,7 @@ function mount(api){
   if(typeof editor==='undefined'||!commit('Dokument u bilješci'))return;
   if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   let ul=null;for(const q of I.paragraphs(list)){const e=document.createElement(q.style);e.textContent=q.text;if(q.style!=='li'){ul=null;editor.append(e);continue;}if(!ul)ul=editor.appendChild(document.createElement('ul'));ul.append(e);}
-  recordText('figure');report('Dokument je na kraju teksta u bilješci.');
+  recordText('figure');report('Dokument je na kraju teksta u bilješci.',true);
  }
  async function copy(list,parent){
   const text=I.plain(list),page=document.createElement('div');I.page(list,page);
@@ -273,7 +273,7 @@ function mount(api){
   try{
    if(typeof ClipboardItem!=='undefined'&&navigator.clipboard?.write)await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);
    else await navigator.clipboard.writeText(text);
-   report('Kopirano. Zalijepi u svoj rad.');
+   report('Kopirano. Zalijepi u svoj rad.',true);
   }catch{
    parent.querySelector('textarea')?.remove();const box=el('textarea','',parent,'statPaste');box.readOnly=true;box.value=text;box.setAttribute('aria-label','Tekst za kopiranje');box.select();report('Preglednik ne dopušta kopiranje. Kopiraj označeni tekst.');
   }
