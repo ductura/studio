@@ -157,3 +157,12 @@ test('Word: boja, sjenčanje, okvir s naslovom i mjesto crteža', async () => {
   assert.deepEqual(['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)), ['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)).sort((a, b) => a - b));
   assert.doesNotMatch(Buffer.from(await X.word.create([{ style: 'p', runs: [r('a')] }]).arrayBuffer()).toString(), /w:shd|w:pBdr|w:color/);
 });
+
+test('Okviri: puni obrub, ikona i naslov, bez obojene lijeve crte (RJECNIK, pravila sučelja)', () => {
+  const rules = css('notebook.css').filter((r) => r.selectors.some((s) => s.includes('[data-box')));
+  const text = JSON.stringify(rules);
+  assert.doesNotMatch(text, /border-left|border-inline-start/);
+  const frame = readFileSync(join(root, 'src/css/notebook.css'), 'utf8');
+  for (const kind of Object.keys(Draft.BOXES)) assert.match(frame, new RegExp('\\[data-box=' + kind + '\\]\\{[^}]*--mark14:url\\("data:image/svg\\+xml'), kind + ' nema ikonu');
+  assert.match(frame, /\[data-box\]::after\{[^}]*mask:var\(--mark14\)/);
+});
