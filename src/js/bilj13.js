@@ -84,7 +84,7 @@ const Bilj13=(()=>{
  }
  function forget(d){
    docs.delete(d.id);pending.delete(d.id);memory.delete(d.id);
-   try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
+   try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);for(const k of Object.keys(localStorage))if(k.startsWith(session+'.nacrt.'+d.id+'.'))localStorage.removeItem(k);}catch{}
  }
  function afterLoad(){
    // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.

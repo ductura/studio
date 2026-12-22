@@ -63,7 +63,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  function promptBox(name,value,done){
    const panel=panelBox(name);const t=el('textarea','',panel);t.placeholder=name;t.setAttribute('aria-label',name);t.value=value;t.maxLength=1000;
    const key=Nacrt.key(d,name+(value?'.'+focus:'')),kept=Nacrt.read(key);
-   t.oninput=()=>Nacrt.write(key,t.value===value?null:t.value);
+   t.oninput=()=>{const changed=t.value!==value;if(changed)Nacrt.hold(d);Nacrt.write(key,changed?t.value:null);};
    if(typeof kept==='string'){t.value=kept.slice(0,t.maxLength);Nacrt.told(panel,()=>{Nacrt.write(key,null);t.value=value;});}
    btn('Spremi',()=>{if(!t.value.trim())return;Nacrt.write(key,null);t.blur();panel.remove();done(t.value.trim());},'primary',panel);t.focus();
  }

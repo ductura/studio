@@ -55,8 +55,75 @@ try {
     assert.deepEqual(errors, [], name);
     await context.close();
   }
+  { // Where a draft must not go, and when it must disappear.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await context.addInitScript(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}'));
+    const open = async () => {
+      const page = await context.newPage(), errors = [];
+      page.setDefaultTimeout(8000); page.errors = errors;
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(server.url); await ready(page);
+      await page.evaluate(() => close());
+      return page;
+    };
+    const drafts = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('.nacrt.')));
+    const page = await open();
+    const type = async (name) => {
+      await page.evaluate((name) => { close(); const d = newDoc(false); d.name = name; Kuke.useDoc(d, 'both'); storeDoc(); }, name);
+      await page.waitForTimeout(300);
+      await DIALOGS['board text'].open(page);
+      await DIALOGS['board text'].field(page).fill('TAJNI NACRT ' + name);
+      return page.evaluate(() => doc.id);
+    };
+    const first = await type('prva');
+    assert.equal((await drafts(page)).length, 1);
+    const exported = await page.evaluate(async () => {
+      const { files } = await Bilj13.build();
+      return [JSON.stringify(payload(doc)), ...files.map((f) => new TextDecoder().decode(f))].join(' ');
+    });
+    assert.ok(exported.includes('prva') && !exported.includes('TAJNI NACRT'), 'a draft is in no copy or backup');
+
+    // Deleted for good: its draft goes with it.
+    await page.evaluate(async (id) => { close(); const d = docs.get(id); useDoc(sample); d.trashed = Date.now(); storeDoc(d, false); await new Promise((r) => setTimeout(r, 400)); await Bilj13.remove(d); }, first);
+    assert.deepEqual(await drafts(page), [], 'purged note leaves no draft');
+
+    // Swept at start: a note that is gone without a purge, and a draft older than 30 days.
+    const second = await type('druga');
+    await page.evaluate((id) => {
+      localStorage.setItem('ductura.skice.v1.nacrt.nema-te.Tekst', JSON.stringify({ v: 'x', at: Date.now() }));
+      localStorage.setItem('ductura.skice.v1.nacrt.' + id + '.Staro', JSON.stringify({ v: 'x', at: Date.now() - 31 * 864e5 }));
+    }, second);
+    await reload(page);
+    await page.waitForTimeout(800);
+    assert.deepEqual(await drafts(page), ['ductura.skice.v1.nacrt.' + second + '.Tekst na platnu'], 'orphan and old drafts are swept');
+
+    // Another tab holds the note: the draft is offered, not applied.
+    await page.evaluate((id) => { close(); useDoc(docs.get(id), 'both'); editProject11(doc); }, second);
+    await page.getByLabel('Naziv projekta').fill('nacrt naziva');
+    await page.evaluate(() => { close(); useDoc(sample); });
+    const holder = await open();
+    await holder.evaluate((id) => useDoc(docs.get(id), 'both'), second);
+    await holder.waitForTimeout(400);
+    await page.evaluate((id) => editProject11(docs.get(id)), second);
+    await page.locator('.nacrt13 button', { hasText: 'Vrati unos' }).waitFor();
+    assert.equal(await page.getByLabel('Naziv projekta').inputValue(), 'druga', 'not applied by itself');
+    await holder.close();
+
+    // A full or blocked localStorage does not get in the way of typing.
+    await page.evaluate(() => { close(); Kuke.useDoc(newDoc(false), 'both'); storeDoc(); Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+    await DIALOGS['board text'].open(page);
+    await DIALOGS['board text'].field(page).pressSequentially('radi i dalje');
+    assert.equal(await DIALOGS['board text'].field(page).inputValue(), 'radi i dalje');
+    await DIALOGS['board text'].save(page);
+    assert.deepEqual(page.errors, []);
+
+    // All data erased.
+    await page.evaluate(() => Privatnost12.wipe());
+    assert.deepEqual(await drafts(page), [], 'erasing everything erases drafts');
+    await context.close();
+  }
 } finally {
   await browser.close();
   server.stop();
 }
-console.log('Nacrti OK: tekst na platnu i obrazac projekta');
+console.log('Nacrti OK: tekst na platnu, obrazac projekta i čišćenje');

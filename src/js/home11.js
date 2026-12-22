@@ -161,14 +161,34 @@ function dir11(){
  catch{msg.textContent='Mapa se nije spremila. Provjeri lokalnu pohranu.';}};
  field.onkeydown=e=>{if(e.key==='Enter')add();};btn('Izradi mapu',add,'primary',x);btn('Odustani',()=>home11(),'minor',x);field.focus();
 }
-// Nespremljeni unos u dijalozima s gumbom „Spremi”: upisuje se odmah, pa preživi Natrag, odlazak u pozadinu i ponovno
-// učitavanje, a nudi se kad se isti dijalog opet otvori.
+// Nespremljeni unos u dijalozima s gumbom „Spremi”: upisuje se odmah u localStorage, pa preživi Natrag, odlazak u pozadinu
+// i ponovno učitavanje, a nudi se kad se isti dijalog opet otvori. Nestaje pri spremanju, odbacivanju i odustajanju, uz
+// brisanje bilješke ili svih podataka, nakon 30 dana i kad bilješke više nema. Ne ulazi ni u koji izvoz ni u Oporavak.
+// Pun ili zaključan localStorage ne smije smetati tipkanju.
 const Nacrt={
+ AGE:30*864e5,
  key:(d,what)=>session+'.nacrt.'+(d?.id||'novi')+'.'+what,
- read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}},
- write(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch{}},
+ read(k){try{const x=JSON.parse(localStorage.getItem(k)||'null');return x&&Date.now()-x.at<Nacrt.AGE?x.v:null;}catch{return null;}},
+ write(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify({v,at:Date.now()}));}catch{}},
+ // Bilješka koja još nije spremljena nestala bi pri ponovnom učitavanju, a s njom i nacrt: zato se sprema.
+ hold(d){if(d&&d!==sample&&!d.demo11&&!docs.has(d.id))storeDoc(d);},
  told(parent,discard){const box=el('div','',parent,'nacrt13');el('small','Vraćen je unos koji nije bio spremljen.',box);btn('Odbaci',()=>{discard();box.remove();},'minor',box);return box;},
+ offer(parent,apply,discard){const box=el('div','',parent,'nacrt13');el('small','Postoji unos koji nije bio spremljen, a rad je otvoren u drugoj kartici.',box);btn('Vrati unos',()=>{box.remove();apply();},'minor',box);btn('Odbaci',()=>{box.remove();discard();},'minor',box);},
+ // Jednom po pokretanju: stari nacrti i nacrti bilješki kojih više nema (obrisane u drugoj kartici ili starijoj inačici).
+ sweep(){
+   if(storage11.status==='loading')return void setTimeout(Nacrt.sweep,500);
+   try{
+     const prefix=session+'.nacrt.';
+     for(const k of Object.keys(localStorage)){
+       if(!k.startsWith(prefix))continue;
+       const id=k.slice(prefix.length).split('.')[0];
+       // Kad neki zapis nije pročitan, ne zna se čiji nacrt još ima bilješku.
+       if(Nacrt.read(k)===null||storage11.status==='ok'&&!storage11.failed&&id!=='novi'&&!docs.has(id))localStorage.removeItem(k);
+     }
+   }catch{}
+ },
 };
+setTimeout(Nacrt.sweep,0);
 function editProject11(d=null){
  const area=modal(d?'Podaci o projektu':'Novi projekt','hForm11');
  const input=(key,title,val,choices=null)=>{
@@ -194,11 +214,14 @@ function editProject11(d=null){
  }
  const typed={name,course,folder,tags:tagsField},first=Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value]));
  const key=Nacrt.key(d,'projekt'),kept=Nacrt.read(key);
- const keep=()=>Nacrt.write(key,Object.entries(typed).some(([k,f])=>f.value!==first[k])?Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value])):null);
+ const keep=()=>{const changed=Object.entries(typed).some(([k,f])=>f.value!==first[k]);if(changed&&d)Nacrt.hold(d);Nacrt.write(key,changed?Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value])):null);};
  for(const f of Object.values(typed))f.addEventListener('input',keep);
  if(kept){
-   for(const [k,f] of Object.entries(typed))if(typeof kept[k]==='string')f.value=kept[k].slice(0,f.maxLength>0?f.maxLength:undefined);
-   Nacrt.told(area,()=>{Nacrt.write(key,null);for(const [k,f] of Object.entries(typed))f.value=first[k];});
+   const discard=()=>{Nacrt.write(key,null);for(const [k,f] of Object.entries(typed))f.value=first[k];};
+   const apply=()=>{for(const [k,f] of Object.entries(typed))if(typeof kept[k]==='string')f.value=kept[k].slice(0,f.maxLength>0?f.maxLength:undefined);Nacrt.told(area,discard);};
+   // Rad koji drži druga kartica ne popunjava se sam: možda ga je ona u međuvremenu promijenila.
+   const ask=busy=>{if(!area.isConnected)return;if(busy)Nacrt.offer(area,apply,discard);else apply();};
+   if(!d||d===doc&&!Kartice13.frozen(d))ask(false);else Kartice13.busy(d).then(ask);
  }
  const error=el('small','',area);error.setAttribute('role','status');
  const submit=()=>{
