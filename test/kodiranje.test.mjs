@@ -242,6 +242,12 @@ test('citat iz uklonjenog razgovora ostaje citat i u novom nazivu koda', () => {
   assert.equal(K.code(s, a).quote, 1); assert.equal(b.quote, 1);
 });
 
+test('citat se prepoznaje i uz drukčiji zapis slova i meke crtice', () => {
+  const { s } = work('Ana: Čuvam đačku knjižicu još uvijek.\nAna: Kraj.');
+  assert.equal(K.hide(s, 'Čuvam đačku knjižicu još uvijek'.normalize('NFD')), K.CUT); assert.equal(K.hide(s, 'Ču\u00advam đač\u00adku knji\u00adžicu još'), K.CUT);
+  assert.equal(K.hide(s, 'Moj kod'.normalize('NFD')), 'Moj kod'.normalize('NFD'));
+});
+
 test('velika izmjena ne rasteže ulomke: nađu se po svojim riječima ili se prijave uklonjenima', () => {
   const n = 800, line = (i) => 'riječ' + i + ' je tu i ovdje govorim o poslu broj ' + i + ' sasvim otvoreno ' + 'i još ponešto '.repeat(8), text = Array.from({ length: n }, (_, i) => line(i)).join('\n');
   const coded = (s, d, c) => { for (let i = 0; i < 134; i++) mark(s, d, c, 'poslu broj ' + i * 5 + ' sasvim'); };
@@ -255,28 +261,6 @@ test('velika izmjena ne rasteže ulomke: nađu se po svojim riječima ili se pri
   const s = K.blank(), d = K.addDoc(s, '', text, []), c = K.addCode(s, 'Posao').id; coded(s, d, c);
   const x = K.edit(s, d, Array.from({ length: n }, (_, i) => 'sasvim drugi sadržaj ' + i * 7).join('\n'));
   assert.equal(s.marks.length, 0); assert.equal(x.lost, 134); assert.deepEqual(plain(x.gone), [['Posao', 134]]);
-});
-
-test('opis slike za čitač zaslona ima naslov, zaglavlje i retke', () => {
-  const s = UI.initial(), d = Pro10.get('coding').describe(s), m = K.model(s);
-  assert.ok(d.title.startsWith(m.title)); assert.deepEqual(plain(d.head), ['Kod', ...plain(m.cols)]); assert.equal(d.rows.length, m.rows.length);
-  assert.ok(d.rows.every((r) => r.length === d.head.length && r.every((v) => typeof v === 'string')));
-});
-
-test('raniji koraci dvaju listova ne miješaju nazive', () => {
-  const one = work('Ana: Prvi razgovor o školi.\nAna: Kraj.'), two = work('Iva: Drugi razgovor o poslu.\nIva: Kraj.');
-  one.code('Škola'); two.code('Posao');
-  const early = structuredClone(one.s); one.s.codes[0].name = 'Nastava'; K.addCode(one.s, 'Novo');
-  const out = K.settle(K.lean(early, []), [one.s, two.s]);
-  assert.equal(out.codes[0].name, 'Nastava'); assert.equal(out.docs[0].name, one.s.docs[0].name);
-  const other = structuredClone(two.s); other.codes[0].name = 'Radno mjesto';
-  assert.equal(K.settle(K.lean(structuredClone(two.s), []), [one.s, other]).codes[0].name, 'Radno mjesto');
-});
-
-test('citat se prepoznaje i uz drukčiji zapis slova i meke crtice', () => {
-  const { s } = work('Ana: Čuvam đačku knjižicu još uvijek.\nAna: Kraj.');
-  assert.equal(K.hide(s, 'Čuvam đačku knjižicu još uvijek'.normalize('NFD')), K.CUT); assert.equal(K.hide(s, 'Ču\u00advam đač\u00adku knji\u00adžicu još'), K.CUT);
-  assert.equal(K.hide(s, 'Moj kod'.normalize('NFD')), 'Moj kod'.normalize('NFD'));
 });
 
 test('proširenje preko susjednog ulomka čuva obje bilješke', () => {
@@ -300,4 +284,27 @@ test('zapis s ispremiješanim ili preklopljenim ulomcima istog koda se odbija', 
   const { s, d, code } = work(), a = code('Posao'); mark(s, d, a, 'Volim'); mark(s, d, a, 'posao'); assert.ok(K.valid(s));
   const t = structuredClone(s); t.marks.reverse(); assert.ok(!K.valid(t));
   const u = structuredClone(s); u.marks[0].b = u.marks[1].a + 2; assert.ok(!K.valid(u));
+});
+
+test('raniji koraci dvaju listova ne miješaju nazive', () => {
+  const one = work('Ana: Prvi razgovor o školi.\nAna: Kraj.'), two = work('Iva: Drugi razgovor o poslu.\nIva: Kraj.');
+  one.code('Škola'); two.code('Posao');
+  const early = structuredClone(one.s); one.s.codes[0].name = 'Nastava'; K.addCode(one.s, 'Novo');
+  const out = K.settle(K.lean(early, []), [one.s, two.s]);
+  assert.equal(out.codes[0].name, 'Nastava'); assert.equal(out.docs[0].name, one.s.docs[0].name);
+  const other = structuredClone(two.s); other.codes[0].name = 'Radno mjesto';
+  assert.equal(K.settle(K.lean(structuredClone(two.s), []), [one.s, other]).codes[0].name, 'Radno mjesto');
+});
+
+test('opis slike za čitač zaslona ima naslov, zaglavlje i retke', () => {
+  const s = UI.initial(), d = Pro10.get('coding').describe(s), m = K.model(s);
+  assert.ok(d.title.startsWith(m.title)); assert.deepEqual(plain(d.head), ['Kod', ...plain(m.cols)]); assert.equal(d.rows.length, m.rows.length);
+  assert.ok(d.rows.every((r) => r.length === d.head.length && r.every((v) => typeof v === 'string')));
+});
+
+test('tipkovnica bira riječ po riječ u odlomku, a Shift širi odabir', () => {
+  const t = 'Uvod.\nVolim svoj posao u školi.', a = 6, b = t.length, pick = (sel, step, more) => plain(K.pick(t, a, b, sel, step, more)), said = (q) => t.slice(q.a, q.b);
+  let q = pick(null, 1); assert.equal(said(q), 'Volim'); q = pick(q, 1); assert.equal(said(q), 'svoj'); q = pick(q, 1, true); assert.equal(said(q), 'svoj posao');
+  q = pick(q, -1, true); assert.equal(said(q), 'svoj'); q = pick(q, -1); assert.equal(said(q), 'Volim'); assert.equal(said(pick(q, -1)), 'Volim');
+  assert.equal(said(pick(null, -1)), 'školi'); assert.equal(said(pick({ a: 0, b: 4 }, 1)), 'Volim', 'odabir iz drugog odlomka ne prenosi se');
 });

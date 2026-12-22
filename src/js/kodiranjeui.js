@@ -183,7 +183,7 @@ function mount(api){
   const top=row(tools,'statWide kodTop');select('Prijepis',s.docs.map(d=>[d.id,d.name]),docId,v=>{docId=v;page=0;sel=null;build();},top);
   act(top,'Dodaj prijepis',()=>go('text','add'));act(top,'Uredi tekst',()=>go('text','edit'));act(top,'Zamijeni imena',()=>go('text','names'));
   if(s.by||s.marks.some(m=>m.by))el('p','Kodira: '+s.coders[s.by]+'. Oznake drugog kodera ovdje se ne vide.',tools,'kodHint');
-  el('p','Označi riječi prstom ili mišem, ili dodirni prvu pa zadnju riječ. Broj uz odlomak odabire cijeli odlomak.',tools,'kodHint');
+  el('p','Označi riječi prstom ili mišem, ili dodirni prvu pa zadnju riječ. Broj uz odlomak odabire cijeli odlomak, a na njemu strelice biraju riječ po riječ (sa Shift šire odabir).',tools,'kodHint');
   list=el('div','',tools,'kodText');draw();docBox();
  }
  const paras=()=>{const d=D(),a=where(d);return a.map((v,i)=>[v,(a[i+1]??d.text.length+1)-1,d.who[i]]);};
@@ -196,6 +196,8 @@ function mount(api){
   turn();
   for(let i=page*PAGE;i<Math.min(all.length,(page+1)*PAGE);i++){
    const [a,b,w]=all[i],box=el('div','',part,'kodPara'),n=act(box,String(i+1),()=>{sel={a,b};draw('n'+i);placeBox(true);},'kodN');n.dataset.k='n'+i;n.setAttribute('aria-label','Odlomak '+(i+1)+', odaberi cijeli');
+   // By keyboard a few words of a long paragraph are chosen from its number, a word at a time.
+   n.onkeydown=e=>{const step={ArrowRight:1,ArrowLeft:-1}[e.key];if(!step||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();sel=K.pick(d.text,a,b,sel,step,e.shiftKey);draw('n'+i);};
    const body=el('div','',box,'kodBody');if(w>=0&&(i===page*PAGE||all[i-1][2]!==w))el('strong',d.speakers[w].n,body,d.speakers[w].q?'kodWho kodAsks':'kodWho');
    const p=el('p','',body,'kodP');p.dataset.a=a;p.dataset.b=b;p.onclick=tap;
    const inside=own.filter(m=>m.a<b&&m.b>a),cuts=[...new Set([a,b,...inside.flatMap(m=>[m.a,m.b]),...(sel?[sel.a,sel.b]:[])])].filter(v=>v>=a&&v<=b).sort((x,z)=>x-z);

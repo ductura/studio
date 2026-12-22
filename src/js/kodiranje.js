@@ -76,6 +76,15 @@ const KodJezgra=(()=>{
   let i=w.findIndex(q=>q[1]>a);if(i<0)i=w.length-1;const q=w[i+step];return q&&q[0]<b?[q[0],b]:[a,b];
  }
 
+ // Choosing by keyboard in the paragraph a to b: a step takes the next or the previous word; with `more` it moves the end of
+ // the chosen words instead. The first step takes the first word, a step back the last one.
+ function pick(text,a,b,sel,step,more){
+  const list=[...text.slice(a,b).matchAll(WORD)].map(m=>[a+m.index,a+m.index+m[0].length]),last=list.length-1;if(last<0)return sel;
+  const at=v=>Math.max(0,Math.min(last,v)),i=sel&&sel.a>=a&&sel.b<=b?list.findIndex(w=>w[1]>sel.a):-1;
+  if(i<0){const w=list[step>0?0:last];return {a:w[0],b:w[1]};}
+  if(!more){const w=list[at(i+step)];return {a:w[0],b:w[1]};}
+  const end=list.findLastIndex(w=>w[0]<sel.b),w=list[Math.max(i,at(end+step))];return {a:list[i][0],b:w[1]};
+ }
  // ---------- changes of a text ----------
  // Myers' shortest edit between two lists; gives [a0,a1,b0,b1] for every changed part, or one part when they differ too much.
  function myers(a,b,most=1500){
@@ -477,6 +486,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,pick,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;

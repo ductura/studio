@@ -48,6 +48,13 @@ await part('Poništi ostavlja stranicu na istom mjestu', async () => {
   await box.getByRole('button', { name: 'Poništi', exact: true }).evaluate((e) => { document.getElementById('dialog').scrollTop = 1500; e.click(); }); await page.waitForTimeout(200);
   assert.equal(await box.locator('.kodSeg').count(), 0); assert.ok(Math.abs(await page.evaluate(() => document.getElementById('dialog').scrollTop) - 1500) < 40);
 });
+await part('riječi u dugom odlomku biraju se tipkovnicom', async () => {
+  await open(3, 80); await page.waitForSelector('.kodP');
+  const n = box.getByRole('button', { name: 'Odlomak 2, odaberi cijeli' }); await n.focus();
+  for (const k of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'Shift+ArrowRight']) await page.keyboard.press(k);
+  assert.equal(await box.locator('.kodOn').evaluateAll((l) => l.map((e) => e.textContent).join('')), 'riječ77 riječ78');
+  await box.locator('.kodPick .kodChip').first().tap(); assert.equal((await state()).marks, 1);
+});
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(failed ? 'PALO: ' + failed : 'OK'); process.exit(failed ? 1 : 0);
