@@ -57,7 +57,12 @@ function aiCrtez(d=doc){
  }
  function clear(){result=null;view.replaceChildren();}
  text.oninput=refresh;tool.oninput=()=>{clear();keep();};answer.oninput=clear;
+ // Neočekivana pogreška ne smije ostati bez odgovora na dodir.
  function check(){
+   try{review();}
+   catch(e){console.error(e);clear();el('p','Ovaj odgovor Studio nije uspio obraditi. Zatraži od alata novi zapis i pokušaj ponovno. Ništa nije umetnuto.',view,'aiError');view.focus();}
+ }
+ function review(){
    clear();const name=CrtezZapis.tool(tool.value);
    if(!name){el('p','Upiši naziv alata koji si koristio. Naziv je tvoja izjava i ostaje zapisan uz crtež.',view,'aiError');tool.focus();return;}
    const r=CrtezZapis.read(answer.value,kind);

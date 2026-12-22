@@ -46,6 +46,18 @@ export const omotani = {
 const put = (a, b) => flow.replace(a, b);
 // [opis, odgovor, vrsta, očekivani dio poruke]
 export const neispravni = [
+  // Objekt ili popis ondje gdje zapis traži tekst ili "id".
+  ['nadredeni je objekt', org.replace('"nadredeni": 4', '"nadredeni": {"id": "4"}'), 'organigram', /"nadredeni" mora biti "id" elementa .*a ne objekt/],
+  ['oblik je objekt', put('"oblik": "korak"', '"oblik": {"naziv": "korak"}'), 'dijagram-toka', /"oblik" mora biti tekst, a ne objekt/],
+  ['od je objekt', put('"od": "e1"', '"od": {"id": "e1"}'), 'dijagram-toka', /"od" mora biti "id" elementa .*a ne objekt/],
+  ['ductura je objekt', put('"crtez-1"', '{}'), 'dijagram-toka', /"ductura" mora biti tekst .*objekt/],
+  ['vrsta je objekt', put('"dijagram-toka"', '{}'), 'dijagram-toka', /"vrsta" mora biti tekst/],
+  ['vrsta je popis', put('"dijagram-toka"', '[{}]'), 'dijagram-toka', /piše popis/],
+  ['elementi su objekt', '{"ductura":"crtez-1","vrsta":"dijagram-toka","elementi":{"e1":{}},"veze":[]}', 'dijagram-toka', /"elementi" mora biti popis/],
+  ['10 000 elemenata', JSON.stringify({ ductura: 'crtez-1', vrsta: 'organigram', elementi: Array.from({ length: 10000 }, (_, i) => ({ id: i, tekst: 'x' })) }), 'organigram', /predug/],
+  ['1000 elemenata', JSON.stringify({ ductura: 'crtez-1', vrsta: 'organigram', elementi: Array.from({ length: 1000 }, (_, i) => ({ id: i, tekst: 'x' })) }), 'organigram', /ima 1000 elemenata/],
+  ['40 000 otvorenih zagrada', '{'.repeat(40000), 'dijagram-toka', /navodnicima/],
+  ['HTML bez razmaka', put('Kraj', '<svg/onload=alert(1)>'), 'dijagram-toka', /HTML/],
   ['prazno', '   ', 'dijagram-toka', /Zalijepi odgovor/],
   ['samo razgovor', 'Naravno! Dijagram ima šest koraka.', 'dijagram-toka', /nema zapisa/],
   ['Mermaid', '```mermaid\nflowchart TD\n A-->B\n```', 'dijagram-toka', /Mermaid/],

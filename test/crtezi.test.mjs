@@ -95,6 +95,51 @@ test('zapis: naš upit sam nije prihvatljiv odgovor, a kopirani razgovor s upito
   }
 });
 
+test('zapis: svaka vrsta JSON vrijednosti u svakom polju daje odgovor, nikad iznimku', () => {
+  const values = ['null', 'true', 'false', '0', '-1', '1.5', '1e400', '""', '"x"', '{}', '{"id":"e1"}', '{"toString":1,"valueOf":2}', '[]', '[{}]', '[[null]]', '["e1"]', '{"__proto__":{"a":1}}'];
+  let count = 0;
+  for (const [kind, raw] of Object.entries(valjani)) {
+    // Zamjena jedne vrijednosti u izvornom tekstu, na svakom mjestu u zapisu.
+    const walk = (node, path) => {
+      if (path.length) for (const value of values) {
+        const copy = JSON.parse(raw); let at = copy;
+        for (const k of path.slice(0, -1)) at = at[k];
+        at[path.at(-1)] = '@@';
+        const text = JSON.stringify(copy).replace('"@@"', value), r = Zapis.read(text, kind);
+        count++;
+        if (r.ok) layout(r.drawing);
+        else {
+          assert.ok(r.errors.length && r.errors.every((e) => typeof e === 'string' && e && !/undefined|\[object/.test(e)), `${path} = ${value}: ${r.errors}`);
+          assert.ok(Zapis.correction(kind, r.errors).length > 50);
+        }
+      }
+      if (node && typeof node === 'object') for (const k of Object.keys(node)) walk(node[k], [...path, k]);
+    };
+    walk(JSON.parse(raw), []);
+  }
+  assert.ok(count > 2000, 'provjereno ' + count);
+});
+
+test('zapis: nazivi iz prototipa su obične oznake i ne mijenjaju prototip', () => {
+  for (const id of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    const d = readOk(JSON.stringify({ ductura: 'crtez-1', vrsta: 'organigram', elementi: [{ id, tekst: 'A', nadredeni: null }, { id: 'b', tekst: 'B', nadredeni: id }] }), 'organigram');
+    neat(layout(d), id);
+  }
+  assert.equal(run(ctx, '({}).a'), undefined);
+});
+
+test('raspored: najveći dopušteni crtež, i s kružnim vezama, gotov je unutar sekunde', () => {
+  const text = 'najopćenitije karakteristike elektromagnetskog polja '.repeat(2).slice(0, 90);
+  const nodes = Array.from({ length: 40 }, (_, i) => ({ id: 'e' + i, text, shape: Zapis.SHAPES[i % 5] }));
+  const make = (f) => { const seen = new Set(), out = []; for (let k = 0; out.length < 70 && k < 5000; k++) { const [a, b] = f(k); if (a !== b && !seen.has(a + '>' + b)) { seen.add(a + '>' + b); out.push({ from: 'e' + a, to: 'e' + b, text: 'ponovna provjera uvjeta' }); } } return out; };
+  const cases = { preskoci: make((k) => k < 39 ? [k, k + 1] : [k * 7 % 20, 20 + k * 11 % 20]), krug: make((k) => k < 40 ? [k, (k + 1) % 40] : [k * 7 % 40, k * 13 % 40]) };
+  for (const [name, edges] of Object.entries(cases)) {
+    // Najbolje od tri mjerenja, da opterećeno računalo ne sruši test.
+    const best = Math.min(...[0, 1, 2].map(() => { const t = performance.now(); layout({ kind: 'dijagram-toka', title: 'T', nodes, edges }); return performance.now() - t; }));
+    assert.ok(best < 1000, `${name}: ${Math.round(best)} ms`);
+  }
+});
+
 test('zapis: slučajni unos nikad ne ruši čitač', () => {
   let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
   const base = valjani['dijagram-toka'];

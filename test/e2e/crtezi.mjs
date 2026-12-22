@@ -85,6 +85,15 @@ for (const [width, height] of SIZES) {
   await settle(page); await fits(page, at + ' pogreška');
   await say(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-pogreska-${at}.png`) });
 
+  // Objekt umjesto oznake i neočekivana iznimka: dodir uvijek dobije odgovor.
+  await fill(page, 'dijagram-toka', valjani['dijagram-toka'].replace('"od": "e1"', '"od": {"id": "e1"}'));
+  assert.match(await say(page).innerText(), /Veza 1: "od" mora biti "id" elementa/);
+  await page.evaluate(() => { window.pravi = CrtezRaspored.items; CrtezRaspored.items = () => { throw Error('namjerno'); }; });
+  await fill(page, 'dijagram-toka', valjani['dijagram-toka']);
+  assert.match(await say(page).innerText(), /nije uspio obraditi.*Ništa nije umetnuto/s);
+  assert.equal(await page.getByRole('button', { name: 'Umetni na platno' }).count(), 0);
+  await page.evaluate(() => { CrtezRaspored.items = window.pravi; });
+
   // Tekst u popisu elemenata je tekst, i s oznakama manje i veće.
   await fill(page, 'dijagram-toka', omotani['rečenica prije i poslije'].replace('Odaberi ispitni rok', 'a < b & c > d'));
   assert.match(await say(page).textContent(), /Korak: a < b & c > d/);

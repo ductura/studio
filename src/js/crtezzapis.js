@@ -21,7 +21,9 @@ const CrtezZapis=(()=>{
    rules:['događaji idu od najranijeg prema najkasnijem','„vrijeme” je kratko, npr. „1914.” ili „ožujak 2020.”']},
  };
  const fail=message=>Object.assign(Error('zapis'),{userMessage:message});
- const show=(v,n=40)=>{const s=String(v).replace(/\s+/g,' ').trim();return '„'+(s.length>n?s.slice(0,n-1)+'…':s)+'”';};
+ // Vrijednost iz odgovora u poruci. Objekti iz čitača nemaju prototip, pa ih String() ne smije dobiti.
+ const sort=v=>v===null?'null':Array.isArray(v)?'popis':typeof v==='object'?'objekt':typeof v==='string'?'tekst':typeof v==='number'?'broj':typeof v==='boolean'?'logička vrijednost':'ništa';
+ const show=(v,n=40)=>{if(v===undefined||v!==null&&typeof v==='object')return sort(v);const s=String(v).replace(/\s+/g,' ').trim();return '„'+(s.length>n?s.slice(0,n-1)+'…':s)+'”';};
 
  // Upit koji student kopira. Primjer zapisa namjerno nije ispravan zapis („…”), pa se u zalijepljenom razgovoru ne zamijeni za odgovor.
  function prompt(kind,description){
@@ -119,7 +121,7 @@ const CrtezZapis=(()=>{
    if(typeof v==='number')v=String(v);
    if(typeof v!=='string'){errors.push(where+' mora biti tekst.');return '';}
    const t=v.normalize('NFC').replace(/<br\s*\/?>/gi,' ').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/g,' ').trim();
-   if(/<[/!]?[a-z][\w-]*(?:\s+[\w:-]+\s*=|\s*\/?>)/i.test(t)||/<!-{2}/.test(t))errors.push(where+' sadrži HTML oznaku. Dopušten je samo običan tekst.');
+   if(/<[/!]?[a-z][\w-]*(?:[\s/]+[\w:-]+\s*=|\s*\/?>)/i.test(t)||/<!-{2}/.test(t))errors.push(where+' sadrži HTML oznaku. Dopušten je samo običan tekst.');
    else if(/\b(?:https?|ftp|file|javascript|data|vbscript):\S|\bwww\.\S/i.test(t))errors.push(where+' sadrži poveznicu. Dopušten je samo običan tekst.');
    else if(!t&&!optional)errors.push(where+' nema tekst.');
    else if([...t].length>max)errors.push(where+' predug je ('+[...t].length+' znakova, najviše '+max+'): '+show(t)+'.');
@@ -127,6 +129,8 @@ const CrtezZapis=(()=>{
  }
  const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  function only(o,keys,where,errors){for(const k of Object.keys(o))if(!keys.includes(k))errors.push(where+' ima polje '+show(k)+' koje nije dio zapisa. Dopušteno: '+keys.join(', ')+'.');}
+ // Upućivanje na element mora biti sam „id”. Alati znaju upisati cijeli element, pa poruka to izričito kaže.
+ const wrong=(where,key,v)=>where+': "'+key+'" mora biti "id" elementa (tekst ili broj), a ne '+sort(v)+'.';
  const ident=v=>typeof v==='number'&&Number.isSafeInteger(v)?String(v):typeof v==='string'&&/^[\p{L}\p{N}_.-]{1,40}$/u.test(v.trim())?v.trim():null;
 
  // Vraća {ok, drawing} ili {ok:false, errors}. Crtež ima samo provjerena polja: {kind,title,nodes:[{id,text,shape?,parent?,time?}],edges:[{from,to,text}]}.
@@ -134,13 +138,13 @@ const CrtezZapis=(()=>{
    let v;
    try{v=find(raw);}catch(e){if(!e.userMessage)throw e;return {ok:false,errors:[e.userMessage]};}
    const spec=KINDS[kind],errors=[];
-   if(v.ductura!==FORMAT)return {ok:false,errors:['Polje "ductura" mora biti "'+FORMAT+'", a piše '+show(v.ductura)+'.']};
-   if(v.vrsta!==kind)return {ok:false,errors:['Odabrana je vrsta „'+spec.name+'”, a u odgovoru piše '+show(Object.hasOwn(KINDS,v.vrsta)?KINDS[v.vrsta].name:v.vrsta)+'. Polje "vrsta" mora biti "'+kind+'".']};
+   if(v.ductura!==FORMAT)return {ok:false,errors:['Polje "ductura" mora biti tekst "'+FORMAT+'", a piše '+show(v.ductura)+'.']};
+   if(v.vrsta!==kind)return {ok:false,errors:['Odabrana je vrsta „'+spec.name+'”, a u odgovoru piše '+show(typeof v.vrsta==='string'&&Object.hasOwn(KINDS,v.vrsta)?KINDS[v.vrsta].name:v.vrsta)+'. Polje "vrsta" mora biti tekst "'+kind+'".']};
    const flow=kind==='dijagram-toka',time=kind==='vremenska-crta';
    only(v,['ductura','vrsta','naslov',spec.list,...(flow?['veze']:[])],'Zapis',errors);
    const title=clean(v.naslov,'Naslov',MAX.title,errors,true),rows=v[spec.list],nodes=[],edges=[],byId=new Map();
    const noun=time?'događaja':'elemenata';
-   if(!Array.isArray(rows))return {ok:false,errors:['Zapisu nedostaje popis "'+spec.list+'".']};
+   if(!Array.isArray(rows))return {ok:false,errors:[rows===undefined?'Zapisu nedostaje popis "'+spec.list+'".':'Polje "'+spec.list+'" mora biti popis u uglatim zagradama, a ne '+sort(rows)+'.']};
    if(rows.length<spec.min||rows.length>spec.max)return {ok:false,errors:['Popis "'+spec.list+'" ima '+rows.length+' '+noun+', a treba ih biti od '+spec.min+' do '+spec.max+'.']};
    rows.forEach((r,i)=>{
      const at=(time?'Događaj ':'Element ')+(i+1);
@@ -149,15 +153,16 @@ const CrtezZapis=(()=>{
      if(time){only(r,['vrijeme','tekst'],at,errors);nodes.push({id:'d'+i,text,time:clean(r.vrijeme,at+' (vrijeme)',MAX.time,errors)});return;}
      only(r,['id','tekst',flow?'oblik':'nadredeni'],at,errors);
      const id=ident(r.id);
-     if(id===null){errors.push(at+' nema ispravan "id" (slova i brojke, do 40 znakova).');return;}
+     if(id===null){errors.push(r.id===undefined||typeof r.id==='string'||typeof r.id==='number'?at+' nema ispravan "id" (slova i brojke, do 40 znakova).':at+': "id" mora biti tekst ili broj, a ne '+sort(r.id)+'.');return;}
      if(byId.has(id)){errors.push('Oznaka "id": '+show(id)+' pojavljuje se više puta. Svaki element treba svoju.');return;}
      const node={id,text};byId.set(id,node);nodes.push(node);
-     if(flow){node.shape=r.oblik===undefined?'korak':r.oblik;if(!SHAPES.includes(node.shape))errors.push(at+' ima oblik '+show(node.shape)+'. Dopušteno: '+SHAPES.join(', ')+'.');}
+     if(flow){node.shape=r.oblik===undefined?'korak':r.oblik;if(!SHAPES.includes(node.shape))errors.push((typeof node.shape==='string'?at+' ima oblik '+show(node.shape):at+': "oblik" mora biti tekst, a ne '+sort(node.shape))+'. Dopušteno: '+SHAPES.join(', ')+'.');}
+     else if(r.nadredeni&&!['string','number'].includes(typeof r.nadredeni)||r.nadredeni===false)errors.push(wrong(at,'nadredeni',r.nadredeni).replace('(tekst ili broj)','iznad ili null za vrh'));
      else node.parent=r.nadredeni===null||r.nadredeni===undefined||r.nadredeni===''?null:ident(r.nadredeni)??show(r.nadredeni);
    });
    if(flow){
      const list=v.veze;
-     if(!Array.isArray(list)||!list.length)errors.push('Zapisu nedostaje popis "veze".');
+     if(!Array.isArray(list)||!list.length)errors.push(list===undefined||Array.isArray(list)?'Zapisu nedostaje popis "veze".':'Polje "veze" mora biti popis u uglatim zagradama, a ne '+sort(list)+'.');
      else if(list.length>spec.edges)errors.push('Popis "veze" ima '+list.length+' veza, a dopušteno je najviše '+spec.edges+'.');
      else{
        const seen=new Set();
@@ -166,7 +171,11 @@ const CrtezZapis=(()=>{
          if(!isObj(r)){errors.push(at+' nije zapisana kao objekt u vitičastim zagradama.');return;}
          only(r,['od','do','tekst'],at,errors);
          const from=ident(r.od),to=ident(r.do),text=clean(r.tekst,at,MAX.label,errors,true);
-         for(const [key,id] of [['od',from],['do',to]])if(id===null||!byId.has(id))errors.push(at+': u polju "'+key+'" piše '+show(r[key]===undefined?'':r[key])+', a takvog elementa nema na popisu.');
+         for(const [key,id] of [['od',from],['do',to]]){
+           if(r[key]===undefined)errors.push(at+' nema polje "'+key+'".');
+           else if(!['string','number'].includes(typeof r[key]))errors.push(wrong(at,key,r[key]));
+           else if(id===null||!byId.has(id))errors.push(at+': u polju "'+key+'" piše '+show(r[key])+', a takvog elementa nema na popisu.');
+         }
          if(from!==null&&from===to)errors.push(at+' vodi iz elementa '+show(from)+' u isti element.');
          const key=JSON.stringify([from,to]);
          if(seen.has(key))errors.push('Između '+show(from)+' i '+show(to)+' ima više veza u istom smjeru. Ostavi jednu.');
