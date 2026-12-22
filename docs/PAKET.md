@@ -97,10 +97,17 @@ Studio u paket stavlja samo blokove koje je student označio. Nema imena student
 | `blocks[].kind` | `text`, `sketch`, `ink` (rukopis), `model`, `code`, `image` |
 | `blocks[].title` | Naslov koji student vidi; nije dio otiska bloka |
 | `blocks[].file`, `hash`, `size` | Uvijek `blocks/<id>.json`, njegov SHA-256 i veličina u bajtovima |
-| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta |
+| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta. Slika smije biti i `image/jpeg` (prilog počinje bajtovima FF D8 FF); Studio je zasad ne piše, ali primatelj je treba znati pročitati |
 | `blocks[].fromVariant` | Neprozirna oznaka varijante u Studiju (`var_…`) ili `null` |
 | `blocks[].history`, `historyHash` | `history/<id>.json` i njegov SHA-256, ili oba `null` |
 | `packageHash` | SHA-256 kanonskog manifesta bez ovog polja |
+
+Studio smije početi pisati JPEG tek kad vrijedi sve od sljedećeg:
+
+1. EXIF (i mjesto snimanja) uklanja se pri zapisu i pri izvozu.
+2. Pri učitavanju postoji provjera novije inačice. Danas je nema, pa starija aplikacija rad s JPEG-om stavlja u karantenu umjesto da kaže da treba noviju inačicu.
+3. Čitač u Ducturi prihvaća `image/jpeg`.
+4. Postoje testovi s CMYK, progresivnim i vrlo velikim slikama.
 
 Svi otisci su SHA-256, zapisani malim heksadecimalnim slovima.
 

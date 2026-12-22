@@ -67,6 +67,31 @@ test('odluka: postavke unosa', () => {
   assert.equal(Ink.decide({ type: 'touch', size: 90 }), 'draw');
 });
 
+test('studijska platna: dodir u tijeku prestaje kad olovka dodirne zaslon ili nešto drugo spremi promjenu', () => {
+  const { input } = Ink, event = (type, pointerType, pointerId, extra) => ({ type, pointerType, pointerId, timeStamp: 100000, width: 10, height: 10, ...extra });
+  const saved = { penSeen: input.penSeen, lastPen: input.lastPen }, calls = [], hold = (e) => input.hold(e, (by) => calls.push(by ? 'vrati' : 'pusti'));
+  try {
+    hold(event('pointerdown', 'pen', 1)); hold(event('pointerdown', 'mouse', 2)); input.drop(); assert.deepEqual(calls, [], 'drži se samo dodir');
+    hold(event('pointerdown', 'touch', 3)); input.note(event('pointerup', 'touch', 4)); input.note(event('pointerdown', 'pen', 5)); assert.deepEqual(calls, ['vrati']);
+    input.note(event('pointerdown', 'pen', 5)); assert.deepEqual(calls, ['vrati'], 'samo jednom');
+    hold(event('pointerdown', 'touch', 6)); input.drop(); input.note(event('pointerdown', 'pen', 5)); assert.deepEqual(calls, ['vrati', 'pusti'], 'nakon tuđe promjene nema vraćanja');
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) { hold(event('pointerdown', 'touch', 7)); input.note(event(end, 'touch', 7)); input.drop(); }
+    assert.deepEqual(calls, ['vrati', 'pusti'], 'dovršen dodir se više ne vraća');
+  } finally { input.down.clear(); Object.assign(input, saved); }
+});
+
+test('studijska platna: prst koji zbog olovke ne crta dobiva poruku, a dlan ne', () => {
+  const { input } = Ink, press = (pointerType, extra) => ({ pointerType, timeStamp: 100000, width: 10, height: 10, ...extra }), told = [], report = (t) => told.push(t);
+  const saved = { penSeen: input.penSeen, lastPen: input.lastPen };
+  try {
+    assert.equal(input.accept(press('touch'), report), true); assert.deepEqual(told, []);
+    Object.assign(input, { penSeen: true, lastPen: 99900 }); assert.equal(input.accept(press('touch'), report), false); assert.deepEqual(told, [], 'dlan odmah nakon olovke');
+    input.lastPen = 0; assert.equal(input.accept(press('touch'), report), false); assert.match(told[0], /prst/);
+    assert.equal(input.accept(press('pen'), report), true); assert.deepEqual(told.slice(1), [''], 'olovka briše poruku');
+    assert.equal(input.accept(press('pen'), report), true); assert.equal(told.length, 2, 'tuđe se poruke ne brišu');
+  } finally { Object.assign(input, saved); }
+});
+
 test('stari zapis točaka [x,y,ms,širina] i dalje prolazi provjeru', () => {
   const old = { name: 'Stara', strokes: [{ tool: 'pen', c: 0, w: 3.3, at: 1, p: [[0, 0, 0, 1], [4.5, 2, 16, 1.2], [9, 3, 40, 0.88]] }] };
   assert.equal(Ink.validate(old), true);

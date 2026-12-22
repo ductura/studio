@@ -21,7 +21,7 @@ async function images7(d,max=930){
 function still7(parent,cv){const frame=el('span','',parent,'still7');frame.appendChild(cv);return frame;}
 function thumb7(parent,d){
  const v=el('span','',parent,'still7 mini7');
- if(d.board?.length)warmBoard(d.board).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
+ if(d.board?.length)warmBoard(d.board,true).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
  else if(d.strokes.length){
    // Veliki rad: pregled crta svaki n-ti potez (najviše 200), da uvoz ne blokira sučelje.
    const all=Papers.strokes(d,Papers.firstWithInk(d)),step=Math.ceil(all.length/200);

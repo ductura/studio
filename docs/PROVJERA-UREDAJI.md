@@ -16,7 +16,10 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 10. Beskonačno platno, način Olovka: širina prati tlak, prst pomiče, dva prsta povećavaju, dlan ne crta.
 11. Dvostruki dodir na Apple Pencilu 2 ili stisak na Pro i lebdenje (iPad s M2): zapiši što se događa.
 12. Tinta u likovnom studiju i dorada preko slike: dlan ne crta, crte su glatke.
-13. Ponovi na Android tabletu s olovkom (Chrome) i provjeri da nema treperenja pri crtanju i pomicanju.
+13. Studiji (likovni, grafički, film, anatomija, statika, strujni krug, matematika): položi dlan na platno, olovkom pritisni gumb ili klizač u ploči, pa crtaj po platnu. Gumb radi iz prve, promjena ostaje, a od dlana ne ostaje ni potez ni pomak. U popisu koraka nema koraka od dlana.
+14. Nakon olovke, prstom: u strujnom krugu pomakni element i spoji dva priključka, u dijagramu N, V ili M dodirni štap i očitaj vrijednost. Na platnu na kojem prst ne crta studio to napiše.
+15. Dlan položen točno na priključak strujnog kruga dok je vodič započet dovršava vodič odmah. Zapiši događa li se to u stvarnom radu.
+16. Ponovi na Android tabletu s olovkom (Chrome) i provjeri da nema treperenja pri crtanju i pomicanju.
 
 ## iPhone
 

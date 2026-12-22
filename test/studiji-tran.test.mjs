@@ -97,3 +97,119 @@ test('zapis: tran je izboran, validacija i SPICE .tran; stari zapisi bez promjen
   assert.equal(sig.netlist(s).replace(/\.tran.*\n/, ''), before);
   for (const bad of [{ t: 0 }, { t: 1000 }, { t: 'a' }, null]) assert.ok(!sig.validDC({ ...s, tran: bad }));
 });
+
+test('vrh se ne gubi ni kad je trajanje mnogo dulje od pojave, a predugo i prekratko trajanje se javlja', () => {
+  const rlc = series(p('V', 10), p('R', 1), p('H', 1e-3), p('C', 1e-6)), z = 0.5 * Math.sqrt(1e-6 / 1e-3), top = 10 * (1 + Math.exp(-Math.PI * z / Math.sqrt(1 - z * z)));
+  for (const tEnd of [1e-2, 1, 100]) assert.ok(Math.abs(sig.solveTransient(rlc, { tEnd }).readings[3].peak.uMax - top) < 0.05, 'vrh uz trajanje ' + tEnd);
+  assert.match(sig.solveTransient(rlc, { tEnd: 1 }).notes.join(' '), /gotovo završena/);
+  const rc = series(p('V', 10), p('R', 1000), p('C', 1e-6));
+  assert.match(sig.solveTransient(rc, { tEnd: 1e-3 }).notes.join(' '), /još nije završila.*5,1 ms/);
+  assert.equal(sig.solveTransient(rc, { tEnd: 1e-2 }).notes.length, 0);
+});
+
+test('kondenzator u RC krugu nikad ne prelazi izvor, ni u krutom krugu', () => {
+  for (const [R, C, tEnd] of [[100, 1e-8, 0.01], [3, 7.92e-5, 0.541], [1, 1e-9, 100]]) {
+    const c = sig.solveTransient(series(p('V', 10), p('R', R), p('C', C)), { tEnd }).readings[2];
+    assert.ok(c.peak.uMax <= 10 + 1e-9 && c.peak.uMax > 9.999 && Math.max(...c.u) <= 10 + 1e-9, `${R} ${C} ${tEnd}: ${c.peak.uMax}`);
+  }
+});
+
+test('titranje bez otpora ne guši se ni nakon mnogo perioda, a kondenzatori u nizu dijele napon', () => {
+  const lc = sig.solveTransient(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), { tEnd: 100 }).readings[2];
+  assert.ok(Math.abs(lc.peak.uMax - 20) < 0.01 && Math.max(...lc.uHi.slice(-20)) > 19.9, 'vrhovi i na kraju');
+  const div = sig.solveTransient(series(p('V', 12), p('R', 100), p('C', 1e-6), p('C', 2e-6)), { tEnd: 0.01 }).readings;
+  assert.ok(Math.abs(Math.abs(div[2].u.at(-1)) - 8) < 1e-6 && Math.abs(Math.abs(div[3].u.at(-1)) - 4) < 1e-6);
+});
+
+// Pregled #180: otvorena sklopka uz zavojnicu, brzi titraj na dugom grafu, savjet o trajanju i struje ovisnih kondenzatora.
+const par = (first, ...branch) => ({ // izvor, pa sve grane paralelno njemu
+  parts: [first, ...branch], selected: 0,
+  wires: branch.flatMap((_, i) => [[1, 2 * i + 2], [0, 2 * i + 3]]),
+});
+
+test('otvorena sklopka u nizu sa zavojnicom: sve je nula i konačno', () => {
+  for (const [L, R1, R2, tEnd] of [[0.01, 10, 22, 1e-6], [1000, 1, 1e6, 100], [1e-9, 1e6, 1, 1e-6], [1, 100, 100, 1]]) {
+    const r = sig.solveTransient(series(p('V', 9), p('R', R1), p('H', L), p('R', R2), p('S', 0)), { tEnd });
+    assert.equal(r.error, null);
+    r.readings.forEach((o, i) => {
+      assert.ok([...o.u, ...o.uLo, ...o.uHi].every(Number.isFinite), 'napon ' + i);
+      if (i < 4) assert.ok(o.i.every((x) => Math.abs(x) < 1e-12) && Math.abs(o.peak.iMax) < 1e-12, 'struja ' + i);
+    });
+    assert.ok(Math.abs(r.readings[4].u.at(-1) ** 2 - 81) < 1e-6, 'sav napon je na sklopki');
+  }
+});
+
+test('brzi titraj na dugom grafu crta se kao raspon, a ne kao spor lažni titraj', () => {
+  for (const [R, L, C, tEnd] of [[1, 1e-3, 1e-9, 1e-2], [0, 1e-2, 1e-8, 0.1], [0, 1e-3, 1.1e-6, 1], [0, 1e-3, 1.1e-6, 10]]) {
+    const r = sig.solveTransient(series(p('V', 10), ...(R ? [p('R', R)] : []), p('H', L), p('C', C)), { tEnd });
+    const c = r.readings.at(-1);
+    assert.match(r.notes.join(' '), /titra brže nego što graf može crtati/, `${L} ${C} ${tEnd}`);
+    // Na početku grafa amplituda je puna, pa svaki uzorak mora pokazati gotovo cijeli raspon.
+    for (let k = 1; k <= 3; k++) assert.ok(c.uHi[k] - c.uLo[k] > (R ? 2 : 19), `${L} ${C} ${tEnd} uzorak ${k}: ${c.uLo[k]} do ${c.uHi[k]}`);
+  }
+});
+
+test('savjet o trajanju nije lažan', () => {
+  const notes = (s, tEnd) => sig.solveTransient(s, { tEnd }).notes.join(' ');
+  assert.match(notes(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), 1e-3), /ne smiruje/);
+  assert.doesNotMatch(notes(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), 1e-3), /oko \d/);
+  assert.match(notes(series(p('V', 5), p('H', 1)), 1), /stalno rast/);
+  assert.doesNotMatch(notes(series(p('V', 5), p('H', 1)), 1), /oko \d/);
+  const slow = notes(series(p('V', 10), p('R', 1e4), p('C', 1)), 1);
+  assert.match(slow, /dulje od najduljeg trajanja/); assert.doesNotMatch(slow, /upiši dulje/);
+  assert.doesNotMatch(notes(series(p('V', 10), p('R', 1), p('C', 1e-9)), 1e-6), /Upiši kraće/);
+});
+
+test('kondenzator izravno na izvoru: struje su točne, a idealni udar se imenuje', () => {
+  const s = par(p('V', 9), p('C', 1e-3), p('R', 100));
+  for (const tEnd of [1e-6, 1e-5, 1]) {
+    const r = sig.solveTransient(s, { tEnd });
+    assert.ok(Math.abs(r.readings[2].i.at(-1) - 0.09) < 1e-9 || Math.abs(r.readings[2].i.at(-1) + 0.09) < 1e-9);
+    assert.ok(Math.abs(r.readings[0].i.at(-1) - 0.09) < 1e-9, `izvor ${r.readings[0].i.at(-1)}`);
+    assert.ok(Math.abs(r.readings[1].i.at(-1)) < 1e-9);
+    assert.match(r.notes.join(' '), /neograničen/);
+  }
+  // Usporedni kondenzatori iza otpora: isti odziv kao jedan od 3,2 uF.
+  const two = { parts: [p('V', 10), p('R', 100), p('C', 1e-6), p('C', 2.2e-6)], selected: 0, wires: [[1, 2], [3, 4], [3, 6], [5, 0], [7, 0]] };
+  const r = sig.solveTransient(two, { tEnd: 2e-3 });
+  assert.ok(maxErr(r, r.readings[2].u.map(Math.abs), (t) => 10 * (1 - Math.exp(-t / 3.2e-4)), 10) < 1e-9);
+});
+
+test('spor RC i RL nisu "stalni rast": rast se tvrdi samo kad ustaljenog stanja nema', () => {
+  const notes = (s, tEnd) => sig.solveTransient(s, { tEnd }).notes.join(' ');
+  for (const [parts, tEnd] of [[[p('R', 1000), p('C', 1)], 1e-3], [[p('R', 1e6), p('C', 1e-3)], 1e-3], [[p('R', 1), p('C', 1)], 1e-6], [[p('R', 1), p('H', 1000)], 1e-4]]) {
+    const t = notes(series(p('V', 5), ...parts), tEnd);
+    assert.doesNotMatch(t, /stalno rast/, t); assert.match(t, /još nije završila/);
+  }
+  assert.match(notes(series(p('V', 5), p('H', 1000)), 1e-4), /stalno rast/, 'zavojnica izravno na izvoru');
+  const fed = { parts: [p('V', 5), p('R', 10), p('C', 1), p('A', 0.001)], selected: 0, wires: [[1, 2], [3, 0], [4, 6], [5, 7], [7, 0]] };
+  assert.match(notes(fed, 1), /stalno rast/, 'kondenzator koji puni strujni izvor');
+});
+
+test('uz otpor se ne tvrdi da titraj nema što prigušiti', () => {
+  const none = /nema što prigušiti/, nearly = /praktički ne smiruje/;
+  const tank = { parts: [p('V', 5), p('H', 1e-9), p('C', 1), p('R', 1e6)], selected: 0, wires: [[1, 2], [3, 4], [3, 6], [5, 7], [7, 0]] };
+  const rungs = { parts: [p('V', 5), p('R', 1)], selected: 0, wires: [] };
+  let node = 3;
+  for (let k = 0; k < 13; k++) {
+    const h = rungs.parts.push(p('H', 1000)) - 1, c = rungs.parts.push(p('C', 1e-9)) - 1;
+    rungs.wires.push([node, 2 * h], [2 * h + 1, 2 * c], [2 * c + 1, 0]); node = 2 * h + 1;
+  }
+  rungs.wires.push([1, 2]);
+  for (const [s, tEnd] of [[tank, 1e-3], [rungs, 1e-2]]) {
+    const t = sig.solveTransient(s, { tEnd }).notes.join(' ');
+    assert.doesNotMatch(t, none, t); assert.match(t, nearly, t);
+  }
+  assert.match(sig.solveTransient(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), { tEnd: 1e-3 }).notes.join(' '), none);
+});
+
+test('predloženo trajanje je dovoljno: na njemu se ne traži opet dulje', () => {
+  const slow = sig.solveTransient(series(p('V', 5), p('R', 1000), p('C', 1)), { tEnd: 1e-6 }).notes.join(' ');
+  assert.doesNotMatch(slow, /oko [\d,]+ (?:s|ms|µs)/, slow); assert.match(slow, /100 s/, slow); // τ = 1000 s
+  const s = {
+    parts: [p('V', 0.2846359674709677), p('S', 0), p('H', 3.6022070683251316e-7), p('R', 1000), p('R', 100), p('C', 0.059150063065436714), p('H', 7.842796861506954e-8), p('A', 2.6967307839847745)],
+    selected: 0, wires: [[1, 6], [2, 4], [2, 7], [2, 9], [2, 13], [3, 5], [3, 11], [3, 12], [0, 8], [0, 10], [0, 14]],
+  };
+  assert.match(sig.solveTransient(s, { tEnd: 0.015241119897651765 }).notes.join(' '), /oko 40 s/);
+  assert.doesNotMatch(sig.solveTransient(s, { tEnd: 40 }).notes.join(' '), /još nije završila/);
+});

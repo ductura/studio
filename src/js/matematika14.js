@@ -39,14 +39,14 @@ function formula(parent,...parts){
  box.setAttribute('aria-label',parts.map(p=>typeof p==='string'?p:Array.isArray(p)?p.map(r=>r.map(M.text).join('; ')).join(' | '):p.nodeType?p.textContent:I.plain(p)).join(''));
  box.append(m);return box;
 }
-const exactly=v=>{const c=A.closed(v);return c?c+' ≈ '+N(v):N(v);},range=(l,r)=>'('+N(l,5)+'; '+N(r,5)+')';
+const exactly=v=>{const c=A.closed(v);return c?c+' ≈ '+N(v):N(v);},at=(x,rough)=>rough?'≈ '+N(x):exactly(x),range=(l,r)=>'('+N(l,5)+'; '+N(r,5)+')';
 const limitText=l=>l.v!==undefined?exactly(l.v):l.inf?l.inf>0?'+∞':'−∞':l.none?'ne postoji (funkcija ondje nije definirana)':'ne mogu pouzdano odrediti';
 
 function mount(ui){
  const {s,panel,tools,canvas,action,row,select,commit,refresh,report,point}=ui,r=s.racun,m=r.mat;
  let mode=0,ink=1,field=null,result=null,sliders=null,timer=0,frame=0,spin=0,alive=true;
  const paint=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(alive){refresh();}});};
- const later=label=>{clearTimeout(timer);timer=setTimeout(()=>{if(alive)commit(label);},700);};
+ const later=label=>{clearTimeout(timer);timer=setTimeout(()=>{if(!alive)return;const {held}=Ink.input;Ink.input.held=null;commit(label);Ink.input.held=held;},700);}; // a late save of the last move does not end the next one
  const save=label=>{clearTimeout(timer);commit(label);};
  // ---------- small parts ----------
  function input(parent,name,value,max,change,done=name){
@@ -137,7 +137,7 @@ function mount(ui){
   const other=first=>{const list=R.rows(r).filter(q=>q.kind==='fn'&&q.i!==r.sel);select('Druga funkcija',[first,...list.map(q=>q.name+'(x)')],Math.max(0,list.findIndex(q=>q.i===r.with)+1),v=>{r.with=v?list[v-1].i:-1;save('Druga funkcija');show();},form);};
   if(r.tool===0){
    xField=labelled(form,'x',N(r.x).replace('−','-'),v=>{const n=reading(v);if(Number.isFinite(n)&&Math.abs(n)<=1e8){r.x=n;show();paint();}});
-   const near=(name,list)=>{const b=action(form,name,()=>{const o=R.tour(r);if(o.error)return report(o.error);const p=list(o).sort((a,b)=>a-b);if(!p.length)return report('U ovom prikazu toga nema.');r.x=p.find(x=>x>r.x+1e-9*(1+Math.abs(x)))??p[0];xField.value=N(r.x,12).replace('−','-');save(name);show();});return b;};
+   const near=(name,list)=>{const b=action(form,name,()=>{const o=R.tour(r);if(o.error)return report(o.error);const p=list(o).sort((a,b)=>a-b);if(!p.length)return report([o.warnings.length?'U ovom prikazu to nije nađeno.':'U ovom prikazu toga nema.',...o.warnings].join(' '));r.x=p.find(x=>x>r.x+1e-9*(1+Math.abs(x)))??p[0];xField.value=N(r.x,12).replace('−','-');save(name);show();});return b;};
    near('Nultočka',o=>[...o.zeros]);near('Ekstrem',o=>o.extrema.map(p=>p.x));near('Infleksija',o=>o.inflections.map(p=>p.x));
   }
   if(r.tool===2){text('od','a');text('do','b');other('os x');}
@@ -174,12 +174,12 @@ function mount(ui){
   say(result,'Dodirni graf ili povuci točku da promijeniš x. '+(o.rounded?'Koeficijenti tangente ili normale zaokruženi su na 6 znamenaka.':''));
  }
  function showStudy(){
-  const o=R.tour(r);if(o.error)return problem(o);const f=o.q.name,pt=p=>'('+exactly(p.x)+'; '+exactly(p.y)+')',or=(l,t)=>l.length?l:t,spans=(l,s)=>l.filter(q=>q.s===s).map(q=>range(q.l,q.r)).join(', ');
+  const o=R.tour(r);if(o.error)return problem(o);const f=o.q.name,pt=p=>'('+at(p.x,o.rough.has(p.x))+'; '+at(p.y,o.rough.has(p.x))+')',or=(l,t)=>l.length?l:t,spans=(l,s)=>l.filter(q=>q.s===s).map(q=>range(q.l,q.r)).join(', ');
   const breaks=o.breaks.filter(q=>q.kind!=='smooth'&&q.kind!=='wild').map(q=>'x = '+exactly(q.x)+': '+({pole:'okomita asimptota',hole:'rupa, limes je '+N(q.y),jump:'skok'+(q.left.v!==undefined&&q.right.v!==undefined?' s '+N(q.left.v)+' na '+N(q.right.v):''),edge:'rub područja definicije',point:'izdvojena točka'})[q.kind]+(q.defined?'':' (nije u domeni)'));
   const lines=o.lines.map(l=>l.x!==undefined?'x = '+exactly(l.x):'y = '+(l.k?(l.k===1?'':l.k===-1?'−':N(l.k))+'x'+(l.l?(l.l<0?' − ':' + ')+N(Math.abs(l.l)):''):exactly(l.l))+(l.side>0?' (desno)':' (lijevo)'));
   const rise=spans(o.monotone,1),fall=spans(o.monotone,-1),up=spans(o.bend,1),down=spans(o.bend,-1);
   for(const w of o.warnings)say(result,w,'mat14error');
-  facts([['Prekidi i rubovi domene',or(breaks,'nema')],['Parnost',o.parity||'ni parna ni neparna'],['Nultočke',or([...o.zeros.map(x=>exactly(x)),...o.zeroSpans.map(q=>'cijeli interval '+range(...q))],'nema')],
+  facts([['Prekidi i rubovi domene',or(breaks,'nema')],['Parnost',o.parity||'ni parna ni neparna'],['Nultočke',or([...o.zeros.map(x=>at(x,o.rough.has(x))),...o.zeroSpans.map(q=>'cijeli interval '+range(...q))],'nema')],
    ['Ekstremi',or(o.extrema.map(p=>(p.kind==='max'?'lokalni maksimum ':'lokalni minimum ')+pt(p)+(p.corner?', šiljak':'')),'nema')],['Raste',rise||'nigdje'],['Pada',fall||'nigdje'],
    ['Infleksije',or(o.inflections.map(pt),'nema')],['Konveksna (∪)',up||'nigdje'],['Konkavna (∩)',down||'nigdje'],['Asimptote',or(lines,'nije nađena')],[f+"'(x)",o.d1?tree(o.d1.raw||I.derivative(o.q.raw).raw):'preduga za prikaz']]);
   say(result,'Pretražen je samo prikazani dio osi x, od '+N(o.a,4)+' do '+N(o.b,4)+'. Pomakni ili uvećaj graf za drugi interval. Vrijednosti su izračunate brojčano, a razlomci, korijeni i π prepoznati iz njih.');
@@ -204,7 +204,7 @@ function mount(ui){
  }
  function showCross(){
   const o=R.crossings(r);if(o.error)return problem(o);
-  const found=[...o.points.map(p=>'('+exactly(p.x)+'; '+exactly(p.y)+')'),...o.spans.map(q=>'poklapaju se na '+range(...q))];
+  const found=[...o.points.map(p=>'('+at(p.x,p.rough)+'; '+at(p.y,p.rough)+')'),...o.spans.map(q=>'poklapaju se na '+range(...q))];
   for(const w of o.warnings)say(result,w,'mat14error');
   facts([[o.q.name+'(x) = '+o.g.name+'(x)',found.length?found:'nema sjecišta u prikazu']]);
   say(result,'Traži se samo u prikazanom dijelu osi x, od '+N(r.view[0],4)+' do '+N(r.view[1],4)+'.');
@@ -289,17 +289,29 @@ function mount(ui){
  }
  function settle(){R.setMoving(false);show();paint();}
  // ---------- hands on the graph: one finger moves the graph or the point, two fingers zoom, the pen or the writing mode writes ----------
- const down=new Map();let act=null,start=null,mark=null,moved=false;
+ const down=new Map();let act=null,start=null,mark=null,moved=false,from=null;
+ const unmark=()=>{const i=r.ink.indexOf(mark);if(i>=0)r.ink.splice(i,1);mark=null;};
  const world=([x,y])=>[r.view[0]+(r.view[1]-r.view[0])*x/600,r.view[3]-(r.view[3]-r.view[2])*y/360];
  const setX=x=>{const w=(r.view[1]-r.view[0])/600,step=10**Math.floor(Math.log10(w*4));r.x=+(Math.round(x/step)*step).toPrecision(12);};
  const nearPoint=p=>{if(r.tool)return false;const o=R.point(r);if(o.error||Number.isNaN(o.y))return false;const [a,b,c,d]=r.view,x=(o.x-a)/(b-a)*600,y=360-(o.y-c)/(d-c)*360,k=600/Math.max(1,canvas.clientWidth);return Math.hypot(p[0]-x,p[1]-y)<24*k;};
  function pinch(){const [p,q]=[...down.values()];return {d:Math.max(8,Math.hypot(p[0]-q[0],p[1]-q[1])),c:[(p[0]+q[0])/2,(p[1]+q[1])/2],view:[...r.view]};}
  canvas.onpointerdown=e=>{
-  if(r.tab||e.button!==0||down.size>1)return;
-  const role=typeof Ink==='undefined'?'draw':Ink.input.role(e);if(role==='ignore')return;
+  if(r.tab||e.button!==0)return;
+  const role=Ink.input.role(e);if(role==='ignore'||down.size>1)return;
+  // The last finger of a finished zoom does not start another one with the pen.
+  if(e.pointerType==='pen'&&act==='pinch'){act=null;down.clear();settle();later('Pomak prikaza');}
   e.preventDefault();const p=point(e);down.set(e.pointerId,p);try{canvas.setPointerCapture(e.pointerId);}catch{/* the pointer is already gone */}
-  if(down.size===2){if(mark){r.ink.pop();mark=null;}act='pinch';start=pinch();R.setMoving(true);return;}
+  const first=down.size===1;if(first)from={view:[...r.view],x:r.x};
+  const give=pen=>{
+   if(pen&&act==='pinch'&&moved){Ink.input.hold(e,give);return;} // two fingers that really moved are a zoom, not a palm
+   const was=act;act=null;down.clear();if(was)R.setMoving(false);
+   if(pen){unmark();if(was)r.view=from.view;if(was==='point'){r.x=from.x;show();}paint();}
+   mark=null;canvas.style.cursor=mode?'crosshair':'grab';
+  };
+  Ink.input.hold(e,give);
+  if(!first){unmark();moved=false;act='pinch';start=pinch();R.setMoving(true);return;}
   moved=false;start={p,view:[...r.view]};
+  if(mode&&role==='navigate')report('Uz olovku prst pomiče graf, a ne piše.');
   if(e.pointerType==='pen'||mode&&role==='draw'){
    if(r.ink.length>=300){report('Na grafu je 300 poteza. Ukloni neki za nastavak.');act=null;return;}
    act='ink';r.ink.push(mark={color:ink,pts:[world(p)]});paint();
@@ -308,7 +320,7 @@ function mount(ui){
  canvas.onpointermove=e=>{
   if(!down.has(e.pointerId))return;const p=point(e);down.set(e.pointerId,p);
   if(act==='pinch'){
-   if(down.size<2)return;const n=pinch();r.view=[...start.view];const k=start.d/n.d;zoom(k,...start.c);const v=[...r.view],dx=(n.c[0]-start.c[0])/600*(v[1]-v[0]),dy=(n.c[1]-start.c[1])/360*(v[3]-v[2]),w=[v[0]-dx,v[1]-dx,v[2]+dy,v[3]+dy];
+   if(down.size<2)return;const n=pinch();if(Math.max(Math.abs(n.d-start.d),Math.hypot(n.c[0]-start.c[0],n.c[1]-start.c[1]))>12)moved=true;r.view=[...start.view];const k=start.d/n.d;zoom(k,...start.c);const v=[...r.view],dx=(n.c[0]-start.c[0])/600*(v[1]-v[0]),dy=(n.c[1]-start.c[1])/360*(v[3]-v[2]),w=[v[0]-dx,v[1]-dx,v[2]+dy,v[3]+dy];
    if(R.validView(w))r.view=w;paint();return;
   }
   if(Math.hypot(p[0]-start.p[0],p[1]-start.p[1])>4)moved=true;
