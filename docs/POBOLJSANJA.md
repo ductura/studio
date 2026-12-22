@@ -1161,3 +1161,23 @@ Studio Tablica, prvi dio (jezgra): `src/js/tabljezgra.js` čita i računa formul
 Studio Tablica, drugi dio (funkcije): `src/js/tablfunkcije.js` dodaje oko 200 naziva funkcija (računske, uvjetne, pretraživanje, tekst, datumi, statistika, financije). Raspodjele uzima iz `StatJezgra`, pa je `statjezgra.js` sada zasebna lijena skupina o kojoj ovise `statistika` i `tablica`. 413 formula uspoređeno je s LibreOfficeom 24.2.7; gdje se Excel razlikuje (uglavnom vrsta pogreške i logičke vrijednosti u rasponu), razlog je u `slucajevi.json`. `XLOOKUP` i `XMATCH` LibreOffice 24.2 nema, pa ih test uspoređuje s `VLOOKUP` i `MATCH`. `RAND` ovisi o sjemenu, da spremljeni korak uvijek prikazuje iste brojeve. Nema: `OFFSET`, `INDIRECT`, funkcija koje vraćaju više ćelija (`FILTER`, `SORT`, `UNIQUE`, `TRANSPOSE`, `FREQUENCY`) ni funkcija baze podataka. Računanje ima gornju granicu (`WORK` u jezgri): broji pročitane ćelije i korake, ne vrijeme, pa isti dokument svugdje daje isto. Jedna formula smije potrošiti trećinu, a ćelije preko granice pišu `#PREVIŠE!`. Zato ni upisana formula ni otvorena datoteka ne mogu zamrznuti stranicu. Zbroj binomne, Poissonove i hipergeometrijske razdiobe radi do varijance od milijun, a t, F i hi-kvadrat do milijun stupnjeva slobode; preko toga rezultat je `#NUM!`.
 
 Studio Tablica, treći dio (datoteke): `src/js/tablxlsx.js` čita i piše `.xlsx` i CSV, bez nove ovisnosti. Zapis koristi zip iz `paket12.js`, a za čitanje je dodan mali čitač koji raspakirava s `DecompressionStream`. Nepouzdana datoteka ima granice: 15 MB, 3000 dijelova, 45 MB po dijelu i 90 MB ukupno raspakirano, dubina XML-a 100, 20.000 ćelija. XML s `DOCTYPE` se odbija, vanjske se poveznice ne otvaraju, a makronaredbe se ne prenose. Popis onoga što nije preneseno vraća se uz podatke, i svaka se formula usporedi s rezultatom upisanim u datoteci. Vlastiti zapis ponovno je izračunao LibreOffice (`python3 test/fixtures/tablica/knjiga.py zapis.xlsx`). U stvarnom Excelu datoteke nisu otvorene.
+
+## Prijedlog: zadnja vrijednost pri ponovnom učitavanju (nije izvedeno)
+
+Stanje: studiji sada spremaju upisano na Natrag, odlazak u pozadinu i `pagehide`. Ostaje jedan slučaj: student upiše vrijednost i odmah ponovno učita ili zatvori karticu. `commit8` (`devices.js`) najprije čita zapis (provjera sukoba), pa tek u odgovoru piše, a stranica koja odlazi taj odgovor možda više ne dočeka. Sada se dok upis traje pita „napustiti stranicu?”; tko ostane, ne gubi ništa.
+
+Dva rješenja:
+
+- (a) Upis bez čitanja pri odlasku: samo dok ova kartica drži rad i poznata joj je zadnja revizija, `put` se šalje odmah i transakcija zatvara s `commit()`. Provjera revizije mora ostati nedjeljiva: ako se ne može provjeriti, ne piše se. Bez čitanja to nije moguće u samom IndexedDB-u, pa zaštita od prepisivanja ovisi isključivo o bravi. U kanalnom načinu (bez Web Locksa) brava je dogovor, ne jamstvo.
+- (b) Mali sinkroni dnevnik zadnjeg nespremljenog stanja u `localStorage`, pisan na `pagehide` i `beforeunload`. Pri sljedećem otvaranju ne primjenjuje se sam ako je zapis u bazi noviji ili rad drži druga kartica, nego se nudi. Briše se čim je upis potvrđen, uz brisanje bilješke i svih podataka, nakon 30 dana i kad bilješke više nema. Ne ulazi ni u koji izvoz. Pravila čišćenja i kod mogu biti isti kao za nacrte dijaloga (`Nacrt`).
+
+| Slučaj | (a) | (b) |
+| --- | --- | --- |
+| Pun uređaj | upis pada kao i inače; u memoriji nestaje sa stranicom | `localStorage` ima zasebnu, manju kvotu (oko 5 MB); zapis može uspjeti i kad baza ne može, ali to nije jamstvo |
+| Dvije kartice | opasnost: prepisivanje novijeg stanja ako brava ne vrijedi | nema prepisivanja: stanje se nudi, ne nameće |
+| Privatni prozor | isto kao danas; sve nestaje sa zatvaranjem prozora | isto; dnevnik nestaje s prozorom, a preživi samo ponovno učitavanje |
+| Veličina | cijeli zapis | samo zadnja izmjena studija ili polja, ne cijeli rad |
+
+Preporuka: (b). Ne dira put koji čuva od gubitka u dvije kartice i koristi već izvedena pravila čišćenja. (a) razmotriti tek ako mjerenja pokažu da (b) ne stigne upisati.
+
+Nije mjereno. Prije odluke treba u Chromiumu, WebKitu i Firefoxu izmjeriti stiže li upis iz `pagehide` pri ponovnom učitavanju i zatvaranju kartice, za (a) i za (b), uz kritički pregled.
