@@ -137,6 +137,8 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
+Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
+
 ## Oznaka bloka i duplikati
 
 ```

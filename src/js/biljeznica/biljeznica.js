@@ -390,9 +390,12 @@ function plainCopy8(d,back,run){
   el('strong',d.name,b,'name8');
   el('p','Datoteka .json nije šifrirana. Svatko tko je dobije može je pročitati bez koda. Zadana je šifrirana kopija (.dkopija).',b);
   el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);
-  const label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
+  // Sharing goes to someone else, so it asks about collected answers; a copy for oneself has them and says so.
+  const ask=run&&Pro10.hasData(payload(d)),label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
-  const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run();else{close();backup(d);}},'minor',b);go.disabled=true;
+  const data=ask?Pro10.choose(b):null;
+  if(ask)el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',b);else Pro10.tell(d,b);
+  const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run(!data||data.checked);else{close();backup(d);}},'minor',b);go.disabled=true;
   yes.onchange=()=>{go.disabled=!yes.checked;};
   btn('Natrag',back||close,'primary',b);
 }
