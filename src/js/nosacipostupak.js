@@ -6,7 +6,8 @@ const {letter,cis,length,value}=Nosaci;
 const zero=(x,scale)=>Math.abs(x)<=1e-9*Math.max(1,scale);
 function fmt(x,digits=4){
  if(!Number.isFinite(x))return '?';
- let v=Number(x.toPrecision(digits));if(Math.abs(v)<1e-9)v=0;
+ // The tiny push makes 28.125 and 28.124999999998 print the same.
+ let v=Number((x*(1+1e-10)).toPrecision(digits));if(Math.abs(v)<1e-9)v=0;
  return v.toLocaleString('hr-HR',{maximumSignificantDigits:digits,useGrouping:Math.abs(v)>=10000}).replace(/[-\u2212]/,'\u2212');
 }
 // Joins signed terms: [[-1,'3 · 2'],[1,'B_y · 6']] -> "−3 · 2 + B_y · 6".

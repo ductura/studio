@@ -125,8 +125,8 @@ const Izvoz12=(()=>{
    }
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
-     const media=list.filter(s=>s.media).at(-1)?.media;
-     const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:s.media?'snapshot':'edit'}));
+     const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
+     const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
      const files=codeFiles(media);
      if(files){
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
@@ -141,15 +141,15 @@ const Izvoz12=(()=>{
          },events);
        rows.at(-1).data=Pro10.held(media.mode,media.state);
      }else{
-       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=ink?'ink':'sketch';
-       add('Skice, modeli i kôd',kind,(ink?'Rukopis · list ':'Skica ')+n,
+       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
+       add('Skice, modeli i kôd',kind,naziv,
          async()=>{
            await Media.load({strokes:list});
-           const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(kind==='ink'?'rukopis.png':'skica.png',shot)];
-           if(!list.some(s=>s.tool==='eraser')){
+           const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(pdf?'stranica.png':kind==='ink'?'rukopis.png':'skica.png',shot)];
+           if(!pdf&&!list.some(s=>s.tool==='eraser')){
              try{assets.push({name:kind==='ink'?'rukopis.svg':'skica.svg',type:'image/svg+xml',bytes:utf8(Design.svg(list,d.studio,d.ratio||50,palette[1]))});}catch{}
            }
-           return {kind,title:(ink?'Rukopis · list ':'Skica ')+n,data:{units:d.studio||null,ratio:d.ratio||null},assets};
+           return {kind,title:naziv,data:{units:d.studio||null,ratio:d.ratio||null},assets};
          },events);
      }
    }

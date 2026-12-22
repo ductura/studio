@@ -111,6 +111,25 @@ test('go() koji preglednik ne izvrši: nakon isteka čita se položaj i pokušav
   assert.ok(c.index() >= 1);
 });
 
+test('spor go(): zakašnjeli popstate nije korisnikov Natrag, a pravi Natrag poslije toga jest', () => {
+  const b = preglednik(); const p = nova(b); const user = []; p.onUser((now) => user.push(now));
+  p.want(1); p.want(0); p.want(1); // dijalog zatvoren, pa odmah otvoren novi
+  const slow = b.queue.splice(0); b.settle(); // istek prije nego što je go() izvršen
+  b.queue.push(...slow); b.settle();
+  assert.deepEqual(user, []); assert.equal(b.history.state.ux13, 1); assert.equal(p.state().real, 1); assert.equal(b.left(), false);
+  b.fire(-1);
+  assert.deepEqual(user, [0]);
+});
+
+test('relativni go() čeka dulje od apsolutnog povratka, da se spor pomak ne udvostruči', () => {
+  for (const [navigation, ms] of [[false, 10000], [true, 1500]]) {
+    const b = preglednik(); const waits = [];
+    const p = nova(b, { navigation: navigation ? b.navigation : null, setTimeout: (f, t) => { waits.push(t); return b.clock.setTimeout(f); } });
+    p.want(1); p.want(0);
+    assert.deepEqual(waits, [ms]); b.settle(); assert.equal(b.left(), false);
+  }
+});
+
 test('replaceState drugih skripti čuva oznaku zapisa; zapis iz prethodnog učitavanja postaje temelj', () => {
   const b = preglednik(); const p = nova(b);
   p.want(1); b.history.replaceState(null, '', '/');

@@ -398,6 +398,22 @@ test('Recovery11: najviše 8 kopija po radu i 128 MB, odbijanje prevelike', () =
   assert.ok(R.eviction(big, { project: 'z', size: 60e6 }).includes('a'));
 });
 
+test('Recovery11: iznimka u povratnom pozivu baze odbija obećanje i kad preglednik ne javi abort ni complete (WebKit)', async () => {
+  let aborted = 0;
+  const request = (result) => { const r = new EventTarget(); if (result) Object.defineProperty(r, 'result', { get: result }); return r; };
+  const later = (r) => { setTimeout(() => (r.onsuccess ? r.onsuccess() : r.dispatchEvent(new Event('success')))); return r; };
+  const store = { getAll: () => later(request(() => { throw Error('proba'); })), index: () => ({ getAllKeys: () => later(request(() => { throw Error('indeks'); })) }), put() {}, delete() {} };
+  const db = { close() {}, transaction: () => ({ objectStore: () => store, abort() { aborted++; } }) };
+  const g = vm.createContext({ console, setTimeout, clearTimeout, session: 'proba', module: { exports: {} }, IDBKeyRange: { bound() {} },
+    indexedDB: { open: () => { const r = { result: db }; setTimeout(() => r.onsuccess()); return r; }, databases: async () => [{ name: 'proba.recovery.v11' }] } });
+  vm.runInContext(readFileSync(join(root, 'src/js/recovery11.js'), 'utf8') + '\nglobalThis.R=Recovery11;', g);
+  const settled = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => ok('visi'), 500))]);
+  await assert.rejects(settled(g.R.catalog()), /proba/);
+  assert.equal(aborted, 1);
+  assert.equal(await settled(g.R.purge('x')), false, 'brisanje kroz indeks');
+  assert.equal(aborted, 2);
+});
+
 test('Recovery11.delay: prva kopija odmah, serije izmjena se spajaju', () => {
   const R = X.recovery11;
   assert.equal(R.delay(0, 0, 0, 5000), 0);

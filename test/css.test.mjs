@@ -63,7 +63,7 @@ const IMPORTANT_OK = new Set([
   '|#dialog:focus-visible|outline',
   '|.srOnly13|position',
   '|html.kbd13 dialog[open]|max-height',
-  '@media (orientation:landscape) and (max-height:500px) and (pointer:coarse)|body:not(.traka13) :is(footer#player,#sketchBar,#statusLine)|display',
+  '@media (orientation:landscape) and (max-height:500px) and (pointer:coarse)|body:not(.ladica13) :is(footer#player,#sketchBar,#statusLine)|display',
 ]);
 const IMPORTANT_MEDIA_OK = [/^@media \(prefers-reduced-motion:reduce\)$/, /^@media print$/];
 

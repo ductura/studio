@@ -10,15 +10,17 @@
 //    istodobna tipka Natrag korisnika (go() je relativan) ne može odvesti ispod temelja. Iznimka je WebKit (Safari i svi
 //    preglednici na iOS-u): u WebKitu 26 traverseTo ne pomakne povijest ni ne javi pogrešku, a stranica se povremeno
 //    sruši (P-040, test/e2e/povijest.mjs), pa se tamo nikad ne zove i vraća se s go(-n);
+//  - go() je relativan, pa se ponavlja tek nakon 10 s: dva spora go(-1) na opterećenom uređaju izvela bi stranicu iz aplikacije;
+//  - popstate koji stigne nakon isteka vlastitog pomaka i dalje je naš, a ne korisnikov Natrag (zatvorio bi novi dijalog);
 //  - popstate bez vlastitog go() (tipka Natrag ili Naprijed) samo usklađuje real i javlja se pretplatniku.
 const Povijest13=(()=>{
  const KEY='ux13';
  function create(env={}){
   const hist=env.history||history,win=env.win||window,timer=env.setTimeout||setTimeout,clear=env.clearTimeout||clearTimeout;
-  const wait=env.timeout||1500,limit=3;
+  const wait=env.timeout||1500,waitGo=env.timeout||10000,limit=3,clock=env.now||(()=>Date.now());
   const webkit=win&&win.navigator&&win.navigator.vendor==='Apple Computer, Inc.';
   const nav=env.navigation!==undefined?env.navigation:(win&&!webkit&&win.navigation)||null;
-  let real=0,want=0,pending=0,timeout=null,retries=0,dead=false,userCb=()=>{};
+  let real=0,want=0,pending=0,timeout=null,retries=0,dead=false,late=0,userCb=()=>{};
   const marker=()=>{try{const s=hist.state,m=s&&typeof s==='object'?s[KEY]:0;return Number.isInteger(m)&&m>0?m:0;}catch{return 0;}};
   // Zapis koji je ostao iz prethodnog učitavanja iste stranice (reload) postaje temelj, bez promjene adrese.
   if(marker()>0){try{hist.replaceState(null,'');}catch{}}
@@ -46,8 +48,9 @@ const Povijest13=(()=>{
   }
   function traverse(n,target){
    const key=keyFor(target);
+   timeout=timer(expire,key!==null?wait:waitGo);
    if(key!==null){
-    try{const r=nav.traverseTo(key);if(r){if(r.finished&&r.finished.catch)r.finished.catch(()=>{});if(r.committed&&r.committed.catch)r.committed.catch(()=>{});}return;}catch{}
+    try{const r=nav.traverseTo(key);if(r){if(r.finished&&r.finished.catch)r.finished.catch(()=>{});if(r.committed&&r.committed.catch)r.committed.catch(()=>{});}return;}catch{clear(timeout);timeout=timer(expire,waitGo);}
    }
    hist.go(-n);
   }
@@ -58,7 +61,7 @@ const Povijest13=(()=>{
      try{hist.pushState({[KEY]:real+1},'');real++;note(real);}catch{dead=true;}
     }else if(real>want){
      const n=Math.min(real-want,real);
-     pending=n;timeout=timer(expire,wait);
+     pending=n;
      try{traverse(n,real-n);}catch{settle();dead=true;}
      return;
     }else return;
@@ -66,12 +69,14 @@ const Povijest13=(()=>{
   }
   function expire(){
    // go() nije donio popstate: stvarni položaj je u history.state, a nekoliko puta pokušavamo ponovno.
-   timeout=null;pending=0;real=marker();
+   timeout=null;pending=0;real=marker();late=clock();
    if(++retries<=limit)pump();
   }
   function onPop(){
    const now=marker();
    if(pending){settle();retries=0;real=now;pump();return;}
+   if(late&&clock()-late<waitGo){late=0;real=now;pump();return;}
+   late=0;
    const old=real;real=now;
    if(now!==old){try{userCb(now,old);}catch{}}
    pump();
