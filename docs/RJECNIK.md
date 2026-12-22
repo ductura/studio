@@ -12,6 +12,8 @@ Jedan naziv za isti pojam kroz cijelo sučelje (P-037). Novi tekstovi koriste sa
 | varijanta | Račvanje rada iz povijesti ili ogledne kuće, vlastita povijest | "Nova varijanta", "Otvori varijantu" | "Nova kopija", "Kopiraj bilješku" |
 | kopija | Datoteka s osobnom kopijom projekta | "Šifrirana kopija" (`.dkopija`), "Nešifrirana kopija (.json)", "Uvezi kopiju" | "Privatna kopija", "Uvezi bilješku", "Otvori kopiju s uređaja" |
 | paket | Datoteka `.ductura` s odabranim blokovima i otiscima za glavnu Ducturu | "Izvezi za Ducturu", "paket" | "kopija" za taj paket |
+| formula | Matematički izraz u tekstu bilješke | "Formula", "Zapis formule", "Uredi formulu", "Ukloni formulu" | "jednadžba" u sučelju |
+| popis za označavanje | Popis čije stavke imaju kućicu | "Popis za označavanje", "stavka", "Označi stavku" | "lista zadataka", "checklista" |
 
 ## Radnje
 

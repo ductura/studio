@@ -126,6 +126,16 @@ Od P-088 rječnik ima i tri oznake s imenom iz zatvorenog popisa (`Draft.INKS`, 
 | `<div data-box="…">` okvir, samo na vrhu bilješke, sadrži cijele odlomke | `definition`, `exam`, `example`, `note`, `question` |
 | `<table><tbody><tr>` s ćelijama `<th>` i `<td>` | bez atributa; na vrhu bilješke ili u okviru, svi redci iste duljine, u ćeliji samo tekst, oznake i `<br>`, zaglavlje je samo cijeli prvi redak |
 
+Inačica 15 dodaje formule i popise za označavanje:
+
+| Oznaka | Značenje |
+| --- | --- |
+| `<span data-math="">` | formula; unutra je samo upisani zapis (najviše 400 znakova, `Draft.MAX_MATH`), bez oznaka |
+| `<ul data-check="">` | popis za označavanje |
+| `<li data-done="">` | označena stavka tog popisa |
+
+Crtež formule nije u zapisu: `formula14.js` ga pri prikazu slaže kao MathML u shadow rootu, pa pretraga, brojač riječi i povijest čitaju upisani zapis. Pri kopiranju i izrezivanju u međuspremnik ide zapis, ne crtež. Word dobiva jednadžbu (Office Math), a zapis koji se ne može pročitati ostaje običan tekst. U popisu za označavanje Word, paket i kopirani običan tekst stanje nose znakom ☐ ili ☑ ispred stavke.
+
 Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
 
 Izmjena `edits[i]`:
@@ -142,12 +152,12 @@ Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače grešk
 
 ### 4.1. Inačica rječnika i starija aplikacija
 
-`Draft.version(d)` je 14 ako tekst ili njegova povijest sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+`Draft.version(d)` je 15 ako tekst ili njegova povijest sadrži formulu ili popis za označavanje, 14 ako sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
 
 | Gdje | Što radi inačica koja ne poznaje oznaku |
 | --- | --- |
-| Ista baza (vraćena stara inačica, stara kartica) | `_log13.v` je 13 ili 14 umjesto 1, pa `Pohrana13.assemble` baca prije otvaranja. Zapis ostaje netaknut u bazi i pojavljuje se u „Nečitljivi zapisi”; nova inačica ga opet otvara |
-| Šifrirana kopija jednog rada | zaglavlje ima verziju 2 ili 3, pa stara inačica javlja da je kopiju izradila novija inačica Studija |
+| Ista baza (vraćena stara inačica, stara kartica) | `_log13.v` je 13, 14 ili 15 umjesto 1, pa `Pohrana13.assemble` baca prije otvaranja. Zapis ostaje netaknut u bazi i pojavljuje se u „Nečitljivi zapisi”; nova inačica ga opet otvara |
+| Šifrirana kopija jednog rada | zaglavlje ima verziju 2, 3 ili 4, pa stara inačica javlja da je kopiju izradila novija inačica Studija |
 | Nešifrirana kopija, kopija cijele bilježnice, usklađivanje | `Draft.validate` odbija tekst; ništa se ne uvozi, ostali radovi iz bilježnice se uvoze |
 
 Bez oznake u `_log13` stara bi inačica rad prihvatila, a zatim bi pri otvaranju pala s tekstom drugog rada na zaslonu i mogla bi ga spremiti preko novoga. Novi elementi rječnika zato uvijek podižu `Draft.VERSION`, a `TOP8` u `devices.js` ide s njim.
