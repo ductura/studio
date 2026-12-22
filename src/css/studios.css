@@ -1080,6 +1080,7 @@
 /* Stručni obrasci (obrasciui.js) */
 #contents .obrTools{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;justify-items:start}
 #contents .obrTools>*{min-width:0;max-width:100%}
+#dialog[data-page=pro10] #contents:has(.obrTools) :is(.obrTabs,.obrTools,.proForm10) :is(button,select){min-height:44px}
 .obrTabs[hidden]{display:none}
 .obrPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;width:100%}
 .obrCard{display:grid;gap:7px;align-content:start;padding:14px;border:1px solid var(--white-15);border-radius:12px}
@@ -1087,31 +1088,29 @@
 .obrCardHead svg{width:22px;height:22px;flex:none;color:var(--gold)}
 #contents .obrCard :is(h3,p,small){margin:0}
 #contents .obrCard h3{font-size:17px}
-#contents .obrCard .f10action{min-height:44px}
 .obrPart{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;width:100%;align-items:center}
-#contents .obrPart label{display:block}
-#contents .obrPart select{width:100%;min-height:44px}
-#contents .obrPart .f10action{min-height:44px}
+#contents .obrPart label.f10field{display:block}
+#contents .obrPart label.f10field select{width:100%;max-width:100%}
 .obrFields,.obrList{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%}
 #contents .obrList{gap:8px}
 #contents .obrList p{margin:0}
-#contents .obrFields .f10field{display:grid;gap:5px;font-size:14px}
-#contents .obrFields .f10field :is(input,select,textarea){width:100%;min-height:44px}
+#contents .obrFields label.f10field{display:grid;align-items:start;gap:5px;font-size:14px}
+#contents .obrFields label.f10field :is(input,select,textarea){width:100%;max-width:100%;min-height:44px}
 #contents .obrFields textarea{resize:vertical;line-height:1.45;overflow-y:auto}
 #contents .obrFields small{color:var(--c-c5c6c7);font-size:13px;margin:0}
 .obrItem{border:1px solid var(--white-15);border-radius:12px;scroll-margin:8px}
 .obrItem .obrFields{padding:4px 12px 12px;width:auto}
-#dialog[data-page=pro10] #contents .obrHead{display:flex;align-items:baseline;justify-content:flex-start;gap:9px;width:100%;min-height:48px;padding:9px 12px;border:0;border-radius:12px;background:none;text-align:left;overflow-wrap:anywhere}
+#dialog[data-page=pro10] #contents .obrHead{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;padding:9px 12px;border:0;border-radius:12px;background:none;text-align:left;overflow-wrap:anywhere}
 #contents .obrHead strong{color:var(--gold);flex:none}
 #contents .obrHead span{min-width:0;flex:1}
 #contents .obrHead small{color:var(--gold);font-size:13px;flex:none;margin:0}
-#contents .obrFields .f10row .f10action{min-height:44px}
 #contents .obrFields .statChips .f10action{text-align:left;overflow-wrap:anywhere}
 .obrChecks{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-#dialog[data-page=pro10] #contents .obrChecks button{display:flex;align-items:baseline;justify-content:flex-start;gap:9px;width:100%;min-height:44px;text-align:left;overflow-wrap:anywhere}
+#dialog[data-page=pro10] #contents .obrChecks button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;text-align:left;overflow-wrap:anywhere}
 #contents .obrChecks strong{color:var(--gold);flex:none}
 #contents .obrChecks span{min-width:0}
 #contents .obrChecks button[aria-current]{border-color:var(--gold-66)}
+#contents .obrSide{margin:0;font-size:16px}
 #contents .obrStatus{margin:0;font-variant-numeric:tabular-nums}
 #contents .obrTrace{width:100%}
 #contents .obrTrace h3{margin:0 0 6px;font-size:16px}
@@ -1130,20 +1129,21 @@
 .obrDoc table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 .8em;font-size:.86em;line-height:1.35}
 .obrDoc :is(th,td){padding:.3em .45em;border:1px solid var(--muted);text-align:left;vertical-align:top;font-weight:400;overflow-wrap:anywhere}
 .obrDoc :is(thead th,.obr-pairs th){font-weight:600;background:#ededed}
-.obrDoc mark{color:inherit;background:#ffe88a}
+:is(#contents,#print13) .obrDoc mark,#print13.obrDoc mark{color:inherit;background:#ffe88a}
 #dialog #contents .obrDoc .obr-sub{padding-left:1.8em}
 #dialog #contents .obrDoc .obr-note{font-style:italic;font-size:.9em}
 #dialog #contents .obrDoc .obr-right{text-align:right}
 #dialog #contents .obrDoc .obr-strong{font-weight:600}
 @media(max-width:735px){
- .obrPage table{table-layout:auto;min-width:520px}
+ .obrPage table:not(.obr-pairs){table-layout:auto;min-width:520px}
  #contents .obrPart{grid-template-columns:1fr 1fr}
- #contents .obrPart label{grid-column:1/-1;grid-row:1}
+ #contents .obrPart label.f10field{grid-column:1/-1;grid-row:1}
 }
 @media(max-height:500px) and (orientation:landscape){
  #dialog[data-page=pro10] #contents:has(.obrTools):has(.proView10[hidden]){grid-template-columns:minmax(0,1.6fr) minmax(236px,1fr)}
  #dialog[data-page=pro10] .obrTabs{grid-column:1/-1}
- #dialog[data-page=pro10] .proView10[hidden]~.obrTools{grid-area:3/1/span 9/2}
+ #dialog[data-page=pro10] .obrTabs:not([hidden])~.proView10[hidden]~.obrTools{grid-area:3/1/span 9/2}
+ #dialog[data-page=pro10] .obrTabs[hidden]~.obrTools{grid-area:2/1/span 9/2}
  #dialog[data-page=pro10] .obrTabs~.proView10:not([hidden]){grid-row:3/span 9}
 }
 @media print{

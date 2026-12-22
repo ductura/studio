@@ -9,12 +9,12 @@ const template=id=>O.templates.get(id),size=n=>typeof Pristup13!=='undefined'?Ma
 const joined=(s,p,r)=>Object.keys(r.l).length>0||O.get(s).parts.some(q=>q.links?.some(l=>l.to===p)&&O.back(s,q.id,p,r.id).length);
 // Boxes and lines of the map for the smallest readable text. Lines join neighbouring columns; the table under the map names the rest.
 function layout(s,font){
- const t=O.get(s),cols=t.columns,W=600,pad=12,gapX=cols.length>3?26:38,w=(W-2*pad-gapX*(cols.length-1))/cols.length,boxes=[],heads=[],at=new Map(),row=font+10;
+ const t=O.get(s),cols=t.columns,W=600,pad=12,gapX=cols.length>3?22:38,w=(W-2*pad-gapX*(cols.length-1))/cols.length,boxes=[],heads=[],at=new Map(),row=font+10;
  cols.forEach((parts,c)=>{
   const x=pad+c*(w+gapX),share=(360-10)/parts.length;
   parts.forEach((p,k)=>{
    const top=8+k*share,list=rows(s,p),room=share-font-14;
-   heads.push({x,y:top+font,w,text:O.part(t,p).name});
+   heads.push({x,y:top+font,w,text:O.part(t,p).short||O.part(t,p).name});
    if(!list.length){heads.push({x,y:top+2*font+12,w,text:'prazno',dim:true});return;}
    const per=Math.max(1,Math.floor(room/row)),lanes=Math.min(w/(font*2.7)>=2?2:1,Math.ceil(list.length/per)),fits=per*lanes,shown=list.length>fits?fits-1:list.length;
    const deep=Math.ceil((list.length>fits?fits:list.length)/lanes),h=Math.min(lanes>1?row:62,room/deep),bw=(w-(lanes-1)*6)/lanes;
@@ -146,7 +146,7 @@ function mount(api){
    more.disabled=rows(s,p.id).length>=O.LIMITS.rows;if(more.disabled)el('small','Najviše '+O.LIMITS.rows+' stavki u jednom dijelu.',tools);
   }
   const side=el('div','',panel,'statStack');
-  after=()=>{tally();side.replaceChildren();if(t.status?.(s))el('p',t.status(s),side,'obrStatus').setAttribute('role','status');checks(side,O.missing(s).filter(m=>m.part===at),'U ovom dijelu nema praznih ni nepovezanih mjesta.');};
+  after=()=>{tally();side.replaceChildren();el('h3','Prazno ili nepovezano ovdje',side,'obrSide');if(t.status?.(s))el('p',t.status(s),side,'obrStatus').setAttribute('role','status');checks(side,O.missing(s).filter(m=>m.part===at),'Nema takvih mjesta koja provjera traži.');};
   after();
   const about=group(t.name,panel);el('p',t.advice,about);
   let sure=false;const swap=action(about,'Zamijeni obrazac',()=>{
@@ -195,7 +195,7 @@ function mount(api){
    if(on.size===1)el('p','Ova stavka nema veza sa susjednim dijelovima.',said);
   }
   canvas.onclick=e=>{const id=hit(s,...point(e));chosen=id===chosen?0:id;pick.value=String(chosen);show();};
-  const line=el('div','',tools,'statPick'),l=el('label','',line,'f10field');el('span','Istakni stavku',l);const pick=el('select','',l);
+  const line=el('div','',tools,'statPick'),l=el('label','',line,'f10field');el('span','Istakni stavku',l);const pick=el('select','',l);pick.setAttribute('aria-label','Istakni stavku');
   el('option','Nijedna',pick).value='0';for(const p of t.columns.flat()){const g=el('optgroup','',pick);g.label=O.part(t,p).name;for(const r of rows(s,p))el('option',code(s,p,r.id)+' '+O.label(s,p,r,50),g).value=String(r.id);if(!g.children.length)g.remove();}
   pick.value=String(chosen);if(pick.selectedIndex<0){pick.value='0';chosen=0;}pick.onchange=()=>{chosen=+pick.value;show();};
   toggle('Svijetla podloga (za ispis)',s.light,v=>{s.light=v;saved('Podloga');},line);
@@ -222,7 +222,7 @@ function mount(api){
  function docTab(){
   const t=T();docAt=Math.min(docAt,t.docs.length-1);
   const bar=el('div','',tools,'statPick');
-  if(t.docs.length>1){const l=el('label','',bar,'f10field');el('span','Dokument',l);const pick=el('select','',l);t.docs.forEach((d,i)=>{el('option',d.name,pick).value=String(i);});pick.value=String(docAt);pick.onchange=()=>{docAt=+pick.value;build();tools.querySelector('select').focus({preventScroll:true});};}
+  if(t.docs.length>1){const l=el('label','',bar,'f10field');el('span','Dokument',l);const pick=el('select','',l);pick.setAttribute('aria-label','Dokument');t.docs.forEach((d,i)=>{el('option',d.name,pick).value=String(i);});pick.value=String(docAt);pick.onchange=()=>{docAt=+pick.value;build();tools.querySelector('select').focus({preventScroll:true});};}
   toggle('Napiši da su osobe i događaji izmišljeni',s.demo,v=>{s.demo=v;saved('Napomena o primjeru');build();},bar);
   const d=t.docs[docAt],list=I.blocks(s,d),n=I.gaps(list);
   const paper=el('div','',tools,'obrPage obrDoc');paper.tabIndex=0;paper.setAttribute('role','region');paper.setAttribute('aria-label','Pregled: '+d.name);I.page(list,paper);

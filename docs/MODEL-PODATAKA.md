@@ -232,3 +232,5 @@ Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis do
 ## Statistika bez podataka
 
 Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+
+Stanje studija `forms` (Stručni obrasci, P-092) je `{v: 1, t, head, rows, next, light, demo}`. `t` je predložak (`law`, `care`, `lesson`, `support`, a prazno dok nije odabran), `head` ima pojedinačna polja, a `rows` popise stavki po dijelu: `{id, f: {polje: tekst}, l: {dio: [id]}}`. Zapisuju se samo ispunjena polja i postojeće veze, pa novo polje predloška ne mijenja stare radove. Oznake (Č1, D2) ne spremaju se nego se računaju iz redoslijeda. `Obrasci.valid` odbija nepoznata polja, veze na nepostojeće stavke i prekoračene granice (40 stavki po dijelu, 200 znakova u retku, 4000 u duljem tekstu).

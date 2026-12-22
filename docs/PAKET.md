@@ -141,6 +141,8 @@ Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG a
 
 Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
 
+Studio Stručni obrasci (`forms`) uz blok `image` nudi i blok `text` za svaki započeti dokument (npr. „Nacrt tužbe · list 1”), u istom formatu `ductura-tekst-1`. Tablica nema svoj stil: redak postaje odlomak `li` oblika „Č1. Činjenica: ... Datum: ...”, a par naziva i vrijednosti odlomak `p` „Naziv: vrijednost”. Nedovršena mjesta ostaju u tekstu kao „[upiši sud]”. Cijelo stanje obrasca s vezama je u `source` bloka `image`.
+
 ## Podrijetlo iz AI alata (`data.ai`)
 
 Odluka vlasnika: nastavnik uz crtež vidi i upit koji je složio Studio, a student prije slanja vidi što je uključeno. Ovdje piše što sučelje Ducture čita i prikazuje te što ne smije zaključiti. Točke označene s „prijedlog Studija” nisu dio te odluke i o njima odlučuje repozitorij Ducture.
