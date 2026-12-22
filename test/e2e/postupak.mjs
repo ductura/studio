@@ -56,6 +56,9 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   await page.waitForFunction(() => /Svi koraci slijede/.test(document.querySelector('.mat14work [role=status]').innerText));
   assert.match(await verdicts.nth(1).innerText(), /Provjereno/, 'piše na čemu presuda počiva');
   assert.equal(await verdicts.nth(1).evaluate((e) => { const s = getComputedStyle(e); return new Set(['Top', 'Right', 'Bottom', 'Left'].map((k) => s[`border${k}Width`] + s[`border${k}Color`])).size; }), 1, 'rub presude je jednak sa svih strana');
+  // riječ između dvije jednadžbe ima razmak s obje strane, mjereno na zaslonu
+  const gaps = await page.locator('.mat14lines .mat14formula').nth(1).evaluate((e) => { const w = e.querySelector('mtext'), r = document.createRange(); r.setStart(w.firstChild, 1); r.setEnd(w.firstChild, 4); const m = r.getBoundingClientRect(), a = w.previousElementSibling.getBoundingClientRect(), b = w.nextElementSibling.getBoundingClientRect(); return [r.toString(), m.left - a.right, b.left - m.right]; });
+  assert.equal(gaps[0], 'ili'); assert.ok(gaps[1] > 2 && gaps[2] > 2, `${width}: razmak oko „ili”: ${gaps}`);
 
   // redak koji se ne može pročitati nije pogrešan
   await line(1).fill('x^2 - 6x = = 0'); await press(button('Provjeri postupak'));

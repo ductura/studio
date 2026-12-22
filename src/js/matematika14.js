@@ -33,7 +33,8 @@ const grid=(m,bar=0)=>fenced('mat14grid',math('mtable',...m.map(r=>math('mtr',..
 // Parts: a string is plain text of the formula ("f(x) = "), a tree from the engine is laid out.
 function formula(parent,...parts){
  const box=el('div','',parent,'mat14formula'),m=math('math');box.tabIndex=0;box.setAttribute('role','group');
- for(const p of parts)if(typeof p==='string')for(const t of p.match(/[A-Za-zčćžšđ]{2,}|\d+(?:,\d+)?|[^\s]/g)||[])m.append(math(/^\d/.test(t)?'mn':/^[A-Za-zčćžšđ]+$/.test(t)?'mi':'mo',t));
+ for(const p of parts)if(/^ (?:ili|i) $/.test(p))m.append(math('mtext','\u00a0'+p.trim()+'\u00a0'));// a word between equations; MathML drops plain spaces
+  else if(typeof p==='string')for(const t of p.match(/[A-Za-zčćžšđ]{2,}|\d+(?:,\d+)?|[^\s]/g)||[])m.append(math(/^\d/.test(t)?'mn':/^[A-Za-zčćžšđ]+$/.test(t)?'mi':'mo',t));
   else m.append(Array.isArray(p)?grid(p):p.nodeType?p:ml(I.layout(p)));
  box.setAttribute('aria-label',parts.map(p=>typeof p==='string'?p:Array.isArray(p)?p.map(r=>r.map(M.text).join('; ')).join(' | '):p.nodeType?p.textContent:I.plain(p)).join(''));
  box.append(m);return box;
