@@ -173,7 +173,9 @@ function study(raw,values,a,b){
  const rough=(d,l)=>d?l.filter(x=>{const q=rational(x,200);return q?!proved(d.raw,q):signOf(d,x)===0&&signOf(d,x*(1+1e-7))===0;}):[];
  out.rough=new Set([...rough(g,out.zeros),...rough(d1,turns.points),...rough(d2,bends.points)]);
  if(stops.some(q=>q.kind==='wild'))out.warnings.push('Oko x = '+number(stops.find(q=>q.kind==='wild').x)+' ponašanje funkcije ne mogu pouzdano odrediti, pa popisi ondje mogu biti nepotpuni.');
- const doubt=z.unsure.find(x=>!stops.some(q=>near(x,q.x,1e-4)));
+ // a turning point almost on the axis, but outside the rounding error, may be a multiple zero of an expanded polynomial
+ const touch=x=>{const v=Math.abs(g.f(x));return v>0&&v<=1e5*g.noise(x)&&!out.zeros.some(q=>near(x,q,1e-3));};
+ const doubt=[...z.unsure,...turns.points.filter(touch)].find(x=>!stops.some(q=>near(x,q.x,1e-4)));
  if(doubt!==undefined)out.warnings.push('Oko x = '+number(doubt)+' ne mogu razlikovati nultočku od pogreške zaokruživanja, pa popis nultočki ondje može biti nepotpun.');
  const walls=stops.filter(q=>q.kind!=='smooth').map(q=>q.x);
  // sign of d just left and right of x: the closest points where rounding does not hide it, well before the next special point

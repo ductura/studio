@@ -61,6 +61,8 @@ test('nultočke: nesiguran rezultat se navodi kao nesiguran', () => {
   const q = study('e^(-x)-e^(-2x)', [-1, 1000]); // iznad x = 745 oba su člana premala za double
   assert.deepEqual([...q.zeros], [0]); assert.equal(q.zeroSpans.length, 0);
   assert.match(q.warnings.join(' '), /ne mogu razlikovati nultočku/);
+  // dvostruke nultočke 53/12 i 30/7 razvijenog polinoma 8. stupnja ne nalazi, ali to kaže
+  assert.match(study('10754021376x^8-317883750912x^7+3984799287168x^6-27256637497824x^5+108062046749520x^4-236891058019200x^3+213765229872000x^2+107466497280000x-260475199200000').warnings.join(' '), /ne mogu razlikovati nultočku/);
   assert.match(study('1/(1+e^x)', [-1000, 1000]).warnings.join(' '), /Derivacija je na dijelu prikaza/);
   for (const s of ['1/(3x-1)', '(9x^2-6x+1)/(3x-1)', 'x^x', 'tg x', 'e^x-2']) assert.equal(study(s).warnings.length, 0, s);
   const m = study('e^(-x^2)', [-100, 100]); assert.deepEqual([m.monotone, m.bend].map((l) => [...l].map((p) => p.s)), [[1, -1], [1, -1, 1]]);
