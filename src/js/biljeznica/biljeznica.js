@@ -162,8 +162,14 @@ editor.onbeforeinput=e=>{
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
 editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(T.pasting?'paste':e.inputType||'typing');};
-editor.oncompositionstart=()=>{T.composing=true;};
-editor.oncompositionend=()=>{T.composing=false;recordText('composition');};
+// Preglednici nemaju svojstva oncompositionstart i oncompositionend, pa ovdje mora biti addEventListener: bez njega se
+// zadnja riječ s tipkovnice koja sastavlja slova (Android, diktiranje, japanski) ne bi zapisala do sljedećeg unosa.
+editor.addEventListener('compositionstart',()=>{T.composing=true;});
+editor.addEventListener('compositionend',()=>{T.composing=false;recordText('composition');});
+// Izlazak iz aplikacije ili zatvaranje usred riječi: tipkovnica ne mora javiti kraj, pa se napisano zapisuje odmah.
+const unfinished=()=>{if(!T.composing)return;T.composing=false;recordText('composition');T.composing=true;};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)unfinished();},true);
+window.addEventListener('pagehide',unfinished,true);
 editor.onblur=()=>{if(T.composing){T.composing=false;recordText('composition');}keepRange();};
 editor.onpaste=e=>{
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
