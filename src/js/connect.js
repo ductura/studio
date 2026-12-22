@@ -211,7 +211,7 @@ async function integrity7(){
  };
  el('small','Lanac povezuje skupine do 64 promjene. Vrijeme dolazi s uređaja. Otisci sami ne potvrđuju autora, stvarno vrijeme ni potpunost povijesti.');
  el('p','Za neovisnu vremensku potvrdu izvezi kopiju i u dodatku Connect pripremi zahtjev za vremenski žig. Vanjskoj usluzi šalje se samo zahtjev koji biraš.');
- if(d!==sample)Pro10.tell(d,box);
+ if(d!==sample){Pro10.tell(d,box);Board.tell(d,box);}
  if(d!==sample)btn('Spremi kopiju za provjeru',()=>backup(d),'minor');
  btn('Povratak',connectMenu,'minor');
  if(d===sample){msg.textContent='Odaberi kopiju za provjeru.';return;}

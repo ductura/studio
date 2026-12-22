@@ -40,7 +40,7 @@ Kako je provedeno (`src/js/py-pokretac.js`):
 2. **Zatvoreno pri pogrešci.** Nakon brisanja provjerava se da ništa nije ostalo. Ako jest, kod se ne pokreće.
 3. **Nema koda iz teksta.** CSP zabranjuje `eval` i `Function`, pa je sve što se može izvršiti u predanom tekstu. Zato je dovoljno prije pokretanja odbiti `import()`, jedinu sintaksu koja bi mogla poslati zahtjev.
 4. **Nema bijega iz omotnice.** Deklaracije funkcija podižu se prije prve naredbe, pa bi `function addEventListener(){…}` na vrhu skripte mogla preuzeti pripremu radnika. Zato se kod najprije provjeri sam za sebe, u radniku čija je prva naredba `throw 0` (sintaksa se provjeri, ništa se ne izvrši), a zatim se poziva iz funkcije, nakon uklanjanja. Tekst koji je sam za sebe ispravan ne može zatvoriti tu funkciju.
-5. **Poruke su podaci.** Stranica poruke radnika svodi na poznat oblik i ispisuje ih kao tekst. Najviše 5.000 redaka i 200.000 znakova.
+5. **Poruke su podaci.** Stranica poruke radnika svodi na poznat oblik i ispisuje ih kao tekst. Najviše 5.000 redaka i 200.000 znakova, zajedno za tekst, tablice i slike. Prazna ili kratka ćelija računa se kao 10 znakova, a slika kao 5.000. Granicu provodi i radnik i stranica, a kad se nešto odreže, to piše u ispisu.
 
 `test/e2e/pokretanje.mjs` pokušava pročitati `ductura.skice.v1`, `caches`, `fetch`, `importScripts`, WebSocket, novi radnik, OPFS, `import()` u više zapisa, konstruktore funkcija i bijeg iz omotnice, na `dist/app` i u samostalnoj datoteci, i provjerava da nije poslan nijedan zahtjev.
 

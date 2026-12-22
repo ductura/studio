@@ -131,6 +131,12 @@ print(json.dumps(v))
     assert.equal(await page.evaluate(() => window.brojRadnika), 0);
     assert.match(await pokreni(), /^(np\.int(32|64)\(6\)|6)\narray\(\[0, 2, 4, 6\]\)$/);
 
+    // Tablice poslane mimo prikaza ćelije imaju istu granicu, a Zaustavi se za to vrijeme može kliknuti.
+    await kod.fill('import _ductura_js as j\nfor i in range(300):\n    j.tablica(["c"]*32, [["x"*50]*32]*200, 200)\nwhile True:\n    pass\n'); await gumb('Pokreni').click();
+    await page.waitForFunction(() => /predugačak/.test(document.querySelector('.pyIspis').textContent), null, { timeout: 60000 });
+    assert.ok(await page.evaluate(() => document.querySelectorAll('.pyTablica td').length) <= 20000);
+    await gumb('Zaustavi').click({ timeout: 5000 }); assert.equal(await stanje.innerText(), 'Zaustavljeno');
+
     // Beskonačna petlja se zaustavi; sljedeće pokretanje radi.
     await kod.fill('print("start")\nwhile True:\n    pass\n'); await gumb('Pokreni').click();
     await page.waitForFunction(() => /start/.test(document.querySelector('.pyIspis').textContent), null, { timeout: 60000 });

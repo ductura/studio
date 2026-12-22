@@ -174,10 +174,10 @@ for (const [width, height] of SIZES) {
   assert.match(pack.blocks[0].data.ai[0].prompt, /crtez-1/);
 
   // Puna kopija: prije izvoza piše da su upiti u njoj, a nakon uvoza (i šifrirane) podrijetlo je cijelo.
-  for (const open of ['plainCopy8(doc,()=>{})', 'lockedCopy8(doc)', 'peer10()', 'consent7(doc)', 'share11(doc)']) {
+  for (const open of ['plainCopy8(doc,()=>{})', 'lockedCopy8(doc)', 'peer10()', 'consent7(doc)', 'share11(doc)', 'integrity7()', 'Bilj13.exportAll()']) {
     await page.evaluate((code) => { close(); (0, eval)(code); }, open);
     if (open.startsWith('share11')) await page.getByText('Potpuna reprodukcija').first().click();
-    await page.waitForFunction(() => /[Uu]pit[ei] za AI alat/.test(dialog.innerText), null, { timeout: 10000 }).catch(() => assert.fail(`${at}: ${open} ne spominje upite`));
+    await page.waitForFunction(() => /[Uu]pit(?:e|i|ima) za AI alat/.test(dialog.innerText), null, { timeout: 10000 }).catch(() => assert.fail(`${at}: ${open} ne spominje upite`));
     await fits(page, `${at} ${open}`);
   }
   const trip = await page.evaluate(async () => {
@@ -210,6 +210,34 @@ for (const [width, height] of SIZES) {
   if (width === 1280) {
     const all = await page.evaluate(() => boardShot(doc.board, 2400).toDataURL('image/png'));
     (await import('node:fs')).writeFileSync(join(out, 'crtezi-sve.png'), Buffer.from(all.split(',')[1], 'base64'));
+  }
+  // Platno u skicu, pa potez, gumica i nova slika povrh nje, pa natrag na platno drugog rada: izjava i upit ostaju, i natpis na slici.
+  await page.evaluate(() => { const d = [...docs.values()].find((q) => q.name === 'Izmišljeni rad'); close(); useDoc(d, 'ink'); return boardOpen(); });
+  await page.locator('.boardTop').getByRole('button', { name: 'Izvezi' }).click();
+  await page.getByRole('button', { name: 'Umetni kao novu skicu' }).click();
+  await page.waitForFunction(() => doc.strokes.at(-1)?.media?.ai?.length === 4, null, { timeout: 10000 });
+  await settle(page);
+  const pad = await page.locator('#surface').boundingBox();
+  await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2); await page.mouse.down();
+  await page.mouse.move(pad.x + pad.width / 2 + 40, pad.y + pad.height / 2 + 20, { steps: 5 }); await page.mouse.up();
+  await page.waitForFunction(() => doc.strokes.at(-1) && !doc.strokes.at(-1).media, null, { timeout: 5000 });
+  for (const cover of ['potez', 'gumica', 'slika']) {
+    const got = await page.evaluate(async (cover) => {
+      const source = [...docs.values()].find((q) => q.name === 'Izmišljeni rad'), pen = source.strokes.at(-1), n = Papers.key(pen);
+      if (cover === 'gumica') source.strokes.push({ ...structuredClone(pen), tool: 'eraser', w: 900, at: Date.now() });
+      if (cover === 'slika') { const c = document.createElement('canvas'); c.width = 60; c.height = 36; source.strokes.push(Media.stamp({ kind: 'image', src: c.toDataURL() }, Date.now(), n)); await Media.load(source); }
+      const list = Papers.strokes(source, n), shot = sketchCanvas(list, 0, 1100), bare = sketchCanvas(list.map((s) => s.media ? { ...s, media: { ...s.media, ai: undefined } } : s), 0, 1100);
+      await Ucitavanje.treba('izvoz');
+      const row = Izvoz12.collect(source).find((r) => r.ai && !r.group.startsWith('Platno')), built = await row.build(false);
+      close(); const e = newDoc(false); e.name = 'Drugi ' + cover; useDoc(e, 'ink'); await boardOpen();
+      return { strip: shot.height - bare.height, block: built.data.ai.map((o) => [o.tool, !!o.prompt]), title: built.title };
+    }, cover);
+    assert.ok(got.strip >= 18, cover + ': natpis ispod slike'); assert.equal(got.block.length, 4); assert.ok(got.block.every(([t, p]) => t === 'Izmišljeni alat' && p)); assert.match(got.title, /navedeno: iz AI alata/);
+    await page.locator('.boardTop').getByRole('button', { name: 'Dodaj' }).click();
+    await page.locator('.source7', { hasText: 'Izmišljeni rad · ' + (await page.evaluate(() => Papers.key([...docs.values()].find((q) => q.name === 'Izmišljeni rad').strokes.at(-1)))) }).click();
+    await page.waitForFunction(() => doc.board?.length === 1, null, { timeout: 5000 });
+    const placed = await page.evaluate(() => [doc.board[0].item.ai?.tool, /crtez-1/.test(doc.board[0].item.ai?.prompt), document.querySelector('.aiKey').hidden, Board.prompts(doc)]);
+    assert.deepEqual(placed, ['Izmišljeni alat', true, false, 1], at + ' ' + cover);
   }
   assert.deepEqual(net, [], 'nema mrežnih poziva');
   console.log(at, 'u redu');

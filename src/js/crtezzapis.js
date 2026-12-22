@@ -193,7 +193,7 @@ const CrtezZapis=(()=>{
    if(errors.length)return {ok:false,errors:errors.length>MAX.errors?[...errors.slice(0,MAX.errors),'I još '+(errors.length-MAX.errors)+' sličnih mjesta.']:errors};
    return {ok:true,drawing:{kind,title,nodes,edges}};
  }
- const tool=t=>String(t||'').replace(/[\p{Cc}\u200b-\u200f\u2028-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/g,' ').trim().slice(0,MAX.tool);
+ const tool=t=>Board.toolName(t);
  return {FORMAT,MAX,KINDS,SHAPES,prompt,correction,read,tool};
 })();
 if(typeof module!=='undefined')module.exports=CrtezZapis;

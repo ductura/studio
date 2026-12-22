@@ -134,6 +134,8 @@ try {
     // Previše ispisa ne ruši stranicu
     const mnogo = await izvrsi(page, 'for(let i=0;i<20000;i++)console.log(i)');
     assert.equal(mnogo.filter((x) => x.t === 'ispis').length, 5000); assert.ok(mnogo.some((x) => x.t === 'skraceno'));
+    const poplava = (await izvrsi(page, 'const r=Array.from({length:200},()=>Array(30).fill("x".repeat(50)));for(let i=0;i<300;i++)console.table(r)')).filter((x) => x.t === 'tablica' || x.t === 'skraceno');
+    assert.ok(poplava.filter((x) => x.t === 'tablica').reduce((n, x) => n + x.r.flat().join('').length, 0) <= 202000, 'tablice imaju granicu'); assert.equal(poplava.filter((x) => x.t === 'skraceno').length, 1);
     console.log('ok izvršavanje', naziv);
     await ctx.close();
   }

@@ -1,6 +1,7 @@
 // P-091: zatvoreni zapis crteža iz AI alata, raspored, umetanje na platno i podrijetlo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadModules, run } from './pomocno/moduli.mjs';
 import { valjani, omotani, neispravni } from './fixtures/ai/odgovori.mjs';
 
@@ -269,4 +270,52 @@ test('podrijetlo i upit ostaju kad se iz istog rada izostave podaci iz Statistik
   const out = plain(await Pro10.withoutData(d));
   assert.ok(Pro10.hasData(d)); assert.ok(!Pro10.hasData(out)); assert.doesNotMatch(JSON.stringify(out), /"vars"/);
   assert.deepEqual(out.board, plain(d.board)); assert.equal(Board.prompts(out), Board.prompts(d)); assert.equal(Board.prompts(out), 1);
+});
+
+const png = 'data:image/png;base64,AAAA', opened = (o) => plain(run(ctx, 'JSON').parse(JSON.stringify(o)));
+// izvoz12.js se ne izvozi za Node, pa se skripta izvodi u istom kontekstu.
+const exporter = () => { run(ctx, `typeof __izvoz === 'undefined' && (globalThis.__izvoz = (() => { ${readFileSync(new URL('../src/js/izvoz12.js', import.meta.url), 'utf8')}\nreturn Izvoz12; })())`); return run(ctx, '__izvoz'); };
+const sheetImage = (own, at = 10) => ({ sheet: 1, tool: 'pen', w: 1, c: 1, at, media: { kind: 'image', src: png, ...(own ? { ai: own } : {}) }, p: [[-300, -180, 0, 1], [300, 180, 0, 1]] });
+const ink = (tool, at) => ({ sheet: 1, tool, w: 3, c: 1, at, p: [[0, 0, 0, 1], [9, 9, 5, 1]] });
+
+test('podrijetlo lista: potez, gumica ili nova slika povrh AI crteža ne uklanjaju izjavu ni upit iz paketa', async () => {
+  const own = [{ id: 'a', tool: 'Prvi alat', at: 1, prompt: 'Upit A' }], other = [{ id: 'b', tool: 'Drugi alat', at: 2 }];
+  const Izvoz12 = exporter();
+  for (const [name, top, tools] of [['olovka', [ink('pen', 20)], ['Prvi alat']], ['gumica', [ink('eraser', 20)], ['Prvi alat']], ['slika', [sheetImage(null, 20)], ['Prvi alat']],
+    ['drugi AI crtež i potez', [sheetImage(other, 20), ink('pen', 30)], ['Prvi alat', 'Drugi alat']]]) {
+    const strokes = [sheetImage(own), ...top];
+    assert.deepEqual(plain(Board.sheetOrigins(strokes)).map((o) => o.tool), tools, name);
+    const rows = Izvoz12.collect({ name: 'Izmišljeno', body: '', edits: [], strokes });
+    assert.equal(rows.length, 1); assert.match(rows[0].label, /navedeno: iz AI alata/, name);
+    assert.deepEqual(plain(rows[0].ai).map((o) => o.tool), tools, name); assert.equal(rows[0].ai[0].prompt, 'Upit A');
+  }
+  assert.deepEqual(plain(Board.sheetOrigins([ink('pen', 1), sheetImage(null)])), []);
+  const many = Array.from({ length: 55 }, (_, i) => ({ id: 'o' + i, tool: 'T' + i, at: 1, prompt: 'p' + i })), fit = Board.fit(many);
+  assert.equal(fit.length, 40); run(ctx, 'Media').validate({ kind: 'image', src: png, ai: fit });
+  assert.match(fit.at(-1).prompt, /p39[\s\S]*p54/, 'višak se spaja, ne gubi');
+});
+
+test('puna kopija najavljuje i upite u poništenim potezima i preradama', () => {
+  const own = [{ id: 'a', tool: 'T', at: 1, prompt: 'P' }];
+  assert.equal(Board.prompts({ strokes: [], audit: [{ kind: 'undo', at: 1, s: sheetImage(own) }] }), 1);
+  assert.equal(Board.prompts({ strokes: [], retakes: [{ steps: [{ op: 'stroke', media: { kind: 'image', ai: own } }] }] }), 1);
+});
+
+test('podrijetlo: tisuće crteža obrađuju se u jednom prolazu dnevnika', () => {
+  let reads = 0; const n = 1500;
+  const board = Array.from({ length: n }, (_, i) => { const item = { kind: 'text', x: i, y: 0, w: 100, h: 40, r: 0, k: 1, text: 't', color: '#fff', ai: { id: 'o' + i, tool: 'T', at: 1, ...(i % 2 ? { prompt: 'P' + i } : {}) } };
+    return Object.defineProperty({ id: 'i' + i, op: 'add', at: 1 }, 'item', { enumerable: true, get: () => { reads++; return item; } }); });
+  const rows = exporter().collect({ name: 'x', body: '', edits: [], strokes: [], board });
+  assert.equal(rows.length, n + 1); assert.equal(rows[2].ai[0].prompt, 'P1');
+  assert.ok(reads < 30 * n, 'čitanja dnevnika: ' + reads);
+});
+
+test('podrijetlo: uvezeni naziv alata čisti se kao i upisani', () => {
+  const clean = (tool, more = {}) => { const e = opened({ id: 'a', op: 'add', at: 1, item: { kind: 'text', x: 0, y: 0, w: 90, h: 40, r: 0, k: 1, text: 't', ai: { id: 'q', tool, at: 1, ...more } } }); Board.check([e]); return e.item.ai; };
+  for (const bad of ['   ', '\u200b\u200d', '\u202e', '\u2060\ufeff', '\u3164', '\u00ad', '...']) { assert.equal(clean(bad).tool, 'alat bez čitljivog naziva', JSON.stringify(bad)); assert.equal(Zapis.tool(bad), ''); }
+  assert.equal(clean('\u202eChat\u200bGPT\n').tool, 'Chat GPT'); assert.equal(clean('\u202eChat\u200bGPT\n').tool, Zapis.tool('\u202eChat\u200bGPT\n'));
+  assert.equal(clean('Izmišljeni alat 2').tool, 'Izmišljeni alat 2');
+  assert.equal(clean('T', { title: '\u202eNaslov' }).title, 'Naslov'); assert.equal('title' in clean('T', { title: '\u200b' }), false);
+  const media = { kind: 'image', src: png, ai: [{ id: 'q', tool: '\u202e \u2066', at: 1 }] }; run(ctx, 'Media').validate(media);
+  assert.equal(media.ai[0].tool, 'alat bez čitljivog naziva');
 });

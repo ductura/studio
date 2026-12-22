@@ -99,7 +99,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      const b=btn('',()=>{
        const item=boardItem(sketchCanvas(strokes,0,1100),cx,cy,Math.min(460,w*.55)/z);
        const m=strokes.at(-1)?.media;
-       if(m?.kind==='image'&&m.ai)item.ai=Board.mergeOrigin(m.ai,uid());
+       const ai=Board.sheetOrigins(strokes);if(ai.length)item.ai=Board.mergeOrigin(ai,uid());
        if(m?.kind==='pro10'&&Pro10.valid(m.mode,m.state))item.pro=structuredClone({mode:m.mode,state:m.state});
        p.remove();add(item);
      },'source7',p);
@@ -115,7 +115,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(idx===log.length&&!filter)btn('Spremi u portfelj',()=>{storeDoc(d);p.remove();close();portfolio();},'minor',p);
    btn('Izvezi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
    btn('Umetni kao novu skicu',async()=>{
-     const media={kind:'image',src:cv.toDataURL()},ai=aiOrigins();if(ai.length)media.ai=ai;await Media.prepare(media);
+     const media={kind:'image',src:cv.toDataURL()},ai=Board.fit(aiOrigins(filter));if(ai.length)media.ai=ai;await Media.prepare(media);
      if(!active())return;
      const n=d.strokes.length?Papers.ids(d).at(-1)+1:1;
      const s=Media.stamp(media,Date.now(),n,'board');s.phase=true;
@@ -161,7 +161,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  // Elementi istog AI crteža pomaknuti zajedno. Veze među njima same prate krajeve.
  const together=(live,id,dx,dy)=>[...live].filter(([,q])=>q.ai?.id===id&&!(q.link&&live.has(q.link.from)&&live.has(q.link.to))).map(([key,q])=>[key,{...q,x:q.x+dx,y:q.y+dy}]);
  // Podrijetlo vidljivih AI elemenata, s upitom iz dnevnika.
- const aiOrigins=()=>Board.withPrompt(log,Board.visible(log,idx));
+ const aiOrigins=(only='')=>Board.withPrompt(log,Board.visible(log,idx,only));
  function remove(id){
    const rows=[...Board.visible(log)].filter(([,p])=>p.ai?.id===id),batch=uid();focus='';
    if(rows.length&&acts(rows.map(([id])=>({op:'drop',id,batch}))))stage.querySelector('.boardPanel')?.remove();
