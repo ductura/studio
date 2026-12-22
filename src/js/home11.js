@@ -188,10 +188,11 @@ function editProject11(d=null){
  const start=new Map([name,course,folder,tagsField].map(f=>[f,f.value])),edited=f=>!d||f.value!==start.get(f);
  const error=el('small','',area);error.setAttribute('role','status');
  const submit=()=>{
+   if(!edited(name))name.value=d.name;
    if(!name.value.trim()){error.textContent='Upiši naziv projekta.';name.focus();return;}
    const mode=space?.value;
    if(Ucitavanje.neucitan(mode))return Ucitavanje.studio(mode).then(submit);
-   const row=d||studioSheet(Pro10.get(mode)?mode:null);if(edited(name)&&name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
+   const row=d||studioSheet(Pro10.get(mode)?mode:null);if(name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
    if(edited(folder))row.folder11=folder.value.trim();if(edited(course))row.course11=course.value.trim();
    const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(!edited(tagsField));else if(parsed.length)row.tags13=parsed;else delete row.tags13;
    if(d){storeDoc(row);project11(row);return;}
