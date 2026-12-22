@@ -18,13 +18,14 @@ const Izvoz12=(()=>{
    return out;
  }
  const utf8=s=>new TextEncoder().encode(s);
- const pngAsset=(name,url)=>({name,type:'image/png',bytes:bytesOf(url)});
+ // A picture leaves in the form it is stored in: a JPEG one is not labelled PNG.
+ const pngAsset=(name,url)=>url.startsWith('data:image/jpeg')?{name:name.replace(/png$/,'jpg'),type:'image/jpeg',bytes:bytesOf(url)}:{name,type:'image/png',bytes:bytesOf(url)};
  function size(n){return n<1e6?Math.max(1,Math.round(n/1e3))+' kB':(n/1e6).toFixed(1).replace('.',',')+' MB';}
  async function tag(prefix,value){return prefix+(await DucturaPaket.sha256(String(value))).slice(0,20);}
  function sections(body){
    const root=document.createElement('section');root.innerHTML=Draft.safe(body||'');
    const out=[];let current=null;
-   for(const b of Draft.blocks(root)){
+   for(const b of Draft.titled(Draft.blocks(root))){
      if(b.style==='art')continue;
      const text=Draft.plain(b).trim();if(!text)continue;
      if(/^h[1-3]$/.test(b.style)||!current){current={title:/^h[1-3]$/.test(b.style)?text:'Tekst',paragraphs:[]};out.push(current);}
@@ -278,6 +279,7 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ Bilj13.bezZvuka(foot);
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;

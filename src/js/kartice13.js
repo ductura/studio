@@ -55,10 +55,10 @@ const Kartice13=(()=>{
    if(c.mentoring.length===n)return d;
    origin.set(c,d);return freeze(c);
  }
- // Obavijest je iza otvorenog dijaloga, pa se premješta u njega. Traka s gumbom za preuzimanje pokaže se i u općem dijalogu.
+ // Traka s gumbom za preuzimanje pokaže se i u općem dijalogu.
  function say(d){
    toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');
-   if(dialog.open){dialog.append($('toast'));if(d.id===doc.id){asked=page();refresh();}}
+   if(dialog.open&&d.id===doc.id){asked=page();refresh();}
  }
  // Za ulaze koji prije izmjene rada mijenjaju prikaz: odbija ako je neki od radova samo za čitanje.
  function refuse(...ds){const d=ds.find(frozen);if(d)say(d);return !!d;}
@@ -149,7 +149,7 @@ const Kartice13=(()=>{
  }
  function left(id){
    refresh();reopen(false);
-   if(current===id){toast('Rad se sada uređuje u drugoj kartici. Ovdje ga možeš samo čitati.');if(dialog.open)dialog.append($('toast'));}
+   if(current===id)toast('Rad se sada uređuje u drugoj kartici. Ovdje ga možeš samo čitati.');
  }
  // Otvoreno platno (boardui.js) pred predaju dovršava potez u tijeku, a nakon nje osvježava prikaz; upisani tekst ostaje.
  const board=t=>dialog.querySelector('.boardStage')?.dispatchEvent(new CustomEvent('rad13',{detail:t}));
@@ -194,7 +194,7 @@ const Kartice13=(()=>{
      if(current!==id)return;
      const ok=await claim(id,true);
      if(ok&&current!==id){await release(id);return;}
-     if(ok){$('toast').hidden=true;await reloadFresh(id,true);taking='';refresh();reopen(true);}
+     if(ok){$('toast').hidden=true;if(/drugoj kartici/.test($('trakaPoruka').textContent))poruka('');await reloadFresh(id,true);taking='';refresh();reopen(true);}
    });
    if(taking===id)taking='';
    if(go)go.disabled=false;
@@ -291,7 +291,8 @@ const Kartice13=(()=>{
    if(!ro&&held.has(current)&&current===doc.id)thaw(doc);
    if(within)queueMicrotask(lock);else lock();
    document.body.classList.toggle('citanje13',ro);
-   if(typeof editor!=='undefined'&&(editor.contentEditable==='false')!==ro)editor.contentEditable=ro?'false':'true';
+   // Dok se sluša snimka, uređivač je zaključan i u kartici koja drži rad (zvukveza.js).
+   if(typeof editor!=='undefined'&&!document.body.classList.contains('zvukSlusa')&&(editor.contentEditable==='false')!==ro)editor.contentEditable=ro?'false':'true';
    const inside=ro&&p!==null&&(!GENERAL.includes(p)||asked===p);
    if(inside!==(banner.parentNode===dialog))if(inside)dialog.querySelector('.dialogHead').after(banner);else document.body.append(banner);
    banner.hidden=!ro;
@@ -309,7 +310,7 @@ const Kartice13=(()=>{
  dialog.addEventListener('input',e=>{const n=e.composedPath()[0];if(n.matches('textarea,input[type=text],input:not([type])'))typed=n;});
  dialog.addEventListener('close',()=>{
    if(dialog.open)return;
-   document.body.append($('toast'));refresh();
+   refresh();
    if(late){const id=late;late='';reloadFresh(id);}
  });
  // Čitanje: nikakav unos ni uređivanje teksta.

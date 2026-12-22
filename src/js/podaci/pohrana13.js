@@ -8,6 +8,7 @@
 // iste poteze, istim redom ključeva, pa JSON.stringify daje iste bajtove i isti otisak.
 // Zapisi starog oblika (potezi unutar zapisa) i dalje se čitaju; radovi s medijima
 // i dalje se spremaju kao cijeli zapis.
+import { Draft } from './draft.js';
 export const Pohrana13=(()=>{
  const VERSION=1,SEAL=256,MERGE=32,SMALL=16;
  const fail=()=>{throw Error('Oštećen lokalni zapis Studija.');};
@@ -165,14 +166,17 @@ export const Pohrana13=(()=>{
  function write(tx,d,record,pack,opts={}){
    const pages=tx.objectStore('pages'),segs=tx.objectStore('strokes13');
    const id=record.id,st=opts.fresh?null:state.get(d);
+   // A note that needs a newer text vocabulary carries that version in _log13. An older app then fails in assemble and sets the
+   // record aside unread, instead of opening it over the text that is on screen.
+   const mark=record.schemaVersion>12?record.schemaVersion:VERSION;
    if(!eligible(record)){
-     pages.put(pack(record));
+     pages.put(pack(mark===VERSION?record:{...record,_log13:{v:mark,whole:true}}));
      if(opts.hadLog||st)segs.delete(range(id));
      return {mode:'legacy',commit(){state.delete(d);}};
    }
    // record.strokes je živi popis rada: dok se transakcija upisuje, korisnik može dodati, poništiti ili ponoviti potez.
    // Zato se ono što je upisano pamti sada, a ne u commit(). Inače bi potez vrijedio kao spremljen, a ne bi bio u bazi.
-   const n=record.strokes.length,head={...record,strokes:[],_log13:{v:VERSION,n}};
+   const n=record.strokes.length,head={...record,strokes:[],_log13:{v:mark,n}};
    if(canAppend({id,strokes:record.strokes},st)&&st.n<=n){
      let starts=st.starts.slice(),small=st.small.slice();
      if(n>st.n){
@@ -206,10 +210,12 @@ export const Pohrana13=(()=>{
    return {mode:'full',commit(){state.set(d,stored);}};
  }
  // Sastavlja rad iz glave i segmenata. unpack je Compact11.unpack.
- function assemble(head,segments,unpack){
+ function assemble(head,segments,unpack,known=Draft.VERSION){
    const log=head?._log13;
    if(!log){return unpack(head);}
-   if(log.v!==VERSION||!Number.isSafeInteger(log.n)||log.n<0)fail();
+   if(log.v>known)throw Error('novije');
+   if(log.whole===true&&log.v>VERSION){const all={...head};delete all._log13;return unpack(all);}
+   if(log.v!==VERSION&&!(log.v>12)||!Number.isSafeInteger(log.n)||log.n<0)fail();
    const list=[...segments].sort((a,b)=>a.start-b.start),strokes=[],starts=[];
    let leftover=false;
    for(const seg of list){

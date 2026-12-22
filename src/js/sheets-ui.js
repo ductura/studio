@@ -38,7 +38,7 @@ function createSheet(){
  if(!Papers.valid(n))return;
  doc.pages=[...ids,n];
  showSheet(n);if(tool==='eraser'){Platno.tool='pen';applyTools();}
- storeDoc();toast('Otvorena je skica '+n+'.');
+ storeDoc();toast('Otvorena je skica '+n+'.',true);
 }
 function startOne(n){
  if(!Papers.strokes(doc,n).length)return;
@@ -153,7 +153,7 @@ function insertSketch(n){
  Platno.changed=true;Rich.insertHTML(editor,Draft.figure(n)+'<br>');
  recordText('figure');refreshArt(n);syncSheets();
  const fig=editor.querySelector('[data-fig="'+n+'"]');
- if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.');}
+ if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.',true);}
  else toast('Postavi pokazivač u tekst i pokušaj ponovno.');
 }
 function decorateArt(root,t=null,only=null,force=false){
@@ -214,12 +214,12 @@ function findInNote(){
  const blocks=Draft.blocks(container),sections=Papers.sections(blocks);
  const rows=[];
  let heading=0;
- for(const e of root.querySelectorAll('p,h1,h2,h3,blockquote,li,div,[data-fig]')){
+ for(const e of root.querySelectorAll('p,h1,h2,h3,blockquote,li,div,tr,[data-fig]')){
    if(e.matches('.cursor'))continue;
    const sheet=e.dataset.fig?Number(e.dataset.fig):0;
    const h=/^H[1-3]$/.test(e.tagName);
-   const title=sheet?'Skica '+sheet:(e.textContent||'').replace(/\u200b/g,'').trim();
-   if(!title||(!h&&!sheet&&e.querySelector('p,h1,h2,h3,li,blockquote,div')))continue;
+   const title=sheet?'Skica '+sheet:(e.cells?[...e.cells].map(c=>c.textContent).join(' '):e.textContent||'').replace(/\u200b/g,'').trim();
+   if(!title||(!h&&!sheet&&e.querySelector('p,h1,h2,h3,li,blockquote,div,tr')))continue;
    rows.push({e,sheet,title,h,section:h?sections[heading++]:null});
  }
  if(!rows.length&&Versions.bodyText(current.body))rows.push({e:root,title:(root.textContent||'').replace(/\u200b/g,'').trim()});

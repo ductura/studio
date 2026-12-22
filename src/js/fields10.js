@@ -46,19 +46,21 @@ function register(key,initial,valid,paint,mount,describe){
    f.oninput=()=>{obj[k]=f.value;refresh();fn?.();};
    f.onchange=()=>commit(name);return f;
   }
-  function gestures(start,move=()=>{},end=()=>{}){
+  // `touch`: a finger works here after a pen too, because it does not draw and there is no view to move instead.
+  function gestures(start,move=()=>{},end=()=>{},cancel=()=>{},touch=false){
    canvas.style.touchAction='none';canvas.style.cursor='crosshair';
    const xy=e=>api.point(e).map((v,i)=>cap(Math.round(v*10)/10,0,i?360:600));
    canvas.onpointerdown=e=>{
-    if(active!==null||e.button!==0||!Ink.input.accept(e))return;
+    if(active!==null||e.button!==0||!(touch?Ink.input.role(e)!=='ignore':Ink.input.accept(e,report)))return;
     e.preventDefault();active=e.pointerId;canvas.setPointerCapture(active);start(xy(e));
+    Ink.input.hold(e,pen=>{active=null;if(pen)cancel();});
    };
    canvas.onpointermove=e=>{if(active===e.pointerId)move(xy(e));};
    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(active!==e.pointerId)return;active=null;if(e.type==='pointerup')move(xy(e));end();
    };
   }
-  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,point:api.point,alive:()=>alive};
+  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,rename:api.rename,point:api.point,alive:()=>alive};
   const dispose=mount(ops);
   return ()=>{alive=false;dispose?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;canvas.style.cursor='';canvas.style.touchAction='';};
  }});
@@ -79,18 +81,19 @@ function renderInk(c,g,items){
 }
 function writer(ui,target,mode=()=>0,before=()=>true){
  const {tools,select,action,report,gestures,commit,refresh}=ui;
- let color=1,mark;
+ let color=1,mark,into;
  select('Tinta',['Bijela','Zlatna','Zelena','Koraljna'],color,i=>color=i,tools);
  gestures(p=>{
   mark=null;if(!before())return;
-  const a=target();if(a.length>=300){report('Na ovoj skici ima 300 poteza. Ukloni neki za nastavak.');return;}
+  const a=into=target();if(a.length>=300){report('Na ovoj skici ima 300 poteza. Ukloni neki za nastavak.');return;}
   a.push(mark={mode:mode(),color,pts:[p]});refresh();
  },p=>{
   if(!mark)return;
   const a=mark.pts,q=a.at(-1);if(Math.hypot(p[0]-q[0],p[1]-q[1])<.7)return;
   if(mark.mode)a[1]=p;else if(a.length<4000)a.push(p);
   refresh();
- },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}});
+ },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}},
+ ()=>{const i=into?.indexOf(mark)??-1;mark=null;if(i>=0){into.splice(i,1);refresh();}});
  action(tools,'Ukloni potez',()=>{if(before()&&target().pop())commit('Uklonjen potez');});
 }
 const curve=(s,x)=>Format13.value(s.fn,s.a,s.b,s.c,x);
@@ -170,13 +173,14 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undef
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  if(typeof Racun14!=='undefined')action(tools,'Otvori u novom računu',()=>{s.racun=Racun14.convert(s);commit('Novi račun');canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;panel.replaceChildren();later=Matematika14.mount(ui);});
- action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
+ action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t,true),()=>report(t));});
  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
  return ()=>later?.();
 },s=>calculator(s)?Racun14.describe(s.racun):null);
-const codeStarter=()=>({i:0,files:[
+// Gdje se Python ne nudi (Safari, iPhone, iPad), novi projekt počinje JavaScript primjerom; postojeći ostaje kakav je.
+const codeStarter=()=>typeof PyDodaci!=='undefined'&&!PyDodaci.pythonOvdje()?{i:0,files:[{name:PySucelje.PRIMJERI[0].f,body:PySucelje.PRIMJERI[0].b,line:0}]}:({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
 ]});
@@ -370,8 +374,8 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   const exp=action(tools,'Izvezi WebM',async()=>{
    stop();exp.disabled=true;
    try{
-    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
-    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
+    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.',true);
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;
   });
@@ -418,8 +422,18 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
 });
 const textiles=['#B8664C','#4D817D','#6177A1','#A17C99','#BB935A','#393E4E'];
 // Obris modela u jedinicama skice. Za krojni arak vrijedi 1 jedinica = 4 mm.
+// Najveća širina ruba uz koju bočni šav ostaje barem HEM_GAP od donjeg ruba rukava.
+const HEM_GAP=4;
+function hemLimit({d:h,waist:v,sleeve:n}){
+ const cuffY=n+25,cuffX=70+n*.1;
+ if(cuffY<=104)return Infinity;
+ if(h<=cuffY)return Math.floor(58+(cuffX-58)*(h-52)/(cuffY-52)-HEM_GAP);
+ return Math.floor(v+(cuffX-HEM_GAP-v)*(h-104)/(cuffY-104));
+}
+const hemWidth=p=>Math.min(p.hem,hemLimit(p));
+const hemNote=p=>hemWidth(p)<p.hem?'Širina ruba ovdje je ograničena na '+hemWidth(p)+' da bočni šav ne siječe rukav. Za širi rub produlji model ili skrati rukav.':'';
 function garmentOutline(p){
- const {d:h,hem:w,waist:v,sleeve:n}=p;
+ const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
  const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
  if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
  if(p.neck===1)outline.push([0,44]);
@@ -466,7 +480,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  const {path,dot,rect,label}=draw(c,'#19191d'),start=cap(s.i-1,0,Math.max(0,s.pieces.length-3));
  for(let i=0;i<3;i++){
   const p=s.pieces[start+i],x=100+i*200;if(!p)break;
-  const {d:h,hem:w,waist:v,sleeve:n}=p;
+  const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
   if(start+i===s.i){rect(x-94,4,188,352,'#ffffff08');rect(x-80,352,160,2,gold);}
   c.save();c.translate(x,42);c.scale(.75,.95);
   const outline=garmentOutline(p);path(outline,textiles[p.theme],1,true);c.save();c.clip();
@@ -500,19 +514,23 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   });
   for(const [key,name,labels] of [['print','Tkanina',['Jednobojna','Pruge','Karirana','Točkice','Kose linije']],['neck','Ovratnik',['Okrugli','V izrez','Četvrtasti']]])
    select(name,labels,p[key],v=>{p[key]=v;commit(name);});
-  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max);
+  let limited;
+  const tell=()=>{limited.textContent=hemNote(p);};
+  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max,1,tell);
+  limited=el('small','',panel);limited.setAttribute('role','status');tell();
   action(tools,'Krojni arak (SVG, mm)',()=>download(new Blob([patternSvg(pattern(p),p.name)],{type:'image/svg+xml'}),'Kroj-'+(p.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'model')+'.svg'));
   action(tools,'Ispis na A4 listove',()=>{
    const sheets=patternPages(pattern(p),p.name);
    const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Krojni arak</title><style>@page{size:210mm 297mm;margin:0}body{margin:0;background:#888}svg{display:block;width:210mm;height:297mm;margin:0 auto 6px;background:#fff;page-break-after:always}@media print{body{background:none}svg{margin:0}}</style></head><body>'+sheets.pages.map(q=>q.svg).join('')+'</body></html>';
-   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.');
+   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.',true);
   });
   el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
- gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
+ gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);},undefined,undefined,undefined,true);build();
 });
+if(typeof Pro10!=='undefined')Pro10.get('fashion').hemWidth=hemWidth;// opis za čitač zaslona (pristup13.js) čita nacrtani rub
 // Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
-const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim().replace(/\s*\.+$/,'');
 const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
 const bgPictures=new Map();
 function backdrop(src){
@@ -643,12 +661,13 @@ register('anatomy',atlas,s=>list(s,'points',18,p=>txt(p.name,38)&&inRange(p.x,0,
   }
   el('small',s.hide?'Upiši naziv uz svaku oznaku i provjeri. Razlika u velikim slovima i kvačicama se ne računa. Odgovori se ne spremaju.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Obrazovna shema za vježbu, nije za kliničku uporabu.',panel);
  }build();
- let dirty=false;
+ let dirty=false,back=null;
  function move([x,y]){if(!s.hide){Object.assign(s.points[s.i],{x,y});dirty=true;refresh();}}
  gestures(p=>{
-  const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11);
+  const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11),was=s.i,moved=s.points[i>=0?i:s.i],at={x:moved.x,y:moved.y};
+  dirty=false;back=()=>{Object.assign(moved,at);s.i=was;dirty=false;refresh();};
   if(i>=0){s.i=i;dirty=true;refresh();}else move(p);
- },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}});
+ },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}},()=>back(),true);
  return ()=>window.removeEventListener('studio13-repaint',onRepaint);
 });
 const finance=s=>{
@@ -701,24 +720,26 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
  label(s.chart?'Stanje na kraju mjeseca':'Prihodi i rashodi po mjesecima',22,335,15,s.chart?blue:fg);
  label('Završno stanje  '+money(cash),578,335,15,cash<0?red:blue,'right',280);
 },ui=>{
- const {s,panel,tools,select,row,action,range,commit,refresh}=ui;
+ const {s,panel,tools,select,row,action,range,commit,refresh,report}=ui;
  function build(){
   panel.replaceChildren();tools.replaceChildren();
   select('Grafikon',['Prihodi i rashodi','Stanje novca'],s.chart,i=>{s.chart=i;commit('Grafikon');},tools);
-  action(tools,'Izvezi CSV',()=>Studiji.exportState('economy',s));
+  action(tools,'Izvezi CSV',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('economy',s);});
   const result=el('strong','',panel),sync=()=>{result.textContent='Rezultat razdoblja   '+money(finance(s).net);};sync();
   range('Obujam prodaje (%)',s,'volume',0,200,1,sync);
-  function input(parent,obj,key,title,step){
-   const f=el('input','',parent);f.type='number';f.min=0;f.max=999999;f.step=step;f.inputMode=step===1?'numeric':'decimal';f.value=obj[key];f.setAttribute('aria-label',title);
-   f.oninput=()=>{if(f.validity.valid&&f.value!==''){obj[key]=+f.value;sync();refresh();}};
-   f.onchange=()=>{if(!f.validity.valid||f.value==='')f.value=obj[key];else commit(title);};
+  function input(parent,obj,key,title,step,after){
+   const f=el('input','',parent);f.setAttribute('aria-label',title);
+   const set=v=>{obj[key]=v;sync();refresh();};
+   // While the text cannot be read, the value before this edit stands.
+   return Broj13.field(f,{value:obj[key],min:0,max:999999,step,after,input:(v,before)=>set(v??before),change:v=>{set(v);commit(title);}});
   }
   const header=['Mj.','Kom.','Cijena','Trošak','Stalni'];
   const grid=el('div','',panel,'f10grid');
   header.forEach(name=>el('span',name,grid));
   s.rows.forEach((r,i)=>{
    el('span',String(i+1),grid);
-   r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01));
+   // A message goes under the whole row, so the columns stay in place.
+   let last;r.forEach((_,k)=>{last=input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01,()=>last);});
   });
   const buttons=row();
   action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===36;
@@ -732,5 +753,5 @@ if(typeof Pro10!=='undefined'){
  const late={code:s=>s.out?PySucelje.slike(s.out).slice(-1):[],anatomy:s=>s.layer===2&&s.bg?[s.bg]:[]};
  for(const [id,srcs] of Object.entries(late))Object.assign(Pro10.get(id),{ready:s=>pictures(srcs(s)),loaded:s=>srcs(s).map(backdrop).every(Boolean)});
 }
-if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
+if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,hemNote,pattern,patternSvg,patternPages};
 })();

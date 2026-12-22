@@ -4,6 +4,9 @@ const Devices8=(()=>{
  // Kod šifrirane kopije: 20 znakova iz abecede bez sličnih znakova (32 znaka, 5 bita po znaku, 100 bita).
  const ALPHA='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
  const MAGIC7='DUCTURA7',MAGIC8='DUCTURA8',ITER7=310000,ITER8=600000,HEAD8=42;
+ // Header version 2 is the same container holding a note with colours or boxes (text vocabulary 13), version 3 one with tables (14). An older app reads the
+ // version before asking for the code and says that a newer Studio made the copy.
+ const TOP8=3,versionOf=d=>Math.max(1,Draft.version(d)-11);
  function passcode(){
    const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);
    let pass='';for(const n of bytes)pass+=ALPHA[n&31];
@@ -41,7 +44,7 @@ const Devices8=(()=>{
    }
    if(!validCode(pin)||/^\d{12}$/.test(pin))throw Error('limit');
    const head=new Uint8Array(HEAD8);head.set(new TextEncoder().encode(MAGIC8));
-   head[8]=1;head[9]=1;new DataView(head.buffer).setUint32(10,opts.iterations||ITER8);
+   head[8]=opts.version||1;head[9]=1;new DataView(head.buffer).setUint32(10,opts.iterations||ITER8);
    crypto.getRandomValues(head.subarray(14));
    const key=await derive(pin,head.slice(14,30),opts.iterations||ITER8,'encrypt');
    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv:head.slice(30),additionalData:head},key,bytes);
@@ -66,8 +69,8 @@ const Devices8=(()=>{
    if(v<7)return 'nepoznata';
    if(v===7)return b.length<52?'kratka':'DUCTURA7';
    if(b.length<HEAD8+16)return 'kratka';
-   if(b[8]>1||b[9]>1)return 'novija';
-   if(b[8]!==1||b[9]!==1)return 'oštećena';
+   if(b[8]>TOP8||b[9]>1)return 'novija';
+   if(!b[8]||b[9]!==1)return 'oštećena';
    const iterations=new DataView(b.buffer,b.byteOffset).getUint32(10);
    return iterations<100000||iterations>2000000?'oštećena':'DUCTURA8';
  }
@@ -110,7 +113,7 @@ const Devices8=(()=>{
    }
    return sameTitle||p.family&&p.family===(q.family||q.id)?'related':'different';
  }
- return {wrap,unwrap,inspect,explain,kind,passcode,group,normalize,validCode,stamp,conflict,match,EXT:'.dkopija'};
+ return {wrap,versionOf,unwrap,inspect,explain,kind,passcode,group,normalize,validCode,stamp,conflict,match,EXT:'.dkopija'};
 })();
 if(typeof module!=='undefined')module.exports=Devices8;
 const saved8=new WeakMap(),saving8=new WeakSet();
@@ -158,7 +161,7 @@ function commit8(d){
      try{
        previous=get.result;
        rev=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
-       record={...d,revision8:rev,schemaVersion:Migracije13.CURRENT};
+       record={...d,revision8:rev,schemaVersion:d.schemaVersion=Draft.version(d)};
        // Rad drži druga kartica: izmjena koja je ipak stigla do spremanja ne smije ni nestati ni prepisati njezin zapis.
        elsewhere=Kartice13.readOnly(d);
        if(elsewhere||Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
@@ -177,7 +180,7 @@ function commit8(d){
 function lockedCopy8(d){
  const b=modal('Šifrirana kopija','send8');
  el('strong',d.name,b,'name8');el('small',noteSummary(d));Board.tell(d,b);
- el('p','U kopiji su cijeli rad, obrisani dijelovi, ranije faze i privatni tijek mentorstva, uključujući uklonjene komentare. Za mentora odaberi Obranu rada.');
+ el('p','U kopiji su cijeli rad, obrisani dijelovi, ranije faze i privatni tijek mentorstva, uključujući uklonjene komentare. Za mentora odaberi Obranu rada.');Bilj13.bezZvuka(b);
  Pro10.tell(d,b);
  const step=el('div','',b,'copy8');
  el('strong','1. Spremi datoteku',step);el('small','Datoteka .dkopija otvara se u Studiju: Connect, zatim Moji uređaji i Otvori šifriranu kopiju. To nije paket za Ducturu.',step);
@@ -195,7 +198,7 @@ function lockedCopy8(d){
    try{
      pin=Devices8.passcode();
      const frozen=await sealedNote(d);
-     const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin);
+     const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin,{version:Devices8.versionOf(d)});
      if(!show.isConnected||!dialog.open)return;
      file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.dkopija',{type:blob.type});
      status.textContent='Spremno · '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
@@ -260,12 +263,12 @@ async function inspectCopy8(file){
    btn(same?'Ipak stvori kopiju':local?'Uvezi kao varijantu':'Uvezi na uređaj',()=>{
      page.name=uniqueTitle(page.name);if(local)page.family=local.family||local.id;
      close();useDoc(page);storeDoc();if(page.board?.length&&!page.strokes.length&&!page.body)boardOpen();
-     else toast('Uvezeno · '+page.name);
+     else toast('Uvezeno · '+page.name,true);
    },same?'minor':'primary');
    btn('Odustani',close,'minor');
  }catch(e){
    if(!state.isConnected)return;
-   state.textContent=e.message==='hash'?'Otisak ili lanac ne odgovara kopiji. Rad nije uvezen.':e.message==='size'?'Kopija prelazi 48 MB.':'Ova datoteka nije čitljiva privatna kopija Studija.';
+   state.textContent=e.message==='hash'?'Otisak ili lanac ne odgovara kopiji. Rad nije uvezen.':e.message==='size'?'Kopija prelazi 48 MB.':e.message==='markup'?'Tekst ove kopije ima oblikovanje koje ova inačica Studija ne poznaje. Osvježi aplikaciju pa je ponovno uvezi. Ništa nije uvezeno ni promijenjeno.':'Ova datoteka nije čitljiva privatna kopija Studija.';
    btn('Natrag na uređaje',deviceMenu);
  }
 }

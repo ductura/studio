@@ -271,12 +271,11 @@ function showMentor9(d,options={}){
    if(change)el('span','Izdanje '+ver(q)+'  /  '+ver(change),desc);
    else el('span','Izdanje '+ver(e),desc);
  }
- const say=text=>{toast(text);dialog.append($('toast'));};
  // Prije spremanja: komentar u sadašnjem stanju rada, ili poruka, a upisano ostaje u polju.
  function alive(q){
    if(!example&&Kartice13.refuse(d))return null;
    const now=Mentor9.current(d,q);
-   if(!now)say('Komentar je u međuvremenu uklonjen. Kopiraj svoj tekst i ponovno otvori mentorstvo.');
+   if(!now)toast('Komentar je u međuvremenu uklonjen. Kopiraj svoj tekst i ponovno otvori mentorstvo.');
    else if(topic)topic=now.id;
    return now;
  }
@@ -354,7 +353,7 @@ function showMentor9(d,options={}){
    btn9(buttons,'Spremi poveznicu',()=>{
      const c=choices[select.selectedIndex],now=alive(q);if(!now)return;
      try{Mentor9.link(d,now.id,Mentor9.lookup(d,c.v.id),c.n,label.value);}
-     catch(e){say(e.message==='duplicate'?'Ta je dorada već povezana s komentarom.':'Odabranog izdanja više nema u radu. Kopiraj svoj tekst i odaberi drugo.');return;}
+     catch(e){toast(e.message==='duplicate'?'Ta je dorada već povezana s komentarom.':'Odabranog izdanja više nema u radu. Kopiraj svoj tekst i odaberi drugo.');return;}
      updated('Dorada je povezana s komentarom.');
    },'mGold9');
  }

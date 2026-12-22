@@ -28,7 +28,8 @@ const Ucitavanje=(()=>{
   boardOpen:['platno','poziv'],
   saveDxf:['nacrt','poziv'],readDxf:['nacrt','poziv'],
   aiCrtez:['crtezi','poziv'],aiPodrijetlo:['crtezi','poziv'],
-  readStl:['stl','poziv'],saveStl:['stl','poziv'],
+  readStl:['stl','poziv'],saveStl:['stl','poziv'],saveObj:['stl','poziv'],
+  zvuk13:['zvuk','poziv'],sviZvuk13:['zvuk','poziv'],zvukOporavi13:['zvuk','poziv'],zvukBrisi13:['zvuk','poziv'],zvukOcisti13:['zvuk','poziv'],
   pdfUvoz:['pdf','poziv'],pdfIzvoz:['pdf','poziv'],
   // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
   Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],
@@ -39,7 +40,7 @@ const Ucitavanje=(()=>{
  const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',beams:'nosaci',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja',stats:'statistika'};
  const ZBIRNE={studiji:['tehnicki','likovni','signali','nosaci','polja','statistika']};
  // Skupine koje druge skupine koriste pri radu (share11 zove Curate10, kod i izvoz zovu Labs.ipynb, obrana crta primjere). Ovisnost se izvršava prije skupine.
- const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri'],statistika:['statjezgra'],tablica:['statjezgra']};
+ const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri'],koraci:['polja'],statistika:['statjezgra'],tablica:['statjezgra']};
  const hasDoc=typeof document!=='undefined';
  let popis={};
  if(hasDoc){
@@ -96,7 +97,7 @@ const Ucitavanje=(()=>{
  // Kratka poruka samo ako učitavanje potraje; lokalno iz predmemorije obično traje manje.
  function obavijest(obecanje){
    if(!hasDoc||typeof toast!=='function')return obecanje;
-   const t=setTimeout(()=>toast('Učitavanje…'),250);
+   const t=setTimeout(()=>toast('Učitavanje…',true),250);
    const gotovo=()=>clearTimeout(t);
    obecanje.then(gotovo,gotovo);
    return obecanje;

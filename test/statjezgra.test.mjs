@@ -226,3 +226,139 @@ test('McNemar: točan p, hi-kvadrat s korekcijom i omjer izgleda (statsmodels)',
   }
   code('konstanta', () => S.mcnemar(0, 0));
 });
+
+// "1.234" može biti tisuću ili decimalni broj; skupina koja počinje nulom nikad nije tisućica.
+test('brojevi s točkom i zarezom: tablica čitanja za oba zapisa', () => {
+  const both = [['0.125', 0.125, 0.125], ['0.500', 0.5, 0.5], ['-0.250', -0.25, -0.25], ['0,125', 0.125, 0.125], ['−0,250', -0.25, -0.25], ['1.234.567', 1234567, 1234567], ['12.5', 12.5, 12.5], ['007', 7, 7]];
+  for (const [t, hr, en] of both) { assert.equal(S.number(t), hr, t); assert.equal(S.number(t, false), en, t + ' (zarez dijeli)'); }
+  // Dvosmisleno: zadano je decimalna točka, a tisuće na zahtjev.
+  for (const t of ['1.234', '2.718', '-1.500', '999.000']) {
+    assert.ok(S.ambiguous(t), t);
+    assert.equal(S.number(t), Number(t), t); assert.equal(S.number(t, false), Number(t), t); assert.equal(S.number(t, 'thousands'), Number(t.replace('.', '')), t);
+  }
+  for (const t of ['0.125', '0,125', '1234.567', '12.5', '1.234,5']) assert.ok(!S.ambiguous(t), t);
+  assert.ok(S.ambiguous('1,234'), 'isto pravilo za zarez');
+  assert.equal(S.number('1.234,5'), 1234.5); assert.equal(S.number('1,234', false), 1234); assert.equal(S.number('1,234'), 1.234);
+});
+
+test('uvoz: čitanje točke odlučuje stupac, zatim tablica, a inače se javlja', () => {
+  const read = (text, opt) => { const t = S.parseTable(text, opt); return { x: plain(t.vars.map((v) => v.x)), doubt: plain(t.ambiguous.map((a) => [a.name, a.how])), notes: plain(t.notes) }; };
+  // Bez ijednog traga: decimalna točka, uz javljanje; izbor mijenja cijeli stupac.
+  assert.deepEqual(read('x\n1.234\n2.718'), { x: [[1.234, 2.718]], doubt: [['x', 'decimal']], notes: [] });
+  assert.deepEqual(read('x\n1.234\n2.718', { point: { 0: 'thousands' } }).x, [[1234, 2718]]);
+  // Stupac odlučuje sam.
+  assert.deepEqual(read('x\n1.234\n0.5'), { x: [[1.234, 0.5]], doubt: [], notes: [] });
+  assert.deepEqual(read('x\n1.234\n1.234,5'), { x: [[1234, 1234.5]], doubt: [], notes: [] });
+  assert.deepEqual(read('x\n1.250\n1.234.567'), { x: [[1250, 1234567]], doubt: [], notes: [] });
+  // Decimalni zarez u istom stupcu odlučuje, pa se ne javlja (#178).
+  assert.deepEqual(read('x\n1.250\n12,5'), { x: [[1250, 12.5]], doubt: [], notes: [] });
+  // Stupac prije tablice, zatim tablica.
+  assert.deepEqual(read('a;b\n0.125;1,5\n0.250;2,5'), { x: [[0.125, 0.25], [1.5, 2.5]], doubt: [], notes: [] });
+  // Drugi stupac odlučuje, ali se javlja.
+  assert.deepEqual(read('a;b\n1.250;0.5\n2.400;0.7'), { x: [[1.25, 2.4], [0.5, 0.7]], doubt: [['a', 'decimal']], notes: [] });
+  assert.deepEqual(read('a;b\n1.250;1.234,5\n2.400;2,5'), { x: [[1250, 2400], [1234.5, 2.5]], doubt: [['a', 'comma']], notes: [] });
+  const mixed = read('x\n1.250\n0.5\n1.234,5');
+  assert.deepEqual([mixed.x, mixed.doubt], [[[1.25, 0.5, 1234.5]], [['x', 'decimal']]]); assert.match(mixed.notes[0], /decimalne točke i decimalne zareze/);
+});
+
+// Jedno pravilo (#178): čitanje koje odlučuje isti stupac je tiho; sve što odlučuje drugi stupac ili zadana vrijednost se javlja.
+const tableOf = (text, opt) => { const t = S.parseTable(text, opt); return { x: plain(t.vars.map((v) => v.x)), doubt: plain(t.ambiguous.map((a) => a.name)) }; };
+
+test('#178: zarezom odvojen CSV s "1,234" nije dokaz za susjedni stupac', () => {
+  assert.deepEqual(tableOf('income,rt\n"1,234",1.250\n"2,500",2.400\n"3,100",1.125'), { x: [[1234, 2500, 3100], [1.25, 2.4, 1.125]], doubt: ['income', 'rt'] });
+});
+
+test('#178: oznake i adrese s više točaka nisu dokaz za susjeda', () => {
+  for (const id of [['123.456.789', '223.456.789'], ['192.168.100.200', '192.168.100.201']]) assert.deepEqual(tableOf(`id;rt\n${id[0]};1.250\n${id[1]};2.400`).x[1], [1.25, 2.4], id[0]);
+});
+
+test('#178: "1,234" se ne čita tiho kad ga stupac ne odlučuje', () => {
+  assert.deepEqual(tableOf('a\tb\n1,250\t0,125\n2,400\t0,5'), { x: [[1.25, 2.4], [0.125, 0.5]], doubt: ['a'] });
+  // Pregled #178: točka u drugom stupcu ne čini zarez tisućicom (osim u datoteci odvojenoj zarezom), ali se javlja.
+  assert.deepEqual(tableOf('a;b\n1,250;0.125\n2,400;0.5'), { x: [[1.25, 2.4], [0.125, 0.5]], doubt: ['a'] });
+  assert.deepEqual(tableOf('x\n1,250\n0,5'), { x: [[1.25, 0.5]], doubt: [] }, 'isti stupac: tiho');
+  assert.deepEqual(tableOf('x\t y\n"1,250"\t1\n12.5\t2').x[0], [1250, 12.5], 'točka u istom stupcu čini zarez tisućicom');
+  assert.equal(S.number('1,250', 'thousands'), 1250); assert.equal(S.number('1.250', 'comma'), 1250); assert.equal(S.number('1.250', 'point'), 1.25); assert.equal(S.number('1,250'), 1.25);
+});
+
+test('#178: izbor za stupac javlja se i kad nadjačava siguran dokaz', () => {
+  assert.deepEqual(tableOf('x\n1.250\n0.5', { point: { 0: 'thousands' } }), { x: [[1250, 0.5]], doubt: ['x'] });
+});
+
+test('razina mjerenja izvodi se iz vrijednosti', () => {
+  assert.deepEqual([S.levelOf([1, 2, 1]), S.levelOf([1, 2, 3, 1, 2, 3]), S.levelOf([1.5, 2, 3])], [0, 1, 2]);
+});
+
+test('CSV izvoz: vlastiti podaci vraćaju se jednaki, a mali p i male veličine ne postaju 0', async () => {
+  const { Format13: F } = await import('../src/js/podaci/format13.js');
+  let seed = 3; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const column = () => Array.from({ length: 40 }, () => (rnd() - 0.5) * 10 ** Math.floor(rnd() * 312 - 300));
+  const columns = [column(), column(), [2e-9, 3e-9, 2.5e-9, -1.234, 1.234, 1e-300, 999999999999, 0, -0.125, 1000].concat(Array(30).fill(1.5))];
+  const text = F.csv(['a', 'b', 'c'], columns[0].map((_, i) => columns.map((c) => c[i])), null);
+  assert.deepEqual(plain(S.parseTable(text).vars.map((v) => v.x)), columns);
+  assert.equal(S.parseTable(F.csv(['x'], [[1e300], [1], [2], [3], [4], [5]], null)).vars[0].x[0], null, 'preko granice od 1e12 odbija se kao i dosad');
+  assert.equal(F.csv(['p', 'm'], [[2.0627382342017505e-12, 6.033336412829e-9]], -10), '\ufeffp;m\r\n2,062738234e-12;6,033336413e-9\r\n');
+  assert.equal(F.csv(['x'], [[-14.696938456699]], -10), '\ufeffx\r\n-14,69693846\r\n');
+});
+
+// #178, upis u ćeliju: ono što aplikacija prikaže čita se natrag kao ista vrijednost, a "1,234" nije nikad tiho tisuću.
+const states = [];
+for (const choice of [null, 'decimal', 'thousands']) for (const proven of [null, 'point', 'comma']) for (const hint of [null, 'comma']) for (const mixed of [false, true]) states.push({ choice, proven, hint, mixed });
+
+test('#178: svaka prikazana vrijednost čita se natrag kao ista, u svakom stanju stupca', () => {
+  let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const values = [0, 1, -1.234, 1.234, 1.25, 20.578, 999.999, 1000, 1234, 0.125, 1e-7, 123456.789, 999999999999];
+  for (let i = 0; i < 400; i++) values.push(Math.round((rnd() - 0.5) * 10 ** (1 + Math.floor(rnd() * 6))) / 10 ** Math.floor(rnd() * 5) || 0);
+  for (const m of states) for (const v of values) {
+    const text = S.cellShow(v, m), read = S.cellRead(text, m);
+    assert.equal(read.value, v, `${text} u ${JSON.stringify(m)}`);
+  }
+});
+
+test('#178: upisani "1,234" tisuću je samo uz izbor, a siguran dokaz i izbor jedna ćelija ne mijenja', () => {
+  for (const m of states) {
+    const r = S.cellRead('1,235', m);
+    assert.equal(r.value, m.choice === 'thousands' ? 1235 : 1.235, JSON.stringify(m));
+    assert.equal(r.open, !(!m.choice && !m.mixed && m.proven === 'comma'), 'tiho samo kad je isti stupac siguran');
+    for (const text of ['0.5', '0,5', '1.234,5', '1,234.5', '7', 'abc']) {
+      const next = S.cellRead(text, m).state;
+      assert.equal(next.choice, m.choice, text);
+      if (m.proven) assert.equal(next.proven, m.proven, text);
+    }
+  }
+  const type = (texts) => texts.reduce((a, t) => { const r = S.cellRead(t, a.state); return { state: r.state, values: [...a.values, r.value], conflict: a.conflict || r.conflict }; }, { state: {}, values: [], conflict: false });
+  assert.deepEqual(type(['0.5', '1,234']).values, [0.5, 1.234]);
+  const thousands = type(['2.400,5', '0.5', '3.200']);
+  assert.deepEqual([thousands.values, thousands.conflict], [[2400.5, 0.5, 3200], true]);
+  assert.deepEqual(type(['0.875', '1,5']).conflict, false, 'zarez koji aplikacija sama prikazuje nije sukob');
+  const chosen = { choice: 'thousands' }, after = S.cellRead('1.5', chosen).state;
+  assert.equal(S.cellRead('2.500', after).value, 2500);
+  // Lijepljeni blok prvo daje dokaz, pa se čita; sukob unutar bloka ne daje siguran dokaz.
+  assert.equal(S.cellRead('2.400', S.cellProve({}, ['2.400', '1,5'])).value, 2400);
+  const both = S.cellProve({}, ['0.5', '0,5']);
+  assert.deepEqual([both.proven ?? null, both.mixed], [null, true]);
+});
+
+test('#178: hrvatska tablica s "3,361" i točkom u drugom stupcu čita zarez kao decimalni i to javlja', () => {
+  assert.deepEqual(tableOf('a\tb\n3,361\t0.5\n2,100\t12.5'), { x: [[3.361, 2.1], [0.5, 12.5]], doubt: ['a'] });
+  assert.deepEqual(tableOf('a;b\n3,361;20.578\n3,5;1.000'), { x: [[3.361, 3.5], [20578, 1000]], doubt: ['b'] });
+});
+
+// #178, četvrti krug: jedan upisani "2,7" je samo naznaka, a dok u stupcu stoji javljeno čitanje istog znaka, novo ga slijedi.
+test('#178: upisani decimalni zarez nije dokaz, a javljeno čitanje vrijedi i za sljedeći upis', () => {
+  const hinted = S.cellRead('2,7', {}).state;
+  assert.deepEqual([hinted.proven ?? null, hinted.hint], [null, 'comma']);
+  assert.equal(S.cellRead('1.850', hinted).open, true, 'naznaka se javlja');
+  const standing = { ...hinted, noted: { '.': 'decimal' } };
+  assert.deepEqual([S.cellRead('1.850', standing).value, S.cellRead('1.850', standing).open], [1.85, true]);
+  // Javljeno čitanje ima prednost i pred kasnijim dokazom, a izbor studenta pred svime.
+  assert.equal(S.cellRead('1.850', { proven: 'comma', noted: { '.': 'decimal' } }).value, 1.85);
+  assert.deepEqual([S.cellRead('1,300', { noted: { ',': 'thousands' } }).value, S.cellRead('1,300', { noted: { ',': 'thousands' } }).open], [1300, true]);
+  assert.equal(S.cellRead('1.850', { choice: 'thousands', noted: { '.': 'decimal' } }).value, 1850);
+  // Uvezeni ili zalijepljeni stupac i "1.234,5" i dalje su dokaz.
+  assert.equal(S.cellProve({}, ['2,7', '3,5']).proven, 'comma');
+  assert.equal(S.cellRead('1.234,5', {}).state.proven, 'comma');
+  for (const m of states) for (const noted of [{ '.': 'decimal' }, { '.': 'thousands', ',': 'thousands' }, { ',': 'decimal' }]) for (const v of [1.234, 1234, -20.578, 0.5]) {
+    assert.equal(S.cellRead(S.cellShow(v, { ...m, noted }), { ...m, noted }).value, v, JSON.stringify([m, noted, v]));
+  }
+});

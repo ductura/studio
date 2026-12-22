@@ -19,7 +19,7 @@ const otvori = async (ctx) => {
 const radovi = (p) => p.evaluate(() => Object.fromEntries([...docs.values()].filter((d) => d !== sample && !d.demo11).map((d) => [d.name, { potezi: d.strokes.length, koraci: d.strokes.filter((s) => s.media).map((s) => JSON.stringify(s.media.state)), platno: (d.board || []).map((e) => e.item?.text || e.op), listovi: d.pages || [], tekst: d.body, kos: !!d.trashed, prikvacen: !!d.pinned }]).sort()));
 // Zatvaranje dijaloga vraća korak povijesti malo kasnije; ponovno učitavanje pokrenuto prije toga preglednik poništi.
 const ponovno = async (p) => { await p.waitForTimeout(100); await p.reload(); await waitStorage(p); return radovi(p); };
-const poruka = (p) => p.evaluate(() => [document.getElementById('toast'), document.getElementById('kartica13')].filter((n) => n && n.checkVisibility()).map((n) => n.textContent).join(' | '));
+const poruka = (p) => p.evaluate(() => ['toast', 'trakaPoruka', 'kartica13'].map((id) => document.getElementById(id)).filter((n) => n && n.checkVisibility()).map((n) => n.textContent).join(' | '));
 const cita = (p) => p.waitForFunction(() => document.body.classList.contains('citanje13') && !pending.size, null, { timeout: 5000 });
 // Klik kao u sučelju, i kad je gumb u novoj inačici skriven (tada ga ne može dodirnuti ni student).
 const klik = (p, naziv, unutar = '#dialog') => p.evaluate(([n, u]) => { const b = [...document.querySelectorAll(u + ' button')].find((x) => [x.textContent.trim(), x.title, x.getAttribute('aria-label')].includes(n) || x.querySelector('span')?.firstChild?.textContent === n); if (b) b.click(); return !!b; }, [naziv, unutar]);
@@ -136,7 +136,7 @@ const SLUCAJEVI = {
     const [a, b] = await dvije(ctx, { krug: true }), prije = await radovi(b); await studio(a); await klik(a, '+ Otpornik');
     await b.evaluate(() => { navigator.locks.request('ductura-studio:' + doc.id, { steal: true }, () => new Promise(() => {})); });
     await a.waitForFunction(() => doc.name.includes('druga kartica') && !pending.size, null, { timeout: 5000 });
-    assert.match(await a.evaluate(() => document.getElementById('toast').textContent), /varijanti/);
+    assert.match(await a.evaluate(() => $('toast').textContent + $('trakaPoruka').textContent), /varijanti/);
     const r = await ponovno(a); assert.deepEqual(r['Zadaća'], prije['Zadaća'], 'izvorni rad je netaknut'); assert.equal(r['Zadaća · druga kartica'].koraci.length, prije['Zadaća'].koraci.length + 1, 'izmjena je u varijanti');
   },
   'gubitak brave bez nespremljenog': async (ctx) => {
@@ -155,7 +155,7 @@ const SLUCAJEVI = {
     const [a, b] = await dvije(ctx, { krug: true }), prije = await radovi(a);
     for (const radnja of [() => play(), () => toEdit(), () => changeView('both'), () => openSheets(), () => replay11(doc), () => tree11(doc), () => mentorIntro9(doc), () => defenseMenu8(doc), () => portfolio(), () => project11(doc), () => recovery11(doc), () => lockedCopy8(doc), () => Kuke.exportNote(), () => boardOpen(), () => library(), () => makeCopy('Kopija', doc)]) {
       await b.evaluate(`(${radnja})()`); await b.waitForTimeout(350);
-      assert.doesNotMatch(await b.evaluate(() => document.getElementById('toast').checkVisibility() ? document.getElementById('toast').textContent : ''), PORUKA, String(radnja));
+      assert.doesNotMatch(await b.evaluate(() => ['toast', 'trakaPoruka'].map($).filter((n) => n.checkVisibility()).map((n) => n.textContent).join(' ')), PORUKA, String(radnja));
     }
     await klik(b, 'Otvori varijantu'); await b.waitForTimeout(400); await mirno(b);
     const r = await ponovno(b); assert.deepEqual(r['Zadaća'], prije['Zadaća']); assert.equal(r.Kopija.potezi, prije['Zadaća'].potezi, 'kopija je nov rad i sprema se');
@@ -199,7 +199,7 @@ const SLUCAJEVI = {
       await ponovno(b); const spremljeno = await b.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Zadaća'); return [d.editions[0].comments.map((c) => c.text), d.mentoring.filter((e) => e.kind === 'note').map((e) => e.text)]; });
       assert.deepEqual(spremljeno, [['Izmišljeni komentar', 'Moj komentar'], ['Izmišljeni komentar', 'Moj komentar']]);
       // Varijanta rada koji je u košu i sama je u košu, pa poruka to kaže.
-      await a.evaluate(() => { const d = structuredClone(doc); d.trashed = 5; storeDoc(d); }); await a.waitForFunction(() => /varijanti u košu\./.test(document.querySelector('#toast').textContent));
+      await a.evaluate(() => { const d = structuredClone(doc); d.trashed = 5; storeDoc(d); }); await a.waitForFunction(() => /varijanti u košu\./.test($('toast').textContent + $('trakaPoruka').textContent));
     } finally { await ctx.close(); }
   },
   // Otvoreni obrasci: upisano ostaje i kad drugi preuzme rad i kad ga ova kartica vrati, a tuđe izmjene ostaju.
@@ -250,6 +250,27 @@ const SLUCAJEVI = {
     const a = await mentorstvo(ctx, { zapis: true, uB: bezKomentara }, 'Poveži doradu', upisi);
     for (let i = 0; i < 2; i++) await a.getByRole('button', { name: /Spremi i poveži/ }).click();
     assert.match(await a.locator('.result8').innerText(), /Komentar je u međuvremenu uklonjen/); assert.equal(await a.getByLabel('Opis faze').inputValue(), 'Dorađen tekst'); assert.deepEqual((await mentorski(a)).izdanja, ['Staro', 'Novo'], 'neuspio pokušaj ne ostavlja izdanje');
+  },
+  // Zvuk je u vlastitoj bazi, izvan zaštite rada: kartica koja samo čita ne smije početi snimati ni obrisati snimku.
+  'snimka uz rad koji drži druga kartica': async (ctx) => {
+    const [a, b] = await dvije(ctx); for (const p of [a, b]) await p.evaluate(() => Ucitavanje.treba('zvuk'));
+    await a.evaluate(async () => { const at = Date.now() - 5000; await ZvukSpremnik.saveRec({ id: 'z1', note: doc.id, name: doc.name, at, state: 'gotova' }); await ZvukSpremnik.addChunk({ rec: 'z1', n: 0, start: at, sure: at + 2000, end: at + 2000, bytes: 4, count: 1, mime: 'audio/webm' }, 0, new Uint8Array([1, 2, 3, 4]).buffer); });
+    const snimke = (p) => p.evaluate(async () => (await ZvukSpremnik.list()).map((r) => r.id)), gumb = (p, name) => p.locator('#dialog').getByRole('button', { name, exact: true });
+    await b.evaluate(() => { localStorage.setItem(session + '.zvuk', '1'); window.mik13 = 0; navigator.mediaDevices.getUserMedia = async () => { mik13++; throw new DOMException('', 'NotAllowedError'); }; return Zvuk13.menu(); });
+    if (await gumb(b, 'Počni snimati').count()) { await gumb(b, 'Počni snimati').click(); await b.locator('#dialog').getByText('Rad je otvoren u drugoj kartici').first().waitFor(); }
+    assert.equal(await b.evaluate(() => mik13), 0, 'mikrofon se ne uključuje'); await b.waitForTimeout(300);
+    await gumb(b, 'Obriši zvuk').click(); await gumb(b, 'Obriši').click(); await b.waitForTimeout(300); assert.match(await poruka(b), PORUKA); assert.deepEqual(await snimke(b), ['z1']);
+    // Slušanje je dopušteno, a tekst nakon njega i dalje miruje; u kartici koja drži rad tekst miruje dok slušanje traje.
+    const tekst = (p) => p.evaluate(() => editor.contentEditable), slusaj = (p) => p.evaluate(async () => { if (dialog.open) close(); Zvuk13.listen((await ZvukSpremnik.list())[0]); Kuke.updateInfo(); });
+    await slusaj(b); await b.evaluate(() => Zvuk13.stopListening()); assert.equal(await tekst(b), 'false');
+    await slusaj(a); assert.equal(await tekst(a), 'false'); await a.evaluate(() => Zvuk13.stopListening()); assert.equal(await tekst(a), 'true');
+    await preuzmi(b); await slobodan(b); assert.equal(await tekst(b), 'true'); await b.evaluate(() => Zvuk13.menu()); await gumb(b, 'Obriši zvuk').click(); await gumb(b, 'Obriši').click(); await b.waitForTimeout(400); assert.deepEqual(await snimke(b), []);
+  },
+  'Moj postupak u kartici koja samo čita': async (ctx) => {
+    const [a, b] = await dvije(ctx); await a.evaluate(() => openPro10('math', doc)); await klik(a, 'Moj postupak'); const dodaj = (p) => p.getByRole('button', { name: 'Dodaj redak' });
+    await dodaj(a).click(); await a.waitForTimeout(500); await mirno(a); await a.evaluate(() => close()); await b.waitForTimeout(500);
+    const prije = await radovi(a); assert.ok(prije['Zadaća'].koraci.length); await b.evaluate(() => openPro10('math', doc)); await b.waitForTimeout(600);
+    assert.equal(await b.evaluate(() => dialog.dataset.page), 'pro10'); assert.equal(await dodaj(b).isVisible(), false); await mirno(b); assert.deepEqual(await ponovno(b), prije);
   },
   'izdanje prije učitanog mentorstva': async () => {
     const ctx = await browser.newContext({ viewport: { width: sirina, height: visina }, serviceWorkers: 'block' });
