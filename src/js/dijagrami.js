@@ -50,14 +50,20 @@ function generations(s){
 function rows(s,level){
  const g=new Map(s.nodes.map(n=>[n.id,0])),list=couples(s),max=s.nodes.length+1;
  const of=u=>[u.a,u.b].filter(Boolean);
+ // Everybody joined by a chain of partners stands in one row, so the chain is moved as a whole.
+ const chains=[];
+ for(const u of list){
+  const joined=chains.filter(c=>of(u).some(p=>c.has(p))),c=joined[0]||new Set();if(!joined.length)chains.push(c);
+  for(const other of joined.slice(1)){for(const p of other)c.add(p);chains.splice(chains.indexOf(other),1);}for(const p of of(u))c.add(p);
+ }
  for(let pass=0;pass<4*max+8;pass++){
   let moved=false;const set=(id,v)=>{if(g.get(id)<v){g.set(id,v);moved=true;}};
   for(const u of list){const m=Math.max(...of(u).map(p=>g.get(p)));for(const p of of(u))set(p,m);for(const [k] of u.kids)set(k,m+1);}
   for(const u of level){const m=Math.max(...u.kids.map(k=>g.get(k[0])));for(const [k] of u.kids)set(k,m);}
-  // A couple without parents stands just above its children, not at the top of the drawing.
-  if(!moved)for(const u of list){
-   if(!u.kids.length)continue;const all=of(u).flatMap(p=>couplesOf(s,p)).flatMap(q=>q.kids);
-   const v=Math.min(...all.map(k=>g.get(k[0])))-1;if(of(u).every(p=>v>g.get(p)))for(const p of of(u))set(p,v);
+  // Partners without parents stand just above their children, not at the top of the drawing.
+  if(!moved)for(const chain of chains){
+   const kids=list.filter(u=>chain.has(u.a)).flatMap(u=>u.kids);if(!kids.length)continue;
+   const v=Math.min(...kids.map(k=>g.get(k[0])))-1;if([...chain].every(p=>v>g.get(p)))for(const p of chain)set(p,v);
   }
   if(Math.max(0,...g.values())>max)return null;
   if(!moved){const low=Math.min(...g.values());for(const [k,v] of g)g.set(k,v-low);return g;}
@@ -337,14 +343,14 @@ function fromText(s,src){
   for(const l of s.links)if(map.has(l.a)&&map.has(l.b)&&(l.k==='odnos'||l.k==='veza'&&l.a!==center&&l.b!==center))q.links.push(structuredClone(l));
   q.groups=s.groups.map(g=>g.filter(id=>map.has(id))).filter(g=>g.length);
   for(const [id,v] of Object.entries(s.off))if(map.has(+id))q.off[id]=v;
-  if(!valid(q))fail(s.kind==='gen'?'Obiteljske veze nisu moguće: netko bi bio predak samome sebi ili u paru s osobom drugog naraštaja.':'Zapis nije moguće nacrtati.');
+  if(!valid(q))fail(s.kind==='gen'?'Obiteljske veze nisu moguće po naraštajima. Provjeri je li netko upisan kao vlastiti predak ili kao partner svojeg pretka ili potomka.':'Zapis nije moguće nacrtati.');
   return {state:q};
  }catch(e){if(!(e instanceof Unos))throw e;return {error:e.message,line:e.line,at:e.at};}
 }
 
 // ---- edits: each changes the given state and returns the id to select, or a string with the reason why not ----
 const full=s=>s.nodes.length>=LIMIT.nodes&&'Dijagram može imati najviše '+LIMIT.nodes+' elemenata.';
-const checked=s=>s.kind!=='gen'||generations(s)?null:'Ta veza nije moguća: netko bi bio predak samome sebi ili u paru s osobom drugog naraštaja.';
+const checked=s=>s.kind!=='gen'||generations(s)?null:'Ta veza nije moguća po naraštajima. Provjeri je li netko upisan kao vlastiti predak ili kao partner svojeg pretka ili potomka.';
 const EDIT={
  set(s,id,more){Object.assign(byId(s).get(id)||s.links.find(l=>l.id===id),more);return id;},
  person(s){const no=full(s);if(no)return no;const n=person(next(s));s.nodes.push(n);return n.id;},

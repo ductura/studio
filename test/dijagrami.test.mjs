@@ -343,3 +343,11 @@ test('crtač koji baci pogrešku javlja se u konzoli, jednom po studiju, a paint
   try { assert.equal(pro.paint(c, 'slomljen2', {}), false); pro.paint(c, 'slomljen2', {}); } finally { console.error = real; }
   assert.equal(said.length, 1); assert.match(said[0], /slomljen2/);
 });
+
+test('lanac partnera smije biti dug: djeca samohranog partnera ne odbijaju moguću obitelj', () => {
+  const s = read('gen', 'Vera (ž) + Josip (m): razvedeni\n  Ana (ž)\n=Vera + Petar (m)\n=Petar\n  Ivo (m)\n    Marko (m) + =Ana');
+  const g = D.generations(s), row = (t) => g.get(id(s, t));
+  assert.deepEqual([row('Vera'), row('Josip'), row('Petar')], [0, 0, 0]);
+  assert.deepEqual([row('Ivo'), row('Marko'), row('Ana')], [1, 2, 2]);
+  apart(s, L.layout(s, M), 'lanac');
+});
