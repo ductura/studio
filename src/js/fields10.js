@@ -370,7 +370,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   const exp=action(tools,'Izvezi WebM',async()=>{
    stop();exp.disabled=true;
    try{
-    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
     download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;
@@ -418,8 +418,18 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
 });
 const textiles=['#B8664C','#4D817D','#6177A1','#A17C99','#BB935A','#393E4E'];
 // Obris modela u jedinicama skice. Za krojni arak vrijedi 1 jedinica = 4 mm.
+// Najveća širina ruba uz koju bočni šav ostaje barem HEM_GAP od donjeg ruba rukava.
+const HEM_GAP=4;
+function hemLimit({d:h,waist:v,sleeve:n}){
+ const cuffY=n+25,cuffX=70+n*.1;
+ if(cuffY<=104)return Infinity;
+ if(h<=cuffY)return Math.floor(58+(cuffX-58)*(h-52)/(cuffY-52)-HEM_GAP);
+ return Math.floor(v+(cuffX-HEM_GAP-v)*(h-104)/(cuffY-104));
+}
+const hemWidth=p=>Math.min(p.hem,hemLimit(p));
+const hemNote=p=>hemWidth(p)<p.hem?'Širina ruba ovdje je ograničena na '+hemWidth(p)+' da bočni šav ne siječe rukav. Za širi rub produlji model ili skrati rukav.':'';
 function garmentOutline(p){
- const {d:h,hem:w,waist:v,sleeve:n}=p;
+ const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
  const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
  if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
  if(p.neck===1)outline.push([0,44]);
@@ -466,7 +476,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  const {path,dot,rect,label}=draw(c,'#19191d'),start=cap(s.i-1,0,Math.max(0,s.pieces.length-3));
  for(let i=0;i<3;i++){
   const p=s.pieces[start+i],x=100+i*200;if(!p)break;
-  const {d:h,hem:w,waist:v,sleeve:n}=p;
+  const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
   if(start+i===s.i){rect(x-94,4,188,352,'#ffffff08');rect(x-80,352,160,2,gold);}
   c.save();c.translate(x,42);c.scale(.75,.95);
   const outline=garmentOutline(p);path(outline,textiles[p.theme],1,true);c.save();c.clip();
@@ -500,7 +510,10 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   });
   for(const [key,name,labels] of [['print','Tkanina',['Jednobojna','Pruge','Karirana','Točkice','Kose linije']],['neck','Ovratnik',['Okrugli','V izrez','Četvrtasti']]])
    select(name,labels,p[key],v=>{p[key]=v;commit(name);});
-  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max);
+  let limited;
+  const tell=()=>{limited.textContent=hemNote(p);};
+  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max,1,tell);
+  limited=el('small','',panel);limited.setAttribute('role','status');tell();
   action(tools,'Krojni arak (SVG, mm)',()=>download(new Blob([patternSvg(pattern(p),p.name)],{type:'image/svg+xml'}),'Kroj-'+(p.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'model')+'.svg'));
   action(tools,'Ispis na A4 listove',()=>{
    const sheets=patternPages(pattern(p),p.name);
@@ -511,8 +524,9 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  }
  gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
 });
+if(typeof Pro10!=='undefined')Pro10.get('fashion').hemWidth=hemWidth;// opis za čitač zaslona (pristup13.js) čita nacrtani rub
 // Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
-const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim().replace(/\s*\.+$/,'');
 const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
 const bgPictures=new Map();
 function backdrop(src){
@@ -732,5 +746,5 @@ if(typeof Pro10!=='undefined'){
  const late={code:s=>s.out?PySucelje.slike(s.out).slice(-1):[],anatomy:s=>s.layer===2&&s.bg?[s.bg]:[]};
  for(const [id,srcs] of Object.entries(late))Object.assign(Pro10.get(id),{ready:s=>pictures(srcs(s)),loaded:s=>srcs(s).map(backdrop).every(Boolean)});
 }
-if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
+if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,hemNote,pattern,patternSvg,patternPages};
 })();
