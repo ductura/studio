@@ -56,7 +56,7 @@ test('python.mjs u WebKitu vrti se na točno jednom mjestu, a u PR CI se vraća 
   // Posao se doista vrti: nije isključen ni ublažen, a koraci su redom instalacija, build i test.
   const posao = /^ {2}python-webkit:\n((?: {4}.*\n|\n)*)/m.exec(nocni + '\n')[1];
   assert.doesNotMatch(posao, /^\s*(- )?(if|continue-on-error):/m);
-  assert.deepEqual(posao.match(/^ {6}- run: .*$/gm).map((r) => r.trim()), ['- run: npm ci', '- run: npx --no-install playwright install --with-deps webkit', '- run: npm run build', '- run: node scripts/e2e.mjs --nocni-webkit']);
+  assert.deepEqual(posao.match(/^ {6}- run: .*$/gm).map((r) => r.trim()), ['- run: npm ci', '- run: scripts/paketi.sh npx --no-install playwright install-deps webkit', '- run: npx --no-install playwright install webkit', '- run: npm run build', '- run: node scripts/e2e.mjs --nocni-webkit']);
   assert.match(read('scripts/e2e.mjs'), /^ {4}if \(spawnSync\(bin, args, \{ stdio: 'inherit', env: \{ \.\.\.process\.env, PREGLEDNIK: 'webkit' \} \}\)\.status !== 0\) process\.exitCode = 1;$/m, 'pad noćnog testa ruši posao');
   assert.doesNotMatch(read('.github/workflows/ci.yml'), /--nocni-webkit/);
   assert.ok(Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, 'firefox')).includes(python));
