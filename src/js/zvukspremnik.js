@@ -38,7 +38,23 @@ const ZvukSpremnik=(()=>{
  const chunksOf=(rec,part)=>part===undefined?IDBKeyRange.bound([rec,0,0],[rec,Infinity,Infinity]):IDBKeyRange.bound([rec,part,0],[rec,part,Infinity]);
 
  const saveRec=r=>run(['snimke'],'readwrite',s=>{s.put(r);});
- const addChunk=(part,n,data)=>run(['dijelovi','komadi'],'readwrite',(p,c)=>{c.put({rec:part.rec,part:part.n,n,data});p.put(part);});
+ // Druga kartica smije obrisati snimku koja još traje (i sve podatke). Zato se redak snimke provjerava u istoj transakciji: bez njega
+ // komad ne bi pripadao nijednoj snimci, pa ga student ne bi ni vidio ni mogao obrisati.
+ const onlyIf=async(id,stores,fn)=>{
+   let there=false;
+   await run(['snimke',...stores],'readwrite',(s,...rest)=>{s.getKey(id).onsuccess=e=>{there=e.target.result!==undefined;if(there)fn(s,...rest);};});
+   if(!there)throw Object.assign(Error('gone'),{gone:true});
+ };
+ const addChunk=(part,n,data)=>onlyIf(part.rec,['dijelovi','komadi'],(s,p,c)=>{c.put({rec:part.rec,part:part.n,n,data});p.put(part);});
+ // Promjena postojećeg retka; obrisanu snimku ne vraća.
+ const updateRec=r=>onlyIf(r.id,[],s=>{s.put(r);});
+ // Komadi i dijelovi bez retka snimke (ostali od brisanja u drugoj kartici u starijoj inačici).
+ const sweep=()=>run(['snimke','dijelovi','komadi'],'readwrite',(s,p,c)=>{
+   s.getAllKeys().onsuccess=e=>{
+     const ids=new Set(e.target.result);
+     for(const store of [p,c])store.getAllKeys().onsuccess=q=>{for(const key of q.target.result)if(!ids.has(key[0]))store.delete(key);};
+   };
+ });
  // Snimke s dijelovima, najnovija prva. Bez note: sve na uređaju.
  async function list(note){
    const rows=await run(['snimke'],'readonly',s=>note===undefined?s.getAll():s.index('note').getAll(note));
@@ -59,15 +75,15 @@ const ZvukSpremnik=(()=>{
  // Snimke koje je prekinuo pad, zatvorena kartica ili gašenje uređaja. Zvuk je već u bazi; mijenja se samo stanje.
  // Vraća spašene snimke; prazne (prekid prije prvog komada) briše.
  async function recover(){
-   const saved=[];
+   const saved=[];await sweep();
    for(const r of await list()){
      if(r.state!=='snima')continue;
      if(!r.bytes){await remove(r.id);continue;}
-     await saveRec({id:r.id,note:r.note,name:r.name,at:r.at,state:'prekinuta'});saved.push({...r,state:'prekinuta'});
+     await updateRec({id:r.id,note:r.note,name:r.name,at:r.at,state:'prekinuta'});saved.push({...r,state:'prekinuta'});
    }
    return saved;
  }
  const close=async()=>{if(opening){const d=await opening.catch(()=>null);d?.close();opening=null;}};
- return {NAME,saveRec,addChunk,list,bytes,remove,removeNote,recover,close};
+ return {NAME,saveRec,updateRec,addChunk,list,bytes,remove,removeNote,recover,close};
 })();
 if(typeof module!=='undefined')module.exports=ZvukSpremnik;

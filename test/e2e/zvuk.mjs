@@ -142,6 +142,22 @@ try {
   assert.deepEqual([await page.evaluate(() => window.__del), (await recordings()).length], ['ok', 0]);
   ok('brisanje');
 
+  // druga kartica: ne nudi brisanje snimke koja traje; ako je ipak nestane, prva kartica staje i kaže zašto, bez ostataka u bazi
+  await page.evaluate(() => { const d = newDoc(false); d.name = 'Dvije kartice'; storeDoc(d); useDoc(d, 'text'); });
+  await page.evaluate(() => zvuk13()); await button('Počni snimati').click(); await phaseIs('snima'); await page.waitForTimeout(4000);
+  const id = await page.evaluate(() => Zvuk13.recorder.status().id), other = await ctx.newPage();
+  other.on('pageerror', (e) => errors.push(e.stack));
+  await other.goto(app); await other.waitForFunction(() => typeof Ux13 !== 'undefined' && !document.body.classList.contains('boot11')); await waitStorage(other);
+  await other.evaluate(() => sviZvuk13()); await other.getByText('Snima se u drugoj kartici.').waitFor();
+  for (const name of ['Obriši zvuk', 'Izvezi']) assert.equal(await other.getByRole('button', { name, exact: true }).count(), 0, name);
+  await other.evaluate((x) => ZvukSpremnik.remove(x), id); await other.close();
+  await page.bringToFront(); await phaseIs('mir');
+  await page.locator('#zvukTraka > [aria-hidden]').getByText('obrisana u drugoj kartici').waitFor();
+  const left = await page.evaluate(() => new Promise((resolve) => { const r = indexedDB.open(ZvukSpremnik.NAME); r.onsuccess = () => { const n = ['snimke', 'dijelovi', 'komadi'].map((s) => r.result.transaction(s).objectStore(s).count()); n[2].onsuccess = () => { r.result.close(); resolve(n.map((q) => q.result)); }; }; }));
+  assert.deepEqual(left, [0, 0, 0]);
+  await page.locator('#zvukTraka').getByRole('button', { name: 'U redu' }).click(); assert.equal(await page.locator('#zvukTraka').count(), 0);
+  ok('brisanje u drugoj kartici');
+
   // rasporedi
   for (const [width, height] of [[320, 640], [390, 844], [1280, 800], [740, 330]]) {
     await page.setViewportSize({ width, height });

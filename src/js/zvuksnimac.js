@@ -64,8 +64,9 @@ const ZvukSnimac=(()=>{
            const part={...row(q.p),sure:q.sure,end:q.end,bytes:q.p.bytes+data.byteLength,count:q.n+1};
            await store.addChunk(part,q.n,data);
            q.p.bytes=part.bytes;cur.bytes+=data.byteLength;if(cur.queue[0]===q)cur.queue.shift();cur.full=false;
-           if(cur.doc.id!==cur.rec.note){cur.rec.note=cur.doc.id;await store.saveRec({...cur.rec});}// rad je u međuvremenu dobio novu oznaku (sukob kartica)
-         }catch{
+           if(cur.doc.id!==cur.rec.note){cur.rec.note=cur.doc.id;await store.updateRec({...cur.rec});}// rad je u međuvremenu dobio novu oznaku (sukob kartica)
+         }catch(e){
+           if(e?.gone){lost(cur);break;}
            cur.full=true;
            if(s===cur&&cur.phase!=='nespremljeno'&&cur.phase!=='zavrsava'&&cur.queue.reduce((n,x)=>n+x.blob.size,0)>RAM)stop();
            break;
@@ -75,6 +76,12 @@ const ZvukSnimac=(()=>{
      s.draining=work;return work;
    }
 
+   // Snimku je obrisala druga kartica: nema se kamo spremati, pa snimanje staje i student to mora saznati.
+   function lost(cur){
+     cur.queue.length=0;if(s!==cur)return;
+     const {note,name}=cur.rec;release();s=null;try{if(cur.part&&cur.part.recorder.state!=='inactive')cur.part.recorder.stop();}catch{}
+     emit();env.ongone?.({note,name});
+   }
    function release(){
      for(const t of s?.stream?.getTracks()||[]){t.onmute=t.onunmute=t.onended=null;t.stop();}
      if(s)s.stream=null;
@@ -135,16 +142,16 @@ const ZvukSnimac=(()=>{
      if(s!==cur)return false;
      if(!cur.queue.length){
        try{
-         if(cur.bytes)await store.saveRec({...cur.rec,note:cur.doc.id,state:'gotova'});else await store.remove(cur.rec.id);
+         if(cur.bytes)await store.updateRec({...cur.rec,note:cur.doc.id,state:'gotova'});else await store.remove(cur.rec.id);
          s=null;emit();return true;
-       }catch{cur.full=true;}
+       }catch(e){if(e?.gone){lost(cur);return false;}cur.full=true;}
      }
      cur.phase='nespremljeno';emit();return false;
    }
    const retry=()=>!s?Promise.resolve(true):s.phase==='nespremljeno'?settle(s):drain().then(()=>!s?.full);
    // Nespremljeni ostatak (samo u memoriji) za izvoz: bajtovi zadnjeg dijela koje baza nema.
    const unsaved=()=>s?s.queue.map(q=>({part:q.p.n,n:q.n,blob:q.blob})):[];
-   async function discard(){if(!s)return;const cur=s;s=null;cur.queue.length=0;try{cur.part?.recorder.stop();}catch{}for(const t of cur.stream?.getTracks()||[])t.stop();emit();await cur.draining;if(cur.bytes)await store.saveRec({...cur.rec,state:'prekinuta'}).catch(()=>{});}
+   async function discard(){if(!s)return;const cur=s;s=null;cur.queue.length=0;try{cur.part?.recorder.stop();}catch{}for(const t of cur.stream?.getTracks()||[])t.stop();emit();await cur.draining;if(cur.bytes)await store.updateRec({...cur.rec,state:'prekinuta'}).catch(()=>{});}
    // Stranica odlazi u pozadinu ili se zatvara: traži odmah ono što snimač još drži.
    function flush(){if(s?.part)try{s.part.recorder.requestData();}catch{}}
    // Otkucaj svake sekunde: ako komadi ne stižu, zvuka nema i student to mora vidjeti.

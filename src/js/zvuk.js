@@ -26,7 +26,8 @@ const Zvuk13=(()=>{
    now:()=>Date.now(),mono:()=>performance.now(),store:ZvukSpremnik,mime,free,visible:()=>!document.hidden,
    get Recorder(){return MediaRecorder;},wait:ms=>new Promise(r=>setTimeout(r,ms)),
    microphone:()=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}}),
-   onchange:changed
+   onchange:changed,
+   ongone:r=>{rescued={note:r.note,text:'Snimanje je zaustavljeno jer je ova snimka obrisana u drugoj kartici.'};draw();}
  });
  // Samo jedna kartica snima; dok drži bravu, druga kartica njezinu snimku ne proglašava prekinutom.
  function lock(){
@@ -127,11 +128,11 @@ const Zvuk13=(()=>{
    download(new Blob([f.bytes],{type}),stem+' - zvuk '+new Date(at).toLocaleDateString('sv-SE')+(n===undefined?'':' ('+(n+1)+')')+(type==='audio/mp4'?'.m4a':'.webm'));
  }
  function openNote(id){const d=docs.get(id);if(!d||d.trashed){all();return;}if(d!==doc)useDoc(d);menu();}
- function row(r,parent,named,rows){
+ function row(r,parent,named,rows,busy){
    const box=el('div','',parent,'copy8 zvukRed'),live=recorder.status().id===r.id,note=docs.get(r.note);
    el('strong',named?(note?.name||r.name||'Bilješka bez naziva'):when(r.at),box,'name8');
    el('small',(named?when(r.at)+' · ':'')+clock(length(r))+' · '+mb(r.bytes)+(r.state==='prekinuta'?' · prekinuta, spašena':'')+(named&&!note?' · bilješka nije na uređaju':named&&note.trashed?' · bilješka je u košu':''),box);
-   if(live){el('small','Snima se.',box);return;}
+   if(live||busy&&r.state==='snima'){el('small',live?'Snima se.':'Snima se u drugoj kartici. Ondje zaustavi snimanje, pa snimku možeš slušati, izvesti ili obrisati.',box);return;}
    const keys=el('div','',box,'group');
    if(!named)btn('Slušaj',()=>{close();listen(r,rows);},'',keys);
    const parts=r.parts.filter(p=>p.bytes);
@@ -172,9 +173,9 @@ const Zvuk13=(()=>{
      if(await begin())close();else if(dialog.open&&dialog.dataset.page==='zvuk13')menu();
    }
    try{
-     const rows=note?await ZvukSpremnik.list(note.id):[];
+     const rows=note?await ZvukSpremnik.list(note.id):[],busy=await elsewhere();
      if(!list.isConnected)return;
-     for(const r of rows)if(r.bytes||r.id===st.id)row(r,list,false,rows.filter(x=>x.bytes&&x.id!==st.id));
+     for(const r of rows)if(r.bytes||r.id===st.id)row(r,list,false,rows.filter(x=>x.bytes&&x.id!==st.id),busy);
      if(rows.length>1)foot.textContent='Sav zvuk na uređaju (uz ovu bilješku '+mb(rows.reduce((n,r)=>n+r.bytes,0))+')';
    }catch{el('small','Snimke se nisu mogle pročitati. Zatvori ostale kartice Studija pa pokušaj ponovno.',list);}
  }
@@ -182,10 +183,10 @@ const Zvuk13=(()=>{
    const box=modal('Sav zvuk na uređaju','zvuk13'),info=el('p','Računam…',box),list=el('div','',box,'zvukPopis');
    el('small','Brisanjem zvuka bilješka ostaje nepromijenjena.',box);btn('Zvuk uz ovu bilješku',menu,'minor',box);
    try{
-     const rows=(await ZvukSpremnik.list()).filter(r=>r.bytes),room=await free();
+     const rows=(await ZvukSpremnik.list()).filter(r=>r.bytes),room=await free(),busy=await elsewhere();
      if(!info.isConnected)return;
      info.textContent=rows.length?'Zvuk zauzima '+mb(rows.reduce((n,r)=>n+r.bytes,0))+'.'+(room===null?'':' Slobodno je još oko '+mb(room)+'.'):'Na uređaju nema snimljenog zvuka.';
-     for(const r of rows.sort((a,b)=>b.bytes-a.bytes))row(r,list,true);
+     for(const r of rows.sort((a,b)=>b.bytes-a.bytes))row(r,list,true,rows,busy);
    }catch{info.textContent='Snimke se nisu mogle pročitati. Zatvori ostale kartice Studija pa pokušaj ponovno.';}
  }
 

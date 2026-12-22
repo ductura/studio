@@ -88,6 +88,21 @@ try {
   await page.waitForFunction(async () => !(await ZvukSpremnik.list()).length);
   assert.equal(await page.evaluate(() => docs.has(doc.id) && doc.name), 'Predavanje iz statistike');
   ok('brisanje zvuka ostavlja bilješku');
+
+  // Komadi bez retka snimke (ostatak brisanja u drugoj kartici): novi se ne može upisati, a stari se čiste pri pokretanju.
+  const ostalo = await page.evaluate(async () => {
+    const part = { rec: 'nema', n: 0, start: 1, sure: 2, end: 2, bytes: 1, count: 1, mime: 'audio/mp4' };
+    const gone = await ZvukSpremnik.addChunk(part, 0, new ArrayBuffer(1)).then(() => false, (e) => !!e.gone);
+    await ZvukSpremnik.saveRec({ id: 'ostaje', note: 'x', name: '', at: 1, state: 'gotova' }); await ZvukSpremnik.addChunk({ ...part, rec: 'ostaje' }, 0, new ArrayBuffer(1));
+    const db = await new Promise((r) => { const q = indexedDB.open(ZvukSpremnik.NAME); q.onsuccess = () => r(q.result); });
+    const tx = db.transaction(['dijelovi', 'komadi'], 'readwrite'); tx.objectStore('dijelovi').put(part); tx.objectStore('komadi').put({ rec: 'nema', part: 0, n: 0, data: new ArrayBuffer(1) });
+    await new Promise((r) => { tx.oncomplete = r; });
+    await ZvukSpremnik.recover();
+    const keys = await Promise.all(['dijelovi', 'komadi'].map((s) => new Promise((r) => { const q = db.transaction(s).objectStore(s).getAllKeys(); q.onsuccess = () => r(q.result.map((k) => k[0])); })));
+    db.close(); return [gone, ...keys];
+  });
+  assert.deepEqual(ostalo, [true, ['ostaje'], ['ostaje']]);
+  ok('ostaci bez snimke se čiste');
   assert.deepEqual(errors, []);
 } catch (e) {
   await page?.screenshot({ path: join(out, 'zvuk-bez-pad.png') }).catch(() => {});

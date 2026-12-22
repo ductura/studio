@@ -19,9 +19,11 @@ function okolina(extra = {}) {
     requestData() { this.komad(10); }
     stop() { this.state = 'inactive'; queueMicrotask(() => { this.komad(20); this.onstop(); }); }
   }
+  const nema = () => Object.assign(Error('gone'), { gone: true }); // redak snimke je obrisala druga kartica
   const store = {
     saveRec: async (r) => { if (w.kvar) throw Error('kvota'); w.snimke.set(r.id, r); },
-    addChunk: async (p, n, data) => { if (w.kvar) throw Error('kvota'); w.dijelovi.set(p.n, p); w.komadi.set(p.n + ':' + n, data.byteLength); },
+    updateRec: async (r) => { if (w.kvar) throw Error('kvota'); if (!w.snimke.has(r.id)) throw nema(); w.snimke.set(r.id, r); },
+    addChunk: async (p, n, data) => { if (w.kvar) throw Error('kvota'); if (!w.snimke.has(p.rec)) throw nema(); w.dijelovi.set(p.n, p); w.komadi.set(p.n + ':' + n, data.byteLength); },
     remove: async (id) => { w.snimke.delete(id); },
   };
   const env = {
@@ -152,4 +154,24 @@ test('odbijeno dopuštenje: greška, bez tragova u pohrani', async () => {
   const { w, r, doc } = okolina({ microphone: async () => { throw Object.assign(Error('ne'), { name: 'NotAllowedError' }); } });
   await assert.rejects(r.start(doc), { name: 'NotAllowedError' });
   assert.deepEqual([r.status().phase, w.snimke.size], ['mir', 0]);
+});
+
+test('druga kartica obriše snimku: snimanje staje, mikrofon se gasi, a obrisano se ne vraća', async () => {
+  const javljeno = [], { w, r, prodi, doc } = okolina({ ongone: (x) => javljeno.push({ ...x }) });
+  await r.start(doc); await prodi(9000);
+  w.snimke.clear(); w.dijelovi.clear(); w.komadi.clear();
+  await prodi(3000); await mirno();
+  assert.equal(r.status().phase, 'mir');
+  assert.deepEqual(javljeno, [{ note: 'rad', name: 'Predavanje' }]);
+  assert.ok(w.tracks.every((t) => t.readyState === 'ended'));
+  assert.deepEqual([w.snimke.size, w.dijelovi.size, w.komadi.size], [0, 0, 0]);
+  assert.ok(await r.start(doc), 'novo snimanje je moguće');
+});
+
+test('snimka obrisana u stanci: zaustavljanje je ne vraća nego javlja', async () => {
+  const javljeno = [], { w, r, prodi, doc } = okolina({ ongone: (x) => javljeno.push(x.note) });
+  await r.start(doc); await prodi(6000); r.pause(); await mirno();
+  w.snimke.clear();
+  assert.equal(await r.stop(), false);
+  assert.equal(r.status().phase, 'mir'); assert.equal(w.snimke.size, 0); assert.deepEqual(javljeno, ['rad']);
 });
