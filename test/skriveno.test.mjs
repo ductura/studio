@@ -43,7 +43,7 @@ test('ostali skriveni dijelovi: druga kartica, isključeni izraz, podloga i pres
 });
 test('početno stanje matematike, statike, sheme i note ne prijavljuje izmišljene skrivene upise', () => {
   assert.deepEqual(plain(S.hidden('math', first('math'))), []); assert.deepEqual(plain(S.hidden('circuit', first('circuit'))), []); assert.deepEqual(plain(S.hidden('music', first('music'))), []);
-  assert.deepEqual(plain(S.hidden('tech', first('tech'))), []); assert.deepEqual(plain(S.hidden('arch', first('arch'))), []); // Početni primjer otvara dijagram momenta, na kojem opterećenja nisu nacrtana.
+  for (const id of ['tech', 'arch']) assert.deepEqual(plain(S.hidden(id, first(id)).map((q) => q.text)), ['Cijeli 3D model, i strane koje se na slici ne vide']); // Početni primjer otvara dijagram momenta, na kojem opterećenja nisu nacrtana.
   assert.equal(first('beams').show, 3); assert.deepEqual(plain(S.hidden('beams', first('beams')).map((q) => q.text.split(/[:,]/)[0])), ['Nazivi i svojstva presjeka štapova', 'Upisana opterećenja']);
 });
 test('stari zapis koda i filma samo se opisuje', () => {
@@ -100,4 +100,31 @@ test('statistika, stari zapis ekonomije i 3D model: ono što ide u paket se javl
   assert.match(texts('stats', () => {}), /nalaza/);
   assert.match(S.hiddenIn({ kind: 'economy', units: 42, price: 35, cost: 12, fixed: 630 })[0].text, /Upisani iznosi/);
   assert.match(S.hiddenIn({ kind: 'model', shape: 'gear' })[0].text, /3D model/);
+});
+test('rez modnog dizajna čuva brojeve modela na slici', () => {
+  const s = first('fashion'); for (const n of ['D', 'E', 'F']) s.pieces.push({ ...s.pieces[0], name: n }); s.pieces.push({ ...s.pieces[0], name: M }); s.i = 3;
+  const c = structuredClone(s); for (const q of S.hidden('fashion', s)) q.cut?.(c);
+  assert.ok(Pro10.valid('fashion', c)); assert.equal(c.i, 3, 'broj odabranog modela'); assert.equal(c.pieces.length, s.pieces.length);
+  assert.deepEqual(plain(c.pieces.slice(2, 5)), plain(s.pieces.slice(2, 5))); assert.equal(has(c), false); assert.ok(!S.hidden('fashion', c).some((q) => q.cut));
+});
+test('izrazi koje slika ne ispisuje javljaju se i kad se ne mogu izračunati', () => {
+  assert.match(texts('math', (s) => { s.racun.fns[0].s = M + ' = 5 +'; }), /upisani izrazi/i);
+  assert.match(texts('math', (s) => { s.racun.fns[0].s = 'x+'.repeat(29) + 'x'; }), /upisani izrazi/i);
+});
+test('3D studiji: cijeli model ide uz sliku', () => {
+  for (const id of ['arch', 'tech']) assert.match(texts(id, () => {}), /Cijeli 3D model/);
+});
+test('jedva vidljivi sloj, boja podloge, rukopis pod trakom filma i čvor izvan pogleda', () => {
+  const stroke = { color: '#112233', w: 6, tool: 0, p: [[10, 10, 0.5]] };
+  assert.match(texts('art', (s) => { s.layers[3].alpha = 1; s.layers[3].ink = [stroke]; }), /jedva vidljiv/i);
+  assert.match(texts('graphic', (s) => { const v = s.pages[0].items.find((q) => q.type === 4); v.fill = s.pages[0].bg; }), /u boji podloge/);
+  const ink = (y) => (s) => { s.shots[s.i].ink = [{ mode: 0, color: 0, pts: [[10, y], [40, y]] }]; };
+  assert.match(texts('cinema', ink(330)), /ispod trake s naslovom/); assert.doesNotMatch(texts('cinema', ink(100)), /ispod trake s naslovom/);
+  assert.match(texts('beams', (s) => { s.view.x += 1000; }), /izvan vidljivog dijela crteža/); assert.doesNotMatch(texts('beams', () => {}), /izvan vidljivog dijela crteža/);
+});
+test('nosači: upozorenje ne tvrdi da opterećenja sigurno nisu nacrtana', () => {
+  assert.match(texts('beams', (s) => { s.show = 2; }), /opterećenja, koja na ovom prikazu možda nisu nacrtana/);
+});
+test('zapis koji se ne da provjeriti ne ruši izvoz, nego to kaže', () => {
+  const q = S.hiddenIn({ kind: 'pro10', mode: 'math', state: { racun: {} } }); assert.match(q[0].text, /nije se mogao provjeriti/); assert.equal(q[0].cut, undefined);
 });

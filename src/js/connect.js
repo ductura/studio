@@ -258,10 +258,14 @@ async function consent7(d){
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne odgovore.',box);
  const extra=Pro10.review(d,box,'shCheck11');
+ const failed=el('small','Zahtjev nije pripremljen: jedan se crtež ne da pripremiti za izvoz. Promijeni izbor ili pokušaj ponovno.');failed.setAttribute('role','alert');failed.hidden=true;
  // The fingerprint is that of the version that will be exported, so the choice comes before the request.
  async function prepare(){
-   const mine=++turn;downloadReq.disabled=true;
-   const sha=await digest(JSON.stringify(await sharedNote(d,!!data?.checked,extra?.checked)));if(mine!==turn)return;
+   const mine=++turn;downloadReq.disabled=true;failed.hidden=true;
+   let sha;
+   try{sha=await digest(JSON.stringify(await sharedNote(d,!!data?.checked,extra?.checked)));}
+   catch{if(mine===turn)failed.hidden=false;return;}
+   if(mine!==turn)return;
    if(!sha){el('p','Zahtjev nije dostupan bez SHA-256.',box);return;}
    req={format:'ductura-consent-1',nonce:crypto.randomUUID(),sha,expires:Date.now()+604800000};downloadReq.disabled=false;
  }
@@ -289,7 +293,7 @@ function readConsent(d){
        modal('Potvrda izvoza','connect');
        el('p','Prihvat odgovara ovom zahtjevu. Puna kopija sadrži i nacrte odgovora, sve korake dorade, obrisani tekst, skice, spremljene obrane, komentare i cijeli tijek mentorstva, nazive i otiske povezanih datoteka i ranije verzije. Datoteku nakon slanja nije moguće opozvati.');
        if(Pro10.hasData(payload(d)))el('p',req.data===true?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice.':'Statistika je bez podataka: primatelj vidi slike i nalaz, a ne odgovore.');
-       if(req.trim===true)el('p','Izostavljeno je ono što se ne vidi na slikama, koliko studiji dopuštaju.');
+       if(req.trim===true)el('p','Izostavljeni su dijelovi koje Studio zna ukloniti; u zapisu mogu ostati i drugi koje slika ne pokazuje.');
        const check=el('label'),yes=el('input','',check);yes.type='checkbox';el('span','Pristajem izvesti punu povijest ove verzije.',check);
        const save=btn('Izvezi punu povijest',async()=>{
           if(JSON.parse(localStorage.getItem('req7.'+d.id)||'null')?.nonce!==v.nonce){privacy7();return;}const frozen=await sharedNote(d,req.data===true,req.trim===true);if(v.expires<Date.now()||await digest(JSON.stringify(frozen))!==v.sha){privacy7();return;}

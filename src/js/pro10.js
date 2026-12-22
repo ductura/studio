@@ -66,13 +66,14 @@ const Pro10=(()=>{
    for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
    for(const [i,[at,mode]] of list.entries()){
      const own=at.kind==='pro10'?at:at.pro;own.state=change(mode,own.state);
-     if(own!==at)at.src=canvas10(mode,own.state).toDataURL('image/png');
+     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state).toDataURL('image/png');}
      if(i%25===24)await new Promise(r=>setTimeout(r));
    }
    return copy;
  }
  // A copy whose figures carry only what they show, as far as the studio allows it (`hidden` in studiji.js). Earlier steps too.
- const spare=(mode,state)=>Studiji.hidden(mode,state).some(q=>q.cut);
+ const found=(mode,state)=>{try{return Studiji.hidden(mode,state);}catch{return [];}};
+ const spare=(mode,state)=>found(mode,state).some(q=>q.cut);
  const trimmed=(mode,state)=>{for(const q of Studiji.hidden(mode,state))q.cut?.(state);if(!valid(mode,state))throw Error('hidden');return state;};
  const withoutHidden=v=>rewritten(v,spare,trimmed);
  // Every figure of the work as it is now: the last one on each sheet and those on the board.
@@ -82,18 +83,34 @@ const Pro10=(()=>{
    for(const [,p] of Board.visible(d.board||[]))if(p.pro)add('Platno',{kind:'pro10',...p.pro});
    return out;
  }
- const words=(items,cut)=>items.filter(q=>!cut||!q.cut).map(q=>q.text).join('; ');
+ // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
+ const words=(items,cut)=>{
+   const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
+   if(!gone.length)return list(kept);
+   return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
+ };
+ const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
+ // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
+ async function ready(mode,state){await modules.get(mode)?.ready?.(state);}
  const TRIM='Izostavi ono što se ne vidi na slikama';
  // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
  function review(d,parent,cls=''){
-   const list=figures(d),any=holders(payload(d),spare).length>0;if(!list.length&&!any)return null;
+   const list=figures(d),any=holders(payload(d),spare).length>0;
+   // Earlier steps can carry what the latest figures do not.
+   const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
+   if(!list.length&&!any&&!earlier.length)return null;
    const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
    const lines=list.map(f=>[f,el('small','',box)]);let c=null;
+   if(!list.length){
+     const all=new Map();
+     for(const [at,mode] of earlier)for(const q of found(mode,(at.kind==='pro10'?at:at.pro).state))all.set(q.text,Studiji.name(mode));
+     if(all.size)el('small','Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.',box);
+   }
    if(any)c=pick(TRIM,box,cls);
    const note=el('small','',box);
    const update=()=>{
-     for(const [f,line] of lines){const t=words(f.items,c?.checked);line.textContent=f.name+': '+(t||'izostavljeno');}
-     note.textContent=c?.checked?'I raniji koraci ostaju bez onoga što se na njima ne vidi. Što je na nekoj slici bilo vidljivo, vidi se i dalje.':'Isto vrijedi za ranije korake.';
+     for(const [f,line] of lines)line.textContent=f.name+': '+words(f.items,c?.checked);
+     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length?'Isto vrijedi za ranije korake. ':'')+NOTE;
    };
    update();return {box:c,update,get checked(){return !!c?.checked;}};
  }
@@ -101,7 +118,7 @@ const Pro10=(()=>{
  // The one choice, always unticked at first.
  function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
  const choose=(parent,cls)=>pick(CHOICE,parent,cls);
- return {held,hasData,withoutData,withoutHidden,review,words,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,withoutHidden,review,words,NOTE,ready,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
