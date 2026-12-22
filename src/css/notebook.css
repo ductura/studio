@@ -45,7 +45,7 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 :is(.prose,#print13) [data-box=definition]::before{content:"Definicija"}:is(.prose,#print13) [data-box=exam]::before{content:"Važno za ispit"}:is(.prose,#print13) [data-box=example]::before{content:"Primjer"}:is(.prose,#print13) [data-box=note]::before{content:"Napomena"}:is(.prose,#print13) [data-box=question]::before{content:"Pitanje"}
 :is(.prose,#print13) ul[data-check]{padding-left:0;list-style:none}
 :is(.prose,#print13) ul[data-check]>li{position:relative;min-height:1.7em;padding-left:2em}
-:is(.prose,#print13) ul[data-check]>li::before{content:"" / "Nije označeno:";position:absolute;left:.15em;top:.32em;box-sizing:border-box;width:1.15em;height:1.15em;border:1.5px solid currentColor;border-radius:.25em;font:700 .95em/1 DM,system-ui,sans-serif;text-align:center;opacity:.75}
+:is(.prose,#print13) ul[data-check]>li::before{content:"\00a0" / "Nije označeno:";position:absolute;left:.15em;top:.32em;box-sizing:border-box;width:1.15em;height:1.15em;border:1.5px solid currentColor;border-radius:.25em;font:700 .95em/1 DM,system-ui,sans-serif;text-align:center;opacity:.75}
 :is(.prose,#print13) ul[data-check]>li[data-done]::before{content:"✓" / "Označeno:";opacity:1}
 #editor ul[data-check]>li::before{cursor:pointer}
 @media(pointer:coarse){#editor ul[data-check]>li{min-height:44px;padding:8px 0 0 44px}#editor ul[data-check]>li::before{left:9px;top:12px}}

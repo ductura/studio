@@ -55,6 +55,7 @@ test('formule i popisi za označavanje: rječnik, inačica 15, tekst za druge pr
   assert.equal(Draft.version({ body: '<p>a</p>', edits: [{ add: 'math="">x</span>' }] }), 15, 'obrisana formula ostaje u povijesti');
   assert.equal(Draft.math('a < b'), '<span data-math="">a &lt; b</span>');
   assert.equal(X.versions.bodyText(f + l), 'Brzina v = v_0 + a t prvo ☑ drugo');
+  assert.equal(Draft.words('☐ prvo ☑ drugo'), 2, 'znakovi kućica nisu riječi');
   const word = async (b) => Buffer.from(await X.word.create([b]).arrayBuffer()).toString();
   const item = await word({ style: 'li', check: 'done', runs: [{ text: '☑ ' }, { text: 'drugo' }] });
   assert.match(item, /☑ <\/w:t>/); assert.ok(!item.includes('<w:numPr>'), 'znak zamjenjuje grafičku oznaku');

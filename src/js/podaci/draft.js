@@ -138,7 +138,7 @@ export const Draft=(()=>{
     }
     return {parts,events,ordered,end:offset+(ordered.at(-1)?.s.tool==='text'?160:0)};
  }
- function words(text){return (text.replace(/\u200b/g,'').trim().match(/\S+/gu)||[]).length;}
+ function words(text){return (text.replace(/\u200b|[☐☑]/g,'').trim().match(/\S+/gu)||[]).length;}
  const cellTexts=row=>row.map(c=>c.runs.map(r=>r.text).join('').replace(/\n/g,' ').trim());
  const OPEN='☐ ',DONE='☑ ';
  // Paragraphs for export. A table is one block with rows of cells; its runs hold the same text in one line. Runs carry c (text colour) and h (highlighter), blocks carry box, and boxStart on its first paragraph.
@@ -147,14 +147,14 @@ export const Draft=(()=>{
    const framed=b=>{if(!box)return b;b.box=box.kind;if(b.style!=='art'&&box.fresh){b.boxStart=true;box.fresh=false;}return b;};
    function end(){
      // A checklist item starts with its sign as text, so every target shows its state; an empty item is left out.
-     if(current.some((r,i)=>r.text.trim()&&!(check&&!i)))out.push(framed(check?{style,runs:current,check:check===DONE?'done':'open'}:{style,runs:current}));
+     if(current.some(r=>!r.sign&&r.text.trim()))out.push(framed(check?{style,runs:current,check:check===DONE?'done':'open'}:{style,runs:current}));
      current=[];
    }
    function walk(n,f){
      if(n.nodeType===3){
        const text=n.data.replace(/[\u0000-\u0008\u000b-\u001f]/g,' ').replace(/\u200b/g,'');
        const last=current.at(-1);
-       if(last&&!last.math&&last.b===f.b&&last.i===f.i&&last.u===f.u&&last.c===f.c&&last.h===f.h)last.text+=text;else if(text)current.push({text,...f});
+       if(last&&!last.math&&!last.sign&&last.b===f.b&&last.i===f.i&&last.u===f.u&&last.c===f.c&&last.h===f.h)last.text+=text;else if(text)current.push({text,...f});
        return;
      }
      if(n.nodeType!==1&&n.nodeType!==11)return;
@@ -174,7 +174,7 @@ export const Draft=(()=>{
      if(isBlock){
        end();
        if(tag==='li'||tag==='blockquote'||/^h[1-3]$/.test(tag))style=tag;
-       if(tag==='li'&&isCheck(n.parentNode)){check=n.hasAttribute('data-done')?DONE:OPEN;current.push({text:check,b:false,i:false,u:false});}
+       if(tag==='li'&&isCheck(n.parentNode)){check=n.hasAttribute('data-done')?DONE:OPEN;current.push({text:check,sign:true,b:false,i:false,u:false});}
        if(boxOf(n))box={kind:n.dataset.box,fresh:true};
      }
      const g={...f,b:f.b||tag==='b'||tag==='strong',i:f.i||tag==='i'||tag==='em',u:f.u||tag==='u'};

@@ -353,7 +353,7 @@ for (const [naziv, options] of [['320', { viewport: { width: 320, height: 640 },
     for (const [gumb, ploca] of [['#insertMenu', '#insert14'], ['#tableMenu', '#table14']]) {
       await page.locator(gumb).scrollIntoViewIfNeeded(); await press(page.locator(gumb)); const p = await page.locator(ploca).boundingBox();
       assert.ok(p.x >= 0 && p.x + p.width <= width && p.y + p.height <= height, ploca + JSON.stringify(p));
-      assert.deepEqual(await page.locator(ploca + ' button').evaluateAll((a) => a.filter((b) => b.scrollWidth > b.clientWidth || b.offsetHeight < 44).map((b) => b.textContent)), [], 'natpis izlazi iz gumba');
+      assert.deepEqual(await page.locator(ploca + ' button').evaluateAll((a) => a.filter((b) => !b.hidden && (b.scrollWidth > b.clientWidth || b.offsetHeight < 44)).map((b) => b.textContent)), [], 'natpis izlazi iz gumba');
       if (ploca === '#table14') { for (let i = 0; i < 5; i++) await press(page.locator('#table14').getByRole('button', { name: 'Stupac desno' })); await page.screenshot({ path: join(out, `tekst_tablica_${naziv.replace(' ', '-')}.png`) }); await page.keyboard.press('Escape'); }
       else await press(page.locator(ploca).getByRole('button', { name: 'Tablica' }));
     }
