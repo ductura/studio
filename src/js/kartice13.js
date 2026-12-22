@@ -58,7 +58,7 @@ const Kartice13=(()=>{
  }
  // Za ulaze koji prije izmjene rada mijenjaju prikaz: odbija ako je neki od radova samo za čitanje.
  function refuse(...ds){const d=ds.find(frozen);if(d)say(d);return !!d;}
- const SHUT=/read.?only|extensible|(cannot|can't|unable to) (delete|define|redefine)/i;
+ const SHUT=/read.?only|(non-|un)writable|extensible|(cannot|can't|unable to) (delete|define|redefine)/i;
  function caught(e,error){
    if(!(error instanceof TypeError)||!SHUT.test(error.message)||!frozen(doc))return;
    e.preventDefault();e.stopImmediatePropagation();say(doc);
