@@ -114,7 +114,7 @@ function word(s,open,memos,old){
 const csv=(q,name)=>download(new Blob([Format13.csv(q.head,q.rows,3)],{type:'text/csv;charset=utf-8'}),name+'.csv');
 
 // ---------- screen ----------
-let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,filter='';
+let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,editing=null,filter='';
 const PAGE=60;
 function table(parent,name,q){
  const box=el('div','',parent,'statTable kodTable');box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label',name);
@@ -177,7 +177,7 @@ function mount(api){
  function textTab(){
   if(mode==='add'||!s.docs.length)return addForm();
   if(D().text===undefined){el('p','Prijepis ovog koraka nije u datoteci. Vide se samo kodovi i brojevi.',tools);docBox();return;}
-  if(mode==='edit')return editForm();if(mode==='names')return namesForm();
+  if(mode==='edit'||editing?.id===docId)return editForm();if(mode==='names')return namesForm();
   demo(tools);
   const top=row(tools,'statWide kodTop');select('Prijepis',s.docs.map(d=>[d.id,d.name]),docId,v=>{docId=v;page=0;sel=null;build();},top);
   act(top,'Dodaj prijepis',()=>go('text','add'));act(top,'Uredi tekst',()=>go('text','edit'));act(top,'Zamijeni imena',()=>go('text','names'));
@@ -306,19 +306,22 @@ function mount(api){
  }
  function editForm(){
   const d=D(),b=group('Uredi tekst: '+d.name,tools);el('p','Kodovi ostaju na svojim riječima. Govornika promijeni na početku retka. Novi govornik prepoznaje se kad se njegovo ime ponovi.',b);
-  const t=area('Tekst prijepisa',K.written(d),b,2e6);t.classList.add('kodPaste','kodTall');
+  // What is typed stays while the student looks at another tab.
+  const kept=editing?.id===d.id?editing:(editing={id:d.id,value:K.written(d),off:new Set()});
+  const t=area('Tekst prijepisa',kept.value,b,2e6);t.classList.add('kodPaste','kodTall');
   // An ordinary sentence with a colon can look like a label, so new speakers are shown before saving and can be unticked.
-  const off=new Set(),found=el('div','',b,'statPreview');found.setAttribute('role','status');let delay=0;
-  t.oninput=()=>{clearTimeout(delay);delay=setTimeout(()=>{
+  const off=kept.off,found=el('div','',b,'statPreview');found.setAttribute('role','status');let delay=0;
+  t.oninput=()=>{kept.value=t.value;clearTimeout(delay);delay=setTimeout(()=>{
    if(!found.isConnected)return;found.replaceChildren();const names=K.newSpeakers(d,t.value);
    if(names.length)el('p','Novi govornici. Makni oznaku ako je to običan tekst s dvotočkom.',found);
    for(const n of names)check(n,!off.has(n),v=>{if(v)off.delete(n);else off.add(n);},row(found,'kodSpeaker'));
   },250);};
   const r=row(b);
   act(r,'Spremi tekst',()=>attempt(()=>{
-   const x=K.edit(s,d,t.value,off);save('Uređen tekst');mode='';sel=null;build();
+   const x=K.edit(s,d,t.value,off);save('Uređen tekst');editing=null;mode='';sel=null;build();
    report('Tekst je spremljen.'+(x.added.length?' Dodani govornici: '+x.added.join(', ')+'.':'')+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer se njihove riječi više ne mogu sa sigurnošću pronaći: '+x.gone.map(([n,k])=>'„'+n+'” ('+k+')').join(', ')+'.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
-  }),'statMain');act(r,'Odustani',()=>go('text'));
+  }),'statMain');act(r,'Odustani',()=>{editing=null;go('text');});
+  if(kept.value!==K.written(d))t.oninput();
  }
  function namesForm(){
   find??={from:'',to:'',rows:null};const b=group('Zamijeni imena pseudonimima',tools);
@@ -428,7 +431,7 @@ function mount(api){
   add('p','').appendChild(document.createElement('br'));recordText('figure');refreshArt(n);report('Dodano na kraj teksta u bilježnici.');
  }
  build();
- return ()=>{clearTimeout(waiting);document.removeEventListener('selectionchange',selected);tabs.remove();view.hidden=false;root.classList.remove('kod','kodWide');sel=null;draft=null;find=null;mode='';picked.clear();};
+ return ()=>{clearTimeout(waiting);document.removeEventListener('selectionchange',selected);tabs.remove();view.hidden=false;root.classList.remove('kod','kodWide');sel=null;draft=null;find=null;editing=null;mode='';picked.clear();};
 }
 Studiji.exporter('coding',s=>{if(s.closed)return toast(CLOSED+' u ovaj prikaz.');csv(sheets(s,false,false).matrix,'Matrica kodova');});
 registerStudio10('coding',{initial,valid:s=>s?.closed!==undefined?K.validClosed(s):K.valid(s),mount,paint,closed:K.closed,lean:K.lean,whole:K.whole,settle:K.settle,example,describe:s=>{const m=K.model(s);return {title:m.title+'. '+m.said.join(' ')+(s.closed?' '+CLOSED+'.':''),head:['Kod',...m.cols],rows:m.rows.map((r,i)=>[r,...m.cells[i].map(String)])};}});

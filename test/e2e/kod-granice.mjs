@@ -36,6 +36,12 @@ await part('puna povijest: ništa ne izgleda spremljeno, upisano ostaje, poruka 
   assert.deepEqual(await state(), before);
   await page.evaluate(() => { Compact11.size = window.realSize; }); await hit('Spremi tekst'); assert.match((await state()).text, /^Novi tekst\.$/); assert.equal(await alarm().count(), 0);
 });
+await part('nespremljeni tekst ostaje kad se promijeni kartica', async () => {
+  await open(3); await page.waitForSelector('.kodP');
+  await hit('Uredi tekst'); await field('Tekst prijepisa').fill('Ana: Pola ispravka.'); await tab('Kodovi'); await tab('Tekst');
+  assert.equal(await field('Tekst prijepisa').inputValue(), 'Ana: Pola ispravka.');
+  await hit('Odustani'); await hit('Uredi tekst'); assert.match(await field('Tekst prijepisa').inputValue(), /^Pita: riječ0/);
+});
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(failed ? 'PALO: ' + failed : 'OK'); process.exit(failed ? 1 : 0);
