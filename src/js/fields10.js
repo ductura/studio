@@ -522,9 +522,19 @@ function backdrop(src){
  if(!e){
   if(bgPictures.size>=60)bgPictures.delete(bgPictures.keys().next().value);
   const img=new Image();e={img,ok:false};bgPictures.set(src,e);
-  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
+  e.done=new Promise((resolve,reject)=>{
+   img.onload=()=>{e.ok=true;resolve();if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};
+   img.onerror=()=>reject(Error('slika'));
+  });e.done.catch(()=>{});img.src=src;
  }
  return e.ok?e.img:null;
+}
+// Resolves when every picture is loaded, so that a copy of a drawing never shows the "loading" text.
+function pictures(srcs){
+ return Promise.all(srcs.map(src=>{
+  backdrop(src);let timer;
+  return Promise.race([bgPictures.get(src).done,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('slika')),8000);})]).finally(()=>clearTimeout(timer));
+ }));
 }
 const validBg=b=>b===undefined||typeof b==='string'&&b.length<=70000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b);
 const atlas=()=>({i:0,layer:0,hide:false,points:[
@@ -718,5 +728,10 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
+// Only the plot of the last run and the student's own picture load late.
+if(typeof Pro10!=='undefined'){
+ const late={code:s=>s.out?PySucelje.slike(s.out).slice(-1):[],anatomy:s=>s.layer===2&&s.bg?[s.bg]:[]};
+ for(const [id,srcs] of Object.entries(late))Object.assign(Pro10.get(id),{ready:s=>pictures(srcs(s)),loaded:s=>srcs(s).map(backdrop).every(Boolean)});
+}
 if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
 })();

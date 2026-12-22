@@ -1,0 +1,130 @@
+// Što zapis studija nosi, a slika ne pokazuje (Studiji.hidden): svaki dio je imenovan, rez ga stvarno uklanja, a studio i dalje otvara zapis.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadModules } from './pomocno/moduli.mjs';
+
+const { ctx, exports } = loadModules();
+const { Pro10 } = exports.pro10, S = exports.studiji, M = 'TajnaOznaka';
+const plain = (v) => JSON.parse(JSON.stringify(v)), has = (v) => JSON.stringify(v).includes(M);
+ctx.Path2D = class {};
+ctx.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: (o, k) => k === 'measureText' ? (t) => ({ width: t.length * 7 }) : () => ({ addColorStop() {} }), set: () => true }), toDataURL: () => 'data:image/png;base64,AAAA' }) };
+const first = (id) => plain(Pro10.get(id).initial());
+// Stanje s oznakom na mjestu koje se ne vidi, tekst koji to javlja i može li se izostaviti.
+const cases = {
+  graphic: [(s) => { s.pages.push(structuredClone(s.pages[0])); s.pages.at(-1).items.push({ type: 4, x: 9, y: 9, w: 9, h: 9, fill: '#000000', text: M, font: 0, angle: 0 }); }, /^Još \d stranic/, true],
+  anatomy: [(s) => { s.hide = true; s.points[0].name = M; }, /^Nazivi skrivenih oznaka: „TajnaOznaka”/, true],
+  art: [(s) => { s.layers[1].visible = false; s.layers[1].name = M; s.idx = 3; }, /^1 skriveni sloj$/, true],
+  cinema: [(s) => { s.shots[2].name = M; s.i = 0; }, /^Još 2 kadra: .*TajnaOznaka/, true],
+  fashion: [(s) => { s.pieces.push({ ...s.pieces[0], name: 'D' }, { ...s.pieces[0], name: M }); s.i = 1; }, /^Još 2 modela: .*TajnaOznaka/, true],
+  code: [(s) => { s.files[1].body = M; }, /^Još 1 datoteka koja nije otvorena/, true],
+  math: [(s) => { s.racun.mat.A[0][0] = M; }, /^Upisi na kartici „Matrice i sustavi”$/, true],
+  beams: [(s) => { s.members[0].n = M; }, /^Nazivi i svojstva presjeka štapova: „TajnaOznaka”/, false],
+  economy: [() => {}, /^Upisani iznosi/, false],
+  tech: [(s) => { s.mask = 6; }, /^Skriveni dijelovi sklopa: „Osovina”/, false],
+  arch: [(s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; }, /^Još 1 etaža/, true],
+};
+for (const [id, [change, words, cut]] of Object.entries(cases)) test('skriveni dio: ' + id, () => {
+  const s = first(id); change(s); assert.ok(Pro10.valid(id, s), 'polazno stanje');
+  const item = S.hidden(id, s).find((q) => words.test(q.text)); assert.ok(item, JSON.stringify(plain(S.hidden(id, s))));
+  assert.doesNotMatch(item.text, /—/); assert.equal(typeof item.cut === 'function', cut);
+  if (!cut) return;
+  const c = structuredClone(s); for (const q of S.hidden(id, s)) q.cut?.(c);
+  assert.ok(Pro10.valid(id, c), 'studio otvara zapis'); assert.equal(has(c), false);
+  assert.ok(!S.hidden(id, c).some((q) => q.cut), 'poslije reza nema što izostaviti');
+});
+test('ostali skriveni dijelovi: druga kartica, isključeni izraz, podloga i presjek', () => {
+  const say = (id, f) => { const s = first(id); f(s); assert.ok(Pro10.valid(id, s)); const c = structuredClone(s); for (const q of S.hidden(id, s)) q.cut?.(c); assert.ok(Pro10.valid(id, c)); return [plain(S.hidden(id, s)).map((q) => q.text).join('|'), c]; };
+  let [t, c] = say('math', (s) => { s.racun.tab = 1; s.racun.fns[0].s = M; s.racun.mat.B[0][0] = M; }); assert.match(t, /kartici „Graf”.*slika ne koristi/); assert.equal(has(c), false);
+  [t, c] = say('math', (s) => { s.racun.fns[1].on = false; s.racun.fns[1].s = 'x^3'; s.racun.lim = M; }); assert.match(t, /slika ne koristi.*Izrazi koji nisu ispisani na slici: „x\^3”/); assert.equal(has(c), false);
+  [t, c] = say('anatomy', (s) => { s.bg = 'data:image/jpeg;base64,' + M; }); assert.match(t, /Vlastita slika/); assert.equal(has(c), false);
+  [t, c] = say('beams', (s) => { s.show = 6; s.members[0].n = M; }); assert.match(t, /samo presjek/); assert.equal(has(c), false);
+  [t] = say('beams', (s) => { s.section.M = 77; }); assert.match(t, /Presjek i njegove sile/);
+  [t, c] = say('art', (s) => { for (const l of s.layers) { l.visible = false; l.name = M; } }); assert.equal(c.layers.length, 1); assert.equal(has(c), false);
+});
+test('početno stanje matematike, statike, sheme i note ne prijavljuje izmišljene skrivene upise', () => {
+  assert.deepEqual(plain(S.hidden('math', first('math'))), []); assert.deepEqual(plain(S.hidden('circuit', first('circuit'))), []); assert.deepEqual(plain(S.hidden('music', first('music'))), []);
+  for (const id of ['tech', 'arch']) assert.deepEqual(plain(S.hidden(id, first(id)).map((q) => q.text)), ['Cijeli 3D model, i strane koje se na slici ne vide']); // Početni primjer otvara dijagram momenta, na kojem opterećenja nisu nacrtana.
+  assert.equal(first('beams').show, 3); assert.deepEqual(plain(S.hidden('beams', first('beams')).map((q) => q.text.split(/[:,]/)[0])), ['Nazivi i svojstva presjeka štapova', 'Upisana opterećenja']);
+});
+test('stari zapis koda i filma samo se opisuje', () => {
+  const q = S.hiddenIn({ kind: 'code', idx: 0, files: [{ name: 'a.py', body: '' }, { name: M, body: '' }] }); assert.match(q[0].text, /TajnaOznaka/); assert.equal(q[0].cut, undefined);
+  assert.equal(S.hiddenIn({ kind: 'art' }).length, 0); assert.equal(S.hiddenIn(undefined).length, 0);
+});
+test('withoutHidden reže svaki korak i platno, a izvornik ne dira', async () => {
+  const s = first('graphic'); cases.graphic[0](s); const m = { kind: 'pro10', mode: 'graphic', state: s };
+  const d = { strokes: [{ at: 1, media: m }], board: [{ item: { src: 'staro', pro: { mode: 'graphic', state: s } } }] }, c = await Pro10.withoutHidden(d);
+  assert.equal(has(d), true); assert.equal(has(c), false); assert.notEqual(c.board[0].item.src, 'staro'); assert.equal(c.strokes[0].media.state.pages.length, 1);
+});
+const texts = (id, f) => { const s = first(id); f(s); assert.ok(Pro10.valid(id, s), 'polazno stanje'); return S.hidden(id, s).map((q) => q.text).join('|'); };
+test('kod: prijelom dugog retka broji se kao na slici, a ispis se javlja i uz praznu datoteku', () => {
+  const { codeRows } = exports.fields10, code = /Cijeli kod otvorene datoteke/;
+  const open = (body, out) => texts('code', (s) => { s.files[0].body = body; s.i = 0; if (out) s.out = out; });
+  for (const body of ['x'.repeat(56 * 11), 'x'.repeat(56 * 11 + 1), Array(11).fill('a').join('\n'), Array(12).fill('a').join('\n'), '\t'.repeat(160), Array(6).fill('y'.repeat(57)).join('\n')])
+    assert.equal(code.test(open(body)), codeRows(body).length > 11, JSON.stringify(body.slice(0, 20)));
+  const out = { f: 'radionica.py', ok: true, p: [['o', '1']] };
+  assert.match(open('', out), /Cijeli ispis/); assert.doesNotMatch(open('', out), code);
+  assert.doesNotMatch(open(Array(5).fill('a').join('\n'), out), code); assert.match(open(Array(6).fill('a').join('\n'), out), code);
+  assert.match(open('a', { ...out, p: [['s', 'data:image/png;base64,AAAA', '']] }), code, 'grafikon prekriva kod');
+  const s = first('code'); s.out = out; assert.equal(S.hidden('code', s).filter((q) => q.out).length, 1);
+});
+test('gumica: javlja se samo kad briše nakon poteza', () => {
+  const stroke = (tool) => ({ color: '#112233', w: 6, tool, p: [[10, 10, 0.5]] }), erased = /ispod gumice/;
+  assert.doesNotMatch(texts('art', (s) => { s.layers[0].ink = [stroke(2), stroke(0)]; }), erased);
+  assert.match(texts('art', (s) => { s.layers[0].ink = [stroke(0), stroke(2)]; }), erased);
+});
+test('nosači: opterećenja na prikazima bez njih', () => {
+  const loads = /opterećenja/i;
+  for (let show = 1; show <= 5; show++) assert.match(texts('beams', (s) => { s.show = show; }), loads, String(show));
+  assert.doesNotMatch(texts('beams', (s) => { s.show = 0; }), loads);
+  assert.doesNotMatch(texts('beams', (s) => { s.show = 2; s.loads = []; }), loads);
+});
+test('matematika: rukopis izvan pogleda i promijenjeni parametri grafa na kartici matrica', () => {
+  const ink = (x) => (s) => { s.racun.ink = [{ color: 0, pts: [[0, 0], [x, 0]] }]; }, far = /Rukopis koji izlazi/;
+  assert.doesNotMatch(texts('math', ink(1)), far); assert.match(texts('math', ink(1000)), far);
+  assert.match(texts('math', (s) => { s.racun.tab = 1; s.racun.par[0].v = 3; }), /kartici „Graf”/);
+  assert.doesNotMatch(texts('math', (s) => { s.racun.tab = 1; }), /kartici „Graf”/);
+});
+test('grafički dizajn: izvan papira i potpuno prekriveno', () => {
+  const item = (o) => ({ type: 2, x: 300, y: 180, w: 40, h: 40, fill: '#000000', text: '', font: 0, angle: 0, ...o });
+  const page = (items, format = 0) => (s) => { s.pages = [{ bg: '#ffffff', items }]; s.page = 0; s.sel = -1; s.format = format; };
+  assert.equal(texts('graphic', page([item({})])), '');
+  assert.match(texts('graphic', page([item({ x: 5 })])), /izvan formata/);
+  assert.match(texts('graphic', page([item({ x: 100 })], 1)), /izvan formata/);
+  assert.match(texts('graphic', page([item({}), item({ w: 80, h: 80 })])), /prekriveni/);
+  assert.match(texts('graphic', page([item({ w: 20, h: 20 }), item({ type: 1, w: 80, h: 80 })])), /prekriveni/);
+  assert.equal(texts('graphic', page([item({ w: 80, h: 80 }), item({})])), '');
+  const { board } = exports.visualarts10;
+  for (let f = 0; f < 7; f++) { const b = board(f); assert.equal(texts('graphic', page([item({ x: b.x + b.w / 2, w: b.w, h: b.h })], f)), '', 'format ' + f); assert.match(texts('graphic', page([item({ x: b.x + b.w / 2, w: b.w + 4, h: b.h })], f)), /izvan/); }
+});
+test('statistika, stari zapis ekonomije i 3D model: ono što ide u paket se javlja', () => {
+  assert.match(texts('stats', () => {}), /nalaza/);
+  assert.match(S.hiddenIn({ kind: 'economy', units: 42, price: 35, cost: 12, fixed: 630 })[0].text, /Upisani iznosi/);
+  assert.match(S.hiddenIn({ kind: 'model', shape: 'gear' })[0].text, /3D model/);
+});
+test('rez modnog dizajna čuva brojeve modela na slici', () => {
+  const s = first('fashion'); for (const n of ['D', 'E', 'F']) s.pieces.push({ ...s.pieces[0], name: n }); s.pieces.push({ ...s.pieces[0], name: M }); s.i = 3;
+  const c = structuredClone(s); for (const q of S.hidden('fashion', s)) q.cut?.(c);
+  assert.ok(Pro10.valid('fashion', c)); assert.equal(c.i, 3, 'broj odabranog modela'); assert.equal(c.pieces.length, s.pieces.length);
+  assert.deepEqual(plain(c.pieces.slice(2, 5)), plain(s.pieces.slice(2, 5))); assert.equal(has(c), false); assert.ok(!S.hidden('fashion', c).some((q) => q.cut));
+});
+test('izrazi koje slika ne ispisuje javljaju se i kad se ne mogu izračunati', () => {
+  assert.match(texts('math', (s) => { s.racun.fns[0].s = M + ' = 5 +'; }), /upisani izrazi/i);
+  assert.match(texts('math', (s) => { s.racun.fns[0].s = 'x+'.repeat(29) + 'x'; }), /upisani izrazi/i);
+});
+test('3D studiji: cijeli model ide uz sliku', () => {
+  for (const id of ['arch', 'tech']) assert.match(texts(id, () => {}), /Cijeli 3D model/);
+});
+test('jedva vidljivi sloj, boja podloge, rukopis pod trakom filma i čvor izvan pogleda', () => {
+  const stroke = { color: '#112233', w: 6, tool: 0, p: [[10, 10, 0.5]] };
+  assert.match(texts('art', (s) => { s.layers[3].alpha = 1; s.layers[3].ink = [stroke]; }), /jedva vidljiv/i);
+  assert.match(texts('graphic', (s) => { const v = s.pages[0].items.find((q) => q.type === 4); v.fill = s.pages[0].bg; }), /u boji podloge/);
+  const ink = (y) => (s) => { s.shots[s.i].ink = [{ mode: 0, color: 0, pts: [[10, y], [40, y]] }]; };
+  assert.match(texts('cinema', ink(330)), /ispod trake s naslovom/); assert.doesNotMatch(texts('cinema', ink(100)), /ispod trake s naslovom/);
+  assert.match(texts('beams', (s) => { s.view.x += 1000; }), /izvan vidljivog dijela crteža/); assert.doesNotMatch(texts('beams', () => {}), /izvan vidljivog dijela crteža/);
+});
+test('nosači: upozorenje ne tvrdi da opterećenja sigurno nisu nacrtana', () => {
+  assert.match(texts('beams', (s) => { s.show = 2; }), /opterećenja, koja na ovom prikazu možda nisu nacrtana/);
+});
+test('zapis koji se ne da provjeriti ne ruši izvoz, nego to kaže', () => {
+  const q = S.hiddenIn({ kind: 'pro10', mode: 'math', state: { racun: {} } }); assert.match(q[0].text, /nije se mogao provjeriti/); assert.equal(q[0].cut, undefined);
+});
