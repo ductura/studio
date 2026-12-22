@@ -85,6 +85,7 @@ function openSheets(inserting=false){
  if(!review)btn('Nova skica',()=>{close();createSheet();});
  if(!inserting&&Stranice.ima(source))btn('Izvezi PDF s bilješkama',()=>pdfIzvoz(source),'minor');
  const gallery=el('div','',container,'gallery');
+ const later=drawGradually(gallery);
  for(const n of Papers.ids(source)){
    const drawings=Papers.strokes(source,n);
    if(review&&!drawings.length)continue;
@@ -94,7 +95,7 @@ function openSheets(inserting=false){
    card.setAttribute('aria-label',(inserting?'Umetni skicu ':'Prikaži skicu ')+n);
    card.disabled=inserting&&!drawings.length;
    const windowBox=el('span','',card,'drawPreview');
-   if(drawings.length)windowBox.appendChild(sketchCanvas(drawings,0,500));
+   if(drawings.length)later(windowBox,()=>sketchCanvas(drawings,0,500));
    else windowBox.replaceChildren(iconEl('pen'));
    const desc=el('span','',card,'sketchDesc');
    const b=el('b','Skica '+n,desc);
@@ -112,6 +113,28 @@ function openSheets(inserting=false){
  }
  if(!gallery.children.length)el('p','U ovom trenutku još nema poteza.');
  if(review)btn('Natrag na bilješku',()=>{close();toEdit();},'minor');
+}
+// A thumbnail is drawn when its card comes near the view, one per frame, so a long note does not freeze the gallery.
+// Cards on screen go first, and one scrolled past waits until it comes back.
+function drawGradually(root){
+ const jobs=new Map(),near=new Set();let busy=false,seen=null;
+ const draw=box=>{
+   near.delete(box);seen?.unobserve(box);
+   try{box.appendChild(jobs.get(box)());}catch{box.replaceChildren(iconEl('image'));}// one bad sheet does not stop the others
+ };
+ function next(){
+   busy=root.isConnected&&near.size>0;if(!busy)return;
+   const view=root.getBoundingClientRect();
+   const shown=box=>{const r=box.getBoundingClientRect();return r.bottom>view.top&&r.top<view.bottom;};
+   draw([...near].find(shown)??near.values().next().value);
+   requestAnimationFrame(()=>setTimeout(next));
+ }
+ // Without the observer every card is drawn at once, as before.
+ if(typeof IntersectionObserver!=='undefined')seen=new IntersectionObserver(list=>{
+   for(const e of list)if(e.isIntersecting)near.add(e.target);else near.delete(e.target);
+   if(!busy&&near.size){busy=true;requestAnimationFrame(()=>setTimeout(next));}
+ },{root,rootMargin:'160px 0px'});
+ return (box,job)=>{jobs.set(box,job);if(seen)seen.observe(box);else draw(box);};
 }
 function insertSketch(n){
  if(review||doc===sample)return;
