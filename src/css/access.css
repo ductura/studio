@@ -84,12 +84,27 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
  body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
- #app,body:has(>.traka13:not([hidden]))>#app{padding-bottom:var(--dno)}
+ #app{padding-bottom:var(--dno)}
  body>.traka13{position:fixed;z-index:60;left:0;right:0;bottom:0;flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;line-height:1.2}
- body>.traka13:not([hidden])~.traka13:not([hidden]){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- body>#kartica13{padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0}
+ body>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
+ /* Uputa o Safarijevoj traci stoji iznad jedne druge obavijesti, a uz dvije se ne prikazuje. */
+ body:has(>.traka13:not([hidden],#uputa14))>#uputa14{bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
+ body:has(>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14))>#uputa14{display:none}
  body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
  #toast{bottom:calc(var(--dno) + 12px)}
+
+ /* Safari na iPhoneu skriva svoju traku samo kad se pomiče dokument (pristup13.js): dokument je zato viši od zaslona,
+    a aplikacija stoji na mjestu i uzima oslobođenu visinu. --visina14 je drži nepromijenjenom dok se crta,
+    i na platnu i u uređivaču studija. */
+ html.pomak14{height:auto}
+ html.pomak14 body{height:200lvh}
+ html.pomak14,html.pomak14 body{overflow:visible}
+ html.pomak14 #app{position:fixed;inset:0 0 auto;height:var(--visina14,100dvh)}
+ html.pomak14 #dialog[data-page=board] .boardDeck{max-height:calc(.34*var(--visina14,100dvh))}
+ #mjera14{position:fixed;top:0;width:0;height:calc(100lvh - 100dvh);visibility:hidden;pointer-events:none}
+ /* Dok se traka vidi, povlačenje po stupcima alata pomiče dokument; povlačenje po tekstu nikad. */
+ html.traka14 #app[data-view] :is(#paper #tools,#paper #special,#writing #format,#writing #writingFoot){overscroll-behavior:auto}
+ html.pomak14 #scrollText::after{content:'';position:absolute;top:100%;width:1px;height:1px}
 
  /* Zaglavlje: naziv, prikazi, poništavanje skice, prikaz bez ometanja, izvoz, nova bilješka, ladica. */
  #app header{z-index:0;height:var(--hit);padding:0 4px}
@@ -161,6 +176,8 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  .light #app :is(#writingFoot,#special){--ink:var(--text);--sub:var(--c-a9aaaf);--goldink:var(--gold);color:var(--sub)}
  .light #app #special :is(.editDesk,button[aria-pressed=true]){color:var(--gold)}
  body:not(.ladica13) #app[data-view=both] #writingFoot{display:none}
+ /* Stupac i ladica su tamni i uz svijetli papir, pa vraćaju boje tamne podloge. */
+ #writing #writingFoot{--ink:var(--text);--sub:var(--c-a9aaaf);--goldink:var(--gold)}
 
  /* Dok je ladica otvorena, stupci alata završavaju iznad nje, pa se pomicanjem i dalje dođe do svakog alata. */
  body.ladica13 #app{--ladica:calc(var(--player) + var(--hit))}
@@ -192,11 +209,11 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  .keyboard #app header{display:none}
 
  /* Uređivač studija preko cijelog zaslona: crtež stane cijeli i ostaje na mjestu, a pomiče se samo stupac s kontrolama. */
- #dialog[data-page=pro10]{scroll-padding:calc(var(--hit) + 8px) 0 8px;width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0 calc(8px + var(--sr)) calc(6px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
+ #dialog[data-page=pro10]{scroll-padding:calc(var(--hit) + 8px) 0 8px;width:100%;max-width:100%;height:var(--visina14,100dvh);max-height:var(--visina14,100dvh);margin:0;padding:0 calc(8px + var(--sr)) calc(6px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
  #dialog[data-page=pro10] .dialogHead{position:sticky;z-index:4;top:0;height:0;margin:0;justify-content:flex-end;align-items:flex-start}
  #dialog[data-page=pro10] #modalName{position:absolute;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #dialog[data-page=pro10] #close{margin:0;background:none}
- #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((100dvh - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
+ #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((var(--visina14,100dvh) - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
  #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:0;flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
  /* Studio otvoren iz drugog prozora ima i Natrag: ovdje je samo ikona, a naredbe studija počinju iza nje. */
  #dialog[data-page=pro10] .back13{justify-content:center;width:var(--hit);height:var(--hit);padding:0}
@@ -215,7 +232,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] .sigRow10 .sigBtn10{flex-basis:40%}
 
  /* Platno preko cijelog zaslona: Natrag, alati i Zatvori u istom retku. */
- #dialog[data-page=board]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0 calc(8px + var(--sr)) calc(4px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
+ #dialog[data-page=board]{width:100%;max-width:100%;height:var(--visina14,100dvh);max-height:var(--visina14,100dvh);margin:0;padding:0 calc(8px + var(--sr)) calc(4px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
  #dialog[data-page=board] .dialogHead{position:absolute;z-index:2;top:0;left:calc(4px + var(--sl));right:calc(4px + var(--sr));pointer-events:none}
  #dialog[data-page=board] .dialogHead button{pointer-events:auto}
  #dialog[data-page=board] #modalName{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -288,12 +305,15 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 .snippet13 b{color:#d8d8d9;font-weight:600}
 .snippet13 mark{background:#e1c59244;color:inherit;border-radius:3px;padding:0 1px}
 /* ==== podaci13 ==== */
-/* Obavijesti (pohrana, više kartica, podsjetnik, nova verzija) stoje uz rub i skraćuju rad; nikad ga ne prekrivaju. */
-body:has(>.traka13:not([hidden])){display:flex;flex-direction:column;height:100dvh}
-body:has(>.traka13:not([hidden]))>#app{flex:1;min-height:0;padding-bottom:0}
+/* Obavijesti (pohrana, više kartica, podsjetnik, nova verzija) stoje uz rub i skraćuju rad; nikad ga ne prekrivaju.
+   Mobitel na boku ima vlastiti raspored obavijesti (gore). */
+@media not all and (orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse){
+ body:has(>.traka13:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+ body:has(>.traka13:not([hidden]))>#app{flex:1;min-height:0;padding-bottom:0}
+ #kartica13{order:-1;padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px;border-width:0 0 1px}
+}
 .traka13{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;padding:6px calc(14px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));background:#26292e;color:#f2efe8;border:solid #ffffff2e;border-width:1px 0 0;font:14px/1.4 system-ui,sans-serif}
 .traka13[hidden]{display:none}
-#kartica13{order:-1;padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px;border-width:0 0 1px}
 .traka13--upozorenje{border-color:#e9c27c}
 .traka13 button{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff40;background:var(--white-14);color:inherit;font:inherit;cursor:pointer}
 body.citanje13 #surface,body.citanje13 [contenteditable]{pointer-events:none;-webkit-user-modify:read-only}

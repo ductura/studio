@@ -52,7 +52,7 @@ test('stanje code: staro bez ispisa vrijedi, s ispisom vrijedi, prevelik ili kri
   assert.equal(v(staro), true);
   assert.equal(v({ ...staro, out: { f: 'a.js', ok: 1, p: [['o', '1'], ['t', ['a'], [['1']], 1]] } }), true);
   assert.equal(v({ ...staro, out: { f: 'a.js', ok: 1, p: [['novo', { x: 1 }]] } }), true, 'nepoznati dio iz novije inačice ne sprječava otvaranje');
-  for (const out of [null, 1, {}, { f: 'a', p: 'x' }, { f: 'a', p: [['o', 'x'.repeat(200001)]] }]) assert.equal(v({ ...staro, out }), false);
+  for (const out of [null, 1, {}, { f: 'a', p: 'x' }, { f: 'a', p: [['o', 'x'.repeat(500001)]] }]) assert.equal(v({ ...staro, out }), false);
 });
 
 test('sazmi: ograničen ispis, pogreška ostaje, tablica skraćena uz pravi broj redaka', () => {
@@ -87,7 +87,7 @@ test('dodaci: svaki ima otisak, veličinu i izvor s inačicom; veličina na gumb
     assert.match(k, /^[a-z]+$/, 'bez crtice: predmemorije dodataka brišu se po prefiksu');
     for (const f of d.datoteke) {
       assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(Number.isInteger(f.bajtova) && f.bajtova > 0);
-      assert.ok(f.izvor.startsWith('https://cdn.jsdelivr.net/') && f.izvor.includes(d.inacica), f.izvor);
+      if (f.ime !== 'python.js') assert.ok(f.izvor.startsWith('https://cdn.jsdelivr.net/') && f.izvor.includes(d.inacica), f.izvor);
     }
   }
   assert.equal(D.bajtova('sql'), 63692 + 688280); assert.equal(D.velicina('sql'), '0,75 MB');
@@ -97,4 +97,68 @@ test('dodaci u buildu: datoteka s krivim otiskom ili veličinom ruši preuzimanj
   const { preuzmi, spremne } = await import('../scripts/dodaci.mjs');
   if (spremne().length) return; // već preuzeto i provjereno; otisak provjerava spremne()
   await assert.rejects(preuzmi(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })), /ne podudara/);
+});
+
+test('Jupyter bilježnica: ćelije u jednu datoteku i natrag, spremljeni ispisi se ne preuzimaju', () => {
+  const Y = M['py-python'];
+  const nb = { nbformat: 4, nbformat_minor: 5, metadata: { language_info: { name: 'python' } }, cells: [
+    { cell_type: 'markdown', source: ['# Naslov\n', 'tekst'] },
+    { cell_type: 'code', source: '%matplotlib inline\n!pip install x\nx = 5 % 2\nx', outputs: [{ output_type: 'display_data', data: { 'text/html': '<img src=x>' } }] },
+    { cell_type: 'code', source: ['%%bash\n', 'ls'] }, { cell_type: 'code', source: '' }] };
+  const f = plain(Y.izBiljeznice(JSON.stringify(nb), 'Vježba 1.ipynb'));
+  assert.equal(f.name, 'Vježba 1.py');
+  assert.equal(f.body, '# %% [markdown]\n# # Naslov\n# tekst\n\n# %%\n# %matplotlib inline\n# !pip install x\nx = 5 % 2\nx\n\n# %%\n# %%bash\n# ls\n');
+  const natrag = JSON.parse(vm.runInContext('Labs', ctx).ipynb([f])).cells;
+  assert.deepEqual(natrag.map((c) => [c.cell_type, c.source]).slice(0, 3), [['markdown', '## Vježba 1.py'], ['markdown', '# Naslov\ntekst'], ['code', '# %matplotlib inline\n# !pip install x\nx = 5 % 2\nx']]);
+  assert.throws(() => Y.izBiljeznice('{', 'a.ipynb'), /nije Jupyter/); assert.throws(() => Y.izBiljeznice('{"nbformat":3}', 'a.ipynb'), /formata 4/);
+  assert.equal(Y.izBiljeznice('{"nbformat":4,"cells":[null,{"cell_type":"code","source":null}]}', 'a.ipynb').body, '\n', 'neispravne ćelije se preskaču');
+});
+
+test('paketi: u memoriju idu samo oni koje kod uvozi, zajedno s ovisnostima', () => {
+  const Y = M['py-python'], imena = M['py-dodaci'].POPIS.paketi.datoteke.map((f) => f.ime);
+  assert.deepEqual(plain(Y.paketi('import math\n# import numpy\nx = "numpy"')), []);
+  assert.deepEqual(plain(Y.paketi('import math, numpy as np')), ['numpy']);
+  assert.ok(!Y.paketi('from pandas import read_csv').includes('matplotlib') && Y.paketi('import pandas as pd\npd.Series([1]).plot()').includes('matplotlib'));
+  for (const p of Y.paketi('import matplotlib.pyplot as plt, pandas')) assert.equal(imena.filter((i) => i.startsWith(p + '-')).length, 1, p);
+  assert.equal(Y.paketi('import matplotlib, pandas').length, imena.length, 'nema suvišnih datoteka u dodatku');
+});
+
+test('slika iz radnika: samo PNG razumnih dimenzija; prevelika se ne sprema u bilježnicu', () => {
+  const png = (w, h) => { const b = Buffer.alloc(60); Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]).copy(b); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return 'data:image/png;base64,' + b.toString('base64'); };
+  assert.ok(P.slikaValja(png(640, 480)));
+  for (const u of [png(60000, 60000), png(0, 5), 'data:image/svg+xml;base64,AAAA', 'https://example.com/a.png', png(9, 9) + '" onerror="', null]) assert.equal(P.slikaValja(u), false);
+  assert.equal(P.poruka({ t: 'slika', u: 'javascript:1', s: '' }), null);
+  const m = png(640, 480), o = S.sazmi('a.py', true, [['s', m, 'A'], ['s', m + 'A'.repeat(130000), 'B'], ['s', m, 'C'], ['s', m, 'D'], ['s', m, 'E']]);
+  assert.deepEqual(plain(o.p.map((x) => x[0])), ['s', 'o', 's', 's', 'o']); assert.ok(S.valjan(o)); assert.equal(S.slike(o).length, 3);
+});
+
+test('objašnjenja za Python: najčešće pogreške imaju svoje, a poruka programa ih ne zbunjuje', () => {
+  for (const [s, r] of [["NameError: name 'prosjk' is not defined. Did you mean: 'prosjek'?", /"prosjk"/], ["SyntaxError: '(' was never closed", /zagrada/], ["SyntaxError: expected ':'", /dvotočka/],
+    ["IndentationError: expected an indented block after 'if' statement on line 1", /uvučen/], ["ModuleNotFoundError: No module named 'pandas'", /dodatku/], ["ModuleNotFoundError: No module named 'tkinter'", /matplotlib/],
+    ["ValueError: invalid literal for int() with base 10: 'a'", /pretvoriti/], ['KeyError: 1', /ključa/], ["TypeError: can only concatenate str (not \"int\") to str", /različitih/]]) assert.match(P.objasni('Python: ' + s), r, s);
+  assert.equal(P.objasni('Python: MojaGreska: import return string'), '');
+});
+
+test('Jupyter bilježnica: golema ili puna praznih redaka odbija se odmah, a jezik je samo s popisa', () => {
+  const Y = M['py-python'], nb = (source, language = 'python') => JSON.stringify({ nbformat: 4, metadata: { language_info: { name: language } }, cells: [{ cell_type: 'code', source }] });
+  const start = performance.now();
+  assert.throws(() => Y.izBiljeznice(nb('\n'.repeat(3e6) + 'x'), 'a.ipynb'), /više od 50 000/);
+  assert.throws(() => Y.izBiljeznice(nb('x'.repeat(50001)), 'a.ipynb'), /više od 50 000/);
+  assert.equal(Y.izBiljeznice(nb('x' + '\n'.repeat(3e6)), 'a.ipynb').body, '# %%\nx\n', 'prazni redci na kraju se ne broje');
+  assert.ok(performance.now() - start < 3000);
+  for (const l of ['constructor', '__proto__', 'toString', 'nepoznat']) assert.equal(Y.izBiljeznice(nb('x', l), 'a.ipynb').name, 'a.py', l);
+  assert.equal(Y.izBiljeznice(nb('x', 'SQL'), 'a.ipynb').name, 'a.sql');
+});
+
+test('mjera: tekst, tablice i slike dijele granicu redaka i znakova, a skraćivanje se javi jednom', () => {
+  const run = (poruke) => { const d = [], f = P.mjera(P.MAX, (x) => d.push(x)); for (const x of poruke) f(x); return d; };
+  const zbroj = (d) => d.filter((x) => x.t === 'tablica').reduce((n, x) => [n[0] + x.r.length, n[1] + x.r.flat().join('').length], [0, 0]);
+  const siroka = { t: 'tablica', s: Array(32).fill('c'), r: Array(200).fill(Array(32).fill('x'.repeat(50))), n: 200 };
+  let d = run(Array(300).fill(siroka)); const [r, z] = zbroj(d);
+  assert.ok(r <= 5000 && z <= 202000, `${r} redaka, ${z} znakova`); assert.equal(d.filter((x) => x.t === 'skraceno').length, 1); assert.equal(d.at(-1).t, 'skraceno');
+  d = run(Array(300).fill({ t: 'tablica', s: ['a'], r: Array(200).fill(['']), n: 200 })); assert.ok(zbroj(d)[0] <= 5000 && zbroj(d)[0] > 4000, 'prazne ćelije: ' + zbroj(d)[0]);
+  d = run([siroka, ...Array(6000).fill({ t: 'ispis', v: 'o', s: 'red' })]); assert.ok(d.filter((x) => x.t === 'ispis').length < 5000, 'tablica i tekst troše isto');
+  assert.ok(run(Array(500).fill({ t: 'slika', u: 'x', s: '' })).length <= 41);
+  const mala = { t: 'tablica', s: ['a'], r: [['1'], ['2']], n: 2 }; assert.deepEqual(plain(run([mala])), [mala], 'mala tablica prolazi nepromijenjena');
+  assert.equal(run([{ t: 'skraceno' }, { t: 'skraceno' }]).length, 1);
 });

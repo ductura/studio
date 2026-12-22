@@ -77,7 +77,7 @@ export const contrast = (scope) => {
   // Traka alata ima podlogu u prijelazu: mjeri se prema njegovoj prvoj neprozirnoj boji.
   const back = (e) => { const cs = getComputedStyle(e), g = cs.backgroundImage.startsWith('linear-gradient') && rgba(cs.backgroundImage.match(/rgba?\([^)]*\)/)?.[0] || '0,0,0,0'); if (g && g[3] === 1) return g.slice(0, 3); const c = rgba(cs.backgroundColor); return c[3] === 1 || !e.parentElement ? c.slice(0, 3) : over(c, back(e.parentElement)); };
   const found = [];
-  for (const b of document.querySelectorAll(scope + ' button')) {
+  for (const b of document.querySelectorAll(`${scope} :is(button,#words)`)) {
     if (b.disabled || !(b.textContent.trim() || b.querySelector('svg')) || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const bg = back(b), [x, y] = [lum(over(rgba(getComputedStyle(b).color), bg)), lum(bg)].sort((p, q) => q - p), ratio = (x + 0.05) / (y + 0.05);
     if (ratio < 4.5) found.push(`kontrast ${ratio.toFixed(2)}: "${b.getAttribute('aria-label') || b.id || b.textContent.trim()}"`);

@@ -200,10 +200,16 @@ for (const [width, height] of LANDSCAPE) {
   if (await page.evaluate(() => document.querySelector('#colors').classList.contains('open')) || await count()) problems.push(`${size}: dodir papira uz otvorene boje (potezi ${await count()})`);
   await dot(); await page.waitForTimeout(100);
   if (await count() !== 1) problems.push(`${size}: dodir papira nakon zatvaranja boja ne crta`);
-  // Ladica je tamna i na svijetlom papiru: natpisi i ikone moraju se vidjeti.
-  await page.tap('#traka13'); await settle(page);
-  problems.push(...(await page.evaluate(contrast, ':is(#player,#statusLine,#sketchBar)')).map((x) => `${size} ladica, svijetli papir: ${x}`));
-  await page.tap('#traka13');
+  // Natpisi i ikone moraju se vidjeti na svijetlom i tamnom papiru, u svakom prikazu, sa zatvorenom i otvorenom ladicom.
+  for (const light of [true, false]) for (const view of Object.keys(VIEWS)) {
+    await page.evaluate(([l, v]) => { options.light = l; changeView(v); applyTools(); }, [light, view]);
+    for (const drawer of ['', ' s ladicom']) {
+      if (drawer) await page.tap('#traka13');
+      await settle(page);
+      problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${size} ${view}${drawer}, ${light ? 'svijetli' : 'tamni'} papir: ${x}`));
+    }
+    await page.tap('#traka13');
+  }
   await page.evaluate(() => { options.light = false; applyTools(); });
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
   await page.tap('#focus'); await work(page, `${size} bez ometanja`, 'bez ometanja', '#surface', 0.9);

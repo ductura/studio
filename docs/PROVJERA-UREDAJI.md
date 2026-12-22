@@ -26,6 +26,14 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 4. Izradi projekt, spremi, zatvori aplikaciju i otvori ponovno: projekt je tu.
 5. "Izvezi za Ducturu": paket se sprema u Datoteke.
 
+### Safarijeva traka u vodoravnom položaju (iPhone, u pregledniku)
+
+1. U Safariju otvori Studio, otvori bilješku i položi mobitel vodoravno: na dnu piše "Povuci zaglavlje prema gore za cijeli zaslon".
+2. Povuci prstom prema gore po zaglavlju (u Skici može i po stupcu s alatima lijevo; u Tekstu i Oboje samo po zaglavlju): Safarijeva traka nestane, uputa nestane, a papir zauzme cijeli zaslon.
+3. Nacrtaj crtu od ruba do ruba papira: crta je točno pod prstom, a traka se ne vraća.
+4. Otvori Tekst, napiši nekoliko redaka i zatvori tipkovnicu, pa otvori i zatvori Studije: ništa nije odrezano ni pomaknuto. Zapiši vraća li se pritom traka.
+5. Povuci zaglavlje prema dolje: Safarijeva traka se vraća. Okreni mobitel uspravno pa opet vodoravno: raspored je oba puta cijel.
+
 ## Prijenos između uređaja
 
 1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka (.dkopija) i QR kod; kod ima 20 znakova. Provjeri i da se stara kopija .ductura s kodom od 12 znamenki još otvara, i da otključavanje na iPhoneu traje ispod 2 s (600.000 iteracija, P-005).
