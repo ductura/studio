@@ -77,6 +77,8 @@ function csv(s){
  const res=solve(s);if(!res.ok)return null;const t=rows(s,res),plain=v=>typeof v==='string'?v.replace(/\u2212/g,'-').replace(/^-(?=\d)/,'\u2212').replace('_',''):v;
  return '\ufeff'+[['Reakcija','Iznos','Jedinica'],...t.reactions,[],t.head,...t.members].map(r=>r.map(v=>String(plain(v)).replace(/\u2212/g,'-')).join(';')).join('\r\n')+'\r\n';
 }
+// The name an example or an empty board gives to the work. A name the student typed is recognised as not ours and kept.
+const EMPTY='Novi nosač',plainName=name=>name.replace(/ \(\d+\)$/,''),ours=name=>[EMPTY,...EXAMPLES.map(e=>e[0])].includes(plainName(name));
 const views=new WeakMap();let openTab=0;
 function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  canvas.style.touchAction='none';
@@ -86,6 +88,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  const button=(parent,name,fn,on)=>{const b=btn(name,fn,'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls);
  const save=label=>{v.ghost=null;const ok=commit(label);refresh();return ok;};
+ function rename(name){if(doc===sample||!ours(doc.name)||plainName(doc.name)===name)return;doc.name=uniqueTitle(name);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
  // A change of the model on a copy: it is taken over only when the result is valid.
  function change(label,fn){
   const next=structuredClone({nodes:s.nodes,members:s.members,loads:s.loads});
@@ -113,7 +116,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const zoom=f=>{const c=toWorld(s,300,184),w=clamp(s.view.w*f,.5,2000);s.view.w=w;s.view.x=c[0]-w/2;s.view.y=c[1]-150*w/600;paint();};
   const small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label);
   small('−','Umanji prikaz',()=>zoom(1.25));small('+','Uvećaj prikaz',()=>zoom(.8));small('Uklopi','Uklopi cijelu konstrukciju',()=>{NosaciPlatno.fit(s);paint();});
-  button(z,'Očisti ploču',()=>{v.sel=null;v.tool=1;s.show=0;change('Prazna ploča',n=>{n.nodes=[];n.members=[];n.loads=[];});});
+  button(z,'Očisti ploču',()=>{v.sel=null;v.tool=1;s.show=0;rename(EMPTY);change('Prazna ploča',n=>{n.nodes=[];n.members=[];n.loads=[];});});
   el('small',HINTS[v.tool],tools,'stkHint');
  }
  // ---- panel ----
@@ -128,7 +131,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  }
  function elements(){
   const all=[...s.nodes.map((n,i)=>['node',i,'Čvor '+letter(i)]),...s.members.map((m,i)=>['member',i,'Štap '+memberName(s,i)]),...s.loads.map((l,i)=>['load',i,loadName(s,i)])];
-  select(panel,'Primjer',['Odaberi zadatak',...EXAMPLES.map(e=>e[0])],0,i=>{if(!i)return;const next=build(EXAMPLES[i-1][1](),0);assign(s,next);s.view=next.view;s.show=0;v.sel=null;v.probe=null;v.tool=0;save('Primjer: '+EXAMPLES[i-1][0]);});
+  select(panel,'Primjer',['Odaberi zadatak',...EXAMPLES.map(e=>e[0])],0,i=>{if(!i)return;const next=build(EXAMPLES[i-1][1](),0);assign(s,next);s.view=next.view;s.show=0;v.sel=null;v.probe=null;v.tool=0;rename(EXAMPLES[i-1][0]);save('Primjer: '+EXAMPLES[i-1][0]);});
   select(panel,'Element',['Ništa nije odabrano',...all.map(a=>a[2])],v.sel?all.findIndex(a=>a[0]===v.sel[0]&&a[1]===v.sel[1])+1:0,i=>{v.sel=i?all[i-1].slice(0,2):null;refresh();paint();});
   const box=line(panel,'sigEdit10');
   if(v.sel)({node:nodeForm,member:memberForm,load:loadForm})[v.sel[0]](box,v.sel[1]);
@@ -187,6 +190,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const w=line(parent,'stkTable');w.tabIndex=0;w.setAttribute('role','region');w.setAttribute('aria-label',title);const t=el('table','',w);el('caption',title,t);const h=el('tr','',el('thead','',t));
   for(const x of head){const c=el('th','',h);rich(x,c);c.scope='col';}
   const b=el('tbody','',t);for(const r of body){const tr=el('tr','',b);r.forEach((x,i)=>{const c=el(i?'td':'th','',tr);if(!i)c.scope='row';rich(String(x),c);});}
+  if(w.scrollWidth>w.clientWidth+1){w.classList.add('stkWide');el('small','Povuci tablicu ulijevo za ostale stupce.',parent,'stkMoreCols');}
  }
  // "A_x" becomes A with a subscript.
  function rich(t,parent){t.split(/_([A-Za-z0-9]+)/).forEach((x,i)=>{if(x)i%2?el('sub',x,parent):parent.append(x);});}
@@ -343,5 +347,5 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
 }
 registerStudio10('beams',{initial,valid,mount,example,describe,paint(c,s){NosaciPlatno.paint(c,s,views.get(s)||{});}});
 Studiji.exporter('beams',s=>{const t=csv(s);if(!t){alert(solve(s).message);return;}download(new Blob([t],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
-if(typeof module!=='undefined')module.exports={EXAMPLES,SHAPES,build,initial,valid,example,describe,rescale,weld,dropNode,dropMember,csv};
+if(typeof module!=='undefined')module.exports={EXAMPLES,SHAPES,build,initial,valid,example,describe,rescale,weld,ours,dropNode,dropMember,csv};
 })();

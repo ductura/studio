@@ -26,6 +26,11 @@ test('početno stanje i svaki primjer su valjani, rješivi i ostaju valjani nako
   for (const s of pro.get('beams').example()) assert.equal(pro.valid('beams', plain(s)), true);
 });
 
+test('naziv rada mijenja se samo dok je to naziv primjera ili prazne ploče', () => {
+  for (const t of ['Greda s prepustom', 'Krovna rešetka (2)', 'Novi nosač']) assert.equal(UI.ours(t), true, t);
+  for (const t of ['Moj zadatak', 'Prosta greda 2', 'Prosta greda, kolokvij', '']) assert.equal(UI.ours(t), false, t);
+});
+
 test('oštećeno stanje se odbija', () => {
   const bad = (fn) => { const s = plain(UI.initial()); fn(s); return pro.valid('beams', s); };
   assert.equal(bad(() => {}), true);

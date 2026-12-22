@@ -39,8 +39,24 @@ for (const [name, viewport] of [['320', { width: 320, height: 640 }], ['390', { 
     const cell = async (row, i) => (await page.locator('.stkTable tr', { has: page.locator('th[scope=row]', { hasText: row }) }).first().locator('td').nth(i).textContent()).trim();
     const results = async () => { await button('Rezultati').click(); return [await cell('Ay', 0), await cell('By', 0), await cell('AB', 3)]; };
 
+    // 0. Naziv rada prati primjer, ali naziv koji je upisao student ostaje. Tablica okvira stane u ploču, na 320 px piše da se pomiče.
+    const title = async () => { const [shown, saved] = await page.evaluate(() => [document.querySelector('.proName10 strong').textContent, doc.name]); assert.equal(shown, saved); return saved; };
+    assert.equal(await title(), 'Greda s prepustom');
+    await field('Primjer').selectOption({ label: 'Upeti okvir s vjetrom' });
+    assert.equal(await title(), 'Upeti okvir s vjetrom');
+    await button('Rezultati').click();
+    const wide = await page.locator('.stkTable').evaluateAll((all) => all.some((t) => t.scrollWidth > t.clientWidth + 1));
+    assert.equal(await page.locator('.stkMoreCols').count(), wide ? 1 : 0);
+    if (viewport.width > 320) assert.equal(wide, false, 'zadnji stupac je odrezan');
+    await page.locator('.stkTable').nth(1).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `statika_${name}_okvir.png`) });
+    await page.evaluate(() => { doc.name = 'Moj zadatak 3'; });
+    await button('Elementi').click(); await field('Primjer').selectOption({ label: 'Prosta greda' });
+    assert.equal(await page.evaluate(() => doc.name), 'Moj zadatak 3');
+    await page.evaluate(() => { doc.name = 'Prosta greda (2)'; });
+
     // 1. Greda od 6 m prstom ili mišem, q = 5 kN/m: A = B = 15 kN, M = 22,5 kNm.
     await button('Očisti ploču').click(); await button('Uklopi cijelu konstrukciju').click();
+    assert.equal(await title(), 'Novi nosač');
     await button('Štap').click(); await tap(0, 0); await tap(6, 0); await tap(6, 0);
     await button('Rezultati').click();
     assert.match(await page.locator('.stkBad').textContent(), /Labilna konstrukcija/, 'greda bez oslonaca');
