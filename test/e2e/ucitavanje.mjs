@@ -61,13 +61,14 @@ const server = await serve();
 const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']].filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
 let failed = 0;
 const ready = (page) => ceka(page, () => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
-const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|statjezgra|statizvjestaj|statistika|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
 
 // Every card must open its own studio from a cold session, in both distributions.
 const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
   circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
+  stats: 'statistika',
 };
 const families = [...new Set(Object.values(studioFamilies))];
 async function allColdStudios(name, url, korak) {
@@ -155,7 +156,7 @@ for (const [name, url] of targets) {
     korak('1 početak');
     // 1. početak: ništa nije učitano (Oporavak se učitava kad je stranica mirna: čišćenje oznaka brisanja i ograničenje kopija, vidi bilj13.afterLoad)
     let s = await page.evaluate(() => ({
-      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
       arch: typeof Pro10.get('arch'), mentor: typeof Mentor9, defense: typeof Defense8, stub: typeof defenseMenu8 + typeof deviceMenu + typeof izvoz12 + typeof curate10 + typeof replay11 + typeof tree11 + typeof recovery11 + typeof openDesk + typeof Recovery11.saved + typeof boardOpen,
     }));
     assert.deepEqual(s.skupine, [], `${name}: na početku ne smije biti učitana nijedna skupina`);
@@ -166,7 +167,7 @@ for (const [name, url] of targets) {
     // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
     await page.evaluate(() => startPro10('arch'));
     await cekaElement(page, '.proTop10', { timeout: 10000 });
-    s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
+    s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
     assert.deepEqual(s.skupine, ['tehnicki'], `${name}: otvoren je samo tehnički studio`);
     assert.deepEqual([...s.keys].sort(), ['arch', 'tech']);
     await page.keyboard.press('Escape');
@@ -201,7 +202,7 @@ for (const [name, url] of targets) {
     await ready(page);
     await waitStorage(page);
     s = await page.evaluate(() => ({
-      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana'].filter((n) => Ucitavanje.spremno(n)), failed: storage11.failed,
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana'].filter((n) => Ucitavanje.spremno(n)), failed: storage11.failed,
       imena: [...docs.values()].map((d) => d.name), music: typeof Pro10.get('music'), arch: typeof Pro10.get('arch'),
     }));
     assert.equal(s.failed, 0, `${name}: nijedan rad ne smije u karantenu`);

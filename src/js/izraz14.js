@@ -420,7 +420,11 @@ function symbolic(r){
   case 'mul':return mul(s(r.a),s(r.b));
   case 'div':{const b=s(r.b);if(isN(b,0))fail('Dijeljenje nulom.');return div(s(r.a),b);}
   case 'pow':return pow(s(r.a),s(r.b));
-  case 'ako':return cases(r.c.map(q=>({c:{o:q.c.o,a:q.c.a.map(s)},v:s(q.v)})),r.b&&s(r.b));
+  case 'ako':{ // conditions between plain numbers are decided at once
+   const list=[],known=q=>q.a.every(v=>v.t==='N')?all(q.o,q.a.map(toNum)):null;let other=r.b;
+   for(const q of r.c){const c={o:q.c.o,a:q.c.a.map(s)},k=known(c);if(k===false)continue;if(k){other=q.v;break;}list.push({c,v:s(q.v)});}
+   return list.length||!other?cases(list.length?list:r.c.map(q=>({c:{o:q.c.o,a:q.c.a.map(s)},v:s(q.v)})),other&&s(other)):s(other);
+  }
  }
  const [u,w]=r.a.map(s),ln=x=>fn('ln',x);
  switch(r.n){
@@ -535,6 +539,98 @@ function derivative(r,x='x',n=1){
  for(let i=0;i<n;i++){c=simplify(diff(c,x),x);if(size(c)>4000)fail('Derivacija je preduga za prikaz.');}
  return {sym:c,raw:toRaw(c)};
 }
+// ---------- antiderivative ----------
+// Table of basic integrals, substitution and integration by parts; null when no rule applies. The result is checked by
+// differentiating it, so a wrong rule can never reach the student.
+// ln|u|, without the bars when u is a sum of even powers with positive coefficients
+const even=q=>q.t==='N'?q.n>0n:q.t==='M'?q.c.n>0n&&q.f.every(even):q.t==='P'&&(isInt(q.e)&&q.e.n%2n===0n||q.b.k==='e');
+const logAbs=u=>fn('ln',(u.t==='A'?u.a:[u]).every(even)?u:fn('abs',u));
+function outer(q,x){ // pairs [inner function u, antiderivative of the outer function as a function of u]
+ const list=[],o=basic(q,x);if(o)list.push(o);
+ const b=q.t==='P'&&!has(q.e,x)?q.b:q.t==='P'?null:q,e=q.t==='P'?q.e:ONE;
+ if(b&&!(o&&o[0]===b))list.push([b,isN(e,-1)?logAbs(b):mul(pow(add(e,ONE),NEG),pow(b,add(e,ONE)))]);
+ return list;
+}
+function basic(q,x){
+ const L=logAbs,two=Q(2);
+ if(q.t==='F'&&q.a.length===1){
+  const u=q.a[0],T={sin:()=>mul(NEG,fn('cos',u)),cos:()=>fn('sin',u),tan:()=>mul(NEG,L(fn('cos',u))),cot:()=>L(fn('sin',u)),sinh:()=>fn('cosh',u),cosh:()=>fn('sinh',u),tanh:()=>fn('ln',fn('cosh',u)),abs:()=>mul(HALFQ,u,q),cbrt:()=>mul(Q(3,4),u,q),
+   ln:()=>add(mul(u,q),mul(NEG,u)),atan:()=>add(mul(u,q),mul(Q(-1,2),fn('ln',add(ONE,pow(u,two))))),asin:()=>add(mul(u,q),pow(sub(ONE,pow(u,two)),HALFQ)),acos:()=>add(mul(u,q),mul(NEG,pow(sub(ONE,pow(u,two)),HALFQ)))}[q.n];
+  return T?[u,T()]:null;
+ }
+ if(q.t!=='P')return q.k===x?[q,mul(HALFQ,pow(q,two))]:null;
+ if(!has(q.b,x))return [q.e,mul(q,pow(fn('ln',q.b),NEG))];
+ if(has(q.e,x))return null;
+ const b=q.b,u=b.t==='F'?b.a[0]:null;
+ if(u&&isN(q.e,2)&&(b.n==='sin'||b.n==='cos'))return [u,add(mul(HALFQ,u),mul(Q(b.n==='sin'?-1:1,4),fn('sin',mul(two,u))))];
+ if(u&&isN(q.e,-2)&&b.n==='cos')return [u,fn('tan',u)];
+ if(u&&isN(q.e,-2)&&b.n==='sin')return [u,mul(NEG,fn('cot',u))];
+ return [b,isN(q.e,-1)?L(b):mul(pow(add(q.e,ONE),NEG),pow(b,add(q.e,ONE)))];
+}
+function quadratic(q,x){ // powers -1, -1/2 and 1/2 of a·x² + b·x + c, through the complete square a·X² + k
+ if(q.t!=='P'||q.e.t!=='N')return null;
+ const p=poly(q.b,x);if(!p||p.length!==3)return null;
+ const [c0,b,a]=p,X=add(S(x),mul(HALFQ,b,inv(a))),k=qa(c0,qm(qm(b,b),qm(Q(-1,4),inv(a)))),abs=v=>v.n<0n?qm(v,NEG):v,A=abs(a),C=abs(k),up=a.n>0n,L=logAbs;
+ if(isN(k,0))return isN(q.e,-1)?mul(NEG,inv(a),pow(X,NEG)):null;
+ const r=pow(A,HALFQ),t=expand(mul(X,pow(div(A,C),HALFQ))),w=pow(q.b,HALFQ),log=()=>div(L(add(mul(r,X),w)),r),arc=()=>div(fn('asin',t),r);
+ if(isN(q.e,-1)){
+  if(up===k.n>0n)return mul(Q(up?1:-1),div(fn('atan',t),pow(mul(A,C),HALFQ)));
+  const m=pow(div(C,A),HALFQ);return mul(Q(up?1:-1,2),pow(mul(A,C),Q(-1,2)),L(div(sub(X,m),add(X,m))));
+ }
+ if(!up&&k.n<0n)return null;
+ if(q.e.k==='-1/2')return up?log():arc();
+ return q.e.k==='1/2'?add(mul(HALFQ,X,w),mul(HALFQ,k,up?log():arc())):null;
+}
+function rational(g,x){ // polynomial over a polynomial of degree 1 or 2: division, then ln and the quadratic rule
+ const down=g.filter(q=>q.t==='P'&&isInt(q.e)&&q.e.n<0n),up=poly(expand(mul(ONE,...g.filter(q=>!down.includes(q)))),x);
+ const den=down.length?poly(expand(mul(ONE,...down.map(q=>pow(q.b,qm(q.e,NEG))))),x):null;
+ if(!up||!den||den.length<2||den.length>3||g.length<2)return null;
+ const rest=[...up],quot=[];
+ for(let i=up.length-den.length;i>=0;i--){const q=qm(rest[i+den.length-1],inv(den.at(-1)));quot[i]=q;den.forEach((c,j)=>{rest[i+j]=qa(rest[i+j],qm(qm(q,c),NEG));});}
+ const D=fromPoly(den,x),L=logAbs(D),whole=quot.length?integrate(fromPoly(quot,x),x):ZERO,[b=ZERO,a=ZERO]=rest;
+ if(den.length===2)return add(whole,mul(b,inv(den[1]),L));
+ const half=qm(a,qm(HALFQ,inv(den[2]))),last=qa(b,qm(NEG,qm(half,den[1])));
+ return add(whole,mul(half,L),isN(last,0)?ZERO:mul(last,quadratic(pow(D,NEG),x)));
+}
+function integrate(c,x,depth=0){
+ if(!has(c,x))return mul(c,S(x));
+ if(c.t==='A'){const p=c.a.map(q=>integrate(q,x,depth));return p.every(Boolean)?add(...p):null;}
+ const [k,f]=split(c),fix=[k,...f.filter(q=>!has(q,x))],g=f.filter(q=>has(q,x)),done=r=>r&&mul(...fix,r);
+ if(g.length===1){const q=quadratic(g[0],x);if(q)return done(q);}
+ const w=rational(g,x);if(w)return done(w);
+ for(const q of g)for(const o of outer(q,x)){ // the other factors are a multiple of u'
+  const du=diff(o[0],x);if(isN(du,0))continue;
+  const m=simplify(div(mul(ONE,...g.filter(y=>y!==q)),du),x);
+  if(!has(m,x))return done(mul(m,o[1]));
+ }
+ const ex=g.find(q=>q.t==='P'&&q.b.k==='e'),tr=g.find(q=>q.t==='F'&&(q.n==='sin'||q.n==='cos'));
+ if(g.length===2&&ex&&tr){ // e^u·sin v and e^u·cos v with linear u and v
+  const a=diff(ex.e,x),b=diff(tr.a[0],x),s=fn('sin',tr.a[0]),c=fn('cos',tr.a[0]);
+  if(!has(a,x)&&!has(b,x))return done(mul(ex,tr.n==='sin'?add(mul(a,s),mul(NEG,b,c)):add(mul(a,c),mul(b,s)),pow(add(mul(a,a),mul(b,b)),NEG)));
+ }
+ if(depth<6&&g.length>1){ // by parts: a polynomial times e^u, sin, cos (or ln, arctg times a polynomial)
+  const n=q=>{const p=poly(q,x);return p?p.length-1:-1;},pol=g.filter(q=>n(q)>0),rest=mul(ONE,...g.filter(q=>n(q)<=0));
+  if(pol.length){
+   const p=expand(mul(ONE,...pol)),inverse=rest.t==='F'&&['ln','atan','asin','acos'].includes(rest.n),[u,dv]=inverse?[rest,p]:[p,rest],v=integrate(dv,x,depth+1);
+   if(v){const w=integrate(expand(simplify(mul(v,diff(u,x)),x)),x,depth+1);if(w)return done(add(mul(u,v),mul(NEG,w)));}
+  }
+ }
+ const e=expand(c);return e.k!==c.k&&depth<6?integrate(e,x,depth+1):null;
+}
+function antiderivative(r,x='x'){
+ try{
+  const c=simplify(symbolic(r),x),F=integrate(c,x);if(!F||size(F)>120)return null;
+  const s=toRaw(F.t==='A'&&poly(expand(F),x)?expand(F):simplify(F,x)),f=build(r),g=build(toRaw(diff(symbolic(s),x)));let n=0;
+  const free=[...symbols(r)].filter(q=>q!==x);
+  for(let i=0;i<24;i++){
+   const o={[x]:-5.03+i*.4337};free.forEach((q,j)=>{o[q]=.7+j*.31;});
+   const u=f(o),v=g(o);if(!Number.isFinite(u))continue;
+   if(!(Math.abs(u-v)<=1e-7*Math.max(1,Math.abs(u))))return null;
+   n++;
+  }
+  return n>2?s:null;
+ }catch(e){if(e instanceof MathError||e instanceof RangeError||e.message==='div0')return null;throw e;}
+}
 // ---------- symbolic form back to a printable tree ----------
 const numRaw=q=>{
  const n=q.n<0n?-q.n:q.n;let r;
@@ -589,7 +685,7 @@ function layout(r){
   case 'mul':{
    const a=w(r.a,2),b=w(r.b,2),first=q=>q.row?first(q.row[0]):q.sup?first(q.sup[0]):q,last=q=>q.row?last(q.row.at(-1)):q,f=first(b),e=last(a);
    const wide=f.box&&(e.root||e.sup&&e.sup[1].num===undefined);
-   return {row:[a,f.num||f.frac||e.frac?' · ':f.sym&&e.sym||f.fn||f.root||e.fn||wide?' ':'',b]};
+   return {row:[a,f.num||f.frac||e.frac?' · ':f.sym&&e.sym||f.fn||f.root||e.fn||e.root||wide?' ':'',b]};
   }
   case 'div':return {frac:[l(r.a),l(r.b)]};
   case 'pow':{
@@ -634,7 +730,7 @@ function text(v){
  if(v.sym)return v.sym;
  if(v.row)return v.row.map(text).join('');
  if(v.frac){const [a,b]=v.frac,s=text(a);return (a.row&&a.row.some(q=>/^ [+−·] $/.test(q))?'('+s+')':s)+'/'+(simple(b)?text(b):'('+text(b)+')');}
- if(v.sup){const s=text(v.sup[1]),b=v.sup[0],t=b.frac||b.row||b.root?'('+text(b)+')':text(b);return t+(/^−?\d+$/.test(s)?raise(s):simple(v.sup[1])&&!/\^/.test(s)?'^'+s:'^('+s+')');}
+ if(v.sup){const s=text(v.sup[1]),b=v.sup[0],t=b.frac||b.row||b.root?'('+text(b)+')':text(b);return t+(/^−?\d+$/.test(s)?raise(s):simple(v.sup[1])&&!/[\^⁰¹²³⁴-⁹⁻]/.test(s)?'^'+s:'^('+s+')');}
  if(v.root)return (v.n?SUPER[+v.n.num]||'':'')+'√'+(v.root.num!==undefined||v.root.sym?text(v.root):'('+text(v.root)+')');
  if(v.box)return v.o+text(v.box)+v.c;
  if(v.cases)return '{'+v.cases.map(q=>text(q[0])+(q[1]==='inače'?' inače':' za '+text(q[1]))).join('; ')+'}';
@@ -725,8 +821,8 @@ function literal(v){
  const r={t:'num',s};return v<0?{t:'neg',a:r}:r;
 }
 // Exact value of an expression without letters, short enough to show; otherwise null.
-function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
+function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!c.k.includes('{')&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
 const latex=r=>tex(layout(r)),plain=r=>text(layout(r));
-return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
+return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,antiderivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
 })();
 if(typeof module!=='undefined')module.exports=Izraz14;

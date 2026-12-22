@@ -195,3 +195,34 @@ test('dekodiranje datoteke: UTF-8, windows-1250 i UTF-16', () => {
   assert.equal(S.decode(Uint8Array.from([0xC8, 0x61, 0x9A, 0x61])), 'Čaša');
   assert.equal(S.decode(Uint8Array.from([255, 254, 0x0C, 1, 97, 0])).replace('\ufeff', ''), 'Ča');
 });
+
+test('ANOVA za ponovljena mjerenja: F, Greenhouse-Geisser, Huynh-Feldt, Mauchly i parovi (statsmodels, pingouin)', () => {
+  const w = R.rm, r = S.rmAnova(w.cols);
+  near([r.f, r.p, r.between, r.error], [w.f, w.p, ...w.ss], 1e-9, 'F');
+  near([r.gg, r.hf, r.pGG], [w.gg, w.hf, w.pGG], 1e-9, 'epsilon'); near(r.pGG, w.pGGpingouin, 1e-9);
+  near([r.mauchly.w, r.mauchly.chi, r.mauchly.df, r.mauchly.p], w.mauchly, 1e-9, 'Mauchly');
+  near([r.eta2p, r.eta2g], [w.np2, w.ng2], 1e-9, 'η²');
+  near(plain(S.rmPairs(w.cols).map((q) => [q.t, q.p])), w.pairs, 1e-9, 'parovi');
+  // Dva mjerenja: F je kvadrat t iz uparenog testa, a sferičnost se ne provjerava.
+  const two = S.rmAnova([R.pair.x, R.pair.y]);
+  near([two.f, two.p], [R.tp.t ** 2, R.tp.p], 1e-9); assert.equal(two.mauchly, null); assert.equal(two.gg, 1);
+  assert.equal(S.rmAnova([[1, 2, 4], [2, 5, 3], [4, 4, 9], [5, 9, 8]]).mauchly, null, 'premalo osoba za Mauchlyja');
+  code('konstanta', () => S.rmAnova([[1, 2, 3], [2, 3, 4], [5, 6, 7]])); code('n', () => S.rmAnova([[1], [2], [3]])); code('par', () => S.rmAnova([[1, 2], [2, 3, 4]]));
+});
+
+test('Friedman s vezanim rangovima, Kendallov W i parovi s Holmom (scipy, pingouin, statsmodels)', () => {
+  const w = R.friedman, r = S.friedman(w.cols);
+  near([r.q, r.p], w.q, 1e-9, 'Q'); near(r.w, w.w, 1e-9, 'W'); near(plain(r.pairs.map((q) => q.p)), w.pairs, 1e-9, 'parovi');
+  code('konstanta', () => S.friedman([[1, 2], [1, 2], [1, 2]]));
+  assert.equal(S.friedman([[1, 2, 3], [1, 2, 3], [2, 4, 5]]).pairs[0].p, 1, 'par bez ijedne razlike');
+});
+
+test('McNemar: točan p, hi-kvadrat s korekcijom i omjer izgleda (statsmodels)', () => {
+  for (const [b, c, p, chi, pChi, ...odds] of R.mcnemar) {
+    const r = S.mcnemar(b, c);
+    near([r.p, r.chi, r.pChi], [p, chi, pChi], 1e-9, `${b}/${c}`);
+    // Referentni omjer je iz iterativne uvjetne logističke regresije, pa ima manje točnih znamenki.
+    if (odds.length) near([r.odds.value, ...r.odds.ci], odds, 1e-4, `omjer ${b}/${c}`); else assert.equal(r.odds, null);
+  }
+  code('konstanta', () => S.mcnemar(0, 0));
+});
