@@ -36,10 +36,10 @@ function smjesti(node){
  const dialog=$('dialog'),vv=window.visualViewport,top=vv?vv.offsetTop:0,left=vv?vv.offsetLeft:0,W=vv?vv.width:window.innerWidth,H=vv?vv.height:window.innerHeight;
  const d=dialog.getBoundingClientRect(),lo=Math.max(left,d.left)+8,hi=Math.min(left+W,d.right)-8,first=Math.max(top,d.top)+8,end=Math.min(top+H,d.bottom)-8;
  node.style.maxWidth=Math.min(520,hi-lo)+'px';node.style.left='0px';node.style.top='0px';
- const w=node.offsetWidth,h=node.offsetHeight,last=Math.max(first,end-h);
+ const size=node.getBoundingClientRect(),w=Math.ceil(size.width),h=Math.ceil(size.height),last=Math.max(first,end-h);
  const active=document.activeElement,typing=active&&dialog.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]')?active:null;
  const taken=[];
- for(const e of dialog.querySelectorAll('button,input,select,textarea,summary,canvas,svg[tabindex],[role="application"],.dialogHead h2')){
+ for(const e of dialog.querySelectorAll('.proUnsaved14,button,input,select,textarea,summary,canvas,svg[tabindex],[role="application"],.dialogHead h2')){
   const r=e.getBoundingClientRect();if(r.width&&r.height)taken.push([r,e===typing?1000:e.matches('canvas,[role="application"]')?3:10]);
  }
  // Obavijest ne prekriva drugu poruku.

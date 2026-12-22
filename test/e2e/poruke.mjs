@@ -59,7 +59,16 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['844
       else if (key === 'music') act = async () => { await page.locator('#contents').getByRole('button', { name: 'Očisti', exact: true }).first().click(); };
       else act = async () => { await page.locator('#contents').getByRole('button', { name: button, exact: true }).first().click(); };
       await fill(); try { await act(); await page.waitForTimeout(150); } finally { await empty(); }
-      await check(key, '#contents .proAlert10', key === 'stats' ? /nije broj/ : key === 'beams' ? /već je čvor|nije spremljena/ : /nije spremljena/);
+      // Puna povijest je trajno stanje s vlastitom oznakom (odbijeno.mjs); ostale odbijene radnje su poruke.
+      if (await page.locator('#contents .proUnsaved14').isVisible()) {
+        const r = await page.locator('#contents .proUnsaved14').evaluate((n) => { const q = n.getBoundingClientRect(); return q.top >= 0 && q.bottom <= innerHeight + .5 && q.left >= 0 && q.right <= innerWidth + .5; });
+        assert.equal(r, true, key + ': oznaka je u zaslonu'); assert.match(await page.locator('#contents .proUnsaved14').textContent(), /Nije spremljeno/);
+        await page.evaluate(() => toast('Probna poruka o odbijenoj radnji.')); await check(key, '#toastD', /Probna/);
+        await page.locator('#contents .proUnsaved14').getByRole('button', { name: 'Vrati na spremljeno' }).click();
+        if (process.argv[3] && ['math', 'economy'].includes(key)) await page.screenshot({ path: join(process.argv[3], `poruka_${name}_${key}.png`) });
+        continue;
+      }
+      await check(key, '#contents .proAlert10', key === 'stats' ? /nije broj/ : /već je čvor/);
       // Ista stranica s porukom i bez nje: ništa se ne pomiče.
       const shown = await layout(); await page.locator('#contents .proAlert10').evaluate((n) => { n.dataset.text = n.textContent; n.textContent = ''; });
       assert.equal(await layout(), shown, key + ': poruka ne pomiče raspored'); await page.locator('#contents .proAlert10').evaluate((n) => { n.textContent = n.dataset.text; });

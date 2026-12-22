@@ -743,6 +743,13 @@
 /* Poruke u dijalogu (ljuska/dijalog.js): uvijek u vidljivom dijelu, ne pomiču raspored i ne hvataju dodir. */
 #dialog .poruka14{position:fixed;left:0;top:0;z-index:30;box-sizing:border-box;width:max-content;margin:0;padding:10px 16px;border:1px solid var(--white-15);border-radius:12px;background:var(--c-2c2d30);color:var(--gold);box-shadow:0 4px 16px var(--black-55);font-size:14px;line-height:1.45;text-align:center;pointer-events:none}
 #dialog .poruka14:is(:empty,.prosla){opacity:0}
+/* Nespremljena izmjena (pro10.js): ostaje pri dnu studija dok se ne spremi. */
+#contents .proUnsaved14{grid-column:1/-1;order:9;position:sticky;bottom:0;z-index:12;box-sizing:border-box;max-height:46dvh;overflow:auto;margin-top:10px;padding:10px 14px;border:1px solid var(--gold);border-radius:12px;background:var(--c-2c2d30);color:var(--text);font-size:14px;line-height:1.45}
+#contents .proWhy14{color:var(--muted);margin-top:4px}
+#contents .proActs14{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#contents .proUnsaved14 button{min-height:44px}
+#contents .proUnsaved14 summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+#contents .proUnsaved14 textarea{box-sizing:border-box;width:100%;font-size:16px}
 @media (prefers-reduced-motion:no-preference){#dialog .poruka14{transition:opacity .2s}}
 .revTop10 strong{margin-right:auto}
 .revTop10 span{color:#acadaf;font-size:14px}
