@@ -150,6 +150,9 @@ test('podrijetlo: na svakom koraku studija, upit samo na prvom, a zapis i sažim
   const back = plain(Compact11.unpack(plain(Compact11.pack(Papers.pack(d)))));
   assert.deepEqual(back, plain(Papers.pack(d))); Papers.validate(run(ctx, 'structuredClone')(back));
   assert.deepEqual(plain(Board.fill(d, rows[1].media.ai)), [ai]); assert.equal(Board.prompts(d), 1); assert.equal(Board.fill(d, undefined), null);
+  // Potez ili gumica povrh sheme ne uklanjaju izjavu lista, ni upit zapisan na prvom koraku.
+  const drawn = [...rows, { sheet: 1, tool: 'eraser', w: 9, c: 1, p: [[0, 0, 0, 1]] }];
+  assert.deepEqual(plain(Board.fill(d, Board.sheetOrigins(drawn))), [ai]);
 });
 
 test('podrijetlo: tekstni izvozi studija nose oznaku, a naziv alata ne može zatvoriti komentar ni ćeliju', async () => {
