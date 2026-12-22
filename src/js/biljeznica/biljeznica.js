@@ -150,7 +150,13 @@ function recordText(kind='typing',history=true){
  if(html.includes('data-fig='))decorateArt(editor);
 }
 // Prije naredbe koja mijenja tekst ili bilješku: riječ koja se još sastavlja prvo dobiva svoj korak u povijesti.
-function finishWord(){if(T.composing){T.composing=false;recordText('composition');}}
+// Kad je druga kartica preuzela rad, ovdje je stari objekt: zapis bi njime zamijenio noviji.
+function finishWord(){
+ if(!T.composing)return;
+ T.composing=false;const saved=docs.get(doc.id);
+ if(saved&&saved!==doc||Kartice13.readOnly(doc))return;
+ recordText('composition');
+}
 Kuke.omotaj('useDoc',useDoc=>function(...a){finishWord();return useDoc.apply(this,a);});// zapis ide u bilješku iz koje se izlazi
 function historyText(isRedo){
  if(review||doc===sample)return;

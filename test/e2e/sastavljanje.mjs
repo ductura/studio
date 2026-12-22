@@ -61,6 +61,18 @@ await slucaj('nova bilješka usred riječi', async ({ page, pisi, sastavi }) => 
   assert.equal(await page.evaluate((id) => docs.get(id).body, prva), '<p>prvo nedovr</p>', 'riječ je ostala u prvoj bilješci');
   await page.evaluate(() => document.querySelector('#editor').focus()); await pisi('druga');
 }, '<p>druga</p>');
+// Druga kartica je preuzela rad i spremila noviju inačicu: riječ iz ove kartice ne smije vratiti stari objekt.
+for (const [naziv, samoCitanje] of [['novija inačica rada usred riječi', false], ['rad samo za čitanje usred riječi', true]])
+  await slucaj(naziv, async ({ page, pisi, sastavi }) => {
+    await pisi('prvo '); await sastavi('nedovr');
+    const r = await page.evaluate((samoCitanje) => {
+      const stari = doc, novi = structuredClone(doc), pravo = Kartice13.readOnly; novi.body = '<p>novije</p>'; novi.edits = [Draft.delta('', novi.body, Date.now(), 'typing')];
+      if (samoCitanje) Kartice13.readOnly = () => true; else docs.set(novi.id, novi);
+      document.querySelector('#editor').blur(); const zapis = stari.body; docs.set(novi.id, novi); useDoc(novi, 'write'); Kartice13.readOnly = pravo;
+      return { zapis, ostao: docs.get(novi.id) === novi };
+    }, samoCitanje);
+    assert.deepEqual(r, { zapis: '<p>prvo </p>', ostao: true });
+  }, '<p>novije</p>');
 await browser.close();
 if (failed) process.exit(1);
 console.log('sastavljanje: svaka riječ je zapisana');
