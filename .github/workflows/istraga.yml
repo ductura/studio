@@ -8,23 +8,21 @@ jobs:
   istraga:
     name: istraga (${{ matrix.id }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { id: base1, variant: input, cpu: "1", jsc: "", kill: "" }
-          - { id: base2, variant: input, cpu: "1", jsc: "", kill: "1" }
-          - { id: full, variant: full, cpu: "1", jsc: "", kill: "1" }
-          - { id: gpu, variant: input, cpu: "", jsc: "", kill: "" }
-          - { id: nodfgftl, variant: input, cpu: "1", jsc: "JSC_useDFGJIT=false JSC_useFTLJIT=false", kill: "" }
-          - { id: nowasmjit, variant: input, cpu: "1", jsc: "JSC_useBBQJIT=false JSC_useOMGJIT=false", kill: "" }
-          - { id: nojit, variant: input, cpu: "1", jsc: "JSC_useJIT=false", kill: "" }
-          - { id: nofastmem, variant: input, cpu: "1", jsc: "JSC_useWasmFastMemory=false JSC_useWasmFaultSignalHandler=false", kill: "" }
+          - { id: kill, variant: input, cpu: "1", jsc: "", kill: "1", minutes: "0" }
+          - { id: full1, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: full2, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: full3, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: full4, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: full5, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
     env:
       PREGLEDNIK: webkit
       VARIANT: ${{ matrix.variant }}
-      MINUTES: "15"
+      MINUTES: ${{ matrix.minutes }}
       STRINGS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

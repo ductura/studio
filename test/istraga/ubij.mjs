@@ -33,7 +33,7 @@ for (let round = 1; round <= rounds; round++) {
     const ctx = await pw[ime].launchPersistentContext(dir, { ...options, viewport: { width: 390, height: 844 }, hasTouch: true });
     let page = ctx.pages()[0] || await ctx.newPage();
     await open(page);
-    await page.evaluate(() => startPro10('code'));
+    await page.evaluate(() => chooseStudy('code'));
     const kod = page.getByLabel('Izvorni kod'); await kod.waitFor();
     const gumb = page.locator('.proForm10').getByRole('button', { name: 'Preuzmi dodatak Python (13,4 MB)', exact: true });
     await gumb.click(); await page.locator('.proForm10').getByRole('button', { name: /^Preuzmi dodatak s paketima/ }).waitFor({ timeout: 60000 });
@@ -52,7 +52,7 @@ for (let round = 1; round <= rounds; round++) {
     await page.close().catch(() => {});
     page = await ctx.newPage(); await open(page);
     const got = await page.evaluate(() => {
-      const all = [...docs.values()].flatMap((d) => { const s = d.strokes.filter((x) => x.media?.kind === 'code').at(-1)?.media.state; return s ? [{ body: s.files[s.i].body, out: s.out ? s.out.p.map((x) => x[1]).join(' ') : null }] : []; });
+      const all = [...docs.values()].flatMap((d) => { const s = d.strokes.filter((x) => x.media?.mode === 'code').at(-1)?.media.state; return s ? [{ body: s.files[s.i].body, out: s.out ? s.out.p.map((x) => x[1]).join(' ') : null }] : []; });
       return { all, status: storage11.status, failed: storage11.failed || 0 };
     });
     const last = got.all.at(-1), code = !last ? 'NO WORK' : last.body === text ? 'kept' : last.body === text.slice(0, -1) ? 'last key lost' : last.body.includes('stari ispis') ? 'EDIT LOST (old code)' : `OTHER ${JSON.stringify(last.body.slice(-60))}`;

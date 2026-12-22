@@ -26,7 +26,7 @@ const find = (n) => sh(`find "$HOME/.cache/ms-playwright" -name '${n}' -type f |
 const dmesg = () => sh('sudo dmesg 2>/dev/null | grep -E "traps:|segfault|oom|Out of memory|Killed process"').split('\n').filter(Boolean);
 
 console.log('ENV', Object.entries(process.env).filter(([k]) => /^(WEBKIT_|JSC_)/.test(k)).map((x) => x.join('=')).join(' ') || '(none)');
-if (process.env.STRINGS) console.log('OPTIONS', sh(`strings -n 6 "${find('libjavascriptcore*.so*') || find('libWPEWebKit-2.0.so.1*')}" "${find('libWPEWebKit-2.0.so.1*')}" | grep -E '^use[A-Za-z]*(JIT|Wasm|WebAssembly)[A-Za-z]*$|^maxNumWebAssembly' | sort -u | tr '\\n' ' '`));
+if (process.env.STRINGS) console.log('OPTIONS', sh(`ls "$HOME"/.cache/ms-playwright/webkit-*/*/lib | grep -i -E "javascript|webkit" | tr '\\n' ' '; grep -rhaoE 'use(BBQJIT|OMGJIT|DFGJIT|FTLJIT|JIT|WasmFastMemory|WasmFaultSignalHandler)\\b' "$HOME"/.cache/ms-playwright/webkit-*/minibrowser-wpe/lib 2>/dev/null | sort | uniq -c | tr '\\n' ' '`));
 const end = Date.now() + minutes * 60000, stageCount = new Map();
 let runs = 0, crashes = 0, other = 0, cores = 0, seen = dmesg().length;
 while (runs < maxRuns && Date.now() < end) {
