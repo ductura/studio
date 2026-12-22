@@ -362,7 +362,7 @@ for (const [width, height] of LANDSCAPE) {
     await page.waitForFunction(() => !document.getElementById('tableMenu').hidden); await settle(page);
     const label = `${size} ${view} bogati tekst, ${light ? 'svijetli' : 'tamni'} papir`;
     await buttons(page, label, '#format', min); await work(page, label, view, '#scrollText', 0.75);
-    for (const [key, panel, n] of [['colorMenu', 'colors14', 12], ['insertMenu', 'insert14', 1], ['tableMenu', 'table14', 8]]) {
+    for (const [key, panel, n] of [['colorMenu', 'colors14', 12], ['insertMenu', 'insert14', 3], ['tableMenu', 'table14', 8]]) {
       await page.tap('#' + key); await settle(page);
       const at = await page.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(), f = document.getElementById('format').getBoundingClientRect(); return r.width > 0 && r.left >= f.right - 1 && r.right <= innerWidth + 1 && r.top >= f.top - 1 && r.bottom <= innerHeight + 1; }, panel);
       if (!at) problems.push(`${label}: ploča ${panel} ne stane na zaslon`);
