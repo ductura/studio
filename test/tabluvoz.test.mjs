@@ -6,7 +6,7 @@ import { loadModules } from './pomocno/moduli.mjs';
 
 const { exports } = loadModules();
 const J = exports.tabljezgra, U = exports.tabluredi, X = exports.tablxlsx, S = exports.tablica, zip = exports.paket12.zip;
-const plain = (x) => JSON.parse(JSON.stringify(x)), box = (a) => plain(J.box(J.readRef(a))), raw = (s, a) => U.raw(s, 0, ...J.parseAddr(a));
+const plain = (x) => JSON.parse(JSON.stringify(x)), box = (a) => plain(J.box(J.readRef(a)));
 const M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const rels = (list) => `<Relationships xmlns="${P}">${list.map(([id, type, target]) => `<Relationship Id="${id}" Type="${R}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
 const text = (a, t) => `<c r="${a}" t="inlineStr"><is><t>${t}</t></is></c>`;
