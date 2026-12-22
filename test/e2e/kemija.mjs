@@ -278,6 +278,13 @@ for (const locale of ['en-US', 'hr-HR']) {
       assert.match(await why.textContent(), /nije/); const box = await why.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 800, 'poruka je na zaslonu');
     }
     assert.equal(await enter('0,4'), 0.4); assert.equal(await page.locator('#contents .stkBad[role=alert]').count(), 0);
+    // Odbijeni pKa nestaje kad izbor tvari postavi drugu vrijednost.
+    await area.getByLabel('Račun', { exact: true }).first().selectOption({ label: 'pH slabe kiseline ili baze' }); await page.waitForTimeout(150);
+    const pk = area.getByLabel('pKa', { exact: true }).first();
+    await pk.fill('99'); await pk.press('Enter'); await page.waitForTimeout(150);
+    assert.equal(await pk.inputValue(), '99');
+    await area.getByLabel('Tvar', { exact: true }).first().selectOption({ label: 'Benzojeva kiselina, C₆H₅COOH' }); await page.waitForTimeout(150);
+    assert.equal(await pk.inputValue(), '4,204'); assert.equal(await page.locator('#contents .stkBad[role=alert]').count(), 0);
     const mode = area.getByRole('button', { name: 'Struktura', exact: true }).first();
     await mode.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Struktura', 'fokus ostaje na gumbu prikaza');
@@ -294,6 +301,13 @@ for (const locale of ['en-US', 'hr-HR']) {
     assert.deepEqual([await atoms(), await name()], [0, empty]);
     await undo.click(); await page.waitForTimeout(200); assert.equal(await name(), was);
     await redo.click(); await page.waitForTimeout(200); assert.deepEqual([await atoms(), await name()], [0, empty]);
+    // Poništavanje dok se MOL datoteka čita: uvoz se prekida i kaže zašto.
+    await press('Dodaj atom C');
+    await page.evaluate(() => { const read = File.prototype.text; File.prototype.text = async function () { await new Promise((r) => setTimeout(r, 600)); return read.call(this); }; });
+    const mol = ['', '', '', '  1  0  0  0  0  0  0  0  0  0999 V2000', '    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0', 'M  END', ''].join('\n');
+    await area.locator('input[type=file]').setInputFiles({ name: 'voda.mol', mimeType: 'chemical/x-mdl-molfile', buffer: Buffer.from(mol) });
+    await undo.click(); await page.waitForTimeout(900);
+    assert.equal(await atoms(), 0); assert.match(await page.locator('body').textContent(), /Uvoz je prekinut/);
     assert.deepEqual(errors, []);
     console.log(`kemija ${locale}: ok`);
   } catch (e) { failed++; console.error(`kemija ${locale}: PAD`, e.message, errors); }

@@ -91,7 +91,7 @@ const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true,id:null,given:'',panel
 // The name that belongs to a step: the one saved with it, otherwise the one that follows from the molecule alone.
 const nameOf=s=>{if(s.title)return s.title;if(!s.mol.atoms.length)return EMPTY;const j=JSON.stringify(s.mol);return MOLECULES.find(m=>JSON.stringify(unpack(m[1]))===j)?.[0]||EMPTY;};
 function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
- const v={sel:null,ghost:null,refused:new Map()};views.set(s,v);
+ const v={sel:null,ghost:null,refused:new Map()};views.set(s,v);let current=true;
  // A field that is being edited is saved before the button acts; Safari leaves the focus in it. `keep` is for keys that write into the field.
  const settle=()=>{const f=document.activeElement;if(f?.matches?.('input:not([type=file],[type=checkbox],[type=range])')&&panel.contains(f))f.blur();};
  const button=(parent,name,fn,on,keep)=>{const b=btn(name,()=>{if(!keep)settle();fn();},'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
@@ -122,8 +122,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   // A refused number stays in its field with the reason under it until that field gets a good one.
   const key=s.show+':'+s.lab.k+':'+title;let note=null;
   const mark=why=>{note?.remove();note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);};
-  const refuse=why=>{v.refused.set(key,{text:f.value,why});mark(why);note.scrollIntoView({block:'nearest'});};
-  const kept=v.refused.get(key);if(kept){f.value=kept.text;mark(kept.why);}
+  const refuse=why=>{v.refused.set(key,{text:f.value,why,val});mark(why);note.scrollIntoView({block:'nearest'});};
+  const kept=v.refused.get(key);if(kept?.val===val){f.value=kept.text;mark(kept.why);}else v.refused.delete(key);
   f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;
    // "1.000" is a thousand for some and one for others (the studio itself prints ten thousand as "10.000").
    if(/^-?[1-9]\d{0,2}\.\d{3}$/.test(f.value.trim())){const typed=f.value.trim();refuse('„'+typed+'” nije jasan broj. Upiši '+typed.replace('.',',')+' ili '+typed.replace('.','')+'.');return;}
@@ -185,8 +185,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   const e=line(panel);button(e,'Izvezi SVG',()=>saveSvg(s));button(e,'Izvezi PNG',()=>{const cv=P.png(s.mol,s.labels);if(!cv)return report(NOTHING);cv.toBlob(b=>{if(b)download(b,fileName(s,'png'));});});button(e,'Izvezi MOL',()=>{if(!n)return report(NOTHING);download(new Blob([S.writeMol(s.mol)],{type:'chemical/x-mdl-molfile'}),fileName(s,'mol'));});
   const file=el('input','',e);file.type='file';file.accept='.mol,.sdf,.mdl';file.hidden=true;file.setAttribute('aria-label','MOL datoteka');button(e,'Uvezi MOL',()=>file.click());
   file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;try{if(f.size>1e6)throw Error('Datoteka je prevelika.');const r=S.readMol(await f.text());
-   // The studio may have been closed while the file was read; the note on screen is then another one.
-   if(!panel.isConnected)return;if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);},EMPTY)){report(['Molekula je uvezena.',...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' '));}}catch(x){report(x.message);}};
+   // While the file was read the studio may have been closed, or mounted again by undo, redo or the slider of the steps.
+   if(!panel.isConnected)return;if(!current)return report('Uvoz je prekinut jer se crtež u međuvremenu promijenio. Odaberi datoteku ponovno.');if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);},EMPTY)){report(['Molekula je uvezena.',...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' '));}}catch(x){report(x.message);}};
   button(e,'Formula u bilježnicu',()=>insert());
   const d=more('Prikaz i sastav');select(d,'Natpisi na ugljiku',LABELS,s.labels,i=>{s.labels=i;save('Natpisi: '+LABELS[i]);});
   check(d,'Kutovi od 120° pri crtanju',memo.snap,x=>{memo.snap=x;});light(d);
@@ -384,7 +384,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   change('Veza',m=>{let a=d.i;if(a<0){m.atoms.push(S.atom(d.x0,d.y0,e2));a=m.atoms.length-1;}let b=q.i;if(b<0){m.atoms.push(S.atom(q.x,q.y,e2));b=m.atoms.length-1;}S.connect(m,a,b,type[1],type[2]);});
  };
  refresh();repaint();
- return ()=>{clearTimeout(later);area.removeEventListener('pointerdown',press,true);area.removeEventListener('click',release,true);area.removeEventListener('pointercancel',abort,true);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ return ()=>{current=false;clearTimeout(later);area.removeEventListener('pointerdown',press,true);area.removeEventListener('click',release,true);area.removeEventListener('pointercancel',abort,true);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
 }
 const opened=new Set(),NOTHING='Ploča je prazna. Prvo nacrtaj molekulu.';
 const fileName=(s,ext)=>(['Struktura','Jednadzba','Otopina','Titracija'][s.show])+'.'+ext;

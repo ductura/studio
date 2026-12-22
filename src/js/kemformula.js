@@ -100,9 +100,9 @@ function species(input){
   const [c,r]=composition(part.slice(n.length));for(const e in c)counts[e]=(counts[e]||0)+c[e]*k;rich+=(i?' · ':'')+(k>1?k:'')+r;
  });
  if(charge)rich+='^{'+sign(charge)+'}';
+ if(lone&&!note&&charge)note='1';
  if(note)note=plain(rich);
  const hint=[counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'',coef===2&&s==='CaSO4·H2O'?'Broj ispred formule vrijedi za cijelu tvar. Hemihidrat upiši kao (CaSO4)2·H2O.':''].filter(Boolean).join(' ');
- if(lone&&!note&&charge)note='1';
  if(guess)guess=plain(rich);
  return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note,hint,guess};
 }
