@@ -38,7 +38,7 @@ function loadWriting(d,mode){
  const chosen=mode||saved||(d.edits?.length?(d.strokes.length?'both':'text'):'ink');
  editor.innerHTML=Draft.safe(d.body||'')||'<p><br></p>';
  editor.hidden=false;textFrame.hidden=true;textFrame.replaceChildren();
- T.selection=null;T.undoWriting=[];T.redoWriting=[];T.idx=0;T.written='';T.lastInput=0;T.lastReplay=-1;
+ T.selection=null;T.undoWriting=[];T.redoWriting=[];T.idx=0;T.written='';T.lastInput=0;T.lastReplay=-1;T.composing=false;
  scrollText.scrollTop=0;changeView(chosen);refreshArt();updateWriting();syncFormat();
 }
 function showReplayView(){
@@ -131,7 +131,7 @@ function syncFormat(){
 }
 document.addEventListener('selectionchange',()=>{if(editor.contains(getSelection()?.anchorNode)){keepRange();syncFormat();}});
 function recordText(kind='typing',history=true){
- if(doc===sample||review||T.composing)return;
+ if(doc===sample||review)return;
  let html=Rich.stored(Draft.clean(editor));
  const old=doc.body||'';
  if(old===html){updateWriting();return;}
@@ -149,8 +149,12 @@ function recordText(kind='typing',history=true){
  Kuke.plan();Kuke.storeDoc();keepRange();syncFormat();
  if(html.includes('data-fig='))decorateArt(editor);
 }
+// Prije naredbe koja mijenja tekst ili bilješku: riječ koja se još sastavlja prvo dobiva svoj korak u povijesti.
+function finishWord(){if(T.composing){T.composing=false;recordText('composition');}}
+Kuke.omotaj('useDoc',useDoc=>function(...a){finishWord();return useDoc.apply(this,a);});// zapis ide u bilješku iz koje se izlazi
 function historyText(isRedo){
  if(review||doc===sample)return;
+ finishWord();
  const stack=isRedo?T.redoWriting:T.undoWriting;
  if(!stack.length)return;
  (isRedo?T.undoWriting:T.redoWriting).push(doc.body||'');
@@ -161,19 +165,24 @@ editor.onbeforeinput=e=>{
  Platno.changed=true;
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
-editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(T.pasting?'paste':e.inputType||'typing');};
+editor.oninput=e=>{
+ if(e.inputType==='insertParagraph')Rich.paragraphs(editor);
+ // `isComposing` se čita uz svaki unos: naredba usred riječi može prekinuti sastavljanje bez događaja compositionend.
+ T.composing=!!e.isComposing&&e.inputType!=='insertFromComposition';
+ if(!T.composing)recordText(T.pasting?'paste':e.inputType||'typing');
+};
 // Preglednici nemaju svojstva oncompositionstart i oncompositionend, pa ovdje mora biti addEventListener: bez njega se
 // zadnja riječ s tipkovnice koja sastavlja slova (Android, diktiranje, japanski) ne bi zapisala do sljedećeg unosa.
 editor.addEventListener('compositionstart',()=>{T.composing=true;});
-editor.addEventListener('compositionend',()=>{T.composing=false;recordText('composition');});
+editor.addEventListener('compositionend',finishWord);
 // Izlazak iz aplikacije ili zatvaranje usred riječi: tipkovnica ne mora javiti kraj, pa se napisano zapisuje odmah.
-const unfinished=()=>{if(!T.composing)return;T.composing=false;recordText('composition');T.composing=true;};
+const unfinished=()=>{if(T.composing){finishWord();T.composing=true;}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)unfinished();},true);
 window.addEventListener('pagehide',unfinished,true);
-editor.onblur=()=>{if(T.composing){T.composing=false;recordText('composition');}keepRange();};
+editor.onblur=()=>{finishWord();keepRange();};
 editor.onpaste=e=>{
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
- T.pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();T.pasting=false;
+ finishWord();T.pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();T.pasting=false;
 };
 editor.ondrop=e=>e.preventDefault();
 editor.onkeydown=e=>{
@@ -190,7 +199,7 @@ $('format').onmousedown=e=>e.preventDefault();
 $('writingFoot').onmousedown=e=>e.preventDefault();
 function format(cmd,value=null){
  if(review)return;
- focusSaved();Platno.changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
+ finishWord();focusSaved();Platno.changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
 }
 for(const b of document.querySelectorAll('#format [data-cmd]'))b.onclick=()=>format(b.dataset.cmd);
 $('quote').onclick=()=>format('formatBlock',$('quote').getAttribute('aria-pressed')==='true'?'p':'blockquote');
