@@ -42,7 +42,8 @@ var Pristup13=(()=>{
      for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+(Number.isNaN(f(x))?'nije definirano':broj(f(x)))]);
      tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
-   }else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
+   }else if(typeof Pro10!=='undefined'&&Pro10.get(key)?.describe)o.textContent=Pro10.get(key).describe(s);
+   else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
   }catch{o.textContent='';}
  }
  // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).

@@ -32,7 +32,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |

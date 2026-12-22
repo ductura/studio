@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// P-002: nijedna povreda Content-Security-Policyja na zaslonima, u svih 12 studija i oglednim primjerima.
+// P-002: nijedna povreda Content-Security-Policyja na zaslonima, u svih 13 studija i oglednim primjerima.
 // Provjerava samostalni HTML (file://) i dist/app preko poslužitelja (PORT, zadano 5291).
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/csp.mjs
 import { spawn } from 'node:child_process';
@@ -17,7 +17,7 @@ await new Promise((r) => setTimeout(r, 700));
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
 const all = [['samostalni', pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href], ['dist/app', `http://127.0.0.1:${port}/index.html`]];
 const targets = process.env.ONLY ? all.filter(([n]) => n.includes(process.env.ONLY)) : all;
-const studiji = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+const studiji = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
 let failed = 0;
 try {
   for (const [name, base] of targets) {

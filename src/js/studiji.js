@@ -5,7 +5,7 @@
 // Two storage forms of a studio exist in saved notes and both must keep opening:
 //  - "pro10": {kind:'pro10',mode:id,state} written by the studio opened from the card (Pro10 module);
 //  - "legacy": {kind:id,...} records written by the older tool dialog (Media.kinds, Labs or desk.js).
-// `legacy` below says which implementation reads the second form ('labs' or 'media', null for none).
+// `legacy` below says which implementation reads the second form ('labs' or 'media', null for none, as in newer studios).
 // `create` says what "Nova bilješka" opens for new work ('pro10' or 'ink' for drawing studios).
 // No studio has a dialog any more (P-049): the legacy records of all nine kinds are converted to the Pro10 state
 // by the pure functions in `converters` (the saved record stays untouched, the converted state is a new frame).
@@ -19,6 +19,7 @@ const Studiji=(()=>{
   {id:'fashion',group:'Umjetnički',title:'Modni dizajn',summary:'Krojevi, uzorci tkanina i varijante kolekcije.',copy:'Krojevi, tkanine i kolekcije',sample:'Kolekcija Lan',task:'Oblikuj kroj',out:'PNG',fresh:'Modni dizajn',legacy:'labs',create:'pro10',texts:['Isprobavam nekoliko duljina rukava.','Podešavam širinu donjeg ruba.','Povezujem boju i uzorak tkanine.']},
   {id:'anatomy',group:'Ostali',title:'Anatomija',name:'Medicina',summary:'Označavanje struktura na shemi tijela.',copy:'Ilustracije i oznake struktura',sample:'Anatomske regije',task:'Označi strukture',out:'PNG',fresh:'Anatomija',legacy:'labs',create:'pro10',texts:['Na shemi određujem položaj glave.','Uspoređujem lijevu i desnu stranu slike.','Dodajem oznake za ponavljanje gradiva.']},
   {id:'economy',group:'Ostali',title:'Ekonomija',summary:'Tablični izračuni, scenariji i grafikoni.',copy:'Troškovi, prihodi i scenariji',sample:'Plan radionice',task:'Tablica i graf',out:'CSV',fresh:'Ekonomija',legacy:'labs',create:'pro10',texts:['Procjenjujem broj sudionika radionice.','Mijenjam cijenu i trošak po sudioniku.','Uspoređujem tri scenarija prihoda i rashoda.']},
+  {id:'stats',group:'Ostali',title:'Statistika',summary:'Statistički testovi, grafikoni i nalaz za rad.',copy:'Podaci, testovi i nalaz za rad',sample:'Učenje i uspjeh',task:'Analiza podataka',out:'CSV',fresh:'Statistika',legacy:null,create:'pro10',texts:['Prvo opisujem rezultate završnog testa.','Uspoređujem prosjeke triju skupina.','Provjeravam koliko rezultat objašnjavaju učenje i početni test.']},
   {id:'tech',group:'Tehnički',title:'Tehničko crtanje',name:'Strojarstvo',summary:'Pravci, kutovi, kružnice i kote u milimetrima.',copy:'Sklop, presjeci i tolerancije',sample:'Spojna ploča',fresh:'Tehnički nacrt',legacy:null,create:'ink',tools:tools.tech},
   {id:'arch',group:'Tehnički',title:'Arhitektura',summary:'Zidovi, prostorije, vrata i površine u m².',copy:'Etaže, oprema i obilazak prostora',sample:'Stan uz more',fresh:'Novi tlocrt',legacy:null,create:'ink',tools:tools.arch},
   {id:'art',group:'Umjetnički',title:'Likovni atelje',name:'Likovna umjetnost',summary:'Četiri kista, paleta boja i tri sloja slike.',copy:'Pigmenti, teksture i slojevi',sample:'Zadnje svjetlo',fresh:'Nova slika',legacy:null,create:'ink',tools:tools.art},
@@ -144,8 +145,8 @@ const Studiji=(()=>{
   return true;
  };
  const get=id=>byId.get(id);
- // Legacy kinds readable through the Media layer, in the order Media.fields always had them.
- const mediaFields=()=>[...list.filter(s=>s.legacy==='media'),...list.filter(s=>s.legacy==='labs')].map(s=>s.id);
+ // Studios of the Media layer (legacy kinds in the order Media.fields always had them, then those that only ever had Pro10 frames).
+ const mediaFields=()=>[...list.filter(s=>s.legacy==='media'),...list.filter(s=>s.legacy==='labs'),...list.filter(s=>!s.legacy&&s.create==='pro10')].map(s=>s.id);
  return {
   list,groups,get,
   ids:()=>list.map(s=>s.id),
