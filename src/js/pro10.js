@@ -88,7 +88,7 @@ const Pro10=(()=>{
  const TELL={stats:'Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',coding:'Kopija sadrži i prijepise iz Analize teksta: riječi ispitanika, i iz ranijih koraka, prije zamjene imena.'};
  const SENT={
    stats:['Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.','Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.'],
-   coding:['Analiza teksta ide bez prijepisa: primatelj vidi slike i nalaz, a riječi ispitanika ostaju na uređaju.','Uključeni su prijepisi iz Analize teksta: primatelj vidi riječi ispitanika. Raniji koraci nose samo ono što i zadnji, bez imena koja si zamijenio.']
+   coding:['Analiza teksta ide bez prijepisa: primatelj vidi slike i nalaz, a riječi ispitanika ostaju na uređaju.','Uključeni su prijepisi iz Analize teksta: primatelj vidi riječi ispitanika i tvoje bilješke u tom studiju. Raniji koraci nose samo ono što i zadnji, bez imena koja si zamijenio.']
  };
  const kinds=d=>[...new Set(holders(d).map(q=>q[1]))];
  const tell=(d,parent)=>{for(const k of kinds(d))el('p',TELL[k],parent);};

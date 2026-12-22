@@ -1089,8 +1089,8 @@
 #contents.kod label.kodCheck{min-height:40px}
 #contents.kod label.kodCheck input{flex:none;width:20px;height:20px;min-height:0}
 #contents.kod .kodArea{min-height:72px;font-size:15px;line-height:1.45;resize:vertical}
-#contents.kod .kodPaste{min-height:200px}
-#contents.kod .kodTall{min-height:46dvh}
+#contents.kod label.f10field .kodPaste{min-height:200px}
+#contents.kod label.f10field .kodTall{min-height:max(200px,46dvh)}
 #contents.kod .kodHint{margin:0;width:100%;font-size:14px;line-height:1.45;color:var(--c-c5c6c7)}
 .kodDemo{width:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border:1px solid var(--gold-66);border-radius:10px}
 #contents .kodDemo p{flex:1 1 220px;margin:0;font-size:14px;color:var(--gold)}

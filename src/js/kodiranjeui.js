@@ -153,6 +153,8 @@ function mount(api){
   tabs.replaceChildren();panel.replaceChildren();tools.replaceChildren();list=null;view.hidden=tab!=='count';root.classList.toggle('kodWide',tab!=='count');
   for(const [id,name] of [['text','Tekst'],['codes','Kodovi'],['read','Ulomci'],['count','Matrica'],['agree','Slaganje'],['out','Izvoz']]){const b=act(tabs,name,()=>{if(id==='read'&&codeId)readId=codeId;tab=id;mode='';sel=null;picked.clear();limit=40;build(id);});b.setAttribute('aria-pressed',String(tab===id));if(focus===id)b.focus({preventScroll:true});}
   ({text:textTab,codes:codesTab,read:readTab,count:countTab,agree:agreeTab,out:outTab})[tab]();
+  // The size of the letters depends on the shown width, which a hidden picture does not have.
+  if(tab==='count')requestAnimationFrame(()=>{if(canvas.isConnected)api.paint();});
  }
  const go=(t,m='')=>{tab=t;mode=m;build();};
  function demo(parent){
