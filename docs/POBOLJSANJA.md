@@ -764,6 +764,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 - Isključeno kao nužan uvjet: DFG i FTL razine (pada i bez njih); pad se javlja i uz softversko iscrtavanje, koje je uklonilo raniji grafički pad. Nije isključeno: BBQ i OMG razine, količina memorije (vrh web procesa 0,7 do 1,4 GB; pad je viđen i pri 0,7 GB), greška u JavaScriptCoreu ili u Pyodideu. Nema zapisa jezgre Linuxa o manjku memorije.
 - Raniji pad testa (`0 !== 2` nakon uvoza pandasa) bio je test koji nije provjeravao stanje pokretanja; poruka `null reference` iz Pyodidea pripada mu po pretpostavci, ne po zapisu.
 - Ponavljanje: privremeni tijek i skripte su u povijesti grane `claude/admiring-edison-0sgkqj` (`.github/workflows/istraga.yml`, `test/istraga/py.mjs`; petlja po 22 minute, zapis memorije svakih 200 ms, gdb nad jezgrom).
+- Sigurnost koda kad proces stranice nestane (provjereno samo u Chromiumu, 16 slučajeva, `Page.crash`, datoteka `.js`): kod je ostao u svih 8 slučajeva nakon Pokreni (i usred beskonačne petlje) i u sva 4 slučaja 400 ms ili kasnije nakon tipkanja. Unutar otprilike 350 ms od zadnje izmjene ta se izmjena gubi (spremanje s odgodom). U WebKitu nije izmjereno.
 - Prije nego što se Python vrati u WebKit: prolaz na stvarnom iPhoneu i iPadu.
 
 ### P-066 · P2 · Film i animacija: bez zvuka i izvoza videa
