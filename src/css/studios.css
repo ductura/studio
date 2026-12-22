@@ -899,7 +899,29 @@
 #contents textarea.f10code{min-height:224px;width:100%;max-width:100%;resize:vertical;overflow:auto;white-space:pre;tab-size:4;user-select:text;-webkit-user-select:text;background:var(--c-13181f);border:1px solid var(--white-22);color:#eeefea;font:15px/1.53 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px}
 #contents .f10row button.f10swatch{padding:0;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;border:1px solid var(--white-11);margin:2px}
 #contents button.f10swatch[aria-pressed=true]{outline:2px solid var(--white);outline-offset:2px}
-@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code{font-size:16px}}
+@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
+/* Programiranje: pokretanje i ispis (py-sucelje.js) */
+#contents .pyStanje{flex:1 1 150px;min-width:0;font-variant-numeric:tabular-nums}
+#contents .pyUnos{display:flex;align-items:end;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid var(--gold-66);border-radius:10px}
+#contents .pyUnos[hidden]{display:none}
+#contents .pyUnos label{flex:1 1 180px;display:grid;gap:5px;overflow-wrap:anywhere}
+#contents .pyUnos input{width:100%;min-width:0;margin:0}
+#contents .pyDodatak{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#contents .pyDodatak[hidden]{display:none}
+#contents .pyDodatak p{flex:1 1 100%;margin:0;font-size:14px;line-height:1.45}
+#contents .pyDodatak label{flex:1 1 180px;display:grid;gap:5px}
+#contents .pyDodatak progress{width:100%;accent-color:var(--gold)}
+#contents .pyIspis{max-height:min(46dvh,420px);overflow:auto;padding:11px 12px;border-radius:10px;background:#0e1217;border:1px solid var(--white-22);font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;tab-size:4;user-select:text;-webkit-user-select:text}
+#contents .pyRed{margin:0;font:inherit;color:inherit}
+#contents :is(.py-e,.pyGreska strong){color:#f8a595}
+#contents .py-u{color:#a8c8f5}
+#contents .pyTablica{overflow-x:auto;margin:4px 0 8px;white-space:normal}
+#contents .pyTablica table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+#contents .pyTablica :is(th,td){padding:4px 10px;border:1px solid var(--white-22);text-align:left;white-space:pre;overflow-wrap:normal}
+#contents .pyTablica th{color:var(--gold);font-weight:600}
+#contents .pyGreska{padding:11px 12px;border-radius:10px;border:1px solid #f29b8966;background:#f29b8914;text-align:left;overflow-wrap:anywhere}
+#contents .pyGreska strong{font:600 14px/1.45 ui-monospace,Menlo,monospace}
+#contents .pyGreska p{margin:6px 0 8px;font-size:14px}
 /* Matematika: računski dio (matematika14.js) */
 #contents .mat14{gap:12px;--mat14bad:#f29b89}
 #contents .mat14tabs,#contents .mat14keys,#contents .mat14steps{display:flex;gap:6px;min-width:0}

@@ -139,10 +139,15 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /service worker/i);
   const code = jsSources().map((f) => rd(f)).join('\n');
   for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
-  // Jedina iznimka (P-063): čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
+  // Dvije iznimke. Dodatak za izvršavanje koda (docs/IZVRSAVANJE.md): samo iz klika na Preuzmi, samo vlastita adresa, uz otisak.
+  // P-063: čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
   // Adresa je uvijek vlastita (URL iz pravila @font-face na vlastitim stilovima), a CSP connect-src 'self' zabranjuje tuđe.
   const own = [...jsSources()].filter((f) => /\bfetch\(/.test(rd(f)));
-  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()), ['visualarts10.js']);
+  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()).sort(), ['py-dodaci.js', 'visualarts10.js']);
+  own.sort((a, b) => (a.includes('visualarts10') ? -1 : 1));
+  assert.equal((rd(own[1]).match(/\bfetch\(/g) || []).length, 1);
+  assert.match(rd(own[1]), /fetch\(new URL\(adresa\(k,f\),location\.origin\),/);
+  assert.match(rd(own[1]), /new URL\('dodaci\/'.*document\.baseURI\)/);
   assert.equal((rd(own[0]).match(/\bfetch\(/g) || []).length, 1);
   assert.match(rd(own[0]), /fetch\(new URL\(u,found\.base\)\)/);
   const rest = jsSources().filter((f) => !own.includes(f)).map((f) => rd(f)).join('\n');
