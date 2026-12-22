@@ -206,3 +206,23 @@ test('citat ostaje citat i kad njegov razgovor bude uklonjen', () => {
   assert.ok(!JSON.stringify(plain(UI.sheets(s, false, true, [earlier]).book)).includes('kaznu'), 'definicija u datoteci bez podataka');
   K.rename(s, id, 'Kazna'); K.flag(s); assert.equal(K.label(K.code(s, id)), 'Kazna');
 });
+
+test('uređeni tekst prepoznaje novog govornika, a neoznačeni natpis ostaje tekst', () => {
+  const t = 'Ispitivač: Kako je?\nAna: Dobro.\nNapomena: smijeh', s = K.blank(), d = K.addDoc(s, '', t, ['Ispitivač', 'Ana'], ['Ispitivač']), id = K.addCode(s, 'k').id;
+  mark(s, d, id, 'Dobro');
+  const same = K.edit(s, d, K.written(d));
+  assert.deepEqual(plain(same.added), []); assert.deepEqual(plain(d.speakers.map((p) => p.n)), ['Ispitivač', 'Ana'], 'natpis koji je student odznačio ne postaje govornik');
+  const got = K.edit(s, d, K.written(d) + '\nMarko: Ja isto.\nVoditelj: Hvala.\nMarko: Bok.\nJednom: samo jednom.');
+  assert.deepEqual(plain(got.added), ['Marko', 'Voditelj']);
+  assert.deepEqual(plain(d.speakers.map((p) => [p.n, p.q])), [['Ispitivač', true], ['Ana', false], ['Marko', false], ['Voditelj', true]]);
+  assert.deepEqual(plain(d.who), [0, 1, 1, 2, 3, 2, 2]);
+  assert.match(d.text, /Jednom: samo jednom\.$/); assert.deepEqual(shown(s), ['Dobro']); assert.ok(K.valid(s));
+});
+
+test('novi govornik koji je običan tekst s dvotočkom može se odbiti prije spremanja', () => {
+  const s = K.blank(), d = K.addDoc(s, '', 'Ana: Dobro.\nPrvo: novac.', ['Ana']);
+  const raw = K.written(d) + '\nAna: Imam dva razloga.\nDrugo: mir.\nDrugo: san.\nMarko: Bok.\nMarko: Hej.';
+  assert.deepEqual(plain(K.newSpeakers(d, raw)), ['Drugo', 'Marko'], '„Prvo:” je već bio tekst');
+  const got = K.edit(s, d, raw, new Set(['Drugo']));
+  assert.deepEqual(plain(got.added), ['Marko']); assert.match(d.text, /Drugo: mir\.\nDrugo: san\./); assert.ok(K.valid(s));
+});

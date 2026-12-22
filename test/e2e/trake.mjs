@@ -260,8 +260,18 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
-    // Analiza teksta otvara se na prijepisu, koji se pomiče kao tekst: odlomak mora stati cijel i nepokriven, a ploha je na Matrici.
+    // Analiza teksta otvara se na prijepisu, koji je dulji od zaslona: nakon pomaka mora ga ispuniti, a odlomak mora stati cijel i
+    // nepokriven. Slika je na kartici Matrica i mjeri se kao u ostalim studijima.
     if (key === 'coding') {
+      await settle(page);
+      const share = await page.evaluate(() => {
+        const t = document.querySelector('#dialog .kodText'); t.scrollIntoView({ block: 'start' });
+        const r = t.getBoundingClientRect();
+        let hit = 0;
+        for (let i = 0; i < 20; i++) if (t.contains(document.elementFromPoint(r.left + r.width / 2, innerHeight * (i + 0.5) / 20))) hit++;
+        return hit / 20;
+      });
+      if (share < 0.7) problems.push(`${size} ${key} uređivač: prijepis ima ${Math.round(share * 100)} % visine, traži se 70 %`);
       await page.evaluate(() => document.querySelector('#dialog .kodPara').scrollIntoView({ block: 'center' }));
       await work(page, `${size} ${key} prijepis`, 'prijepis', '#dialog .kodPara', 0);
       await page.locator('#dialog .kodTabs').getByRole('button', { name: 'Matrica' }).tap();

@@ -294,11 +294,19 @@ function mount(api){
   const tips=group('Prije nego što dodaš',panel);for(const q of ['Za istraživanje s ljudima treba pristanak ispitanika. Pravila daje tvoj fakultet.','Prijepis ostaje na uređaju. Imena možeš zamijeniti pseudonimima nakon dodavanja.','Granice: '+L.docs+' prijepisa, po '+L.text/1000+' tisuća znakova, ukupno '+String(L.total/1e6).replace('.',',')+' milijuna.'])el('p',q,tips);
  }
  function editForm(){
-  const d=D(),b=group('Uredi tekst: '+d.name,tools);el('p','Kodovi ostaju na svojim riječima. Govornika promijeni na početku retka.',b);
-  const t=area('Tekst prijepisa',K.written(d),b,2e6);t.classList.add('kodPaste','kodTall');const r=row(b);
+  const d=D(),b=group('Uredi tekst: '+d.name,tools);el('p','Kodovi ostaju na svojim riječima. Govornika promijeni na početku retka. Novi govornik prepoznaje se kad se njegovo ime ponovi.',b);
+  const t=area('Tekst prijepisa',K.written(d),b,2e6);t.classList.add('kodPaste','kodTall');
+  // An ordinary sentence with a colon can look like a label, so new speakers are shown before saving and can be unticked.
+  const off=new Set(),found=el('div','',b,'statPreview');found.setAttribute('role','status');let delay=0;
+  t.oninput=()=>{clearTimeout(delay);delay=setTimeout(()=>{
+   if(!found.isConnected)return;found.replaceChildren();const names=K.newSpeakers(d,t.value);
+   if(names.length)el('p','Novi govornici. Makni oznaku ako je to običan tekst s dvotočkom.',found);
+   for(const n of names)check(n,!off.has(n),v=>{if(v)off.delete(n);else off.add(n);},row(found,'kodSpeaker'));
+  },250);};
+  const r=row(b);
   act(r,'Spremi tekst',()=>attempt(()=>{
-   const {text,who}=K.parse(t.value,d.speakers.map(p=>p.n)),x=K.setText(s,d,text,who);mode='';sel=null;save('Uređen tekst');build();
-   report('Tekst je spremljen.'+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer njihovih riječi više nema.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
+   const x=K.edit(s,d,t.value,off);mode='';sel=null;save('Uređen tekst');build();
+   report('Tekst je spremljen.'+(x.added.length?' Dodani govornici: '+x.added.join(', ')+'.':'')+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer njihovih riječi više nema.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
   }),'statMain');act(r,'Odustani',()=>go('text'));
  }
  function namesForm(){
