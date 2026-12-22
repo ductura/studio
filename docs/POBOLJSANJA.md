@@ -1161,3 +1161,15 @@ Studio Tablica, prvi dio (jezgra): `src/js/tabljezgra.js` čita i računa formul
 Studio Tablica, drugi dio (funkcije): `src/js/tablfunkcije.js` dodaje oko 200 naziva funkcija (računske, uvjetne, pretraživanje, tekst, datumi, statistika, financije). Raspodjele uzima iz `StatJezgra`, pa je `statjezgra.js` sada zasebna lijena skupina o kojoj ovise `statistika` i `tablica`. 413 formula uspoređeno je s LibreOfficeom 24.2.7; gdje se Excel razlikuje (uglavnom vrsta pogreške i logičke vrijednosti u rasponu), razlog je u `slucajevi.json`. `XLOOKUP` i `XMATCH` LibreOffice 24.2 nema, pa ih test uspoređuje s `VLOOKUP` i `MATCH`. `RAND` ovisi o sjemenu, da spremljeni korak uvijek prikazuje iste brojeve. Nema: `OFFSET`, `INDIRECT`, funkcija koje vraćaju više ćelija (`FILTER`, `SORT`, `UNIQUE`, `TRANSPOSE`, `FREQUENCY`) ni funkcija baze podataka. Računanje ima gornju granicu (`WORK` u jezgri): broji pročitane ćelije i korake, ne vrijeme, pa isti dokument svugdje daje isto. Jedna formula smije potrošiti trećinu, a ćelije preko granice pišu `#PREVIŠE!`. Zato ni upisana formula ni otvorena datoteka ne mogu zamrznuti stranicu. Zbroj binomne, Poissonove i hipergeometrijske razdiobe radi do varijance od milijun, a t, F i hi-kvadrat do milijun stupnjeva slobode; preko toga rezultat je `#NUM!`.
 
 Studio Tablica, treći dio (datoteke): `src/js/tablxlsx.js` čita i piše `.xlsx` i CSV, bez nove ovisnosti. Zapis koristi zip iz `paket12.js`, a za čitanje je dodan mali čitač koji raspakirava s `DecompressionStream`. Nepouzdana datoteka ima granice: 15 MB, 3000 dijelova, 45 MB po dijelu i 90 MB ukupno raspakirano, dubina XML-a 100, 20.000 ćelija. XML s `DOCTYPE` se odbija, vanjske se poveznice ne otvaraju, a makronaredbe se ne prenose. Popis onoga što nije preneseno vraća se uz podatke, i svaka se formula usporedi s rezultatom upisanim u datoteci. Vlastiti zapis ponovno je izračunao LibreOffice (`python3 test/fixtures/tablica/knjiga.py zapis.xlsx`). U stvarnom Excelu datoteke nisu otvorene.
+
+## Prijedlog: više granice duljine (nije izvedeno, odluka vlasnika)
+
+Sva polja s granicom sada kažu koliko znakova nije primljeno. Granice nisu mijenjane. Predlaže se 5000 znakova umjesto:
+
+| Polje | Sada | Gdje je provjera |
+| --- | --- | --- |
+| tekst na platnu | 1000 | `boardui.js` |
+| odgovor na komentar i opis dorade | 2200 | `mentor.js`, `revise.js` |
+| komentar u pregledniku obrane | 1400 | `viewer.js`, `defense.js` |
+
+Cijena je kompatibilnost: starija inačica Studija, i već izvezena datoteka obrane, takav dulji zapis pri otvaranju ili uvozu odbijaju u cijelosti. Zato nova granica traži da se prvo objavi inačica koja dulje zapise čita, a tek zatim ona koja ih dopušta upisati.

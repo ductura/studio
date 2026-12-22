@@ -93,6 +93,35 @@ try {
     await context.close();
   }
 
+  { // Texts the application itself shortens: said, with the original left as it was.
+    const { context, page } = await fresh();
+    const out = await page.evaluate(async () => {
+      close(); await Ucitavanje.zaDokument({ editions: [], strokes: [] });
+      const long = 'a'.repeat(19000), v = { id: 'proba', title: 'Proba', slides: [{ label: 'Faza', text: long, png: '' }], comments: [] };
+      doc.editions = [v]; Mentor9.sync(doc, v, 'created', Date.now() - 2000);
+      v.comments.push({ id: 'k1', slide: 0, text: 'Komentar.', x: null, y: null, done: false }); Mentor9.sync(doc, v, 'imported', Date.now() - 1000);
+      const q = doc.mentoring.at(-1), w = { id: 'druga', title: 'Druga', slides: [{ label: 'Faza', text: long, png: '' }], comments: [] };
+      doc.editions.push(w); Mentor9.sync(doc, w, 'created', Date.now() - 500); Mentor9.link(doc, q.id, w, 0, 'b'.repeat(2000));
+      storeDoc(); reviewMentor9(doc, q);
+      return { said: [...document.querySelectorAll('.mChecklist9 small')].map((n) => n.textContent), kept: doc.editions[1].slides[0].text.length };
+    });
+    assert.equal(out.kept, 19000);
+    assert.equal(out.said.length, 1);
+    assert.match(out.said[0], /prvih 20\.000 od 21\.002 znakova/);
+    await page.evaluate(async () => {
+      close(); await Ucitavanje.studio('code');
+      const d = newDoc(false); Kuke.useDoc(d, 'both');
+      d.strokes.push(Media.stamp({ kind: 'code', idx: 0, files: [{ name: 'main.py', body: 'x'.repeat(60000) }] }, Date.now(), 1)); storeDoc(d);
+      await openPro10('code', d);
+    });
+    await page.waitForTimeout(500);
+    assert.match(await page.locator('.proAlert10').innerText(), /60\.000 znakova, preuzeto je prvih 50\.000.*Izvorni zapis ostaje/);
+    assert.equal(await page.evaluate(() => doc.strokes[0].media.files[0].body.length), 60000, 'the old record is left as it was');
+    assert.deepEqual(page.errors, []);
+    console.log('ok   texts the application shortens');
+    await context.close();
+  }
+
   { // The exported review file, opened by a mentor without the application, says it too.
     const { context, page } = await fresh();
     const html = await page.evaluate(async () => { await Ucitavanje.zaDokument({ editions: [], strokes: [] }); return Defense8.html({ id: 'v1', title: 'Proba', slides: [{ label: 'Faza', text: 'Tekst', png: '' }], comments: [] }, viewDefense); });

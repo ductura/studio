@@ -345,10 +345,12 @@ function reviewMentor9(d,q,example){
    const label=({edition:'Izvorna faza',feedback:'Komentar',note:'Bilješka',reply:'Odgovor',revision:'Dorada'})[e.kind];
    if(!label)continue;
    const frame=['edition','revision'].includes(e.kind);
-   const item={label,text:frame?[s.text,e.text].filter(Boolean).join('\n\n').slice(0,20000):e.text,png:frame?s.png:''};
+   const whole=frame?[s.text,e.text].filter(Boolean).join('\n\n'):e.text,item={label,text:frame?whole.slice(0,20000):whole,png:frame?s.png:''};
    const row=el('label','',list);const box=el('input','',row);box.type='checkbox';
    const col=el('div','',row);el('strong',label,col);if(item.png){const img=el('img','',col);img.src=item.png;img.alt=label;}
-   el('p',item.text,col);chosen.push({box,item});box.onchange=sync;
+   el('p',item.text,col);
+   if(frame&&whole.length>20000)el('small','U sažetak ulazi prvih 20.000 od '+whole.length.toLocaleString('hr-HR')+' znakova. Cijeli tekst ostaje u povijesti mentorstva.',col).setAttribute('role','status');
+   chosen.push({box,item});box.onchange=sync;
  }
  const status=el('small','',area);
  const preview=btn('Pregled prije izvoza',()=>{

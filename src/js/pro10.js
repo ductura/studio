@@ -65,10 +65,10 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
  // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
  // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
- let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ let cut='',origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
  if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
    const old=latestItem(d,paperID);
-   if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
+   if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';cut=Studiji.left(key,old);}
  }
  const n=origin??(!seedState&&prior.length?Papers.key(prior.findLast(s=>Papers.key(s)===paperID)||prior.at(-1)):d.strokes.length?Papers.ids(d).at(-1)+1:1);
  if(!Papers.valid(n))return toast('Nema slobodne skice u ovom radu.');
@@ -238,4 +238,5 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  };
  window.addEventListener('pagehide',settle);document.addEventListener('visibilitychange',hidden);window.addEventListener('beforeunload',leaving);
  if(locked)seek(cursor);else mount();
+ if(cut)report(cut);
 }

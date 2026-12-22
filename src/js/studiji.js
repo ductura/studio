@@ -102,6 +102,18 @@ const Studiji=(()=>{
   if(!files.length)files.push({name:'main.py',body:'',line:0});
   return {i:Math.round(num(m.idx,0,files.length-1,0)),files};
  }
+ // Što pretvorba starog koda ne preuzima u cijelosti. Izvorni zapis ostaje u radu; '' kad je preuzeto sve.
+ function left(kind,m){
+  if(kind!=='code'||!Array.isArray(m?.files))return '';
+  const n=v=>v.toLocaleString('hr-HR'),out=[];
+  if(m.files.length>12)out.push('preuzeto je prvih 12 od '+m.files.length+' datoteka');
+  for(const f of m.files.slice(0,12)){
+   const body=String(f?.body??'').length,name=String(f?.name??'');
+   if(body>50000)out.push('„'+name.slice(0,55)+'” ima '+n(body)+' znakova, preuzeto je prvih '+n(50000));
+   if(name.length>55)out.push('naziv „'+name.slice(0,55)+'” skraćen je na 55 znakova');
+  }
+  return out.length?'Stari zapis nije preuzet u cijelosti: '+out.join('; ')+'. Izvorni zapis ostaje sačuvan u radu.':'';
+ }
  // Cinema: {idx,shots:[{name,zoom,time,sky}]} -> shots of the studio. Zoom above 190 % is clamped, duration is rounded to whole
  // seconds, the slow push-in of the old preview is motion 1 (push-in). The studio adds blank frames and ink; these start empty.
  function cinema(m){
@@ -139,6 +151,7 @@ const Studiji=(()=>{
  // Only these three offer the export for an open Pro10 frame in the note menu (as they did before); the other studios have
  // their own export buttons, and an old record of any migrated kind is exported through the same exporter.
  const framed=new Set(['circuit','music','graphic']);
+ const told=(kind,m)=>{const text=m?.kind==='pro10'?'':left(kind,m);if(text&&typeof toast==='function')toast(text);};
  const runExport=(id,state)=>{
   if(exporters.has(id)){exporters.get(id)(state);return true;}
   if(typeof Ucitavanje==='undefined'||!Ucitavanje.neucitan(id))return false;
@@ -149,7 +162,7 @@ const Studiji=(()=>{
  // Studios of the Media layer (legacy kinds in the order Media.fields always had them, then those that only ever had Pro10 frames).
  const mediaFields=()=>[...list.filter(s=>s.legacy==='media'),...list.filter(s=>s.legacy==='labs'),...list.filter(s=>!s.legacy&&s.create==='pro10')].map(s=>s.id);
  return {
-  list,groups,get,
+  list,groups,get,left,
   ids:()=>list.map(s=>s.id),
   has:id=>byId.has(id),
   // Plain object id -> {title,icon,summary,sample,tools}, the global `fields` used across the app.
@@ -190,7 +203,8 @@ const Studiji=(()=>{
   // The exporter belongs to a studio script that loads on demand (P-017): when it is not registered yet the group loads first, then the export runs (true means exported or started).
   exportLegacy:(kind,m)=>{
    const state=converters[kind]?.(m);
-   return state===undefined?false:runExport(kind,state);
+   if(state===undefined)return false;
+   told(kind,m);return runExport(kind,state);
   },
   // Migrated studios: a legacy record or a Pro10 frame is exported through the same exporter (label of the button, or undefined).
   migrated:id=>migrated.has(id),
@@ -202,7 +216,7 @@ const Studiji=(()=>{
    const id=m?.kind==='pro10'?m.mode:m?.kind;
    if(!(m?.kind==='pro10'?framed:migrated).has(id))return false;
    const state=m.kind==='pro10'?m.state:converters[id](m);
-   return runExport(id,state);
+   told(id,m);return runExport(id,state);
   }
  };
 })();
