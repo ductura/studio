@@ -27,7 +27,7 @@ function triple10(d,rows){
    for(const [i,s] of choices.entries())el('option',s.name,sel).value=i;
    const content=el('div','',col,'triInside10'),actions=el('div','',col,'proButtons10');
    btn('Otvori',()=>{const p=selected[k];close();useDoc(p);if(p.board?.length)boardOpen();},'',actions);
-   const prefer=btn('Odaberi',()=>{const f=selected[k];for(const s of selected){s.preferred10=s===f;storeDoc(s,false);}refresh.forEach(fn=>fn());},'',actions);
+   const prefer=btn('Odaberi',()=>{if(Kartice13.refuse(...selected))return;const f=selected[k];for(const s of selected){s.preferred10=s===f;storeDoc(s,false);}refresh.forEach(fn=>fn());},'',actions);
    let turn=0;
    refresh.push(async()=>{
      const step=++turn,p=selected[k];sel.value=choices.indexOf(p);content.replaceChildren();

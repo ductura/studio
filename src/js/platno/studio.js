@@ -322,7 +322,7 @@ function remember(){
  try{localStorage.setItem(session,S.doc===sample?'sample':S.doc.id);}catch{}
 }
 function storeDoc(d=S.doc,stamp=true){
- if(d===sample)return;
+ if(d===sample||Kartice13.refuse(d))return;
  if(!docs.has(d.id)&&[...docs.values()].some(note=>note.name===d.name))d.name=uniqueTitle(d.name);
  if(stamp){d.last=Date.now();mirrorChange(d);if(typeof syncChanged11==='function')syncChanged11(d);}docs.set(d.id,d);if(d===S.doc&&!d.trashed)remember();
  pending.set(d.id,Symbol());commit8(d);

@@ -112,6 +112,7 @@ function exportEdition8(v,d,demo){
  btn('Natrag na prikaz',()=>present8(v,d,false,demo),'minor');
 }
 async function compose8(d,old=null,demo=false,issue=null){
+ if(!demo&&Kartice13.refuse(d))return;
  const area=modal('Sastavi obranu','compose8');dialog.scrollTop=0;
  const source=el('div','',area,'sources8'),right=el('div','',area,'build8');
  el('strong','Iz bilježnice',source);

@@ -22,7 +22,7 @@ function changeView(name){
  T.view=app.dataset.view=name;
  for(const b of viewButtons)b.setAttribute('aria-pressed',String(b.dataset.view===T.view));
  if(doc!==sample){
-  doc.view=name;
+  if(!Kartice13.frozen(doc))doc.view=name;
   try{localStorage.setItem(session+'.view.'+doc.id,name);}catch{}
  }
 }
@@ -135,6 +135,7 @@ function recordText(kind='typing',history=true){
  let html=Rich.stored(Draft.clean(editor));
  const old=doc.body||'';
  if(old===html){updateWriting();return;}
+ if(Kartice13.refuse(doc)){loadWriting(doc,T.view);return;}
  if(watcher?.word){stopConnect();toast("Praćenje Worda zaustavljeno je zbog izmjene u Studiju.");}
  const now=Date.now();
  if(history){
