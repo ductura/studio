@@ -234,3 +234,10 @@ test('granice se provjeravaju prije izmjene: ukupna duljina kroz uređivanje i b
   const t = K.blank(); K.addDoc(t, '', 'Ana i Iva', []); t.memo = 'Ana '.repeat(1000).trim(); const was = JSON.stringify(t);
   assert.throws(() => K.replace(t, [['Ana', 'Sudionica 1']]), /dulj/); assert.equal(JSON.stringify(t), was);
 });
+
+test('citat iz uklonjenog razgovora ostaje citat i u novom nazivu koda', () => {
+  const { s, d, code } = work('Ana: Nikad nisam platila kaznu na vrijeme.\nAna: Kraj.'), a = code('Nikad nisam platila kaznu'); mark(s, d, a, 'kaznu');
+  const first = K.lean(s, []); K.dropDoc(s, d.id);
+  K.rename(s, a, 'Nikad nisam platila kaznu (strah)'); const b = K.addCode(s, 'Nisam platila kaznu na vrijeme'); K.flag(s, [first]);
+  assert.equal(K.code(s, a).quote, 1); assert.equal(b.quote, 1);
+});

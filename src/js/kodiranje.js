@@ -266,7 +266,7 @@ const KodJezgra=(()=>{
  }
  // Marks the codes whose name is a quotation, so that pictures can leave it out. The mark stays until the code is renamed, also
  // when the quoted words leave the transcripts.
- function flag(s){for(const c of s.codes)if(hide(s,c.name)!==c.name)c.quote=1;return s;}
+ function flag(s,old){const h=hider(s,old);for(const c of s.codes)if(h(c.name)!==c.name)c.quote=1;return s;}
  const label=c=>c.quote?'Kod iz riječi ispitanika':c.name;
  // ---------- pseudonyms ----------
  const edge=list=>new RegExp('(?<![\\p{L}\\p{N}\\p{M}])(?:'+list.map(t=>t.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}\\p{M}])','gu');

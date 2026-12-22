@@ -82,7 +82,7 @@ const example=()=>[0,1,2].map(i=>{const s=initial();if(!i)s.marks=s.marks.filter
 // the student wrote into a definition or a note are left out.
 const place=(q,open)=>(q.from===q.to?'odlomak '+q.from:'odlomci '+q.from+' do '+q.to)+(open&&q.who.length?', '+q.who.join(', '):'');
 function sheets(s,open,memos,old=[]){
- const h=open?t=>t:K.hider(s,old),name=c=>open?c.name:K.label(c),docs=s.docs.map((d,i)=>open?d.name:'I'+(i+1)),m=K.matrix(s),t=K.together(s),list=K.tree(s),at=new Map(list.map(q=>[q.c.id,q])),here=s.docs.every(d=>d.text!==undefined);
+ const h=open?t=>t:K.hider(s,old),name=c=>open?c.name:h(K.label(c)),docs=s.docs.map((d,i)=>open?d.name:'I'+(i+1)),m=K.matrix(s),t=K.together(s),list=K.tree(s),at=new Map(list.map(q=>[q.c.id,q])),here=s.docs.every(d=>d.text!==undefined);
  const passages=here?K.passages(s,new Set(s.codes.map(c=>c.id))):[];
  const book={head:['Broj','Kod','Definicija','Kad se koristi','Kad se ne koristi','Ulomaka',...(memos?['Bilješka']:[])],rows:list.map((q,i)=>[q.no,name(q.c),h(q.c.def),h(q.c.yes),h(q.c.no),t.n[i][i],...(memos?[h(q.c.memo)]:[])])};
  const matrix={head:['Kod',...docs,'Ukupno'],rows:[...m.rows.map(r=>[r.no+' '+name(r.c),...r.n,r.sum]),['Svi ulomci',...m.totals,m.sum]]};
