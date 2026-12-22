@@ -90,6 +90,8 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body #zvukPlayer .zvukTipke button{min-height:0;height:var(--hit)}
  body #zvukPlayer small{flex:0 1 auto;font-size:12px;line-height:1.2}
  body #zvukPlayer .zvukVrijeme{white-space:nowrap}
+ /* Dok piše poruka, vrijeme joj ustupa mjesto; položaj i dalje pokazuje klizač. */
+ body #zvukPlayer:has(small:not(:empty)) .zvukVrijeme{display:none}
  body #zvukPlayer :is(input[type=range],.zvukStaza){min-width:80px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
  body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
