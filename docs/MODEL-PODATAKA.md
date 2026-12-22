@@ -236,4 +236,18 @@ Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke ana
 
 Za `calc` je to `{closed: 1, demo, late, pic, styles}`: `pic` je slika lista (naziv, širine, visine i tekst svake vidljive ćelije, odrezan ondje gdje ga reže i slika), a `styles` samo izgled tih ćelija. Formula, drugih listova, skrivenih redaka, zapisa brojeva i točnih vrijednosti nema. `late` znači da u trenutku spremanja koraka neki rezultati još nisu bili izračunati.
 
-List u stanju `calc` može imati `charts` (najviše 10): `{k, t, x, y, l, s: [{n, v}], r, f}`, gdje je `k` vrsta, `l` raspon oznaka, `s` do šest nizova (ćelija s nazivom i raspon vrijednosti), `r: 1` pravac kroz točke, a `f: 1` označava jedini grafikon u knjizi koji je slika bilješke. `flt` je filtar `{a, c, o, v}` (tablica, stupac u njoj, usporedba, vrijednost); redci koje izostavlja su u `hide`. Kad je slika grafikon, `pic.g` ima natpise i brojeve za crtanje, a bez podataka brojevi su zaokruženi na razlučivost slike. Radovi bez tih polja vrijede kao i prije; starija verzija aplikacije tablicu s grafikonom ne može otvoriti.
+List u stanju `calc` može imati `charts` (najviše 10): `{k, t, x, y, l, s: [{n, v}], r, f}`, gdje je `k` vrsta, `l` raspon oznaka, `s` do šest nizova (ćelija s nazivom i raspon vrijednosti), `r: 1` pravac kroz točke, a `f: 1` označava jedini grafikon u knjizi koji je slika bilješke. `flt` je filtar `{a, c, o, v}` (tablica, stupac u njoj, usporedba, vrijednost). Kad je slika grafikon, `pic.g` ima natpise i brojeve za crtanje, a bez podataka brojevi su zaokruženi na razlučivost slike. Radovi bez tih polja vrijede kao i prije; starija verzija aplikacije tablicu s grafikonom ne može otvoriti.
+
+### Skriveni redci u stanju `calc`
+
+List ima tri popisa redaka (brojevi od 0, uzlazno, bez ponavljanja):
+
+| Polje | Značenje |
+| --- | --- |
+| `hide` | svi skriveni redci, bez obzira na razlog |
+| `fh` | oni iz `hide` koje skriva filtar |
+| `fm` | oni iz `fh` koji su skriveni i rukom |
+
+Redak iz `hide` koji nije u `fh` skriven je rukom. Uklanjanje filtra prikazuje retke iz `fh` koji nisu u `fm`. `SUBTOTAL` s kodovima 1 do 11 izostavlja samo retke iz `fh`, a sa 101 do 111 sve iz `hide`.
+
+Uz filtar `flt` popis `fh` postoji i kad je prazan. Stariji zapis s filtrom, a bez `fh`, ostaje valjan: skriveni redci unutar tablice filtra računaju se kao filtrirani. Stariji zapis bez filtra, a sa skrivenim redcima, računa ih kao skrivene rukom. Uvoz `.xlsx` s filtrom upisuje `fh` i kad uvjet filtra nije prenesen (tada nema `flt`). Starija verzija aplikacije ne može otvoriti tablicu s poljima `fh` ili `fm`.
