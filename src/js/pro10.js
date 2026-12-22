@@ -158,6 +158,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    sync();repaint();return true;
  }
  function ensure(){
+   blurred();
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
@@ -170,10 +171,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>{blurred();return cv===canvas&&model===state&&commit(label);},paint:()=>{if(cv===canvas)repaint();},report,save:flush});
    sync();repaint();mounted=JSON.stringify(state);
  }
  function restore(again){
+   blurred();
    const {kept,redo}=stack;const j=again?redo.at(-1):kept.at(-2);
    if(j===undefined||reviewing)return;
    state=structuredClone(frames[j].media.state);
@@ -212,7 +214,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  // being typed in gets its change event, and anything the studio was still waiting to record is recorded now.
  // Going to the background is not leaving: the student comes back to the same field, possibly half typed. The value is
  // then stored by running its handler and putting everything back (stow), so storage has it and the screen does not move.
- let typing=null,held=false,mounted='',ours=false;
+ let typing=null,held=false,pressed=null,mounted='',ours=false;
  const typed=t=>t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea');
  // "3,", "0,0" and a lone sign are on the way to a number, not one.
  const ready=f=>!!f?.isConnected&&f.validity.valid&&!(f.type==='number'&&f.value==='')&&!/^\s*[+-]$|^\s*-?\d+[.,](\d*0)?$/.test(f.value);
@@ -271,19 +273,41 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
      },250);
    },true);
    // A held change is not repeated by the browser: Enter, leaving the field and the next button apply it.
-   part.addEventListener('keydown',e=>{if(held&&e.key==='Enter'&&e.target===typing&&e.target.tagName==='INPUT')apply(typing);},true);
+   part.addEventListener('keydown',e=>{if(held&&e.key==='Enter'&&e.target===typing&&e.target.tagName==='INPUT')blurred();},true);
+   part.addEventListener('pointerdown',e=>{pressed=e.target.closest?.('button')||null;},true);
    part.addEventListener('focusout',e=>{
-     const field=e.target;if(field!==typing||e.relatedTarget?.tagName==='BUTTON')return;
-     setTimeout(()=>{if(!disposed&&typing===field&&document.hasFocus()&&document.activeElement!==field)apply(field);},0);
+     const field=e.target;if(field!==typing||!held)return;
+     // A pointer on a button is left to its click; Tab, Shift+Tab and a moved focus send none.
+     setTimeout(()=>{
+       if(disposed||pressed||typing!==field||!held||!document.hasFocus()||document.activeElement===field)return;
+       const on=document.activeElement,again=sameButton(on);blurred();
+       if(on?.tagName==='BUTTON'&&!on.isConnected)again()?.focus({preventScroll:true});
+     },0);
    });
    part.addEventListener('click',e=>{
      const button=e.target.closest?.('button');if(!button||!held||!typing)return;
-     const text=button.textContent,label=button.getAttribute('aria-label');apply(typing);
+     const again=sameButton(button);blurred();
      if(button.isConnected)return;
-     e.stopImmediatePropagation();
-     [...area.querySelectorAll('button')].find(x=>x.textContent===text&&x.getAttribute('aria-label')===label)?.click();
+     e.stopImmediatePropagation();again()?.click();
    },true);
  }
+ // The button that stands where this one did, after the form was rebuilt.
+ function sameButton(b){
+   const text=b?.textContent,label=b?.getAttribute?.('aria-label');
+   return ()=>[...area.querySelectorAll('button')].find(x=>x.textContent===text&&x.getAttribute('aria-label')===label);
+ }
+ // What the browser would have done on blur, for a change it has already spent: the handler decides, and puts an
+ // unacceptable value back.
+ function blurred(){
+   if(!held||!typing||ours||disposed||reviewing)return;
+   const field=typing;typing=null;held=false;change(field);
+ }
+ // A press released elsewhere sends no click.
+ function released(){
+   if(!pressed)return;
+   setTimeout(()=>{pressed=null;if(document.activeElement!==typing)blurred();},0);
+ }
+ window.addEventListener('pointerup',released,true);window.addEventListener('pointercancel',released,true);
  function settle(away=false){
    if(!disposed&&!reviewing){
      const field=typing;
@@ -307,7 +331,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!d.studio&&!locked)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',gone);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);
+   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',gone);window.removeEventListener('pointerup',released,true);window.removeEventListener('pointercancel',released,true);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
  window.addEventListener('pagehide',gone);document.addEventListener('visibilitychange',hidden);window.addEventListener('beforeunload',leaving);

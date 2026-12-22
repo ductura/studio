@@ -82,7 +82,11 @@ const away = (page) => page.evaluate(() => {
   field.addEventListener('input', () => window.removeEventListener('change', spent, true), { once: true });
   document.dispatchEvent(new Event('visibilitychange'));
 });
-const back = (page) => page.evaluate(() => { delete document.hidden; delete document.hasFocus; document.dispatchEvent(new Event('visibilitychange')); });
+// Nobody is back from another tab at once: the page stays hidden for longer than the studio waits before it looks.
+const back = async (page) => {
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { delete document.hidden; delete document.hasFocus; document.dispatchEvent(new Event('visibilitychange')); });
+};
 
 const lost = [];
 try {
@@ -222,6 +226,47 @@ try {
     await page.getByRole('button', { name: /Zakreni/ }).click(); await page.waitForTimeout(800);
     assert.notEqual(await turns(), before, 'the rotation applies too');
     assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  // Returned, then the field is left without a pointer click: the value applies as on blur, and the next step keeps it.
+  const leaves = {
+    Tab: (page) => page.keyboard.press('Tab'),
+    'Shift+Tab': (page) => page.keyboard.press('Shift+Tab'),
+    'moved focus': (page) => page.evaluate(() => document.querySelector('.proForm10 button').focus()),
+    'press released outside the button': async (page) => {
+      const b = await page.getByRole('button', { name: /Zakreni/ }).boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+      await page.mouse.move(2, 2); await page.mouse.up();
+    },
+  };
+  for (const [how, leave] of Object.entries(leaves)) {
+    const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+    const text = () => page.evaluate(() => document.querySelector('.proForm10').innerText);
+    await type(page, field, '1000'); await away(page); await back(page);
+    const old = await text();
+    await leave(page); await page.waitForTimeout(500);
+    assert.ok((await stored(page)).parts.some((p) => p.n === 1000), how + ' · stored');
+    assert.notEqual(await text(), old, how + ' · the result on screen follows');
+    await page.getByRole('button', { name: /Zakreni/ }).click(); await page.waitForTimeout(800);
+    assert.ok((await stored(page)).parts.some((p) => p.n === 1000), how + ' · the next step keeps it');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  { // Safety net: a button outside the form records a step while a value still waits.
+    const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+    await type(page, field, '1000'); await away(page); await back(page);
+    await page.locator('.proTop10').getByRole('button', { name: 'Na platno' }).click();
+    await page.waitForTimeout(1200);
+    assert.ok((await stored(page)).parts.some((p) => p.n === 1000), 'kept by the step to the canvas');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  { // A refused value goes back to the good one when the field is left after returning.
+    const { context, page, field } = await studio('music', 'Tempo u BPM');
+    const good = await field.inputValue();
+    await type(page, field, '1'); await away(page); await back(page);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(500);
+    assert.equal(await page.getByLabel('Tempo u BPM', { exact: true }).inputValue(), good, 'refused tempo is put back');
     await context.close();
   }
   { // Going to the background while an animation runs adds no step.
