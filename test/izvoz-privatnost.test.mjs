@@ -22,7 +22,7 @@ const document = {
   }
 };
 const Papers = { ids: () => [] };
-const Board = { visible: () => new Map([['a', {kind:'text', text:'Bilješka'}]]), origins: () => [], withPrompt: () => [] };
+const Board = { visible: () => new Map([['a', {kind:'text', text:'Bilješka'}]]), origins: () => [], sheetOrigins: () => [], promptMap: () => new Map(), withPrompt: () => [] };
 const Izvoz = new Function('Draft', 'DucturaPaket', 'document', 'Papers', 'Board',
   read('izvoz12.js') + '\nreturn Izvoz12;')(Draft, P, document, Papers, Board);
 const first = '<h2>Kuća</h2><p>More 🎨</p>';
