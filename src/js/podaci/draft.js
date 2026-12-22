@@ -26,7 +26,7 @@ export const Draft=(()=>{
    return Math.min(VERSION,list.reduce((a,b)=>Math.max(a,b),Math.max(needs(d.body||''),known?d.schemaVersion:12)));
  }
  // A formula is stored as the text the student typed; formula14.js draws it. MAX_MATH is also the limit of its dialog.
- const MAX_MATH=400,isMath=n=>n.localName==='span'&&n.hasAttribute('data-math'),isCheck=n=>n?.localName==='ul'&&n.hasAttribute('data-check');
+ const MAX_BODY=2000000,MAX_MATH=400,isMath=n=>n.localName==='span'&&n.hasAttribute('data-math'),isCheck=n=>n?.localName==='ul'&&n.hasAttribute('data-check');
  const mathText=n=>n.textContent.replace(/[\s\u200b\u0001]+/g,' ').trim().slice(0,MAX_MATH);
  const math=source=>'<span data-math="">'+esc(source)+'</span>';
  // Rows of equal length with inline cells; only a first row made entirely of headers stays a header. BREAK marks a paragraph
@@ -93,7 +93,7 @@ export const Draft=(()=>{
     end();return out.join('');
  }
  function safe(s){
-   if(typeof s!=='string'||s.length>2000000)throw Error('text');
+   if(typeof s!=='string'||s.length>MAX_BODY)throw Error('text');
    if(s.replace(TOKEN,'').includes('<'))throw Error('markup');
    return s;
  }
@@ -113,7 +113,7 @@ export const Draft=(()=>{
    for(const e of edits){
      if(!e||!Number.isInteger(e.pos)||e.pos<0||!Number.isInteger(e.del)||e.del<0||e.pos+e.del>txt.length||typeof e.add!=='string'||!Number.isSafeInteger(e.at)||e.at<0||e.at>8.64e15)throw Error('edit');
      total+=e.add.length;
-     if(total>14000000||txt.length-e.del+e.add.length>2000000)throw Error('size');
+     if(total>14000000||txt.length-e.del+e.add.length>MAX_BODY)throw Error('size');
      txt=apply(txt,e);
    }
    if(txt!==body)throw Error('content');
@@ -191,5 +191,5 @@ export const Draft=(()=>{
    return list.flatMap(b=>[...(b.boxStart?[p(BOXES[b.box][0],true)]:[]),...(b.rows?b.rows.map(r=>p(cellTexts(r).join(' | '),r.every(c=>c.head))):[b])]);
  }
  const plain=b=>b.rows?b.rows.map(r=>cellTexts(r).join('\t')).join('\n'):b.runs.map(r=>r.text).join('');
- return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,math,isMath,mathText,VERSION,MAX_MATH,INKS,MARKERS,BOXES};
+ return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,math,isMath,mathText,VERSION,MAX_BODY,MAX_MATH,INKS,MARKERS,BOXES};
 })();

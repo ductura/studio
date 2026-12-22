@@ -6,6 +6,7 @@ Object.assign(Kuke,{exportNote});
 const app=$('app'),editor=$('editor'),textFrame=$('replayText'),scrollText=$('scrollText');
 let view='ink',written='',idx=0,selection=null,redoWriting=[],undoWriting=[],lastInput=0,composing=false,pasting=false,previousType='',lastReplay=-1,previousDoc=null;
 const viewButtons=[...document.querySelectorAll('#modes button')];
+const TOO_LONG='Bilješka bi bila predugačka pa taj dio nije umetnut. Nastavi u novoj bilješci.';
 const countWords=n=>n+' '+(n%10===1&&n%100!==11?'riječ':'riječi');
 const textOf=Versions.bodyText;
 function noteSummary(d){
@@ -138,6 +139,11 @@ function recordText(kind='typing',history=true){
  let html=Rich.stored(Draft.clean(editor));
  const old=doc.body||'';
  if(old===html){updateWriting();return;}
+ // Predugačak tekst se ne prima: takva bilješka se nakon ponovnog otvaranja ne bi mogla prikazati.
+ if(html.length>Draft.MAX_BODY&&html.length>old.length){
+   editor.innerHTML=old||'<p><br></p>';showFormulas(editor);focusAtEnd();updateWriting();
+   toast(TOO_LONG);return;
+ }
  if(watcher?.word){stopConnect();toast("Praćenje Worda zaustavljeno je zbog izmjene u Studiju.");}
  const now=Date.now();
  if(history){
@@ -174,6 +180,8 @@ editor.onblur=()=>{if(composing){composing=false;recordText('composition');}keep
 editor.onpaste=e=>{
  if(pasteRich(editor,e.clipboardData)){e.preventDefault();return;}
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
+ // Svaki redak postaje odlomak; ono što sigurno ne stane ne umeće se (umetanje bi trajalo minutama).
+ if(plain.length+7*(plain.split('\n').length-1)>Draft.MAX_BODY){toast(TOO_LONG);return;}
  pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
 };
 editor.ondrop=e=>e.preventDefault();

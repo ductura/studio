@@ -324,6 +324,18 @@ await tok('formula na mobitelu: otvorena tipkovnica, polje, pregled i gumbi dost
   await dlg.getByRole('button', { name: 'Umetni', exact: true }).tap(); assert.match(await body(page), /<span data-math="">s = v t\^2<\/span>/);
 }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+await tok('predugačko lijepljenje: odbija se, a bilješka se i dalje otvara', async (page) => {
+  await page.locator('#editor').click(); await page.keyboard.type('Ostaje');
+  await zalijepi(page, '', 'rijec '.repeat(350000));
+  assert.equal(await body(page), '<p>Ostaje</p>');
+  assert.match(await page.locator('#toast').textContent(), /predugačka/);
+  // mnogo redaka odbija se odmah, prije umetanja
+  const t = Date.now(); await zalijepi(page, '', 'redak teksta koji se ponavlja\n'.repeat(80000)); assert.ok(Date.now() - t < 5000); assert.equal(await body(page), '<p>Ostaje</p>');
+  await page.keyboard.type(' i dalje'); await saved(page);
+  await page.reload(); await waitStorage(page);
+  assert.equal(await page.locator('#editor').textContent(), 'Ostaje i dalje'); await provjeri(page);
+});
+
 await tok('stara bilješka: otvara se i sprema nepromijenjena', async (page) => {
   const stara = '<h1>Naslov</h1><ul><li>prvo</li><li><span data-ink="red">drugo</span></li></ul><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><div data-box="note"><p>c</p></div><p>kraj</p>';
   await page.evaluate((h) => { const d = doc; d.name = 'Stara'; d.edits.push(Draft.delta('', h, 1000, 'typing')); d.body = h; d.schemaVersion = 14; storeDoc(d); useDoc(d, 'text'); }, stara); await saved(page);
