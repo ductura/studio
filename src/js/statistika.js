@@ -339,7 +339,7 @@ function mount(api){
    if(several)el('small','Osoba kojoj nedostaje bilo koji odgovor nema vrijednost ni u novoj varijabli.',inner);return c;
   }
   form();
-  const out=row(panel);action(out,'Izvezi podatke (CSV)',()=>download(new Blob([Format13.csv(vars().map(q=>q.name),vars()[0].x.map((_,i)=>vars().map(q=>q.x[i]===null?'':words?q.labels.find(p=>p[0]===q.x[i])?.[1]??q.x[i]:q.x[i])),8)],{type:'text/csv;charset=utf-8'}),'Podaci.csv'));
+  const out=row(panel);action(out,'Izvezi podatke (CSV)',()=>download(new Blob([Format13.csv(vars().map(q=>q.name),vars()[0].x.map((_,i)=>vars().map(q=>q.x[i]===null?'':words?q.labels.find(p=>p[0]===q.x[i])?.[1]??q.x[i]:q.x[i])),null)],{type:'text/csv;charset=utf-8'}),'Podaci.csv'));
   el('small','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija. Podaci ostaju na uređaju.',panel);
  }
  function importForm(){
@@ -471,7 +471,7 @@ function mount(api){
  build();
  return ()=>{tabs.remove();view.hidden=false;importing=false;draft='';};
 }
-Studiji.exporter('stats',s=>{const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],6)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
+Studiji.exporter('stats',s=>{const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],-10)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
 // The three steps of the example note.
 const example=()=>['desc','anova','reg'].map((id,i)=>{const s=A.initial();s.y=[4];A.fit(s,id);if(!i)s.g=-1;if(id==='reg')s.x=[2,3];return s;});
 registerStudio10('stats',{initial:A.initial,valid:A.valid,mount,paint,example,describe:s=>{const r=result(s);return r.title+'. '+(r.error||r.sentence.map(A.plain).join(' '));}});

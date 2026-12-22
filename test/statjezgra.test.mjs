@@ -287,3 +287,15 @@ test('#178: izbor za stupac javlja se i kad nadjačava siguran dokaz', () => {
 test('razina mjerenja izvodi se iz vrijednosti', () => {
   assert.deepEqual([S.levelOf([1, 2, 1]), S.levelOf([1, 2, 3, 1, 2, 3]), S.levelOf([1.5, 2, 3])], [0, 1, 2]);
 });
+
+test('CSV izvoz: vlastiti podaci vraćaju se jednaki, a mali p i male veličine ne postaju 0', async () => {
+  const { Format13: F } = await import('../src/js/podaci/format13.js');
+  let seed = 3; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const column = () => Array.from({ length: 40 }, () => (rnd() - 0.5) * 10 ** Math.floor(rnd() * 312 - 300));
+  const columns = [column(), column(), [2e-9, 3e-9, 2.5e-9, -1.234, 1.234, 1e-300, 999999999999, 0, -0.125, 1000].concat(Array(30).fill(1.5))];
+  const text = F.csv(['a', 'b', 'c'], columns[0].map((_, i) => columns.map((c) => c[i])), null);
+  assert.deepEqual(plain(S.parseTable(text).vars.map((v) => v.x)), columns);
+  assert.equal(S.parseTable(F.csv(['x'], [[1e300], [1], [2], [3], [4], [5]], null)).vars[0].x[0], null, 'preko granice od 1e12 odbija se kao i dosad');
+  assert.equal(F.csv(['p', 'm'], [[2.0627382342017505e-12, 6.033336412829e-9]], -10), '\ufeffp;m\r\n2,062738234e-12;6,033336413e-9\r\n');
+  assert.equal(F.csv(['x'], [[-14.696938456699]], -10), '\ufeffx\r\n-14,69693846\r\n');
+});
