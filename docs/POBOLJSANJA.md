@@ -1150,6 +1150,8 @@ Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče p
 
 Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
 
+U CI-ju WebKit povremeno izgubi stranicu ili preglednik usred testa (`python.mjs`, `trake.mjs`, `preglednici.mjs`), a isti kod u drugom pokretanju prođe. Uzrok nije dokazan; moguće je opterećenje memorije. Zato `python.mjs` za svaki prolaz otvara novi preglednik, a `python.mjs` i `trake.mjs` pri padu ispišu što je palo i na kojem koraku. Ništa se ne ponavlja: pad i dalje ruši test.
+
 Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
 
 Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zasad uvijek na tamnoj podlozi, i u izvozu.
