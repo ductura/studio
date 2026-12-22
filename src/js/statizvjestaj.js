@@ -20,7 +20,7 @@ const StatIzvjestaj=(()=>{
   {id:'kw',name:'Kruskal-Wallisov test',group:'Rangovi',y:[1,1],yName:'Rezultat',g:'must',level:1},
   {id:'fr',name:'Friedmanov test',group:'Rangovi',y:[3,8],same:true,yName:'Mjerenja istih osoba (redom)',level:1},
   {id:'chi',name:'Hi-kvadrat test nezavisnosti',group:'Povezanost',y:[1,1],yName:'Varijabla u redcima',g:'must',gName:'Varijabla u stupcima',level:0,counts:true,charts:['Frekvencije','Udjeli u retku']},
-  {id:'mn',name:'McNemarov test (isti ljudi, dvije kategorije)',group:'Povezanost',y:[2,2],pairs:true,same:true,two:true,yName:'Prvo i drugo mjerenje',level:0,counts:true},
+  {id:'mn',name:'McNemarov test (upareni podaci)',group:'Povezanost',y:[2,2],pairs:true,same:true,two:true,yName:'Prvo i drugo mjerenje',level:0,counts:true},
   {id:'corr',name:'Korelacija',group:'Povezanost',y:[2,8],yName:'Varijable',level:1},
   {id:'reg',name:'Linearna regresija',group:'Povezanost',y:[1,1],yName:'Zavisna varijabla',x:[1,8],level:1,charts:['Podaci i model','Reziduali']},
   {id:'alpha',name:'Cronbachova alfa',group:'Povezanost',y:[2,40],yName:'Čestice ljestvice',level:1}
@@ -314,7 +314,7 @@ const StatIzvjestaj=(()=>{
      table('McNemarov test',['','χ²','df','p'],[['Točan test (binomni)','','',cell(r.p,w.pCell(r.p))],['S korekcijom neprekidnosti',cell(r.chi,w.z(r.chi)),cell(1,'1'),cell(r.pChi,w.pCell(r.pChi))]],'Promijenilo se: '+cats[0]+' u '+cats[1]+' '+b+', '+cats[1]+' u '+cats[0]+' '+c+(r.odds?'. Omjer izgleda = '+w.n(r.odds.value)+', '+w.ci(r.odds.ci):'')+'.')],
     sentence:['Udio kategorije „'+cats[0]+'” '+(r.p<.05?'statistički se značajno promijenio':'nije se statistički značajno promijenio')+' između '+name(q.v[0])+' ('+share[0]+') i '+name(q.v[1])+' ('+share[1]+'), McNemarov točan test, '+stat+'.'],brief:plain('McNemar: '+stat),
     notes:[note('info','Test gleda samo osobe koje su promijenile kategoriju ('+(b+c)+' od '+N+').'),...(b+c<6?[note('warn','S manje od šest promjena točan test ne može dati p manji od 0,05.')]:[]),...(r.p<.05?[]:[note('info','Izostanak značajnosti nije dokaz da promjene nema.')]),SAME,...q.notes,SIDES],
-    chart:{kind:'cross',rows:q.v.map(v=>v.name),cols:cats,t:[[a+b,c+d],[a+c,b+d]],share:true,axis:'',legend:''}};
+    chart:{kind:'cross',rows:q.v.map(v=>v.name),cols:cats,t:[[a+b,c+d],[a+c,b+d]],share:true,scale:'Udio (%)',axis:'',legend:''}};
   },
   mw(s,w){
    const q=two(s),r=J.mannWhitney(q.a.x,q.b.x),stat=w.join(I('U')+' = '+w.n(r.u,1).replace(/[.,]0$/,''),r.exact?'':I('z')+' = '+w.z(r.z),w.p(r.p),I('r')+' = '+w.unit(r.r));

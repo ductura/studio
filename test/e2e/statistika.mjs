@@ -38,7 +38,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     const chosen = (label) => page.locator('#dialog').getByLabel(label, { exact: true }).evaluate((e) => e.selectedOptions[0]?.textContent);
     await pick('Analiza', 'Hi-kvadrat test nezavisnosti');
     assert.deepEqual([await chosen('Varijabla u redcima'), await chosen('Varijabla u stupcima')], ['Prolaz', 'Skupina']);
-    await pick('Analiza', 'McNemarov test (isti ljudi, dvije kategorije)');
+    await pick('Analiza', 'McNemarov test (upareni podaci)');
     assert.deepEqual([await chosen('Prvo mjerenje'), await chosen('Drugo mjerenje')], ['Plan učenja prije', 'Plan učenja poslije']);
     assert.match(await said(), /N = 36; p = 0,039/); await fits('McNemar');
     await pick('Analiza', 'ANOVA za ponovljena mjerenja');

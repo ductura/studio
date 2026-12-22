@@ -99,7 +99,7 @@ const charts={
  cross(g,d){
   // At most six colours: further categories are added together.
   const over=d.cols.length>6,cols=over?[...d.cols.slice(0,5),'Ostalo']:d.cols,t=d.t.map(r=>over?[...r.slice(0,5),r.slice(5).reduce((a,b)=>a+b,0)]:r);
-  const v=t.map(r=>{const n=r.reduce((a,b)=>a+b,0);return r.map(q=>d.share?100*q/n:q);}),f=g.size(12),p=frame(g,0,Math.max(...v.flat()),d.share?'Udio u retku (%)':'Broj slučajeva',[0,38+f+10,600,300]),w=(p.x1-p.x0)/v.length;
+  const v=t.map(r=>{const n=r.reduce((a,b)=>a+b,0);return r.map(q=>d.share?100*q/n:q);}),f=g.size(12),p=frame(g,0,Math.max(...v.flat()),d.scale||(d.share?'Udio u retku (%)':'Broj slučajeva'),[0,38+f+10,600,300]),w=(p.x1-p.x0)/v.length;
   let x=20;const each=560/cols.length;cols.forEach((q,i)=>{g.bar(x,38,11,11,g.t.series[i]);g.text(q,x+17,44,12,g.t.fg,'left',each-24);x+=each;});
   v.forEach((r,i)=>{const h=Math.min(46,(w-14)/r.length),left=p.x0+w*(i+.5)-h*r.length/2;r.forEach((q,j)=>{g.bar(left+j*h+1,p.Y(q),h-2,p.Y(0)-p.Y(q),g.t.series[j]);if(h>24)g.text(g.fmt(d.share?Math.round(q):q),left+(j+.5)*h,p.Y(q)-g.size(12)/2-2,12,g.t.fg,'center',h);});g.text(d.rows[i],p.x0+w*(i+.5),p.below,12,g.t.fg,'center',w-8);});
  },
