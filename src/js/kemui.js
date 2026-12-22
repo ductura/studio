@@ -347,6 +347,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(d.kind==='pan'){drag=null;return;}
   if(d.kind==='move'){const next=s.mol;s.mol=d.before;drag=null;v.sel=['atom',d.i];change('Pomaknut atom',m=>{Object.assign(m,next);});return;}
   const q=target(d,...p),type=memo.tool?BONDS[memo.bond]:BONDS[0],e2=memo.tool?'C':memo.el;cancel();
+  // With free angles a drag back to its start would leave two atoms on top of each other: it cancels the bond instead.
+  const [sx,sy]=P.toCanvas(s.view,d.x0,d.y0);if(q.i<0&&!memo.snap&&Math.hypot(p[0]-sx,p[1]-sy)<=Math.max(12,Math.min(reach(),.6*s.view.k))){repaint();return;}
   change('Veza',m=>{let a=d.i;if(a<0){m.atoms.push(S.atom(d.x0,d.y0,e2));a=m.atoms.length-1;}let b=q.i;if(b<0){m.atoms.push(S.atom(q.x,q.y,e2));b=m.atoms.length-1;}S.connect(m,a,b,type[1],type[2]);});
  };
  refresh();repaint();

@@ -201,15 +201,20 @@ function readMol(text){
  for(let i=0;i<nb;i++){
   const s=l[k+1+na+i],a=whole(s.slice(0,3),1,na)-1,b=whole(s.slice(3,6),1,na)-1,o=whole(s.slice(6,9),1,99),t=whole(s.slice(9,12),0,9),id=Math.min(a,b)+'-'+Math.max(a,b);
   if(o===4)no('Datoteka ima aromatske veze (tip 4). Spremi je s izmjeničnim dvostrukim vezama (Kekulé).');if(o>3)no('Vrsta veze '+o+' nije podržana.');if(a===b||seen.has(id))no('MOL datoteka je oštećena.');seen.add(id);
-  if(t===4)notes.push('Valovite veze prenesene su kao obične.');bonds.push(bond(a,b,o,o===1&&t===1?1:o===1&&t===6?2:0));
+  if(t===4)notes.push('Valovite veze prenesene su kao obične.');if(o===2&&t===3)notes.push('Neodređena geometrija dvostruke veze nije prenesena; ostaje kako je nacrtana.');bonds.push(bond(a,b,o,o===1&&t===1?1:o===1&&t===6?2:0));
  }
- let charges=false,radicals=false;
+ let charges=false,radicals=false,skip=false;
  for(const s of l.slice(k+1+na+nb,k+1+na+nb+2000)){
-  if(/^M {2}END/.test(s))break;const t=/^M {2}(CHG|RAD|ISO)/.exec(s)?.[1];if(!t)continue;if(t==='ISO'){notes.push('Izotopske oznake nisu prenesene.');continue;}
+  // "A  n" (alias) and "V  n" (value) give an atom a label that the drawing cannot carry; the alias text is on the next line.
+  if(skip){skip=false;continue;}
+  if(/^M {2}END/.test(s))break;if(/^[AV] {2}/.test(s)){skip=s[0]==='A';notes.push('Skraćenice i druge oznake uz atome nisu prenesene. Provjeri te atome.');continue;}
+  const t=/^M {2}(CHG|RAD|ISO)/.exec(s)?.[1];if(!t)continue;if(t==='ISO'){notes.push('Izotopske oznake nisu prenesene.');continue;}
   // The property lines replace the charges of the atom block.
   if(!charges&&!radicals)for(const a of raw){a.q=0;a.r=0;}if(t==='CHG')charges=true;else radicals=true;
   const n=whole(s.slice(6,9),0,8);for(let i=0;i<n;i++){const a=whole(s.slice(9+i*8,13+i*8),1,na)-1;if(t==='CHG')raw[a].q=whole(s.slice(13+i*8,17+i*8),-8,8);else raw[a].r=whole(s.slice(13+i*8,17+i*8),0,3);}
  }
+ // An SDF file may hold more molecules; only the first one is read.
+ if(l.slice(k+1+na+nb).some(x=>/V[23]000\s*$/.test(x)))notes.push('Datoteka ima više molekula; uvezena je samo prva.');
  if(!flat)notes.push('Datoteka je trodimenzionalna; prenesen je pogled odozgo. Pokušaj „Uredi crtež”.');
  const d=bonds.map(b=>dist(raw[b.a],raw[b.b])).filter(x=>x>1e-6).sort((x,y)=>x-y),L=d[d.length>>1]||1.5,cx=raw.reduce((s,a)=>s+a.x,0)/na,cy=raw.reduce((s,a)=>s+a.y,0)/na;
  const mol={atoms:raw.map(a=>atom((a.x-cx)/L,(a.y-cy)/L,a.e,a.q,a.r)),bonds};

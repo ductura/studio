@@ -95,6 +95,16 @@ for (const [width, height] of sizes) {
     await press('Uredi crtež');
     await page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click();
 
+    // Uz slobodne kutove povlačenje koje završi na atomu s kojeg je krenulo ne dodaje vezu (atom na atomu).
+    await press('Očisti ploču'); await press('Veza'); await press('Jednostruka'); await tap(300, 160);
+    await area.getByText('Prikaz i sastav', { exact: true }).click(); await field('Kutovi od 120° pri crtanju').uncheck();
+    const from = await atomAt(0), short = await canvas.evaluate((c) => Math.min(18, Math.min(46, Math.max(16, 12000 / c.clientWidth)) * 0.5) + 1);
+    await drag(from, [from[0] + short, from[1]]);
+    assert.equal((await model()).atoms.length, 2, 'atom na atomu');
+    await drag(from, [from[0] - 80, from[1]]);
+    assert.equal((await model()).atoms.length, 3, 'veza slobodnog kuta');
+    await field('Kutovi od 120° pri crtanju').check();
+
     // Jedan dodir, jedna radnja: dodir na ploču smije dati najviše jedan korak i nijedan pritisak na kontrolu koja se pojavi pod prstom.
     if (touch) {
       await field('Primjer').selectOption({ label: 'Paracetamol' });

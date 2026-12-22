@@ -56,6 +56,20 @@ test('MOL V2000: zapis i ponovno čitanje te uređivanje čuvaju atome, veze, na
   assert.throws(() => S.readMol(ref.mols[0].mol.replace('V2000', 'V3000')));
 });
 
+test('MOL uvoz: ono što se ne prenosi prijavljuje se u napomenama', () => {
+  const line = (e) => '    0.0000    0.0000    0.0000 ' + e.padEnd(3) + ' 0  0  0  0  0  0  0  0  0  0  0  0';
+  const file = (bond, props = []) => ['', '', '', '  2  1  0  0  0  0  0  0  0  0999 V2000', line('C'), line('C').replace('    0.0000', '    1.5000'), bond, ...props, 'M  END', ''].join('\n');
+  const plain = file('  1  2  1  0'), notes = (t) => S.readMol(t).notes.join(' ');
+  assert.equal(notes(plain), '');
+  // Druga molekula u SDF datoteci ne uvozi se, a korisnik to mora doznati.
+  assert.match(notes(plain + '$$$$\n' + plain + '$$$$\n'), /više molekula/);
+  assert.equal(notes(plain + '$$$$\n'), '', 'jedna molekula u SDF-u nema napomenu');
+  // Redak iza "A  1" tekst je skraćenice, pa se ne čita kao svojstvo ni kao kraj.
+  const alias = S.readMol(file('  1  2  1  0', ['A    1', 'M  END', 'M  CHG  1   2   1']));
+  assert.match(alias.notes.join(' '), /Skraćenice/); assert.equal(alias.mol.atoms[1].q, 1);
+  assert.match(notes(file('  1  2  2  3')), /dvostruke veze/);
+});
+
 test('crtanje: kutovi od 120°, spojeni prsten i upozorenje na valenciju', () => {
   const m = { atoms: [S.atom(0, 0)], bonds: [] };
   const i = S.extend(m, 0, 'C', 1, 0), j = S.extend(m, i, 'O', 1, 0);
