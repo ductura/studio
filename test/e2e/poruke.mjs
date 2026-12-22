@@ -87,9 +87,9 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['844
     assert.equal(await page.locator('#toast').isVisible(), false, 'pročitana se ne ponavlja');
     // Potvrda odlazi sa sljedećom radnjom, odbijanje ostaje.
     await page.evaluate(() => startPro10('economy')); await page.waitForSelector('#contents .proView10 canvas'); await page.waitForTimeout(600);
-    await page.evaluate(() => toast('Potvrda koja prolazi.', true)); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[type=number]').first().click(); await page.waitForTimeout(100);
+    await page.evaluate(() => toast('Potvrda koja prolazi.', true)); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[inputmode]').first().click(); await page.waitForTimeout(100);
     assert.equal((await page.locator('#traka14').boundingBox())?.height || 0, 0, 'potvrda je otišla');
-    await page.evaluate(() => toast('Datoteka nije uvezena.')); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[type=number]').first().click(); await page.waitForTimeout(100);
+    await page.evaluate(() => toast('Datoteka nije uvezena.')); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[inputmode]').first().click(); await page.waitForTimeout(100);
     assert.match(await page.locator('#traka14').textContent(), /nije uvezena/);
     await page.evaluate(() => close()); await page.waitForTimeout(100);
     // Izrečena u trenutku zatvaranja prelazi na stranicu.
