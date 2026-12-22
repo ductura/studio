@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ono što se ne vidi na slici studija: piše prije izvoza, a uz kvačicu ne izlazi ni jednim putem. Oznaka se traži u bajtovima.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/skriveno-izvoz.mjs
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/skriveno-izvoz.mjs [širina]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { file, launch, out, waitStorage } from './podaci-pomocno.mjs';
 const TRIM = 'Izostavi ono što se ne vidi na slikama', MARK = 'TajnaOznaka';
 mkdirSync(out, { recursive: true });
 const browser = await launch();
-for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
+for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w]) => !process.argv[2] || w === Number(process.argv[2]))) {
   const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true }), page = await ctx.newPage(), errors = [];
   page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {

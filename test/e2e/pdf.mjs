@@ -204,6 +204,32 @@ async function dvaPrsta(page, dx, dy, sirenje = 0) {
   for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(i / 10) });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(200);
 }
+// Traka za listanje na svim traženim veličinama: pravi dodir, bez preklapanja s ijednim drugim gumbom, na svijetlom i tamnom papiru.
+await scenario('listanje dodirom na 320, 390, 667, 844 i 1280 px', async () => {
+  for (const [w, h] of [[320, 640], [390, 844], [667, 280], [844, 390], [1280, 800]]) for (const light of [true, false]) {
+    const ctx = await context(w, h, { isMobile: w < 1000 }), page = await open(ctx), oznaka = `${w}x${h} ${light ? 'svijetli' : 'tamni'}: `;
+    await page.evaluate((v) => { options.light = v; applyTools(); }, light);
+    await importPdf(page, napraviPdf({ stranica: 3 }));
+    await page.getByRole('button', { name: 'Ne, hvala' }).tap({ timeout: 3000 }).catch(() => {});
+    const lose = await page.evaluate(() => {
+      const bar = document.querySelector('.listanje').getBoundingClientRect(), out = [];
+      const vidi = (b, r) => b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      if (bar.left < 0 || bar.top < 0 || bar.right > innerWidth || bar.bottom > innerHeight) out.push('izvan zaslona');
+      for (const b of document.querySelectorAll('button')) {
+        const r = b.getBoundingClientRect(), own = !!b.closest('.listanje'); if (!b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !r.width) continue;
+        if (own ? r.width < 40 || r.height < 40 || !vidi(b, r) : r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top) out.push((own ? 'nedostupan ' : 'preklop ') + (b.title || b.textContent));
+      }
+      return out;
+    });
+    await page.screenshot({ path: join(out, `pdf_listanje_${w}_${light ? 'svijetli' : 'tamni'}.png`) });
+    assert.deepEqual(lose, [], oznaka + 'traka');
+    await page.getByRole('button', { name: 'Sljedeća stranica' }).tap(); await wait(150); assert.equal((await pogled(page)).list, 2, oznaka + 'sljedeća');
+    await page.getByRole('button', { name: 'Prethodna stranica' }).tap(); await wait(150); assert.equal((await pogled(page)).list, 1, oznaka + 'prethodna');
+    await page.getByRole('button', { name: 'Cijela stranica' }).tap(); await wait(150); let v = await pogled(page); assert.ok(v.vrh >= 0 && v.dno <= v.H, oznaka + 'cijela ' + JSON.stringify(v));
+    await page.getByRole('button', { name: 'Po širini' }).tap(); await wait(150); v = await pogled(page); assert.ok(Math.abs(v.w - Math.min(v.W - 12, 860)) < 1, oznaka + 'po širini ' + JSON.stringify(v));
+    await ctx.close();
+  }
+});
 await scenario('stranica po širini, listanje i zum na 390, 740 i 1280 px', async () => {
   for (const [w, h] of [[390, 844], [740, 330], [1280, 800]]) {
     const ctx = await context(w, h, { isMobile: w < 1000 }), page = await open(ctx), oznaka = `${w}x${h}: `;
