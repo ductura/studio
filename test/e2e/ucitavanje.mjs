@@ -14,8 +14,10 @@ import { launch, obavijestMotora, PREGLEDNIK, serve, file, wait, waitStorage } f
 
 const browser = await launch();
 // Trag događaja (povijest, dijalog, skripte) u svakoj stranici, za ispis kad čekanje istekne.
+let zadnja = null; // stranica čije se stanje ispisuje
 const noviKontekst = async (options) => {
   const ctx = await browser.newContext(options);
+  ctx.on('page', (p) => { zadnja = p; });
   await ctx.addInitScript(() => {
     const trag = window.__trag = [];
     const biljezi = (x) => { trag.push(Math.round(performance.now()) + ' ' + x); if (trag.length > 40) trag.shift(); };
@@ -38,6 +40,23 @@ const stanje = (page) => Promise.race([wait(3000).then(() => 'stranica ne odgova
 // Čekanje koje pri isteku kaže što se čekalo i u kojem je stanju stranica.
 const ceka = (page, fn, arg, options) => page.waitForFunction(fn, arg, options).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} Čekalo se: ${String(fn).slice(0, 220)} (${JSON.stringify(arg ?? null)})\n      stanje: ${await stanje(page)}`); });
 const cekaElement = (page, sel, options) => page.waitForSelector(sel, options).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} Čekalo se: ${sel}\n      stanje: ${await stanje(page)}`); });
+// Svaki korak ima ime, redak ispisa i granicu trajanja: page.evaluate nema vlastiti istek, pa bi obećanje koje se nikad ne
+// ispuni inače zaustavilo test bez ispisa. Prekoračenje ruši test.
+const GRANICA = 120000;
+function koraci(name) {
+  let naziv = 'početak', sat, prekini;
+  const istek = new Promise((_, reject) => { prekini = reject; });
+  istek.catch(() => {});
+  return {
+    istek, naziv: () => naziv, kraj: () => clearTimeout(sat),
+    korak(n) {
+      naziv = n; clearTimeout(sat);
+      console.log(`     ${name}: ${n}`);
+      sat = setTimeout(async () => prekini(new Error(`korak traje dulje od ${GRANICA / 1000} s\n      stanje: ${zadnja && await stanje(zadnja)}`)), GRANICA);
+    },
+  };
+}
+const zatvori = (x) => Promise.race([x.close().catch(() => {}), wait(10000)]); // srušena ili zaglavljena stranica ne smije zadržati test
 const server = await serve();
 const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']].filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
 let failed = 0;
@@ -51,8 +70,9 @@ const studioFamilies = {
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
 };
 const families = [...new Set(Object.values(studioFamilies))];
-async function allColdStudios(name, url) {
+async function allColdStudios(name, url, korak) {
   for (const [id, family] of Object.entries(studioFamilies)) {
+    korak('prvo otvaranje studija ' + id);
     const context = await noviKontekst({ viewport: { width: 1280, height: 800 } });
     try {
       const page = await context.newPage();
@@ -80,12 +100,14 @@ async function allColdStudios(name, url) {
 
 for (const [name, url] of targets) {
   const errors = [];
+  const { korak, istek, naziv, kraj } = koraci(name);
   const ctx = await noviKontekst({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror ' + e));
   page.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) errors.push('console ' + m.text().slice(0, 200)); });
-  try {
-    await allColdStudios(name, url);
+  const tijek = async () => {
+    await allColdStudios(name, url, korak);
+    korak('0 novi korisnik');
     // 0. novi korisnik: ogledni projekti čekaju studije i obranu
     {
       const fresh = await noviKontekst({ viewport: { width: 1280, height: 800 } });
@@ -101,6 +123,7 @@ for (const [name, url] of targets) {
       assert.deepEqual(firstErrors, []);
       await fresh.close();
     }
+    korak('0b spora pohrana');
     // 0b. spora pohrana (uređaj pod opterećenjem): uvod "Prvi koraci" ne smije prekriti zaslon koji je korisnik već otvorio
     {
       const slow = await noviKontekst({ viewport: { width: 1280, height: 800 } });
@@ -129,6 +152,7 @@ for (const [name, url] of targets) {
     await page.goto(url + '?prikaz=plan');
     await ready(page);
     await waitStorage(page);
+    korak('1 početak');
     // 1. početak: ništa nije učitano (Oporavak se učitava kad je stranica mirna: čišćenje oznaka brisanja i ograničenje kopija, vidi bilj13.afterLoad)
     let s = await page.evaluate(() => ({
       skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
@@ -138,6 +162,7 @@ for (const [name, url] of targets) {
     assert.equal(s.arch, 'undefined'); assert.equal(s.mentor, 'undefined'); assert.equal(s.defense, 'undefined');
     assert.equal(s.stub, 'function'.repeat(10));
     if (name === 'dist/app') assert.deepEqual(await lazyScripts(page), [], 'skripte skupina se ne preuzimaju pri pokretanju');
+    korak('2 otvaranje studija');
     // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
     await page.evaluate(() => startPro10('arch'));
     await cekaElement(page, '.proTop10', { timeout: 10000 });
@@ -169,6 +194,7 @@ for (const [name, url] of targets) {
     });
     assert.ok(sample.strokes.length, 'glazbeni studio ima korake');
 
+    korak('3 ponovno otvaranje');
     // 3. ponovno otvaranje: skupine se učitavaju prije prikaza, rad nije u karantenu
     errors.length = 0;
     await page.reload();
@@ -182,6 +208,7 @@ for (const [name, url] of targets) {
     assert.ok(s.skupine.includes('signali') && s.skupine.includes('obrana') && s.skupine.includes('tehnicki'), `${name}: učitane skupine ${s.skupine}`);
     assert.ok(!s.skupine.includes('polja') && !s.skupine.includes('likovni'), `${name}: neiskorištene skupine se ne učitavaju`);
     assert.ok(s.imena.includes('Probna obrana') && s.imena.includes('Probni tlocrt'));
+    korak('5 početni zaslon i reprodukcija');
     // 5. početni zaslon (naslovnice radova sa studijima) i reprodukcija
     await page.evaluate(() => home11('all'));
     await wait(800);
@@ -191,6 +218,7 @@ for (const [name, url] of targets) {
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, [], `${name}: pogreške nakon ponovnog otvaranja: ${errors.join(' | ')}`);
 
+    korak('4 uvoz zapisa');
     // 4. uvoz zapisa u novoj kartici bez učitanih skupina
     const ctx2 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
     const page2 = await ctx2.newPage();
@@ -200,6 +228,7 @@ for (const [name, url] of targets) {
     await ready(page2);
     const before = await page2.evaluate(() => Ucitavanje.spremno('signali') || Ucitavanje.spremno('obrana'));
     assert.equal(before, false, 'nov profil nema učitane skupine');
+    korak('4 povratak u dijalogu');
     // povratak u dijalogu (P-040) radi i za odgođene izbornike: prvi poziv (učitava skupinu) i svaki sljedeći
     const stog = await page2.evaluate(async () => {
       const out = [];
@@ -222,6 +251,7 @@ for (const [name, url] of targets) {
     const skupine6 = (pg) => pg.evaluate(() => ['tijek', 'oporavak', 'primjeri', 'labs'].filter((n) => Ucitavanje.spremno(n)));
     const dialogOtvoren = (pg) => ceka(pg, () => document.getElementById('dialog')?.open && document.getElementById('dialog').textContent.length > 40, null, { timeout: 20000 });
     for (const [query, skupina] of [['?primjer=tijek', 'tijek'], ['?primjer=stablo', 'tijek'], ['?prikaz=oporavak', 'oporavak'], ['?primjer=tragovi', ['primjeri', 'platno']], ['?primjer=platno', ['primjeri', 'platno']]]) {
+      korak('6 ' + query);
       const c6 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       const p6 = await c6.newPage();
       const e6 = [];
@@ -235,6 +265,7 @@ for (const [name, url] of targets) {
       assert.deepEqual(e6, [], `${name}: ${query}: ${e6.join(' | ')}`);
       await c6.close();
     }
+    korak('6 oporavak');
     {
       const c6 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       const p6 = await c6.newPage();
@@ -257,6 +288,7 @@ for (const [name, url] of targets) {
       // WebKit u privremenom kontekstu ne sprema Blob u IndexedDB (poruku i trajni profil provjerava preglednici.mjs).
       const bezBloba = PREGLEDNIK === 'webkit';
       assert.deepEqual(rec, { prije: true, kopija: bezBloba ? 'UnknownError' : true, n: bezBloba ? 0 : 1, pravi: true, spremno: true }, `${name}: Oporavak kroz zamjene`);
+      korak('6 dijalozi iz poziva');
       // tijek, stablo, oporavak, alat: dijalozi se otvaraju iz poziva (prvi poziv učita skupinu)
       const zatvori = () => p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
       await p6.evaluate(() => tree11(doc)); await dialogOtvoren(p6); await zatvori();
@@ -271,6 +303,7 @@ for (const [name, url] of targets) {
       await zatvori();
       await wait(300);
       assert.deepEqual(await skupine6(p6), ['tijek', 'oporavak', 'primjeri'], `${name}: učitane su skupine koje su otvorene`);
+      korak('6 labs, popis studija i ogledni rad');
       // popis studija i ogledni rad iz skupine primjeri; stari zapis iz Labsa se provjerava tek uz skupinu labs
       const lab = await p6.evaluate(async () => {
         const prije = Ucitavanje.spremno('labs');
@@ -288,13 +321,16 @@ for (const [name, url] of targets) {
       await c6.close();
     }
     console.log(`ok   ${name}`);
-  } catch (e) {
+  };
+  try { await Promise.race([tijek(), istek]); } catch (e) {
     failed++;
-    console.error(`FAIL ${name}:`, e.message, errors.length ? errors : '');
+    console.error(`FAIL ${name}: korak "${naziv()}":`, e.message, errors.length ? errors : '');
   }
-  await ctx.close();
+  kraj();
+  await zatvori(ctx);
 }
 server.stop();
-await browser.close();
+await zatvori(browser);
 if (failed) process.exit(1);
 console.log('ucitavanje: svi tokovi prošli');
+process.exit(0);

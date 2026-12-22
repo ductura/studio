@@ -23,6 +23,20 @@ const Recovery11=(()=>{
      req.onsuccess=()=>{if(cancelled)req.result.close();else resolve(req.result);};
    });
  }
+ // Iznimka u povratnom pozivu zahtjeva mora završiti obećanje: WebKit nakon nje ne javi uvijek ni abort ni complete, pa bi
+ // "Spremam lokalnu kopiju" ostalo zauvijek. Omot vrijedi za sve zahtjeve spremišta i njegovih indeksa.
+ function guarded(store,fail){
+   return new Proxy(store,{get(target,key){
+     const value=target[key];if(typeof value!=='function')return value;
+     return (...args)=>{
+       const out=value.apply(target,args);
+       if(key==='index')return guarded(out,fail);
+       if(out&&typeof out.addEventListener==='function')Object.defineProperty(out,'onsuccess',{configurable:true,
+         set(fn){out.addEventListener('success',event=>{try{fn.call(out,event);}catch(e){fail(e);}});}});
+       return out;
+     };
+   }});
+ }
  async function transaction(write,run){
    const db=await open();
    try{
@@ -30,8 +44,9 @@ const Recovery11=(()=>{
        const tx=db.transaction(['list','data','removed'],write?'readwrite':'readonly');
        let answer;
        tx.oncomplete=()=>resolve(answer);tx.onabort=()=>reject(tx.error||Error('aborted'));
-       const list=tx.objectStore('list'),data=tx.objectStore('data'),removed=tx.objectStore('removed');
-       try{run(list,data,removed,value=>{answer=value;});}catch(e){tx.abort();reject(e);}
+       const fail=e=>{reject(e);try{tx.abort();}catch{/* već završena */}};
+       const [list,data,removed]=['list','data','removed'].map(n=>guarded(tx.objectStore(n),fail));
+       try{run(list,data,removed,value=>{answer=value;});}catch(e){fail(e);}
      });
    }finally{db.close();}
  }
