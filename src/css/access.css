@@ -180,6 +180,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] #close{margin:0;background:none}
  #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((100dvh - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
  #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:0;flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
+ /* Studio otvoren iz drugog prozora ima i Natrag: ovdje je samo ikona, a naredbe studija počinju iza nje. */
+ #dialog[data-page=pro10] .back13{justify-content:center;width:var(--hit);height:var(--hit);padding:0}
+ #dialog[data-page=pro10] .back13 span{display:none}
+ #dialog[data-page=pro10]:has(.back13:not([hidden])) .proTop10{padding-left:calc(var(--hit) + 4px)}
  #dialog[data-page=pro10] .proName10{flex:0 1 auto}
  #dialog[data-page=pro10] .proName10 strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  #dialog[data-page=pro10] .proButtons10{flex:none;flex-wrap:nowrap;gap:4px}

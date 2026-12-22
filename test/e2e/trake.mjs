@@ -249,6 +249,12 @@ for (const [width, height] of LANDSCAPE) {
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
+  // Studio otvoren s početnog zaslona ima i gumb Natrag, koji ne smije prekriti ostale naredbe.
+  await page.evaluate(async () => { home11(); await Studiji.open('tech'); });
+  await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas')); await settle(page);
+  if (!await page.evaluate(() => document.querySelector('#dialog .back13').checkVisibility())) problems.push(`${size} uređivač s početnog zaslona: nema gumba Natrag`);
+  await buttons(page, `${size} uređivač s početnog zaslona`, '#dialog', min);
+  await page.evaluate(() => close());
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
   await page.tap('#focus'); await work(page, `${size} bez ometanja`, 'bez ometanja', '#surface', 0.9);
   await page.tap('#focus');
