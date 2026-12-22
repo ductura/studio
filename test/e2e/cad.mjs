@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Izvoz za CAD i 3D ispis iz sučelja: crtanje pokazivačem, izbornik izvoza, datoteke DXF i STL te uvoz STL-a, na mobitelu (390 px) i računalu (1280 px).
+// Izvoz za CAD i 3D ispis iz sučelja: crtanje pokazivačem, izbornik izvoza, datoteke DXF i STL te uvoz obaju, na mobitelu (390 px) i računalu (1280 px).
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/cad.mjs [izgrađena-datoteka.html]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -78,6 +78,27 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
   writeFileSync(join(out, `cad-arch-${width}.dxf`), arch.bytes);
   writeFileSync(join(out, `cad-arch-${width}.json`), await page.evaluate(() => JSON.stringify(doc.strokes)));
 
+  // Izvezeni tehnički nacrt vraća se kao crtež koji se može nastaviti.
+  const importFile = async (option, name, buffer) => {
+    await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#contents').getByRole('button', { name: option }).click()]);
+    await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer });
+  };
+  await importFile(/Nacrt iz CAD programa/, 'kvar.dxf', tech.bytes.subarray(0, 4000));
+  await page.locator('#contents', { hasText: 'DXF datoteka je nepotpuna' }).waitFor();
+  const extra = tech.bytes.toString('utf8').replace('\r\n2\r\nENTITIES\r\n', '\r\n2\r\nENTITIES\r\n0\r\nSPLINE\r\n8\r\n0\r\n');
+  await importFile(/Nacrt iz CAD programa/, 'nosac.dxf', Buffer.from(extra));
+  await page.locator('#contents .stlWarn', { hasText: 'Nije preneseno: 1 (SPLINE 1).' }).waitFor();
+  await page.screenshot({ path: join(out, `cad-uvoz-dxf-${width}.png`) });
+  await page.getByRole('button', { name: 'Uvezi u novu bilješku' }).click();
+  await page.waitForFunction(() => !dialog.open && doc.name === 'nosac');
+  assert.deepEqual(await page.evaluate(() => [doc.studio, ...doc.strokes.filter((s) => s.g).map((s) => s.g + ' ' + Design.details(s))]), ['tech', 'line 50 mm  ·  0°', 'rect 40 × 25 mm', 'circle Ø 20 mm', 'measure 40 mm']);
+  const before = await page.evaluate(() => doc.strokes.length);
+  await draw(page, 'line', [-60, -100], [60, -100]);
+  assert.equal(await page.evaluate(() => doc.strokes.length), before + 1, 'crtanje se nastavlja');
+  await page.evaluate(() => { const b = document.querySelector('#toast'); if (b) b.hidden = true; });
+  await settle(page); await page.screenshot({ path: join(out, `cad-uvezen-nacrt-${width}.png`) });
+
   // 3D: crtež u tehničkom studiju, izvučen u model, izlazi kao STL; ista datoteka se zatim uvozi.
   await studio(page, 'tech');
   await draw(page, 'rect', [-80, -40], [80, 40]);
@@ -95,11 +116,7 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
   const again = await exportAs(page, /Model za 3D ispis/, `cad-izvoz-stl-${width}`);
   assert.ok(again.bytes.equals(solid), 'izbornik daje istu datoteku');
 
-  const importStl = async (name, buffer) => {
-    await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#contents').getByRole('button', { name: /3D model/ }).click()]);
-    await chooser.setFiles({ name, mimeType: 'model/stl', buffer });
-  };
+  const importStl = (name, buffer) => importFile(/3D model/, name, buffer);
   await importStl('kvar.stl', solid.subarray(0, 300));
   await page.locator('#contents', { hasText: 'STL datoteka je oštećena: zapisano je 12 trokuta' }).waitFor();
   await page.screenshot({ path: join(out, `cad-uvoz-kvar-${width}.png`) });
@@ -114,4 +131,4 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
   await ctx.close();
 }
 await browser.close();
-console.log('cad: izvoz crteža i STL prošli na 390 i 1280 px');
+console.log('cad: izvoz i uvoz DXF-a i STL-a prošli na 390 i 1280 px');
