@@ -132,7 +132,7 @@ const Izvoz12=(()=>{
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
      const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
-     const files=codeFiles(media);
+     const files=codeFiles(media),own=Board.sheetOrigins(list);
      if(files){
        const bare=media.kind==='pro10'?[files[media.state.i]]:files;
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
@@ -140,41 +140,42 @@ const Izvoz12=(()=>{
        rows.at(-1).hidden=Studiji.hiddenIn(media);
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
-       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(media.ai?' · navedeno: iz AI alata':''),
+       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(own.length?' · navedeno: iz AI alata':''),
          async(included,trim)=>{
-           const cut=!included&&Pro10.held(media.mode,media.state),shown=await leaving(media,cut,trim),data={source:source(shown),...told(media.ai)};
+           const cut=!included&&Pro10.held(media.mode,media.state),shown=await leaving(media,cut,trim),data={source:source(shown),...told(own)};
            if(model){const g=await geometry(shown);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),media.ai),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
-         },events,media.ai);
+           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),own),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
+         },events,own);
        rows.at(-1).data=Pro10.held(media.mode,media.state);rows.at(-1).hidden=Studiji.hiddenIn(media);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
-       add('Skice, modeli i kôd',kind,naziv,
+       add('Skice, modeli i kôd',kind,naziv+(own.length?' · navedeno: iz AI alata':''),
          async()=>{
            await Media.load({strokes:list});
            const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(pdf?'stranica.png':kind==='ink'?'rukopis.png':'skica.png',shot)];
            if(!pdf&&!list.some(s=>s.tool==='eraser')){
              try{assets.push({name:kind==='ink'?'rukopis.svg':'skica.svg',type:'image/svg+xml',bytes:utf8(Design.svg(list,d.studio,d.ratio||50,palette[1]))});}catch{}
            }
-           return {kind,title:naziv,data:{units:d.studio||null,ratio:d.ratio||null},assets};
-         },events);
+           return {kind,title:mark(naziv,own),data:{units:d.studio||null,ratio:d.ratio||null,...told(own)},assets};
+         },events,own);
      }
    }
    if(d.board?.length){
-     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?.has?id.has(e.id):id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
+     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?.has?id.has(e.id):id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'})),prompts=Board.promptMap(d.board);
      if(live.size){
-       const all=Array.from(live,([id,item])=>({op:'add',id,item})),ai=Board.withPrompt(d.board,live);
+       const all=Array.from(live,([id,item])=>({op:'add',id,item})),ai=Board.withPrompt(prompts,live),parts=new Map();
+       for(const e of d.board){const o=e.item?.ai;if(o){if(!parts.has(o.id))parts.set(o.id,new Set());parts.get(o.id).add(e.id);}}
        add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:mark('Platno',ai),data:told(ai),assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''),ai);
        // AI crtež ide kao jedna slika s oznakom: njegovi se natpisi ne nude kao tekst za rad.
        for(const {origin,items} of Board.origins(live)){
          if([...items.values()].every(p=>p.src))continue;
-         const own=Board.withPrompt(d.board,items),part=Array.from(items,([id,item])=>({op:'add',id,item})),title=own[0].title||'Crtež s platna';
-         add('Platno','image','Crtež · „'+title+'” · navedeno: iz AI alata',async()=>{await warmBoard(part);return {kind:'image',title:mark(title,own),data:told(own),assets:[pngAsset('crtez.png',boardShot(part,1800).toDataURL('image/png'))]};},ops(new Set(d.board.filter(e=>e.item?.ai?.id===origin.id).map(e=>e.id))),own);
+         const own=Board.withPrompt(prompts,items),part=Array.from(items,([id,item])=>({op:'add',id,item})),title=own[0].title||'Crtež s platna';
+         add('Platno','image','Crtež · „'+title+'” · navedeno: iz AI alata',async()=>{await warmBoard(part);return {kind:'image',title:mark(title,own),data:told(own),assets:[pngAsset('crtez.png',boardShot(part,1800).toDataURL('image/png'))]};},ops(parts.get(origin.id)),own);
        }
      }
      for(const [id,p] of live){
        if(p.ai&&!p.src)continue;
-       const ai=p.ai?Board.withPrompt(d.board,new Map([[id,p]])):null;
+       const ai=p.ai?Board.withPrompt(prompts,new Map([[id,p]])):null;
        if(p.kind==='text'){
          const title=p.text.split('\n')[0].replace(/\s+/g,' ').trim().slice(0,60)||'Bilješka';
          add('Platno','text','Bilješka s platna · „'+title+'”',async()=>({kind:'text',title,data:{format:'ductura-tekst-1',paragraphs:p.text.split('\n').filter(t=>t.trim()).map(text=>({style:'p',text}))}}),ops(id));

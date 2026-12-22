@@ -13,9 +13,9 @@ const PyPokretac=(()=>{
   'Iterator Proxy Reflect DisposableStack AsyncDisposableStack decodeURI decodeURIComponent encodeURI encodeURIComponent escape unescape '+
   'eval isFinite isNaN globalThis self console setTimeout clearTimeout setInterval clearInterval queueMicrotask structuredClone '+
   'TextEncoder TextDecoder atob btoa performance crypto WebAssembly addEventListener removeEventListener dispatchEvent').split(' ');
- const MAX={znakova:200000,redaka:5000,poruka:6000,unosa:200};
+ const MAX={znakova:200000,redaka:5000,celija:10,slika:5000,poruka:6000,unosa:200};
 
- // Sljedeće dvije funkcije šalju se radniku kao tekst: ne smiju koristiti ništa izvan sebe.
+ // Sljedeće funkcije šalju se radniku kao tekst: ne smiju koristiti ništa izvan sebe.
  function zastiti(dopusteno){
   'use strict';
   const smije=new Set(dopusteno),kljucevi=o=>Object.getOwnPropertyNames(o).filter(k=>!smije.has(k)),lanac=[];
@@ -24,18 +24,33 @@ const PyPokretac=(()=>{
   // Jedino što se u Chromeu ne da ukloniti su dva broja (TEMPORARY, PERSISTENT); broj ne daje pristup ničemu.
   return lanac.flatMap(o=>kljucevi(o).filter(k=>typeof Object.getOwnPropertyDescriptor(o,k).value!=='number'));
  }
- function okolinaJS(p,zastiti){
+ // Zajednička mjera ispisa: tekst, tablice i slike troše isti broj redaka i znakova. Koristi je radnik (da ne zatrpa
+ // stranicu porukama) i stranica (jer poruke radnika ne smatra pouzdanima). Ćelija stoji najmanje max.celija znakova, a
+ // slika max.slika, jer stranicu opterećuju i kad su prazne. Kad nešto odreže, jednom javi 'skraceno'.
+ function mjera(max,salji){
+  let znakova=0,redaka=0,skraceno=false;
+  const puno=()=>redaka>=max.redaka||znakova>=max.znakova,dosta=()=>{if(!skraceno){skraceno=true;salji({t:'skraceno'});}};
+  const cijena=r=>r.reduce((n,x)=>n+Math.max(max.celija,x.length),0);
+  return d=>{
+   if(d.t==='skraceno'||puno())return dosta();
+   if(d.t==='tablica'){
+    const s=d.s.slice(0,32).map(x=>String(x).slice(0,200)),r=[];znakova+=cijena(s);
+    const ulaz=d.r.slice(0,200);
+    for(const x of ulaz){if(puno())break;const q=x.slice(0,32).map(v=>String(v).slice(0,500));r.push(q);znakova+=cijena(q);redaka++;}
+    salji({...d,s,r});if(r.length<ulaz.length)dosta();
+   }else if(d.t==='slika'){znakova+=max.slika;redaka++;salji(d);}
+   else{const s=d.s.slice(0,max.znakova-znakova);znakova+=s.length+1;redaka++;salji({...d,s});if(s.length<d.s.length)dosta();}
+  };
+ }
+ function okolinaJS(p,zastiti,mjera){
   'use strict';
   const g=globalThis,salji=g.postMessage.bind(g),kasnije=g.setTimeout.bind(g),ponavljaj=g.setInterval.bind(g),
    prekini=g.clearTimeout.bind(g),slusaj=g.addEventListener.bind(g),sada=performance.now.bind(performance);
   const ostalo=zastiti(p.dopusteno);
   if(ostalo.length){salji({t:'izolacija',s:ostalo.slice(0,20).join(', ')});throw Error('izolacija');}
-  let znakova=0,redaka=0,skraceno=false,glavni=false,gotov=false,uvlaka='';
+  const pokazi=mjera(p.max,salji);let glavni=false,gotov=false,uvlaka='';
   const cekaju=new Set(),satovi=new Map();
-  function pisi(v,s){
-   if(redaka>=p.max.redaka||znakova>=p.max.znakova){if(!skraceno){skraceno=true;salji({t:'skraceno'});}return;}
-   s=(uvlaka+s).slice(0,p.max.znakova-znakova);znakova+=s.length+1;redaka++;salji({t:'ispis',v,s});
-  }
+  const pisi=(v,s)=>pokazi({t:'ispis',v,s:uvlaka+s});
   function opis(x,d=0,put=[]){
    if(typeof x==='string')return d?JSON.stringify(x):x;
    if(typeof x==='bigint')return x+'n';
@@ -61,7 +76,7 @@ const PyPokretac=(()=>{
    const stupci=[],slozen=r=>r!==null&&typeof r==='object';
    for(const [,r] of ulaz)if(slozen(r))for(const k of Object.keys(r))if(!stupci.includes(k)&&stupci.length<30)stupci.push(k);
    const vr=ulaz.some(([,r])=>!slozen(r));
-   salji({t:'tablica',s:['#',...stupci,...(vr?['vrijednost']:[])],n:ulaz.length,
+   pokazi({t:'tablica',s:['#',...stupci,...(vr?['vrijednost']:[])],n:ulaz.length,
     r:ulaz.slice(0,200).map(([i,r])=>[String(i),...stupci.map(k=>slozen(r)&&k in r?opis(r[k]):''),...(vr?[slozen(r)?'':opis(r)]:[])])});
   }
   const log=ispis('o'),err=ispis('e'),nista=()=>{};
@@ -101,11 +116,12 @@ const PyPokretac=(()=>{
  }
 
  // SQL: ista zaštita, zatim SQLite (sql-wasm.js iz dodatka). Kod učenika ovdje nije JavaScript, nego podatak.
- function okolinaSQL(p,zastiti){
+ function okolinaSQL(p,zastiti,mjera){
   'use strict';
   const g=globalThis,salji=g.postMessage.bind(g),slusaj=g.addEventListener.bind(g);
   const ostalo=zastiti(p.dopusteno);
   if(ostalo.length){salji({t:'izolacija',s:ostalo.slice(0,20).join(', ')});throw Error('izolacija');}
+  const pokazi=mjera(p.max,salji);
   const ime=s=>'"'+s.replaceAll('"','""')+'"';
   const prikaz=v=>v===null?'NULL':v instanceof Uint8Array?'[blob, '+v.length+' B]':String(v);
   // Redak prve naredbe u ostatku skripte: preskače praznine i komentare na početku.
@@ -119,7 +135,7 @@ const PyPokretac=(()=>{
     if(!t.redci.length)continue;
     const st=db.prepare('INSERT INTO '+ime(t.ime)+' VALUES ('+t.stupci.map(()=>'?').join(',')+')');
     db.exec('BEGIN');for(const r of t.redci)st.run(r);db.exec('COMMIT');st.free();
-    salji({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+' · '+t.redci.length+' redaka'});
+    pokazi({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+' · '+t.redci.length+' redaka'});
    }
    return db;
   }
@@ -136,13 +152,13 @@ const PyPokretac=(()=>{
      if(stupci.length){
       const r=[];let n=0;
       while(st.step()){if(n<200)r.push(st.get().map(prikaz));n++;}
-      salji({t:'tablica',s:stupci,r,n});
+      pokazi({t:'tablica',s:stupci,r,n});
      }else{
       st.step();
       const n=db.exec('SELECT total_changes()')[0].values[0][0]-prije;
       const m=/^\w+(?:\s+(?:TEMP|TEMPORARY|UNIQUE|TABLE|VIEW|INDEX|TRIGGER)\b)*/i.exec(p.kod.slice(mjesto));
       const rijec=(m?m[0]:'Naredba').toUpperCase().replace(/\s+/g,' ');
-      salji({t:'ispis',v:'o',s:rijec+(/^(INSERT|UPDATE|DELETE|REPLACE|WITH)/.test(rijec)?' · promijenjeno redaka: '+n:' · izvršeno')});
+      pokazi({t:'ispis',v:'o',s:rijec+(/^(INSERT|UPDATE|DELETE|REPLACE|WITH)/.test(rijec)?' · promijenjeno redaka: '+n:' · izvršeno')});
      }
     }
     db.close();
@@ -233,26 +249,26 @@ const PyPokretac=(()=>{
  // Python se učitava nekoliko sekundi. Dok program čeka unos, sučelje ovako unaprijed pripremi radnik za ponavljanje.
  function pripremiPython({dodatak,sjeme}){
   const {'python.js':lib,...paket}=dodatak;
-  const w=radnik('('+PyPython.okolina+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,brava:PyPython.BRAVA,pomoc:PyPython.POMOC,crtanje:PyPython.CRTANJE})+','+zastiti+');\n'+new TextDecoder().decode(lib)),red=[];
+  const w=radnik('('+PyPython.okolina+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,brava:PyPython.BRAVA,pomoc:PyPython.POMOC,crtanje:PyPython.CRTANJE})+','+zastiti+','+mjera+');\n'+new TextDecoder().decode(lib)),red=[];
   for(const vrsta of ['onmessage','onerror'])w[vrsta]=e=>{e.preventDefault();red.push([vrsta,e]);};
   w.postMessage({paket},Object.values(paket));
   return {w,red,zaustavi:()=>w.terminate()};
  }
  // na(dogadaj): spremno (samo Python), ispis, tablica, slika, skraceno, unos, greska, izolacija, gotovo. Nakon unos, greska, izolacija i gotovo radnik je ugašen.
- // Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
+ // na se nikad ne zove prije nego što pokreni vrati rezultat. Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
  // dodatak: {ime datoteke: ArrayBuffer} iz PyDodaci.citaj, samo za jezike koji ga traže.
  function pokreni({kod,ime='',jezik='js',dodatak,spreman,datoteke=[],unosi=[],sjeme=1,na}){
   let w=null,ziv=true,n=0,pomak=0;
   const ugasi=()=>{ziv=false;w?.terminate();w=null;};
   const javi=d=>{if(!ziv)return;if(!['ispis','tablica','slika','skraceno','spremno'].includes(d.t))ugasi();na(d);};
-  const zadnji=kod.split('\n').length;
+  const zadnji=kod.split('\n').length,propusti=mjera(MAX,javi);
   function slusaj(){
    w.onmessage=e=>{
     const d=poruka(e.data);
     if(!ziv||!d)return;
     if(++n>MAX.poruka)return javi({t:'greska',s:'Previše ispisa',l:0});
     if(d.t==='greska')d.l=d.l>pomak?Math.min(d.l-pomak,zadnji):0;
-    javi(d);
+    if(['ispis','tablica','slika','skraceno'].includes(d.t))propusti(d);else javi(d);
    };
    w.onerror=e=>{e.preventDefault();javi({t:'greska',s:String(e.message||'Radnik se nije pokrenuo').slice(0,2000),l:0});};
   }
@@ -261,14 +277,17 @@ const PyPokretac=(()=>{
    try{tablice=datoteke.filter(([ime,t])=>/\.csv$/i.test(ime)&&t.trim()).map(([ime,t])=>csv(t,ime));}
    catch(x){queueMicrotask(()=>javi({t:'greska',s:x.message,l:0}));return {zaustavi:ugasi};}
    // Imena knjižnice podižu se prije zaštite, pa su izričito dopuštena.
-   w=radnik('('+okolinaSQL+')('+JSON.stringify({dopusteno:[...DOPUSTENO,'initSqlJs','initSqlJsPromise'],kod,tablice})+','+zastiti+');\n'+new TextDecoder().decode(dodatak['sql-wasm.js']));
+   w=radnik('('+okolinaSQL+')('+JSON.stringify({dopusteno:[...DOPUSTENO,'initSqlJs','initSqlJsPromise'],max:MAX,kod,tablice})+','+zastiti+','+mjera+');\n'+new TextDecoder().decode(dodatak['sql-wasm.js']));
    slusaj();w.postMessage(dodatak);
    return {zaustavi:ugasi};
   }
   if(jezik==='python'){
    const r=spreman||pripremiPython({dodatak,sjeme});w=r.w;slusaj();
-   for(const [vrsta,e] of r.red)if(ziv)w[vrsta](e);
-   if(ziv)w.postMessage({kod,ime,datoteke,unosi});
+   // Događaji koji su stigli prije pokretanja javljaju se tek kad pozivatelj dobije {zaustavi}: na ih smije dočekati novim pokretanjem.
+   queueMicrotask(()=>{
+    for(const [vrsta,e] of r.red)if(ziv)w[vrsta](e);
+    if(ziv)w.postMessage({kod,ime,datoteke,unosi});
+   });
    return {zaustavi:ugasi};
   }
   const l=zabranjeno(kod);
@@ -276,7 +295,7 @@ const PyPokretac=(()=>{
   else w=sintaksa(kod,x=>{
    if(!ziv)return;
    if(x.length)return javi({t:'greska',s:x[0],l:Math.min(x[1]||0,zadnji)});
-   const uvod='('+okolinaJS+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,unosi,datoteke})+','+zastiti+');(function(){\n';
+   const uvod='('+okolinaJS+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,unosi,datoteke})+','+zastiti+','+mjera+');(function(){\n';
    pomak=uvod.split('\n').length-1;
    w=radnik(uvod+kod+'\n}).call(globalThis);');
    slusaj();w.postMessage(0);
@@ -321,6 +340,6 @@ const PyPokretac=(()=>{
  function objasni(s){for(const [r,f] of [...(typeof PyPython==='undefined'?[]:PyPython.OBJASNJENJA),...OBJASNJENJA]){const m=r.exec(s);if(m)return f(m);}return '';}
 
  const jezik=ime=>/\.m?js$/i.test(ime)?'js':/\.sql$/i.test(ime)?'sql':/\.py$/i.test(ime)?'python':'';
- return {DOPUSTENO,MAX,zastiti,zabranjeno,csv,poruka,slikaValja,pokreni,pripremiPython,objasni,jezik};
+ return {DOPUSTENO,MAX,zastiti,mjera,zabranjeno,csv,poruka,slikaValja,pokreni,pripremiPython,objasni,jezik};
 })();
 if(typeof module!=='undefined')module.exports=PyPokretac;

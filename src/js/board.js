@@ -16,8 +16,14 @@ const Board=(()=>{
    if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>120||typeof o.tool!=='string'||!o.tool||o.tool.length>60||!Number.isSafeInteger(o.at)||o.at<0||o.at>8.64e15||
      o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>100)||
      Object.keys(o).some(k=>!['id','tool','at','prompt','title'].includes(k)))throw Error('origin');
+   // Uvezeni naziv prolazi isto čišćenje kao upisani: nevidljivi i usmjerivački znakovi ne smiju sakriti ni preokrenuti izjavu.
+   o.tool=toolName(o.tool)||'alat bez čitljivog naziva';
+   if(o.title!==undefined&&!(o.title=plainLine(o.title)))delete o.title;
    return o;
  }
+ const plainLine=t=>t.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115f\u1160\u2800\u3164\uffa0]/gu,' ').replace(/\s+/g,' ').trim();
+ // Naziv AI alata kako ga je student upisao; prazan tekst ako u njemu nema nijednog slova ni broja.
+ const toolName=t=>{const s=plainLine(String(t||'')).slice(0,60).trim();return /[\p{L}\p{N}]/u.test(s)?s:'';};
  const originText=o=>'navedeno: iz AI alata · '+o.tool+' · '+new Date(o.at).toLocaleDateString('hr-HR');
  // Skupine vidljivih elemenata po umetanju: {origin, items}.
  function origins(items){
@@ -27,17 +33,38 @@ const Board=(()=>{
  }
  // Oznaka ispod svake skupine. Računa se iz elemenata, pa se ne može zasebno obrisati i ide u svaku sliku platna.
  const notes=items=>origins(items).map(g=>{const b=frame(g.items),text=originText(g.origin);return {text,x:b.x,y:b.y+b.h/2+26,w:Math.max(150,text.length*8.2),h:22};});
- function promptOf(log,id){
-   for(const e of log||[])if(e.item?.ai?.id===id&&e.item.ai.prompt)return e.item.ai.prompt;
-   return '';
+ // Upiti iz dnevnika po umetanju, u jednom prolazu.
+ function promptMap(log){
+   const map=new Map();
+   for(const e of log||[]){const o=e.item?.ai;if(o?.prompt&&!map.has(o.id))map.set(o.id,o.prompt);}
+   return map;
  }
+ const promptOf=(log,id)=>promptMap(log).get(id)||'';
  // Zapis podrijetla za sliku, skicu ili paket: svaki uz upit koji je Studio složio.
- const withPrompt=(log,items)=>origins(items).map(({origin:o})=>{const prompt=o.prompt||promptOf(log,o.id);return {...o,...(prompt?{prompt}:{})};});
+ // `log` je dnevnik ili već izračunat promptMap (kad se zove za svaki crtež posebno).
+ function withPrompt(log,items){
+   const map=log instanceof Map?log:promptMap(log);
+   return origins(items).map(({origin:o})=>{const prompt=o.prompt||map.get(o.id);return {...o,...(prompt?{prompt}:{})};});
+ }
+ // Podrijetlo svega na listu: potez, gumica ili nova slika povrh AI crteža ne uklanjaju izjavu.
+ function sheetOrigins(strokes){
+   const map=new Map();
+   for(const s of strokes)for(const o of s.media?.ai||[])if(!map.get(o.id)?.prompt)map.set(o.id,o);
+   return [...map.values()];
+ }
+ // Slika smije nositi najviše 40 zapisa (Media.validate); višak se spaja u zadnji.
+ const fit=list=>list.length>40?[...list.slice(0,39),mergeOrigin(list.slice(39),list[39].id)]:list;
  // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
  function prompts(d){
-   const ids=new Set(),add=o=>{if(o?.prompt)ids.add(o.id);};
-   for(const e of d.board||[])add(e.item?.ai);
-   for(const s of d.strokes||[])for(const o of s.media?.ai||[])add(o);
+   const ids=new Set(),stack=[d.board,d.strokes,d.audit,d.retakes].filter(Boolean);
+   while(stack.length){
+     const v=stack.pop();
+     if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)if(q&&typeof q==='object')stack.push(q);continue;}
+     for(const k of Object.keys(v)){
+       const q=v[k];if(!q||typeof q!=='object'||k==='p'||k==='points'||k==='state')continue;
+       if(k==='ai'){for(const o of [q].flat())if(o?.prompt)ids.add(o.id);}else stack.push(q);
+     }
+   }
    return ids.size;
  }
  const tell=(d,parent)=>{const n=prompts(d);if(n)el('p','Kopija sadrži i upite za AI alat (ukupno '+n+'), s nazivom alata i vremenom, i za crteže koje si poslije uklonio.',parent);};
@@ -104,19 +131,26 @@ const Board=(()=>{
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
  }
+ // Pogođeni objekt pobjeđuje onaj koji je samo u blizini: na umanjenom platnu kraj veze je nekoliko piksela od sredine okvira.
  function hit(items,x,y,gap=5){
+   let near='';
    for(const [id,p] of [...items].reverse()){
-     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r);
-     if(Math.abs(u*a+v*b)>p.w/2+gap||Math.abs(v*a-u*b)>p.h/2+gap)continue;
+     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r),q=u*a+v*b,z=v*a-u*b;
+     const over=Math.max(Math.abs(q)-p.w/2,Math.abs(z)-p.h/2);
+     if(over>gap)continue;
+     let direct=over<=0;
      // Izlomljena veza zauzima velik pravokutnik: pogađa se samo uz crtu, da ne prekrije ono što je unutar nje.
      if(p.link){
-       const q=u*a+v*b,z=v*a-u*b;
-       if(!p.points.some((n,i)=>{const m=p.points[Math.max(0,i-1)],dx=n[0]-m[0],dy=n[1]-m[1],t=Math.max(0,Math.min(1,((q-m[0])*dx+(z-m[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m[0]+dx*t-q,m[1]+dy*t-z)<=gap+4;}))continue;
+       const far=Math.min(...p.points.map((n,i)=>{const m=p.points[Math.max(0,i-1)],dx=n[0]-m[0],dy=n[1]-m[1],t=Math.max(0,Math.min(1,((q-m[0])*dx+(z-m[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m[0]+dx*t-q,m[1]+dy*t-z);}));
+       if(far>gap+4)continue;
+       direct=far<=gap*.3;
      }
-     return id;
+     if(direct)return id;
+     near||=id;
    }
-   return '';
+   return near;
  }
+
  // Okvir svih elemenata; uz elemente iz AI alata obuhvaća i oznaku ispod njih.
  function bounds(items){
    const b=frame(items);let any=false;
@@ -172,7 +206,7 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
