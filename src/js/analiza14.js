@@ -205,15 +205,16 @@ function study(raw,values,a,b){
  }
  return out;
 }
-// Lines the graph approaches: {x} vertical, {k,l,side} for x -> side·∞.
+// Lines the graph approaches: {x} vertical, {k,l,side} for x -> side·∞. l is the limit of 2f(x) - f(2x), where kx cancels,
+// so an inexact slope such as 1/3 does not spoil it.
 function asymptotes(s){
- const out=s.breaks.filter(q=>q.kind==='pole').map(q=>({x:q.x})),w=s.g.wide,clean=v=>+v.toPrecision(11);
+ const out=s.breaks.filter(q=>q.kind==='pole').map(q=>({x:q.x})),w=s.g.wide,clean=({v,err})=>{const q=rational(v,200,Math.min(1e-8,20*err+1e-11));return q?q[0]/q[1]:+v.toPrecision(11);};
  for(const side of [1,-1]){
-  const at=(f,by=()=>1)=>limit0(h=>f(side/h),true,h=>s.g.noise(side/h)*by(h)),L=at(w);
-  if(L.v!==undefined)out.push({k:0,l:clean(L.v),side});
+  const at=(f,noise=x=>s.g.noise(x))=>limit0(h=>f(side/h),true,h=>noise(side/h)),L=at(w);
+  if(L.v!==undefined)out.push({k:0,l:clean(L),side});
   else if(L.inf){
-   const k=at(x=>w(x)/x,h=>h);if(k.v===undefined||k.v===0)continue;
-   const m=clean(k.v),l=at(x=>w(x)-m*x);if(l.v!==undefined)out.push({k:m,l:clean(l.v),side});
+   const k=at(x=>w(x)/x,x=>s.g.noise(x)/Math.abs(x));if(k.v===undefined||k.v===0)continue;
+   const l=at(x=>2*w(x)-w(2*x),x=>2*s.g.noise(x)+s.g.noise(2*x));if(l.v!==undefined)out.push({k:clean(k),l:clean(l),side});
   }
  }
  return out;

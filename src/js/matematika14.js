@@ -38,7 +38,7 @@ function formula(parent,...parts){
  box.setAttribute('aria-label',parts.map(p=>typeof p==='string'?p:Array.isArray(p)?p.map(r=>r.map(M.text).join('; ')).join(' | '):p.nodeType?p.textContent:I.plain(p)).join(''));
  box.append(m);return box;
 }
-const exactly=v=>{const c=A.closed(v);return c?c+' ≈ '+N(v):N(v);},range=(l,r)=>'('+N(l,5)+'; '+N(r,5)+')';
+const exactly=v=>{const c=A.closed(v);return c?c+' ≈ '+N(v):N(v);},short=v=>A.closed(v)||N(v),slope=k=>k===1?'':short(k).includes('/')?'('+short(k)+')':short(k),range=(l,r)=>'('+N(l,5)+'; '+N(r,5)+')';
 const limitText=l=>l.v!==undefined?exactly(l.v):l.inf?l.inf>0?'+∞':'−∞':l.none?'ne postoji (funkcija ondje nije definirana)':'ne mogu pouzdano odrediti';
 
 function mount(ui){
@@ -172,7 +172,7 @@ function mount(ui){
  function showStudy(){
   const o=R.tour(r);if(o.error)return problem(o);const f=o.q.name,pt=p=>'('+exactly(p.x)+'; '+exactly(p.y)+')',or=(l,t)=>l.length?l:t,spans=(l,s)=>l.filter(q=>q.s===s).map(q=>range(q.l,q.r)).join(', ');
   const breaks=o.breaks.filter(q=>q.kind!=='smooth'&&q.kind!=='wild').map(q=>'x = '+exactly(q.x)+': '+({pole:'okomita asimptota',hole:'rupa, limes je '+N(q.y),jump:'skok'+(q.left.v!==undefined&&q.right.v!==undefined?' s '+N(q.left.v)+' na '+N(q.right.v):''),edge:'rub područja definicije',point:'izdvojena točka'})[q.kind]+(q.defined?'':' (nije u domeni)'));
-  const lines=o.lines.map(l=>l.x!==undefined?'x = '+exactly(l.x):'y = '+(l.k?(l.k===1?'':l.k===-1?'−':N(l.k))+'x'+(l.l?(l.l<0?' − ':' + ')+N(Math.abs(l.l)):''):exactly(l.l))+(l.side>0?' (desno)':' (lijevo)'));
+  const lines=o.lines.map(l=>l.x!==undefined?'x = '+exactly(l.x):'y = '+(l.k?(l.k<0?'−':'')+slope(Math.abs(l.k))+'x'+(l.l?(l.l<0?' − ':' + ')+short(Math.abs(l.l)):''):exactly(l.l))+(l.side>0?' (desno)':' (lijevo)'));
   const rise=spans(o.monotone,1),fall=spans(o.monotone,-1),up=spans(o.bend,1),down=spans(o.bend,-1);
   for(const w of o.warnings)say(result,w,'mat14error');
   facts([['Prekidi i rubovi domene',or(breaks,'nema')],['Parnost',o.parity||'ni parna ni neparna'],['Nultočke',or([...o.zeros.map(x=>exactly(x)),...o.zeroSpans.map(q=>'cijeli interval '+range(...q))],'nema')],
