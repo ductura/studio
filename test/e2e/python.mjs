@@ -77,7 +77,7 @@ try {
       if (v === '3') await slika('unos');
       await gumb('Unesi').click(); await page.waitForFunction(() => document.querySelector('.pyUnos').hidden);
     }
-    await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/);
+    await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/, `stanje: ${await stanje.innerText()} | greška: ${await greska.innerText()}`);
 
     // Pogreške: redak i objašnjenje; paket kojeg nema na uređaju upućuje na dodatak.
     await pokreni('x = 1\n\ndef f(a):\n    return a / 0\n\nf(x)\n', true);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { commands, seconds, split, forBrowser, PREGLEDNICI } from '../scripts/e2e.mjs';
+import { commands, seconds, split, forBrowser, PREGLEDNICI, NOCNI_WEBKIT, PYTHON_U_WEBKITU } from '../scripts/e2e.mjs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const script = JSON.parse(read('package.json')).scripts['test:e2e'], list = commands(script);
@@ -29,7 +29,7 @@ test('WebKit i Firefox: svaki dio ima svoj posao, nijedan test nije izostavljen'
   assert.match(job, /preglednik: \[webkit, firefox\]/); assert.match(job, /fail-fast: false/);
   assert.deepEqual(/dio: \[([^\]]*)\]/.exec(job)[1].split(', '), Object.keys(PREGLEDNICI));
   assert.match(job, /node scripts\/e2e\.mjs --preglednik \$\{\{ matrix\.dio \}\}/);
-  const both = ['preglednici.mjs', 'smoke.mjs', 'izvoz-privatnost.mjs', 'ucitavanje.mjs', 'povijest.mjs 20', 'pohrana-utrka.mjs', 'pohrana-segmenti.mjs', 'kartice-utrka.mjs', 'pokretanje.mjs', 'python.mjs', 'python-safari.mjs'].map((t) => 'node test/e2e/' + t);
+  const both = ['preglednici.mjs', 'smoke.mjs', 'izvoz-privatnost.mjs', 'ucitavanje.mjs', 'povijest.mjs 20', 'pohrana-utrka.mjs', 'pohrana-segmenti.mjs', 'kartice-utrka.mjs', 'pokretanje.mjs', 'python-safari.mjs'].map((t) => 'node test/e2e/' + t);
   const run = (engine) => Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, engine));
   assert.deepEqual(both.filter((t) => !run('firefox').includes(t)), []);
   assert.deepEqual([...both, 'node test/e2e/trake.mjs --lezece', 'node test/e2e/safari-traka.mjs', 'node test/e2e/platno-dodir.mjs'].filter((t) => !run('webkit').includes(t)), []);
@@ -43,3 +43,16 @@ test('ci-ok čeka svaki posao, pa i svaki koji pokreće preglednik', () => {
   assert.deepEqual(browsers, ['e2e', 'preglednici']);
   assert.deepEqual(names.filter((n) => n !== 'ci-ok').sort(), [...needs].sort());
 });
+
+test('python.mjs u WebKitu vrti se na točno jednom mjestu, a u PR CI se vraća sa sklopkom', () => {
+  const python = 'node test/e2e/python.mjs', pr = Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, 'webkit'));
+  const nocni = read('.github/workflows/e2e-sporo.yml');
+  assert.equal(pr.filter((t) => t === python).length + NOCNI_WEBKIT.filter((t) => t === python).length, 1);
+  assert.equal(PYTHON_U_WEBKITU, /const PYTHON_U_WEBKITU=true\b/.test(read('src/js/py-dodaci.js')));
+  assert.match(read('src/js/py-dodaci.js'), /const PYTHON_U_WEBKITU=(true|false);/, 'sklopku čita scripts/e2e.mjs');
+  assert.equal(pr.includes(python), PYTHON_U_WEBKITU);
+  assert.match(nocni, /^ {4}- cron:/m); assert.match(nocni, /run: node scripts\/e2e\.mjs --nocni-webkit$/m);
+  assert.doesNotMatch(read('.github/workflows/ci.yml'), /--nocni-webkit/);
+  assert.ok(Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, 'firefox')).includes(python));
+});
+
