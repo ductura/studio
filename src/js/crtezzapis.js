@@ -147,7 +147,7 @@ const CrtezZapis=(()=>{
  }
  // Naziv iz zapisa uspoređuje se bez kvačica, razmaka, crtica i velikih slova („žaruljica”, „strujni izvor”, „IPE300”).
  // Razmak i crtica ispuštaju se samo između slova ili brojki, pa „-gore” ostaje nepoznato.
- const plain=v=>v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d').trim().replace(/(?<=[\p{L}\p{N}])[\s_-]+(?=[\p{L}\p{N}])/gu,'');
+ const plain=v=>v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d').trim().replace(/([\p{L}\p{N}])[\s_-]+(?=[\p{L}\p{N}])/gu,'$1');
  // Drugi nazivi s istim, nedvosmislenim značenjem.
  const ALIAS={naponskiizvor:'izvor',zarulja:'zaruljica',otpor:'otpornik',premadolje:'dolje',premagore:'gore',premalijevo:'lijevo',premadesno:'desno'};
  const match=(v,keys)=>{if(typeof v!=='string')return;const p=plain(v),want=Object.hasOwn(ALIAS,p)?ALIAS[p]:p;return keys.find(key=>plain(key)===want);};
