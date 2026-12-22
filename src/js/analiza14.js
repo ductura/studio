@@ -28,6 +28,18 @@ function rational(v,max=1000,tol=1e-12){
 }
 // Exact proof by rational arithmetic that the expression is 0 at p/q.
 function proved(raw,[p,q]){const n=I().literal,e=I().exact(I().substitute(raw,'x',{t:'div',a:n(p),b:n(q)}));return !!e&&e.t==='num'&&+e.s===0;}
+// Only numbers, x, + - · / and whole powers: there the proof is possible for every fraction.
+const plainOps=r=>r.t==='num'||r.t==='sym'&&r.n==='x'||(['par','neg','add','sub','mul','div'].includes(r.t)||r.t==='pow'&&r.b.t==='num'&&/^\d+$/.test(r.b.s))&&plainOps(r.a)&&(!r.b||plainOps(r.b))||r.t==='call'&&plainOps(r.b)||r.t==='mask'&&plainOps(r.a);
+// Best fractions beside v from its continued fraction, at most 60, with denominators up to 1000.
+function beside(v){
+ let a=Math.floor(v),p0=1,q0=0,p=a,q=1,r=v-a;const out=[[p,q],[p+1,1]];
+ while(r>1e-12&&out.length<60){
+  a=Math.floor(1/r);r=1/r-a;
+  for(let j=Math.max(1,a-9);j<=a&&j*q+q0<=1000;j++)out.push([j*p+p0,j*q+q0]);
+  [p0,p]=[p,a*p+p0];[q0,q]=[q,a*q+q0];if(q>1000)break;
+ }
+ return out.slice(0,60);
+}
 // ---------- zeros ----------
 const GRID=1200;
 // Zeros of g on [a,b]: single points and whole intervals where g is 0. extra are points that must be in the grid, stops are
@@ -35,8 +47,8 @@ const GRID=1200;
 // only shows a sign: beside a pole the rounding error is large and a value inside it proves nothing.
 function roots(g,a,b,extra=[],stops=[]){
  const step=(b-a)/GRID,steep=stops.filter(q=>q.kind!=='smooth'),deep=Math.max(1,Math.min(12,Math.floor(400/steep.length)));
- const beside=new Set(steep.flatMap(q=>Array.from({length:2*deep},(_,i)=>q.x+(i%2?1:-1)*step*4**-(1+(i>>1)))));for(const x of extra)beside.delete(x);
- const xs=uniq([...Array.from({length:GRID+1},(_,i)=>a+i*step),b,...[...extra,...beside].filter(x=>x>=a&&x<=b)],0);
+ const near0=new Set(steep.flatMap(q=>Array.from({length:2*deep},(_,i)=>q.x+(i%2?1:-1)*step*4**-(1+(i>>1)))));for(const x of extra)near0.delete(x);
+ const xs=uniq([...Array.from({length:GRID+1},(_,i)=>a+i*step),b,...[...extra,...near0].filter(x=>x>=a&&x<=b)],0);
  const no=new Set(banned(stops)),gone=x=>stops.some(q=>q.x===x||!q.defined&&near(q.x,x,1e-12)),sign=x=>no.has(x)?null:signOf(g,x);
  const points=[],spans=[],unsure=[];let last=null,zero=[],prior=null,broken=false;
  const zeroEnd=(z,o)=>{ // end of an interval of zeros, between a zero z and a point o where g is not 0
@@ -65,7 +77,7 @@ function roots(g,a,b,extra=[],stops=[]){
   zero=[];return true;
  };
  for(const x of xs){
-  const s=sign(x);if(!s&&beside.has(x))continue;
+  const s=sign(x);if(!s&&near0.has(x))continue;
   if(s===null){
    const lost=!Number.isNaN(g.f(x)),stop=lost||gone(x);if(lost&&!no.has(x))unsure.push(x);
    broken||=stop;flush(x);last=null;prior=x;broken=stop;continue;
@@ -78,11 +90,13 @@ function roots(g,a,b,extra=[],stops=[]){
  flush();
  // A computed zero becomes a fraction only with a proof. A multiple zero of an expanded polynomial is blurred, and there
  // every proved fraction counts up to which g cannot be told from 0.
- const snap=x=>{
-  const q=rational(x,1000,1e-9);if(q&&proved(g.raw,q))return [q[0]/q[1]];
-  if(sign(x)!==0||sign(x*(1+1e-7))!==0)return [x];
-  const w=.03*Math.max(1,Math.abs(x)),hits=[];
-  for(let d=1;d<=100;d++)for(let p=Math.ceil((x-w)*d);p<=(x+w)*d;p++){const y=p/d;if(y>=a&&y<=b&&!hits.includes(y)&&sign(y)===0&&sign((x+y)/2)===0&&proved(g.raw,[p,d]))hits.push(y);}
+ const exact=plainOps(g.raw),snap=x=>{
+  const q=rational(x,1000,exact?1e-9:1e-12);if(q&&proved(g.raw,q))return [q[0]/q[1]];
+  if(!exact||sign(x)!==0)return [x];
+  let l=x,r=x;for(let w=1e-9*Math.max(1,Math.abs(x)),i=0;i<14;i++,w*=4){if(sign(x-w)===0)l=x-w;else if(sign(x+w)!==0)break;if(sign(x+w)===0)r=x+w;}
+  if(r-l<1e-7*Math.max(1,Math.abs(x)))return [x];
+  const hits=[],known=extra.filter(y=>Math.abs(y-x)<=4*(r-l)&&sign((x+y)/2)===0).slice(0,8).map(y=>rational(y,1000)).filter(Boolean);
+  for(const [p,d] of [...beside(x),...beside((l+r)/2),...known]){const y=p/d;if(y>=a&&y<=b&&(known.some(k=>k[0]/k[1]===y)||y>=l&&y<=r)&&!hits.includes(y)&&sign(y)===0&&proved(g.raw,[p,d]))hits.push(y);}
   return hits.length?hits:[x];
  };
  // a value that only tends to 0 up to a break is a limit there, not a zero
