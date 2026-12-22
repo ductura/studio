@@ -127,7 +127,8 @@ const ZvukKarta=(()=>{
            const now=c.slice(at,at+n),{keep,fresh}=carry(chars.subarray(from,from+m),now);
            for(const [i,j] of keep)t[at+i]=times[from+j];
            // Izrezane pa zalijepljene ćelije nisu tada napisane, a koja je koja ne zna se uvijek: vremena nema.
-           const v=e.kind==='paste'&&moved(fresh,now)?NONE:own;for(const i of fresh)t[at+i]=v;
+           const cut=e.kind==='paste'&&moved(fresh,now),v=cut?NONE:own;for(const i of fresh)t[at+i]=v;
+           if(e.kind==='paste'&&!cut&&fresh.length)for(const [i] of keep)t[at+i]=own;// zalijepljena je cijela ćelija, i znakovi koje dijeli sa starom
          }
          log.push({kind:e.kind,pos:put.from,add:c.length,chars:chars.slice(put.from,put.to),times:times.slice(put.from,put.to)});
          splice(put.from,put.to-put.from,c,t);return;
@@ -135,7 +136,7 @@ const ZvukKarta=(()=>{
      }
      const add=new Uint16Array(e.add.length);for(let i=0;i<add.length;i++)add[i]=e.add.charCodeAt(i);
      const t=new Float64Array(add.length).fill(NONE);
-     const own=['example','import'].includes(e.kind)?NONE:e.at;
+     const own=['example','import'].includes(e.kind)?NONE:e.at;let whole=null;
      const removed={kind:e.kind,pos:e.pos,add:add.length,chars:chars.slice(e.pos,e.pos+e.del),times:times.slice(e.pos,e.pos+e.del)};
      if(add.length){
        if(e.kind==='undo'||e.kind==='redo'){
@@ -158,8 +159,23 @@ const ZvukKarta=(()=>{
        const undo=['undo','redo','format'].includes(e.kind);// oblikovanje ne piše nov tekst
        const was=fresh.length&&e.kind==='paste'?moved(fresh,newC):null;
        for(const i of fresh)put(i,was?.has(i)?was.get(i):undo?NONE:own);
+       // Razlika 1200 → 1250 je jedan znak, a zalijepljena je cijela vrijednost: vrijeme lijepljenja ima cijela riječ.
+       if(e.kind==='paste'&&!was&&fresh.length)whole=[from+fresh[0],from+fresh.at(-1)];
      }
-     splice(e.pos,e.del,add,t);log.push(removed);
+     const before=whole&&times.slice(0,len);
+     splice(e.pos,e.del,add,t);
+     if(whole){
+       const solid=i=>i>=0&&i<len&&chars[i]!==LT&&chars[i]!==GT&&chars[i]>32&&chars[i]!==160,letter=i=>/[\p{L}\p{N}]/u.test(String.fromCharCode(chars[i]));
+       let [a,b]=whole;if(letter(a))while(solid(a-1))a--;if(letter(b))while(solid(b+1))b++;
+       if(a<whole[0]||b>whole[1]){
+         times.fill(own,a,whole[0]);times.fill(own,whole[1]+1,b+1);
+         // Zapis za vraćanje pamti i vremena izvan same razlike.
+         const lo=Math.min(a,e.pos),hi=Math.max(b+1,e.pos+add.length),end=hi-add.length+e.del;
+         const old=new Uint16Array(end-lo);old.set(chars.subarray(lo,e.pos));old.set(removed.chars,e.pos-lo);old.set(chars.subarray(e.pos+add.length,hi),e.pos-lo+e.del);
+         log.push({kind:e.kind,pos:lo,add:hi-lo,chars:old,times:before.slice(lo,end)});return;
+       }
+     }
+     log.push(removed);
    }
    // Vidljivi tekst i vrijeme po znaku; &amp; je jedan znak, a znak širine nula se ne broji (isto kao Versions.origin).
    function read(){

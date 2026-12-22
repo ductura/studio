@@ -175,3 +175,13 @@ test('riječ napisana preko druge ima svoje vrijeme, ispravak slova ostavlja sta
   assert.deepEqual(pisi([...tipkaj(1000, '<p>', 'medjian', '</p>'), [90000, '<p>medan</p>'], [90200, '<p>median</p>']]), { median: 1000 });
   assert.deepEqual(pisi([...tipkaj(1000, '<p>', 'ne', '</p>'), [90000, '<p>na</p>']]), { na: null });
 });
+test('zalijepljena vrijednost koja dijeli znakove sa starom ima vrijeme lijepljenja, a ostale riječi i ćelije zadržavaju svoje', () => {
+  const tab = upisi([['1200', 'alfa'], ['3400', 'beta']]), stari = celije(tab);
+  assert.deepEqual(celije([...tab, [90000, tablica([['1250', 'alfa'], ['3400', 'beta']]), 'paste']]), [90000, ...stari.slice(1)], 'jedna ćelija');
+  assert.deepEqual(celije([...tab, [90000, tablica([['1250', 'alfa'], ['3450', 'beta']]), 'paste']]), [90000, stari[1], 90000, stari[3]], 'više ćelija');
+  const start = tipkaj(1000, '<p>', 'cijena 1200 kn', '</p>');
+  assert.deepEqual(pisi([...start, [90000, '<p>cijena 1250 kn</p>', 'paste']]), { cijena: 1000, 1250: 90000, kn: 2200 });
+  assert.deepEqual(pisi([...start, [90000, '<p>cijena 1250 kn</p>', 'paste'], [91000, '<p>cijena 1200 kn</p>', 'undo']]), { cijena: 1000, 1200: 1700, kn: 2200 }, 'poništeno lijepljenje vraća staro vrijeme');
+  assert.deepEqual(pisi([...start, [90000, '<p>cijena 1250 kn</p>']]), { cijena: 1000, 1250: 1700, kn: 2200 }, 'ispravak znamenke tipkanjem ne seli riječ');
+  assert.deepEqual(pisi([...start, [90000, '<p>cijena, novo 1200 kn</p>', 'paste']]), { 'cijena,': 1000, novo: 90000, 1200: 1700, kn: 2200 }, 'zalijepljeno iza riječi');
+});
