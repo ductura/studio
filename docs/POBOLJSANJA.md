@@ -321,6 +321,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Cijeli tijek "dodaj tekst na platno, pomakni ga, obriši ga" moguć je samo tipkovnicom; čitač zaslona čita sadržaj grafa u ekonomiji kao tablicu.
 
+**Dopuna.** Studio svoj opis slike (`describe`) daje kao rečenicu ili kao tablicu; `ispis.mjs` provjerava svaki studio koji ga ima.
+
 **Veličina.** L
 
 ### P-027 · P2 · Reprodukcija nema tekstualni ekvivalent
@@ -745,7 +747,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
-**Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Preostaje: Python kao dodatak.
+**Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Python (Pyodide, 13,4 MB) i paketi numpy, pandas i matplotlib (17,1 MB) dodaci su na isti način: `input()`, pogreška s retkom i objašnjenjem, grafikoni u bilježnicu, otvaranje IPYNB-a. Preostaje: provjera na stvarnom iPhoneu i iPadu.
 
 ### P-066 · P2 · Film i animacija: bez zvuka i izvoza videa
 
@@ -889,6 +891,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Prihvat.** Ispis bilješke s dvije skice daje čitljiv dokument bez elemenata sučelja.
 
+**Dopuna.** Crteži studija ispisuju se kao slike (do 1.900 px) na svom mjestu u tekstu ili pod „Skice”, s naslovom i oznakom „navedeno: iz AI alata” gdje vrijedi. Upit i podaci iz kojih je slika nastala ne idu u ispis. Naredba „Ispiši bilješku” prije ispisa učita potrebne studije; ako ih ispis iz preglednika ne dočeka, na mjestu slike to piše. Crteži na platnu nisu dio ispisa bilješke.
+
 **Veličina.** M
 
 ### P-080 · P2 · Prečaci na tipkovnici
@@ -913,6 +917,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Stanje (riješeno u kodu, čeka probu na iPadu).** Uvezi datoteku, PDF predavanja: svaka stranica postaje list na kojem piše olovka, prst ili miš, najviše 100 stranica po bilješci (raspon se bira). Stranica je podloga: gumica i poništavanje diraju samo rukopis, a PDF rad uvijek ima svijetli papir. Izvoz: PDF s bilješkama, PNG po listu, ispis, paket `.ductura` (blok Slika po stranici) i šifrirana kopija.
 
+- *Pogled.* Uspravna stranica otvara se po širini (na računalu najviše 860 px) od vrha; vodoravni slajd ostaje cijeli ako je i tako dovoljno velik. Pomiču je dva prsta, kotačić, strelice gore i dolje te Page Up i Page Down. Traka na papiru ima prethodnu i sljedeću stranicu te prekidač cijela stranica ili širina, a povlačenje s dva prsta preko ruba okreće list. Zum ostaje na sljedećoj stranici. Obične skice otvaraju se kao i prije.
 - *Biblioteka.* pdf.js 6.5.438 (Apache 2.0, točna inačica u `package.json`, licence u THIRD-PARTY-NOTICES.md, u "O aplikaciji" i na početku `js/pdfjs.js`). Radi pod nepromijenjenim CSP-om: bez evala i bez wasma (JPEG 2000 i JBIG2 rade JS inačicama), Worker iz Blob URL-a, bez dohvata s mreže. Datoteka ima 2,34 MB (742 kB gzip), učitava se tek uz prvi PDF, a service worker je sprema pri instalaciji pa uvoz radi i bez mreže. Samostalni HTML je zato veći za 2,4 MB.
 - *Slike umjesto izvornog PDF-a.* Bilješka čuva sliku stranice (2.200 px po duljoj strani), ne PDF. Izmjereno na izmišljenim predavanjima od 20 stranica: tekst A4 135 kB, slajdovi sa slikama 117 kB po stranici, 100 stranica 18 MB. Izvorni PDF je manji (75 kB i 1,8 MB), ali bi svako otvaranje, sličica, kopija i izvoz tražili biblioteku od 2,3 MB, a paket i starije kopije ne bi se mogli prikazati bez nje. Tekst od 7 točaka čitljiv je na zumu 2x.
 - *Pohrana.* Baza ostaje v3. Svaka stranica je zaseban segment dnevnika poteza, pa novi potez i poništavanje ne prepisuju slike. Kontrolne kopije Oporavka dijele jedan skup slika po radu. Slike jedne bilješke su ograničene na 28 MB da stanu u kopiju bilježnice (40 MB po radu) i u šifriranu kopiju (48 MB); ostatak PDF-a korisnik na upit uvozi kao drugu bilješku.
@@ -1134,13 +1139,35 @@ Studio Statistika, drugi dio (studio i sučelje): trinaesti studio `stats`. `src
 
 Studio Statistika, treći dio: ANOVA za ponovljena mjerenja (Mauchly, Greenhouse-Geisser, Huynh-Feldt, parovi s Holmovom prilagodbom), Friedmanov test (Kendallov W, parovi Wilcoxonovim testom) i McNemarov točan test, provjereni prema statsmodelsu, pingouinu i scipyju; vodič sada vodi do njih, pa od navedenog nedostaje samo logistička regresija. Pri promjeni analize varijable se biraju po razini mjerenja (hi-kvadrat više ne nudi brojčanu varijablu dok postoji kategorija), a izbor korisnika ostaje ako odgovara. Ogledni podaci dobili su tri izmišljene varijable: Odgođeni test, Plan učenja prije i Plan učenja poslije.
 
+Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu.
+
+Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, ispis pokretanja, potezi ispod gumice, opterećenja koja prikaz nosača ne crta, rukopis izvan grafa, elementi izvan papira ili potpuno prekriveni, tekst nalaza Statistike, 3D model sa svih strana, upisi na drugoj kartici). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
+
 Pitanje „Imaš li radove u samostalnoj datoteci Studija?” stajalo je kao plutajuća traka preko rada (P-014 je tražio samo pitanje pri prvom pokretanju); sada je na početnom zaslonu bez radova, a prijenos ostaje i u „Kopija bilježnice”.
 
 Mobitel na boku: zaglavlje je jedan redak, alati pera su u stupcu lijevo, alati studija desno (`access.css`, iza P-034), a rad dobiva cijelu preostalu visinu. Od boja se vidi odabrana, dodir otvara ostale. Rjeđe radnje (reprodukcija, Platno, Studiji, papir, naredbe, skice, a u prikazu Oboje i poništavanje teksta) su u ladici iza gumba s tri točke. Obavijesti (`.traka13`) skraćuju rad umjesto da ga prekriju. Uređivač studija i Platno idu preko cijelog zaslona; crtež u uređivaču stane cijeli i ostaje na mjestu dok se pomiču kontrole. Promjena veličine platna (okretanje, ladica) više ne poništava povećanje i pomak crteža (`resize` u `platno/studio.js`). Ispravljen je i sudar imena: klasa `traka13` na `body` povlačila je i stil plutajuće obavijesti, pa je otvaranje reprodukcije na boku smanjivalo cijelu stranicu; sada je `ladica13`. Čuva `test/e2e/trake.mjs` (667x280 do 932x430, u CI-ju i WebKit); iPhone ostaje za ručnu provjeru.
 
+### P-091: crteži uz AI alat
+
+Dio 1 (zapis, raspored i prva skupina: dijagram toka, organigram, mentalna mapa, vremenska crta). Na Platnu, „Dodaj”, „Crtež uz AI alat”: student opiše crtež, kopira upit koji složi Studio, pokrene ga u svom alatu i zalijepi odgovor. Studio ne radi mrežni poziv i nema ključ. Odgovor je nepouzdan unos: `crtezzapis.js` ima vlastiti čitač zatvorenog JSON zapisa `crtez-1` s granicama veličine, broja elemenata i duljine teksta; HTML, poveznice i nepoznata polja odbija uz poruku i upit za ispravak. AI daje samo elemente i veze, a `crtezraspored.js` računa položaje. Na platno idu obični tekstovi i crte koje student pomiče, ispravlja i briše; veze prate elemente. Sve je u odgođenoj skupini `crtezi`.
+
+Podrijetlo: svaki element nosi `ai` (alat koji je student naveo, vrijeme), prvi događaj i upit. Oznaka „navedeno: iz AI alata” crta se ispod crteža na platnu i u svakoj slici platna. Granica: tko sve obriše i nacrta ponovno, ima crtež bez oznake, a umetanje i uklanjanje ostaju u povijesti platna; crtež napravljen drugdje i uvezen kao slika Studio ne prepoznaje i to ne tvrdi. Zadatak u Studiju ne nosi pravilo o AI alatima, pa dijalog upućuje studenta da ga provjeri.
+
+Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, slučajne strukture bez preklapanja) i `test/e2e/crtezi.mjs`. Upiti nisu isprobani u stvarnim AI alatima. Slijedi dio 2: električna shema i shema grede, koje se otvaraju u postojećim studijima. Tlocrti su ostavljeni za kasnije.
+
+Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče potez, obriše dio ili umetne nova slika. Zalijepljeni odgovor čuva se na uređaju dok se crtež ne umetne. Čitač podnosi komentare, „početak” i velika slova u obliku. Izmjena natpisa ponovno računa raspored; ako je student elemente već ručno slagao, okvir raste, a ostali okviri istog crteža se odmiču. Uklanjanje elementa uklanja i njegove veze, u jednom koraku. Granica: odmiču se samo elementi istog crteža, a ne i drugi objekti na platnu.
+
+Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
+
+U CI-ju WebKit povremeno izgubi stranicu ili preglednik usred testa (`python.mjs`, `trake.mjs`, `preglednici.mjs`), a isti kod u drugom pokretanju prođe. Za `trake.mjs` se u mjerenju rušio sam WebKit na Linuxu: test bez izmjena pao je u 7 od 79 prolaza, a uz crtanje platna na procesoru (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` u `ci.yml`) nijednom u 180. Da je uzrok crtanje preko programskog OpenGL-a, zaključak je iz učinka te postavke i niti koje su se rušile. `python.mjs` se srušio i s tom postavkom, pa je njegov uzrok drugi i još nije poznat; za `preglednici.mjs` nije provjereno. Zato `python.mjs` za svaki prolaz otvara novi preglednik, a `python.mjs` i `trake.mjs` pri padu ispišu što je palo i na kojem koraku. Ništa se ne ponavlja: pad i dalje ruši test.
+
+Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
+
+Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zasad uvijek na tamnoj podlozi, i u izvozu.
+
 ### F1: WebKit i Firefox u automatskim testovima
 
-CI posao `preglednici` (matrica `webkit` i `firefox`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) pokreće `test/e2e/preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs` i `povijest.mjs`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
+CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, `pohrana-utrka.mjs`, `pohrana-segmenti.mjs`, `kartice-utrka.mjs`, a u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs` i `platno-dodir.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
 
 **Playwrightov WebKit na Linuxu nije Safari na iPadu.** Isti je motor, ali bez Apple Pencila, sustavne tipkovnice, dodavanja na početni zaslon, iOS-ovih granica memorije i brisanja podataka nakon 7 dana. Zeleni testovi ne zamjenjuju ručnu provjeru po [PROVJERA-UREDAJI.md](PROVJERA-UREDAJI.md).
 

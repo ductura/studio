@@ -28,7 +28,17 @@ const Labs=(()=>{
  }
  function ipynb(files,paragraphs=[]){
    const cells=paragraphs.map(source=>({cell_type:'markdown',metadata:{},source}));
-   for(const f of files)cells.push({cell_type:'markdown',metadata:{},source:'## '+f.name},{cell_type:'code',metadata:{},execution_count:null,outputs:[],source:f.body});
+   for(const f of files){
+   const kod=source=>({cell_type:'code',metadata:{},execution_count:null,outputs:[],source});
+   cells.push({cell_type:'markdown',metadata:{},source:'## '+f.name});
+   // Ćelije označene s "# %%" (uvezena bilježnica) ostaju zasebne ćelije.
+   if(!/\.py$/i.test(f.name)||!/^# %%/m.test(f.body)){cells.push(kod(f.body));continue;}
+   for(const d of f.body.split(/^(?=# %%)/m)){
+    const [prvi,...r]=d.split('\n'),t=(/^# %%/.test(prvi)?r:[prvi,...r]).join('\n').trim();
+    if(!t)continue;
+    cells.push(/^# %% \[markdown\]/.test(prvi)?{cell_type:'markdown',metadata:{},source:t.replace(/^# ?/gm,'')}:kod(t));
+   }
+  }
    const lang=files.length&&files.every(f=>f.name.endsWith('.py'))?'python':files.length&&files.every(f=>f.name.endsWith('.c'))?'c':'text';
    return JSON.stringify({nbformat:4,nbformat_minor:4,metadata:{kernelspec:{name:lang,display_name:lang,language:lang}},cells});
  }
