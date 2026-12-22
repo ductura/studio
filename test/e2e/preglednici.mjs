@@ -244,6 +244,20 @@ await tok('PDF predavanja: uvoz, pisanje, ponovno otvaranje i izvoz', async (pag
   assert.ok(r[0] === 3 && r[2] > 300 && r[1] > r[2] + 200, 'izvoz ' + r);
 });
 
+await tok('oporavak: iznimka u bazi ne ostavlja obećanje otvorenim', async (page) => {
+  await open(page);
+  const r = await page.evaluate(async () => {
+    await Ucitavanje.treba('oporavak');
+    const cita = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result');
+    const getAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...a) { const q = getAll.apply(this, a); Object.defineProperty(q, 'result', { get() { cita.get.call(q); throw new Error('proba'); } }); return q; };
+    const ishod = await Promise.race([Recovery11.catalog().then(() => 'ispunjeno', (e) => e.message), new Promise((ok) => setTimeout(() => ok('visi'), 5000))]);
+    IDBObjectStore.prototype.getAll = getAll;
+    return [ishod, Array.isArray(await Recovery11.catalog())];
+  });
+  assert.deepEqual(r, ['proba', true]);
+});
+
 const TELEFON = PREGLEDNIK === 'firefox'
   ? { viewport: { width: 390, height: 664 }, hasTouch: true } // Playwright u Firefoxu nema isMobile
   : (({ defaultBrowserType, ...d }) => d)(devices['iPhone 14']);
