@@ -69,7 +69,7 @@ export const Papers=(()=>{
    return part;
  }
  function pull(d,id,layer=-1){
-   for(let j=d.strokes.length-1;j>=0;j--)if(key(d.strokes[j])===id&&(layer===-1||(d.strokes[j].layer??1)===layer))return d.strokes.splice(j,1)[0];
+   for(let j=d.strokes.length-1;j>=0;j--)if(key(d.strokes[j])===id&&!d.strokes[j].media?.page&&(layer===-1||(d.strokes[j].layer??1)===layer))return d.strokes.splice(j,1)[0];
  }
  function put(d,s){
    const at=upper(d.strokes,s.at,'at');d.strokes.splice(at,0,s);

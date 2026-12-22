@@ -37,14 +37,16 @@ function savePreferences(){
   const {grid,light,shorten,input}=options;
   try{localStorage.setItem(session+'.settings',JSON.stringify({grid,light,shorten,input}));}catch{}
 }
-const colors=()=>palette[+options.light];
+// PDF stranice (P-081) su bijele: takav rad uvijek ima svijetli papir i tamnu tintu.
+const bright=()=>options.light||Media.page(S.doc.strokes[0]);
+const colors=()=>palette[+bright()];
 const speedLabel=v=>String(v).replace('.',',')+'×';
 function displayCount(n){
  const last=n%10;
  return n+' '+(last===1&&n%100!==11?'potez':'poteza');
 }
 function updateInfo(){
- $('undo').disabled=S.doc===sample||!S.doc.strokes.some(s=>Papers.key(s)===paperID&&(S.doc.studio!=='art'||(s.layer??1)===level));
+ $('undo').disabled=S.doc===sample||!S.doc.strokes.some(s=>Papers.key(s)===paperID&&!Media.page(s)&&(S.doc.studio!=='art'||(s.layer??1)===level));
  $('redo').disabled=S.doc===sample||!S.redo.length;
  $('export').disabled=false;
  $('docTitle').textContent=S.doc===sample?'Moji projekti':S.doc.name;
@@ -71,14 +73,14 @@ function updateInfo(){
 }
 function applyTools(){
  paper.dataset.grid=S.doc.studio?'blank':options.grid;showGrid();
- document.body.classList.toggle('light',options.light);
+ document.body.classList.toggle('light',bright());
  for(const k of Object.keys(toolNames))$(k).setAttribute('aria-pressed',String(S.tool===k));
  $('colors').innerHTML='';
  let dark=palette[0];
  for(let i=0;i<5;i++){
    let b=document.createElement('button');b.className='swatch';
    b.setAttribute('aria-pressed',String(S.tool!=='eraser'&&!(S.tool==='pen'&&pigment)&&options.colors[S.tool]===i));
-   b.setAttribute('aria-label',b.title=i===0&&options.light?'Crna':colorNames[i]);
+   b.setAttribute('aria-label',b.title=i===0&&bright()?'Crna':colorNames[i]);
    b.style.setProperty('--c',i?dark[i]:colors()[0]);
    b.innerHTML='<span></span>';b.onclick=()=>{if(S.tool==='eraser')S.tool='pen';options.colors[S.tool]=i;pigment='';applyTools();};$('colors').appendChild(b);
  }
@@ -100,13 +102,17 @@ function prepare(c){
 function clear(c){
  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
 }
+// Turning the phone or opening a bar changes the size, not the place on the paper: the same sheet keeps its zoom and centre.
+let kept=null;
 function resize(){
  if(S.draft)finish(null);
+ const v=S.sheetView;
+ kept=paintedID&&(v.k!==1||v.x||v.y)?{doc:S.doc,id:paintedID,k:v.k,x:v.x/S.scale,y:v.y/S.scale}:null;
  S.width=surface.clientWidth||Math.max(320,innerWidth);S.height=surface.clientHeight||Math.max(220,innerHeight*.65);
  S.ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((S.doc.studio==='art'?2600000:10000000)/Math.max(1,S.width*S.height)));
  for(const c of [surface,active])resizeCanvas(c,S.width,S.height,S.ratio);
  paintedID=0;resizeCanvas(wave,wave.clientWidth,wave.clientHeight,Math.min(devicePixelRatio||1,2));
- render(true);paintWave();Kuke.updateInfo();
+ render(true);kept=null;paintWave();Kuke.updateInfo();
 }
 function resetActive(){
  if(!S.dirtyOverlay)return;
@@ -136,6 +142,7 @@ function useScale(id){
  if(S.doc.openSheet===2)S.scale=Math.min(S.scale,S.width*.89/600,S.height*.93/315);
  else if(!S.doc.studio&&S.doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(S.doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
  S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
+ if(kept?.doc===S.doc&&kept.id===id)S.sheetView={k:kept.k,x:kept.x*S.scale,y:kept.y*S.scale};
  $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }
@@ -155,6 +162,7 @@ function render(reset=false,writing=true){
  const began=performance.now();
  while(S.completed<parts.length&&parts[S.completed].end<=t){
    const s=parts[S.completed++].s;
+   if(Media.page(s))continue;// sliku stranice prikazuje Stranice.podloga() ispod platna
    if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}
    else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,S.completed);}
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
@@ -357,7 +365,7 @@ function initStorage(){
        for(const d of ready)if(Migracije13.expected.has(d.id))Kuke.storeDoc(d,false);
        storage11.status='ok';updateHome11();Bilj13.afterLoad();
        // Warm bitmap-dependent media only. Yield while loading a large collection.
-       for(const entry of ready)if(entry.strokes.some(s=>s.media?.kind==='image')){
+       for(const entry of ready)if(entry.strokes.some(s=>s.media?.kind==='image'&&!Media.page(s))){
           try{await Media.load(entry);}catch{storage11.failed++;}
        }
        let recent='';try{recent=localStorage.getItem(session);}catch{}

@@ -242,7 +242,7 @@ function cover11(host,d,wide=false){
  }
  if(d.strokes.length){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};
-   if(m?.kind==='image')Media.load(d).then(image).catch(()=>{});else image();return;
+   if(m?.kind==='image')Media.load({strokes:Papers.strokes(d,Papers.firstWithInk(d))}).then(image).catch(()=>{});else image();return;
  }
  const clip=el('div','',host,'textCover11');clip.replaceChildren(hico11('file'));
  el('span',plain7(d).slice(0,155)||d.name,clip);
@@ -365,6 +365,7 @@ function home11(page=desk11.view,filter=desk11.filter){
      const row=el('div','',none,'empty13Actions');
      hb11(row,'Nova bilješka','plus',()=>chooseStudy(null),'gold11');
      hb11(row,'Odaberi studio','studios',studios,'quiet11');
+     Bilj13.offerTransfer(none);
    }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
@@ -375,7 +376,7 @@ function home11(page=desk11.view,filter=desk11.filter){
    const list=demo&&!term?rows.slice(1):rows;
    if(!demo||term)el('span',String(list.length),left);
    const actions=el('div','',head,'cardsToggle11');
-   if(demo&&!term)hb11(actions,'Svih 13 studija','',studios,'inline11');
+   if(demo&&!term)hb11(actions,'Svih '+Studiji.ids().length+' studija','',studios,'inline11');
    else{
      for(const [name,id,v] of [['Kartice','tiles',false],['Popis','lines',true]]){
        hb11(actions,name,id,()=>{desk11.list=v;populate();},'',true).setAttribute('aria-pressed',String(desk11.list===v));

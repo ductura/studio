@@ -80,6 +80,9 @@ jobs:
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
         run: node test/e2e/povijest.mjs 20
+      # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/trake.mjs --lezece
 
   ci-ok:
     if: ${{ always() }}

@@ -1,6 +1,9 @@
 'use strict';
 const Media=(()=>{
  const fields=Studiji.mediaFields();
+ // Stranica PDF-a kao podloga lista (P-081): slika s brojem stranice (page), veličinom u jedinicama lista (w, h) i brojem
+ // točaka PDF-a po jedinici (u). Nije potez studija: gumica i poništavanje je ne diraju, a tinta na njoj je tamna.
+ const page=s=>s?.media?.kind==='image'&&s.media.page!==undefined;
  function defaults(kind){
    if(typeof Labs!=='undefined'&&Labs.kinds.includes(kind))return Labs.initial(kind);
    return {kind:'model',shape:'gear',teeth:14,size:50,depth:18,turn:-32,tilt:39,wire:false};
@@ -23,7 +26,8 @@ const Media=(()=>{
      else if(m.shape==='parts')ok=ok&&Array.isArray(m.polys)&&m.polys.length>0&&m.polys.length<=100&&m.polys.every(q=>Array.isArray(q)&&q.length>=3&&q.length<=128&&q.every(p=>nums(p,2)));
      else ok=ok&&['gear','vase'].includes(m.shape)&&inRange(m.size,5,200)&&ints(m.teeth,4,48);
    }
-   if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(m.src);
+   if(m.kind==='image'&&m.page!==undefined)ok=ints(m.page,1,99999)&&inRange(m.w,1,2000)&&inRange(m.h,1,2000)&&inRange(m.u,.001,100)&&typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(m.src);
+   else if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(m.src);
    if(m.kind==='pro10')ok=typeof Pro10!=='undefined'&&Pro10.valid(m.mode,m.state)&&typeof m.label==='string'&&m.label.length<=96&&['start','change','undo','redo'].includes(m.op);
    if(!ok)throw Error('item');
    return m;
@@ -32,7 +36,10 @@ const Media=(()=>{
  async function prepare(m){
    if(m?.kind!=='image'||bitmap.has(m))return;
    validate(m);
-   const image=new Image();image.src=m.src;await image.decode();
+   const image=new Image();
+   // Stranica PDF-a čeka samo učitavanje: dekodira se tek pri crtanju, pa rad sa stotinu stranica ne drži sve slike u memoriji.
+   if(m.page!==undefined)await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('image'));image.src=m.src;});
+   else{image.src=m.src;await image.decode();}
    if(image.width>2400||image.height>2400)throw Error('image');
    bitmap.set(m,image);
  }
@@ -45,6 +52,12 @@ const Media=(()=>{
      let state=converted.get(m);if(!state)converted.set(m,state=Studiji.convert(m.kind,m));
      c.save();c.translate(-300,-180);Pro10.paint(c,m.kind,state);c.restore();return;
    }
+   if(m.kind==='image'&&m.page!==undefined){
+     const img=bitmap.get(m);c.save();c.fillStyle='#fff';c.fillRect(-m.w/2,-m.h/2,m.w,m.h);
+     if(img)c.drawImage(img,-m.w/2,-m.h/2,m.w,m.h);
+     else{c.fillStyle='#555';c.font='24px DM, sans-serif';c.textAlign='center';c.fillText('Stranica se učitava…',0,0);}
+     c.restore();return;
+   }
    c.save();c.beginPath();c.rect(-300,-180,600,360);c.clip();
    c.fillStyle='#121314';c.fillRect(-300,-180,600,360);c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';
    if(m.kind==='image'){
@@ -55,11 +68,14 @@ const Media=(()=>{
  function stamp(media,at,sheet=1,source='studio'){
    return {sheet,tool:'pen',w:1,c:1,input:source,at,media,p:[[-300,-180,0,1],[300,180,0,1]]};
  }
- return {fields,defaults,validate,draw,prepare,load,stamp};
+ function stampPage(media,at,sheet){
+   return {sheet,tool:'pen',w:1,c:1,input:'import',at,media,p:[[-media.w/2,-media.h/2,0,1],[media.w/2,media.h/2,0,1]]};
+ }
+ return {fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
 })();
 if(typeof module!=='undefined')module.exports=Media;
 // P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).
-function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media).at(-1)?.media;}
+function latestItem(source,n){return Papers.strokes(source,n).filter(s=>s.media&&!Media.page(s)).at(-1)?.media;}
 function objectType(mode){return Media.fields.includes(mode)?mode:'model';}
 // The only tool that still has a dialog is the 3D view of drawings; the export label of every legacy studio record
 // comes from the registry (an old record in a note is exported through its studio's exporter).

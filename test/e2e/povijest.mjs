@@ -78,6 +78,33 @@ for (const [name, url] of targets) {
   }
   if (failed > prije) console.error(`FAIL ${name}: palo ${failed - prije} od ${seeds} sjemena`); else console.log(`ok   ${name}: ${seeds} sjemena`);
 }
+// Spor preglednik (opterećen uređaj): vlastiti go() se izvrši tek nakon 2,5 s. Zakašnjeli popstate nije korisnikov Natrag, pa
+// novootvoreni dijalog mora ostati otvoren, a ponovljeni go() ne smije izvesti stranicu iz aplikacije.
+for (const [name, url] of targets) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      if (window.navigation) Object.defineProperty(window, 'navigation', { value: undefined, configurable: true }); // i Chromium ide putem go()
+      const go = History.prototype.go;
+      History.prototype.go = function (n) { setTimeout(() => go.call(this, n), 2500); };
+    });
+    await page.goto('about:blank');
+    await page.goto(url + '?prikaz=plan');
+    await page.waitForFunction(() => typeof Ux13 !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
+    await page.evaluate(() => { window.__oznaka = 1; if (dialog.open) close(); });
+    await page.waitForTimeout(3500);
+    await page.evaluate(() => { studios(); });
+    await page.evaluate(() => { close(); settingsMenu(); });
+    await page.waitForTimeout(6000);
+    assert.equal(await page.evaluate(() => dialog.open), true, 'novi dijalog se sam zatvorio');
+    await page.evaluate(() => close());
+    await page.waitForTimeout(8000);
+    assert.deepEqual(await page.evaluate(() => [window.__oznaka, typeof Ux13 !== 'undefined' && Ux13.povijest().real]), [1, 0], 'stranica je izašla iz aplikacije');
+    console.log(`ok   ${name}: spor go()`);
+  } catch (e) { failed++; console.error(`FAIL ${name}: spor go():`, e.message.split('\n')[0]); }
+  await ctx.close();
+}
 server.stop(); await browser.close();
 if (failed) process.exit(1);
 console.log('povijest: aplikacija nije izašla iz svojih zapisa');

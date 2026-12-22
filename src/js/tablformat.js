@@ -144,6 +144,7 @@ const TablFormat=(()=>{
   if(t==='')return {raw:null};
   if(t[0]==='='&&t.length>1)return {raw:J.toFile(t)};
   if(text[0]==="'")return {raw:/^['=]/.test(text.slice(1))?text:asText(text.slice(1))};
+  if(t.length>80)return {raw:asText(text)};
   if(/^(true|false)$/i.test(t))return {raw:/^t/i.test(t)};
   if(J.CODES.has(t.toUpperCase())&&t.toUpperCase()!=='#CIKLUS!')return {raw:'='+t.toUpperCase()};
   const euro=/^€\s*|\s*(€|eur)$/i.test(t),pct=/%$/.test(t),core=t.replace(/^€\s*|\s*(€|eur|%)$/gi,''),n=J.toNumber(core),decimals=/,\d/.test(core);
