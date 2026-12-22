@@ -192,7 +192,7 @@ const SLUCAJEVI = {
   'gubitak brave uz potez i tekst na platnu': async (ctx) => {
     const [a, b] = await dvije(ctx); await a.evaluate(() => boardOpen()); await a.waitForTimeout(500);
     await klik(a, 'Tekst'); const polje = a.locator('.boardPanel textarea'); await polje.fill('Nedovršena bilješka'); await klik(a, 'Olovka');
-    await crta(a, 60, '.boardStage canvas', false); await preuzmi(b); await slobodan(b); await cita(a); await a.mouse.up();
+    await crta(a, -150, '.boardStage canvas', false); await preuzmi(b); await slobodan(b); await cita(a); await a.mouse.up();
     assert.deepEqual((await radovi(b))['Zadaća'].platno, ['add'], 'potez u tijeku je spremljen i predan');
     assert.equal(await polje.inputValue(), 'Nedovršena bilješka'); await klik(a, 'Spremi'); await a.waitForTimeout(200); assert.match(await poruka(a), PORUKA);
     assert.equal(await polje.inputValue(), 'Nedovršena bilješka', 'odbijen tekst ostaje u polju'); await slika(a, 'platno-tekst');
