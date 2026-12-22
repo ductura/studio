@@ -214,6 +214,15 @@ let tab='test',selected=0,page=0,words=true,importing=false,draft='',path=[];
 // Variables last used where categories are counted (true) and elsewhere (false), by name, so that a visit to the chi-square
 // test does not lose the choice for the t test.
 const used=new Map();
+// How the numbers of a column were read, kept while the app is open (the typed texts are not saved). The key holds the note,
+// the table and a hash of the values, so that undoing a change brings back the reading that belongs to it and nothing
+// crosses to another table or note. State as in StatJezgra.cellRead, plus cells: Map(row -> "1.234"), miss: [texts].
+const memory=new Map(),REMEMBERED=200;
+const hash=x=>{let a=2166136261,b=5381;for(const q of x){const t=String(q)+';';for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)+c|0;}}return x.length+':'+(a>>>0)+':'+(b>>>0);};
+const dec=a=>String(a).replace('.',',');
+// The value of an ambiguous text under the two readings, and the button that switches to the other one.
+const readings=t=>({decimal:StatJezgra.number(t,'decimal'),thousands:StatJezgra.number(t,'thousands')});
+const offer=(t,other)=>'Čitaj cijeli stupac kao '+(other==='thousands'?'tisuće':'decimalne brojeve')+' ('+dec(readings(t)[other])+')';
 const PAGE=20,CELLS=String(L.cells).replace(/(?=(\d{3})$)/,' ');
 // A figure whose data stayed with its author: the picture, the finding and nothing to edit.
 function mountClosed(s,panel){
@@ -224,6 +233,15 @@ function mountClosed(s,panel){
 }
 function mount(api){
  const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement;if(s.closed)return mountClosed(s,panel);
+const slot=v=>[typeof paperID==='undefined'?'':paperID,s.tab||0,v.name,hash(v.x)].join('\u0000');
+const memo=v=>{
+ const m=memory.get(slot(v)),cells=new Map(m?.cells),noted={};
+ for(const [i,t] of cells){const r=readings(t),how=v.x[i]===r.thousands?'thousands':v.x[i]===r.decimal?'decimal':null,sign=t.includes('.')?'.':',';if(how&&noted[sign]!=='decimal')noted[sign]=how;}
+ return {choice:null,proven:null,hint:null,mixed:false,...m,cells,noted,miss:[...m?.miss||[]]};
+};
+// Nothing is remembered for an empty column.
+// The columns now in the table are never forgotten.
+const keep=(v,m)=>{const k=slot(v);memory.delete(k);if(v.x.every(a=>a===null))return;memory.set(k,m);if(memory.size<=REMEMBERED)return;const live=new Set(s.vars.map(slot));for(const old of memory.keys()){if(memory.size<=REMEMBERED)break;if(!live.has(old))memory.delete(old);}};
  const tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
  const action=(parent,name,fn,cls='')=>btn(name,fn,'f10action '+cls,parent),row=parent=>el('div','',parent,'f10row');
  const group=(title,parent)=>{const b=el('section','',parent,'statBox');el('h3',title,b);return b;};
@@ -237,7 +255,7 @@ function mount(api){
   e.onchange=()=>fn(values[+e.value]);return e;
  }
  function check(name,value,fn,parent){const l=el('label','',parent,'statCheck'),e=el('input','',l);e.type='checkbox';e.checked=value;el('span',name,l);e.onchange=()=>fn(e.checked);return e;}
- function input(name,value,fn,parent,max=40){const l=field(name,parent),e=el('input','',l);e.type='text';e.value=value;e.maxLength=max;e.setAttribute('aria-label',name);e.onchange=()=>fn(e);return e;}
+ function input(name,value,fn,parent,max=40){const l=field(name,parent),e=el('input','',l);e.type='text';e.defaultValue=value;e.maxLength=max;e.setAttribute('aria-label',name);e.onchange=()=>fn(e);return e;}
  // Another analysis: the picks come from the last analysis of the same kind, then from the levels of the variables.
  const choose=id=>{
   const kind=t=>!!A.test(t).counts,names=used.get(kind(id));used.set(kind(s.test),s.y.map(i=>vars()[i].name));
@@ -255,26 +273,52 @@ function mount(api){
  }
 
  // ----- data
- function setCell(v,i,text){
-  const t=text.trim();let q=null;
-  if(t!==''){
-   const hit=v.labels.find(p=>p[1].toLowerCase()===t.toLowerCase());q=hit?hit[0]:StatJezgra.number(t);
-   if(q===null&&v.level===0&&(v.labels.length||v.x.every(a=>a===null))&&v.labels.length<L.labels){q=Math.max(0,...v.labels.map(p=>p[0]),...v.x.map(a=>a??0))+1;v.labels.push([Math.floor(q),t.slice(0,L.label)]);q=Math.floor(q);}
-   if(q===null)return false;
+ let notice=null;
+ function drawReads(focus){
+  if(!notice?.isConnected)return;notice.replaceChildren();
+  for(const v of vars()){
+   const m=memo(v),cells=[...m.cells].filter(([i,t])=>Object.values(readings(t)).includes(v.x[i]));
+   if(!cells.length)continue;
+   const [i,t]=cells[0],other=v.x[i]===readings(t).decimal?'thousands':'decimal',line=row(notice);
+   el('span','„'+v.name+'”: „'+t.trim()+'” pročitano je kao '+dec(v.x[i])+(cells.length>1?' (i još '+(cells.length-1)+')':'')+'.',line);
+   const b=action(line,offer(t,other),()=>switchTo(v,m,cells,other));if(focus===v)b.focus();
   }
-  v.x[i]=q;return true;
+  notice.hidden=!notice.childElementCount;
  }
- const shown=(v,a)=>a===null?'':words?A.label(v,a):String(a).replace('.',',');
+ // The whole column is read the other way: values, declared missing codes and value labels alike.
+ function switchTo(v,m,cells,other){
+  const from=other==='thousands'?'decimal':'thousands',map=new Map([...cells.map(q=>q[1]),...m.miss].map(t=>[readings(t)[from],readings(t)[other]])),next=a=>map.has(a)?map.get(a):a;
+  for(const [i,t] of cells)v.x[i]=readings(t)[other];
+  v.miss=[...new Set(v.miss.map(next))];
+  v.labels=v.labels.map(([c,t])=>[next(c),t]).filter(([c],i,all)=>all.findIndex(q=>q[0]===c)===i).sort((p,q)=>p[0]-q[0]);
+  keep(v,{...m,choice:other});save('Čitanje brojeva');build();drawReads(v);
+ }
+ // A single typed value: say how an ambiguous one was read.
+ const asRead=(texts,how)=>texts.filter(t=>StatJezgra.ambiguous(t)).map(t=>'„'+t.trim()+'” je pročitano kao '+dec(StatJezgra.number(t,how))+'.').join(' ');
+ // Writes one cell into the column and its reading; returns what there is to say, or false when the text is refused.
+function setCell(v,m,i,text){
+ const t=text.trim();let q=null,open=false,clash=false;
+ if(t!==''){
+  const label=v.labels.find(p=>p[1].toLowerCase()===t.toLowerCase());
+  if(label)q=label[0];
+  else{const read=StatJezgra.cellRead(t,m);q=read.value;if(q!==null){open=read.open&&StatJezgra.ambiguous(t);clash=read.conflict;Object.assign(m,read.state);}}
+  if(q===null&&v.level===0&&(v.labels.length||v.x.every(a=>a===null))&&v.labels.length<L.labels){q=Math.max(0,...v.labels.map(p=>p[0]),...v.x.map(a=>a??0))+1;v.labels.push([Math.floor(q),t.slice(0,L.label)]);q=Math.floor(q);}
+  if(q===null)return false;
+ }
+ v.x[i]=q;m.cells.delete(i);if(open)m.cells.set(i,t);
+ return [open&&'„'+t+'” je pročitano kao '+dec(q)+'.',clash&&'„'+t+'” ne slaže se s decimalnim znakom ostatka stupca „'+v.name+'”. Provjeri vrijednosti.'].filter(Boolean).join(' ');
+}
+const shown=(v,a,m=memo(v))=>{if(a===null)return '';const label=words&&v.labels.find(p=>p[0]===a);return label?label[1]:StatJezgra.cellShow(a,m);};
  function addRows(n){
   const rows=vars()[0].x.length+n;
   if(rows>L.rows||rows*vars().length>L.cells)throw new RangeError('Granica je '+L.rows+' redaka i '+CELLS+' ćelija.');
-  for(const v of vars())v.x.push(...Array(n).fill(null));
+  for(const v of vars()){const m=memo(v);v.x.push(...Array(n).fill(null));keep(v,m);}
  }
  function dataTab(){
   const n=vars()[0].x.length;page=Math.min(page,Math.ceil(n/PAGE)-1);
   const top=row(tools);top.classList.add('statWide');
   action(top,'Uvezi ili zalijepi',()=>{importing=true;build();tools.querySelector('textarea')?.focus();},'statMain');
-  action(top,'Prazna tablica',()=>{s.vars=['Varijabla 1','Varijabla 2'].map(name=>({name,level:2,labels:[],miss:[],x:Array(10).fill(null)}));s.demo=false;s.y=[];s.x=[];s.g=-1;selected=page=0;save('Prazna tablica');build();});
+  action(top,'Prazna tablica',()=>{s.vars=['Varijabla 1','Varijabla 2'].map(name=>({name,level:2,labels:[],miss:[],x:Array(10).fill(null)}));s.demo=false;s.dec=1;s.tab=Date.now();s.y=[];s.x=[];s.g=-1;selected=page=0;save('Prazna tablica');build();});
   action(top,'Dodaj redak',()=>attempt(()=>{addRows(1);page=Math.ceil(vars()[0].x.length/PAGE)-1;save('Dodan redak');build();}));
   action(top,'Dodaj varijablu',()=>attempt(()=>{
    if(vars().length>=L.vars||(vars().length+1)*n>L.cells)throw new RangeError('Granica je '+L.vars+' varijabli i '+CELLS+' ćelija.');
@@ -284,29 +328,44 @@ function mount(api){
   check('Prikaži oznake umjesto brojeva',words,v=>{words=v;build();},top);
   // The import takes the place of the table, so on a phone it opens where the button was pressed.
   if(importing)return importForm();
+  // Data typed or pasted before the decimal point was read correctly may hold whole numbers that were decimals.
+  if(!s.demo&&!s.dec&&vars().some(v=>v.x.some(a=>Number.isInteger(a)&&Math.abs(a)>=100))){
+   const old=el('div','',tools,'statWide statDemo');el('p','Statistika je do 22. 12. 2026. neke brojeve s točkom i tri znamenke čitala pogrešno, npr. 0.125 kao 125. Ako su brojevi upisani ili zalijepljeni s točkom, usporedi ih s izvornikom.',old);
+   action(old,'Zatvori napomenu',()=>{s.dec=1;commit('Napomena zatvorena');build();});
+  }
+  notice=el('div','',tools,'statWide statPreview');notice.setAttribute('role','status');drawReads();
   const wrap=el('div','',tools,'statGrid');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tablica podataka');
   const table=el('table','',wrap),head=el('tr','',el('thead','',table)),body=el('tbody','',table);el('th','',head).setAttribute('aria-label','Redak');
   vars().forEach((v,j)=>{const h=el('th','',head);h.scope='col';if(words)h.style.minWidth=Math.min(190,Math.max(92,24+8*Math.max(0,...v.labels.map(p=>p[1].length))))+'px';const b=btn('',()=>{selected=j;importing=false;build();},'statName',h);b.append(el('strong',v.name),el('small',LEVELS[v.level]));b.setAttribute('aria-pressed',String(j===selected));});
-  for(let i=page*PAGE;i<Math.min(n,(page+1)*PAGE);i++){
+  const seen=vars().map(memo);
+ for(let i=page*PAGE;i<Math.min(n,(page+1)*PAGE);i++){
    const tr=el('tr','',body),th=el('th','',tr);th.scope='row';
    const drop=btn(String(i+1),()=>{
     if(!drop.classList.contains('statDrop')){drop.classList.add('statDrop');drop.textContent='Ukloni';drop.setAttribute('aria-label','Potvrdi uklanjanje retka '+(i+1));return;}
     if(n<2)return report('Tablica mora imati barem jedan redak.');
-    for(const v of vars())v.x.splice(i,1);save('Uklonjen redak');build();
+    for(const v of vars()){const m=memo(v);v.x.splice(i,1);m.cells=new Map([...m.cells].filter(([k])=>k!==i).map(([k,t])=>[k>i?k-1:k,t]));keep(v,m);}
+    save('Uklonjen redak');build();
    },'statRow',th);drop.setAttribute('aria-label','Redak '+(i+1)+', ukloni');
    drop.onblur=()=>{if(drop.isConnected){drop.classList.remove('statDrop');drop.textContent=String(i+1);}};
    vars().forEach((v,j)=>{
-    const f=el('input','',el('td','',tr));f.type='text';f.autocomplete='off';f.value=shown(v,v.x[i]);f.dataset.at=i+'/'+j;f.setAttribute('aria-label',v.name+', redak '+(i+1));
+    const f=el('input','',el('td','',tr));f.type='text';f.autocomplete='off';f.value=shown(v,v.x[i],seen[j]);f.dataset.at=i+'/'+j;f.setAttribute('aria-label',v.name+', redak '+(i+1));
     if(v.level)f.inputMode='decimal';if(v.miss.includes(v.x[i]))f.classList.add('statMissing');
-    f.onchange=()=>{if(setCell(v,i,f.value)){report('');save('Podatak');}else report('„'+f.value.slice(0,30)+'” nije broj. Za tekst postavi razinu Nominalna.');f.value=shown(v,v.x[i]);f.classList.toggle('statMissing',v.miss.includes(v.x[i]));};
+    f.onchange=()=>{
+     // The text the cell already shows changes nothing.
+     if(f.value.trim()!==shown(v,v.x[i])){const m=memo(v),said=setCell(v,m,i,f.value);if(said!==false){keep(v,m);report(said);save('Podatak');drawReads();}else report('„'+f.value.slice(0,30)+'” nije broj. Za tekst postavi razinu Nominalna.');}
+     f.value=shown(v,v.x[i]);f.classList.toggle('statMissing',v.miss.includes(v.x[i]));
+    };
     f.onkeydown=e=>{const d={ArrowDown:1,Enter:1,ArrowUp:-1}[e.key];if(!d||e.isComposing)return;const to=table.querySelector('[data-at="'+(i+d)+'/'+j+'"]');if(to){e.preventDefault();to.focus();to.select();}else if(e.key==='Enter')f.blur();};
     f.onpaste=e=>{
      const text=(e.clipboardData?.getData('text/plain')||'').replace(/\r?\n$/,'');if(!/[\t\n]/.test(text))return;
      e.preventDefault();attempt(()=>{
       const rows=text.split(/\r?\n/).map(r=>r.split('\t')),more=i+rows.length-n;let bad=0,out=0;if(more>0)addRows(more);
-      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to)out++;else if(!setCell(to,i+a,q))bad++;}));
+      // The pasted column is evidence as a whole, then its cells are read; each column is remembered once.
+      const said=new Set(),read=vars().slice(j).map((to,b)=>{const m=memo(to),was=m.mixed;Object.assign(m,StatJezgra.cellProve(m,rows.map(r=>r[b]||'')));if(m.mixed&&!was)said.add(to.name);return m;});
+      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to){out++;return;}const note=setCell(to,read[b],i+a,q);if(note===false)bad++;}));
+      read.forEach((m,b)=>keep(vars()[j+b],m));
       save('Zalijepljeni podaci');build();
-      const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean);if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.');
+      const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean),clash=said.size?' Provjeri decimalni znak u: '+[...said].join(', ')+'.':'';if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.'+clash);else if(clash)report('Zalijepljeno.'+clash);
      });
     };
    });
@@ -318,14 +377,17 @@ function mount(api){
  function variableForm(){
   const v=V(),box=group('Varijabla',panel);
   select('Odabrana varijabla',names(()=>true),selected,i=>{selected=i;build();},box);
-  input('Naziv',v.name,e=>{const t=e.value.trim();if(!t||vars().some(q=>q!==v&&q.name===t)){report(t?'Taj naziv već postoji.':'Varijabla mora imati naziv.');e.value=v.name;return;}v.name=t;save('Naziv varijable');build();},box);
+  input('Naziv',v.name,e=>{const t=e.value.trim();if(!t||vars().some(q=>q!==v&&q.name===t)){report(t?'Taj naziv već postoji.':'Varijabla mora imati naziv.');e.value=v.name;return;}const m=memo(v);v.name=t;keep(v,m);save('Naziv varijable');build();},box);
   select('Razina mjerenja',[[0,'Nominalna (kategorije bez poretka)'],[1,'Ordinalna (poredak, npr. slaganje 1 do 5)'],[2,'Omjerna ili intervalna (broj)']],v.level,q=>{v.level=q;save('Razina mjerenja');build();},box);
-  input('Vrijednosti koje znače „bez odgovora” (npr. 99; 999)',v.miss.map(a=>String(a).replace('.',',')).join('; '),e=>{
-   const q=e.value.split(/[;\s]+/).filter(Boolean).map(t=>StatJezgra.number(t));
-   if(q.includes(null)||q.length>L.miss){report('Upiši do '+L.miss+' brojeva odvojenih točkom sa zarezom.');e.value=v.miss.join('; ');return;}
-   v.miss=[...new Set(q)];report('');save('Nedostajuće vrijednosti');build();
-  },box,80);
-  const values=[...new Set([...v.x.filter(a=>a!==null),...v.labels.map(p=>p[0])])].sort((a,b)=>a-b);
+  input('Vrijednosti koje znače „bez odgovora” (npr. 99; 999)',v.miss.map(a=>StatJezgra.cellShow(a,memo(v))).join('; '),e=>{
+  const texts=e.value.split(/[;\s]+/).filter(Boolean),m=memo(v),old=v.miss.map(a=>StatJezgra.cellShow(a,m));
+  // A code left as it was shown keeps its value; only new texts are read.
+  const fresh=texts.filter(t=>!old.includes(t)),q=texts.map(t=>old.includes(t)?v.miss[old.indexOf(t)]:StatJezgra.cellRead(t,m).value);
+  if(q.includes(null)||q.length>L.miss){report('Upiši do '+L.miss+' brojeva odvojenih točkom sa zarezom.');e.value=old.join('; ');return;}
+  v.miss=[...new Set(q)];const open=fresh.filter(t=>StatJezgra.ambiguous(t)&&StatJezgra.cellRead(t,m).open);
+  keep(v,{...m,miss:[...new Set([...m.miss,...open])]});report(open.map(t=>'„'+t+'” je pročitano kao '+dec(StatJezgra.cellRead(t,m).value)+'.').join(' '));save('Nedostajuće vrijednosti');build();
+ },box,80);
+ const values=[...new Set([...v.x.filter(a=>a!==null),...v.labels.map(p=>p[0])])].sort((a,b)=>a-b);
   if(v.level<2&&values.length&&values.length<=L.labels){
    const list=el('div','',group('Oznake vrijednosti',panel),'statLabels');
    for(const a of values){const n=String(a).replace('.',',');input(n,v.labels.find(p=>p[0]===a)?.[1]||'',e=>{const t=e.value.trim();v.labels=v.labels.filter(p=>p[0]!==a);if(t)v.labels.push([a,t]);v.labels.sort((p,q)=>p[0]-q[0]);save('Oznaka vrijednosti');build();},list).setAttribute('aria-label','Oznaka za vrijednost '+n);}
@@ -343,42 +405,49 @@ function mount(api){
    if(!several)el('p','Iz varijable „'+V().name+'”.',inner);
    if(kind==='reverse'){const x=StatJezgra.column(V()).filter(a=>a!==null),r=row(inner);[lo,hi]=[['Najniža moguća ocjena',Math.min(...x)],['Najviša moguća ocjena',Math.max(...x)]].map(([t,q])=>input(t,Number.isFinite(q)?q:'',()=>{},r));}
    action(inner,'Izradi varijablu',()=>attempt(()=>{
-    const range=lo?[StatJezgra.number(lo.value),StatJezgra.number(hi.value)]:null;if(range?.includes(null))throw new RangeError('Upiši najnižu i najvišu moguću ocjenu.');
+    // A field left as it was filled in keeps its value; "1,234" typed by the app must not turn into a thousand.
+    const m=memo(V()),read=f=>f.value===f.defaultValue&&f.value!==''?Number(f.value):StatJezgra.cellRead(f.value,m).value,range=lo?[read(lo),read(hi)]:null;if(range?.includes(null))throw new RangeError('Upiši najnižu i najvišu moguću ocjenu.');if(range)report(asRead([lo,hi].filter(f=>f.value!==f.defaultValue).map(f=>f.value),m.choice||'decimal'));
     vars().push(A.derive(s,kind,several?[...from].filter(i=>vars()[i].level>0).sort((a,b)=>a-b):[selected],range));selected=vars().length-1;save('Izračunana varijabla');build();
    }),'statMain');
    if(several)el('small','Osoba kojoj nedostaje bilo koji odgovor nema vrijednost ni u novoj varijabli.',inner);return c;
   }
   form();
-  const out=row(panel);action(out,'Izvezi podatke (CSV)',()=>download(new Blob([Format13.csv(vars().map(q=>q.name),vars()[0].x.map((_,i)=>vars().map(q=>q.x[i]===null?'':words?q.labels.find(p=>p[0]===q.x[i])?.[1]??q.x[i]:q.x[i])),8)],{type:'text/csv;charset=utf-8'}),'Podaci.csv'));
+  const out=row(panel);action(out,'Izvezi podatke (CSV)',()=>download(new Blob([Format13.csv(vars().map(q=>q.name),vars()[0].x.map((_,i)=>vars().map(q=>q.x[i]===null?'':words?q.labels.find(p=>p[0]===q.x[i])?.[1]??q.x[i]:q.x[i])),null)],{type:'text/csv;charset=utf-8'}),'Podaci.csv'));
   el('small','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija. Podaci ostaju na uređaju.',panel);
  }
  function importForm(){
   const box=group('Uvoz podataka',tools),l=field('Zalijepi ćelije iz Excela ili drugog programa',box),area=el('textarea','',l);area.className='statPaste';area.value=draft;area.spellcheck=false;area.placeholder='Skupina\tRezultat\nA\t12,5';
   const file=el('input','',box);file.type='file';file.accept='.csv,.tsv,.txt,text/csv,text/plain';file.hidden=true;
-  const opts={header:undefined,sep:undefined},pick=row(box);action(pick,'Odaberi datoteku (CSV)',()=>file.click());
-  select('Prvi redak',[[undefined,'Prepoznaj sam'],[true,'Nazivi varijabli'],[false,'Već su podaci']],undefined,v=>{opts.header=v;look();},box);
-  select('Razdjelnik',[[undefined,'Prepoznaj sam'],['\t','Tabulator'],[';','Točka-zarez'],[',','Zarez']],undefined,v=>{opts.sep=v;look();},box);
+  const opts={header:undefined,sep:undefined,point:{}},pick=row(box);action(pick,'Odaberi datoteku (CSV)',()=>file.click());
+  select('Prvi redak',[[undefined,'Prepoznaj sam'],[true,'Nazivi varijabli'],[false,'Već su podaci']],undefined,v=>{opts.header=v;opts.point={};look();},box);
+  select('Razdjelnik',[[undefined,'Prepoznaj sam'],['\t','Tabulator'],[';','Točka-zarez'],[',','Zarez']],undefined,v=>{opts.sep=v;opts.point={};look();},box);
   const say=el('div','',box,'statPreview');say.setAttribute('role','status');let got=null,delay=0;
   const act=row(box),use=action(act,'Zamijeni podatke',()=>{
-   if(!got)return;s.vars=got.vars;s.demo=false;s.y=[];s.x=[];s.g=-1;selected=page=0;importing=false;draft='';save('Uvezeni podaci');const notes=got.notes;build();report(notes.join(' '));
+   if(!got)return;s.vars=got.vars;s.demo=false;s.dec=1;s.tab=Date.now();
+   got.vars.forEach((v,i)=>{const r=got.reading[i];if(r)keep(v,{...r,miss:[],cells:new Map(got.ambiguous.find(a=>a.index===i)?.cells)});});s.y=[];s.x=[];s.g=-1;selected=page=0;importing=false;draft='';save('Uvezeni podaci');const notes=got.notes;build();report(notes.join(' '));
   },'statMain');
   action(act,'Odustani',()=>{importing=false;draft='';build();});
-  function look(){
+  function look(focus){
    draft=area.value;got=null;say.replaceChildren();use.disabled=true;if(!draft.trim())return;
    try{got=StatJezgra.parseTable(draft,opts);}catch(e){if(!(e instanceof RangeError))throw e;el('p',e.message,say);return;}
    use.disabled=false;el('strong',A.count(got.vars[0].x.length,'redak','retka','redaka')+', '+A.count(got.vars.length,'varijabla','varijable','varijabli'),say);
    const ul=el('ul','',say);for(const v of got.vars.slice(0,12)){const x=v.x.filter(a=>a!==null).slice(0,3).map(a=>A.label(v,a)).join('; ');el('li',v.name+' ('+LEVELS[v.level].toLowerCase()+'): '+x,ul);}
    if(got.vars.length>12)el('li','i još '+(got.vars.length-12),ul);for(const t of got.notes)el('p',t,say);
+   for(const a of got.ambiguous){
+    const [i,t]=a.cells[0],value=got.vars[a.index].x[i],other=value===readings(t).decimal?'thousands':'decimal';
+    el('p','„'+a.name+'”: „'+t+'” čita se kao '+dec(value)+(a.cells.length>1?' (i još '+(a.cells.length-1)+')':'')+'.',say);
+    const b=action(say,offer(t,other),()=>{opts.point[a.column]=other;look(a.column);});if(focus===a.column)setTimeout(()=>b.focus());
+   }
    // Usually a typing error in a column of numbers.
    for(const v of got.vars){const bad=v.labels.filter(p=>StatJezgra.number(p[1])===null);if(bad.length&&bad.length<v.labels.length)el('p','„'+v.name+'” ima i brojeve i tekst (npr. „'+bad[0][1]+'”), pa će biti nominalna. Ako je to broj, ispravi te ćelije prije uvoza.',say);}
   }
-  area.oninput=()=>{clearTimeout(delay);delay=setTimeout(look,250);};
+  area.oninput=()=>{opts.point={};clearTimeout(delay);delay=setTimeout(()=>look(),250);};
   file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;if(f.size>2e6){say.replaceChildren();el('p','Datoteka je veća od 2 MB.',say);return;}
    const b=new Uint8Array(await f.arrayBuffer());if(!area.isConnected)return;
    if(b[0]===80&&b[1]===75){say.replaceChildren();el('p','Ovo je radna knjiga (.xlsx). Spremi je kao CSV ili kopiraj ćelije i zalijepi ih ovdje.',say);return;}
-   area.value=StatJezgra.decode(b);look();};
+   opts.point={};area.value=StatJezgra.decode(b);look();};
   const tips=group('Kako pripremiti tablicu',panel);
-  for(const t of ['Prvi redak su nazivi varijabli, a svaki sljedeći redak jedna osoba ili mjerenje.','Decimalni zarez i točka prepoznaju se sami.','Stupci s imenima ili vremenom ne uvoze se. Podaci ostaju na uređaju.','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija.','Uvoz zamjenjuje sadašnju tablicu. Zamjenu možeš poništiti.'])el('p',t,tips);
+  for(const t of ['Prvi redak su nazivi varijabli, a svaki sljedeći redak jedna osoba ili mjerenje.','Decimalni zarez i točka prepoznaju se sami. Kad broj poput 1.250 ili 1,250 može značiti dvoje, piše kako je pročitan i može se promijeniti.','Stupci s imenima ili vremenom ne uvoze se. Podaci ostaju na uređaju.','Granice: '+L.rows+' redaka, '+L.vars+' varijabli i ukupno '+CELLS+' ćelija.','Uvoz zamjenjuje sadašnju tablicu. Zamjenu možeš poništiti.'])el('p',t,tips);
   look();
  }
  // Several variables at once: buttons that stay pressed.
@@ -405,7 +474,7 @@ function mount(api){
    const g=s.vars[s.g],all=[...new Set(StatJezgra.column(g).filter(a=>a!==null))].sort((a,b)=>a-b);
    if(all.length>2){const p=s.o.pair||all.slice(0,2);['Prva skupina','Druga skupina'].forEach((n,k)=>select(n,all.map(a=>[a,A.label(g,a)]),p[k],a=>{const q=[...p];if(q[1-k]===a)q[1-k]=q[k];q[k]=a;s.o.pair=q;again('Skupine');},area));}
   }
-  if(s.test==='t1')input('Usporedna vrijednost',String(s.o.mu).replace('.',','),e=>{const q=StatJezgra.number(e.value);if(q===null){e.value=String(s.o.mu).replace('.',',');return report('Upiši broj.');}s.o.mu=q;report('');change('Usporedna vrijednost');},area);
+  if(s.test==='t1')input('Usporedna vrijednost',String(s.o.mu).replace('.',','),e=>{const q=StatJezgra.number(e.value);if(q===null){e.value=String(s.o.mu).replace('.',',');return report('Upiši broj.');}s.o.mu=q;report(asRead([e.value]));change('Usporedna vrijednost');},area);
   if(s.test==='corr')select('Koeficijent',[[0,'Pearsonov r'],[1,'Spearmanov ρ']],s.o.method,m=>{s.o.method=m;change('Koeficijent');},area);
   if(t.charts)select('Grafikon',t.charts.map((n,i)=>[i,n]),s.o.chart,i=>{s.o.chart=i;change('Grafikon');},area);
   select('Slika',[[0,'Grafikon i nalaz'],[1,'Tablica']],s.view,v=>{s.view=v;commit('Prikaz');},area);
@@ -475,7 +544,7 @@ function mount(api){
  build();
  return ()=>{tabs.remove();view.hidden=false;importing=false;draft='';};
 }
-Studiji.exporter('stats',s=>{if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],6)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
+Studiji.exporter('stats',s=>{if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],-10)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
 // The three steps of the example note.
 const example=()=>['desc','anova','reg'].map((id,i)=>{const s=A.initial();s.y=[4];A.fit(s,id);if(!i)s.g=-1;if(id==='reg')s.x=[2,3];return s;});
 registerStudio10('stats',{initial:A.initial,valid:s=>s?.closed!==undefined?validClosed(s):A.valid(s),mount,paint:(c,s)=>paint(c,s),closed,example,describe:s=>{if(s.closed)return s.title+'. '+s.said.join(' ')+' Podaci nisu uključeni.';const r=result(s);return r.title+'. '+(r.error||r.sentence.map(A.plain).join(' '));}});
