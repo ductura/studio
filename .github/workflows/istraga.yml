@@ -1,0 +1,50 @@
+# Temporary: investigation of the WebKit page crash in python.mjs. Removed when done.
+name: istraga
+on:
+  push: { branches: [claude/admiring-edison-0sgkqj] }
+permissions:
+  contents: read
+jobs:
+  istraga:
+    name: istraga (${{ matrix.id }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: base1, variant: input, cpu: "1", jsc: "", kill: "" }
+          - { id: base2, variant: input, cpu: "1", jsc: "", kill: "1" }
+          - { id: full, variant: full, cpu: "1", jsc: "", kill: "1" }
+          - { id: gpu, variant: input, cpu: "", jsc: "", kill: "" }
+          - { id: nodfgftl, variant: input, cpu: "1", jsc: "JSC_useDFGJIT=false JSC_useFTLJIT=false", kill: "" }
+          - { id: nowasmjit, variant: input, cpu: "1", jsc: "JSC_useBBQJIT=false JSC_useOMGJIT=false", kill: "" }
+          - { id: nojit, variant: input, cpu: "1", jsc: "JSC_useJIT=false", kill: "" }
+          - { id: nofastmem, variant: input, cpu: "1", jsc: "JSC_useWasmFastMemory=false JSC_useWasmFaultSignalHandler=false", kill: "" }
+    env:
+      PREGLEDNIK: webkit
+      VARIANT: ${{ matrix.variant }}
+      MINUTES: "15"
+      STRINGS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
+      - run: sudo apt-get install -y --no-install-recommends gdb
+      - run: npm run build
+      - if: ${{ matrix.kill == '1' }}
+        timeout-minutes: 8
+        run: |
+          if [ -n "${{ matrix.cpu }}" ]; then export WEBKIT_SKIA_ENABLE_CPU_RENDERING=1; fi
+          ROUNDS=4 node test/istraga/ubij.mjs
+      - if: ${{ !cancelled() }}
+        run: |
+          mkdir -p /tmp/cores && chmod 1777 /tmp/cores
+          sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
+          ulimit -c unlimited
+          if [ -n "${{ matrix.cpu }}" ]; then export WEBKIT_SKIA_ENABLE_CPU_RENDERING=1; fi
+          if [ -n "${{ matrix.jsc }}" ]; then export ${{ matrix.jsc }}; fi
+          node test/istraga/py.mjs
