@@ -1,0 +1,36 @@
+{
+"napomena": "Izmišljeni podaci. Rezultate računa LibreOffice (referenca.py).",
+"xlfn": ["XOR", "IFNA"],
+"sheets": {
+"Podaci": {"A1":"Grad","B1":"Artikl","C1":"Količina","D1":"Cijena","E1":"Plaćeno",
+"A2":"Zagreb","B2":"olovka","C2":12,"D2":1.25,"E2":true,
+"A3":"Split","B3":"bilježnica","C3":5,"D3":2.4,"E3":false,
+"A4":"Zagreb","B4":"ravnalo","C4":7,"D4":0.99,"E4":true,
+"A5":"Rijeka","B5":"olovka","C5":20,"D5":1.2,"E5":true,
+"A6":"Osijek","B6":"Olovka 2","C6":3,"D6":1.35,"E6":false,
+"A7":"Split","B7":"torba","C7":1,"D7":34.9,"E7":true,
+"C9":"7","C10":"tekst"},
+"Drugi list": {"A1":10,"A2":20,"A3":-30,"B1":"x"}
+},
+"excel": {
+"TRUE>\"z\"": [true, "Excel: broj < tekst < logička vrijednost (Microsoft, Sort data in a range: numbers, text, logical values)"],
+"0^0": ["#NUM!", "Excel ne definira 0^0"],
+"SUM(\"5\",2)": [7, "Microsoft, SUM: tekst upisan izravno u argument pretvara se u broj"],
+"SUM(Podaci!E2:E7)": [0, "Microsoft, SUM: logičke vrijednosti u rasponu se zanemaruju; LibreOffice ih broji jer su mu brojevi"],
+"SUM(Podaci!2:2)": [13.25, "isto: E2 je TRUE"],
+"COUNT(Podaci!A1:E10)": [12, "isto: E2:E7 su logičke vrijednosti"]
+},
+"array": ["SUM(Podaci!C2:C7*Podaci!D2:D7)", "SUM(IF(Podaci!A2:A7=\"Split\",Podaci!C2:C7,0))", "MAX(IFERROR(1/Podaci!C2:C9,0))", "SUM(--(Podaci!D2:D7>1.2))"],
+"formulas": [
+"1+2*3", "-2^2", "2^3^2", "2^-1", "10%", "50%*200", "-5%", "1/3", "7/0", "0.1+0.2-0.3", "0.1+0.2=0.3", "(1+2)*3", "2+3&\"a\"", "\"5\"+1", "\"a\"=\"A\"", "\"a\"<\"b\"", "\"b\">1", "TRUE>\"z\"", "1<>2", "3>=3", "0^0", "TRUE+1", "\"a\"+1", "\"on kaže \"\"da\"\"\"",
+"SUM(Podaci!C2:C7)", "SUM(Podaci!C2:C10)", "SUM(Podaci!C2,Podaci!C9,5)", "SUM(\"5\",2)", "SUM(Podaci!E2:E7)", "SUM(Podaci!C:C)", "SUM(Podaci!2:2)", "SUM('Drugi list'!A1:A3)", "Podaci!C9+1", "Podaci!Z99", "Podaci!Z99=\"\"", "Podaci!Z99=0", "Podaci!C10+1",
+"AVERAGE(Podaci!C2:C7)", "AVERAGE(Podaci!A2:A7)", "MIN(Podaci!C2:C7,2)", "MAX(Podaci!D2:D7)", "MIN(Podaci!A1:A3)", "COUNT(Podaci!A1:E10)", "COUNTA(Podaci!A1:E10)", "COUNT(1,\"2\",\"x\")",
+"IF(Podaci!C2>10,\"puno\",\"malo\")", "IF(Podaci!C3>10,\"puno\")", "IF(0,1,2)", "IFERROR(1/0,\"greška\")", "IFERROR(5,1)", "IFNA(#N/A,3)", "IFNA(1/0,3)", "AND(TRUE,1)", "AND(Podaci!E2:E7)", "OR(Podaci!E2:E7)", "OR(FALSE,0)", "NOT(0)", "XOR(TRUE,TRUE,TRUE)",
+"ROUND(2.675,2)", "ROUND(1.005,2)", "ROUND(-2.5,0)", "ROUND(1234.567,-2)", "ROUND(0.5,0)", "ROUND(0.05,1)", "ROUND(0.049,1)", "ROUND(149.99,-2)", "ROUND(49,-2)", "ROUND(50,-2)",
+"SUM(Podaci!C2:C7*Podaci!D2:D7)", "SUM(IF(Podaci!A2:A7=\"Split\",Podaci!C2:C7,0))", "MAX(IFERROR(1/Podaci!C2:C9,0))", "SUM(--(Podaci!D2:D7>1.2))"
+],
+"formats": [
+[1234.5, "0"], [1234.5, "0.00"], [1234567.891, "#,##0.00"], [-1234.5, "#,##0.00"], [0.125, "0%"], [0.1256, "0.0%"], [0.5, "#.##"], [5, "000"], [1234567, "#,##0,"], [12345678, "0.0,,"], [0.000123, "0.00E+00"], [123456, "0.00E+00"], [999.996, "0.00E+00"], [-3, "0;(0)"], [0, "0;(0);\"nula\""], [12.5, "0.00\\ \"€\""], [-0.001, "0.00"], [1.25, "# ?/?"], [0.333, "# ?/?"], [7, "0.0##"], [38512345678, "00-000-000"],
+[46100, "d.m.yyyy."], [46100, "dd.mm.yy"], [46100.75, "h:mm"], [46100.354166667, "hh:mm:ss"], [1.5, "[h]:mm"], [0.0104166667, "mm:ss"], [60, "dd.mm.yyyy"], [36526, "yyyy-mm-dd"], [46100.75, "h:mm AM/PM"]
+]
+}
