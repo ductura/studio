@@ -241,9 +241,13 @@ for (const [width, height] of LANDSCAPE) {
     }
     await page.evaluate((k) => { changeView('ink'); return startPro10(k); }, key);
     await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas'));
+    // Prethodni uređivač ostao je pomaknut do dna: novi se svejedno mora otvoriti na vrhu (Safari pamti pomak zatvorenog dijaloga).
+    await settle(page);
+    const from = await page.evaluate(() => dialog.scrollTop);
+    if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
-    await page.evaluate(() => close());
+    await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
   await page.tap('#focus'); await work(page, `${size} bez ometanja`, 'bez ometanja', '#surface', 0.9);
