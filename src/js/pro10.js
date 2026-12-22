@@ -55,7 +55,7 @@ function canvas10(key,s,width=1200){
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
- const d=studioSheet(key);d.name=uniqueTitle(fields[key].sample);useDoc(d,'ink');openPro10(key,d);
+ const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
 }
 function openPro10(key,d=doc,seedState=null,boardId=''){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
@@ -168,7 +168,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
    sync();repaint();
  }
  function restore(again){

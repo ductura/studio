@@ -6,7 +6,7 @@
 const Snimke13=(()=>{
  const BUDGET=64e6;
  let key='',list=[],step=0,later=0;
- const media=parts=>parts.some(p=>p.s.media);
+ const media=parts=>parts.some(p=>p.s.media&&!Media.page(p.s));
  function viewKey(id){
    return [doc.id,id,ctx.canvas.width,ctx.canvas.height,ratio,scale,sheetView.k,sheetView.x,sheetView.y,offset,options.light].join('|');
  }

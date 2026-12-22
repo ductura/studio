@@ -1,6 +1,12 @@
 # Privatnost
 
-Ductura Studio radi samo na uređaju. Nema računa, praćenja ni telemetrije, a aplikacija ne šalje ništa na mrežu: stroga Content-Security-Policy (`default-src 'none'`, `connect-src 'self'`) to i tehnički sprječava, a WebRTC izravna veza koristi `iceServers: []`, dakle samo istu mrežu. Ista stranica nalazi se u aplikaciji (Privatnost, u izborniku početne stranice i u "O aplikaciji").
+Studio nema korisničkih računa, praćenja ni telemetrije. Rad i njegova povijest ostaju na uređaju dok ih sam ne odlučiš prenijeti.
+
+Kad Studio otvoriš preko weba, preglednik može preuzeti datoteke aplikacije, uključujući fontove, s iste web-adrese. To nije prijenos sadržaja rada.
+
+Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije.
+
+Ista stranica nalazi se u aplikaciji (Privatnost, u izborniku početne stranice i u "O aplikaciji").
 
 Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 
@@ -12,6 +18,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | IndexedDB ductura.skice.v1.recovery.v11 | Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB). |
 | localStorage | Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka i geste (ključevi koji počinju s ductura.skice.v1, req7. i studio13.). |
 | Predmemorija service workera (ductura-studio-…) | Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika. |
+| Dodaci za izvršavanje koda (ductura-dodatak-…) | Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite. Nema sadržaja korisnika i možeš je ukloniti. |
 
 ## Što ide u koji izvoz
 
@@ -28,10 +35,10 @@ Izvoz može sadržavati imena (u komentarima i mentorstvu), nazive vanjskih dato
 
 ## Brisanje
 
-"Obriši sve podatke na ovom uređaju" (Privatnost, zatim gumb za brisanje) traži potvrdu kvačicom i upisom riječi OBRIŠI, nudi izvoz prije brisanja, pa briše obje IndexedDB baze, sve ključeve localStorage-a, predmemoriju service workera i njegovu registraciju. Izbrisano se ne može vratiti jer ne postoji kopija na poslužitelju.
+"Obriši sve podatke na ovom uređaju" (Privatnost, zatim gumb za brisanje) traži potvrdu kvačicom i upisom riječi OBRIŠI, nudi izvoz prije brisanja, pa pokreće brisanje lokalnih baza, postavki i predmemorije aplikacije. Prije brisanja zatvori ostale kartice Studija. Nakon ponovnog učitavanja provjeri jesu li podaci uklonjeni. Ranije izvezene kopije i sadržaj koji si prenio na drugi uređaj ili u Ducturu brišu se odvojeno.
 
 ## Za pilot s fakultetom
 
-- Obrada: samo na uređaju studenta. Voditelj obrade za sadržaj izvoza je student koji ga šalje.
+- Studio sprema rad lokalno; opis prijenosa iznad navodi što se događa kad korisnik odluči podijeliti rad. Tko je voditelj obrade za pilot i podijeljene podatke treba potvrditi s odgovornom osobom za zaštitu podataka, prema dogovorenom postupku.
 - Pravna provjera teksta i zapis odgovorne osobe za zaštitu podataka: **treba odluku vlasnika** (kriterij prihvata P-084).
 - Maloljetnici i škole: vidi P-087 u `docs/POBOLJSANJA.md` i `docs/SKOLE.md`.

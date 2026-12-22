@@ -25,7 +25,9 @@ var Pristup13=(()=>{
   if(!o||!o.isConnected){o=document.createElement('div');o.className='srOnly13';o.id='opis13_'+Math.random().toString(36).slice(2,8);canvas.after(o);canvas.__opis13=o;canvas.setAttribute('aria-describedby',o.id);}
   canvas.setAttribute('role','img');
   try{
-   if(key==='economy'&&Array.isArray(s.rows)){
+   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: {title, head, rows}
+   if(d){if(d.rows.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
+   else if(key==='economy'&&Array.isArray(s.rows)){
     let saldo=+s.start||0;
     const redovi=s.rows.map((r,i)=>{
      const q=Math.round(r[0]*(s.volume??100)/100),prihod=q*r[1],rashod=r[3]+r[2]*q,rez=prihod-rashod;saldo+=rez;
@@ -40,7 +42,8 @@ var Pristup13=(()=>{
      for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+(Number.isNaN(f(x))?'nije definirano':broj(f(x)))]);
      tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
-   }else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
+   }else if(typeof Pro10!=='undefined'&&Pro10.get(key)?.describe)o.textContent=Pro10.get(key).describe(s);
+   else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
   }catch{o.textContent='';}
  }
  // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
@@ -136,9 +139,11 @@ var Pristup13=(()=>{
 
 // P-034: u vodoravnom položaju na niskom zaslonu traka reprodukcije se prikazuje dodirom.
 (function(){
- const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';gumb.textContent='Reprodukcija';
+ const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';
+ // Mobitel na boku ima u zaglavlju samo ikonu, ostali niski zasloni plutajući gumb s natpisom (access.css).
+ const natpis=el('span','Reprodukcija',gumb);natpis.className='long13';gumb.prepend(iconEl('more'));gumb.title='Više alata i reprodukcija';
  gumb.setAttribute('aria-controls','player');gumb.setAttribute('aria-expanded','false');
- document.body.append(gumb);
+ document.querySelector('#app>header').append(gumb);
  const mjeri=()=>{
   const f=document.getElementById('player'),s=document.getElementById('statusLine');
   document.body.style.setProperty('--t13f',(f?f.offsetHeight:90)+'px');
@@ -146,8 +151,8 @@ var Pristup13=(()=>{
   const k=document.getElementById('sketchBar');document.body.style.setProperty('--t13k',(k&&!k.hidden?k.offsetHeight:0)+'px');
  };
  gumb.onclick=()=>{
-  const otvoreno=document.body.classList.toggle('traka13');
-  gumb.setAttribute('aria-expanded',String(otvoreno));gumb.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
+  const otvoreno=document.body.classList.toggle('ladica13');
+  gumb.setAttribute('aria-expanded',String(otvoreno));natpis.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
   if(otvoreno)requestAnimationFrame(mjeri);
  };
 })();
@@ -165,7 +170,10 @@ var Tipkovnica13=(()=>{
  function primijeni(dovedi=false){
   const v=vv(),a=document.activeElement,d=dijalogOd(a);
   if(!v||!d||!polje(a)){ocisti();return;}
-  if(!otvorena(v.height,innerHeight,a)){
+  // Kasni pomak uz smanjeni prozor zadržava već prepoznatu tipkovnicu samo u istom dijalogu.
+  // Sam pomak ne pokreće prilagodbu; ova grana ne vrijedi pri zumu.
+  const nastaviPomak=postavljen===d&&v.scale<=1.05&&v.offsetTop>115&&innerHeight>v.height;
+  if(!otvorena(v.height,innerHeight,a)&&!nastaviPomak){
    ocisti();
    // raspored se smanjio sam (resizes-content) ili tipkovnice nema: samo dovedi polje u vidljivi dio
    if(dovedi)requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'nearest'}));

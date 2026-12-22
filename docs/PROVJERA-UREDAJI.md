@@ -76,7 +76,7 @@ Po sustavima:
 
 1. Na iPhoneu i Androidu prođi početnu, uređivač i dijalog Studiji: sve kontrole moraju se dati lako pogoditi palcem (najmanje 44 px). Zapiši sve što je preusko ili se preklapa.
 2. Platno i studiji se otvaraju preko cijelog zaslona: ništa nije ispod ureza ni trake za početni zaslon (iPhone s Dynamic Islandom, Android s izrezom).
-3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, traka reprodukcije se otvara gumbom "Reprodukcija" i zatvara gumbom "Sakrij traku".
+3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, alati su u stupcima uz rubove, a reprodukcija, Platno, Studiji, papir i skice otvaraju se i zatvaraju gumbom s tri točke na kraju zaglavlja. Na iPhoneu provjeri u Safariju (s adresnom trakom i karticama) i s početnog zaslona (bez njih): ništa nije ispod ureza, a redak s kursorom vidi se uz otvorenu tipkovnicu.
 
 ### Čitač zaslona
 
@@ -89,7 +89,7 @@ Po sustavima:
 
 Ručni alat za provjeru da preuređenje CSS-a nije promijenilo izgled. Nije dio `npm run test:e2e` ni CI-ja.
 
-1. Prije promjene: `npm run snimci -- --snimi /tmp/prije` (gradi aplikaciju i snima početnu, bilježnicu, platno, svih 12 studija te dijaloge Postavke, Izvoz i Privatnost na širinama 320, 768, 1024 i 1366 px).
+1. Prije promjene: `npm run snimci -- --snimi /tmp/prije` (gradi aplikaciju i snima početnu, bilježnicu, platno, svih 13 studija te dijaloge Postavke, Izvoz i Privatnost na širinama 320, 768, 1024 i 1366 px).
 2. Napravi promjenu, pa: `npm run snimci -- --snimi /tmp/poslije`.
 3. Usporedi: `node test/e2e/snimci.mjs --usporedi /tmp/prije /tmp/poslije`. Izvještaj navodi broj i postotak različitih piksela po slici; izlaz je 1 ako neka slika prelazi prag.
 

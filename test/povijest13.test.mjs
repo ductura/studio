@@ -111,6 +111,25 @@ test('go() koji preglednik ne izvrši: nakon isteka čita se položaj i pokušav
   assert.ok(c.index() >= 1);
 });
 
+test('spor go(): zakašnjeli popstate nije korisnikov Natrag, a pravi Natrag poslije toga jest', () => {
+  const b = preglednik(); const p = nova(b); const user = []; p.onUser((now) => user.push(now));
+  p.want(1); p.want(0); p.want(1); // dijalog zatvoren, pa odmah otvoren novi
+  const slow = b.queue.splice(0); b.settle(); // istek prije nego što je go() izvršen
+  b.queue.push(...slow); b.settle();
+  assert.deepEqual(user, []); assert.equal(b.history.state.ux13, 1); assert.equal(p.state().real, 1); assert.equal(b.left(), false);
+  b.fire(-1);
+  assert.deepEqual(user, [0]);
+});
+
+test('relativni go() čeka dulje od apsolutnog povratka, da se spor pomak ne udvostruči', () => {
+  for (const [navigation, ms] of [[false, 10000], [true, 1500]]) {
+    const b = preglednik(); const waits = [];
+    const p = nova(b, { navigation: navigation ? b.navigation : null, setTimeout: (f, t) => { waits.push(t); return b.clock.setTimeout(f); } });
+    p.want(1); p.want(0);
+    assert.deepEqual(waits, [ms]); b.settle(); assert.equal(b.left(), false);
+  }
+});
+
 test('replaceState drugih skripti čuva oznaku zapisa; zapis iz prethodnog učitavanja postaje temelj', () => {
   const b = preglednik(); const p = nova(b);
   p.want(1); b.history.replaceState(null, '', '/');
@@ -146,6 +165,18 @@ test('Navigation API: zatvaranje u utrci s korisnikovim Natrag ne izlazi iz apli
     p.want(0); b.settle();
     assert.equal(b.left(), false, `seed ${seed}`);
     assert.equal(b.index(), 1, `seed ${seed}`);
+  }
+});
+
+test('WebKit: traverseTo se nikad ne zove, vraća se s go(-n); drugi motori ostaju na apsolutnom povratku', () => {
+  for (const [vendor, zove] of [['Apple Computer, Inc.', false], ['Google Inc.', true], ['', true]]) {
+    const b = preglednik(); let calls = 0;
+    const traverse = b.navigation.traverseTo;
+    b.navigation.traverseTo = (key) => { calls++; return traverse(key); };
+    Object.assign(b.win, { navigation: b.navigation, navigator: { vendor } });
+    const p = nova(b, { navigation: undefined });
+    p.want(2); p.want(0); b.settle();
+    assert.equal(calls > 0, zove, vendor); assert.equal(b.index(), 1); assert.equal(p.state().real, 0); assert.equal(b.left(), false);
   }
 });
 

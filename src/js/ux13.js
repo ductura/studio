@@ -250,7 +250,7 @@ const Ux13=(()=>{
    ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
    ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
    ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],
-   ['Uvezi datoteku','uvoz slika model',()=>fileMenu()],
+   ['Uvezi datoteku','uvoz slika model pdf',()=>fileMenu()],
    ['Uvezi kopiju','uvoz kopija json',()=>$('upload').click()],
    ['Portfelj','portfelj radovi',()=>portfolio()],
    ['Ductura Connect','connect vanjski programi',()=>connectMenu()],
@@ -263,7 +263,7 @@ const Ux13=(()=>{
    ['O aplikaciji','verzija o aplikaciji',()=>aboutApp()],
   ];
   if(faculty())list.splice(10,0,['Obrana rada','obrana prezentacija',()=>defenseMenu8()],['Mentorstvo','mentor komentari',()=>mentorIntro9()],['Predlošci','predložak zadatak',()=>templates()]);
-  for(const key of ['math','code','cinema','fashion','anatomy','economy','tech','arch','art','circuit','music','graphic']){
+  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','tech','arch','art','circuit','beams','music','graphic']){
    if(typeof fields==='undefined'||!fields[key])continue;
    list.push(['Novi studio: '+name10(key),'studio nova bilješka '+key,()=>chooseStudy(key)]);
   }
@@ -313,7 +313,7 @@ const Ux13=(()=>{
   text.innerHTML=html;
   const used=new Set();
   const sketch=n=>{
-   const strokes=Papers.strokes(doc,n).filter(x=>!x.media);
+   const strokes=Papers.strokes(doc,n).filter(x=>!x.media||Media.page(x));
    if(!strokes.length)return null;
    const img=document.createElement('img');img.alt='Skica '+n;img.src=sketchCanvas(strokes,1,1200).toDataURL();return img;
   };
@@ -386,6 +386,8 @@ const Ux13=(()=>{
    toast('Ovo je paket za glavnu Ducturu. Uvezi ga u Ducturi.');
   }else if(ascii.trimStart().startsWith('{')||name.endsWith('.json')){
    await inspectCopy8(file);
+  }else if(ascii.startsWith('%PDF-')){
+   feed(file,'pdf');
   }else if(ascii.startsWith('\x89PNG')||(head[0]===255&&head[1]===216)||(ascii.startsWith('RIFF')&&ascii.slice(8,12)==='WEBP')){
    feed(file,'image');
   }else if(/\.(txt|md|c|h|cpp|py|js)$/.test(name)){
@@ -517,6 +519,12 @@ const Ux13=(()=>{
   if(!sheet.open)sheet.showModal();
   row.firstChild.focus();
  }
+ // P-081: rad sa stranicama PDF-a dobiva izvoz u PDF.
+ Kuke.omotaj('exportNote',original=>function(){
+  const out=original.apply(this,arguments);
+  if(Stranice.ima(doc))opt('book','PDF s bilješkama','Stranice predavanja i tvoj rukopis u jednoj datoteci',()=>pdfIzvoz(doc));
+  return out;
+ });
  Kuke.omotaj('download',()=>function(blob,name){
   try{
    if(blob instanceof Blob&&navigator.share&&navigator.canShare&&(share.force||touchLike())){

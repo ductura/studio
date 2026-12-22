@@ -101,9 +101,11 @@ export const Pohrana13=(()=>{
  // refs: potezi koji su u pohrani (usporedba po identitetu), starts: početci segmenata,
  // small: početci malih segmenata na repu koji se povremeno sažimaju.
  const state=new WeakMap();
+ // Stranica PDF-a (P-081) se nakon uvoza ne mijenja: svaka je zaseban segment, pa novi potez i poništavanje ne prepisuju slike.
+ const page=s=>s?.media?.kind==='image'&&s.media.page!==undefined;
  function eligible(d){
    if(!d||!Array.isArray(d.strokes)||d.studio==='art')return false;
-   for(const s of d.strokes)if(s?.media||s?.layer!==undefined)return false;
+   for(const s of d.strokes)if((s?.media&&!page(s))||s?.layer!==undefined)return false;
    return true;
  }
  const sig=s=>s&&Array.isArray(s.p)?s.sheet+'|'+s.tool+'|'+s.c+'|'+s.w+'|'+s.at+'|'+s.p.length+'|'+(s.p.length?s.p[0][0]+','+s.p.at(-1)[1]+','+s.p.at(-1)[2]:''):'';
@@ -191,9 +193,10 @@ export const Pohrana13=(()=>{
      }};
    }
    // Cijeli zapis: stari segmenti se brišu, novi se pišu u blokovima.
-   segs.delete(range(id));
    const starts=[];
-   for(let a=0;a<n;a+=SEAL){const b=Math.min(n,a+SEAL);segs.put({id,start:a,v:2,...encodeRange(record.strokes,a,b),count:b-a});starts.push(a);}
+   if(st?.id===id)while(starts.length<n&&st.starts[starts.length]===starts.length&&page(record.strokes[starts.length])&&st.refs[starts.length]===record.strokes[starts.length]&&(st.starts[starts.length+1]??st.n)===starts.length+1)starts.push(starts.length);
+   segs.delete(IDBKeyRange.bound([id,starts.length],[id,Infinity]));
+   for(let a=starts.length,b;a<n;a=b){b=a+1;if(!page(record.strokes[a]))while(b<n&&b<a+SEAL&&!page(record.strokes[b]))b++;segs.put({id,start:a,v:2,...encodeRange(record.strokes,a,b),count:b-a});starts.push(a);}
    pages.put(pack(head));
    return {mode:'full',commit(){state.set(d,snapshotState({id,strokes:record.strokes},starts,[]));}};
  }
@@ -216,7 +219,7 @@ export const Pohrana13=(()=>{
    const out=unpack(base);
    out.strokes=strokes;
    state.set(out,{id:out.id,n:strokes.length,refs:strokes.slice(),sigs:strokes.slice(Math.max(0,strokes.length-3)).map(sig),starts,
-     small:list.filter(x=>x.count<SMALL).map(x=>x.start)});
+     small:list.filter(x=>x.count<SMALL&&!page(strokes[x.start])).map(x=>x.start)});
    return out;
  }
  function remove(tx,id){

@@ -46,9 +46,47 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: npm run test:e2e
 
+  preglednici:
+    name: Preglednik (${{ matrix.preglednik }})
+    # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Pad jednog motora ne smije sakriti rezultat drugoga.
+      fail-fast: false
+      matrix:
+        preglednik: [webkit, firefox]
+    env:
+      PREGLEDNIK: ${{ matrix.preglednik }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      # Samo traženi motor, u inačici koju određuje playwright iz package-lock.json. Playwrightov WebKit na Linuxu nije
+      # Safari na iPadu: provjera na uređajima ostaje ručna (docs/PROVJERA-UREDAJI.md).
+      - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
+      - id: build
+        run: npm run build
+      # Svaki korak se izvodi i kad je raniji pao, da se u jednom prolazu vide svi padovi; posao i dalje pada.
+      - run: node test/e2e/preglednici.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/smoke.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/izvoz-privatnost.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/ucitavanje.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
+        run: node test/e2e/povijest.mjs 20
+      # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/trake.mjs --lezece
+
   ci-ok:
     if: ${{ always() }}
-    needs: [secret-scan, dependency-review, test, e2e]
+    needs: [secret-scan, dependency-review, test, e2e, preglednici]
     uses: ductura/.github/.github/workflows/ci-ok.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
     with:
       results: ${{ toJSON(needs) }}

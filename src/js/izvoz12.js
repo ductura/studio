@@ -124,8 +124,8 @@ const Izvoz12=(()=>{
    }
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
-     const media=list.filter(s=>s.media).at(-1)?.media;
-     const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:s.media?'snapshot':'edit'}));
+     const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
+     const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
      const files=codeFiles(media);
      if(files){
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
@@ -139,15 +139,15 @@ const Izvoz12=(()=>{
            return {kind:model?'model':'image',title:(model?'Model':'Studio')+' · list '+n,data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
          },events);
      }else{
-       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=ink?'ink':'sketch';
-       add('Skice, modeli i kôd',kind,(ink?'Rukopis · list ':'Skica ')+n,
+       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
+       add('Skice, modeli i kôd',kind,naziv,
          async()=>{
            await Media.load({strokes:list});
-           const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(kind==='ink'?'rukopis.png':'skica.png',shot)];
-           if(!list.some(s=>s.tool==='eraser')){
+           const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(pdf?'stranica.png':kind==='ink'?'rukopis.png':'skica.png',shot)];
+           if(!pdf&&!list.some(s=>s.tool==='eraser')){
              try{assets.push({name:kind==='ink'?'rukopis.svg':'skica.svg',type:'image/svg+xml',bytes:utf8(Design.svg(list,d.studio,d.ratio||50,palette[1]))});}catch{}
            }
-           return {kind,title:(ink?'Rukopis · list ':'Skica ')+n,data:{units:d.studio||null,ratio:d.ratio||null},assets};
+           return {kind,title:naziv,data:{units:d.studio||null,ratio:d.ratio||null},assets};
          },events);
      }
    }
@@ -243,6 +243,7 @@ function izvoz12(d=doc){
  hnote.hidden=true;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
+ el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');
@@ -272,6 +273,12 @@ function izvoz12(d=doc){
    catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
    finally{busy=false;list.inert=false;hc.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
+ // Informativna granica pojedinog uvoza; Studio ne ograničava spremanje paketa na tu veličinu.
+ function importLimitHint(p){
+   return p.bytes.length>2*1024*1024
+     ? ' Paket je veći od 2 MiB. Pokušaj uvesti manje blokova odjednom. Ako je jedan prilog prevelik, smanji ga u Studiju pa ponovno izvezi.'
+     : '';
+ }
  function show(p){
    preview.replaceChildren();preview.hidden=false;
    const files=DucturaPaket.list(p.bytes);
@@ -281,11 +288,11 @@ function izvoz12(d=doc){
    const table=el('div','',more,'izFiles12');
    for(const f of files){el('code',f.name,table);el('span',Izvoz12.size(f.size),table);}
 
-   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova');
+   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova')+importLimitHint(p);
  }
  function store(p){
    download(new Blob([p.bytes],{type:'application/zip'}),p.name);
-   status.textContent='Spremljeno · '+p.name+' · '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.';
+   status.textContent='Spremljeno · '+p.name+' · '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.'+importLimitHint(p);
  }
  changed();
 }

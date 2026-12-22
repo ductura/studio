@@ -221,12 +221,28 @@ function refreshArt(id){
  decorateArt(editor,null,id,true);
  if(review)decorateArt(textFrame,position,null,true);
 }
+// Android shrinks the page itself; on a phone on its side only the tallest height seen at this width tells that the keyboard is open.
+const tallest={width:0,height:0};
 function keyboard(){
  const vv=window.visualViewport;
- const open=vv&&document.activeElement===editor&&innerHeight-vv.height>115;
+ if(tallest.width!==innerWidth)Object.assign(tallest,{width:innerWidth,height:0});
+ tallest.height=Math.max(tallest.height,innerHeight);
+ const full=innerWidth>innerHeight&&innerWidth<=1050&&tallest.height<=500?tallest.height:innerHeight;
+ const open=vv&&document.activeElement===editor&&full-vv.height>115;
+ const opened=open&&!document.body.classList.contains('keyboard');
  document.body.classList.toggle('keyboard',!!open);
  app.style.height=open?Math.round(vv.height)+'px':'';
  app.style.transform=open?'translateY('+Math.round(vv.offsetTop)+'px)':'';
+ if(opened)requestAnimationFrame(showCaret);
+}
+// The keyboard and the hidden bars change the text area under the caret; bring its line back into view.
+function showCaret(){
+ const at=getSelection();if(!at?.rangeCount||!editor.contains(at.focusNode))return;
+ const range=document.createRange();range.setStart(at.focusNode,at.focusOffset);
+ const node=at.focusNode.nodeType===1?at.focusNode:at.focusNode.parentElement;
+ const line=range.getClientRects()[0]||node.getBoundingClientRect(),box=$('scrollText').getBoundingClientRect();
+ if(line.bottom>box.bottom-8)$('scrollText').scrollTop+=line.bottom-box.bottom+8;
+ else if(line.top<box.top+8)$('scrollText').scrollTop-=box.top+8-line.top;
 }
 window.visualViewport?.addEventListener('resize',keyboard);window.visualViewport?.addEventListener('scroll',keyboard);
 editor.addEventListener('focus',keyboard);editor.addEventListener('blur',()=>requestAnimationFrame(keyboard));
@@ -393,11 +409,18 @@ function exportNote(){
  const itemOut=item&&(Studiji.exportLabel(item)||exportsFor[item.kind]);
  if(itemOut&&!Papers.strokes(source,screenSheet()).some(s=>s.tool==='eraser')){
    opt(item.kind==='pro10'?item.mode:item.kind,itemOut,'Trenutačna verzija bez rukopisnih bilježaka',()=>{close();saveItem(item);});
+   if(item.kind==='model'){
+     const scale=item.shape==='walls'?source.ratio||50:1;
+     opt('model','Model za 3D ispis (.stl)',scale>1?'U milimetrima, u mjerilu 1 : '+scale:'Stvarna veličina u milimetrima',()=>{close();saveStl(item,{scale});});
+   }
  }
  if(!item&&['tech','arch'].includes(doc.studio)&&Papers.strokes(source,screenSheet()).length){
    const n=screenSheet();
-   if(Papers.strokes(source,n).some(s=>s.tool==='eraser'))el('small','Nakon uporabe gumice dostupan je samo izvoz crteža kao PNG. SVG bi zadržao obrisane linije.');
-   else opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
+   if(Papers.strokes(source,n).some(s=>s.tool==='eraser'))el('small','Nakon uporabe gumice dostupan je samo izvoz crteža kao PNG. SVG i DXF bi zadržali obrisane linije.');
+   else{
+     opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
+     opt('measureSet','Nacrt za CAD (.dxf)','Stvarne mjere u milimetrima, slojevi i kote'+(doc.studio==='arch'?' · natpisi za 1 : '+(doc.ratio||50):''),()=>{close();saveDxf(source,n);});
+   }
  }
  if(doc.body||doc.strokes.length||doc.edits?.length||doc.board?.length||doc.links?.length||doc.audit?.length){
    opt('lock','Šifrirana kopija (.dkopija)','Zadano: cijeli rad s privatnim komentarima i odvojenim kodom',()=>lockedCopy8(doc),undefined,true);

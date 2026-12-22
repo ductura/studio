@@ -26,16 +26,19 @@ const Ucitavanje=(()=>{
   openDesk:['primjeri','poziv'],saveItem:['primjeri','poziv'],
   recovery11:['oporavak','poziv'],
   boardOpen:['platno','poziv'],
+  saveDxf:['nacrt','poziv'],readDxf:['nacrt','poziv'],
+  readStl:['stl','poziv'],saveStl:['stl','poziv'],
+  pdfUvoz:['pdf','poziv'],pdfIzvoz:['pdf','poziv'],
   // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
   Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],
  };
  // Pravi objekt nakon učitavanja skupine: const iz skripte zasjenjuje zamjenu pod istim imenom na globalnoj razini.
  const STVARNI={Recovery11:()=>Recovery11};
- // Studiji koje registrira Pro10 (ključ -> skupina). Zbirna skupina 'studiji' su sva četiri.
- const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja'};
- const ZBIRNE={studiji:['tehnicki','likovni','signali','polja']};
+ // Studiji koje registrira Pro10 (ključ -> skupina). Zbirna skupina 'studiji' su sve te skupine.
+ const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',beams:'nosaci',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja',stats:'statistika'};
+ const ZBIRNE={studiji:['tehnicki','likovni','signali','nosaci','polja','statistika']};
  // Skupine koje druge skupine koriste pri radu (share11 zove Curate10, kod i izvoz zovu Labs.ipynb, obrana crta primjere). Ovisnost se izvršava prije skupine.
- const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri']};
+ const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri'],statistika:['statjezgra'],tablica:['statjezgra']};
  const hasDoc=typeof document!=='undefined';
  let popis={};
  if(hasDoc){

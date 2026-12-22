@@ -22,8 +22,8 @@ function draw(c,bg=dark){
  rect(0,0,600,360,bg);
  return {rect,dot,label,path};
 }
-function register(key,initial,valid,paint,mount){
- registerStudio10(key,{initial,valid:s=>{try{return !!valid(s);}catch{return false;}},paint(c,s){c.save();try{paint(c,s);}finally{c.restore();}},
+function register(key,initial,valid,paint,mount,describe){
+ registerStudio10(key,{initial,describe,valid:s=>{try{return !!valid(s);}catch{return false;}},paint(c,s){c.save();try{paint(c,s);}finally{c.restore();}},
  mount(api){
   const {panel,tools,canvas,state:s,commit,paint:refresh,report}=api;
   let alive=true,active=null;
@@ -58,7 +58,7 @@ function register(key,initial,valid,paint,mount){
     if(active!==e.pointerId)return;active=null;if(e.type==='pointerup')move(xy(e));end();
    };
   }
-  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,alive:()=>alive};
+  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,point:api.point,alive:()=>alive};
   const dispose=mount(ops);
   return ()=>{alive=false;dispose?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;canvas.style.cursor='';canvas.style.touchAction='';};
  }});
@@ -133,8 +133,12 @@ function corner(c,g,busy,text,size,color,max,font,corners){
  g.label(text,x+11,y+18,size,color,'left',max,font);
  busy.push([[x,y],[x+w,y+h]]);
 }
-register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
+// A state with `racun` is the calculator (racun14.js, matematika14.js); a, b, c, fn, x and ink alone are the first version
+// of the studio, which still opens and looks the same.
+const calculator=s=>typeof Racun14!=='undefined'&&s.racun!==undefined;
+register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undefined'?{}:{racun:Racun14.initial()})}),s=>(!calculator(s)||Racun14.valid(s.racun))&&[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
 (c,s)=>{
+ if(calculator(s)){Racun14.paint(c,s.racun);return;}
  const g=draw(c),{rect,label,path,dot}=g;
  for(let i=0;i<600;i+=30){rect(i,0,1,360,rule);if(i&&i%60===0&&i!==300)label((i-300)/30,i,194,12,dim,'center');}
  for(let i=0;i<360;i+=30){rect(0,i,600,1,rule);if(i&&i%60===0&&i!==180)label((180-i)/30,289,i,12,dim,'right');}
@@ -151,7 +155,8 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
  }
  renderInk(c,g,s.ink);
 },ui=>{
- const {s,select,panel,range,commit,tools,action,report}=ui;let mode=0;
+ if(calculator(ui.s))return Matematika14.mount(ui);
+ const {s,select,panel,range,commit,tools,action,report,canvas}=ui;let mode=0,later;
  function build(){
   panel.replaceChildren();
   select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža','Eksponencijalna','Logaritamska','Kosinusoida'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
@@ -164,11 +169,13 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
   }
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
+ if(typeof Racun14!=='undefined')action(tools,'Otvori u novom računu',()=>{s.racun=Racun14.convert(s);commit('Novi račun');canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;panel.replaceChildren();later=Matematika14.mount(ui);});
  action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
-});
+ return ()=>later?.();
+},s=>calculator(s)?Racun14.describe(s.racun):null);
 const codeStarter=()=>({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
@@ -181,14 +188,16 @@ const codeRows=body=>body.split('\n').flatMap((raw,i)=>{
  return rows;
 });
 const validFile=f=>txt(f.name,55)&&txt(f.body,50000)&&integer(f.line,0,50000);
-register('code',codeStarter,s=>list(s,'files',12,validFile),
+register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.out),
 (c,s)=>{
  const {rect,label,dot}=draw(c,'#13181f'),f=s.files[s.i],a=f.body.split('\n'),mono='ui-monospace, Menlo, monospace',rows=codeRows(f.body);
- const first=Math.max(0,rows.findIndex(r=>r.i>=f.line)),start=cap(first-6,0,Math.max(0,rows.length-11));
+ // Uz spremljen ispis (s.out) donji dio okvira pokazuje ispis, pa kod dobiva pet redaka umjesto jedanaest.
+ const out=s.out?PySucelje.redci(s.out):null,vidi=out?5:11;
+ const first=Math.max(0,rows.findIndex(r=>r.i>=f.line)),start=cap(first-(out?3:6),0,Math.max(0,rows.length-vidi));
  rect(0,0,600,41,'#202732');dot(24,21,5,mint);
  label(f.name||'Bez naziva',41,21,15,fg,'left',340,mono);
  label((s.i+1)+' / '+s.files.length+'   ·   '+a.length+' red.',582,21,13,dim,'right',165);
- for(let j=0;j<11&&j+start<rows.length;j++){
+ for(let j=0;j<vidi&&j+start<rows.length;j++){
   const {i,text,cont}=rows[j+start],y=61+j*27;
   if(i===f.line){rect(0,y-13,600,26,'#242f39');if(!cont)rect(0,y-13,3,26,gold);}
   label(cont?'↳':i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
@@ -199,21 +208,35 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
    x+=c.measureText(token).width;
   }
  }
+ if(!out)return;
+ // Pogreška je na kraju ispisa, zato se tada pokazuje kraj.
+ const od=s.out.ok?0:Math.max(0,out.length-5),ostalo=out.length-5;
+ rect(0,194,600,166,'#0e1217');rect(0,194,600,1,'#3a444f');
+ label('Ispis · '+s.out.f,18,211,13,mint,'left',360,mono);
+ if(ostalo>0)label((od?'zadnjih':'prvih')+' 5 od '+out.length+' redaka',582,211,13,dim,'right',190);
+ out.slice(od,od+5).forEach(([v,t],j)=>label(t.replaceAll('\t','    ').slice(0,64)+(t.length>64?'…':''),18,237+j*26,15,v==='e'?red:v==='h'?gold:v==='u'?blue:fg,'left',564,mono));
 },ui=>{
- const {panel,tools,s,action,select,title,commit,report,row,alive,refresh}=ui;
- const add=file=>{if(s.files.length>=12){report('Projekt već ima 12 datoteka.');return;}s.files.push(file);s.i=s.files.length-1;commit('Dodana datoteka');build();};
+ const {panel,tools,s,action,select,title,commit,report,row,alive,refresh}=ui;let ploca=null;
+ // Nove datoteke nasljeđuju nastavak otvorene datoteke; svaka promjena datoteka poništava spremljeni ispis.
+ const add=file=>{if(s.files.length>=12){report('Projekt već ima 12 datoteka.');return;}delete s.out;s.files.push(file);s.i=s.files.length-1;commit('Dodana datoteka');build();};
+ const slobodno=ime=>{const m=/^(.*?)(\.\w+)?$/.exec(ime);let n=ime;for(let i=2;s.files.some(f=>f.name===n);i++)n=m[1]+i+(m[2]||'');return n;};
  function build(){
-  panel.replaceChildren();tools.replaceChildren();
+  ploca?.ugasi();panel.replaceChildren();tools.replaceChildren();
   const tabs=select('Datoteka',s.files.map(f=>f.name),s.i,i=>{s.i=i;commit('Odabir datoteke');build();},tools);
-  action(tools,'Nova datoteka',()=>add({name:'kod'+(s.files.length+1)+'.py',body:'',line:0})).disabled=s.files.length>=12;
-  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>tabs.options[s.i].textContent=f.name||'—');
+  action(tools,'Nova datoteka',()=>add({name:slobodno('kod'+(s.files.length+1)+(/\.\w{1,8}$/.exec(s.files[s.i].name)?.[0]||'.py')),body:'',line:0})).disabled=s.files.length>=12;
+  select('Primjer',['Odaberi…',...PySucelje.PRIMJERI.map(p=>p.n)],0,i=>{if(!i)return;const p=PySucelje.PRIMJERI[i-1],uz=(p.d||[]).filter(([n])=>!s.files.some(f=>f.name===n));
+   if(s.files.length+uz.length>=12){report('Za ovaj primjer treba '+(uz.length+1)+' slobodna mjesta od 12.');build();return;}
+   for(const [name,body] of uz)s.files.push({name,body,line:0});
+   add({name:slobodno(p.f),body:p.b,line:0});},tools).disabled=s.files.length>=12;
+  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>{tabs.options[s.i].textContent=f.name||'—';ploca?.promjena();ploca?.osvjezi();});
   const area=el('textarea','',panel,'f10code');
   area.value=f.body;area.maxLength=50000;area.wrap='off';area.autocorrect='off';area.autocapitalize='off';area.autocomplete='off';area.spellcheck=false;area.setAttribute('aria-label','Izvorni kod');
   const sync=e=>{
    if(f.body===area.value)return;
-   f.body=area.value;f.line=f.body.slice(0,area.selectionStart).split('\n').length-1;
+   ploca?.promjena();f.body=area.value;f.line=f.body.slice(0,area.selectionStart).split('\n').length-1;
    commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+' · '+f.name+' · redak '+(f.line+1));
   };
+  ploca=PySucelje.ploca(ui,()=>f,area);
   const scroll=el('label','',panel,'f10field'),scrollText=el('span','',scroll),r=el('input','',scroll);
   r.type='range';r.step=1;r.setAttribute('aria-label','Pomak pregleda');
   const syncScroll=()=>{const n=f.body.split('\n').length;r.min=1;r.max=Math.max(1,n);r.value=f.line+1;r.disabled=n<=11;scrollText.textContent='Pomak pregleda · redak '+(f.line+1)+' od '+n;};
@@ -222,12 +245,13 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
   syncScroll();
   area.oninput=e=>{sync(e);syncScroll();};
   area.onkeydown=e=>{
+   ploca.tipka(e);
    if(e.key==='Tab'&&!e.shiftKey){
     e.preventDefault();if(area.value.length+4-(area.selectionEnd-area.selectionStart)>50000)return;
     area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();syncScroll();
    }
   };
-  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
+  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.mjs,.csv,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
   entry.onchange=async()=>{
    try{const file=entry.files[0];if(!file)return;if(file.size>200000)throw Error();
     const body=(await file.text()).replace(/\r\n?/g,'\n');
@@ -236,11 +260,12 @@ register('code',codeStarter,s=>list(s,'files',12,validFile),
    }catch{report('Odaberi tekstualnu datoteku do 50 000 znakova.');}
   };
   const controls=row();action(controls,'Uvezi kod',()=>entry.click()).disabled=s.files.length>=12;
-  action(controls,'Ukloni datoteku',()=>{s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
+  action(controls,'Ukloni datoteku',()=>{delete s.out;s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
   action(tools,'Izvezi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
   action(tools,'IPYNB',()=>Studiji.exportState('code',s));
-  el('small','Kod se ne izvršava. Reprodukcija prati izmjene u ovom editoru. Uvoz dodaje jednu zatečenu verziju.',panel);
+  el('small','Kod se pokreće samo na Pokreni (Ctrl+Enter), na ovom uređaju i odvojeno od tvojih radova. Uvezena datoteka nikad se ne pokreće sama. Reprodukcija prati izmjene u ovom editoru.',panel);
  }build();
+ return ()=>ploca?.ugasi();
 });
 const filmTime=s=>s.shots.reduce((t,q)=>t+q.sec,0);
 // Izvoz animatika u WebM: kadrovi se crtaju u stvarnom vremenu na skriveno platno, a MediaRecorder
