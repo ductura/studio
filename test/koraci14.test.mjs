@@ -191,6 +191,15 @@ test('granice unosa: duljina, broj redaka i vrijeme', () => {
   assert.ok(K.check({ kind: 'izraz', task: 'x+1', lines: ['1+x', 'x+1'] }, { now: () => (clock += 900), limit: 2000 }).lines.some((l) => l.late), 'istek vremena je „ne može se provjeriti”');
 });
 
+test('kad drugi, grubi pogled ostane bez vremena, dokazana pogreška ostaje', () => {
+  const states = new Set();
+  for (const [task, line] of [['3^x+ln(x+2)=9', '3^x≈9-2'], ['sin(3x)+cos(2x)=0,3', 'sin(3x)≈0,5+cos(2x)']]) for (let step = 1; step < 300; step = Math.ceil(step * 1.35)) {
+    let clock = 0; const l = K.check({ kind: 'jednadzba', task, lines: [line] }, { now: () => (clock += step), limit: 4000 }).lines[0];
+    if (!l) continue; // već je zadatak predug za ovaj sat
+    assert.ok(l.state === 'bad' || l.late, `${line}, korak ${step}: ${l.text}`); states.add(l.state);
+  }
+  assert.ok(states.has('bad') && states.has('unknown'), 'viđeni su i dovoljan i premalen rok');
+});
 test('tekst govori o koraku, ne o studentu, i ne ocjenjuje', () => {
   const src = readFileSync(new URL('../src/js/koraci14.js', import.meta.url), 'utf8').replace(/\/\/.*/g, '').replace('[−–—]', '');
   assert.doesNotMatch(src, /pogriješio si|tvoja greška|tvoja pogreška|ocjena|bodova|netočno si|—/i);

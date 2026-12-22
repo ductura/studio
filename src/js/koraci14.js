@@ -38,7 +38,7 @@ function tree(s,o={}){
 }
 // Decimals written with k digits stand for an interval; `whole` also counts integers (after the sign ≈)
 const decimals=(t,whole,out=[])=>{if(t.t==='num'&&(whole||t.s.includes('.')))out.push(t.s);kids(t).forEach(q=>decimals(q,whole,out));return out;};
-const half=s=>.5*10**-(s.split('.')[1]||'').length;
+const half=s=>.5*10**-(s.split('.')[1]||'').length,round0=s=>/^[1-9]\d*0$/.test(s),half0=s=>half(s)*(round0(s)?10**/0+$/.exec(s)[0].length:1); // 1700 may be rounded to hundreds
 // ---------- are two expressions equal? ----------
 const NICE=[[2],[3],[1],[-1],[5],[-2],[1,2],[4],[-3],[0],[7],[3,2],[-5],[1,3]];
 const pick=(k,i)=>{const j=i?(k*(i+1)+3*i+1)%14:k;return k<14?NICE[j]:[(k*37+i*61+11)%101-50||17,(k+i)%6+2];};
@@ -131,7 +131,7 @@ function same(a,b,x){
  }catch(e){if(!(e instanceof I.MathError||e instanceof RangeError||e.message==='div0'))throw e;}
  return v.r==='no'&&near(v)||v;
  function near(v){ // is the whole difference explained by decimals that the student rounded?
-  const y=x.rough&&!uneven(a)?{...x,rough:false}:x,copied=decimals(a,!!y.rough),[s,t,strict]=[slack(a,y,null),slack(b,y,copied),slack(b,y,copied,b,!within(a,r=>['fn','div'].includes(r.t)||r.t==='sym'&&'πe'.includes(r.n)))];if(!s&&!t)return null; // √2 · 1,41 = 1,41 · 1,41 has something to round
+  const y=x.rough&&!uneven(a)?{...x,rough:'tens'}:x,copied=decimals(a,!!y.rough),[s,t,strict]=[slack(a,y,null),slack(b,y,copied),slack(b,y,copied,b,!within(a,r=>['fn','div'].includes(r.t)||r.t==='sym'&&'πe'.includes(r.n)))];if(!s&&!t)return null; // √2 · 1,41 = 1,41 · 1,41 has something to round
   const F=I.compile(a),G=I.compile(b);let ok=0,worst=0;
   for(const {env} of [...differ,...close,v]){
    const o=Object.fromEntries(Object.entries(env).map(([k,w])=>[k,typeof w==='number'?w:R.num(w)])),u=F(o),w=G(o),tol=(s?s(o):0)+(t?t(o):0),d=Math.abs(u-w);
@@ -158,14 +158,15 @@ const turn=(t,x)=>letters(t).some(n=>n!==x.name&&!x.letters.has(n)&&/[kmnl]/.tes
 // Largest change of a tree when its rounded decimals move by half of the last digit; null when it has none. `ref` holds
 // the decimals of the line it is compared with (null: only decimals rounded earlier count); each of them is used once.
 // With `again` they may be copied more than once. In a rough look (x.rough, see `run`) every whole number after ≈ counts as rounded
-// too, unless it is copied, an exponent, part of a period or, as a solution, of an angle such as 3π/4. `side` is the part of the tree that the student wrote after the sign, when the tree is a difference of two sides.
+// too, in tens or hundreds when it ends in zeros, unless it is copied, an exponent, part of a period or, as a solution, of an angle such as 3π/4;
+// x.rough = 'tens', when the previous line has only whole numbers, takes just the ones that end in zeros. `side` is the part of the tree that the student wrote after the sign, when the tree is a difference of two sides.
 function slack(t,x,ref,side=t,again=false){
- const left=[...(ref||[])],list=[],alone=!ref?[]:x.about?lone(side,x):x.rough?lone(side,x).filter(r=>!lone(side,x,false).includes(r)):[],whole=x.rough&&x.about&&ref;
+ const left=[...(ref||[])],list=[],alone=!ref?[]:x.about?lone(side,x):x.rough?lone(side,x).filter(r=>!lone(side,x,false).includes(r)):[],whole=x.about&&ref&&x.rough,degrees=alone.length?alone.filter(r=>!lone(side,x,false).includes(r)):[];
  const walk=(r,fixed,exact)=>{
   if(r.t==='num'){
    const single=alone.includes(r),soft=x.soft.has(r.s)&&(r.s.includes('.')||!fixed);
-   if(!single&&!soft){const j=left.indexOf(r.s);if(j>=0){if(!again)left.splice(j,1);return r;}if(!ref||!r.s.includes('.')&&(!whole||exact))return r;}
-   if(single)x.lone.add(r.s);list.push(r.s);return sym('#'+list.length);
+   if(!single&&!soft){const j=left.indexOf(r.s);if(j>=0){if(!again)left.splice(j,1);return r;}if(!ref||!r.s.includes('.')&&(!whole||exact||whole==='tens'&&!round0(r.s)))return r;}
+   if(single)x.lone.add(r.s);list.push([r.s,(whole&&!degrees.includes(r)?half0:half)(r.s)]);return sym('#'+list.length);
   }
   if(r.t==='ako')return r;if(r.t==='fn')return {...r,a:r.a.map(q=>walk(q,fixed,exact))};
   const o={...r},part=['mul','div'].includes(r.t),spin=part&&turn(r,x),k=fixed||part&&letters(r).includes('π')||spin,sure=exact||spin||inDegrees(r)||x.angle&&part&&within(r,q=>q.n==='π');
@@ -173,8 +174,8 @@ function slack(t,x,ref,side=t,again=false){
   return o;
  },e=walk(t,false,false);
  if(!list.length)return null;
- const f=I.compile(e),base=Object.fromEntries(list.map((s,i)=>['#'+(i+1),+s]));
- return o=>{const v={...o,...base},y=f(v);return list.reduce((s,q,i)=>{const k='#'+(i+1),h=half(q);return s+Math.max(...[h,-h].map(d=>Math.abs(f({...v,[k]:+q+d})-y)||0));},0);};
+ const f=I.compile(e),base=Object.fromEntries(list.map(([s],i)=>['#'+(i+1),+s]));
+ return o=>{const v={...o,...base},y=f(v);return list.reduce((s,[q,h],i)=>{const k='#'+(i+1);return s+Math.max(...[h,-h].map(d=>Math.abs(f({...v,[k]:+q+d})-y)||0));},0);};
 }
 // Something in the line that one rounds: a root or another function, π, e, a decimal, for an equation also a power of the unknown
 const uneven=(t,w)=>within(t,r=>r.t==='fn'||r.t==='sym'&&'πe'.includes(r.n)||r.t==='num'&&r.s.includes('.')||!!w&&r.t==='pow'&&letters(r.a).includes(w));
@@ -551,7 +552,7 @@ function judgeBound(a,b,x){
  for(const n of free)for(const r of bent.filter(r=>letters(r).includes(n)).slice(0,6)){const others=Object.fromEntries(Object.entries(envs[0]).filter(([k])=>k!==n)),T=R.turns(put(r,others),n,x.tick);if(!T.sure)bends=true;for(const l of R.probes(T.points).slice(0,8)){const v=+(l[0]||l[2]).toPrecision(3);if(v&&!envs.some(e=>e[n]===v&&Object.entries(others).every(([k,z])=>e[k]===z)))envs.push({...others,[n]:v});}} // never 0, a x = b is then a different task
  const large=free.length?[[97,-83,61,103,-59],[-1000,1009,-997,1013,991],[1013,997,-1009,-991,1000]].map(l=>Object.fromEntries(free.map((n,i)=>[n,l[i]]))):[];
  const givenOk=env=>!x.given||x.given.or.some(l=>l.every(r=>!r.l||letters(r.l,r.r).some(n=>!(n in env))||OPS[r.op](I.compile(sub(r.l,r.r))(env))));
- const ref=trees(a).flatMap(t=>decimals(t,true)),y=x.rough&&!trees(a).some(t=>uneven(t,w))?{...x,rough:false}:{...x,angle:true},dec=trees(b).some(t=>slack(t,y,ref))||trees(a).some(t=>slack(t,x,null)),again=b.or.flat().some(t=>(t.op==='family'||explicit(t,w))&&decimals(t.op==='family'?t.e:t.r).some(d=>ref.includes(d)));
+ const ref=trees(a).flatMap(t=>decimals(t,true)),y=x.rough&&!trees(a).some(t=>uneven(t,w))?{...x,rough:'tens',angle:true}:{...x,angle:true},dec=trees(b).some(t=>slack(t,y,ref))||trees(a).some(t=>slack(t,x,null)),again=b.or.flat().some(t=>(t.op==='family'||explicit(t,w))&&decimals(t.op==='family'?t.e:t.r).some(d=>ref.includes(d)));
  const run=(p,q,env)=>{
   const [u,v]=[bind(p,env),bind(q,env)],given=x.given&&bind(x.given,env),o={x:w,given,tick:x.tick};let r=R.compare(u,v,o);
   if(!r.same&&(dec||again)){
@@ -919,7 +920,7 @@ const guard=f=>{try{return f();}catch(e){if(e instanceof Unread)return unknown(e
 const LOOSE=/[/:^][^+\-=<>≤≥;]*[\dπe²³) ][ ]?[a-zA-Zα-ω(√]|[/^]\(?[\da-z]+[a-z(]/;
 // kind of KINDS, task and lines as text, given = conditions such as "x > 0", name = the unknown (optional)
 function check({kind,task,lines,given='',name=''},{now=()=>Date.now(),limit=TIME}={}){
- const mode=MODES[kind],end=now()+limit;if(!mode)throw new Error('Nepoznata vrsta zadatka.');
+ const mode=MODES[kind];let end=now()+limit,spare=limit/2;if(!mode)throw new Error('Nepoznata vrsta zadatka.');
  let until=end;const tick=()=>{if(now()>until)throw new Late();};
  const x={tick,soft:new Set(),known:new Set(),opt:{},first:true,given:null,letters:new Set()},index=new Map();
  x.delta=()=>index.get('Δ');x.index=s=>{if(!index.has(s))index.set(s,'σρκντχψζηξ'[index.size]||stop('Previše nepoznanica s indeksom.'));return index.get(s);};
@@ -943,7 +944,11 @@ function check({kind,task,lines,given='',name=''},{now=()=>Date.now(),limit=TIME
  const list=(lines||[]).slice(0,LINES),refs=[{o:base,i:-1}];let prev=refs[0],good=prev,broken=null,gap=false,cases=null;
  const run=(a,o)=>{x.rounding=false;x.lone=new Set();const v=guard(()=>mode.judge(a,o,x));if(v.state!=='bad'||!x.about&&!x.degrees)return v;
   // a second, rough look: when whole numbers that the student may have rounded explain the difference, the line is not called wrong
-  const {rounding,lone}=x;x.rough=true;let w;try{w=guard(()=>mode.judge(a,o,x));}finally{x.rough=false;Object.assign(x,{rounding,lone});}
+  // It has its own time, which the check of the line does not lose; without an answer in that time the mistake already proven stands.
+  if(spare<=0)return v;
+  const {rounding,lone,plain}=x,save=until,start=now();until=start+Math.min(spare,limit/6);x.rough=x.plain=true;let w;
+  try{w=guard(()=>mode.judge(a,o,x));}finally{const used=now()-start;spare-=used;end+=used;until=save+used;x.rough=false;Object.assign(x,{rounding,lone,plain});}
+  if(w.late)return v;
   return w.state!=='bad'||w.less&&!v.less||v.text===INSIDE&&w.text!==INSIDE?unknown(COARSE,{as:v.as,mem:v.mem}):v;};
  // a line may be a chain a = b = c: the first part that does not follow decides
  const compare=(ref,l)=>{const start=x.mem;let a=ref.o,v=null,warn=[];for(const o of l){v=run(a,o);const mem=v.mem||x.mem,z=v.as||o;if(v.state!=='ok'){x.mem=start;return {...v,o:z,mem};}x.mem=mem;warn.push(...(v.warn||[]));if(x.rounding)v={...v,basis:'round',proof:BASIS.round};if(v.basis==='round')soften(z);if(!v.define&&!v.restate)a=z;}const mem=x.mem;x.mem=start;return {...v,warn:[...new Set(warn)],o:a,mem};};

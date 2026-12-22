@@ -107,12 +107,14 @@ for (let i = 0; i < puta(25); i++) { // zaokruženi kut uz period, i cijeli broj
 // Kutovi u cijelim stupnjevima i cijeli brojevi zaokruženi usred računa. Zaokruženo se smije samo ne moći provjeriti, a pogreška veća od zaokruživanja mora biti nađena.
 const grubo = [];
 for (let i = 0; i < puta(40); i++) {
-  let q = ri(11, 90); if (Number.isInteger(Math.sqrt(q))) q++;
-  const v = Math.sqrt(q), r = Math.round(v), k = ri(2, 6), d = ri(4, 9) + ri(1, 9) / 10, dr = Math.round(d), h = 2 * ri(1, 4) + 1, e = 2 + ri(0, 2);
-  grubo.push(['izraz', `√${q}·${k}`, `≈${r}·${k}=${r * k}`, `≈${r + e}·${k}`], ['izraz', `√${q}+${k}`, `≈${r}+${k}=${r + k}`, `≈${r + e}+${k}`], ['izraz', `√${q}/${k}`, `≈${r}/${k}`, `≈${r + e}/${k}`],
-    ['izraz', `${k}π`, `≈${k}·3=${3 * k}`, `≈${k}·${3 + e}`], ['izraz', `${dec(d)}·${k}`, `≈${dr}·${k}=${dr * k}`, `≈${dr + e}·${k}`]);
+  let q = ri(11, 90); if (Number.isInteger(Math.sqrt(q))) q++; // broj koji završava nulom mogao bi biti zaokružen na desetice, pa u pogrešnom retku ne stoji
+  const v = Math.sqrt(q), r = Math.round(v), no0 = (n) => (n % 10 ? n : n + 1), k = ri(2, 6), d = ri(4, 9) + ri(1, 9) / 10, dr = Math.round(d), h = 2 * ri(1, 4) + 1, e = 2 + ri(0, 2);
+  grubo.push(['izraz', `√${q}·${k}`, `≈${r}·${k}=${r * k}`, `≈${no0(r + e)}·${k}`], ['izraz', `√${q}+${k}`, `≈${r}+${k}=${r + k}`, `≈${no0(r + e)}+${k}`], ['izraz', `√${q}/${k}`, `≈${r}/${k}`, `≈${no0(r + e)}/${k}`],
+    ['izraz', `${k}π`, `≈${k}·3=${3 * k}`, `≈${k}·${3 + e}`], ['izraz', `${dec(d)}·${k}`, `≈${dr}·${k}=${dr * k}`, `≈${no0(dr + e)}·${k}`]);
+  { const a = ri(3, 6) * 10 + ri(1, 4), b = ri(3, 9) * 10 - ri(1, 4), A = Math.round(a / 10) * 10, B = Math.round(b / 10) * 10, n = nz(3, 9), t = 10 * n * ri(11, 90) + ri(1, 3) * n; // zaokruženo na desetice
+    grubo.push(['izraz', `${a}·${b}`, `≈${A}·${B}=${A * B}`, `≈${A + 30}·${B}`], ['izraz', `${a}+${b}`, `≈${A}+${B}=${A + B}`, `≈${A + 30}+${B}`], ['jednadzba', `${n}x=${t}`, `x≈${Math.round(t / n / 10) * 10}`, `x≈${Math.round(t / n / 10) * 10 + 11}`]); }
   const D = h * h - 4, w = Math.round(Math.sqrt(D)); // x² − hx + 1 = 0
-  if (h > 3) grubo.push(['jednadzba', `x^2-${h}x+1=0`, `x=(${h}±√${D})/2≈(${h}±${w})/2`, `x=(${h}±√${D})/2≈(${h}±${w + e})/2`]);
+  if (h > 3) grubo.push(['jednadzba', `x^2-${h}x+1=0`, `x=(${h}±√${D})/2≈(${h}±${w})/2`, `x=(${h}±√${D})/2≈(${h}±${no0(w + e)})/2`]);
 }
 for (const [vrsta, task, line] of [['bez zagrade', '2ax=b', 'x=b/2a'], ['bez zagrade', 'ax^2+bx+c=0', 'x=(-b±√(b^2-4ac))/2a'], ['bez zagrade', 'mx^2-4x+1=0', 'x=(4±√(16-4m))/2m']]) dodaj(vrsta, task, [line]);
 
