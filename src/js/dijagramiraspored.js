@@ -25,8 +25,8 @@ const pieces=t=>t.split(/\s+/).flatMap(w=>w.split(/(?<=\S-)(?=\S)/));
 const wrap=(t,max,M,size)=>CrtezRaspored.wrap(t.split(/\s+/).map(w=>M(w,size)>max?w.replace(/(\S)-(?=\S)/g,'$1-\u200b '):w).join(' '),max,M,size).map(l=>l.replace(/\u200b ?/g,''));
 // ---- lines with a meaning ----
 // Points at equal distances along a path, with the direction there.
-function along(pts,step){
- const out=[];let left=0;if(!(step>0))return out;
+function along(pts,step,first=0){
+ const out=[];let left=first;if(!(step>0))return out;
  for(let i=1;i<pts.length;i++){
   const [x,y]=pts[i-1],[u,v]=pts[i],L=Math.hypot(u-x,v-y);if(L<1e-9)continue;const dx=(u-x)/L,dy=(v-y)/L;
   for(;left<=L;left+=step)out.push([x+dx*left,y+dy*left,dx,dy]);left-=L;
@@ -34,8 +34,8 @@ function along(pts,step){
  return out;
 }
 const pathLength=p=>p.slice(1).reduce((s,q,i)=>s+Math.hypot(q[0]-p[i][0],q[1]-p[i][1]),0);
-const shift=(pts,by)=>along(pts,4).map(([x,y,dx,dy])=>[x-dy*by,y+dx*by]);
-function zigzag(pts,size=5,step=5){const L=pathLength(pts),n=Math.max(4,2*Math.round(L/step/2)),q=along(pts,L/n-1e-9).slice(0,n+1);return q.map(([x,y,dx,dy],i)=>{const s=i<2||i>q.length-3?0:(i%2?1:-1)*size;return [x-dy*s,y+dx*s];});}
+const shift=(pts,by)=>along(pts,Math.max(4,pathLength(pts)/600)).map(([x,y,dx,dy])=>[x-dy*by,y+dx*by]);
+function zigzag(pts,size=5,step=5){const L=pathLength(pts),n=Math.max(4,Math.min(400,2*Math.round(L/step/2))),q=along(pts,L/n-1e-9).slice(0,n+1);return q.map(([x,y,dx,dy],i)=>{const s=i<2||i>q.length-3?0:(i%2?1:-1)*size;return [x-dy*s,y+dx*s];});}
 function quality(p,pts,type,T,id){
  const c=T[LINK[type]],go=(q,w=1.7,more={})=>p.line(q,c,w,{id,...more});
  if(type==='blizak'){go(shift(pts,2.4));go(shift(pts,-2.4));}
@@ -51,10 +51,15 @@ function quality(p,pts,type,T,id){
 function arrow(p,x,y,dx,dy,c,id,s=10){p.line([[x,y],[x-dx*s-dy*s*.45,y-dy*s+dx*s*.45],[x-dx*s+dy*s*.45,y-dy*s-dx*s*.45]],c,1,{z:true,f:c,id});}
 function tie(p,pts,l,T,id){
  const c=T[LINK[l.t]],L=pathLength(pts);
- const inner=along(pts,1).slice(l.f&2?7:0,l.f&1?-7:undefined).map(q=>[q[0],q[1]]);
+ // A very long tie (elements pulled far apart) is drawn with longer steps and marks farther apart, not with more of them.
+ const step=Math.max(1,L/600),skip=Math.ceil(7/step),fine=along(pts,step);
+ const inner=fine.slice(l.f&2?skip:0,l.f&1?-skip:undefined).map(q=>[q[0],q[1]]);
  p.line(inner,c,l.t==='jaka'?4.2:2,{id,...(l.t==='slaba'?{d:[1.5,6]}:{})});
  // Hartman: jagged marks across the line.
- if(l.t==='napeta')for(const [x,y,dx,dy] of along(pts,1).filter((_,i,a)=>{const lo=l.f&2?18:8,hi=a.length-(l.f&1?18:8),n=Math.max(1,Math.floor((hi-lo)/11)),off=((hi-lo)-(n-1)*11)/2;return i>=lo+off-.5&&i<=hi&&Math.round(i-lo-off)%11===0;}))p.line([[x-dy*6-dx*2.5,y+dx*6-dy*2.5],[x+dy*6+dx*2.5,y-dx*6+dy*2.5]],c,1.7,{id});
+ if(l.t==='napeta'){
+  const lo=l.f&2?18:8,hi=L-(l.f&1?18:8),gap=Math.max(11,L/150),n=Math.max(1,Math.floor((hi-lo)/gap)),off=((hi-lo)-(n-1)*gap)/2;
+  if(hi>lo)for(const [x,y,dx,dy] of along(pts,gap,lo+off))if((x-pts.at(-1)[0])**2+(y-pts.at(-1)[1])**2>(l.f&1?18:8)**2)p.line([[x-dy*6-dx*2.5,y+dx*6-dy*2.5],[x+dy*6+dx*2.5,y-dx*6+dy*2.5]],c,1.7,{id});
+ }
  const q=along(pts,L/8-1e-9);
  if(l.f&1)arrow(p,...pts.at(-1),q.at(-1)[2],q.at(-1)[3],c,id,13);if(l.f&2)arrow(p,...pts[0],-q[0][2],-q[0][3],c,id,13);
 }
@@ -65,6 +70,8 @@ const mark=(taken,pts)=>{for(const [x,y] of pts){const k=square(x,y);taken.set(k
 function route(a,b,walls,taken,start=0){
  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;let best=null;
  const steps=Math.min(160,Math.max(40,Math.ceil(L/9)));
+ // Only the walls that an arc could reach are looked at.
+ const near=walls.filter(w=>w.x1>Math.min(a.x,b.x)-405&&w.x0<Math.max(a.x,b.x)+405&&w.y1>Math.min(a.y,b.y)-405&&w.y0<Math.max(a.y,b.y)+405);
  for(const bow of [0,14,-14,30,-30,52,-52,80,-80,115,-115,160,-160,220,-220,300,-300,400,-400]){
   if(Math.abs(bow)<start)continue;if(best&&best.cost<=Math.abs(bow)*.35)break;
   const cx=mid(a.x,b.x)+nx*bow*2,cy=mid(a.y,b.y)+ny*bow*2,all=[];
@@ -72,7 +79,7 @@ function route(a,b,walls,taken,start=0){
   const pts=all.filter(([x,y])=>Math.hypot(x-a.x,y-a.y)>=a.r&&Math.hypot(x-b.x,y-b.y)>=b.r);if(pts.length<3)continue;
   // The ends lie exactly on the edge of the symbol.
   const edge=(c,q)=>{const d=Math.hypot(q[0]-c.x,q[1]-c.y);return [c.x+(q[0]-c.x)*c.r/d,c.y+(q[1]-c.y)*c.r/d];};pts.unshift(edge(a,pts[0]));pts.push(edge(b,pts.at(-1)));
-  let cost=Math.abs(bow)*.35;for(const [x,y] of pts){for(const w of walls)if(x>w.x0-5&&x<w.x1+5&&y>w.y0-5&&y<w.y1+5)cost+=w.own?9:30;cost+=3*Math.min(3,taken.get(square(x,y))||0);}
+  let cost=Math.abs(bow)*.35;for(const [x,y] of pts){for(const w of near)if(x>w.x0-5&&x<w.x1+5&&y>w.y0-5&&y<w.y1+5)cost+=w.own?9:30;cost+=3*Math.min(3,taken.get(square(x,y))||0);}
   if(!best||cost<best.cost-1e-9)best={cost,pts};
  }
  // Two elements on the same spot: a short stroke above them, so that the line can still be seen and picked.

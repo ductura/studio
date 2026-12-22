@@ -309,25 +309,23 @@ test('jedan roditelj: crtica je u legendi i nestaje s jedinim djetetom', () => {
   assert.equal(r.state.links.length, 0);
 });
 
-test('veliki ručni pomaci ne čine raspored sporim', () => {
-  const s = D.EXAMPLES.gen();
-  s.nodes.forEach((n, i) => { s.off[n.id] = [i % 2 ? 20000 : -20000, 0]; });
-  assert.ok(D.valid(s));
-  const t = performance.now(); L.layout(s, M); const took = performance.now() - t;
-  assert.ok(took < 800, 'ms: ' + Math.round(took));
-});
 
-test('veliki ručni pomaci: kućanstva, odnosi i veze ostaju brzi', () => {
+// Time depends on the machine, so the work is measured by the points to be drawn.
+const points = (l) => l.ops.reduce((n, o) => n + (o.pts ? o.pts.length : 1), 0);
+test('veliki ručni pomaci: broj točaka za crtanje ne raste s duljinom crta', () => {
   const gen = D.EXAMPLES.gen();
   gen.nodes.forEach((n, i) => { gen.off[n.id] = [i % 2 ? 20000 : -20000, 0]; });
-  gen.groups = [gen.nodes.filter((_, i) => i % 3 === 0).map((n) => n.id), gen.nodes.filter((_, i) => i % 3 === 1).map((n) => n.id), gen.nodes.filter((_, i) => i % 3 === 2).map((n) => n.id)];
-  const eko = D.EXAMPLES.eko();
-  eko.nodes.forEach((n, i) => { eko.off[n.id] = [i % 2 ? 20000 : -20000, i % 3 ? 20000 : -20000]; });
-  for (const s of [gen, eko]) {
-    assert.ok(D.valid(s));
-    const t = performance.now(); L.layout(s, M); const took = performance.now() - t;
-    assert.ok(took < 800, s.kind + ' ms: ' + Math.round(took));
-  }
+  gen.groups = [0, 1, 2].map((k) => gen.nodes.filter((_, i) => i % 3 === k).map((n) => n.id));
+  assert.ok(D.valid(gen));
+  assert.ok(points(L.layout(gen, M)) < 60000, 'gen ' + points(L.layout(gen, M)));
+  // The largest ecomap, every tie tense and every other node pulled far away.
+  const eko = read('eko', 'O\n' + Array.from({ length: 89 }, (_, i) => 'S' + i + ': napeta, u oba smjera').join('\n'));
+  let next = 1000;
+  for (let i = 1; eko.links.length < D.LIMIT.links; i++) eko.links.push({ id: next++, k: 'veza', a: eko.nodes[i].id, b: eko.nodes[i + 1 < 90 ? i + 1 : 1].id, t: 'napeta', f: 3 });
+  eko.nodes.forEach((n, i) => { if (i) eko.off[n.id] = [i % 2 ? 20000 : -20000, i % 3 ? 20000 : -20000]; });
+  assert.ok(D.valid(eko));
+  const l = L.layout(eko, M);
+  assert.ok(points(l) < 250000, 'eko ' + points(l));
 });
 
 test('predloženi studio: statistika ima prednost pred dijagramima', async () => {
