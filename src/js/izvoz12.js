@@ -45,6 +45,7 @@ const Izvoz12=(()=>{
  // The figure as it leaves: without collected data and, if chosen, without what the picture does not show.
  async function leaving(m,cut,trim){if(cut)m=await Pro10.withoutData(m);return trim&&m.kind==='pro10'?Pro10.withoutHidden(m):m;}
  async function mediaShot(m){
+   if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);
    const stamp=Media.stamp(m,0);await Media.load({strokes:[stamp]});
    return sketchCanvas([stamp],0,1600).toDataURL('image/png');
  }
@@ -191,6 +192,7 @@ const Izvoz12=(()=>{
            const cut=!included&&Pro10.held(m.mode,m.state),shown=await leaving(m,cut,trim);
            // Drawn as on the board, so the same figure on a sheet and on the board stays two different blocks.
            const data={source:source(shown),...told(ai)},g=model?await geometry(shown):null;if(g)data.geometry=g;
+           if(shown!==m)await Pro10.ready(m.mode,shown.state);
            return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m?canvas10(m.mode,shown.state).toDataURL('image/png'):p.src)]};
          },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);rows.at(-1).hidden=Studiji.hiddenIn(m);
@@ -268,6 +270,7 @@ function izvoz12(d=doc){
  const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',foot,'izHint12');
  data.onchange=changed;
  const trim=Pro10.pick(Pro10.TRIM,foot,'izRow12');trim.onchange=changed;
+ const partial=el('small',Pro10.NOTE,foot,'izHint12');partial.hidden=true;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
@@ -291,7 +294,8 @@ function izvoz12(d=doc){
      for(const o of told){const more=el('details','',prompts);el('summary',(o.title||'Crtež')+' · '+o.tool,more);el('pre',o.prompt||'Upit nije sačuvan.',more);}
    }
    const spare=selected.some(r=>r.hidden?.some(q=>q.cut));trim.parentElement.hidden=!spare;if(!spare)trim.checked=false;
-   for(const r of rows)if(r.extra){const t=Pro10.words(r.hidden,trim.checked&&r.check.checked);r.extra.textContent=t?'Ne vidi se na slici, a ide u paket: '+t:'Ono što se ne vidi na slici je izostavljeno.';}
+   for(const r of rows)if(r.extra){const cut=trim.checked&&r.check.checked,t=Pro10.words(r.hidden,cut);r.extra.textContent=cut&&r.hidden.some(q=>q.cut)?t:'Ne vidi se na slici, a ide u paket: '+t;}
+   partial.hidden=!selected.some(r=>r.hidden);
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
      ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';
    look.disabled=save.disabled=!n;

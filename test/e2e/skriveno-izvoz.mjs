@@ -17,13 +17,13 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
     Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => { window.shared.push(...files); } });
   });
   await page.goto(file + '?prikaz=plan'); await waitStorage(page);
-  // Sedam listova i platno; svaka oznaka je na mjestu koje slika ne pokazuje. Rez ne smije promijeniti sliku.
+  // Osam listova i platno; svaka oznaka je na mjestu koje slika ne pokazuje. Rez ne smije promijeniti sliku.
   const pictures = await page.evaluate(async (mark) => {
     await Ucitavanje.treba('studiji', 'veza', 'izvoz', 'pregled');
     const make = {
       graphic: (s) => { s.pages.push(structuredClone(s.pages[0])); s.pages.at(-1).items.find((v) => v.type === 4).text = mark; },
       anatomy: (s) => { s.hide = true; s.points[0].name = mark; }, art: (s) => { s.layers[1].visible = false; s.layers[1].name = mark; },
-      cinema: (s) => { s.shots[2].name = mark; }, code: (s) => { s.files[1].body = mark; s.out = { f: s.files[0].name, ok: true, p: [['o', 'ispis']] }; }, math: (s) => { s.racun.mat.A[0][0] = mark; }, arch: (s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; },
+      cinema: (s) => { s.shots[2].name = mark; }, fashion: (s) => { s.pieces.push({ ...s.pieces[0], name: 'D' }, { ...s.pieces[0], name: 'E' }); s.pieces[0].name = mark; s.i = 3; }, code: (s) => { s.files[1].body = mark; s.out = { f: s.files[0].name, ok: true, p: [['o', 'ispis']] }; }, math: (s) => { s.racun.mat.A[0][0] = mark; }, arch: (s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; },
     };
     const d = newDoc(false), same = {}; d.name = 'Mapa'; let n = 0;
     for (const [id, change] of Object.entries(make)) {
@@ -37,7 +37,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
     const ai = (id) => ({ id, tool: 'Izmišljeni alat', at: 1766400000000, prompt: 'Nacrtaj plakat' });
     d.strokes[0].media.ai = [ai('ai-list')]; d.board.findLast((e) => e.item?.pro).item.ai = ai('ai-platno'); storeDoc(d); window.work = d; return same;
   }, MARK);
-  assert.deepEqual(pictures, { graphic: true, anatomy: true, art: true, cinema: true, code: false, math: true, arch: true }, 'kod mijenja samo broj datoteka');
+  assert.deepEqual(pictures, { graphic: true, anatomy: true, art: true, cinema: true, fashion: true, code: false, math: true, arch: true }, 'kod mijenja samo broj datoteka');
   const box = page.locator('#dialog'), button = (name) => box.getByRole('button', { name, exact: true }).first(), trim = box.getByLabel(TRIM);
   const saves = async (name) => { const [d] = await Promise.all([page.waitForEvent('download'), button(name).click()]); return readFileSync(await d.path()); };
   const fits = async () => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth <= d.clientWidth + 1; }), 'izlazi iz zaslona');
@@ -47,7 +47,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   assert.equal(await trim.isVisible(), false, 'izbor se nudi tek uz odabran blok');
   for (const c of await page.locator('.izList12 input').all()) await c.check();
   let text = await box.innerText();
-  for (const t of [/Još \d stranic\S+ koj\S+ se ne vid\S+ na slici/, /Nazivi skrivenih oznaka/, /1 skriveni sloj/, /Nazivi slojeva/, /Još 2 kadra/, /Još 1 datoteka koja nije otvorena/, /Matrice i sustavi/, /Još 1 etaža/, /Studio s platna · Grafički dizajn/]) assert.match(text, t);
+  for (const t of [/Još \d stranic\S+ koj\S+ se ne vid\S+ na slici/, /Nazivi skrivenih oznaka/, /1 skriveni sloj/, /Nazivi slojeva/, /Još 2 kadra/, /Još 2 modela/, /Još 1 datoteka koja nije otvorena/, /Matrice i sustavi/, /Još 1 etaža/, /Studio s platna · Grafički dizajn/]) assert.match(text, t);
   assert.doesNotMatch(text, /Cijeli ispis/, 'blok koda nosi samo datoteke, pa ispis ne spominje');
   assert.doesNotMatch(text, /Grafički dizajn[^\n]*3D/); assert.equal(await trim.isChecked(), false); await fits();
   await page.screenshot({ path: join(out, 'skriveno_paket_' + width + '.png') });
@@ -56,12 +56,12 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   const cut = await saves('Spremi paket'); check('paket uz izbor', cut, false);
   const read = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.filter((q) => q.data.source?.mode).map((q) => [q.kind, q.data.source.mode, Pro10.valid(q.data.source.mode, q.data.source.state)]), r.blocks.find((q) => q.kind === 'code').data.files.length, r.blocks.filter((q) => q.data.source?.mode === 'graphic').map((q) => [q.data.ai?.[0].tool, q.data.ai?.[0].prompt, /navedeno: iz AI alata/.test(q.title), q.data.source.state.pages.length])]; }, [...cut]);
   assert.deepEqual(read[3], [1, 2].map(() => ['Izmišljeni alat', 'Nacrtaj plakat', true, 1]), 'skriveno je izostavljeno, a podrijetlo iz AI alata ostaje');
-  assert.equal(read[0], true); assert.equal(read[2], 1); assert.equal(read[1].length, 7); assert.ok(read[1].every((q) => q[2] && (q[0] === 'model') === (q[1] === 'arch')), JSON.stringify(read[1]));
+  assert.equal(read[0], true); assert.equal(read[2], 1); assert.equal(read[1].length, 8); assert.ok(read[1].every((q) => q[2] && (q[0] === 'model') === (q[1] === 'arch')), JSON.stringify(read[1]));
 
   for (const on of [false, true]) {
     await page.evaluate(() => { window.shared.length = 0; useDoc(work); return deviceMenu(); }); await button('Podijeli nešifrirani JSON').click();
     assert.match(await box.innerText(), /List 1 · Grafički dizajn: Još/); assert.match(await box.innerText(), /Programiranje: [^\n]*Cijeli ispis pokretanja/); if (on) await trim.check(); await fits();
-    if (on) assert.match(await box.innerText(), /List 1 · Grafički dizajn: izostavljeno/); else await page.screenshot({ path: join(out, 'skriveno_json_' + width + '.png') });
+    if (on) assert.match(await box.innerText(), /List 1 · Grafički dizajn: Izostavljeno: Još/); else await page.screenshot({ path: join(out, 'skriveno_json_' + width + '.png') });
     await box.getByRole('checkbox').first().check(); await button('Izvezi nešifriranu kopiju').click(); await page.waitForFunction(() => window.shared.length === 1);
     check('dijeljeni JSON' + (on ? ' uz izbor' : ''), Buffer.from(await page.evaluate(() => window.shared[0].text())), !on);
   }
@@ -69,7 +69,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   for (const on of [false, true]) {
     const tab = async () => { await page.evaluate(() => share11(work)); await box.locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11'); };
     await page.evaluate(() => localStorage.removeItem('req7.' + work.id)); await tab();
-    if (on) { await trim.click(); await page.waitForFunction(() => /izostavljeno/.test(document.getElementById('dialog').innerText)); }
+    if (on) { await trim.click(); await page.waitForFunction(() => /Izostavljeno:/.test(document.getElementById('dialog').innerText)); }
     const ask = JSON.parse(await saves('Izvezi zahtjev')); await tab(); assert.equal(await trim.isChecked(), on, 'otvoreni zahtjev čuva izbor');
     await fits(); if (on) await page.screenshot({ path: join(out, 'skriveno_puna_' + width + '.png') });
     await box.locator('.shFlow11 input[type=file]').setInputFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' })) });
@@ -83,6 +83,37 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
     await box.getByLabel(/^Pristajem izvesti/).check(); check('pristup nastavnika' + (on ? ' uz izbor' : ''), await saves('Izvezi punu povijest'), !on);
   }
   assert.ok(await page.evaluate((m) => JSON.stringify(payload(work)).includes(m), MARK), 'rad na uređaju ostaje cijel'); assert.deepEqual(errors, []);
+  await ctx.close();
+}
+// Slike unutar crteža (vlastita podloga, grafikon) učitavaju se kasnije: kopija uz izbor mora ih pričekati, a slika koja se ne da učitati javlja se porukom.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  const seen = await page.evaluate(async (mark) => {
+    await Ucitavanje.treba('studiji', 'veza', 'izvoz', 'pregled');
+    const pic = (type, colour) => { const c = document.createElement('canvas'); c.width = 600; c.height = 360; const g = c.getContext('2d'); g.fillStyle = colour; g.fillRect(0, 0, 600, 360); return c.toDataURL(type); };
+    const anatomy = Pro10.get('anatomy').initial(); anatomy.layer = 2; anatomy.bg = pic('image/jpeg', '#ff0000'); anatomy.hide = true; anatomy.points = [{ name: mark, x: 20, y: 20 }]; anatomy.i = 0;
+    const code = Pro10.get('code').initial(); code.files[1].body = mark; code.out = { f: 'radionica.py', ok: true, p: [['s', pic('image/png', '#00ff00'), '']] };
+    const d = newDoc(false), blank = document.createElement('canvas'); blank.width = 600; blank.height = 360; useDoc(d, 'ink');
+    for (const [id, s] of [['anatomy', anatomy], ['code', code]]) { await addProBoard10(d, blank, id, s); close(); }
+    const copy = await sharedNote(d, false, true), out = [];
+    for (const e of copy.board.filter((q) => q.item?.pro)) {
+      const img = new Image(); img.src = e.item.src; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      out.push([e.item.pro.mode, Array.from(g.getImageData(img.width * 0.25, img.height * 0.6, 1, 1).data.slice(0, 3))]);
+    }
+    return out;
+  }, MARK);
+  assert.deepEqual(seen, [['anatomy', [254, 0, 0]], ['code', [0, 255, 0]]], 'slika u crtežu je učitana prije izvoza');
+  await page.evaluate(async (mark) => {
+    const s = Pro10.get('anatomy').initial(); s.layer = 2; s.bg = 'data:image/jpeg;base64,AAAA'; s.hide = true; s.points[0].name = mark;
+    const d = newDoc(false), blank = document.createElement('canvas'); blank.width = 600; blank.height = 360; useDoc(d, 'ink'); await addProBoard10(d, blank, 'anatomy', s); close(); await consent7(d);
+  }, MARK);
+  await page.locator('#dialog').getByLabel(TRIM).check();
+  await page.locator('#dialog [role=alert]', { hasText: 'Zahtjev nije pripremljen' }).waitFor();
+  assert.equal(await page.locator('#dialog').getByRole('button', { name: 'Izvezi zahtjev' }).isDisabled(), true); assert.deepEqual(errors, []);
+  console.log('slike u crtežu: pričekane, a neispravna javljena');
   await ctx.close();
 }
 await browser.close();
