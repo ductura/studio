@@ -74,6 +74,11 @@ const PySucelje=(()=>{
   async function osvjezi(){
    const j=PyPokretac.jezik(datoteka().name),popis=TREBA[j];
    if(!popis){ima=true;provjeren=j;dodatak.hidden=true;if(!prijenos)dodatak.replaceChildren();gumbi();return;}
+   if(j==='python'&&!PyDodaci.pythonOvdje()){
+    ima=false;provjeren=j;dodatak.hidden=false;dodatak.replaceChildren();unos.after(dodatak);
+    el('p','Pokretanje Pythona još nije dostupno u Safariju ni u preglednicima na iPhoneu i iPadu. Datoteku i dalje možeš uređivati i ostaje spremljena. Python se pokreće u Chromeu, Edgeu ili Firefoxu na računalu.',dodatak);
+    gumbi();return;
+   }
    if(provjeren!==j){ima=false;gumbi();}// dok se ne zna je li dodatak na uređaju, pokretanje se ne nudi
    if(prijenos){dodatak.hidden=false;return;}// napredak preuzimanja ostaje i nakon preimenovanja datoteke
    if(!ima){dodatak.hidden=false;dodatak.replaceChildren();el('small','Provjeravam dodatak…',dodatak);}
@@ -148,7 +153,7 @@ const PySucelje=(()=>{
   // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
   const PREKID=/^Python je stao: .*null reference/;
   function kreni(unosi,sjeme,ponovno=false){
-   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k)return;
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||k==='python'&&!PyDodaci.pythonOvdje())return;
    // Dodatak je uklonjen dok je program radio ili čekao unos: nastavka nema, pa to piše umjesto da sat ostane stajati.
    if(!ima){if(ponovno||unosi.length){odbaci();pogreska({s:'Program se ne može nastaviti jer je dodatak uklonjen. Vrati dodatak pa pokreni ponovno.',l:0});}return;}
    ui.report?.('');
