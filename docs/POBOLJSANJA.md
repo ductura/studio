@@ -749,6 +749,24 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Python (Pyodide, 13,4 MB) i paketi numpy, pandas i matplotlib (17,1 MB) dodaci su na isti način: `input()`, pogreška s retkom i objašnjenjem, grafikoni u bilježnicu, otvaranje IPYNB-a. Preostaje: provjera na stvarnom iPhoneu i iPadu.
 
+**Python i WebKit (mjereno 22. 12. 2026., uzrok nije utvrđen).** Python se u WebKitu ne nudi. Mjereno u CI-ju (ubuntu-24.04, Playwright WebKit 26.0, izgradnja 2227, `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`), ponavljanjem `test/e2e/python.mjs`. To nije stvarni Safari: na Macu, iPhoneu ni iPadu ništa nije mjereno.
+
+| Postavka (cijeli python.mjs) | Izgubljena stranica / prolazi |
+| --- | --- |
+| bez izmjena, prvi krug | 3 / 28 (uz to jedan prekid Pyodidea, `Unreachable code`) |
+| bez izmjena, drugi krug | 2 / 5 |
+| `JSC_useDFGJIT=false JSC_useFTLJIT=false` | 6 / 13 |
+| `JSC_useOMGJIT=false` | 2 / 10 |
+| `JSC_useBBQJIT=false` | nije mjerljivo: svaki prolaz prešao je 600 s |
+
+- Pad je najčešće u dijelu s unosom na širokom prikazu, a viđen je i na drugim koracima. U svakoj pročitanoj jezgrenoj datoteci pala je nit Web Workera (`WebCore: Worker`) u web procesu: 8 puta SIGABRT, 2 puta SIGSEGV (u `libWPEWebKit`, oba bez DFG i FTL razina). Knjižnica nema simbole, pa se funkcija ne vidi.
+- Samo prvi dio s unosom (mobilni prikaz): 0 padova u oko 290 prolaza, uključujući prolaze bez DFG i FTL razina i bez softverskog iscrtavanja.
+- Isključeno kao nužan uvjet: DFG i FTL razine (pada i bez njih); pad se javlja i uz softversko iscrtavanje, koje je uklonilo raniji grafički pad. Nije isključeno: BBQ i OMG razine, količina memorije (vrh web procesa 0,7 do 1,4 GB; pad je viđen i pri 0,7 GB), greška u JavaScriptCoreu ili u Pyodideu. Nema zapisa jezgre Linuxa o manjku memorije.
+- Raniji pad testa (`0 !== 2` nakon uvoza pandasa) bio je test koji nije provjeravao stanje pokretanja; poruka `null reference` iz Pyodidea pripada mu po pretpostavci, ne po zapisu.
+- Ponavljanje: privremeni tijek i skripte su u povijesti grane `claude/admiring-edison-0sgkqj` (`.github/workflows/istraga.yml`, `test/istraga/py.mjs`; petlja po 22 minute, zapis memorije svakih 200 ms, gdb nad jezgrom).
+- Sigurnost koda kad proces stranice nestane (provjereno samo u Chromiumu, 16 slučajeva, `Page.crash`, datoteka `.js`): kod je ostao u svih 8 slučajeva nakon Pokreni (i usred beskonačne petlje) i u sva 4 slučaja 400 ms ili kasnije nakon tipkanja. Unutar otprilike 350 ms od zadnje izmjene ta se izmjena gubi (spremanje s odgodom). U WebKitu nije izmjereno.
+- Prije nego što se Python vrati u WebKit: prolaz na stvarnom iPhoneu i iPadu.
+
 ### P-066 · P2 · Film i animacija: bez zvuka i izvoza videa
 
 **Problem i dokaz.** Kadrovi, redoslijed i trajanje postoje (fields10.js:216), ali sekvenca se ne može izvesti kao video ni uz zvuk.

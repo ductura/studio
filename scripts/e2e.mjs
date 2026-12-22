@@ -13,6 +13,12 @@ const SECONDS = { regresija: 135, trake: 115, povijest: 72, pdf: 56, zvuk: 59, u
   'pohrana-segmenti': 15, 'kartice-utrka': 11, 'pohrana-utrka': 8, 'python-safari': 10 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
 
+// Dok se Python u WebKitu ne nudi (PYTHON_U_WEBKITU u py-dodaci.js), njegov test ondje ne blokira PR: vrti ga noćni tijek
+// e2e-sporo.yml, gdje se pad vidi. Kad sklopka postane true, test se sam vraća u PR CI i noćni ga posao preskače.
+export const PYTHON_U_WEBKITU = /const PYTHON_U_WEBKITU=true\b/.test(readFileSync(new URL('../src/js/py-dodaci.js', import.meta.url), 'utf8'));
+const PYTHON = 'node test/e2e/python.mjs';
+export const NOCNI_WEBKIT = PYTHON_U_WEBKITU ? [] : [PYTHON];
+
 // Testovi koji se u CI-ju vrte i u WebKitu i u Firefoxu. Svaki dio je zaseban posao za svaki motor; novi dio treba upisati i u matricu
 // `dio` posla `preglednici` u .github/workflows/ci.yml. `samo` ograničava naredbu na jedan motor.
 export const PREGLEDNICI = {
@@ -39,7 +45,7 @@ export const PREGLEDNICI = {
     { samo: 'webkit', naredba: 'node test/e2e/zvuk-bez-mikrofona.mjs' },
   ],
   // Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
-  kod: ['node test/e2e/pokretanje.mjs', 'node test/e2e/python.mjs', 'node test/e2e/python-safari.mjs'],
+  kod: ['node test/e2e/pokretanje.mjs', PYTHON_U_WEBKITU ? PYTHON : { samo: 'firefox', naredba: PYTHON }, 'node test/e2e/python-safari.mjs'],
 };
 export const forBrowser = (part, engine) => PREGLEDNICI[part].filter((t) => !t.samo || t.samo === engine).map((t) => t.naredba ?? t);
 
@@ -53,7 +59,13 @@ export function split(list, n) {
   return parts.map((p) => p.items.sort((a, b) => list.indexOf(a) - list.indexOf(b)));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href && process.argv[2] === '--nocni-webkit') {
+  if (!NOCNI_WEBKIT.length) console.log('Python je u WebKitu u PR CI-ju; noćno nema što vrtjeti.');
+  for (const command of NOCNI_WEBKIT) {
+    const [bin, ...args] = command.split(/\s+/);
+    if (spawnSync(bin, args, { stdio: 'inherit', env: { ...process.env, PREGLEDNIK: 'webkit' } }).status !== 0) process.exitCode = 1;
+  }
+} else if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const engine = process.env.PREGLEDNIK, part = process.argv[2] === '--preglednik' ? process.argv[3] : null;
   if (process.argv[2] === '--preglednik' && (!Object.hasOwn(PREGLEDNICI, part ?? '') || !['webkit', 'firefox', 'chromium'].includes(engine))) { console.error(`Upotreba: PREGLEDNIK=webkit|firefox node scripts/e2e.mjs --preglednik ${Object.keys(PREGLEDNICI).join('|')}`); process.exit(2); }
   const m = /^(\d+)\/(\d+)$/.exec(part ? '1/1' : process.argv[2] ?? '1/1'), [i, n] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
