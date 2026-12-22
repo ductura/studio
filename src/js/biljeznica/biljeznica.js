@@ -224,11 +224,13 @@ function refreshArt(id){
 const tallest={width:0,height:0};
 function keyboard(){
  const vv=window.visualViewport;
- if(tallest.width!==innerWidth)Object.assign(tallest,{width:innerWidth,height:0});
+ const turned=tallest.width!==innerWidth;
+ // Turned while typing: the keyboard is open at once, so the height without it comes from the old width (less the browser's bars).
+ if(turned)Object.assign(tallest,{width:innerWidth,height:document.activeElement===editor&&innerWidth>tallest.width?tallest.width*.8:0});
  tallest.height=Math.max(tallest.height,innerHeight);
  const full=innerWidth>innerHeight&&innerWidth<=1050&&tallest.height<=500?tallest.height:innerHeight;
  const open=vv&&document.activeElement===editor&&full-vv.height>115;
- const opened=open&&!document.body.classList.contains('keyboard');
+ const opened=open&&(turned||!document.body.classList.contains('keyboard'));
  document.body.classList.toggle('keyboard',!!open);
  app.style.height=open?Math.round(vv.height)+'px':'';
  app.style.transform=open?'translateY('+Math.round(vv.offsetTop)+'px)':'';

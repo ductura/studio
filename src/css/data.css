@@ -97,7 +97,7 @@
  .rView11{height:54dvh}
  .rCaption11{max-height:54dvh;gap:6px}
  #dialog[data-page=replay11] .rTop11{position:absolute;top:8px;right:60px;border-bottom:none}
- .rTitle11{display:none}
+ .rTitle11,#dialog[data-page=replay11] .dialogHead h2{display:none}
  .rTop11 .rBtn11 span{display:none}
  .rCtrl11{padding-top:4px}
  #dialog[data-page=replay11] #contents{gap:5px}

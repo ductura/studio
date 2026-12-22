@@ -102,7 +102,7 @@ const Pwa12=(()=>{
   if(banner?.isConnected)return;
   // Otvoreni dijalog je modalan: obavijest se prikazuje kad se zatvori.
   if(typeof dialog!=='undefined'&&dialog.open){dialog.addEventListener('close',notify,{once:true});return;}
-  banner=document.createElement('div');banner.id='update13';banner.setAttribute('role','status');
+  banner=document.createElement('div');banner.id='update13';banner.className='traka13';banner.setAttribute('role','status');
   const text=document.createElement('span');text.textContent='Dostupna je nova verzija, osvježi.';
   const note=document.createElement('small');
   const go=document.createElement('button');go.type='button';go.textContent='Osvježi';go.onclick=reload;

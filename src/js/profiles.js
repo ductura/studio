@@ -104,6 +104,16 @@ document.addEventListener('pointerdown',e=>{
  openColors(false);if(e.target.closest?.('#surface'))e.stopPropagation();
 },true);
 window.addEventListener('resize',()=>openColors(false));
+// On a phone the tray has no room for the hint, so it is said once, on the first drawing it applies to.
+let hintLeft='';
+function penHint(hint){
+ const label=$('special').querySelector('.annotationHint'),key=session+'.savjet14';
+ if(!label||view==='text'||label.checkVisibility?.())return;
+ try{if(localStorage.getItem(key))return;}catch{return;}
+ hintLeft=dialog.open?hint:'';
+ if(!hintLeft){toast(hint);try{localStorage.setItem(key,'1');}catch{}}
+}
+dialog.addEventListener('close',()=>{if(hintLeft)setTimeout(()=>penHint(hintLeft),600);});
 function syncProfile(){
  const m=doc.studio;
  $('work7').hidden=review&&!playing&&doc!==sample;
@@ -131,7 +141,8 @@ function syncProfile(){
    // No studio has a dialog any more: old records open in the studio, which converts them (P-049).
    const hint='Olovkom možeš pisati po prikazu.',pro=tray.querySelector('.editDesk');
    el('small',hint,tray,'annotationHint');trayEdges();
-   if(pro)pro.title+='. '+hint; // na mobitelu je natpis skriven
+   if(pro)pro.title+='. '+hint;
+   setTimeout(()=>penHint(hint),600);
    return;
  }
  for(const name of fields[m].tools){

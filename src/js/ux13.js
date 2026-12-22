@@ -136,6 +136,8 @@ const Ux13=(()=>{
   if(wasOpen&&!restoring&&(title!==curTitle||page!==curPage)){
    const frag=document.createDocumentFragment();
    frag.append(...$('contents').childNodes);
+   // Na početnom zaslonu se popis (Prikvačeno, mapa ...) mijenja bez novog otvaranja; Natrag vraća onaj koji je bio prikazan.
+   if(curOpener?.fn==='home11'&&typeof desk11!=='undefined')curOpener={fn:'home11',args:[desk11.view,desk11.filter]};
    entry={title:curTitle,page:curPage,opener:curOpener,frag};
   }
   const out=modalOriginal.apply(this,arguments);

@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, PREGLEDNIK } from './preglednik.mjs';
+import { check, contrast, reachable, settle } from './raspored.mjs';
 import { napraviPdf } from '../pomocno/pdf.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -23,63 +24,8 @@ const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'sta
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 const LANDSCAPE = chromium ? [[667, 280], [740, 330], [844, 300], [844, 390], [932, 430]] : [[667, 280], [844, 300], [844, 390]];
 
-// Vraća popis problema među vidljivim gumbima unutar `scope`.
-const check = (scope) => {
-  const EPS = 1, found = [];
-  const name = (b) => (b.getAttribute('aria-label') || b.textContent.trim() || b.id || b.className).slice(0, 32);
-  const px = (...v) => v.map((x) => Math.round(x)).join('..');
-  const shown = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]');
-  const fixed = (e) => getComputedStyle(e).position === 'fixed'; // takav element roditelji ne režu
-  // Vidljivi dio gumba: ono što roditelji koji režu ili se pomiču ostavljaju na zaslonu.
-  const seen = (b) => {
-    const r = b.getBoundingClientRect(), v = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-    for (let p = b.parentElement, c = b; p && p !== document.body && !fixed(c); c = p, p = p.parentElement) {
-      if (getComputedStyle(p).overflowX === 'visible') continue;
-      const a = p.getBoundingClientRect();
-      v.left = Math.max(v.left, a.left); v.right = Math.min(v.right, a.right); v.top = Math.max(v.top, a.top); v.bottom = Math.min(v.bottom, a.bottom);
-    }
-    return v;
-  };
-  const buttons = [...document.querySelectorAll(scope + ' button')].filter((b) => shown(b) && b.getBoundingClientRect().width >= 1);
-  for (const b of buttons) {
-    const r = b.getBoundingClientRect();
-    // Odrezan: roditelj koji reže ili rub zaslona. Roditelj koji se pomiče dopušten je samo ako mu je gumb u dohvatu pomaka.
-    let left = r.left, right = r.right, bad = '';
-    for (let p = b.parentElement, c = b; p && p !== document.documentElement && !bad && !fixed(c); c = p, p = p.parentElement) {
-      const how = getComputedStyle(p).overflowX;
-      if (how === 'visible' || p === document.body) continue;
-      const a = p.getBoundingClientRect(), x0 = a.left + p.clientLeft, x1 = x0 + p.clientWidth;
-      if ((how === 'auto' || how === 'scroll') && p.scrollWidth > p.clientWidth) {
-        if (left - x0 + p.scrollLeft < -EPS || right - x0 + p.scrollLeft > p.scrollWidth + EPS) bad = 'izvan dohvata pomaka u #' + (p.id || p.className);
-        left = Math.max(left, x0); right = Math.min(right, x1);
-        if (right <= left) { left = x0; right = x1; }
-      } else if (left < x0 - EPS || right > x1 + EPS) bad = 'odrezan u #' + (p.id || p.className);
-    }
-    if (!bad && (left < -EPS || right > innerWidth + EPS)) bad = 'odrezan rubom zaslona';
-    if (bad) found.push(`${bad}: "${name(b)}" ${px(r.left, r.right)}`);
-    // Natpis: stvarni pravokutnici teksta. Namjerno skraćen tekst (text-overflow: ellipsis) nije izlaz iz gumba.
-    const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
-    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-      const e = t.parentElement, cs = getComputedStyle(e);
-      if (!t.data.trim() || !shown(e) || cs.textOverflow === 'ellipsis' || e.closest('.srOnly13')) continue;
-      const range = document.createRange(); range.selectNodeContents(t);
-      const q = range.getBoundingClientRect();
-      if (q.width && (q.left < r.left - EPS || q.right > r.right + EPS || q.top < r.top - EPS || q.bottom > r.bottom + EPS)) found.push(`natpis izlazi iz gumba: "${t.data.trim().slice(0, 32)}" ${px(q.left, q.right)} u ${px(r.left, r.right)}`);
-    }
-  }
-  for (let i = 0; i < buttons.length; i++) for (let j = i + 1; j < buttons.length; j++) {
-    const a = buttons[i], b = buttons[j];
-    if (a.contains(b) || b.contains(a)) continue;
-    const p = seen(a), q = seen(b);
-    const w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
-    if (w > EPS && h > EPS) found.push(`preklapanje ${Math.round(w)}x${Math.round(h)}: "${name(a)}" i "${name(b)}"`);
-  }
-  return { found, count: buttons.length };
-};
-
 const problems = [];
 let views = 0;
-const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 for (const [width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
@@ -147,35 +93,6 @@ async function reach(page, label, id) {
 }
 
 // ---- mobitel na boku ----
-// Gumb se dovede u vidljivi dio svoje trake; na njegovoj sredini mora biti on sam, a ne nešto preko njega.
-const reachable = ({ scope, min }) => {
-  const found = [], ids = [];
-  for (const b of document.querySelectorAll(scope + ' button')) {
-    if (!b.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || b.closest('[inert]')) continue;
-    b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    const r = b.getBoundingClientRect(), name = b.id || b.getAttribute('aria-label') || b.textContent.trim().slice(0, 32);
-    // offsetWidth: bez smanjenja koje gumb ima dok je pritisnut
-    if (b.offsetWidth < min || b.offsetHeight < min) found.push(`cilj ${b.offsetWidth}x${b.offsetHeight}: "${name}"`);
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!hit || !(b.contains(hit) || hit.closest('label')?.contains(b))) found.push(`nedohvatljiv: "${name}" na ${Math.round(r.left)},${Math.round(r.top)} pokriva ${hit ? '#' + (hit.closest('[id]')?.id || hit.tagName) : 'rub zaslona'}`);
-    else ids.push(b.id);
-  }
-  return { found, ids };
-};
-// Omjer kontrasta gumba prema prvoj neprozirnoj podlozi iza njega (WCAG); isključeni gumbi se ne mjere.
-const contrast = (scope) => {
-  const rgba = (v) => { const n = v.match(/[\d.]+/g).map(Number); return [...n.slice(0, 3), n[3] ?? 1]; };
-  const lum = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-  const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
-  const back = (e) => { const c = rgba(getComputedStyle(e).backgroundColor); return c[3] === 1 || !e.parentElement ? c.slice(0, 3) : over(c, back(e.parentElement)); };
-  const found = [];
-  for (const b of document.querySelectorAll(scope + ' button')) {
-    if (b.disabled || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    const bg = back(b), [x, y] = [lum(over(rgba(getComputedStyle(b).color), bg)), lum(bg)].sort((p, q) => q - p), ratio = (x + 0.05) / (y + 0.05);
-    if (ratio < 4.5) found.push(`kontrast ${ratio.toFixed(2)}: "${b.id || b.textContent.trim()}"`);
-  }
-  return found;
-};
 // Udio visine zaslona koji ima rad (platno ili tekst) i je li nešto preko njega.
 const workArea = (selector) => {
   const e = document.querySelector(selector), r = e.getBoundingClientRect(), top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom), over = new Set();
@@ -248,7 +165,8 @@ for (const [width, height] of LANDSCAPE) {
       if (chromium && view === 'ink') await reachDown(page, label, 'special');
       await page.tap('#traka13');
       for (const id of await buttons(page, label + ' ladica', `:is(#player,#statusLine,#sketchBar,#view,header${view === 'both' ? ',#writingFoot' : ''})`, min)) seen.add(id);
-      if (view !== 'text') for (const id of (await page.evaluate(reachable, { scope: '#toptools', min })).ids) seen.add(id);
+      // Stupci alata završavaju iznad ladice: do svakog alata i dalje se dođe pomicanjem.
+      for (const id of await buttons(page, label + ' stupci uz ladicu', ':is(#toptools,#special,#writingTools)', min)) seen.add(id);
       const missing = NEEDED[view].filter((id) => !seen.has(id));
       if (missing.length) problems.push(`${label}: nije dostupno ${missing.join(', ')}`);
       await page.tap('#traka13');
@@ -373,6 +291,18 @@ for (const system of ['iPhone', 'Android']) {
   const r = await page.evaluate(() => { const c = editor.lastChild.getBoundingClientRect(), b = document.getElementById('scrollText').getBoundingClientRect(); return { caret: [c.top, c.bottom], text: [b.top, b.bottom] }; });
   if (r.caret[0] < Math.max(0, r.text[0]) - 1 || r.caret[1] > Math.min(130, r.text[1]) + 1) problems.push(`${system}: kursor nije vidljiv uz tipkovnicu ${JSON.stringify(r)}`);
   if (r.text[1] - r.text[0] < 100) problems.push(`${system}: uz tipkovnicu tekstu ostaje ${Math.round(r.text[1] - r.text[0])} px`);
+  await ctx.close();
+}
+// Okretanje dok se piše (Android): tipkovnica je otvorena odmah, bez ranije visine u tom položaju.
+{
+  const { ctx, page } = await phone(390, 800);
+  await openStudio(page, 'arch');
+  await page.evaluate(() => { changeView('text'); for (let i = 0; i < 12; i++) editor.append(Object.assign(document.createElement('p'), { textContent: 'Redak ' + i })); editor.focus(); getSelection().setPosition(editor.lastChild.firstChild, 3); });
+  for (const [width, height] of [[390, 480], [844, 180]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(200); await settle(page); }
+  const r = await page.evaluate(() => { const c = editor.lastChild.getBoundingClientRect(), b = document.getElementById('scrollText').getBoundingClientRect(); return { caret: [c.top, c.bottom], text: [b.top, b.bottom], header: document.querySelector('#app header').checkVisibility() }; });
+  if (r.header || r.caret[0] < r.text[0] - 1 || r.caret[1] > r.text[1] + 1) problems.push(`okretanje uz tipkovnicu: ${JSON.stringify(r)}`);
+  await page.setViewportSize({ width: 844, height: 340 }); await page.waitForTimeout(200);
+  if (!await page.evaluate(() => document.querySelector('#app header').checkVisibility())) problems.push('okretanje uz tipkovnicu: zaglavlje se ne vraća kad se tipkovnica zatvori');
   await ctx.close();
 }
 

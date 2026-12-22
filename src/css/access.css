@@ -17,6 +17,8 @@
  #app[data-view] :is(#tools,#format){--edge:var(--panel);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:36px}
  #tools #colors{min-width:calc(5*var(--hit))}
  #contents :is(.va10,.vaActions10) .vaBtn10{flex:1 0 auto}
+ #contents .trActions11 button{flex:1 0 auto}
+ #contents .rTracks11{--height:var(--hit)}
 }
 @media (pointer:coarse) and (max-width:735px) and (orientation:portrait){
  #app[data-view] :is(#sketchBar,#statusLine,#writingFoot){min-height:var(--hit)}
@@ -82,10 +84,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
  body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
- #app{padding-bottom:var(--dno)}
- body>.traka13{left:0;right:0;bottom:0;transform:none;flex-wrap:nowrap;box-sizing:border-box;max-width:none;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;border-radius:0;box-shadow:none;line-height:1.2}
+ #app,body:has(>.traka13:not([hidden]))>#app{padding-bottom:var(--dno)}
+ body>.traka13{position:fixed;z-index:60;left:0;right:0;bottom:0;flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;line-height:1.2}
  body>.traka13:not([hidden])~.traka13:not([hidden]){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- body>#kartica13{top:auto}
+ body>#kartica13{padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0}
  body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
  #toast{bottom:calc(var(--dno) + 12px)}
 
@@ -156,11 +158,19 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #app[data-view=text] #writing #words{order:1;width:min-content;align-self:center;margin-top:auto;font-size:12px;line-height:1.2;text-align:center;white-space:normal}
  #app[data-view=text] #writing #findHere{margin:0}
  #app[data-view=text] #writing #transfer{flex-direction:column;gap:1px;width:100%;padding:0;border:0;border-radius:0;font-size:12px}
+ .light #app :is(#writingFoot,#special){--ink:var(--text);--sub:var(--c-a9aaaf);--goldink:var(--gold);color:var(--sub)}
+ .light #app #special :is(.editDesk,button[aria-pressed=true]){color:var(--gold)}
  body:not(.ladica13) #app[data-view=both] #writingFoot{display:none}
 
+ /* Dok je ladica otvorena, stupci alata završavaju iznad nje, pa se pomicanjem i dalje dođe do svakog alata. */
+ body.ladica13 #app{--ladica:calc(var(--player) + var(--hit))}
+ body.ladica13 #app[data-view=ink]:has(#sketchBar:not([hidden])){--ladica:calc(var(--player) + 2*var(--hit))}
+ body.ladica13 #app[data-view=both]{--ladica:calc(var(--player) + 3*var(--hit))}
+ body.ladica13 #app[data-view] :is(#workspace #toptools,#workspace #special,#workspace #writingTools){margin-bottom:var(--ladica)}
+ body.ladica13 #app[data-view=text] #workspace #writingFoot{margin-bottom:var(--ladica)}
  /* Ladica: reci jedan iznad drugoga od dna: reprodukcija, stanje i studiji, skice i papir, a u Oboje i tekst. */
  body.ladica13 #app footer#player{bottom:var(--dno);height:var(--player);padding:0 calc(12px + var(--sr)) 0 calc(8px + var(--sl))}
- body.ladica13 #app :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
+ body.ladica13 #app[data-view] :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
  /* Ladica je uvijek tamna, i kad je papir svijetao. */
  body.ladica13 #app #statusLine{color:var(--c-a9aaaf)}
  body.ladica13 #app #board7{color:var(--text)}
@@ -272,17 +282,18 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 #share13 strong{display:block;word-break:break-all}
 #share13 small{display:block;margin:4px 0 12px;color:var(--c-b8b8b9)}
 .share13Row{display:flex;gap:8px;flex-wrap:wrap}
-#update13{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:92vw;padding:10px 14px;border:1px solid var(--white-22);border-radius:14px;background:var(--c-1a1b1d);color:var(--c-eeeeee);box-shadow:0 8px 30px var(--black-88)}
 #update13 small{flex-basis:100%;color:var(--c-e1c592)}
 #update13 small:empty{display:none}
 .snippet13{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:3px;font-size:13px;color:var(--c-b8b8b9);overflow:hidden;white-space:normal;word-break:break-word}
 .snippet13 b{color:#d8d8d9;font-weight:600}
 .snippet13 mark{background:#e1c59244;color:inherit;border-radius:3px;padding:0 1px}
 /* ==== podaci13 ==== */
-/* Trake za pohranu, više kartica i podsjetnik (Studio 13). */
-.traka13{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;max-width:min(94vw,640px);padding:10px 14px;border-radius:12px;background:#26292e;color:#f2efe8;border:1px solid #ffffff2e;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px var(--black-66)}
+/* Obavijesti (pohrana, više kartica, podsjetnik, nova verzija) stoje uz rub i skraćuju rad; nikad ga ne prekrivaju. */
+body:has(>.traka13:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+body:has(>.traka13:not([hidden]))>#app{flex:1;min-height:0;padding-bottom:0}
+.traka13{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;padding:6px calc(14px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));background:#26292e;color:#f2efe8;border:solid #ffffff2e;border-width:1px 0 0;font:14px/1.4 system-ui,sans-serif}
 .traka13[hidden]{display:none}
-#kartica13{top:max(8px,env(safe-area-inset-top));bottom:auto}
+#kartica13{order:-1;padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px;border-width:0 0 1px}
 .traka13--upozorenje{border-color:#e9c27c}
 .traka13 button{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff40;background:var(--white-14);color:inherit;font:inherit;cursor:pointer}
 body.citanje13 #surface,body.citanje13 [contenteditable]{pointer-events:none;-webkit-user-modify:read-only}

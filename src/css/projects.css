@@ -156,6 +156,8 @@
 #dialog[data-page=project11]{width:min(1140px,calc(100% - 28px));padding:14px 26px 24px;border-radius:21px}
 #dialog[data-page=project11] .dialogHead{position:absolute;right:25px;top:16px;z-index:2}
 #dialog[data-page=project11] .dialogHead h2{display:none}
+/* Uz gumb Natrag zaglavlje dobiva svoj redak, inače Natrag leži preko gumba Dijeljenje. */
+#dialog[data-page=project11] .dialogHead:has(.back13:not([hidden])){position:static;margin:0 0 6px}
 #dialog[data-page=project11] #contents{gap:18px}
 .hPath11{min-height:46px;padding-right:49px}
 .pathOpt11{margin-left:auto}
