@@ -157,10 +157,12 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #app[data-view=text] #writing #findHere{margin:0}
  #app[data-view=text] #writing #transfer{flex-direction:column;gap:1px;width:100%;padding:0;border:0;border-radius:0;font-size:12px}
  body:not(.ladica13) #app[data-view=both] #writingFoot{display:none}
+ /* Stupac i ladica su tamni i uz svijetli papir, pa vraćaju boje tamne podloge. */
+ #writing #writingFoot{--ink:var(--text);--sub:var(--c-a9aaaf);--goldink:var(--gold)}
 
  /* Ladica: reci jedan iznad drugoga od dna: reprodukcija, stanje i studiji, skice i papir, a u Oboje i tekst. */
  body.ladica13 #app footer#player{bottom:var(--dno);height:var(--player);padding:0 calc(12px + var(--sr)) 0 calc(8px + var(--sl))}
- body.ladica13 #app :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
+ body.ladica13 #app[data-view] :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
  /* Ladica je uvijek tamna, i kad je papir svijetao. */
  body.ladica13 #app #statusLine{color:var(--c-a9aaaf)}
  body.ladica13 #app #board7{color:var(--text)}
