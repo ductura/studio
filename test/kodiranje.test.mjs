@@ -295,3 +295,9 @@ test('obične riječi s dvotočkom i jedno usamljeno slovo nisu unaprijed govorn
   assert.deepEqual(plain(K.speakers(t)), []); assert.equal(K.speakers(t, true).length, 6);
   assert.deepEqual(plain(K.speakers('I: a\nO: b\nI: c\nO: d')), ['I', 'O']); assert.deepEqual(plain(K.speakers('Ispitivač: a\nS1: b')), ['Ispitivač', 'S1']);
 });
+
+test('zapis s ispremiješanim ili preklopljenim ulomcima istog koda se odbija', () => {
+  const { s, d, code } = work(), a = code('Posao'); mark(s, d, a, 'Volim'); mark(s, d, a, 'posao'); assert.ok(K.valid(s));
+  const t = structuredClone(s); t.marks.reverse(); assert.ok(!K.valid(t));
+  const u = structuredClone(s); u.marks[0].b = u.marks[1].a + 2; assert.ok(!K.valid(u));
+});

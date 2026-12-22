@@ -443,7 +443,10 @@ const KodJezgra=(()=>{
   // Every code is reached from the top, so there are no circles.
   if(!s.codes.every(c=>I(c.up,0,1e9)&&(!c.up||C.has(c.up)&&c.up!==c.id)))return false;
   for(const c of s.codes){let n=1;for(let q=c;q.up;q=C.get(q.up))if(++n>L.depth)return false;}
-  return s.marks.every(m=>only(m,['d','c','a','b','by'],['memo'])&&D.has(m.d)&&C.has(m.c)&&I(m.a,0,L.text)&&I(m.b,m.a+1,D.get(m.d).n)&&I(m.by,0,1)&&(m.memo===undefined||T(m.memo,L.memo)));
+  if(!s.marks.every(m=>only(m,['d','c','a','b','by'],['memo'])&&D.has(m.d)&&C.has(m.c)&&I(m.a,0,L.text)&&I(m.b,m.a+1,D.get(m.d).n)&&I(m.by,0,1)&&(m.memo===undefined||T(m.memo,L.memo))))return false;
+  // In the order of join, and one coder never has one code twice on the same place: the counts rely on both.
+  const order=new Map(s.docs.map((d,i)=>[d.id,i])),end=new Map();let doc0=0,a0=0;
+  return s.marks.every(m=>{const i=order.get(m.d),k=m.d+'/'+m.c+'/'+m.by,ok=(i>doc0||i===doc0&&m.a>=a0)&&m.a>=(end.get(k)||0);doc0=i;a0=m.a;end.set(k,m.b);return ok;});
  }
 
  // ---------- picture and finding ----------
