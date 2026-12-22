@@ -33,12 +33,14 @@ const state = (page) => page.evaluate(() => {
   const a = document.getElementById('app').getBoundingClientRect(), s = document.scrollingElement;
   return { on: document.documentElement.classList.contains('pomak14'), top: a.top, height: a.height, y: s.scrollTop, room: s.scrollHeight - s.clientHeight, inner: innerHeight, hint: !document.getElementById('uputa14')?.hidden && !!document.getElementById('uputa14') };
 });
+// Promjena veličine je obrađena tek nakon iscrtavanja, a WebKit na opterećenom računalu iscrta tek svakih pola sekunde.
+const frames = (page) => page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); });
 // Traka: visina prozora i stil elementa koji je mjeri.
 const bar = async (page, px, width = 844) => {
   await page.evaluate((px) => { (document.getElementById('test14') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'test14' }))).textContent = `#mjera14{height:${px}px!important}`; }, px);
-  await page.setViewportSize({ width, height: 390 - px }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width, height: 390 - px }); await page.waitForTimeout(200); await frames(page);
 };
-const pen = (page, type, x, y) => page.evaluate(([type, x, y]) => document.getElementById('surface').dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'pen', isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y, pressure: 0.5, buttons: type === 'pointerup' ? 0 : 1 })), [type, x, y]);
+const pen = (page, type, x, y, { on = '#surface', id = 7, kind = 'pen' } = {}) => page.evaluate(([type, x, y, on, id, kind]) => document.querySelector(on).dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: kind, isPrimary: id === 7, bubbles: true, cancelable: true, clientX: x, clientY: y, pressure: 0.5, buttons: type === 'pointerup' ? 0 : 1 })), [type, x, y, on, id, kind]);
 // Rub tinte na zaslonu, izmjeren na samom platnu.
 const ink = (page) => page.evaluate(() => {
   const c = document.getElementById('surface'), r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -117,6 +119,59 @@ const newNote = (page) => page.evaluate(() => useDoc(newDoc(false), 'ink'));
     ok(await swipe(...await at('#scrollText')) === 100 && await page.evaluate(() => scrollText.scrollTop) > 50, 'dugačak tekst se ne pomiče sam');
     await page.context().close();
   }
+}
+// Prvi put, dok se uputa još prikazuje: traka i uputa nestaju ili se pojave usred poteza olovkom ili gumicom, a uz to se
+// digne drugi prst. Potez mora zadržati sve točke na istom pravcu; tek kad završi, mijenjaju se uputa i visina.
+const line = [[300, 100], [400, 150], [500, 200], [560, 230]];
+async function across(page, from, to, options = {}) {
+  await bar(page, from);
+  const size = () => page.evaluate((q) => { const c = document.querySelector(q); return [c.clientWidth, c.clientHeight].join('x'); }, options.on || '#surface');
+  const before = await size(), hint = (await state(page)).hint;
+  await pen(page, 'pointerdown', ...line[0], options); await pen(page, 'pointermove', ...line[1], options);
+  await bar(page, to);
+  await pen(page, 'pointerdown', 700, 120, { ...options, id: 8, kind: 'touch' }); await pen(page, 'pointerup', 700, 120, { ...options, id: 8, kind: 'touch' });
+  await page.waitForTimeout(80);
+  const during = await size(), kept = (await state(page)).hint === hint;
+  for (const p of line.slice(2)) await pen(page, 'pointermove', ...p, options);
+  await pen(page, options.end || 'pointerup', ...line[3], options); await page.waitForTimeout(200);
+  const free = await page.evaluate(() => document.body.style.length === 0 || !document.body.style.getPropertyValue('--visina14'));
+  return { same: before === during && kept, free, sizes: `${before} -> ${during}, uputa ${kept ? 'ista' : 'promijenjena'}` };
+}
+const straight = (p) => p.length >= 4 && p.every((q) => Math.abs((q[1] - p[0][1]) - (q[0] - p[0][0]) / 2) < 0.02 * Math.abs(p.at(-1)[0] - p[0][0])) && p.at(-1)[0] - p[0][0] > 0;
+for (const tool of ['pen', 'eraser']) for (const [from, to] of [[60, 0], [0, 60]]) {
+  const page = await open(844, 330), label = `${tool}, prvi put ${390 - from} -> ${390 - to}`;
+  await page.evaluate((tool) => { surface.setPointerCapture = () => {}; document.getElementById(tool).click(); }, tool);
+  const r = await across(page, from, to), strokes = await page.evaluate(() => doc.strokes.map((s) => ({ tool: s.tool, p: s.p.map((q) => [q[0], q[1]]) })));
+  ok(r.same, `${label}: platno se promijenilo usred poteza (${r.sizes})`); ok(r.free, `${label}: visina je ostala zaključana`);
+  ok(strokes.length === 1 && strokes[0].tool === tool && straight(strokes[0].p), `${label}: ${JSON.stringify(strokes)}`);
+  const s = await state(page); ok(s.height === 390 - to && s.hint === (to === 60), `${label}: nakon poteza ${JSON.stringify(s)}`);
+  // Potez bez događaja pointerup (izgubljen pokazivač) također otpušta visinu.
+  if (tool === 'pen') { const lost = await across(page, to, from, { end: 'lostpointercapture' }); ok(lost.free, `${label}: izgubljen pokazivač ostavlja visinu zaključanom`); }
+  await page.context().close();
+}
+// Platno i uređivač studija: ista promjena usred crtanja ne mijenja njihovu površinu.
+for (const [from, to] of [[60, 0], [0, 60]]) {
+  const page = await open(844, 330), on = '.boardStage>canvas', label = `Platno ${390 - from} -> ${390 - to}`;
+  await page.evaluate(() => boardOpen()); await page.waitForSelector(on); await page.waitForTimeout(400);
+  await page.evaluate((on) => { document.querySelector(on).setPointerCapture = () => {}; [...document.querySelectorAll('#dialog button')].find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === 'Olovka').click(); }, on);
+  const r = await across(page, from, to, { on }), drawn = await page.evaluate(() => (doc.board || []).map((q) => q.item?.points || q.item?.p || q));
+  ok(r.same && r.free, `${label}: površina ${r.sizes}, otpuštena ${r.free}`);
+  const p = JSON.stringify(drawn); ok(drawn.length === 1 && straight(drawn[0]), `${label}: ${p.slice(0, 300)}`);
+  await page.evaluate(() => { close(); startPro10('arch'); }); await page.waitForSelector('.proView10 canvas'); await page.waitForTimeout(300);
+  await page.evaluate(() => { document.querySelector('.proView10 canvas').setPointerCapture = () => {}; });
+  const studio = await across(page, from, to, { on: '.proView10 canvas' });
+  ok(studio.same && studio.free, `studio ${390 - from} -> ${390 - to}: površina ${studio.sizes}, otpuštena ${studio.free}`);
+  await page.context().close();
+}
+// Uputa uz druge obavijesti: iznad jedne, a uz dvije se ne prikazuje; ništa se ne preklapa.
+{
+  const page = await open(844, 330); await bar(page, 60);
+  for (const count of [1, 2]) {
+    await page.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { className: 'traka13', textContent: 'Obavijest' }))); await page.waitForTimeout(100);
+    const rows = await page.evaluate(() => [...document.querySelectorAll('body>.traka13:not([hidden])')].filter((e) => e.offsetHeight).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }).sort((a, b) => a[0] - b[0])), work = await page.evaluate(() => Math.round(document.getElementById('workspace').getBoundingClientRect().bottom));
+    ok(rows.length === 2 && rows[0][1] <= rows[1][0] && work <= rows[0][0], `uputa uz obavijesti (${count}): ${JSON.stringify(rows)}, rad do ${work}`);
+  }
+  await page.context().close();
 }
 // Tipkovnica uz pomaknut dokument: iPhone smanji samo visualViewport.
 {

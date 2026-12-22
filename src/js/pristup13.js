@@ -173,22 +173,29 @@ var Pristup13=(()=>{
  el('span','Povuci zaglavlje prema gore za cijeli zaslon.',uputa);btn('U redu',zavrsi,'',uputa);
  // Povratak kroz povijest (Natrag u dijalogu) ne smije vratiti stari pomak dokumenta, a s njim i traku.
  history.scrollRestoration='manual';
+ // Pokazivač koji crta. Dok traje, visina, razmaci i uputa ostaju kakvi su bili, pa se platno ne mijenja usred poteza.
+ let crta=null;
+ const DRZI=['--visina14','--hit','--traka','--dno'],PLATNA='#surface,.boardStage>canvas,.proView10 canvas';
  function stanje(){
+  if(crta!==null)return;
   const ukljuceno=bok.matches,vidi=ukljuceno&&mjera.offsetHeight>20;
   if(!ukljuceno&&root.classList.contains('pomak14'))scrollTo(0,0);
   root.classList.toggle('pomak14',ukljuceno);root.classList.toggle('traka14',vidi);
-  if(ukljuceno&&!vidi&&!uputa.hidden)zavrsi();
+  if(ukljuceno&&!vidi&&uputa.offsetHeight)zavrsi();
   uputa.hidden=gotovo||!vidi;
  }
- bok.addEventListener('change',stanje);new ResizeObserver(stanje).observe(mjera);stanje();
- // Potez u tijeku: visina aplikacije i gumba ostaje ista i kad se traka pojavi ili nestane.
- const pusti=()=>{for(const p of ['--visina14','--hit'])document.body.style.removeProperty(p);};
- $('surface').addEventListener('pointerdown',()=>{
-  if(!root.classList.contains('pomak14'))return;
-  const {style}=document.body;
-  style.setProperty('--hit',getComputedStyle(document.body).getPropertyValue('--hit'));style.setProperty('--visina14',$('app').offsetHeight+'px');
+ const pusti=()=>{if(crta!==null)return;for(const p of DRZI)document.body.style.removeProperty(p);stanje();};
+ bok.addEventListener('change',()=>{crta=null;pusti();});new ResizeObserver(stanje).observe(mjera);stanje();
+ document.addEventListener('pointerdown',e=>{
+  if(!root.classList.contains('pomak14')||!e.target.closest?.(PLATNA)||(crta!==null&&e.pointerType!=='pen'))return;
+  crta=e.pointerId;
+  const {style}=document.body,sada=getComputedStyle(document.body),visina=$('app').offsetHeight+'px';
+  for(const p of DRZI)style.setProperty(p,p==='--visina14'?visina:sada.getPropertyValue(p)||'0px');
  },true);
- for(const type of ['pointerup','pointercancel'])window.addEventListener(type,()=>requestAnimationFrame(pusti));
+ // Drugi prst ne prekida potez; otpušta se samo s pokazivačem koji crta, nakon što platno primi kraj poteza.
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,e=>{
+  if(e.pointerId===crta){crta=null;setTimeout(pusti);}
+ },true);
 })();
 
 // P-032: virtualna tipkovnica u dijalozima (svako polje u svakom otvorenom dijalogu: naziv rada, mapa, pretraga, brojevi
