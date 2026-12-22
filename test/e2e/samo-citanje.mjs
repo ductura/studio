@@ -17,7 +17,8 @@ const otvori = async (ctx) => {
 };
 // Otisak svih radova u memoriji kartice; nakon ponovnog učitavanja isti izračun čita bazu.
 const radovi = (p) => p.evaluate(() => Object.fromEntries([...docs.values()].filter((d) => d !== sample && !d.demo11).map((d) => [d.name, { potezi: d.strokes.length, koraci: d.strokes.filter((s) => s.media).map((s) => JSON.stringify(s.media.state)), platno: (d.board || []).map((e) => e.item?.text || e.op), listovi: d.pages || [], tekst: d.body, kos: !!d.trashed, prikvacen: !!d.pinned }]).sort()));
-const ponovno = async (p) => { await p.reload(); await waitStorage(p); return radovi(p); };
+// Zatvaranje dijaloga vraća korak povijesti malo kasnije; ponovno učitavanje pokrenuto prije toga preglednik poništi.
+const ponovno = async (p) => { await p.waitForTimeout(100); await p.reload(); await waitStorage(p); return radovi(p); };
 const poruka = (p) => p.evaluate(() => [document.getElementById('toast'), document.getElementById('kartica13')].filter((n) => n && n.checkVisibility()).map((n) => n.textContent).join(' | '));
 const cita = (p) => p.waitForFunction(() => document.body.classList.contains('citanje13') && !pending.size, null, { timeout: 5000 });
 // Klik kao u sučelju, i kad je gumb u novoj inačici skriven (tada ga ne može dodirnuti ni student).
