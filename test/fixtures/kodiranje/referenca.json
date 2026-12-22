@@ -1,0 +1,2393 @@
+{
+"cases": [
+{
+"docs": [
+{
+"text": "studij prijatelj vrijeme stan prijatelj prijatelj\nispit kolegij studij razgovor ispit\npodrška razgovor smjena pitanje novac\nstan vrijeme grad studij razgovor rad kolegij pitanje studij vrijeme smjena novac dan\ngrad razgovor novac ispit\nstan razgovor razgovor grad dan podrška razgovor razgovor umor grad razgovor dan studij\nispit rad smjena pitanje\nrad rad prijatelj\nsmjena studij grad studij\nprijatelj stan kolegij razgovor grad vrijeme kolegij dan vrijeme ispit kolegij\nprijatelj rad studij rad novac rad rad dan dan grad dan prijatelj\ndan umor novac prijatelj stan dan pitanje ispit smjena grad grad\nstudij grad studij rad dan dan prijatelj grad grad rad\nrad stan stan kolegij pitanje novac studij kolegij smjena stan\nstudij vrijeme ispit rad kolegij studij ispit novac kolegij",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0
+]
+},
+{
+"text": "razgovor pitanje pitanje\nnovac umor ispit vrijeme prijatelj novac pitanje novac\nvrijeme kolegij razgovor podrška studij vrijeme\npodrška pitanje umor dan pitanje stan dan ispit razgovor stan podrška vrijeme pitanje razgovor\nprijatelj smjena umor grad razgovor dan studij\nstan razgovor podrška kolegij vrijeme podrška novac umor pitanje\nstudij grad podrška studij\ngrad dan pitanje rad studij dan ispit smjena novac\nprijatelj stan razgovor vrijeme novac vrijeme\nprijatelj vrijeme prijatelj dan smjena novac pitanje dan\ngrad podrška grad pitanje smjena stan prijatelj ispit novac umor pitanje ispit",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0
+]
+}
+],
+"codes": 3,
+"marks": [
+[
+1,
+1,
+80,
+112,
+0
+],
+[
+0,
+1,
+64,
+148,
+0
+],
+[
+1,
+0,
+128,
+135,
+0
+],
+[
+0,
+0,
+317,
+366,
+0
+],
+[
+0,
+2,
+178,
+240,
+0
+],
+[
+0,
+2,
+486,
+492,
+0
+],
+[
+1,
+1,
+437,
+511,
+0
+],
+[
+0,
+0,
+746,
+766,
+0
+],
+[
+1,
+1,
+371,
+422,
+0
+],
+[
+1,
+1,
+9,
+104,
+1
+],
+[
+1,
+0,
+516,
+594,
+1
+],
+[
+0,
+1,
+259,
+298,
+1
+],
+[
+1,
+1,
+322,
+393,
+1
+],
+[
+0,
+1,
+464,
+510,
+1
+],
+[
+1,
+1,
+423,
+515,
+1
+],
+[
+0,
+2,
+241,
+284,
+1
+],
+[
+1,
+1,
+128,
+160,
+1
+],
+[
+1,
+2,
+383,
+422,
+1
+]
+],
+"agree": {
+"para": {
+"units": 26,
+"rows": [
+{
+"counts": [
+0,
+5,
+1,
+20
+],
+"po": 0.7692307692307693,
+"pe": 0.7840236686390533,
+"kappa": -0.06849315068493135
+},
+{
+"counts": [
+4,
+3,
+8,
+11
+],
+"po": 0.5769230769230769,
+"pe": 0.5177514792899408,
+"kappa": 0.12269938650306741
+},
+{
+"counts": [
+1,
+3,
+2,
+20
+],
+"po": 0.8076923076923077,
+"pe": 0.7662721893491123,
+"kappa": 0.17721518987341808
+}
+],
+"po": 0.717948717948718,
+"pe": 0.6893491124260355,
+"kappa": 0.09206349206349217
+},
+"para_skip": {
+"units": 12,
+"rows": [
+{
+"counts": [
+0,
+3,
+0,
+9
+],
+"po": 0.75,
+"pe": 0.75,
+"kappa": 0.0
+},
+{
+"counts": [
+2,
+2,
+5,
+3
+],
+"po": 0.4166666666666667,
+"pe": 0.4722222222222222,
+"kappa": -0.10526315789473678
+},
+{
+"counts": [
+1,
+1,
+1,
+9
+],
+"po": 0.8333333333333334,
+"pe": 0.7222222222222223,
+"kappa": 0.3999999999999999
+}
+],
+"po": 0.6666666666666666,
+"pe": 0.6481481481481483,
+"kappa": 0.052631578947368036
+},
+"char": {
+"units": 1350,
+"rows": [
+{
+"counts": [
+0,
+74,
+78,
+1198
+],
+"po": 0.8874074074074074,
+"pe": 0.8937415637860082,
+"kappa": -0.059610856363861445
+},
+{
+"counts": [
+119,
+118,
+250,
+863
+],
+"po": 0.7274074074074074,
+"pe": 0.6470814814814815,
+"kappa": 0.2276047351187977
+},
+{
+"counts": [
+0,
+66,
+81,
+1203
+],
+"po": 0.8911111111111111,
+"pe": 0.8969777777777778,
+"kappa": -0.05694564279551356
+}
+],
+"po": 0.8353086419753085,
+"pe": 0.8126002743484225,
+"kappa": 0.12117609856647536
+},
+"char_skip": {
+"units": 746,
+"rows": [
+{
+"counts": [
+0,
+30,
+0,
+716
+],
+"po": 0.9597855227882037,
+"pe": 0.9597855227882037,
+"kappa": 0.0
+},
+{
+"counts": [
+74,
+64,
+157,
+451
+],
+"po": 0.7037533512064343,
+"pe": 0.619924674223203,
+"kappa": 0.22055806125247024
+},
+{
+"counts": [
+0,
+35,
+72,
+639
+],
+"po": 0.8565683646112601,
+"pe": 0.8656247080048014,
+"kappa": -0.06739589740846798
+}
+],
+"po": 0.840035746201966,
+"pe": 0.8151116350054027,
+"kappa": 0.13480627186730523
+}
+},
+"matrix": [
+[
+2,
+1
+],
+[
+1,
+3
+],
+[
+2,
+0
+]
+],
+"pairs": [
+[
+3,
+0,
+0
+],
+[
+0,
+4,
+0
+],
+[
+0,
+0,
+2
+]
+]
+},
+{
+"docs": [
+{
+"text": "razgovor kolegij dan kolegij\nrazgovor grad stan umor dan kolegij kolegij umor grad prijatelj\nprijatelj razgovor umor grad pitanje grad razgovor grad vrijeme stan prijatelj razgovor rad smjena\nsmjena razgovor smjena grad ispit umor smjena\ndan podrška umor pitanje stan ispit dan prijatelj grad kolegij studij rad dan podrška\npodrška rad smjena pitanje pitanje rad vrijeme pitanje prijatelj razgovor\npodrška rad pitanje podrška vrijeme vrijeme vrijeme prijatelj prijatelj\nsmjena umor prijatelj vrijeme stan studij pitanje umor\ngrad pitanje studij smjena podrška pitanje\nnovac prijatelj podrška kolegij razgovor grad razgovor razgovor smjena pitanje studij pitanje",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1
+]
+},
+{
+"text": "vrijeme pitanje smjena smjena prijatelj podrška studij pitanje\nstan prijatelj novac razgovor ispit razgovor umor\nstan rad grad studij stan novac studij podrška podrška razgovor grad grad\npodrška dan novac umor\nvrijeme prijatelj pitanje rad studij kolegij ispit umor rad grad pitanje umor dan\nnovac prijatelj vrijeme kolegij\nprijatelj studij grad vrijeme razgovor dan vrijeme\nstan grad kolegij umor vrijeme novac smjena vrijeme rad razgovor umor dan vrijeme\nkolegij grad pitanje stan stan kolegij dan dan\nstan vrijeme prijatelj razgovor ispit vrijeme vrijeme novac\numor stan dan vrijeme novac ispit ispit studij vrijeme grad rad\nsmjena stan dan pitanje stan smjena grad umor ispit stan umor\nnovac grad podrška novac stan vrijeme smjena ispit stan novac umor stan umor umor\numor vrijeme prijatelj novac pitanje prijatelj ispit\nkolegij dan dan rad razgovor rad\nispit prijatelj rad pitanje studij podrška grad",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1
+]
+},
+{
+"text": "rad razgovor vrijeme kolegij dan podrška umor vrijeme rad grad umor stan\nrazgovor grad grad smjena umor\nkolegij stan pitanje\nkolegij podrška razgovor dan\nrad pitanje smjena umor studij rad stan pitanje smjena studij smjena\numor razgovor smjena ispit ispit dan\ngrad podrška ispit smjena pitanje rad kolegij stan\nrad rad novac ispit razgovor\nsmjena studij grad\nsmjena rad vrijeme pitanje dan podrška kolegij razgovor umor pitanje dan prijatelj",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1
+]
+}
+],
+"codes": 5,
+"marks": [
+[
+0,
+1,
+73,
+156,
+0
+],
+[
+0,
+2,
+568,
+608,
+0
+],
+[
+2,
+4,
+347,
+419,
+0
+],
+[
+2,
+3,
+104,
+116,
+0
+],
+[
+1,
+2,
+854,
+905,
+0
+],
+[
+1,
+3,
+795,
+832,
+0
+],
+[
+0,
+3,
+268,
+273,
+0
+],
+[
+1,
+1,
+108,
+181,
+0
+],
+[
+1,
+2,
+99,
+107,
+0
+],
+[
+2,
+1,
+58,
+132,
+0
+],
+[
+2,
+4,
+92,
+165,
+0
+],
+[
+2,
+0,
+398,
+431,
+0
+],
+[
+0,
+0,
+149,
+230,
+0
+],
+[
+1,
+1,
+84,
+133,
+0
+],
+[
+0,
+2,
+492,
+583,
+0
+],
+[
+0,
+3,
+460,
+511,
+0
+],
+[
+2,
+2,
+398,
+441,
+0
+],
+[
+2,
+0,
+99,
+165,
+0
+],
+[
+1,
+3,
+8,
+107,
+0
+],
+[
+2,
+3,
+117,
+177,
+0
+],
+[
+0,
+0,
+654,
+661,
+0
+],
+[
+2,
+3,
+273,
+297,
+0
+],
+[
+2,
+0,
+125,
+132,
+0
+],
+[
+0,
+1,
+192,
+254,
+0
+],
+[
+0,
+3,
+312,
+358,
+0
+],
+[
+2,
+1,
+4,
+53,
+1
+],
+[
+2,
+2,
+294,
+324,
+1
+],
+[
+0,
+1,
+442,
+504,
+1
+],
+[
+0,
+3,
+574,
+653,
+1
+],
+[
+2,
+4,
+58,
+98,
+1
+],
+[
+2,
+4,
+420,
+441,
+1
+],
+[
+0,
+4,
+324,
+358,
+1
+],
+[
+0,
+2,
+242,
+300,
+1
+],
+[
+0,
+2,
+639,
+661,
+1
+],
+[
+2,
+0,
+398,
+441,
+1
+],
+[
+0,
+1,
+584,
+631,
+1
+],
+[
+0,
+4,
+477,
+551,
+1
+],
+[
+1,
+3,
+819,
+836,
+1
+],
+[
+0,
+4,
+530,
+622,
+1
+],
+[
+0,
+2,
+130,
+161,
+1
+],
+[
+0,
+2,
+505,
+573,
+1
+],
+[
+2,
+4,
+92,
+140,
+1
+],
+[
+1,
+1,
+874,
+892,
+1
+],
+[
+0,
+4,
+418,
+433,
+1
+],
+[
+1,
+2,
+465,
+482,
+1
+],
+[
+1,
+0,
+177,
+260,
+1
+],
+[
+2,
+4,
+415,
+441,
+1
+],
+[
+1,
+2,
+108,
+117,
+1
+],
+[
+0,
+0,
+434,
+511,
+1
+],
+[
+1,
+1,
+40,
+77,
+1
+]
+],
+"agree": {
+"para": {
+"units": 36,
+"rows": [
+{
+"counts": [
+1,
+7,
+5,
+23
+],
+"po": 0.6666666666666666,
+"pe": 0.6851851851851851,
+"kappa": -0.0588235294117646
+},
+{
+"counts": [
+2,
+8,
+5,
+21
+],
+"po": 0.6388888888888888,
+"pe": 0.6358024691358025,
+"kappa": 0.008474576271186175
+},
+{
+"counts": [
+4,
+3,
+6,
+23
+],
+"po": 0.75,
+"pe": 0.6358024691358025,
+"kappa": 0.3135593220338982
+},
+{
+"counts": [
+2,
+10,
+1,
+23
+],
+"po": 0.6944444444444444,
+"pe": 0.6388888888888888,
+"kappa": 0.15384615384615388
+},
+{
+"counts": [
+4,
+2,
+6,
+24
+],
+"po": 0.7777777777777778,
+"pe": 0.6481481481481481,
+"kappa": 0.368421052631579
+}
+],
+"po": 0.7055555555555555,
+"pe": 0.6487654320987655,
+"kappa": 0.16168717047451642
+},
+"para_skip": {
+"units": 18,
+"rows": [
+{
+"counts": [
+1,
+4,
+2,
+11
+],
+"po": 0.6666666666666666,
+"pe": 0.6481481481481481,
+"kappa": 0.052631578947368335
+},
+{
+"counts": [
+1,
+4,
+3,
+10
+],
+"po": 0.6111111111111112,
+"pe": 0.6234567901234569,
+"kappa": -0.032786885245901794
+},
+{
+"counts": [
+3,
+2,
+1,
+12
+],
+"po": 0.8333333333333334,
+"pe": 0.6234567901234569,
+"kappa": 0.5573770491803278
+},
+{
+"counts": [
+1,
+4,
+1,
+12
+],
+"po": 0.7222222222222222,
+"pe": 0.6728395061728395,
+"kappa": 0.1509433962264151
+},
+{
+"counts": [
+3,
+0,
+3,
+12
+],
+"po": 0.8333333333333334,
+"pe": 0.6111111111111112,
+"kappa": 0.5714285714285715
+}
+],
+"po": 0.7333333333333334,
+"pe": 0.6358024691358025,
+"kappa": 0.2677966101694916
+},
+"char": {
+"units": 1974,
+"rows": [
+{
+"counts": [
+33,
+150,
+167,
+1624
+],
+"po": 0.8394123606889564,
+"pe": 0.8247629518081564,
+"kappa": 0.08359766973912013
+},
+{
+"counts": [
+0,
+310,
+211,
+1453
+],
+"po": 0.7360688956433638,
+"pe": 0.7696410992343218,
+"kappa": -0.1457386863688318
+},
+{
+"counts": [
+66,
+149,
+165,
+1594
+],
+"po": 0.8409321175278622,
+"pe": 0.7995537735238957,
+"kappa": 0.20643114480830285
+},
+{
+"counts": [
+12,
+316,
+83,
+1563
+],
+"po": 0.7978723404255319,
+"pe": 0.8017074039514703,
+"kappa": -0.01934042723914839
+},
+{
+"counts": [
+50,
+91,
+247,
+1586
+],
+"po": 0.828774062816616,
+"pe": 0.7996092053842813,
+"kappa": 0.14553990610328696
+}
+],
+"po": 0.808611955420466,
+"pe": 0.7990548867804251,
+"kappa": 0.04756059247680137
+},
+"char_skip": {
+"units": 934,
+"rows": [
+{
+"counts": [
+33,
+77,
+73,
+751
+],
+"po": 0.8394004282655246,
+"pe": 0.795468822361513,
+"kappa": 0.21479173205398386
+},
+{
+"counts": [
+0,
+129,
+113,
+692
+],
+"po": 0.7408993576017131,
+"pe": 0.7743191999596494,
+"kappa": -0.14808456169936018
+},
+{
+"counts": [
+24,
+146,
+39,
+725
+],
+"po": 0.8019271948608137,
+"pe": 0.7750895276698962,
+"kappa": 0.11932600075432434
+},
+{
+"counts": [
+5,
+171,
+79,
+679
+],
+"po": 0.7323340471092077,
+"pe": 0.7555218282444324,
+"kappa": -0.09484601823024151
+},
+{
+"counts": [
+30,
+69,
+176,
+659
+],
+"po": 0.7376873661670236,
+"pe": 0.7202036783148165,
+"kappa": 0.0624871969256233
+}
+],
+"po": 0.7704496788008566,
+"pe": 0.7641206113100615,
+"kappa": 0.026831795376214915
+}
+},
+"matrix": [
+[
+2,
+0,
+2
+],
+[
+2,
+1,
+1
+],
+[
+1,
+2,
+1
+],
+[
+3,
+2,
+3
+],
+[
+0,
+0,
+2
+]
+],
+"pairs": [
+[
+4,
+3,
+1,
+2,
+2
+],
+[
+3,
+4,
+1,
+3,
+1
+],
+[
+1,
+1,
+4,
+2,
+1
+],
+[
+2,
+3,
+2,
+8,
+2
+],
+[
+2,
+1,
+1,
+2,
+2
+]
+]
+},
+{
+"docs": [
+{
+"text": "grad prijatelj vrijeme vrijeme prijatelj\nispit podrška prijatelj kolegij podrška kolegij\nvrijeme stan grad prijatelj\nvrijeme smjena prijatelj vrijeme smjena ispit ispit\npitanje rad razgovor rad podrška stan umor kolegij\nstan novac prijatelj dan prijatelj novac rad grad\nispit stan studij umor umor\nrazgovor dan novac kolegij smjena stan novac pitanje smjena studij podrška razgovor novac",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1
+]
+},
+{
+"text": "studij studij ispit\numor rad umor\nvrijeme grad umor ispit stan podrška kolegij rad umor studij stan prijatelj podrška dan\nprijatelj prijatelj prijatelj rad umor podrška razgovor dan dan razgovor razgovor pitanje\ndan umor prijatelj prijatelj razgovor pitanje umor vrijeme stan dan umor umor smjena\nispit grad grad umor pitanje kolegij smjena novac podrška dan stan grad grad dan\numor novac umor podrška novac dan razgovor rad smjena stan dan\nsmjena kolegij studij razgovor\nvrijeme smjena umor novac novac smjena stan razgovor stan ispit\nrad dan pitanje vrijeme stan novac\nkolegij dan rad studij kolegij kolegij novac stan umor studij",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0
+]
+},
+{
+"text": "podrška razgovor umor\nnovac podrška vrijeme\nsmjena kolegij kolegij kolegij studij smjena vrijeme\nrad rad dan grad dan podrška\nstan stan kolegij vrijeme studij vrijeme\nvrijeme umor razgovor vrijeme kolegij\nkolegij prijatelj novac\nrad grad novac grad umor dan stan\nnovac smjena grad studij umor vrijeme podrška stan stan pitanje podrška prijatelj vrijeme grad",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0
+]
+},
+{
+"text": "prijatelj podrška stan\nispit dan smjena pitanje ispit kolegij studij dan pitanje pitanje\nispit dan prijatelj razgovor stan studij studij kolegij razgovor\nsmjena kolegij rad pitanje umor umor novac studij umor studij stan vrijeme rad novac\nrad pitanje ispit studij dan rad grad\numor stan studij prijatelj vrijeme podrška razgovor podrška kolegij studij smjena rad umor\nstan pitanje vrijeme dan smjena dan novac\nstudij pitanje vrijeme\nprijatelj smjena vrijeme rad novac kolegij pitanje dan grad stan dan studij\ndan ispit stan umor vrijeme\nprijatelj novac novac\npodrška studij smjena stan smjena ispit studij dan\nrad ispit podrška razgovor umor grad novac stan umor podrška ispit\nstan vrijeme studij kolegij rad umor rad\nstan pitanje razgovor kolegij novac novac novac smjena grad\nkolegij kolegij stan dan stan kolegij novac pitanje grad grad kolegij",
+"who": [
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1,
+0,
+1
+]
+}
+],
+"codes": 6,
+"marks": [
+[
+2,
+2,
+126,
+151,
+0
+],
+[
+3,
+1,
+304,
+367,
+0
+],
+[
+0,
+0,
+142,
+156,
+0
+],
+[
+0,
+1,
+117,
+156,
+0
+],
+[
+0,
+3,
+337,
+387,
+0
+],
+[
+2,
+4,
+238,
+262,
+0
+],
+[
+1,
+3,
+318,
+333,
+0
+],
+[
+3,
+3,
+553,
+592,
+0
+],
+[
+1,
+0,
+359,
+388,
+0
+],
+[
+1,
+3,
+374,
+436,
+0
+],
+[
+3,
+5,
+243,
+311,
+0
+],
+[
+0,
+3,
+125,
+201,
+0
+],
+[
+1,
+2,
+341,
+388,
+0
+],
+[
+1,
+1,
+221,
+230,
+0
+],
+[
+1,
+4,
+25,
+94,
+0
+],
+[
+3,
+0,
+23,
+94,
+0
+],
+[
+2,
+4,
+126,
+174,
+0
+],
+[
+0,
+5,
+194,
+269,
+0
+],
+[
+2,
+2,
+144,
+174,
+0
+],
+[
+3,
+1,
+537,
+609,
+0
+],
+[
+1,
+1,
+156,
+230,
+0
+],
+[
+1,
+1,
+621,
+632,
+0
+],
+[
+1,
+3,
+169,
+185,
+0
+],
+[
+2,
+4,
+36,
+113,
+0
+],
+[
+0,
+4,
+81,
+162,
+0
+],
+[
+1,
+1,
+142,
+177,
+0
+],
+[
+0,
+3,
+382,
+387,
+0
+],
+[
+0,
+1,
+194,
+206,
+0
+],
+[
+1,
+1,
+525,
+570,
+0
+],
+[
+3,
+4,
+10,
+94,
+0
+],
+[
+3,
+4,
+359,
+362,
+0
+],
+[
+3,
+3,
+62,
+80,
+0
+],
+[
+2,
+3,
+269,
+344,
+0
+],
+[
+0,
+4,
+194,
+254,
+0
+],
+[
+3,
+4,
+835,
+847,
+0
+],
+[
+2,
+1,
+233,
+308,
+0
+],
+[
+2,
+4,
+229,
+292,
+0
+],
+[
+2,
+5,
+126,
+151,
+0
+],
+[
+3,
+1,
+404,
+442,
+0
+],
+[
+0,
+2,
+65,
+149,
+0
+],
+[
+0,
+2,
+132,
+176,
+0
+],
+[
+3,
+0,
+553,
+609,
+0
+],
+[
+1,
+1,
+412,
+431,
+0
+],
+[
+0,
+4,
+15,
+30,
+0
+],
+[
+3,
+1,
+10,
+28,
+0
+],
+[
+1,
+2,
+20,
+87,
+0
+],
+[
+3,
+4,
+0,
+47,
+0
+],
+[
+0,
+2,
+265,
+280,
+0
+],
+[
+1,
+1,
+47,
+117,
+0
+],
+[
+0,
+3,
+181,
+201,
+0
+],
+[
+3,
+0,
+69,
+98,
+0
+],
+[
+1,
+0,
+616,
+625,
+0
+],
+[
+1,
+2,
+178,
+257,
+0
+],
+[
+2,
+0,
+0,
+16,
+0
+],
+[
+2,
+1,
+353,
+357,
+0
+],
+[
+3,
+3,
+368,
+449,
+0
+],
+[
+2,
+4,
+288,
+300,
+0
+],
+[
+3,
+2,
+95,
+160,
+0
+],
+[
+1,
+0,
+221,
+296,
+0
+],
+[
+0,
+5,
+5,
+22,
+0
+],
+[
+0,
+2,
+31,
+54,
+1
+],
+[
+3,
+0,
+329,
+336,
+1
+],
+[
+0,
+0,
+177,
+211,
+1
+],
+[
+0,
+4,
+261,
+269,
+1
+],
+[
+2,
+0,
+75,
+104,
+1
+],
+[
+1,
+1,
+14,
+41,
+1
+],
+[
+0,
+5,
+373,
+387,
+1
+],
+[
+3,
+3,
+766,
+793,
+1
+],
+[
+2,
+4,
+244,
+262,
+1
+],
+[
+2,
+4,
+105,
+158,
+1
+],
+[
+3,
+3,
+778,
+847,
+1
+],
+[
+3,
+2,
+81,
+94,
+1
+],
+[
+3,
+0,
+524,
+528,
+1
+],
+[
+3,
+0,
+287,
+380,
+1
+],
+[
+2,
+2,
+152,
+158,
+1
+],
+[
+0,
+1,
+358,
+387,
+1
+],
+[
+0,
+4,
+81,
+141,
+1
+],
+[
+3,
+3,
+519,
+580,
+1
+],
+[
+3,
+0,
+304,
+336,
+1
+],
+[
+1,
+4,
+71,
+117,
+1
+],
+[
+0,
+5,
+343,
+381,
+1
+],
+[
+1,
+0,
+250,
+312,
+1
+],
+[
+1,
+0,
+432,
+455,
+1
+],
+[
+1,
+4,
+297,
+363,
+1
+],
+[
+0,
+4,
+73,
+80,
+1
+],
+[
+3,
+3,
+610,
+613,
+1
+],
+[
+2,
+3,
+244,
+262,
+1
+],
+[
+3,
+3,
+574,
+598,
+1
+],
+[
+3,
+5,
+433,
+483,
+1
+],
+[
+1,
+3,
+594,
+632,
+1
+],
+[
+3,
+4,
+363,
+367,
+1
+],
+[
+0,
+3,
+81,
+96,
+1
+],
+[
+0,
+1,
+163,
+224,
+1
+],
+[
+2,
+0,
+89,
+96,
+1
+],
+[
+1,
+0,
+437,
+503,
+1
+],
+[
+0,
+2,
+142,
+224,
+1
+],
+[
+3,
+5,
+109,
+153,
+1
+],
+[
+3,
+0,
+95,
+168,
+1
+],
+[
+2,
+0,
+301,
+357,
+1
+],
+[
+3,
+0,
+161,
+185,
+1
+],
+[
+0,
+3,
+365,
+381,
+1
+],
+[
+1,
+2,
+122,
+141,
+1
+],
+[
+0,
+1,
+55,
+131,
+1
+],
+[
+3,
+1,
+304,
+367,
+1
+],
+[
+3,
+3,
+586,
+636,
+1
+],
+[
+1,
+0,
+374,
+401,
+1
+],
+[
+0,
+2,
+117,
+193,
+1
+],
+[
+2,
+2,
+44,
+125,
+1
+],
+[
+2,
+2,
+118,
+130,
+1
+],
+[
+1,
+3,
+34,
+87,
+1
+],
+[
+1,
+0,
+402,
+407,
+1
+],
+[
+2,
+1,
+0,
+66,
+1
+],
+[
+1,
+3,
+79,
+160,
+1
+],
+[
+3,
+5,
+229,
+286,
+1
+],
+[
+2,
+2,
+205,
+253,
+1
+],
+[
+0,
+0,
+107,
+162,
+1
+],
+[
+0,
+5,
+5,
+22,
+1
+],
+[
+3,
+4,
+766,
+815,
+1
+],
+[
+0,
+5,
+332,
+342,
+1
+],
+[
+2,
+1,
+314,
+357,
+1
+]
+],
+"agree": {
+"para": {
+"units": 44,
+"rows": [
+{
+"counts": [
+5,
+5,
+11,
+23
+],
+"po": 0.6363636363636364,
+"pe": 0.5743801652892562,
+"kappa": 0.14563106796116507
+},
+{
+"counts": [
+5,
+14,
+9,
+16
+],
+"po": 0.4772727272727273,
+"pe": 0.5247933884297521,
+"kappa": -0.10000000000000002
+},
+{
+"counts": [
+7,
+9,
+6,
+22
+],
+"po": 0.6590909090909091,
+"pe": 0.5557851239669421,
+"kappa": 0.2325581395348837
+},
+{
+"counts": [
+4,
+9,
+9,
+22
+],
+"po": 0.5909090909090909,
+"pe": 0.5836776859504132,
+"kappa": 0.017369727047146413
+},
+{
+"counts": [
+10,
+10,
+2,
+22
+],
+"po": 0.7272727272727273,
+"pe": 0.5206611570247933,
+"kappa": 0.43103448275862083
+},
+{
+"counts": [
+3,
+3,
+4,
+34
+],
+"po": 0.8409090909090909,
+"pe": 0.7479338842975207,
+"kappa": 0.3688524590163934
+}
+],
+"po": 0.6553030303030303,
+"pe": 0.584538567493113,
+"kappa": 0.17032739328636545
+},
+"para_skip": {
+"units": 21,
+"rows": [
+{
+"counts": [
+2,
+2,
+5,
+12
+],
+"po": 0.6666666666666666,
+"pe": 0.6031746031746031,
+"kappa": 0.15999999999999998
+},
+{
+"counts": [
+2,
+6,
+5,
+8
+],
+"po": 0.47619047619047616,
+"pe": 0.5396825396825397,
+"kappa": -0.1379310344827586
+},
+{
+"counts": [
+4,
+4,
+3,
+10
+],
+"po": 0.6666666666666666,
+"pe": 0.5396825396825397,
+"kappa": 0.2758620689655172
+},
+{
+"counts": [
+3,
+4,
+4,
+10
+],
+"po": 0.6190476190476191,
+"pe": 0.5555555555555556,
+"kappa": 0.14285714285714285
+},
+{
+"counts": [
+7,
+4,
+1,
+9
+],
+"po": 0.7619047619047619,
+"pe": 0.49433106575963714,
+"kappa": 0.5291479820627802
+},
+{
+"counts": [
+1,
+1,
+2,
+17
+],
+"po": 0.8571428571428571,
+"pe": 0.7891156462585034,
+"kappa": 0.32258064516129015
+}
+],
+"po": 0.6746031746031745,
+"pe": 0.5869236583522298,
+"kappa": 0.2122598353156448
+},
+"char": {
+"units": 2183,
+"rows": [
+{
+"counts": [
+76,
+195,
+442,
+1470
+],
+"po": 0.7081997251488777,
+"pe": 0.6974851898724349,
+"kappa": 0.03541821728306363
+},
+{
+"counts": [
+93,
+454,
+264,
+1372
+],
+"po": 0.6710948236371965,
+"pe": 0.6678464686415183,
+"kappa": 0.009779679241682906
+},
+{
+"counts": [
+68,
+355,
+227,
+1533
+],
+"po": 0.7333944113605131,
+"pe": 0.7234651050500798,
+"kappa": 0.035906160458453136
+},
+{
+"counts": [
+54,
+373,
+351,
+1405
+],
+"po": 0.668346312414109,
+"pe": 0.6914511816101139,
+"kappa": -0.07488237782459842
+},
+{
+"counts": [
+139,
+381,
+168,
+1495
+],
+"po": 0.7485112230874943,
+"pe": 0.6881619074139086,
+"kappa": 0.19352772194411955
+},
+{
+"counts": [
+59,
+124,
+161,
+1839
+],
+"po": 0.869445716903344,
+"pe": 0.8322881450361127,
+"kappa": 0.22155602461872675
+}
+],
+"po": 0.7331653687585891,
+"pe": 0.7167829996040279,
+"kappa": 0.05784387636214136
+},
+"char_skip": {
+"units": 1048,
+"rows": [
+{
+"counts": [
+17,
+130,
+198,
+703
+],
+"po": 0.6870229007633588,
+"pe": 0.712132524328419,
+"kappa": -0.08722633047196682
+},
+{
+"counts": [
+77,
+234,
+105,
+632
+],
+"po": 0.6765267175572519,
+"pe": 0.6326517976807878,
+"kappa": 0.11943687106528529
+},
+{
+"counts": [
+51,
+122,
+95,
+780
+],
+"po": 0.7929389312977099,
+"pe": 0.741605238622458,
+"kappa": 0.19866382894755344
+},
+{
+"counts": [
+49,
+151,
+166,
+682
+],
+"po": 0.6975190839694656,
+"pe": 0.6823101800594372,
+"kappa": 0.04787343803737194
+},
+{
+"counts": [
+57,
+180,
+134,
+677
+],
+"po": 0.700381679389313,
+"pe": 0.6740337829963288,
+"kappa": 0.08083014440937429
+},
+{
+"counts": [
+9,
+74,
+63,
+902
+],
+"po": 0.8692748091603053,
+"pe": 0.8629814696113279,
+"kappa": 0.045930572537345435
+}
+],
+"po": 0.7372773536895675,
+"pe": 0.7176191655497931,
+"kappa": 0.06961587240171135
+}
+},
+"matrix": [
+[
+1,
+3,
+1,
+2
+],
+[
+2,
+5,
+2,
+4
+],
+[
+2,
+3,
+1,
+1
+],
+[
+2,
+3,
+1,
+3
+],
+[
+3,
+1,
+3,
+3
+],
+[
+2,
+0,
+1,
+1
+]
+],
+"pairs": [
+[
+7,
+5,
+4,
+4,
+2,
+0
+],
+[
+5,
+13,
+3,
+7,
+6,
+2
+],
+[
+4,
+3,
+7,
+3,
+3,
+2
+],
+[
+4,
+7,
+3,
+9,
+4,
+1
+],
+[
+2,
+6,
+3,
+4,
+10,
+3
+],
+[
+0,
+2,
+2,
+1,
+3,
+4
+]
+]
+}
+]
+}

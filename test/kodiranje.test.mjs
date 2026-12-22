@@ -1,0 +1,173 @@
+// Analiza teksta: prijepis, kodovi, izmjena teksta, brojevi i slaganje. Brojeve računa test/fixtures/kodiranje/referenca.py
+// (statsmodels i prebrojavanje po znakovima). Svi razgovori i imena su izmišljeni.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadModules } from './pomocno/moduli.mjs';
+
+const { exports } = loadModules(), K = exports.kodiranje, UI = exports.kodiranjeui, { Pro10 } = exports.pro10;
+const REF = JSON.parse(readFileSync(new URL('./fixtures/kodiranje/referenca.json', import.meta.url), 'utf8'));
+const plain = (v) => JSON.parse(JSON.stringify(v)), near = (a, b, t) => assert.ok(Math.abs(a - b) < 1e-9, `${t}: ${a} nije ${b}`);
+const work = (text = 'Ana: Volim svoj posao u školi.\nIvo: Zašto ga voliš?\nAna: Zbog djece, a posao je blizu.') => {
+  const s = K.blank(), d = K.addDoc(s, '', text, K.speakers(text, true)); return { s, d, code: (n, up) => K.addCode(s, n, up).id };
+};
+const mark = (s, d, c, q, from = 0) => { const a = d.text.indexOf(q, from); assert.ok(a >= 0, q); K.addMark(s, d.id, c, a, a + q.length); };
+const shown = (s) => plain(s.marks.map((m) => K.doc(s, m.d).text.slice(m.a, m.b)));
+
+test('prijepis: odlomci, govornici, vrijeme i riječ s dvotočkom koja nije govornik', () => {
+  const t = '\ufeffIspitivačica: Kako si?\r\n\r\nLana: Dobro.\n  Radim puno.\n[00:01:20] Lana: Kažem mu: idi.\nNapomena: smijeh\n12:30 smo stali.';
+  assert.deepEqual(plain(K.speakers(t)), ['Ispitivačica', 'Lana']); assert.deepEqual(plain(K.speakers(t, true)), ['Ispitivačica', 'Lana', 'Napomena'], 'ime viđeno jednom nudi se, ali nije uključeno');
+  const p = plain(K.parse(t, ['Ispitivačica', 'Lana']));
+  assert.equal(p.text, 'Kako si?\nDobro.\nRadim puno.\n[00:01:20] Kažem mu: idi.\nNapomena: smijeh\n12:30 smo stali.');
+  assert.deepEqual(p.who, [0, 1, 1, 1, 1, 1]);
+  assert.throws(() => K.parse('Lana:\n \n', ['Lana']), K.Problem);
+  const { s, d } = work(); assert.equal(d.name, 'Intervju 1'); assert.ok(K.valid(s));
+  assert.deepEqual(plain(K.parse(K.written(d), d.speakers.map((q) => q.n))), { text: d.text, who: plain(d.who) }, 'zapis za uređivanje vraća isti tekst');
+});
+
+test('ulomci: rubovi na riječima, preklapanje kodova i spajanje istog koda', () => {
+  const { s, d, code } = work(), a = code('Posao'), b = code('Djeca');
+  K.addMark(s, d.id, a, 5, 16); assert.deepEqual(shown(s), ['svoj posao'], 'praznine na rubu ne pripadaju ulomku');
+  mark(s, d, b, 'posao u školi'); assert.equal(s.marks.length, 2);
+  mark(s, d, a, 'posao u školi'); assert.deepEqual(plain(s.marks.filter((m) => m.c === a)).length, 1); assert.ok(shown(s).includes('svoj posao u školi'));
+  s.by = 1; mark(s, d, a, 'posao'); assert.equal(s.marks.length, 3, 'drugi koder ima svoje ulomke');
+  assert.throws(() => K.addMark(s, d.id, a, 5, 5), K.Problem);
+  const t = d.text; assert.deepEqual(plain(K.word(t, 7)), [6, 10]);
+  let q = [6, 10]; q = K.nudge(t, q, true, 1); assert.equal(t.slice(...q), 'svoj posao'); q = K.nudge(t, q, false, -1); assert.equal(t.slice(...q), 'Volim svoj posao');
+  q = K.nudge(t, q, false, -1); assert.equal(t.slice(...q), 'Volim svoj posao'); q = K.nudge(t, [6, 10], true, -1); assert.equal(t.slice(...q), 'svoj', 'odabir ne može postati prazan');
+});
+
+test('izmjena teksta: kodovi ostaju na svojim riječima', () => {
+  const at = (from, to, q) => {
+    const s = K.blank(), d = K.addDoc(s, '', from, []), c = K.addCode(s, 'x').id; for (const v of [].concat(q)) mark(s, d, c, v);
+    const p = K.parse(to, []), r = K.setText(s, d, p.text, p.who); assert.ok(K.valid(s)); return [shown(s), r.lost, r.check];
+  };
+  const base = 'Radim u knjižari već dvije godine.\nStanarina je velika.\nVolim svoj posao.';
+  assert.deepEqual(at(base, 'Uvod.\n' + base, 'svoj posao'), [['svoj posao'], 0, 0]);
+  assert.deepEqual(at(base, base.replace('Radim', 'Ja uglavnom radim').replace('Volim', 'Jako volim'), ['knjižari', 'svoj posao']), [['knjižari', 'svoj posao'], 0, 0], 'dvije izmjene odjednom');
+  assert.deepEqual(at(base, base.replace('je velika', 'je jako velika'), 'Stanarina je velika'), [['Stanarina je jako velika'], 0, 1], 'umetnuto unutar ulomka');
+  assert.deepEqual(at(base, base.replace('svoj posao', 'svoj novi posao danas'), 'posao'), [['posao'], 0, 0], 'umetnuto uz rub ostaje izvan ulomka');
+  assert.deepEqual(at(base, base.replace('knjižari', 'knjizari'), 'knjižari'), [['knjizari'], 0, 1], 'ispravljena riječ zadržava kod');
+  assert.deepEqual(at(base, base.replace('Stanarina je velika.\n', ''), ['Stanarina je velika', 'svoj posao']), [['svoj posao'], 1, 0]);
+  assert.deepEqual(at(base, 'Volim svoj posao.\nRadim u knjižari već dvije godine.\nStanarina je velika.', ['knjižari već', 'Stanarina', 'svoj posao'])[0].sort(), ['Stanarina', 'knjižari već', 'svoj posao'].sort(), 'premješten odlomak');
+  assert.deepEqual(at(base, base.replace('godine.\nStanarina', 'godine. Stanarina'), 'Stanarina je velika'), [['Stanarina je velika'], 0, 0], 'spojeni odlomci');
+  assert.deepEqual(at('aaa bbb aaa', 'bbb aaa', 'bbb'), [['bbb'], 0, 0]);
+});
+
+test('izmjena teksta: slučajne izmjene ne pomiču riječi koje su ostale', () => {
+  let seed = 11; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  for (let round = 0; round < 150; round++) {
+    // Svaka riječ je jedinstvena, pa se zna gdje je završila.
+    const w = Array.from({ length: 60 }, (_, i) => 'riječ' + i), lines = (list) => list.map((t, i) => t + (i % 9 === 8 ? '.\n' : ' ')).join('').trim();
+    const s = K.blank(), d = K.addDoc(s, '', lines(w), []), c = K.addCode(s, 'x').id, want = [];
+    for (let i = 0; i < 60; i += 7) { mark(s, d, c, w[i] + (w[i].length < 7 ? ' ' : '')); want.push(w[i]); }
+    const next = [...w], gone = new Set();
+    for (let k = 0; k < 6; k++) { const i = rnd(next.length); if (rnd(2)) gone.add(next.splice(i, 1)[0]); else next.splice(i, 0, 'novo' + round + k); }
+    const p = K.parse(lines(next), []); K.setText(s, d, p.text, p.who);
+    // Riječ koju je na istom mjestu zamijenila nova zadržava kod na novoj.
+    assert.deepEqual(shown(s).filter((t) => !/^novo/.test(t)), want.filter((t) => !gone.has(t)), 'krug ' + round);
+  }
+});
+
+test('promjene dvaju tekstova uvijek daju novi tekst', () => {
+  const apply = (from, to) => { let out = '', at = 0; for (const [a, b, c, d] of K.changes(from, to)) { assert.ok(a >= at && b >= a && d >= c); out += from.slice(at, a) + to.slice(c, d); at = b; } return out + from.slice(at); };
+  let seed = 5; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n, make = () => Array.from({ length: rnd(40) + 1 }, () => ['da', 'ne', 'možda', 'tu', '.', '\n'][rnd(6)]).join(' ').replace(/ ?\n ?/g, '\n');
+  for (let i = 0; i < 400; i++) { const a = make(), b = make(); assert.equal(apply(a, b), b, JSON.stringify([a, b])); }
+});
+
+test('knjiga kodova: hijerarhija, preimenovanje, spajanje, razdvajanje i uklanjanje', () => {
+  const { s, d, code } = work(), a = code('Posao'), b = code('Razlozi', a), c = code('Djeca', b), e = code('Okolina');
+  assert.deepEqual(plain(K.tree(s).map((q) => [q.no, q.c.name, q.depth])), [['1', 'Posao', 0], ['1.1', 'Razlozi', 1], ['1.1.1', 'Djeca', 2], ['2', 'Okolina', 0]]);
+  assert.deepEqual(plain(K.parents(s, a).map((q) => q.c.name)), [], 'grana od tri razine ne može pod drugi kod'); assert.deepEqual(plain(K.parents(s, c).map((q) => q.c.name)), ['Posao', 'Razlozi', 'Okolina']);
+  assert.throws(() => K.addCode(s, 'posao'), /već postoji/); assert.throws(() => K.rename(s, a, 'Djeca'), /Spoji/); K.rename(s, a, ' Rad '); assert.equal(K.code(s, a).name, 'Rad');
+  mark(s, d, a, 'svoj posao'); mark(s, d, c, 'posao u školi'); mark(s, d, e, 'blizu'); s.marks[0].memo = 'prva'; s.marks[1].memo = 'druga'; K.code(s, c).def = 'O djeci.';
+  assert.deepEqual(plain([K.passages(s, K.below(s, a)).length, K.passages(s, new Set([a])).length]), [2, 1]);
+  const t = structuredClone(s); K.merge(t, a, c); assert.ok(K.valid(t)); assert.deepEqual(plain(K.tree(t).map((q) => q.no + ' ' + q.c.name)), ['1 Djeca', '1.1 Razlozi', '2 Okolina'], 'spajanje u vlastiti podkod');
+  assert.equal(t.marks[0].memo, 'prva\ndruga'); assert.equal(shown(t)[0], 'svoj posao u školi');
+  const u = structuredClone(s); K.merge(u, c, e); assert.equal(K.code(u, e).def, 'O djeci.'); assert.equal(K.mine(u).filter((m) => m.c === e).length, 2); assert.ok(K.valid(u));
+  const v = structuredClone(s), n = K.addCode(v, 'Mjesto').id; K.move(v, [v.marks.findIndex((m) => m.c === e)], n); assert.equal(v.marks.filter((m) => m.c === n).length, 1); assert.throws(() => K.move(v, [], n), K.Problem);
+  K.dropCode(v, b); assert.equal(K.code(v, c).up, a); assert.ok(K.valid(v));
+  // Duboka grana pri spajanju ostaje u tri razine.
+  const z = work(), p1 = z.code('A'), p2 = z.code('B', p1); z.code('C', p2); const q1 = z.code('D'), q2 = z.code('E', q1), q3 = z.code('F', q2); K.merge(z.s, p1, q3); assert.ok(K.valid(z.s));
+});
+
+test('matrica, preklapanje i slaganje odgovaraju neovisnom računu', () => {
+  for (const r of REF.cases) {
+    const s = K.blank();
+    for (const d of r.docs) { const x = K.addDoc(s, '', d.text, []); x.speakers = [{ n: 'Pita', q: true }, { n: 'Govori', q: false }]; x.who = [...d.who]; x.key = K.key(x.text, x.who); }
+    const ids = Array.from({ length: r.codes }, (_, i) => K.addCode(s, 'Kod ' + i).id);
+    s.marks = r.marks.map(([d, c, a, b, by]) => ({ d: s.docs[d].id, c: ids[c], a, b, by })); K.join(s); assert.ok(K.valid(s));
+    assert.deepEqual(plain(K.matrix(s).rows.map((q) => q.n)), r.matrix); assert.deepEqual(plain(K.together(s).n), r.pairs);
+    for (const [unit, skip, name] of [[0, false, 'para'], [0, true, 'para_skip'], [1, false, 'char'], [1, true, 'char_skip']]) {
+      const g = K.agree(s, unit, skip), w = r.agree[name]; assert.equal(g.units, w.units); assert.equal(g.rows.length, w.rows.length);
+      g.rows.forEach((q, i) => { assert.deepEqual([q.both, q.one, q.two, q.none], w.rows[i].counts); near(q.po, w.rows[i].po, 'po'); near(q.k, w.rows[i].kappa, 'kapa'); });
+      near(g.po, w.po, 'prosječno slaganje'); near(g.k, w.kappa, 'zajednička kapa');
+    }
+  }
+});
+
+test('kapa: udžbenički primjer i neodređen slučaj', () => {
+  // 50 prijava: 20 oba da, 5 samo prvi, 10 samo drugi, 15 oba ne; po = 0,7, pe = 0,5, kapa = 0,4 (primjer iz članka „Cohen's kappa”, Wikipedia).
+  const k = K.kappa(20, 5, 10, 15); near(k.po, .7, 'po'); near(k.pe, .5, 'pe'); near(k.k, .4, 'kapa');
+  assert.equal(K.kappa(9, 0, 0, 0).k, null); assert.equal(K.kappa(0, 0, 0, 0).k, null); near(K.kappa(0, 5, 5, 0).k, -1, 'potpuno neslaganje');
+  const { s, d, code } = work(); mark(s, d, code('A'), 'posao'); assert.equal(K.agree(s).rows.length, 0, 'bez drugog kodera nema usporedbe');
+});
+
+test('zbroj podkodova isto mjesto broji jednom', () => {
+  const { s, d, code } = work(), a = code('A'), b = code('B', a), c = code('C', a); mark(s, d, b, 'posao'); mark(s, d, c, 'posao'); mark(s, d, c, 'djece');
+  assert.deepEqual(plain(K.matrix(s, true).rows.map((q) => q.sum)), [2, 1, 2]); assert.deepEqual(plain(K.matrix(s, false).rows.map((q) => q.sum)), [0, 1, 2]); assert.equal(K.matrix(s, true).sum, 3);
+});
+
+test('pseudonimi: padeži, granice riječi i kodovi na istim riječima', () => {
+  const t = 'Ana: Došla sam iz Splita kod Ane Anić.\nIvo: Anu znaš? Banana, anatomija i ANA.\nAna: Njezin šef Marko zna Anu.', { s, d, code } = work(t), c = code('Ana i drugi');
+  mark(s, d, c, 'kod Ane'); mark(s, d, c, 'Anu znaš'); mark(s, d, c, 'šef Marko'); s.memo = 'Anina priča'; K.code(s, c).def = 'Što Ana kaže';
+  assert.deepEqual(plain(K.forms(s, 'Ana')).map((q) => q[0]).sort(), ['ANA', 'Ana', 'Ane', 'Anina', 'Anić', 'Anu']);
+  assert.deepEqual(plain(K.forms(s, 'Nema')), []);
+  const n = K.replace(s, [['Ana', 'Višnja'], ['Ane', 'Višnje'], ['Anu', 'Višnju'], ['Anić', 'P.'], ['ANA', 'VIŠNJA'], ['Anina', 'Višnjina'], ['Marko', 'Ana']]);
+  assert.ok(n >= 9); assert.ok(K.valid(s)); assert.equal(d.text, 'Došla sam iz Splita kod Višnje P..\nVišnju znaš? Banana, anatomija i VIŠNJA.\nNjezin šef Ana zna Višnju.', 'zamjene se ne ulančavaju');
+  assert.deepEqual(shown(s), ['kod Višnje', 'Višnju znaš', 'šef Ana']); assert.equal(d.speakers[0].n, 'Višnja'); assert.equal(s.memo, 'Višnjina priča'); assert.equal(K.code(s, c).name, 'Višnja i drugi');
+  assert.throws(() => K.replace(s, [['Višnja', ' ']]), K.Problem);
+});
+
+test('citat ispitanika izvan prijepisa prepoznaje se i izostavlja', () => {
+  const { s, d, code } = work(), a = code('Volim svoj posao u'), b = code('Posao u školi'); mark(s, d, a, 'posao'); mark(s, d, b, 'posao u školi');
+  assert.equal(K.hide(s, 'Npr. „volim svoj  posao u školi” kaže.'), 'Npr. „' + K.CUT + '” kaže.'); assert.equal(K.hide(s, 'Moj posao u školi'), 'Moj posao u školi');
+  K.flag(s); assert.equal(K.code(s, a).quote, 1); assert.equal(K.code(s, b).quote, undefined); assert.ok(K.valid(s));
+  assert.ok(!JSON.stringify(K.closed(s)).includes('Volim svoj')); assert.ok(JSON.stringify(K.closed(s)).includes('Posao u školi'));
+});
+
+test('spremljeni korak nema prijepis koji je već u ranijem, a vraća se cijel', () => {
+  const s = UI.initial(), first = K.lean(s, []), t = structuredClone(s); assert.ok(first.docs.every((d) => d.text)); t.marks.pop();
+  const second = K.lean(t, [first]); assert.ok(second.docs.every((d) => d.text === undefined)); assert.ok(K.valid(second)); assert.deepEqual(plain(K.whole(second, [first, second])), plain(t));
+  assert.ok(JSON.stringify(second).length < JSON.stringify(first).length - 1500); assert.ok(K.valid(K.whole(second, [])), 'bez teksta i dalje valjan');
+  assert.deepEqual(plain(K.closed(second)), plain(K.closed(t)), 'slika i nalaz ne trebaju prijepis');
+});
+
+test('raniji koraci za druge: samo ono što kaže i zadnji', () => {
+  const { s, d, code } = work('Marko Tajni: Radim u Splitu.\nMarko Tajni: Volim more.'), c = code('Markov posao'); mark(s, d, c, 'Radim'); s.marks[0].memo = 'Marko'; d.memo = 'Markov brat'; d.name = 'Marko'; s.memo = 'Marko zvao'; K.code(s, c).def = 'Marko kaže';
+  const last = structuredClone(s); K.replace(last, [['Marko', 'Osoba 1'], ['Tajni', 'X'], ['Splitu', 'gradu'], ['Markov', 'Njegov']]); last.docs[0].name = 'Intervju 1';
+  const q = K.settle(s, [last]); assert.ok(K.valid(q)); assert.ok(!/Mark|Tajni|Split/.test(JSON.stringify(q))); assert.equal(q.docs[0].text, undefined); assert.equal(q.codes[0].name, 'Njegov posao'); assert.equal(K.settle(last, [last]), last);
+});
+
+test('tuđi i oštećeni zapis se provjerava', () => {
+  const good = plain(UI.initial()), bad = (f, base = good) => { const c = structuredClone(base); f(c); assert.equal(Pro10.valid('coding', c), false, String(f)); };
+  assert.ok(Pro10.valid('coding', good)); for (const s of UI.example()) assert.ok(Pro10.valid('coding', plain(s)));
+  for (const v of [null, 1, {}, []]) assert.equal(Pro10.valid('coding', v), false);
+  bad((c) => { c.docs[0].text += 'x'; }); bad((c) => { delete c.docs[0].who; }); bad((c) => { c.docs[0].who.pop(); }); bad((c) => { c.marks[0].b = 1e6; }); bad((c) => { c.marks[0].c = 999; }); bad((c) => { c.marks[0].by = 2; });
+  bad((c) => { c.codes[0].up = c.codes[1].id; }); bad((c) => { c.codes[0].up = c.codes[0].id; }); bad((c) => { c.codes[0].col = 8; }); bad((c) => { c.extra = 1; }); bad((c) => { c.next = 1; }); bad((c) => { c.docs[1].id = c.docs[0].id; });
+  const shut = plain(K.closed(good)); assert.ok(Pro10.valid('coding', shut)); bad((c) => { c.docs = []; }, shut); bad((c) => { c.cells[0].pop(); }, shut); bad((c) => { c.cells[0][0] = 'x'; }, shut); bad((c) => { c.said = [1]; }, shut);
+});
+
+test('tablice za izvoz: bez izbora nema riječi, imena ni naziva prijepisa', () => {
+  const s = UI.initial(); s.docs[0].name = 'Razgovor s Lanom'; s.codes[0].def = 'Lana kaže: Stanarina je poskupjela i roditelji više nisu mogli.'; s.codes[1].memo = 'tko god: Plaća je mala, ali pokrije hranu';
+  const shut = JSON.stringify(plain(UI.sheets(s, false, true)).cited) + JSON.stringify(plain((({ book, matrix, pairs, agree, docs }) => ({ book, matrix, pairs, agree, docs }))(UI.sheets(s, false, true))));
+  assert.ok(!/Razgovor s|poskupjela|Plaća je mala|Marin|Dora/.test(shut), shut.match(/.{30}(Razgovor s|poskupjela|Plaća|Marin|Dora).{30}/)?.[0]);
+  const open = JSON.stringify(plain(UI.sheets(s, true, true).cited)); assert.ok(/poskupjela/.test(open) && /Marin/.test(open) && /Povezati s rasporedom/.test(open));
+  assert.equal(UI.sheets(s, false, false).cited.rows.length, 20);
+});
+
+test('boje: bijeli broj na oznaci i crta na podlozi imaju dovoljan kontrast', () => {
+  const lum = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const c of UI.SWATCH) assert.ok(ratio('#ffffff', c) >= 4.5, c + ' ' + ratio('#ffffff', c)); for (const c of UI.LINE) assert.ok(ratio('#151618', c) >= 4.5, c);
+});
