@@ -121,11 +121,12 @@ function drawReactions(p,s,res){
  for(const l of labels)p.label(...l);
 }
 function drawDimensions(p,s){
- const xs=[...new Set(s.nodes.map(n=>Math.round(n.x*1e4)/1e4))].sort((a,b)=>a-b),ys=[...new Set(s.nodes.map(n=>Math.round(n.y*1e4)/1e4))].sort((a,b)=>a-b),y=FLOOR-12,x=16;
+ const xs=[...new Set(s.nodes.map(n=>Math.round(n.x*1e4)/1e4))].sort((a,b)=>a-b),ys=[...new Set(s.nodes.map(n=>Math.round(n.y*1e4)/1e4))].sort((a,b)=>a-b),y=FLOOR-12,x=16,labels=[];
  const tick=(a,b)=>p.path([[a-4,b+4],[a+4,b-4]],muted,1.4);
  const px=xs.map(v=>toCanvas(s,v,0)[0]),py=ys.map(v=>toCanvas(s,0,v)[1]);
- if(xs.length>1){p.path([[px[0],y],[px.at(-1),y]],muted,1);p.wall([px[0],y],[px.at(-1),y]);px.forEach(v=>tick(v,y));px.slice(1).forEach((v,i)=>p.label(fmt(xs[i+1]-xs[i]),(v+px[i])/2,y,muted,[[0,-1]],{gap:0,size:12}));}
- if(ys.length>1){p.path([[x,py[0]],[x,py.at(-1)]],muted,1);p.wall([x,py[0]],[x,py.at(-1)]);py.forEach(v=>tick(x,v));py.slice(1).forEach((v,i)=>p.label(fmt(ys[i+1]-ys[i]),x,(v+py[i])/2,muted,[[1,0]],{gap:3,size:12}));}
+ if(xs.length>1){p.path([[px[0],y],[px.at(-1),y]],muted,1);p.wall([px[0],y],[px.at(-1),y]);px.forEach(v=>tick(v,y));px.slice(1).forEach((v,i)=>labels.push([fmt(xs[i+1]-xs[i]),(v+px[i])/2,y,muted,[[0,-1],[1,-1],[-1,-1],[2.5,-1],[-2.5,-1]],{gap:0,size:12}]));}
+ if(ys.length>1){p.path([[x,py[0]],[x,py.at(-1)]],muted,1);p.wall([x,py[0]],[x,py.at(-1)]);py.forEach(v=>tick(x,v));py.slice(1).forEach((v,i)=>labels.push([fmt(ys[i+1]-ys[i]),x,(v+py[i])/2,muted,[[1,0]],{gap:3,size:12}]));}
+ return labels;
 }
 function drawGrid(p,s){
  let g=s.grid;const k=scaleOf(s);while(g*k<13)g*=g*k*2>=13?2:g*k*5>=13?5:10;
@@ -274,7 +275,7 @@ function paint(c,s,extra={}){
   const key=['','N','V','M'][s.show]||'';right=status(res);tone=res.ok?mint:coral;head=['Shema i reakcije','Uzdužna sila N (kN)','Poprečna sila V (kN)','Moment savijanja M (kNm)','Pomaci (uvećano)','Rezultati (kN, kNm)'][s.show];
   if(s.show!==5||!res.ok)drawGrid(p,s);
   if(!res.ok){drawFrame(c,p,s,{sel:extra.sel,names:false});drawLoads(p,s,extra.sel);if(res.mode)drawMechanism(p,s,res);drawNames(p,s,extra.sel);if(!s.nodes.length)p.text('Odaberi Štap pa povuci po mreži.',300,185,17,muted,'center');}
-  else if(!s.show){drawFrame(c,p,s,{sel:extra.sel,names:false});drawDimensions(p,s);drawLoads(p,s,extra.sel);drawReactions(p,s,res);drawNames(p,s,extra.sel);}
+  else if(!s.show){drawFrame(c,p,s,{sel:extra.sel,names:false});const sizes=drawDimensions(p,s);drawLoads(p,s,extra.sel);drawReactions(p,s,res);for(const l of sizes)p.label(...l);drawNames(p,s,extra.sel);}
   else if(s.show===5)drawTable(p,s,res);
   else{
    if(key==='N'&&res.truss){const t=drawDiagram(p,s,res,key);drawNodesOnly(c,p,s,extra.sel);if(t)right='vlak +  tlak −';tone=paper;}
