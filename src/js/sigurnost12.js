@@ -16,11 +16,12 @@ const Privatnost12=(()=>{
    ['Predmemorija service workera (ductura-studio-…)','Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika.']
  ];
  const exports=[
-   ['Nešifrirana kopija (.json)','Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo i otisci. Nije šifrirana.'],
+   ['Nešifrirana kopija (.json)','Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo, podaci iz Statistike i otisci. Nije šifrirana.'],
    ['Šifrirana kopija (.dkopija)','Isto kao privatna kopija, ali šifrirano AES-GCM-om uz kod od 20 znakova. Kod se ne sprema nigdje.'],
-   ['Paket za Ducturu (.ductura)','Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Bez privatnih komentara i obrisanih dijelova koje ne odabereš.'],
+   ['Paket za Ducturu (.ductura)','Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. Statistika ide kao slika i nalaz; podaci (odgovori) ulaze samo ako ih sam uključiš.'],
    ['Završni rezultat, Odabrane faze, Obrana, Portfelj','Samostalni HTML s odabranim tekstom i slikama. Bez privatnog naziva projekta, vremena rada i komentara. Šalješ ga sam.'],
    ['Word, slika, OBJ, MIDI, CSV, IPYNB, SVG','Samo sadržaj tog rada u tom obliku, bez povijesti.'],
+   ['Potpuna reprodukcija (.json)','Cijeli rad s poviješću, tek nakon zahtjeva i prihvata primatelja. Statistika ide kao slika i nalaz; podaci (odgovori) ulaze samo ako ih sam uključiš.'],
    ['Zahtjev i prihvat suglasnosti (.json)','Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada.']
  ];
  const fonts=[
