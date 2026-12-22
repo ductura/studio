@@ -139,9 +139,11 @@ var Pristup13=(()=>{
 
 // P-034: u vodoravnom položaju na niskom zaslonu traka reprodukcije se prikazuje dodirom.
 (function(){
- const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';gumb.textContent='Reprodukcija';
+ const gumb=document.createElement('button');gumb.id='traka13';gumb.type='button';
+ // Mobitel na boku ima u zaglavlju samo ikonu, ostali niski zasloni plutajući gumb s natpisom (access.css).
+ const natpis=el('span','Reprodukcija',gumb);natpis.className='long13';gumb.prepend(iconEl('more'));gumb.title='Više alata i reprodukcija';
  gumb.setAttribute('aria-controls','player');gumb.setAttribute('aria-expanded','false');
- document.body.append(gumb);
+ document.querySelector('#app>header').append(gumb);
  const mjeri=()=>{
   const f=document.getElementById('player'),s=document.getElementById('statusLine');
   document.body.style.setProperty('--t13f',(f?f.offsetHeight:90)+'px');
@@ -149,8 +151,8 @@ var Pristup13=(()=>{
   const k=document.getElementById('sketchBar');document.body.style.setProperty('--t13k',(k&&!k.hidden?k.offsetHeight:0)+'px');
  };
  gumb.onclick=()=>{
-  const otvoreno=document.body.classList.toggle('traka13');
-  gumb.setAttribute('aria-expanded',String(otvoreno));gumb.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
+  const otvoreno=document.body.classList.toggle('ladica13');
+  gumb.setAttribute('aria-expanded',String(otvoreno));natpis.textContent=otvoreno?'Sakrij traku':'Reprodukcija';
   if(otvoreno)requestAnimationFrame(mjeri);
  };
 })();
