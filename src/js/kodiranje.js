@@ -27,12 +27,14 @@ const KodJezgra=(()=>{
  const LABEL=/^((?:[[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s+)?)([\p{L}\d][\p{L}\p{M}\d .'’_()/-]{0,38}?)\s*:(?:\s+|$)/u;
  const ASKS=/^(i|ispitiva[čc](ica)?|intervjuer(ica)?|voditelj(ica)?|moderator(ica)?|novinar(ka)?|istra[žz]iva[čc](ica)?)( ?\d+)?$/iu;
  const KNOWN=/^(i|p|s|o|r|ispitani(k|ca)|sugovorni(k|ca)|sudioni(k|ca)|kazivač(ica)?|student(ica)?)( ?\d+)?$/iu;
- // Names in front of a colon that are probably speakers: they come back, or they are usual words for one.
+ const HEADING=/^(prvo|citat|napomena)$/i,BARE=/^[iop]$/i;
+ // Names in front of a colon that are probably speakers: they come back, or they are usual words for one. A heading such as
+ // „Napomena” never is, and one lone letter is not enough.
  // With `all` also the names met only once, which the student can add.
  function speakers(text,all=false){
   const seen=new Map();
   for(const r of rows(text)){const m=LABEL.exec(r);if(m&&m[2].split(/\s+/).length<=3&&/^[\p{Lu}\d]/u.test(m[2]))seen.set(m[2],(seen.get(m[2])||0)+1);}
-  return [...seen].filter(([n,k])=>all||k>1||ASKS.test(n)||KNOWN.test(n)).map(([n])=>n).slice(0,L.speakers);
+  return [...seen].filter(([n,k])=>all||!HEADING.test(n)&&(k>1||!BARE.test(n)&&(ASKS.test(n)||KNOWN.test(n)))).map(([n])=>n).slice(0,L.speakers);
  }
  const STAMP=/^(?:[[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s+)?/u;
  // Pasted text -> {text,who}. A paragraph without a label belongs to the speaker before it. A label is one of `names` as it is

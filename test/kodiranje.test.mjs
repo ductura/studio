@@ -289,3 +289,9 @@ test('dva govornika ne mogu dobiti isti pseudonim', () => {
   const { s } = work(), was = JSON.stringify(s);
   assert.throws(() => K.replace(s, [['Ana', 'Sudionik'], ['Ivo', 'Sudionik']]), /govornika/); assert.equal(JSON.stringify(s), was);
 });
+
+test('obične riječi s dvotočkom i jedno usamljeno slovo nisu unaprijed govornici', () => {
+  const t = 'Prvo: ovo.\nCitat: ono.\nNapomena: tri.\nPrvo: a.\nCitat: b.\nNapomena: c.\nI: d.\nO: e.\nP: f.';
+  assert.deepEqual(plain(K.speakers(t)), []); assert.equal(K.speakers(t, true).length, 6);
+  assert.deepEqual(plain(K.speakers('I: a\nO: b\nI: c\nO: d')), ['I', 'O']); assert.deepEqual(plain(K.speakers('Ispitivač: a\nS1: b')), ['Ispitivač', 'S1']);
+});
