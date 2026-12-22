@@ -338,7 +338,7 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 @keyframes locate{0%,20%{box-shadow:0 0 0 5px #dec18a25;background-color:#dec18a28}100%{box-shadow:0 0 0 5px transparent}}
 @media(prefers-reduced-motion:reduce){.located{animation:none;outline:1px solid var(--gold)}}
 #dialog[data-page=sheets],#dialog[data-page=outline]{width:min(590px,calc(100% - 24px))}
-.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;overflow:auto;max-height:min(58dvh,520px);padding:3px}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:13px;overflow:auto;max-height:min(58dvh,520px);padding:3px}
 .sketchItem{border:1px solid var(--white-20);background:var(--c-161719);overflow:hidden;border-radius:16px;min-width:0}
 .sketchItem.current{border-color:var(--gold)}
 #contents .sketchTile{display:block;width:100%;padding:0;text-align:left}
