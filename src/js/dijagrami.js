@@ -124,13 +124,14 @@ function outline(src){
  });
  return rows;
 }
-const RESERVED=/[\\+():=,]/g,esc=t=>t.replace(RESERVED,'\\$&').replace(/#(?=\d+$)/,'\\#');
+// One pass, so that a backslash is always escaped together with everything it escapes. WORD also escapes spaces.
+const RESERVED=/[\\+():=,]|#(?=\d+$)/g,WORD=/[\\+():=, ]|#(?=\d+$)/g,esc=(t,set=RESERVED)=>t.replace(set,'\\$&');
 // Splits at an unescaped separator; the pieces keep their escapes.
 function cut(t,sep,most=Infinity){const out=[];let q='';for(let i=0;i<t.length;i++){if(t[i]==='\\'&&i+1<t.length){q+=t[i]+t[++i];continue;}if(t[i]===sep&&out.length<most-1){out.push(q);q='';}else q+=t[i];}out.push(q);return out;}
 const plain=t=>clean(t.replace(/\\(.)/g,'$1'));
 // A year as typed: at most 12 characters.
 function year4(t,line){const v=plain(t);if(v.length>12)fail('Godina može imati najviše 12 znakova.',line);return v;}
-const YEAR=/^\d{4}$/,word=v=>esc(v).replace(/ /g,'\\ ');
+const YEAR=/^\d{4}$/,word=v=>esc(v,WORD);
 const START={brak:'brak',vjenčani:'brak',veza:'veza',izvanbračna:'veza',razdvojeni:'razdvojeni',rastava:'razdvojeni',razvedeni:'razvedeni',razvod:'razvedeni'};
 
 function genFromText(src,title=''){
@@ -314,7 +315,7 @@ function synFromText(src,title=''){
  return s;
 }
 function synToText(s){
- const e=t=>t.replace(/[\\[\]^]/g,'\\$&'),walk=n=>n.w?e(n.t):'['+e(n.t).replace(/ /g,'\\ ')+(n.y&&!/\s/.test(kids(s,n.id)[0].t)?'^':'')+kids(s,n.id).map(k=>' '+walk(k)).join('')+']';
+ const e=(t,set=/[\\[\]^]/g)=>t.replace(set,'\\$&'),walk=n=>n.w?e(n.t):'['+e(n.t,/[\\[\]^ ]/g)+(n.y&&!/\s/.test(kids(s,n.id)[0].t)?'^':'')+kids(s,n.id).map(k=>' '+walk(k)).join('')+']';
  const root=s.nodes.find(n=>!n.p);return root?walk(root):'';
 }
 const READ={gen:genFromText,eko:ekoFromText,arg:argFromText,syn:synFromText},WRITE={gen:genToText,eko:ekoToText,arg:argToText,syn:synToText};

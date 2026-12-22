@@ -152,7 +152,7 @@ test('oko 60 elemenata s dugim riječima: bez preklapanja, veze pričvršćene, 
 
 test('SVG je cjelovita datoteka: posebni znakovi su zaštićeni, nema skripti ni vanjskih veza', () => {
   const s = read('gen', '<b>Ana & "Ivo"</b> (ž)'); s.title = '<script>'; const out = P.svg(s, L.layout(s, M), M);
-  assert.match(out, /^<\?xml/); assert.match(out, /&lt;b&gt;Ana &amp; &quot;Ivo&quot;/); assert.doesNotMatch(out, /<script|<b>|href|url\(/); assert.match(out, /<title>Genogram\. &lt;script&gt;<\/title>/);
+  assert.match(out, /^<\?xml/); assert.match(out, /&lt;b&gt;Ana &amp; &quot;Ivo&quot;/); assert.doesNotMatch(out, /<script|<b>|href|url\(/i); assert.match(out, /<title>Genogram\. &lt;script&gt;<\/title>/);
   for (const k of Object.keys(D.KINDS)) for (const light of [true, false]) { const q = { ...D.EXAMPLES[k](), light }, v = P.svg(q, L.layout(q, M), M); assert.doesNotMatch(v, /undefined|NaN|"#[\da-f]{8}"/i); }
 });
 
@@ -422,5 +422,21 @@ test('otvaranje: na računalu cijeli dijagram s naslovom, na telefonu od gornjeg
     const start = at(title.x - M(title.t, 16) / 2), row = phone.y + phone.k * first.y;
     assert.ok(start >= -0.5 && start < 374 * 0.5, `${kind} početak naslova ${start}`);
     assert.ok(row >= 0 && row < 371 && at(first.x) >= -0.5 && at(first.x) < 374, `${kind} prvi red ${at(first.x)} ${row}`);
+  }
+});
+
+test('obrnuta kosa crta preživi zapis tekstom u sve četiri vrste', () => {
+  const odd = ['a\\b', '\\', 'kraj\\', '\\\\server\\mapa', 'br. \\#2', 'x \\[y] (z), #3'];
+  const texts = (s) => s.nodes.map((n) => n.t).sort();
+  for (const t of odd) {
+    const gen = read('gen', 'A (m) + B (ž): brak\n  C (m)'); gen.nodes[0].t = t; gen.nodes[2].t = t + ' 2';
+    const eko = read('eko', 'O\nA: jaka'); eko.nodes[0].t = t; eko.nodes[1].t = t + ' 2';
+    const arg = read('arg', 'Tvrdnja\n  + Razlog'); arg.nodes[0].t = t; arg.nodes[1].t = t + ' 2';
+    const syn = read('syn', '[S [N Ana]]'); syn.nodes[0].t = t; syn.nodes[2].t = t.replace(/ /g, '');
+    for (const s of [gen, eko, arg, syn]) {
+      assert.ok(D.valid(s), s.kind + ' ' + t);
+      const back = D.fromText(s, D.toText(s)); assert.equal(back.error, undefined, `${s.kind} ${t}: ${back.error}`);
+      assert.deepEqual(plain(texts(back.state)), plain(texts(s)), s.kind + ' ' + D.toText(s));
+    }
   }
 });
