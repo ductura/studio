@@ -34,6 +34,27 @@
 .cardB10 .still7{height:114px}
 .cardB10 .minor{margin-top:auto}
 #contents .deletedB10 button{margin:0;min-height:36px}
+/* Crtež uz AI alat (P-091): dijalog u koracima i oznaka podrijetla na platnu. */
+.aiStep,.aiView{display:flex;flex-direction:column;gap:10px;min-width:0}
+.aiStep{padding:14px 0;border-top:1px solid var(--white-11)}
+.aiStep h3{margin:0;font:500 17px/1.35 DM,sans-serif}
+.aiView:focus{outline:none}
+.aiKinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
+#contents .aiKinds button,#contents .aiStep .primary{min-height:44px;margin:0}
+#contents .aiKinds button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.aiField{display:flex;flex-direction:column;gap:6px;min-width:0}
+#contents .aiField textarea,#contents .aiField input{width:100%;min-width:0;box-sizing:border-box;margin:0;font-size:16px;line-height:1.45}
+#contents .aiField textarea{min-height:104px;max-height:32dvh;resize:vertical}
+.aiView ul{margin:0;padding-left:20px;overflow-wrap:anywhere}
+.aiView li{margin:4px 0}
+.aiError{color:#f5a89f}
+.aiShot canvas{position:static;display:block;width:100%;height:auto;max-height:62dvh;object-fit:contain;background:var(--c-111314);border-radius:12px}
+.aiOrigin p{white-space:pre-line;margin:6px 0}
+.aiOrigin pre,.izAi12 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 DM,sans-serif;max-height:30dvh;overflow:auto;margin:6px 0}
+.izAi12{border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
+.izAi12 p{margin:6px 0}
+#contents .aiKey{position:absolute;left:10px;top:10px;min-height:32px;margin:0;padding:0 10px;font-size:13px;background:var(--c-202123);border:1px solid var(--white-14);border-radius:12px}
+#contents .editBar:not([hidden])~.aiKey{top:56px}
 @media(max-width:735px){
  .lanesB10{--gutterB10:63px}
  .lanesB10 .eventRow>span{font-size:12px}

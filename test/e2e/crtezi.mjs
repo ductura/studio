@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+// Crtež uz AI alat (P-091) iz sučelja: upit, zalijepljeni odgovor, pogreška i ispravak, pregled, umetanje, poništavanje,
+// pomak, izmjena, ponovno učitavanje, oznaka podrijetla i paket. Mobitel, uski mobitel, vodoravni mobitel i računalo.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/crtezi.mjs [izgrađena-datoteka.html]
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { valjani, omotani } from '../fixtures/ai/odgovori.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const out = join(root, 'test', 'e2e', 'out');
+mkdirSync(out, { recursive: true });
+const file = pathToFileURL(resolve(process.argv[2] || join(root, 'dist', 'ductura-studio.html'))).href;
+const { chromium } = await import('playwright');
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+const ready = (page) => page.waitForFunction(() => typeof storage11 !== 'undefined' && storage11.status !== 'loading', null, { timeout: 20000 });
+const NAMES = { 'dijagram-toka': 'Dijagram toka', organigram: 'Organigram', 'mentalna-mapa': 'Mentalna mapa', 'vremenska-crta': 'Vremenska crta' };
+
+async function fits(page, what) {
+  const bad = await page.evaluate(() => {
+    const host = document.getElementById('dialog'), rows = [];
+    if (host.scrollWidth > host.clientWidth + 1) rows.push('dijalog ' + host.scrollWidth + ' > ' + host.clientWidth);
+    for (const b of document.querySelectorAll('#contents button, #contents textarea, #contents input[type=text]')) {
+      const r = b.getBoundingClientRect(); if (!r.width) continue;
+      if (r.left < -1 || r.right > innerWidth + 1) rows.push((b.textContent || b.tagName).trim() + ' izlazi');
+      if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth + 1 && !b.closest('.boardTop,.editBar,.boardPlay')) rows.push(b.textContent.trim() + ' je odrezan');
+    }
+    return rows;
+  });
+  assert.deepEqual(bad, [], what);
+}
+const say = (page) => page.locator('.aiView');
+async function fill(page, kind, answer, tool = 'Izmišljeni alat') {
+  await page.getByRole('button', { name: NAMES[kind], exact: true }).click();
+  await page.getByLabel('Što crtež treba prikazati').fill('Izmišljeni opis za ' + NAMES[kind]);
+  await page.getByLabel('Naziv alata koji si koristio').fill(tool);
+  await page.getByLabel('Odgovor AI alata').fill(answer);
+  await page.getByRole('button', { name: 'Provjeri i prikaži' }).click();
+}
+async function fromBoard(page, tap) {
+  await page.evaluate(() => boardOpen());
+  const add = page.locator('.boardTop').getByRole('button', { name: 'Dodaj' });
+  if (tap) await add.tap(); else { await add.focus(); await page.keyboard.press('Enter'); }
+  const entry = page.locator('.boardPanel').getByRole('button', { name: 'Crtež uz AI alat' });
+  if (tap) await entry.tap(); else { await entry.focus(); await page.keyboard.press('Enter'); }
+  await page.locator('.aiView').waitFor({ state: 'attached' });
+}
+
+for (const [width, height] of [[320, 640], [390, 844], [740, 330], [1280, 800]]) {
+  const touch = width < 800, at = `${width}x${height}`;
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, acceptDownloads: true, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
+  const page = await ctx.newPage(), net = [];
+  page.on('pageerror', (e) => { throw e; });
+  page.on('request', (r) => { if (/^(https?|wss?):/.test(r.url())) net.push(r.url()); });
+  await page.goto(file); await ready(page);
+
+  await fromBoard(page, touch);
+  await settle(page); await fits(page, at + ' dijalog');
+  assert.match(await page.locator('#contents').innerText(), /dobiva pružatelj tog alata/);
+  assert.equal(await page.getByRole('button', { name: 'Kopiraj upit' }).isDisabled(), true, 'bez opisa nema upita');
+  await page.screenshot({ path: join(out, `crtezi-dijalog-${at}.png`) });
+
+  // Upit se kopira na klik i nosi studentov opis.
+  await page.getByLabel('Što crtež treba prikazati').fill('Postupak prijave izmišljenog ispita');
+  const prompt = await page.getByLabel('Upit koji je složio Studio').inputValue();
+  assert.match(prompt, /Postupak prijave izmišljenog ispita$/);
+  await page.getByRole('button', { name: 'Kopiraj upit' }).click();
+  await page.waitForFunction(() => /Upit je kopiran|Tekst je označen/.test(document.getElementById('contents').innerText), null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()).catch(() => prompt), prompt);
+
+  // Nepotpun unos i neispravan odgovor: razumljiva poruka i ispravak, ništa nije umetnuto.
+  await page.getByRole('button', { name: 'Provjeri i prikaži' }).click();
+  assert.match(await say(page).innerText(), /Upiši naziv alata/);
+  await fill(page, 'dijagram-toka', valjani['dijagram-toka'].replace('"Kraj"', '"<img src=x onerror=alert(1)>"'));
+  assert.match(await say(page).innerText(), /Element 6 sadrži HTML oznaku/);
+  assert.equal(await say(page).locator('img').count(), 0);
+  assert.match(await page.getByLabel('Ispravak koji možeš poslati istom alatu').inputValue(), /Element 6 sadrži HTML oznaku/);
+  assert.equal(await page.getByRole('button', { name: 'Umetni na platno' }).count(), 0);
+  await settle(page); await fits(page, at + ' pogreška');
+  await say(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-pogreska-${at}.png`) });
+
+  // Tekst u popisu elemenata je tekst, i s oznakama manje i veće.
+  await fill(page, 'dijagram-toka', omotani['rečenica prije i poslije'].replace('Odaberi ispitni rok', 'a < b & c > d'));
+  assert.match(await say(page).textContent(), /Korak: a < b & c > d/);
+  assert.match(await say(page).textContent(), /Veza: Početak prijave prema Jesu li ispunjeni/);
+  await settle(page); await fits(page, at + ' pregled');
+  await say(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-pregled-${at}.png`) });
+  const insert = page.getByRole('button', { name: 'Umetni na platno' });
+  if (touch) await insert.tap(); else { await insert.focus(); await page.keyboard.press('Enter'); }
+  await page.waitForFunction(() => dialog.dataset.page === 'board' && doc.board?.length === 12, null, { timeout: 10000 });
+  await settle(page); await fits(page, at + ' platno');
+  await page.screenshot({ path: join(out, `crtezi-platno-${at}.png`) });
+
+  // Jedno poništavanje uklanja cijeli crtež, jedno ponavljanje ga vraća s oznakom.
+  await page.getByRole('button', { name: 'Poništi' }).first().click();
+  assert.equal(await page.evaluate(() => Board.visible(doc.board).size), 0);
+  assert.equal(await page.locator('.aiKey').isHidden(), true);
+  await page.getByRole('button', { name: 'Ponovi' }).first().click();
+  assert.equal(await page.evaluate(() => [...Board.visible(doc.board).values()].filter((p) => p.ai).length), 12);
+
+  // Element je običan objekt: pomak pokazivačem, veza ga prati, tekst se ispravlja.
+  const target = await page.evaluate(() => {
+    const [id, p] = [...Board.visible(doc.board)].find(([, q]) => q.text === 'Potvrda prijave');
+    boardOpen(false, false, id); return { id, x: p.x, y: p.y };
+  });
+  await page.waitForFunction(() => document.querySelector('.editBar') && !document.querySelector('.editBar').hidden, null, { timeout: 5000 });
+  await page.locator('.boardStage canvas').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(({ id, x }) => Board.visible(doc.board).get(id).x > x, target, { timeout: 5000 });
+  assert.ok(await page.evaluate((id) => [...Board.visible(doc.board).values()].filter((p) => p.link && [p.link.from, p.link.to].includes(id)).every((p) => { const q = Board.visible(doc.board).get(id); return Math.abs((p.link.from === id ? p.link.a : p.link.b)[0] - q.x) < .01; }), target.id), 'veza prati element');
+  await page.locator('.editBar').getByRole('button', { name: 'Uredi tekst' }).click();
+  await page.locator('.boardPanel textarea').fill('Potvrda o uspješnoj prijavi ispita s datumom i vremenom');
+  await page.locator('.boardPanel').getByRole('button', { name: 'Spremi' }).click();
+  await page.waitForFunction((id) => /uspješnoj/.test(Board.visible(doc.board).get(id).text), target.id, { timeout: 5000 });
+  assert.ok(await page.evaluate((id) => { const p = Board.visible(doc.board).get(id); return p.lines.length > 1 && p.ai.tool === 'Izmišljeni alat'; }, target.id), 'prijelom i oznaka nakon ispravka');
+
+  // Cijeli crtež zajedno.
+  await page.locator('.editBar').getByRole('button', { name: 'Pomiči cijeli AI crtež' }).click();
+  const before = await page.evaluate(() => [...Board.visible(doc.board)].map(([id, p]) => [id, p.x, p.y]));
+  await page.locator('.boardStage canvas').first().focus(); await page.keyboard.press('ArrowDown');
+  await page.waitForFunction((n) => doc.board.length > n, before.length + 26, { timeout: 5000 }).catch(() => {});
+  const shift = await page.evaluate((b) => b.map(([id, x, y]) => { const p = Board.visible(doc.board).get(id); return [Math.round(p.x - x), Math.round(p.y - y)].join(); }), before);
+  assert.equal(new Set(shift).size, 1, 'svi elementi pomaknuti jednako: ' + shift.join(' '));
+  assert.notEqual(shift[0], '0,0');
+
+  // Podrijetlo se vidi uz crtež i nakon ponovnog učitavanja.
+  await page.evaluate(() => { doc.name = 'Izmišljeni rad'; storeDoc(doc); });
+  await page.waitForFunction(() => storage11.status === 'saved' || storage11.status === 'ready', null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  await page.reload(); await ready(page);
+  await page.evaluate(() => { const d = [...docs.values()].find((q) => q.name === 'Izmišljeni rad'); useDoc(d); return boardOpen(); });
+  await page.locator('.aiKey').click();
+  const panel = page.locator('.boardPanel');
+  assert.match(await panel.innerText(), /navedeno: iz AI alata/);
+  assert.match(await panel.innerText(), /Izmišljeni alat/);
+  await panel.locator('summary').click();
+  assert.match(await panel.locator('pre').innerText(), /Postupak prijave izmišljenog ispita|Izmišljeni opis/);
+  await settle(page); await fits(page, at + ' podrijetlo');
+  await page.screenshot({ path: join(out, `crtezi-podrijetlo-${at}.png`) });
+
+  // Paket: prije spremanja se vidi da upit ide s crtežom; natpisi se ne nude kao tekst za rad.
+  await page.evaluate(() => izvoz12(doc));
+  await page.locator('.izList12').waitFor();
+  assert.equal(await page.locator('.izRow12', { hasText: 'Bilješka s platna' }).count(), 0);
+  assert.equal(await page.locator('.izAi12').isHidden(), true);
+  await page.locator('.izRow12', { hasText: 'Crtež · „Prijava ispita”' }).locator('input').check();
+  assert.match(await page.locator('.izAi12').innerText(), /Uz crtež ide i upit za AI alat/);
+  await page.locator('.izAi12 summary').click();
+  assert.match(await page.locator('.izAi12 pre').innerText(), /Izmišljeni opis|Postupak prijave/);
+  await settle(page); await fits(page, at + ' izvoz');
+  await page.locator('.izAi12').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-izvoz-${at}.png`) });
+  const [saved] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spremi paket' }).click()]);
+  const bytes = [...readFileSync(await saved.path())];
+  const pack = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return { ok: r.ok, errors: r.errors, blocks: r.blocks?.map((q) => ({ kind: q.kind, title: q.title, data: q.data, assets: q.assets.length })) }; }, bytes);
+  assert.equal(pack.ok, true, JSON.stringify(pack.errors));
+  assert.equal(pack.blocks.length, 1);
+  assert.equal(pack.blocks[0].kind, 'image');
+  assert.equal(pack.blocks[0].title, 'Prijava ispita · navedeno: iz AI alata (Izmišljeni alat)');
+  assert.equal(pack.blocks[0].data.ai[0].tool, 'Izmišljeni alat');
+  assert.match(pack.blocks[0].data.ai[0].prompt, /crtez-1/);
+
+  // Ostale vrste: umetanje pokraj postojećeg crteža, bez preklapanja.
+  for (const kind of ['organigram', 'mentalna-mapa', 'vremenska-crta']) {
+    await page.evaluate(() => aiCrtez());
+    await page.locator('.aiView').waitFor({ state: 'attached' });
+    await fill(page, kind, valjani[kind]);
+    const shot = await page.evaluate(() => document.querySelector('.aiShot canvas').toDataURL('image/png'));
+    if (width === 1280) (await import('node:fs')).writeFileSync(join(out, `crtezi-${kind}.png`), Buffer.from(shot.split(',')[1], 'base64'));
+    const n = await page.evaluate(() => doc.board.length);
+    await page.getByRole('button', { name: 'Umetni na platno' }).click();
+    await page.waitForFunction((k) => dialog.dataset.page === 'board' && doc.board.length > k, n, { timeout: 10000 });
+  }
+  const groups = await page.evaluate(() => Board.origins(Board.visible(doc.board)).map((g) => { const b = Board.bounds(g.items); return [b.x - b.w / 2, b.x + b.w / 2]; }));
+  assert.equal(groups.length, 4);
+  for (let i = 1; i < 4; i++) assert.ok(groups[i][0] > groups[i - 1][1], 'crteži se ne preklapaju');
+  if (width === 1280) {
+    const all = await page.evaluate(() => boardShot(doc.board, 2400).toDataURL('image/png'));
+    (await import('node:fs')).writeFileSync(join(out, 'crtezi-sve.png'), Buffer.from(all.split(',')[1], 'base64'));
+  }
+  assert.deepEqual(net, [], 'nema mrežnih poziva');
+  console.log(at, 'u redu');
+  await ctx.close();
+}
+await browser.close();

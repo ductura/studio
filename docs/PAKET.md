@@ -135,6 +135,8 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 | `code` | `files: [{name, body}]` | `kod.ipynb` (Jupyter, nbformat 4) |
 | `image` | `source` ako je prikaz iz studija, inače prazan objekt | `snimka.png`, `platno.png` ili `slika.png` |
 
+Crtež uz AI alat (P-091) izvozi se kao `image`. U `data` tada stoji i `ai: [{tool, at, prompt}]`: naziv alata koji je student naveo, vrijeme umetanja (ISO 8601) i upit koji je složio Studio (`prompt` po izboru). Isto polje ima slika cijelog platna i skica nastala od platna ako sadrže takav crtež. Shema paketa se ne mijenja jer je `data` slobodan JSON. Primatelj koji `data.ai` ne poznaje i dalje vidi oznaku: „navedeno: iz AI alata (alat)” je u nazivu bloka i u samoj slici. Natpisi iz takvog crteža ne nude se kao tekstni blokovi.
+
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
 ## Oznaka bloka i duplikati

@@ -108,7 +108,10 @@ const Izvoz12=(()=>{
  }
  // Kandidati za izvoz. build() i events() računaju se tek kad su potrebni.
  function collect(d){
-   const rows=[],add=(group,kind,label,build,events)=>rows.push({group,kind,label,build,events});
+   const rows=[],add=(group,kind,label,build,events,ai)=>rows.push({group,kind,label,build,events,...(ai?.length?{ai}:{})});
+   // Podrijetlo iz AI alata ide u podatke bloka (alat, vrijeme, upit), a naziv i slika nose oznaku i kad je primatelj ne poznaje.
+   const mark=(title,ai)=>ai?.length?(title.slice(0,90)+' · navedeno: iz AI alata ('+[...new Set(ai.map(o=>o.tool))].join(', ')+')').slice(0,200):title;
+   const told=ai=>ai?.length?{ai:ai.map(o=>({tool:o.tool,at:new Date(o.at).toISOString(),...(o.prompt?{prompt:o.prompt}:{})}))}:{};
    const sample=e=>d.demo11||e?.kind==='example';
    const parts=sections(d.body),body=d.body||'',edits=(d.edits||[]).slice();
    let scoped;
@@ -132,12 +135,12 @@ const Izvoz12=(()=>{
          async()=>{const done=await Promise.all(files.map(async f=>f.lazy?{name:f.name,body:await f.lazy()}:f));return {kind:'code',title:'Kôd · list '+n,data:{files:done},assets:[{name:'kod.ipynb',type:'application/x-ipynb+json',bytes:utf8(Labs.ipynb(done))}]};},events);
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
-       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':''),
+       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(media.ai?' · navedeno: iz AI alata':''),
          async()=>{
-           const data={source:source(media)};
+           const data={source:source(media),...told(media.ai)};
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:(model?'Model':'Studio')+' · list '+n,data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
-         },events);
+           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n,media.ai),data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
+         },events,media.ai);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=ink?'ink':'sketch';
        add('Skice, modeli i kôd',kind,(ink?'Rukopis · list ':'Skica ')+n,
@@ -152,12 +155,20 @@ const Izvoz12=(()=>{
      }
    }
    if(d.board?.length){
-     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
+     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?.has?id.has(e.id):id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
      if(live.size){
-       const all=Array.from(live,([id,item])=>({op:'add',id,item}));
-       add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:'Platno',data:{},assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''));
+       const all=Array.from(live,([id,item])=>({op:'add',id,item})),ai=Board.withPrompt(d.board,live);
+       add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:mark('Platno',ai),data:told(ai),assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''),ai);
+       // AI crtež ide kao jedna slika s oznakom: njegovi se natpisi ne nude kao tekst za rad.
+       for(const {origin,items} of Board.origins(live)){
+         if([...items.values()].every(p=>p.src))continue;
+         const own=Board.withPrompt(d.board,items),part=Array.from(items,([id,item])=>({op:'add',id,item})),title=own[0].title||'Crtež s platna';
+         add('Platno','image','Crtež · „'+title+'” · navedeno: iz AI alata',async()=>{await warmBoard(part);return {kind:'image',title:mark(title,own),data:told(own),assets:[pngAsset('crtez.png',boardShot(part,1800).toDataURL('image/png'))]};},ops(new Set(d.board.filter(e=>e.item?.ai?.id===origin.id).map(e=>e.id))),own);
+       }
      }
      for(const [id,p] of live){
+       if(p.ai&&!p.src)continue;
+       const ai=p.ai?Board.withPrompt(d.board,new Map([[id,p]])):null;
        if(p.kind==='text'){
          const title=p.text.split('\n')[0].replace(/\s+/g,' ').trim().slice(0,60)||'Bilješka';
          add('Platno','text','Bilješka s platna · „'+title+'”',async()=>({kind:'text',title,data:{format:'ductura-tekst-1',paragraphs:p.text.split('\n').filter(t=>t.trim()).map(text=>({style:'p',text}))}}),ops(id));
@@ -169,11 +180,11 @@ const Izvoz12=(()=>{
        }else if(p.pro){
          const m={kind:'pro10',mode:p.pro.mode,state:p.pro.state};
          add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async()=>{
-           const data={source:source(m)},g=await geometry(m);if(g)data.geometry=g;
-           return {kind:'model',title:name10(p.pro.mode)+' · model',data,assets:[pngAsset('snimka.png',p.src)]};
-         },ops(id));
+           const data={source:source(m),...told(ai)},g=await geometry(m);if(g)data.geometry=g;
+           return {kind:'model',title:mark(name10(p.pro.mode)+' · model',ai),data,assets:[pngAsset('snimka.png',p.src)]};
+         },ops(id),ai);
        }else if(p.src){
-         add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:p.kind==='image'?'Fotografija':'Skica s platna',data:{},assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id));
+         add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:mark(p.kind==='image'?'Fotografija':'Skica s platna',ai),data:told(ai),assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id),ai);
        }
      }
    }
@@ -244,6 +255,8 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
+ const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');
@@ -253,6 +266,13 @@ function izvoz12(d=doc){
  function changed(){
    packed=null;preview.hidden=true;preview.replaceChildren();
    const selected=chosen(),n=selected.length;
+   const told=[...new Map(selected.flatMap(r=>r.ai||[]).map(o=>[o.id,o])).values()];
+   prompts.replaceChildren();prompts.hidden=!told.length;
+   if(told.length){
+     el('strong','Uz crtež ide i upit za AI alat',prompts);
+     el('p','Primatelj, npr. nastavnik, uz crtež dobiva oznaku „navedeno: iz AI alata”, naziv alata, vrijeme i upit koji je složio Studio.',prompts);
+     for(const o of told){const more=el('details','',prompts);el('summary',(o.title||'Crtež')+' · '+o.tool,more);el('pre',o.prompt||'Upit nije sačuvan.',more);}
+   }
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
      ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';
    look.disabled=save.disabled=!n;

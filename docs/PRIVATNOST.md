@@ -4,7 +4,7 @@ Studio nema korisničkih računa, praćenja ni telemetrije. Rad i njegova povije
 
 Kad Studio otvoriš preko weba, preglednik može preuzeti datoteke aplikacije, uključujući fontove, s iste web-adrese. To nije prijenos sadržaja rada.
 
-Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije.
+Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije. Upit za crtež uz AI alat kopiraš sam: ono što zalijepiš u drugi alat dobiva pružatelj tog alata i za to vrijede njegovi uvjeti.
 
 Ista stranica nalazi se u aplikaciji (Privatnost, u izborniku početne stranice i u "O aplikaciji").
 
@@ -16,7 +16,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | --- | --- |
 | IndexedDB ductura.skice.v1 | Bilješke, skice, platna, povijest izmjena, obrisani dijelovi, komentari mentora i uvezene datoteke (u bazi radova). |
 | IndexedDB ductura.skice.v1.recovery.v11 | Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB). |
-| localStorage | Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka i geste (ključevi koji počinju s ductura.skice.v1, req7. i studio13.). |
+| localStorage | Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka, geste i nedovršeni opis za crtež uz AI alat (ključevi koji počinju s ductura.skice.v1, req7. i studio13.). |
 | Predmemorija service workera (ductura-studio-…) | Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika. |
 
 ## Što ide u koji izvoz
@@ -25,7 +25,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | --- | --- |
 | Nešifrirana kopija (.json) | Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo i otisci. Nije šifrirana. |
 | Šifrirana kopija (.dkopija) | Isto kao privatna kopija, ali šifrirano AES-GCM-om uz kod od 20 znakova. Kod se ne sprema nigdje. |
-| Paket za Ducturu (.ductura) | Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. |
+| Paket za Ducturu (.ductura) | Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Uz crtež iz AI alata ide i naziv alata, vrijeme i upit. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. |
 | Završni rezultat, Odabrane faze, Obrana, Portfelj | Samostalni HTML s odabranim tekstom i slikama. Bez privatnog naziva projekta, vremena rada i komentara. Šalješ ga sam. |
 | Word, slika, OBJ, MIDI, CSV, IPYNB, SVG | Samo sadržaj tog rada u tom obliku, bez povijesti. |
 | Zahtjev i prihvat suglasnosti (.json) | Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada. |

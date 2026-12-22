@@ -25,6 +25,7 @@ const Media=(()=>{
    }
    if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(m.src);
    if(m.kind==='pro10')ok=typeof Pro10!=='undefined'&&Pro10.valid(m.mode,m.state)&&typeof m.label==='string'&&m.label.length<=96&&['start','change','undo','redo'].includes(m.op);
+   if(m.ai!==undefined){if(!['image','pro10'].includes(m.kind)||!Array.isArray(m.ai)||!m.ai.length||m.ai.length>40)ok=false;else m.ai.forEach(Board.origin);}
    if(!ok)throw Error('item');
    return m;
  }
