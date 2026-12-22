@@ -196,10 +196,18 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
       await page.evaluate(() => startPro10('diagrams')); await page.waitForSelector('.dgmBoard g text'); await page.waitForTimeout(600);
       await page.evaluate(() => close()); await page.waitForTimeout(600);
       await page.evaluate(async () => { window.__sheet = DijagramiPlatno.sheet; DijagramiPlatno.sheet = () => { throw Error('namjerno'); }; await openPro10('diagrams', doc); });
-      const said = await page.locator('#trakaPoruka').textContent();
+      const said = await page.locator('.proAlert10').textContent();
       await page.evaluate(() => { DijagramiPlatno.sheet = window.__sheet; close(); });
       assert.match(said, /nije moguće nacrtati/); assert.doesNotMatch(said, /Poništi/); assert.match(said, /Oporavak/);
       await page.evaluate(() => openPro10('diagrams', doc)); await page.waitForSelector('.dgmBoard g text');
+    });
+
+    await step('zatvaranje odmah nakon tipkanja', async () => {
+      const field = page.locator('.dgmForm input[type=text], .dgmForm textarea').first();
+      if (!await field.count()) await page.evaluate(() => document.querySelector('.dgmBoard').focus());
+      await page.locator('.dgmPick').selectOption({ index: 1 }).catch(() => {}); await field.waitFor(); await field.fill('Zadnja riječ');
+      await page.evaluate(() => { close(); openPro10('diagrams', doc); }); await page.waitForSelector('.dgmBoard g text'); await page.waitForTimeout(300);
+      assert.ok(await page.evaluate(() => JSON.stringify(doc.strokes).includes('Zadnja riječ')), 'upis prije zatvaranja mora ostati');
     });
 
     if (name === '1280') await step('tipkovnica', async () => {

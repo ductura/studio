@@ -75,7 +75,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  const corner=el('div','',board,'dgmZoom');
  for(const [t,label,fn] of [['−','Smanji',()=>zoom(1/1.35)],['+','Povećaj',()=>zoom(1.35)]]){const b=btn(t,fn,'',corner);b.setAttribute('aria-label',label);}
  btn('Uklopi',()=>{fit();view();},'',corner);
- let L=null,cost=0,timer=0,frame=0,ghost=null;
+ let L=null,cost=0,timer=0,typing=null,frame=0,ghost=null;
  const size=()=>[board.clientWidth||600,board.clientHeight||360];
  const hit=id=>L.hits.find(h=>h.id===id);
  function fit(opening=false){const [w,h]=size();Object.assign(v,framing(L,w,h,opening,P.measure));}
@@ -104,10 +104,11 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  const assign=q=>{P.sheet(q);return Object.assign(s,q);};// a diagram that cannot be drawn is never saved
  function save(label,anchor=v.sel){const ok=commit(label);draw(anchor);refresh();return ok;}
  function run(label,name,...args){
-  clearTimeout(timer);const r=D.edit(s,name,...args),from=v.sel;if(r.error){report(r.error);refresh();return false;}
+  const r=D.edit(s,name,...args),from=v.sel;if(r.error){typing?.();report(r.error);refresh();return false;}
+  clearTimeout(timer);typing=null;
   assign(r.state);report('');v.join=0;v.sel=r.id||0;if(v.sel&&v.tab>1)v.tab=0;commit(label);draw(from);refresh();if(v.sel)show(v.sel);return true;
  }
- function swap(q,label){clearTimeout(timer);assign(q);report('');v.sel=0;v.join=0;v.text=null;v.k=0;v.kind=s.kind;rename();commit(label);draw();refresh();}
+ function swap(q,label){clearTimeout(timer);typing=null;assign(q);report('');v.sel=0;v.join=0;v.text=null;v.k=0;v.kind=s.kind;rename();commit(label);draw();refresh();}
  function rename(){if(doc===sample||!ours(doc.name)||plainName(doc.name)===D.KINDS[s.kind])return;doc.name=uniqueTitle(D.KINDS[s.kind]);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
  // ---- controls ----
  const button=(parent,name,fn,on)=>{const b=btn(name,fn,'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
@@ -119,12 +120,12 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  // A text field draws while the student types and saves after a pause. The panel is not rebuilt, so a tap on a button that follows is not lost.
  function field(parent,label,value,max,set,{long=false,empty=false}={}){
   const l=el('label',label,parent,'f10field'),f=el(long?'textarea':'input','',l);if(long)f.rows=3;else f.type='text';f.maxLength=max;f.value=value;f.autocomplete='off';f.setAttribute('aria-label',label);
-  let last=value;const store=()=>{clearTimeout(timer);if(D.clean(f.value)===last)return;last=D.clean(f.value);commit('Promijenjen tekst');};
+  let last=value;const store=()=>{clearTimeout(timer);typing=null;if(D.clean(f.value)===last)return;last=D.clean(f.value);commit('Promijenjen tekst');};
   f.oninput=()=>{
    const t=D.clean(f.value);
    // An emptied field goes back to the saved text, not to what was half typed on the way.
-   if(!t&&!empty){clearTimeout(timer);const back=structuredClone(s);set(back,last);if(D.valid(back)){assign(back);draw(v.sel);}return report('Tekst ne može biti prazan.');}const q=structuredClone(s);set(q,t);q.part=null;if(!D.valid(q))return report('Taj unos nije moguć.');
-   report('');assign(q);draw(v.sel);clearTimeout(timer);timer=setTimeout(store,400);
+   if(!t&&!empty){clearTimeout(timer);typing=null;const back=structuredClone(s);set(back,last);if(D.valid(back)){assign(back);draw(v.sel);}return report('Tekst ne može biti prazan.');}const q=structuredClone(s);set(q,t);q.part=null;if(!D.valid(q))return report('Taj unos nije moguć.');
+   report('');assign(q);draw(v.sel);clearTimeout(timer);typing=store;timer=setTimeout(store,400);
   };
   f.onchange=()=>{const t=D.clean(f.value);if(!t&&!empty){f.value=last;report('');return;}f.value=t;store();const o=panel.querySelector('.dgmPick option[value="'+v.sel+'"]');if(o)o.textContent=pickName(v.sel);};
   return f;
@@ -181,7 +182,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    const r=row(box,'dgmTwo');field(r,'Godina rođenja',n.b,12,(q,t)=>{node(q).b=t;},{empty:true}).inputMode='numeric';
    const died=field(r,'Godina smrti',n.d,12,(q,t)=>{node(q).d=t;if(t)node(q).x=true;},{empty:true});died.inputMode='numeric';
    const dead=check(box,'Umrla osoba',n.x,x=>set('Umrla osoba',x?{x}:{x,d:''}));died.addEventListener('input',()=>{dead.checked=D.byId(s).get(n.id).x;});
-   check(box,'Indeksna osoba (o njoj je genogram)',n.i,i=>{clearTimeout(timer);const q=structuredClone(s);for(const x of q.nodes)x.i=i&&x.id===n.id;assign(q);save('Indeksna osoba');});
+   check(box,'Indeksna osoba (o njoj je genogram)',n.i,i=>{clearTimeout(timer);typing=null;const q=structuredClone(s);for(const x of q.nodes)x.i=i&&x.id===n.id;assign(q);save('Indeksna osoba');});
    const up=D.parentsOf(s,n.id),list=D.couples(s).filter(u=>u.a!==n.id&&u.b!==n.id);
    if(list.length)choose(box,'Roditelji',[[0,'Nisu upisani'],...list.map(u=>[u.id,u.b?nameOf(s,u.a)+' i '+nameOf(s,u.b):nameOf(s,u.a)])],up?.id||0,id=>change('Roditelji',q=>{
     const old=D.parentsOf(q,n.id);if(old){old.kids=old.kids.filter(k=>k[0]!==n.id);old.tw=old.tw.filter(w=>w[0]!==n.id&&w[1]!==n.id);if(!old.b&&!old.kids.length)q.links.splice(q.links.indexOf(old),1);}
@@ -208,7 +209,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    if(n.p&&D.kids(s,n.p).length>1)order(box,n,['Pomakni ulijevo','Pomakni udesno']);
   }
  }
- function change(label,fn){clearTimeout(timer);const q=structuredClone(s);fn(q);q.part=null;if(!D.valid(q)){report('Ta promjena nije moguća.');refresh();return false;}assign(q);report('');save(label);return true;}
+ function change(label,fn){const q=structuredClone(s);fn(q);q.part=null;if(!D.valid(q)){typing?.();report('Ta promjena nije moguća.');refresh();return false;}clearTimeout(timer);typing=null;assign(q);report('');save(label);return true;}
  function connect(box,n,types,fn,free=()=>true){
   const list=s.nodes.filter(q=>q.id!==n.id&&free(q.id));if(!list.length)return;const d=el('details','',box,'dgmMore');el('summary','Poveži s drugim elementom',d);
   const a=choose(d,s.kind==='gen'?'S kim':'S čime',list.map(q=>[q.id,nameOf(s,q.id)]),list[0].id,()=>{}),b=choose(d,'Vrsta',types,types[0][0],()=>{});button(d,'Poveži',()=>fn(+a.value,b.value));
@@ -233,7 +234,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    if(stale()){v.base=D.toText(s);note.textContent=CHANGED+'Pritisni Nacrtaj još jednom da ih zamijeniš ovim tekstom.';return;}
    const q=D.fromText({...s,part:null},f.value);
    if(q.error){const at=q.at>=0?q.at:q.line?f.value.split('\n').slice(0,q.line-1).join('\n').length+(q.line>1?1:0):-1;note.textContent=(q.line?'Redak '+q.line+': ':q.at>=0?'Znak '+(q.at+1)+': ':'')+q.error;if(at>=0){f.focus();f.setSelectionRange(at,q.at>=0?at+1:Math.max(at,(f.value+'\n').indexOf('\n',at)));}return;}
-   clearTimeout(timer);const lost=D.byId(s).size>q.state.nodes.length;assign(q.state);v.text=null;v.sel=0;v.join=0;v.k=0;commit('Upisan tekst');draw();refresh();report(lost?'Elementi kojih nema u tekstu maknuti su. Poništi ih vraća.':'');
+   clearTimeout(timer);typing=null;const lost=D.byId(s).size>q.state.nodes.length;assign(q.state);v.text=null;v.sel=0;v.join=0;v.k=0;commit('Upisan tekst');draw();refresh();report(lost?'Elementi kojih nema u tekstu maknuti su. Poništi ih vraća.':'');
   }).classList.add('go10');
   if(v.text!==null&&v.text!==D.toText(s))button(box,'Vrati zapis s dijagrama',()=>{v.text=null;refresh();});
   const h=el('details','',box,'dgmMore');el('summary','Kako se piše',h);el('p',HELP[s.kind],h,'dgmHelp');
@@ -335,7 +336,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  const watch=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{const now=size();if(was[0]===now[0]&&was[1]===now[1])return;v.x+=(now[0]-was[0])/2;v.y+=(now[1]-was[1])/2;was=now;if(L){bound();view();}});watch?.observe(board);
  const fonts=()=>{if(board.isConnected)draw();};document.fonts?.ready.then(fonts);
  draw();refresh();if(s.part)report('Ova skica je jedan dio velikog dijagrama. Prva izmjena pretvara je u cijeli dijagram.');
- return ()=>{if(timer){clearTimeout(timer);}watch?.disconnect();cancelAnimationFrame(frame);board.remove();};
+ return ()=>{typing?.();clearTimeout(timer);watch?.disconnect();cancelAnimationFrame(frame);board.remove();};
 }
 function example(){const full=D.EXAMPLES.gen(),plain=structuredClone(full);plain.links=plain.links.filter(l=>l.k==='par');plain.groups=[];const first=D.fromText({...D.EMPTY.gen(),title:full.title},'Josip (m, 1938-2009) + Ruža (ž, 1942): brak 1962\n  Branko (m, 1964)\n  Marija (ž, 1967)').state;return [first,plain,full];}
 return {mount,example,framing,svg,pdf,fileName,HELP,SOURCE,divide,pristine};
