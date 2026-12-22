@@ -134,6 +134,10 @@ try {
   // kopije i paket kažu da zvuka nema; brisanje zvuka ostavlja bilješku, trajno brisanje bilješke briše i zvuk
   await page.evaluate(() => lockedCopy8(doc)); await page.getByText('Snimljeni zvuk nije uključen.').waitFor();
   await page.evaluate(() => izvoz12(doc)); await page.getByText('Snimljeni zvuk nije uključen.').waitFor();
+  // i puna povijest za nastavnika, na oba puta
+  await page.evaluate(() => consent7(doc)); await page.getByText('Snimljeni zvuk nije uključen.').waitFor();
+  await page.evaluate(() => share11(doc)); await page.locator('#dialog .shChoice11', { hasText: 'Potpuna reprodukcija' }).click();
+  await page.waitForSelector('#dialog .shReview11'); await page.getByText('Snimljeni zvuk nije uključen.').waitFor();
   await page.evaluate(() => close()); await page.locator('#zvuk').click();
   await button('Obriši zvuk').first().click(); await button('Obriši').click();
   await page.waitForFunction(async () => (await ZvukSpremnik.list()).length === 2);

@@ -255,6 +255,7 @@ async function consent7(d){
  const box=modal('Zahtjev za punu povijest','connect');
  Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
+ Bilj13.bezZvuka(box);
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne i tablicu s odgovorima. Točke na slici mogu pokazati pojedine odgovore.',box);
  const extra=Pro10.review(d,box,'shCheck11');
