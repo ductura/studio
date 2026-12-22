@@ -7,14 +7,15 @@ function fileMenu(){
  const area=modal('Uvoz s uređaja','external');
  el('p','Uvezena datoteka otvara se kao nova bilješka. Ductura bilježi vrijeme uvoza i tvoje daljnje izmjene.',area);
  opt('image','Slika iz drugog programa','PNG, JPEG ili WebP · primjerice iz Photoshopa ili AutoCAD-a',()=>pickFile('image'));
- opt('model','3D model','OBJ s plohama · primjerice iz Blendera',()=>pickFile('obj'));
+ opt('model','3D model','OBJ ili STL · primjerice iz Blendera ili programa za 3D ispis',()=>pickFile('obj'));
+ opt('measureSet','Nacrt iz CAD programa','Tekstualni DXF · crte, lukovi, kružnice, kote i natpisi za daljnje crtanje',()=>pickFile('dxf'));
  opt('file','Tekst ili izvorni kod','TXT, MD, C, Python ili JavaScript · bez pokretanja',()=>pickFile('text'));
  opt('book','Uvezi kopiju','Nešifrirana kopija (.json) s izvornom Ducturinom poviješću',()=>{close();$('upload').click();});
- el('small','Slike se prilagođavaju na najviše 2.000 px po duljoj strani. Za uvoz iz CAD-a izvezi prikaz u PNG. Podaci ostaju u pregledniku.');
+ el('small','Slike se prilagođavaju na najviše 2.000 px po duljoj strani. Podaci ostaju u pregledniku.');
 }
 function pickFile(kind){
  const input=$('externalFile');
- input.accept={obj:'.obj',text:'.txt,.c,.h,.cpp,.md,.py,.js',image:'image/png,image/jpeg,image/webp'}[kind];
+ input.accept={obj:'.obj,.stl',dxf:'.dxf',text:'.txt,.c,.h,.cpp,.md,.py,.js',image:'image/png,image/jpeg,image/webp'}[kind];
  input.value='';
  input.onchange=async()=>{
    const f=input.files[0];if(!f)return;
@@ -22,15 +23,17 @@ function pickFile(kind){
    el('strong',f.name,box,'externalTitle');
    const state=el('small','Čitam datoteku na uređaju…',box);
    const still=()=>dialog.open&&state.isConnected;
+   const stl=kind==='obj'&&/\.stl$/i.test(f.name);let warn='';
    try{
-     if(!f.size||f.size>(kind==='text'?800000:kind==='obj'?8000000:20000000))throw Error('size');
+     if(!stl&&kind!=='dxf'&&(!f.size||f.size>(kind==='text'?800000:kind==='obj'?8000000:20000000)))throw Error('size');
+     const solid=stl?await readStl(f):null,drawing=kind==='dxf'?await readDxf(f):null;
      const buf=await f.arrayBuffer();
      let hash=null;
      if(globalThis.crypto?.subtle){
        const digest=await crypto.subtle.digest('SHA-256',buf);
        hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
      }
-     let m=null,body='',desc='';
+     let m=null,body='',desc='',mode=drawing?.mode;
      if(kind==='image'){
        const bytes=new Uint8Array(buf);
        const signature=n=>String.fromCharCode(...bytes.slice(n,n+4));
@@ -44,6 +47,11 @@ function pickFile(kind){
        bitmap.getContext('2d').drawImage(img,0,0,bitmap.width,bitmap.height);
        m={kind:'image',src:bitmap.toDataURL('image/png')};
        await Media.prepare(m);desc=bitmap.width+' × '+bitmap.height+' px · podloga za bilješke';
+     }else if(drawing){
+       desc=drawing.text;warn=drawing.notes.join(' ');
+     }else if(solid){
+       m={kind:'model',shape:'obj',mesh:solid.mesh,turn:-24,tilt:24,wire:false};
+       desc=solid.text;warn=solid.warning;
      }else{
        const txt=new TextDecoder('utf-8',{fatal:true}).decode(buf);
        if(txt.includes('\0'))throw Error('type');
@@ -61,14 +69,23 @@ function pickFile(kind){
        Media.validate(m);
        const preview=el('div','',box,'importView');
        preview.appendChild(sketchCanvas([Media.stamp(m,0)],0,660));
+     }else if(drawing){
+       const preview=el('div','',box,'importView'),show=()=>preview.replaceChildren(sketchCanvas(drawing.strokes(mode),0,660));show();
+       const label=el('label','Otvori kao',box,'deskLabel'),choice=el('select','',label);
+       for(const k of drawing.modes){const o=el('option',fields[k].title,choice);o.value=k;o.selected=k===mode;}
+       choice.onchange=()=>{mode=drawing.modes[choice.selectedIndex];show();};
      }else el('pre',Versions.bodyText(body).slice(0,480),box,'textPreview');
      state.textContent=desc;
+     if(warn)el('p',warn,box,'stlWarn');
      el('small','Prijašnje izmjene izvan Ducture nisu poznate. Otisak izvorne datoteke možeš provjeriti pod „Privatno”.',box);
      btn('Uvezi u novu bilješku',()=>{
        const d=newDoc(false),at=Date.now();
        d.name=uniqueTitle(f.name.replace(/\.[^.]+$/,'').trim()||'Uvezeni rad');
        if(body){d.body=body;d.edits=[{...Draft.delta('',body,at,'import'),sourceHash:hash}];}
-       else{
+       else if(drawing){
+          d.studio=mode;if(mode==='arch')d.ratio=50;
+          d.strokes=drawing.strokes(mode);d.strokes[0].sourceHash=hash;
+       }else{
           const step={...Media.stamp(m,at,1,'import'),sourceHash:hash};
           if(kind==='obj')d.studio='tech';
           d.strokes=[step];
@@ -78,7 +95,7 @@ function pickFile(kind){
      btn('Odustani',close,'minor');
    }catch(error){
      if(!still())return;
-     state.textContent=kind==='obj'?'Provjeri OBJ. Potrebni su vrhovi i plohe, najviše 40.000 vrhova, 32.000 ploha i 8 MB.':kind==='image'?'Odaberi čitljiv PNG, JPEG ili WebP do 20 MB.':'Odaberi običan UTF-8 tekst do 800 kB.';
+     state.textContent=error.userMessage||(kind==='obj'?'Provjeri OBJ. Potrebni su vrhovi i plohe, najviše 40.000 vrhova, 32.000 ploha i 8 MB.':kind==='image'?'Odaberi čitljiv PNG, JPEG ili WebP do 20 MB.':'Odaberi običan UTF-8 tekst do 800 kB.');
      btn('Pokušaj ponovno',fileMenu);
    }
  };

@@ -22,8 +22,8 @@ function draw(c,bg=dark){
  rect(0,0,600,360,bg);
  return {rect,dot,label,path};
 }
-function register(key,initial,valid,paint,mount){
- registerStudio10(key,{initial,valid:s=>{try{return !!valid(s);}catch{return false;}},paint(c,s){c.save();try{paint(c,s);}finally{c.restore();}},
+function register(key,initial,valid,paint,mount,describe){
+ registerStudio10(key,{initial,describe,valid:s=>{try{return !!valid(s);}catch{return false;}},paint(c,s){c.save();try{paint(c,s);}finally{c.restore();}},
  mount(api){
   const {panel,tools,canvas,state:s,commit,paint:refresh,report}=api;
   let alive=true,active=null;
@@ -58,7 +58,7 @@ function register(key,initial,valid,paint,mount){
     if(active!==e.pointerId)return;active=null;if(e.type==='pointerup')move(xy(e));end();
    };
   }
-  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,alive:()=>alive};
+  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,point:api.point,alive:()=>alive};
   const dispose=mount(ops);
   return ()=>{alive=false;dispose?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;canvas.style.cursor='';canvas.style.touchAction='';};
  }});
@@ -133,8 +133,12 @@ function corner(c,g,busy,text,size,color,max,font,corners){
  g.label(text,x+11,y+18,size,color,'left',max,font);
  busy.push([[x,y],[x+w,y+h]]);
 }
-register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
+// A state with `racun` is the calculator (racun14.js, matematika14.js); a, b, c, fn, x and ink alone are the first version
+// of the studio, which still opens and looks the same.
+const calculator=s=>typeof Racun14!=='undefined'&&s.racun!==undefined;
+register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undefined'?{}:{racun:Racun14.initial()})}),s=>(!calculator(s)||Racun14.valid(s.racun))&&[s.a,s.b,s.c,s.x].every(v=>inRange(v,-10,10))&&integer(s.fn,0,6)&&validInk(s.ink),
 (c,s)=>{
+ if(calculator(s)){Racun14.paint(c,s.racun);return;}
  const g=draw(c),{rect,label,path,dot}=g;
  for(let i=0;i<600;i+=30){rect(i,0,1,360,rule);if(i&&i%60===0&&i!==300)label((i-300)/30,i,194,12,dim,'center');}
  for(let i=0;i<360;i+=30){rect(0,i,600,1,rule);if(i&&i%60===0&&i!==180)label((180-i)/30,289,i,12,dim,'right');}
@@ -151,7 +155,8 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
  }
  renderInk(c,g,s.ink);
 },ui=>{
- const {s,select,panel,range,commit,tools,action,report}=ui;let mode=0;
+ if(calculator(ui.s))return Matematika14.mount(ui);
+ const {s,select,panel,range,commit,tools,action,report,canvas}=ui;let mode=0,later;
  function build(){
   panel.replaceChildren();
   select('Graf',['Parabola','Pravac','Sinusoida','Samo mreža','Eksponencijalna','Logaritamska','Kosinusoida'],s.fn,v=>{s.fn=v;commit('Vrsta funkcije');build();});
@@ -164,11 +169,13 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2}),s=>[s.a,s.b,s.c,s.x].ever
   }
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
+ if(typeof Racun14!=='undefined')action(tools,'Otvori u novom računu',()=>{s.racun=Racun14.convert(s);commit('Novi račun');canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;panel.replaceChildren();later=Matematika14.mount(ui);});
  action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
-});
+ return ()=>later?.();
+},s=>calculator(s)?Racun14.describe(s.racun):null);
 const codeStarter=()=>({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}

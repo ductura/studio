@@ -1,6 +1,7 @@
 'use strict';
 // The six former Labs studios: heading, three paragraphs and after each one a Pro10 frame converted from the record the
-// old example saved in that phase (the legacy-shaped parameters of the phase are below).
+// old example saved in that phase (the legacy-shaped parameters of the phase are below). A studio without old records gives
+// the three states itself (`example` of its module).
 function labsExample(d,mode){
  const f=Studiji.get(mode);d.studio=mode;d.name=f.sample;
  const phase=(m,i)=>{
@@ -12,19 +13,20 @@ function labsExample(d,mode){
    if(mode==='fashion'){m.pattern=i;m.long=175+i*35;m.sleeve=35+i*20;}
    return m;
  };
+ const states=Studiji.module(mode)?.example?.(),state=i=>states?states[i]:Studiji.convert(mode,phase(Labs.initial(mode),i));
  let now=Date.now()-4000000;
  const write=(tag,text)=>{const old=d.body;let cur='';for(const ch of text){cur+=ch;const html=old+'<'+tag+'>'+cur+'</'+tag+'>';d.edits.push(Draft.delta(d.body,html,now,'example'));d.body=html;now+=43;}};
  write('h1',d.name);
  for(let i=0;i<3;i++){
    if(i)now+=1800000;
    write('p',f.texts[i]);
-   const media={kind:'pro10',mode,state:Studiji.convert(mode,phase(Labs.initial(mode),i)),label:i?f.texts[i]:'Početni prikaz',op:i?'change':'start'};
+   const media={kind:'pro10',mode,state:state(i),label:i?f.texts[i]:'Početni prikaz',op:i?'change':'start'};
    d.strokes.push({...Media.stamp(media,now),phase:true});now+=700;
  }
  const end=d.body+Draft.figure(1)+'<p><br></p>';d.edits.push(Draft.delta(d.body,end,now,'example'));d.body=end;return d;
 }
 function specialExample(d,mode){
- if(Studiji.labs().includes(mode))return labsExample(d,mode);
+ if(Studiji.labs().includes(mode)||Studiji.module(mode)?.example)return labsExample(d,mode);
  // Examples are Pro10 frames: the three phases are written as legacy-shaped parameters and converted by the registry,
  // so the example and a converted old record are the same thing.
  const texts={
@@ -75,7 +77,7 @@ function openDesk(){
  if(review||draft)return;
  const kind=objectType(doc.studio),existing=latestItem(doc,paperID);
  // No studio has a dialog: an old record is converted and opened in the studio (P-049).
- if(Studiji.migrated(kind))return openPro10(kind);
+ if(Studiji.migrated(kind)||Studiji.create(kind)==='pro10')return openPro10(kind);
  const initial=existing?.kind===kind?existing:kind==='model'?modelFor(doc,paperID):Media.defaults(kind);
  if((initial.walls?.length||0)>1200||(initial.polys?.length||0)>100){toast('Za 3D prikaz odaberi manji nacrt.');return;}
  let m=JSON.parse(JSON.stringify(initial));
@@ -145,6 +147,15 @@ function openDesk(){
  const exportItem=btn(exportsFor[kind],()=>{
    Media.validate(m);saveItem(m);
  },'itemOut',footer);
+ // STL nosi stvarne milimetre; kuća u toj veličini ne stane na pisač, pa zidovi izlaze u odabranom mjerilu.
+ let ratio=1;
+ if(m.shape==='walls'){
+   ratio=doc.ratio||50;
+   const wrap=el('label','Mjerilo za STL',form,'deskLabel'),node=el('select','',wrap);
+   for(const n of [1,20,50,100,200]){const o=el('option',n===1?'Stvarna veličina':'1 : '+n,node);o.value=n;o.selected=n===ratio;}
+   node.onchange=()=>{ratio=Number(node.value);};
+ }
+ btn('Izvezi STL',()=>{Media.validate(m);saveStl(m,{scale:ratio}).then(report,()=>report('STL nije izvezen. Pokušaj ponovno.'));},'itemOut',footer);
  const done=btn('Spremi fazu',()=>{
    Media.validate(m);
    const n=base?Papers.ids(doc).at(-1)+1:paperID;
