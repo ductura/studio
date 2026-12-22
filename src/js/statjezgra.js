@@ -279,6 +279,36 @@ const StatJezgra=(()=>{
   });
  }
 
+ // One-way ANOVA with repeated measures: k columns, one row per person (complete rows). Sphericity: Greenhouse-Geisser and
+ // Huynh-Feldt epsilon and Mauchly's test with Box's second-order p. Mauchly's test is null for k = 2 (always met) and when
+ // there are too few people for the covariance matrix.
+ function rmAnova(cols){
+  const k=cols.length,n=cols[0]?.length||0,d=k-1,m=n-1;need(k>1,'grupe');need(n>1,'n');need(cols.every(c=>c.length===n),'par');
+  const all=mean(cols.flat()),byCol=cols.map(mean),byRow=cols[0].map((_,i)=>mean(cols.map(c=>c[i])));
+  const between=n*sum(byCol.map(v=>(v-all)**2)),people=k*sum(byRow.map(v=>(v-all)**2)),rest=cols.map((c,j)=>c.map((v,i)=>v-byCol[j]-byRow[i]+all)),error=sum(rest.flat().map(v=>v*v));
+  need(error>(between+people+error)*1e-24,'konstanta');
+  const df1=d,df2=d*m,ms1=between/df1,ms=error/df2,f=ms1/ms,p=e=>fSf(f,df1*e,df2*e);
+  // Covariance of the k-1 orthonormal (Helmert) contrasts.
+  const h=Array.from({length:d},(_,r)=>cols[0].map((_,i)=>(sum(cols.slice(0,r+1).map(c=>c[i]))-(r+1)*cols[r+1][i])/sqrt((r+1)*(r+2))));
+  const M=h.map(a=>h.map(b=>{const x=mean(a),y=mean(b);return sum(a.map((v,i)=>(v-x)*(b[i]-y)))/m;})),trace=sum(M.map((r,i)=>r[i])),square=sum(M.flat().map(v=>v*v));
+  const gg=d===1?1:min(1,trace*trace/(d*square)),hf=d===1?1:n-1-d*gg>0?min(1,(n*d*gg-2)/(d*(n-1-d*gg))):1;
+  let mauchly=null;
+  if(d>1&&m>=d){
+   // Determinant by elimination; the matrix is a covariance, so the pivots stay positive.
+   const A=M.map(r=>[...r]);let w=1;for(let i=0;i<d;i++){w*=A[i][i]/(trace/d);for(let r=i+1;r<d;r++){const q=A[r][i]/A[i][i];for(let c=i;c<d;c++)A[r][c]-=q*A[i][c];}}
+   if(w>1e-12){
+    const rho=1-(2*d*d+d+2)/(6*d*m),chi=-m*rho*log(w),df=d*(d+1)/2-1,w2=(d+2)*(d-1)*(d-2)*(2*d**3+6*d*d+3*k+2)/(288*(m*d*rho)**2),q=chiSf(chi,df);
+    mauchly={w,chi,df,p:min(1,max(0,q+w2*(chiSf(chi,df+4)-q)))};
+   }
+  }
+  return {n,k,between,people,error,df1,df2,ms1,ms,f,p:p(1),gg,hf,pGG:p(gg),pHF:p(hf),mauchly,eta2p:between/(between+error),eta2g:between/(between+error+people)};
+ }
+ // Paired t tests for every pair of columns, p adjusted by Holm's method.
+ function rmPairs(cols){
+  const out=pairs(cols.length,(i,j)=>{const r=tPaired(cols[i],cols[j]);return {i,j,diff:r.diff,t:r.t,df:r.df,d:r.d,raw:r.p};});
+  holm(out.map(q=>q.raw)).forEach((p,i)=>{out[i].p=p;});return out;
+ }
+
  // ---------- ranks ----------
  // Number of ways to reach each rank sum by choosing m of the ranks 1..n (m = null: any subset).
  function ways(n,m){
@@ -329,7 +359,26 @@ const StatJezgra=(()=>{
   return {h,df:k-1,p:chiSf(h,k-1),epsilon2:h/(N-1),ranks:R,n:N,dunn};
  }
 
+ // Friedman's test (ranks within each person, corrected for ties) with Kendall's W, and Wilcoxon tests of every pair with
+ // Holm's adjustment. Measurements that never differ get p = 1.
+ function friedman(cols){
+  const k=cols.length,n=cols[0]?.length||0;need(k>1,'grupe');need(n>1,'n');need(cols.every(c=>c.length===n),'par');
+  const rows=cols[0].map((_,i)=>ranks(cols.map(c=>c[i]))),R=cols.map((_,j)=>mean(rows.map(q=>q.r[j]))),ties=sum(rows.map(q=>q.ties)),c=1-ties/(n*(k**3-k));need(c>1e-12,'konstanta');
+  const q=(12*n/(k*(k+1))*sum(R.map(v=>v*v))-3*n*(k+1))/c;
+  const post=pairs(k,(i,j)=>{try{const r=wilcoxon(cols[i],cols[j]);return {i,j,w:r.w,r:r.r,raw:r.p};}catch{return {i,j,w:0,r:0,raw:1};}});
+  holm(post.map(v=>v.raw)).forEach((p,i)=>{post[i].p=p;});
+  return {q,df:k-1,p:chiSf(q,k-1),w:q/(n*(k-1)),ranks:R,n,pairs:post};
+ }
+
  // ---------- association ----------
+ // McNemar's test of two paired yes/no answers. b and c count the people who changed in each direction; p is exact
+ // (binomial), chi has the continuity correction. The odds ratio b/c has a Wald interval (null when nobody changed one way).
+ function mcnemar(b,c,level=.95){
+  const n=b+c,least=min(b,c);need(n>0,'konstanta');
+  let p=0;for(let i=0;i<=least;i++)p+=exp(lgamma(n+1)-lgamma(i+1)-lgamma(n-i+1)-n*Math.LN2);
+  const chi=max(0,abs(b-c)-1)**2/n,o=log(b/c),h=normPpf((1+level)/2)*sqrt(1/b+1/c);
+  return {b,c,p:min(1,2*p),chi,pChi:chiSf(chi,1),odds:b&&c?{value:b/c,ci:[exp(o-h),exp(o+h)]}:null};
+ }
  // Chi-square test of independence on a table of counts. Two by two tables also get Yates' correction, Fisher's exact test
  // and the odds ratio (null when a cell is zero).
  function chiSquare(t,level=.95){
@@ -490,7 +539,7 @@ const StatJezgra=(()=>{
   try{return as('utf-8',true);}catch{return as('windows-1250');}
  }
  return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,lgamma,invert,nctCdf,nctLimits,tukeySf,tukeyPpf,
-  mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,mannWhitney,wilcoxon,holm,kruskal,
-  chiSquare,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cells,separator,parseTable,decode};
+  mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,rmAnova,rmPairs,mannWhitney,wilcoxon,holm,kruskal,friedman,
+  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cells,separator,parseTable,decode};
 })();
 if(typeof module!=='undefined')module.exports=StatJezgra;

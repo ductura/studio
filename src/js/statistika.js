@@ -99,7 +99,7 @@ const charts={
  cross(g,d){
   // At most six colours: further categories are added together.
   const over=d.cols.length>6,cols=over?[...d.cols.slice(0,5),'Ostalo']:d.cols,t=d.t.map(r=>over?[...r.slice(0,5),r.slice(5).reduce((a,b)=>a+b,0)]:r);
-  const v=t.map(r=>{const n=r.reduce((a,b)=>a+b,0);return r.map(q=>d.share?100*q/n:q);}),f=g.size(12),p=frame(g,0,Math.max(...v.flat()),d.share?'Udio u retku (%)':'Broj slučajeva',[0,38+f+10,600,300]),w=(p.x1-p.x0)/v.length;
+  const v=t.map(r=>{const n=r.reduce((a,b)=>a+b,0);return r.map(q=>d.share?100*q/n:q);}),f=g.size(12),p=frame(g,0,Math.max(...v.flat()),d.scale||(d.share?'Udio u retku (%)':'Broj slučajeva'),[0,38+f+10,600,300]),w=(p.x1-p.x0)/v.length;
   let x=20;const each=560/cols.length;cols.forEach((q,i)=>{g.bar(x,38,11,11,g.t.series[i]);g.text(q,x+17,44,12,g.t.fg,'left',each-24);x+=each;});
   v.forEach((r,i)=>{const h=Math.min(46,(w-14)/r.length),left=p.x0+w*(i+.5)-h*r.length/2;r.forEach((q,j)=>{g.bar(left+j*h+1,p.Y(q),h-2,p.Y(0)-p.Y(q),g.t.series[j]);if(h>24)g.text(g.fmt(d.share?Math.round(q):q),left+(j+.5)*h,p.Y(q)-g.size(12)/2-2,12,g.t.fg,'center',h);});g.text(d.rows[i],p.x0+w*(i+.5),p.below,12,g.t.fg,'center',w-8);});
  },
@@ -158,6 +158,9 @@ function paint(c,s){
 
 // ---------- screen ----------
 let tab='test',selected=0,page=0,words=true,importing=false,draft='',path=[];
+// Variables last used where categories are counted (true) and elsewhere (false), by name, so that a visit to the chi-square
+// test does not lose the choice for the t test.
+const used=new Map();
 const PAGE=20,CELLS=String(L.cells).replace(/(?=(\d{3})$)/,' ');
 function mount(api){
  const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement,tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
@@ -174,6 +177,12 @@ function mount(api){
  }
  function check(name,value,fn,parent){const l=el('label','',parent,'statCheck'),e=el('input','',l);e.type='checkbox';e.checked=value;el('span',name,l);e.onchange=()=>fn(e.checked);return e;}
  function input(name,value,fn,parent,max=40){const l=field(name,parent),e=el('input','',l);e.type='text';e.value=value;e.maxLength=max;e.setAttribute('aria-label',name);e.onchange=()=>fn(e);return e;}
+ // Another analysis: the picks come from the last analysis of the same kind, then from the levels of the variables.
+ const choose=id=>{
+  const kind=t=>!!A.test(t).counts,names=used.get(kind(id));used.set(kind(s.test),s.y.map(i=>vars()[i].name));
+  if(kind(id)!==kind(s.test)&&names){const y=names.map(n=>vars().findIndex(v=>v.name===n)).filter(i=>i>=0);if(y.length)s.y=y;}
+  A.fit(s,id);commit(A.test(id).name);
+ };
  // Runs a change that may be refused; the text of the refusal goes to the status line.
  const attempt=fn=>{try{report('');fn();}catch(e){if(e instanceof A.Problem||e instanceof RangeError)report(e.message);else throw e;}};
  const vars=()=>s.vars,V=()=>s.vars[selected],names=f=>vars().map((v,i)=>[i,v.name]).filter(([i])=>f(vars()[i],i));
@@ -325,7 +334,7 @@ function mount(api){
   const change=(label='Odabir varijabli')=>{A.fit(s);commit(label);results();};
   const again=label=>{change(label);build();};
   const kinds=[...new Set(A.TESTS.map(q=>q.group))].map(g=>[g,A.TESTS.filter(q=>q.group===g).map(q=>[q.id,q.name])]);
-  select('Analiza',kinds,s.test,id=>{A.fit(s,id);commit(A.test(id).name);build();tools.querySelector('select')?.focus();},area);
+  select('Analiza',kinds,s.test,id=>{choose(id);build();tools.querySelector('select')?.focus();},area);
   if(t.y[1]===1)select(t.yName,names(fits),s.y[0],i=>{if(s.g===i)s.g=-1;s.x=s.x.filter(q=>q!==i);s.y=[i];again();},area);
   else if(t.pairs)['Prvo mjerenje','Drugo mjerenje'].forEach((n,k)=>select(n,names(fits),s.y[k],i=>{const y=[...s.y];if(y[1-k]===i)y[1-k]=y[k];y[k]=i;s.y=y.filter(q=>q!==undefined);again();},area));
   else{const set=new Set(s.y);chips(t.yName,names(fits),set,area,()=>{s.y=[...set];commit('Odabir varijabli');results();},t.y[1]);}
@@ -340,7 +349,8 @@ function mount(api){
   if(t.charts)select('Grafikon',t.charts.map((n,i)=>[i,n]),s.o.chart,i=>{s.o.chart=i;change('Grafikon');},area);
   select('Slika',[[0,'Grafikon i nalaz'],[1,'Tablica']],s.view,v=>{s.view=v;commit('Prikaz');},area);
   const more=el('div','',tools,'statMore');
-  if(['t2','anova'].includes(s.test))check('Jednake varijance',s.o.equal,v=>{s.o.equal=v;change('Jednake varijance');},more);
+  const equal={t2:'Jednake varijance',anova:'Jednake varijance',rm:'Sferičnost'}[s.test];
+  if(equal)check(equal,s.o.equal,v=>{s.o.equal=v;change(equal);},more);
   check('Svijetla podloga (za ispis)',s.light,v=>{s.light=v;commit('Podloga');},more);
   check('Decimalna točka',s.dot,v=>{s.dot=v;commit('Decimalni znak');results();},more);
   results();
@@ -363,7 +373,7 @@ function mount(api){
   const notes=group('Pretpostavke i oprez',panel),ul=el('ul','',notes,'statNotes');
   for(const n of [...r.notes].sort((a,b)=>'woi'.indexOf(a.kind[0])-'woi'.indexOf(b.kind[0]))){
    const li=el('li','',ul,'statNote '+n.kind);el('strong',{warn:'Pazi. ',ok:'U redu. ',info:''}[n.kind],li);li.append(n.text);
-   if(n.go)action(li,'Otvori: '+A.test(n.go).name,()=>{A.fit(s,n.go);commit(A.test(n.go).name);build();});
+   if(n.go)action(li,'Otvori: '+A.test(n.go).name,()=>{choose(n.go);build();});
   }
   const out=row(panel);action(out,'Izvezi PNG',()=>canvas10('stats',s,2400).toBlob(b=>{if(b)download(b,'Grafikon.png');}));action(out,'Izvezi tablice (CSV)',()=>Studiji.exportState('stats',s));
  }
@@ -395,7 +405,7 @@ function mount(api){
   if(node.q){const h=el('h3',node.q,box);h.tabIndex=-1;const list=el('div','',box,'statAnswers');node.a.forEach(([name],k)=>action(list,name,()=>{path=[...path,k];build();(tools.querySelector('h3'))?.focus({preventScroll:true});}));}
   else{
    const h=el('h3',node.test?A.test(node.test).name:'Ovoga ovdje nema',box);h.tabIndex=-1;el('p',node.why,box);const act=row(box);
-   if(node.test)action(act,'Otvori ovu analizu',()=>{A.fit(s,node.test);if(node.method!==undefined)s.o.method=node.method;path=[];tab='test';commit(A.test(node.test).name);build('test');},'statMain');
+   if(node.test)action(act,'Otvori ovu analizu',()=>{choose(node.test);if(node.method!==undefined)s.o.method=node.method;path=[];tab='test';commit(A.test(node.test).name);build('test');},'statMain');
    action(act,'Počni ispočetka',()=>{path=[];build();});
   }
   const tip=group('Prije odluke',panel);
