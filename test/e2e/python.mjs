@@ -29,6 +29,8 @@ try {
     browser = await otvori(); zatvaram = false; korak = oznaka + ' otvaranje';
     browser.on('disconnected', () => { if (!zatvaram) console.error(`PAD preglednika (${ime}) kod: ${korak}`); });
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    // U WebKitu se Python učeniku ne nudi (test/e2e/python-safari.mjs); ovdje se sklopka podiže da se i dalje provjerava.
+    await ctx.addInitScript(() => { globalThis.ducturaPythonUWebKitu = true; });
     const page = await ctx.newPage(), greske = [], zahtjevi = [];
     page.on('crash', () => console.error(`PAD stranice (${ime}) kod: ${korak}`));
     page.on('pageerror', (e) => greske.push(String(e)));

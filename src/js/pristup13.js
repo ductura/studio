@@ -47,8 +47,9 @@ var Pristup13=(()=>{
   if(!o||!o.isConnected){o=document.createElement('div');o.className='srOnly13';o.id='opis13_'+Math.random().toString(36).slice(2,8);canvas.after(o);canvas.__opis13=o;canvas.setAttribute('aria-describedby',o.id);}
   canvas.setAttribute('role','img');
   try{
-   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: {title, head, rows}
-   if(d){if(d.rows.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
+   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: rečenica ili {title, head, rows}
+   if(typeof d==='string')o.textContent=d;
+   else if(d){if(d.rows?.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
    else if(key==='economy'&&Array.isArray(s.rows)){
     let saldo=+s.start||0;
     const redovi=s.rows.map((r,i)=>{
@@ -64,9 +65,9 @@ var Pristup13=(()=>{
      for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+(Number.isNaN(f(x))?'nije definirano':broj(f(x)))]);
      tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
-   }else if(typeof Pro10!=='undefined'&&Pro10.get(key)?.describe)o.textContent=Pro10.get(key).describe(s);
+   }
    else o.textContent=sazetak(key,s,naslov);
-  }catch{o.textContent='';}
+  }catch{o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+'.';}
  }
  // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
  let skala=1;
