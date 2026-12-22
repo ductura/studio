@@ -25,10 +25,11 @@ function split(s,test){ // at depth 0; test(rest, at) returns the length of the 
  const out=[];let d=0,from=0;
  for(let i=0;i<s.length;i++){
   if('([{⟨'.includes(s[i]))d++;else if(')]}⟩'.includes(s[i]))d--;
-  if(d>0)continue;const n=test(s.slice(i),i);if(n){out.push(s.slice(from,i));from=i+n;i+=n-1;}
+  if(d>0)continue;const n=test(s.slice(i),i,s);if(n){out.push(s.slice(from,i));from=i+n;i+=n-1;}
  }
  return [...out,s.slice(from)].map(q=>q.trim());
 }
+const inNumber=(s,i)=>/\d/.test(s[i-1]||'')&&/\d/.test(s[i+1]||''); // 2,5: a comma between two digits is a decimal one
 const by=re=>q=>re.exec(q)?.[0].length||0;
 function tree(s,o={}){
  let t;try{t=I.parse(s,{...o,colon:true});}catch(e){if(e instanceof I.MathError)stop(e.message);throw e;}
@@ -130,14 +131,13 @@ function same(a,b,x){
  }catch(e){if(!(e instanceof I.MathError||e instanceof RangeError||e.message==='div0'))throw e;}
  return v.r==='no'&&near(v)||v;
  function near(v){ // is the whole difference explained by decimals that the student rounded?
-  const [s,t]=[slack(a,x,null),slack(b,x,decimals(a))];if(!s&&!t)return null;
+  const copied=decimals(a),[s,t,strict]=[slack(a,x,null),slack(b,x,copied),slack(b,x,copied,b,!within(a,r=>['fn','div'].includes(r.t)||r.t==='sym'&&'πe'.includes(r.n)))];if(!s&&!t)return null; // √2 · 1,41 = 1,41 · 1,41 has something to round
   const F=I.compile(a),G=I.compile(b);let ok=0,worst=0;
   for(const {env} of [...differ,...close,v]){
-   const o=Object.fromEntries(Object.entries(env).map(([k,w])=>[k,typeof w==='number'?w:R.num(w)])),u=F(o),w=G(o);let tol=(s?s(o):0)+(t?t(o):0);const d=Math.abs(u-w);
-   // after ≈ every whole number may be a rounded one; those copied from the other side are left out when that is too coarse
-   if(!names.length&&x.about&&tol>.3*Math.abs(u)){const c=slack(b,x,decimals(a,true)),z=(s?s(o):0)+(c?c(o):0);if(z<=.3*Math.abs(u)&&d<=z)tol=z;}
+   const o=Object.fromEntries(Object.entries(env).map(([k,w])=>[k,typeof w==='number'?w:R.num(w)])),u=F(o),w=G(o),tol=(s?s(o):0)+(t?t(o):0),d=Math.abs(u-w);
    if(!(d<=tol*1.0001+1e-12*Math.abs(u)))return null;
    if(!names.length&&tol>.3*Math.abs(u))return {r:'unsure',why:'Zaokruživanje je pregrubo za provjeru. Ostavi više znamenki.'};
+   if(d>((s?s(o):0)+(strict?strict(o):0))*1.0001+1e-12*Math.abs(u))return {r:'unsure',why:'Ne mogu razlikovati zaokružen broj od prepisanog. Uz zaokruženu vrijednost napiši ≈ i više znamenki.'};
    ok++;worst=Math.max(worst,d);
   }
   return ok?{r:'yes',basis:'round',worst,wider:[],narrower:[]}:null;
@@ -146,14 +146,28 @@ function same(a,b,x){
 // The tree with a free sign #1, #2… in front of every square root and absolute value, at most five
 function signed(t,n=0){const mark=q=>mapTree(q,r=>r.t==='fn'&&(r.n==='sqrt'||r.n==='abs')&&n<5?mul(sym('#'+(++n)),{...r,a:r.a.map(mark)}):null),r=mark(t);return [r,n];}
 const signsOf=(k,n)=>Object.fromEntries(Array.from({length:n},(_,i)=>['#'+(i+1),k>>i&1?-1:1]));
+// After ≈ a whole number is a rounded result only when it stands alone: x ≈ 2, x ≈ −2 or x ≈ 2 + 2kπ, never 7/2 or the 2 in 2kπ
+const lone=(t,x)=>{
+ if(t.from)return lone(t.from,x);const o=open(t);if(o.t==='num')return o.s.includes('.')?[]:[o];if(o.t==='neg')return lone(o.a,x);
+ const l=['add','sub'].includes(o.t)?terms(o):[],rest=l.filter(([,q])=>!turn(q,x));return l.length&&rest.length===1&&l.length>1?lone(rest[0][1],x):[];
+};
+const turn=(t,x)=>letters(t).some(n=>n!==x.name&&!x.letters.has(n)&&/[kmnl]/.test(n)); // a term with the k of a period
 // Largest change of a tree when its rounded decimals move by half of the last digit; null when it has none. `ref` holds
 // the decimals of the line it is compared with (null: only decimals rounded earlier count); each of them is used once.
-function slack(t,x,ref){
- const left=[...(ref||[])],list=[],e=mapTree(t,r=>{
-  if(r.t!=='num')return null;const j=left.indexOf(r.s);if(j>=0&&!x.soft.has(r.s)){left.splice(j,1);return null;}
-  if(!(x.soft.has(r.s)||ref&&(x.about||r.s.includes('.'))))return null;
-  list.push(r.s);return sym('#'+list.length);
- });
+// With `again` they may be copied more than once. `side` is the part of the tree that the student wrote after the sign, when the tree is a difference of two sides.
+function slack(t,x,ref,side=t,again=false){
+ const left=[...(ref||[])],list=[],alone=x.about&&ref?lone(side,x):[];
+ const walk=(r,fixed)=>{
+  if(r.t==='num'){
+   const single=alone.includes(r),soft=x.soft.has(r.s)&&(r.s.includes('.')||!fixed);
+   if(!single&&!soft){const j=left.indexOf(r.s);if(j>=0){if(!again)left.splice(j,1);return r;}if(!ref||!r.s.includes('.'))return r;}
+   if(single)x.lone.add(r.s);list.push(r.s);return sym('#'+list.length);
+  }
+  if(r.t==='ako')return r;if(r.t==='fn')return {...r,a:r.a.map(q=>walk(q,fixed))};
+  const o={...r},k=fixed||['mul','div'].includes(r.t)&&(letters(r).includes('π')||turn(r,x));
+  for(const q of ['a','b','m'])if(o[q])o[q]=walk(o[q],k||q==='b'&&(r.t==='div'||r.t==='pow'));
+  return o;
+ },e=walk(t,false);
  if(!list.length)return null;
  const f=I.compile(e),base=Object.fromEntries(list.map((s,i)=>['#'+(i+1),+s]));
  return o=>{const v={...o,...base},y=f(v);return list.reduce((s,q,i)=>{const k='#'+(i+1),h=half(q);return s+Math.max(...[h,-h].map(d=>Math.abs(f({...v,[k]:+q+d})-y)||0));},0);};
@@ -328,7 +342,7 @@ function readStatement(s,x){
  for(const alt of both?pair:split(s,by(/^(?: (?:ili|or) |∨)/i))){
   const signs=/[±∓]/.test(alt)?[alt.replaceAll('±','+').replaceAll('∓','-'),alt.replaceAll('±','-').replaceAll('∓','+')]:[alt];
   for(const q of signs){
-   let l=split(q,by(/^(?: (?:i|and|te) |∧|;)/i));l=l.flatMap(p=>split(p,(v,i)=>i&&/^, ?(?=[^,]*[=≈≠<>≤≥∈])/.test(v)&&/[=≈≠<>≤≥∈]/.test(p.slice(0,i))?1:0)).filter(p=>p&&!/^[a-z] ?∈ ?(?:Z|ℤ|N|ℕ|N0)\.?$/i.test(p));
+   let l=split(q,by(/^(?: (?:i|and|te) |∧|;)/i));l=l.flatMap(p=>split(p,(v,i)=>i&&/^, ?(?=(?:[^,]|(?<=\d),(?=\d))*[=≈≠<>≤≥∈])/.test(v)&&!inNumber(p,i)&&/[=≈≠<>≤≥∈]/.test(p.slice(0,i))?1:0)).filter(p=>p&&!/^[a-z] ?∈ ?(?:Z|ℤ|N|ℕ|N0)\.?$/i.test(p));
    const parts=l.map(p=>readPart(p,w,x,extra));
    const values=parts.length>1&&parts.every(p=>p.length===1&&p[0].length===1&&p[0][0].op==='='&&(explicit(p[0][0],w)||x.defs?.[p[0][0].l?.n])&&new Set(parts.map(q=>q[0][0].l.n)).size===1);
    or.push(...(values||named&&parts.length>1?parts.flat():cross(parts)));
@@ -338,7 +352,7 @@ function readStatement(s,x){
   if(!r.l||r.op!=='='||letters(r.r).includes(w))return r;
   if(!explicit(r,w)){
    if(letters(r.l).join()!==w||!letters(r.r).length)return r;const at=v=>I.compile(r.l)({[w]:v}),put=v=>({t:'par',a:I.substitute(r.l,w,num(v))});
-   if(![2,3.5,-7].every(v=>Math.abs(at(v)-at(0)-v*(at(1)-at(0)))<1e-9)||at(1)===at(0))return r;r={...r,l:sym(w),r:div(sub(r.r,put(0)),sub(put(1),put(0)))};
+   if(![2,3.5,-7].every(v=>Math.abs(at(v)-at(0)-v*(at(1)-at(0)))<1e-9)||at(1)===at(0))return r;r={...r,l:sym(w),r:{...div(sub(r.r,put(0)),sub(put(1),put(0))),from:r.r}};
   }
   const k=letters(r.r).filter(n=>!x.letters.has(n));
   return k.length===1&&/[kmnl]/.test(k[0])&&letters(r.r).length===1?{op:'family',e:r.r,k:k[0],l:r.l,r:r.r}:r;
@@ -536,7 +550,7 @@ function judgeBound(a,b,x){
   const [u,v]=[bind(p,env),bind(q,env)],given=x.given&&bind(x.given,env),o={x:w,given,tick:x.tick};let r=R.compare(u,v,o);
   if(!r.same&&(dec||again)){
    // sin x = 0,3 → x = 0,3 + 2kπ: in a solution also a decimal that stands in the previous line may be a rounded one
-   const own=new Set(v.or.flat()),round=free=>R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,x,own.has(t)?free&&(t.op==='family'||explicit(t,w))?[]:ref:null);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
+   const own=new Set(v.or.flat()),round=free=>R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,x,own.has(t)?free&&(t.op==='family'||explicit(t,w))?[]:ref:null,t.op==='family'?e:t.r);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
    let s=round(false);if(!s.same&&again){const f=round(true);if(!f.unsure&&f.lost.length+f.added.length<s.lost.length+s.added.length){if(r.exact&&f.same)return {...r,unsure:true,env};s=f;}} // 0,5x = 0,26 → x = 0,5 may be rounded or copied
    if(!s.unsure&&(s.same||s.lost.length+s.added.length<r.lost.length+r.added.length&&!s.added.length)||r.exact===false)r=s; // x ≈ 1,41 alone is one of two solutions
   }
@@ -627,7 +641,7 @@ const inside=(m,r)=>rank([...m,r])===rank(m);
 const point=(m,n)=>{const e=rref(m);return e.pivots.length===n&&!e.pivots.includes(n)?e.M.slice(0,n).map(r=>r[n]):null;};
 const SYSTEM={
  read(s,x){
-  const eq=split(s.replace(/([a-zA-Z])_?([1-9₁-₉])(?![\d,.])/g,(m,l,d)=>x.index(l+('₁₂₃₄₅₆₇₈₉'.indexOf(d)+1||d))),q=>by(/^(?:;| i )/)(q)||(/^, ?(?=[^,;]*=)/.test(q)?1:0)).filter(Boolean),rows=[],src=[];
+  const eq=split(s.replace(/([a-zA-Z])_?([1-9₁-₉])(?![\d,.])/g,(m,l,d)=>x.index(l+('₁₂₃₄₅₆₇₈₉'.indexOf(d)+1||d))),(q,i,all)=>by(/^(?:;| i )/)(q)||(/^, ?(?=(?:[^,;]|(?<=\d),(?=\d))*=)/.test(q)&&!inNumber(all,i)?1:0)).filter(Boolean),rows=[],src=[];
   if(EMPTY.test(s))return [{none:true,rows:[],src:[]}];
   for(const q of eq){const t=split(q,by(/^[=≈]/)).map(v=>tree(v,x.opt));if(t.length<2)stop('Ovdje trebaju jednadžbe odvojene znakom ;, na primjer x + y = 3; x − y = 1.');for(let i=1;i<t.length;i++)src.push([t[i-1],t[i]]);}
   if(!x.names){x.names=letters(...src.flat());if(x.names.length>6)stop('Najviše 6 nepoznanica.');}
@@ -647,7 +661,7 @@ const SYSTEM={
   if(!x.broken){
    const p=point(all,n),r=b.rows[miss],[l,q]=b.src[miss];
    if(p){
-    const env=Object.fromEntries(x.names.map((s,i)=>[s,p[i]])),u=R.value(l,env),v=R.value(q,env),s=slack(sub(l,q),x,[...x.known]),o=Object.fromEntries(x.names.map((k,i)=>[k,R.num(p[i])]));
+    const env=Object.fromEntries(x.names.map((s,i)=>[s,p[i]])),u=R.value(l,env),v=R.value(q,env),s=slack(sub(l,q),x,[...x.known],q),o=Object.fromEntries(x.names.map((k,i)=>[k,R.num(p[i])]));
     if(s&&u&&v&&Math.abs(R.num(u)-R.num(v))<=s(o)*1.0001)return ok('round','Slijedi, uz zaokruživanje.');
     if(x.soft.size)return unknown('Zbog ranijeg zaokruživanja redak ne mogu pouzdano usporediti sa sustavom.');
     const flipped=r.findIndex((c,i)=>c.n&&inside(all,r.map((z,j)=>i===j?R.Q(-z.n,z.d):z)));
@@ -850,7 +864,7 @@ const LIMIT={
    const e=a.e&&b.e&&same(a.e,b.e,x);if(e&&e.r==='yes'&&e.basis!=='round')return ok(e.basis,'Slijedi: izrazi su jednaki'+(e.wider.length?' blizu točke':'')+'.');
    return ok('Limesi su uspoređeni brojčano. To nije dokaz.','Slijedi: limes je isti kao u prethodnom retku.');
   }
-  const s=both&&b.e&&slack(b.e,x,[]);if(s&&!letters(b.e).length&&d<=s({})*1.0001)return ok('round','Slijedi, uz zaokruživanje.');
+  const s=both&&b.e&&slack(b.e,x,[...x.known,...(a.e?decimals(a.e):[])],b.e,true);if(s&&!letters(b.e).length&&d<=s({})*1.0001)return ok('round','Slijedi, uz zaokruživanje.');
   if(both&&d<1e-5*m)return unknown('Limesi se razlikuju premalo da bih ih pouzdano usporedio.');
   const v=bad('other','Limes ovog retka nije jednak limesu prethodnog.',{counter:'Limes ovog retka '+(q.none?'':'je ')+name(q)+', a prethodnog '+(both?p.v>q.v?'je veći.':'je manji.':'nije takav.')});return a.e&&b.e&&letters(b.e).length?exprKind(v,a.e,b.e,x):withKind(v,'arith');
  },
@@ -916,10 +930,10 @@ function check({kind,task,lines,given='',name=''},{now=()=>Date.now(),limit=TIME
  x.first=false;x.mem={vals:{},scale:null,quad:kind==='jednadzba'&&!base.state?quadratic(base,x):null};if(base.state){out.task=base;return out;}
  mode.nums(base).forEach(s=>x.known.add(s));
  const list=(lines||[]).slice(0,LINES),refs=[{o:base,i:-1}];let prev=refs[0],good=prev,broken=null,gap=false,cases=null;
- const run=(a,o)=>{x.rounding=false;return guard(()=>mode.judge(a,o,x));};
+ const run=(a,o)=>{x.rounding=false;x.lone=new Set();return guard(()=>mode.judge(a,o,x));};
  // a line may be a chain a = b = c: the first part that does not follow decides
  const compare=(ref,l)=>{const start=x.mem;let a=ref.o,v=null,warn=[];for(const o of l){v=run(a,o);const mem=v.mem||x.mem,z=v.as||o;if(v.state!=='ok'){x.mem=start;return {...v,o:z,mem};}x.mem=mem;warn.push(...(v.warn||[]));if(x.rounding)v={...v,basis:'round',proof:BASIS.round};if(v.basis==='round')soften(z);if(!v.define&&!v.restate)a=z;}const mem=x.mem;x.mem=start;return {...v,warn:[...new Set(warn)],o:a,mem};};
- const soften=o=>{for(const s of mode.nums(o))if(s.includes('.')&&!x.known.has(s)||x.about)x.soft.add(s);};
+ const soften=o=>{for(const s of mode.nums(o))if(s.includes('.')?!x.known.has(s)||x.about:x.lone.has(s))x.soft.add(s);};
  const close=(u,q)=>Math.abs(u-q)<=1e-6*Math.max(1,Math.abs(u)); // exact and numeric search give the same solution with other last digits
  let rest=null; // solutions that the earlier lines x₁ = … have left
  const parsed=list.map(()=>null);
@@ -947,7 +961,7 @@ function check({kind,task,lines,given='',name=''},{now=()=>Date.now(),limit=TIME
    const w=compare(cases,l),miss=w.less?w.lost.map(c=>c.x):[],n=rest.filter(c=>miss.some(q=>close(c.x,q)));
    if(w.less&&n.length===rest.length){v=unknown('Ovo je rješenje već napisano, a jedno od rješenja još nedostaje.',{define:true,mem});}else rest=n;
   }
-  const other=v.state!=='bad'?[]:[l,prev.o].flatMap((o,j)=>{const q=j?prev.i<0?base.typed:tidy(String(list[prev.i])):s;if(!LOOSE.test(q)||x.defs)return [];x.opt={loose:true};const m=guard(()=>mode.read(lead(q),x));x.opt={};return m.length?[j?[{...prev,o:m.at(-1)},l]:[prev,m]]:[];});
+  const other=v.state!=='bad'?[]:[l,prev.o].flatMap((o,j)=>{const q=j?prev.i<0?base.typed:tidy(String(list[prev.i])):s;if(!LOOSE.test(q)||Object.keys(x.defs||{}).length)return [];x.opt={loose:true};const m=guard(()=>mode.read(lead(q),x));x.opt={};return m.length?[j?[{...prev,o:m.at(-1)},l]:[prev,m]]:[];});
   if(other.length){if(other.some(([p,m])=>compare(p,m).state==='ok'))v=unknown('Zapis bez zagrada može se čitati na dva načina. Umjesto 1/2x napiši 1/(2x) ili (1/2)x, a umjesto e^2x napiši e^(2x).');}
   if(v.state==='bad'&&gap)v=unknown('Redak ne slijedi iz zadnjeg provjerenog, ali redak između njih ne mogu provjeriti.',{counter:v.counter});
   x.plain=false;

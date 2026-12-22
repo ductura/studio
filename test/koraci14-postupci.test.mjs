@@ -12,10 +12,10 @@ const z = (v) => String(v).replace('.', ','), p = (v) => (v < 0 ? `(${z(v)})` : 
 const fr = (a, b) => { const d = gcd(a, b) * (b < 0 ? -1 : 1); return b / d === 1 ? String(a / d) : `${a / d}/${b / d}`; };
 const co = (k, s, first) => (!k ? '' : (k < 0 ? '-' : first ? '' : '+') + (Math.abs(k) === 1 && s ? '' : z(Math.abs(k))) + s);
 const eq = (a, b, c, x = 'x') => co(a, x + '^2', 1) + co(b, x) + co(c, '') + '=0';
-const pm = (a) => (a < 0 ? '-' : '+') + Math.abs(a), sg = (a) => (a < 0 ? '+' + -a : '-' + a), r2 = (v) => z((Math.round(v * 100) / 100).toFixed(2));
+const pm = (a) => (a < 0 ? '-' : '+') + Math.abs(a), sg = (a) => (a < 0 ? '+' + -a : '-' + a), r2 = (v) => z((Math.round(v * 100) / 100).toFixed(2)), r3 = (v) => z(v.toFixed(3));
 
 // Postupak: [zadatak, reci, pogreške], a pogreška je [naziv, indeks retka, pogrešan redak, broj redaka koji ostaju].
-const postupci = [], dodaj = (vrsta, task, lines, ...errors) => { postupci.push({ vrsta, task, lines, bad: null }); for (const [ime, at, line] of errors) if (line !== lines[at]) postupci.push({ vrsta, task, lines: [...lines.slice(0, at), line], bad: at, ime }); };
+const postupci = [], dodajU = (kind, vrsta, task, lines, ...errors) => { postupci.push({ kind, vrsta, task, lines, bad: null }); for (const [ime, at, line] of errors) if (line !== lines[at]) postupci.push({ kind, vrsta, task, lines: [...lines.slice(0, at), line], bad: at, ime }); }, dodaj = (...l) => dodajU('jednadzba', ...l);
 
 for (let i = 0; i < 60; i++) {
   // a(x − m/k)(x − n) s cijelim koeficijentima
@@ -69,10 +69,42 @@ for (let i = 0; i < 25; i++) { // množenje decimalne jednadžbe s 10, zapisano 
   dodaj('množenje bez zapisa', task, [dl, ...end], ['krivi nazivnik', 1, `x=(${-b}±${s})/${a}`]);
 }
 
+// Decimalni zarez u retku s više znakova jednakosti, u svakoj vrsti zadatka. dec: cijeli broj stotinki, bez pogreške binarnog zapisa.
+const dec = (v) => z(Math.round(v * 1e6) / 1e6), dp = (v) => (v < 0 ? `(${dec(v)})` : dec(v)), dm = (v) => (v < 0 ? '-' : '+') + dec(Math.abs(v)), half = () => (2 * ri(0, 7) + 1) / 2, tenth = () => ri(1, 9) * 10 / 100 + ri(0, 6);
+for (let i = 0; i < 30; i++) {
+  const k = ri(2, 9), x = half() * (rnd() < .5 ? -1 : 1), b = tenth(), y = half(), kf = ri(2, 9) / 10 + ri(0, 3), w = ri(1, 9) + .5;
+  dodaj('decimalno dijeljenje', `${k}x=${dec(k * x)}`, [`x=${dec(k * x)}/${k}=${dec(x)}`], ['rezultat', 0, `x=${dec(k * x)}/${k}=${dec(x + .5)}`], ['zarez', 0, `x=${dec(k * x)}/${k}=${dec(x * 10)}`]);
+  dodaj('decimalno prebacivanje', `x${dm(-b)}=${dec(x)}`, [`x=${dec(x)}${dm(b)}=${dec(x + b)}`], ['predznak', 0, `x=${dec(x)}${dm(-b)}=${dec(x - b)}`]);
+  dodaj('decimalni koeficijent', `${dec(kf)}x=${dec(kf * x)}`, [`x=${dec(kf * x)}/${dec(kf)}=${dec(x)}`], ['obrnuto', 0, `x=${dec(kf)}/${dp(kf * x)}`]);
+  dodaj('decimalno, dva koraka', `${dec(kf)}x${dm(b)}=${dec(kf * x + b)}`, [`${dec(kf)}x=${dec(kf * x + b)}${dm(-b)}=${dec(kf * x)}`, `x = ${dec(kf * x)}:${dec(kf)} = ${dec(x)}`], ['predznak', 0, `${dec(kf)}x=${dec(kf * x + b)}${dm(b)}=${dec(kf * x + 2 * b)}`]);
+  dodaj('decimalni korijen', `x^2=${dec(w * w)}`, [`x=±√${dec(w * w)}=±${dec(w)}`], ['bez ±', 0, `x=√${dec(w * w)}=${dec(w)}`], ['korijen', 0, `x=±√${dec(w * w)}=±${dec(w + 1)}`]);
+  dodaj('decimalna rješenja u retku', `x^2=${dec(w * w)}`, [`x1=${dec(w)}, x2=${dec(-w)}`, `x1=${dec(w)},x2=${dec(-w)}`, `x1=√${dec(w * w)}=${dec(w)}, x2=-√${dec(w * w)}=${dec(-w)}`], ['predznak', 0, `x1=${dec(w)}, x2=${dec(w + 1)}`]);
+  dodaj('decimalna nejednadžba', `${k}x>=${dec(k * x)}`, [`x>=${dec(k * x)}/${k}=${dec(x)}`], ['smjer', 0, `x<=${dec(k * x)}/${k}=${dec(x)}`]);
+  { const r = half(), t = half(), A = 1.5, B = -A * (r + t), C = A * r * t, D = B * B - 4 * A * C, q = Math.sqrt(D);
+    if (B && D) dodaj('decimalna diskriminanta', `1,5x^2${dm(B)}x${dm(C)}=0`, [`D=${dp(B)}^2-4*1,5*${dp(C)}=${dec(B * B)}${dm(-4 * A * C)}=${dec(D)}`, `x1=(${dec(-B)}+${dec(q)})/3=${dec(Math.max(r, t))}, x2=(${dec(-B)}-${dec(q)})/(2*1,5)=${dec(Math.min(r, t))}`], ['predznak od 4ac', 0, `D=${dp(B)}^2+4*1,5*${dp(C)}=${dec(B * B)}${dm(4 * A * C)}=${dec(B * B + 4 * A * C)}`]); }
+  dodajU('sustav', 'decimalni sustav', `x+y=${dec(x + y)}; x-y=${dec(x - y)}`, [`2x=${dec(x + y)}${dm(x - y)}=${dec(2 * x)}`, `x=${dec(2 * x)}/2=${dec(x)}`, `y=${dec(x + y)}${dm(-x)}=${dec(y)}`, `x=${dec(x)}, y=${dec(y)}`], ['predznak', 2, `y=${dec(x + y)}${dm(x)}=${dec(2 * x + y)}`], ['zamjena', 3, `x=${dec(y + 1)}, y=${dec(x)}`]);
+  dodajU('izraz', 'decimalni izraz', `${dec(b)}*${k}+${dec(y)}`, [`${dec(b)}*${k}+${dec(y)}=${dec(b * k)}+${dec(y)}=${dec(b * k + y)}`], ['zbroj', 0, `${dec(b * k)}+${dec(y)}=${dec(b * k + y + 1)}`]);
+  dodajU('izraz', 'decimalni izraz, dva puta isti broj', `${dec(b)}*(${k}+3)`, [`${dec(b)}*${k}+${dec(b)}*3`, dec(b * (k + 3))], ['drugi pribrojnik', 0, `${dec(b)}*${k}+${dec(b)}*3,1`]);
+  dodajU('derivacija', 'decimalna derivacija', `${dec(kf)}x^2${dm(b)}x`, [`2*${dec(kf)}x${dm(b)}=${dec(2 * kf)}x${dm(b)}`], ['faktor', 0, `${dec(kf)}x${dm(b)}`]);
+  dodajU('neodredeni', 'decimalni integral', `∫ ${dec(2 * kf)}x dx`, [`${dec(2 * kf)}*x^2/2+C=${dec(kf)}x^2+C`], ['faktor', 0, `${dec(2 * kf)}x^2+C`]);
+  dodajU('odredeni', 'decimalni određeni', `∫_0^${k} ${dec(b)} dx`, [`${dec(b)}*${k}-${dec(b)}*0=${dec(b * k)}`], ['zbroj', 0, `${dec(b)}*${k}=${dec(b * k + .5)}`]);
+  dodajU('limes', 'decimalni limes', `lim x→${k} ${dec(kf)}x${dm(b)}`, [`${dec(kf)}*${k}${dm(b)}=${dec(kf * k)}${dm(b)}=${dec(kf * k + b)}`], ['predznak', 0, `${dec(kf)}*${k}${dm(-b)}=${dec(kf * k - b)}`]);
+}
+for (let i = 0; i < 25; i++) { // zaokruženi kut uz period, i cijeli brojevi iza ≈ koji nisu zaokruženi
+  const c = ri(1, 9) / 10, g = (ri(15, 60) / 100) * (rnd() < .5 ? -1 : 1), s1 = Math.asin(c), c1 = Math.acos(c), t1 = Math.atan(c), n = ri(2, 9), m = ri(1, 30);
+  dodaj('sinus, zaokruženo', `sin(x)=${z(c)}`, [`x≈${r2(s1)}+2kπ ili x≈${r2(Math.PI - s1)}+2kπ`], ['prvi kut', 0, `x≈${r2(s1 + g)}+2kπ ili x≈${r2(Math.PI - s1)}+2kπ`], ['π + kut', 0, `x≈${r2(s1)}+2πk ili x≈${r2(Math.PI + s1)}+2πk`], ['period', 0, `x≈${r2(s1)}+kπ ili x≈${r2(Math.PI - s1)}+kπ`]);
+  dodaj('kosinus, zaokruženo', `cos(x)=${z(c)}`, [`x≈±${r2(c1)}+2kπ`], ['kut', 0, `x≈±${r2(c1 + g)}+2kπ`], ['susjedni kut', 0, `x≈±${r2(c1 + .02)}+2kπ`]);
+  dodaj('tangens, zaokruženo', `tan(x)=${z(c)}`, [`x≈${r2(t1)}+kπ`], ['kut', 0, `x≈${r2(t1 + g)}+kπ`]);
+  dodaj('dvostruki kut, zaokruženo', `sin(2x)=${z(c)}`, [`2x≈${r3(s1)}+2kπ ili 2x≈${r3(Math.PI - s1)}+2kπ`, `x≈${r2(s1 / 2)}+kπ ili x≈${r2((Math.PI - s1) / 2)}+kπ`], ['kut', 0, `2x≈${r3(s1 + g)}+2kπ ili 2x≈${r3(Math.PI - s1)}+2kπ`], ['period', 1, `x≈${r2(s1 / 2)}+2kπ ili x≈${r2((Math.PI - s1) / 2)}+2kπ`]);
+  if (m % n) dodaj('razlomak iza ≈', `${n}x=${m}`, [`x≈${m}/${n}≈${r2(m / n)}`], ['nazivnik', 0, `x≈${m}/${n + 1}`], ['brojnik', 0, `x≈${m + 1}/${n}`]);
+  if (m % n && 2 * (m % n) !== n && m > n) dodaj('cijeli broj iza ≈', `${n}x=${m}`, [`x≈${Math.round(m / n)}`], ['za jedan', 0, `x≈${Math.round(m / n) + 1}`]);
+}
+for (const [vrsta, task, line] of [['bez zagrade', '2ax=b', 'x=b/2a'], ['bez zagrade', 'ax^2+bx+c=0', 'x=(-b±√(b^2-4ac))/2a'], ['bez zagrade', 'mx^2-4x+1=0', 'x=(4±√(16-4m))/2m']]) dodaj(vrsta, task, [line]);
+
 test('cijeli postupci: nijedan ispravan redak nije pogrešan, nijedan pogrešan nije ispravan', () => {
   const krivo = [], propusteno = [], zbroj = { ispravnih: 0, redaka: 0, neprovjerenih: 0, pogrešaka: 0, nađenih: 0, 'pogreška neprovjerena': 0 }, po = {};
   for (const q of postupci) {
-    const r = K.check({ kind: 'jednadzba', task: q.task, lines: q.lines }, { limit: 60000 }), s = r.task ? 'TASK' : r.lines.map((l) => l.state[0]).join(''), end = q.bad ?? q.lines.length, what = `${q.vrsta}${q.ime ? ', ' + q.ime : ''}: ${q.task} -> ${q.lines.join(' / ')}: ${s}`;
+    const r = K.check({ kind: q.kind, task: q.task, lines: q.lines }, { limit: 60000 }), s = r.task ? 'TASK' : r.lines.map((l) => l.state[0]).join(''), end = q.bad ?? q.lines.length, what = `${q.vrsta}${q.ime ? ', ' + q.ime : ''}: ${q.task} -> ${q.lines.join(' / ')}: ${s}`;
     // izgubljeno rješenje jedini je slučaj u kojem ranija oznaka x₁ smije ostati neprovjerena; "ne slijedi" ne smije nikad
     if (s === 'TASK' || s.slice(0, end).includes('b')) krivo.push(what);
     if (q.bad === null) { const n = [...s].filter((c) => c === 'u').length; zbroj.ispravnih++; zbroj.redaka += s.length; zbroj.neprovjerenih += n; const o = po[q.vrsta] ||= [0, 0]; o[0] += n; o[1] += s.length; } else { zbroj.pogrešaka++; if (s[q.bad] === 'o') propusteno.push(what); else zbroj[s[q.bad] === 'b' ? 'nađenih' : 'pogreška neprovjerena']++; }
