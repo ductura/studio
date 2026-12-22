@@ -75,7 +75,7 @@ function pickFile(kind){
        const preview=el('div','',box,'importView'),show=()=>preview.replaceChildren(sketchCanvas(drawing.strokes(mode),0,660));show();
        const label=el('label','Otvori kao',box,'deskLabel'),choice=el('select','',label);
        for(const k of drawing.modes){const o=el('option',fields[k].title,choice);o.value=k;o.selected=k===mode;}
-       choice.onchange=()=>{mode=choice.value;show();};
+       choice.onchange=()=>{mode=drawing.modes[choice.selectedIndex];show();};
      }else el('pre',Versions.bodyText(body).slice(0,480),box,'textPreview');
      state.textContent=desc;
      if(warn)el('p',warn,box,'stlWarn');
