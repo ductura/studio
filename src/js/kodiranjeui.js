@@ -239,7 +239,7 @@ function mount(api){
   el('p','„'+q+'” ('+K.pl(n,'riječ','riječi','riječi')+')',box,'kodQuote');if(sel.first)el('p','Dodirni i zadnju riječ ili odaberi kod.',box,'kodHint');
   const own=K.mine(s).filter(m=>m.d===d.id),mark=sel.mark&&own.find(m=>m.c===sel.mark&&m.a===(sel.from?.a??sel.a)&&m.b===(sel.from?.b??sel.b)),moved=mark&&(mark.a!==sel.a||mark.b!==sel.b);
   const edges=row(box,'kodEdges');for(const [name,isEnd,step] of [['Početak ranije',0,-1],['Početak kasnije',0,1],['Kraj ranije',1,-1],['Kraj kasnije',1,1]]){const b=act(edges,name,()=>{const [a,z]=K.nudge(d.text,[sel.a,sel.b],isEnd,step);sel={...sel,first:false,a,b:z,...(mark?{from:{a:mark.a,b:mark.b}}:{})};draw(name);});b.dataset.k=name;}
-  if(moved)act(box,'Spremi nove granice koda „'+K.code(s,mark.c).name+'”',()=>attempt(()=>{const memo=mark.memo;s.marks=s.marks.filter(m=>m!==mark);K.addMark(s,d.id,mark.c,sel.a,sel.b);const m=K.mine(s).find(v=>v.d===d.id&&v.c===sel.mark&&v.a<=sel.a&&v.b>=sel.b);if(memo&&!m.memo)m.memo=memo;sel={a:m.a,b:m.b,mark:m.c};save('Granice ulomka');draw();}),'statMain');
+  if(moved)act(box,'Spremi nove granice koda „'+K.code(s,mark.c).name+'”',()=>attempt(()=>{K.resize(s,mark,sel.a,sel.b);const m=K.mine(s).find(v=>v.d===d.id&&v.c===sel.mark&&v.a<=sel.a&&v.b>=sel.b);sel={a:m.a,b:m.b,mark:m.c};save('Granice ulomka');draw();}),'statMain');
   const all=codes(),chips=el('div','',box,'kodPick');chips.setAttribute('role','group');chips.setAttribute('aria-label','Kodovi za ulomak');
   const fill=()=>{chips.replaceChildren();const f=filter.toLowerCase();for(const c of all){if(f&&!(c.no+' '+c.c.name).toLowerCase().includes(f))continue;
    const has=own.find(m=>m.c===c.c.id&&m.a<=sel.a&&m.b>=sel.b),b=btn('',()=>attempt(()=>{

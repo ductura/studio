@@ -228,6 +228,11 @@ const KodJezgra=(()=>{
   [a,b]=trim(doc(s,d).text,a,b);if(a>=b)stop('Odaberi barem jednu riječ.');
   s.marks.push({d,c,a,b,by:s.by});join(s);
  }
+ // New borders of a passage; a neighbour of the same code that it now overlaps is joined with it, notes and all.
+ function resize(s,mark,a,b){
+  [a,b]=trim(doc(s,mark.d).text,a,b);if(a>=b)stop('Odaberi barem jednu riječ.');
+  s.marks=s.marks.filter(m=>m!==mark);s.marks.push({...mark,a,b});join(s);
+ }
  // ---------- code book ----------
  function tree(s){
   const out=[],walk=(up,depth,no)=>s.codes.filter(c=>c.up===up).forEach((c,i)=>{const n=no+(i+1);out.push({c,depth,no:n});walk(c.id,depth+1,n+'.');});
@@ -466,6 +471,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;

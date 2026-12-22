@@ -278,3 +278,9 @@ test('citat se prepoznaje i uz drukčiji zapis slova i meke crtice', () => {
   assert.equal(K.hide(s, 'Čuvam đačku knjižicu još uvijek'.normalize('NFD')), K.CUT); assert.equal(K.hide(s, 'Ču\u00advam đač\u00adku knji\u00adžicu još'), K.CUT);
   assert.equal(K.hide(s, 'Moj kod'.normalize('NFD')), 'Moj kod'.normalize('NFD'));
 });
+
+test('proširenje preko susjednog ulomka čuva obje bilješke', () => {
+  const { s, d, code } = work(), a = code('Posao'); mark(s, d, a, 'Volim'); mark(s, d, a, 'posao'); s.marks[0].memo = 'prva'; s.marks[1].memo = 'druga';
+  K.resize(s, s.marks[0], 0, d.text.indexOf('posao') + 5);
+  assert.deepEqual(shown(s), ['Volim svoj posao']); assert.equal(s.marks[0].memo, 'prva\ndruga');
+});
