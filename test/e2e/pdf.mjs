@@ -145,7 +145,11 @@ await scenario('kopije: šifrirana, oporavak i paket .ductura; izvoz PDF-a s ruk
 await scenario('kontrolne kopije: popis koji stigne nakon ostalih zahtjeva', async () => {
   const ctx = await context(), page = await open(ctx);
   await page.evaluate(() => {
-    const getAll = IDBObjectStore.prototype.getAll;
+    const getAll = IDBObjectStore.prototype.getAll, citanja = [];
+    for (const ime of ['getAllKeys', 'getKey', 'get']) { const f = IDBObjectStore.prototype[ime]; IDBObjectStore.prototype[ime] = function (...a) { const q = f.apply(this, a); if (this.name === 'data') citanja.push(q); return q; }; }
+    // Blob se upisuje tek kad nijedno čitanje ne čeka; WebKit inače ostavi transakciju otvorenom kad Blob odbije.
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...a) { if (a[0] instanceof Blob && citanja.some((q) => q.readyState !== 'done')) throw Error('upis prije kraja čitanja'); return add.apply(this, a); };
     IDBObjectStore.prototype.getAll = function (...a) {
       if (this.name !== 'list') return getAll.apply(this, a);
       const q = getAll.apply(this, a), late = { onsuccess: null, get result() { if (!late.done) throw new DOMException('The request has not finished.', 'InvalidStateError'); return q.result; } };
