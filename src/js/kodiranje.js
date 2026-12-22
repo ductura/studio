@@ -225,11 +225,12 @@ const KodJezgra=(()=>{
  function dropDoc(s,id){s.docs=s.docs.filter(d=>d.id!==id);s.marks=s.marks.filter(m=>m.d!==id);}
  function trim(text,a,b){a=Math.max(0,a);b=Math.min(text.length,b);while(a<b&&/\s/.test(text[a]))a++;while(b>a&&/\s/.test(text[b-1]))b--;return [a,b];}
  // One order of passages, and passages of the same code and coder that overlap become one.
- function join(s){
+ // With `strict` a note that would not fit stops the change, and the passages stay as they were.
+ function join(s,list=s.marks,strict=false){
   const at=new Map(s.docs.map((d,i)=>[d.id,i])),last=new Map(),out=[];
-  for(const m of [...s.marks].sort((p,q)=>at.get(p.d)-at.get(q.d)||p.a-q.a||p.b-q.b||p.c-q.c||p.by-q.by)){
+  for(const m of [...list].sort((p,q)=>at.get(p.d)-at.get(q.d)||p.a-q.a||p.b-q.b||p.c-q.c||p.by-q.by)){
    const k=m.d+'/'+m.c+'/'+m.by,p=last.get(k);
-   if(p&&m.a<p.b){p.b=Math.max(p.b,m.b);const t=[p.memo,m.memo].filter(Boolean);if(new Set(t).size>1)p.memo=t.join('\n').slice(0,L.memo);else if(t.length)p.memo=t[0];}
+   if(p&&m.a<p.b){p.b=Math.max(p.b,m.b);const t=[p.memo,m.memo].filter(Boolean);if(new Set(t).size>1){p.memo=t.join('\n');if(strict&&p.memo.length>L.memo)stop('Bilješke spojenih ulomaka zajedno bi bile dulje od '+L.memo+' znakova. Skrati jednu pa ponovi.');p.memo=p.memo.slice(0,L.memo);}else if(t.length)p.memo=t[0];}
    else{const q={...m};last.set(k,q);out.push(q);}
   }
   s.marks=out;
@@ -237,12 +238,12 @@ const KodJezgra=(()=>{
  function addMark(s,d,c,a,b){
   if(s.marks.length>=L.marks)stop('Granica je '+L.marks+' kodiranih ulomaka.');
   [a,b]=trim(doc(s,d).text,a,b);if(a>=b)stop('Odaberi barem jednu riječ.');
-  s.marks.push({d,c,a,b,by:s.by});join(s);
+  join(s,[...s.marks,{d,c,a,b,by:s.by}],true);
  }
  // New borders of a passage; a neighbour of the same code that it now overlaps is joined with it, notes and all.
  function resize(s,mark,a,b){
   [a,b]=trim(doc(s,mark.d).text,a,b);if(a>=b)stop('Odaberi barem jednu riječ.');
-  s.marks=s.marks.filter(m=>m!==mark);s.marks.push({...mark,a,b});join(s);
+  join(s,[...s.marks.filter(m=>m!==mark),{...mark,a,b}],true);
  }
  // ---------- code book ----------
  function tree(s){
@@ -270,16 +271,18 @@ const KodJezgra=(()=>{
  // Everything of one code goes to another: passages, subcodes and written notes.
  function merge(s,from,into){
   if(from===into)stop('Odaberi drugi kod.');
-  const a=code(s,from),b=code(s,into);
+  const a=code(s,from),b=code(s,into),notes={};
+  // Nothing is cut off: what would not fit stops the merge before anything changes.
+  for(const f of ['def','yes','no','memo']){const max=f==='memo'?L.memo:L.def;notes[f]=[b[f],a[f]].filter(Boolean).join('\n');if(notes[f].length>max)stop((f==='memo'?'Bilješke':'Definicije ili upute')+' spojenih kodova zajedno bi bile dulje od '+max+' znakova. Skrati jednu pa spoji ponovno.');}
+  join(s,s.marks.map(m=>m.c===from?{...m,c:into}:m),true);
   // The target can be below the merged code; it then takes its place.
   if(below(s,from).has(into))b.up=a.up;
   for(const q of s.codes)if(q.up===from&&q!==b)q.up=into;
   for(const q of tree(s).filter(q=>q.depth>=L.depth))q.c.up=b.up;
-  for(const f of ['def','yes','no','memo'])b[f]=[b[f],a[f]].filter(Boolean).join('\n').slice(0,f==='memo'?L.memo:L.def);
-  s.codes=s.codes.filter(q=>q!==a);for(const m of s.marks)if(m.c===from)m.c=into;join(s);
+  Object.assign(b,notes);s.codes=s.codes.filter(q=>q!==a);
  }
  // Chosen passages (indexes) move to another code.
- function move(s,list,to){if(!list.length)stop('Označi barem jedan ulomak.');for(const i of list)s.marks[i].c=to;join(s);}
+ function move(s,list,to){if(!list.length)stop('Označi barem jedan ulomak.');const chosen=new Set(list);join(s,s.marks.map((m,i)=>chosen.has(i)?{...m,c:to}:m),true);}
 
  // ---------- words of respondents outside the transcripts ----------
  // The same words written another way (composed letters, soft hyphens from a PDF) are still the same words.
@@ -302,6 +305,22 @@ const KodJezgra=(()=>{
   let out='',at=0;
   for(let i=0;i<w.length;i++)if(hit[i]){let j=i;while(hit[j+1])j++;out+=t.slice(at,w[i].index)+CUT;at=w[j].index+w[j][0].length;i=j;}
   return at?out+t.slice(at):given;
+ }
+ // Quotations of words that only earlier states of the work hold: a removed interview, or wording that was changed since.
+ function gone(history,now){
+  const texts=kept([...history,...now]),live=new Set(now.flatMap(q=>(q.docs||[]).map(d=>d.key)));
+  const current=[...live].map(k=>texts.get(k)).filter(Boolean).map(runs),only=new Set();
+  for(const [k,d] of texts)if(!live.has(k))for(const q of runs(d))if(!current.some(c=>c.has(q)))only.add(q);
+  return t=>cut([only],t);
+ }
+ // A state for someone else who gets the data: the same, without those quotations in anything the student wrote.
+ function share(s,history,now){
+  if(s.closed)return s;
+  const h=gone(history,now),fit=(v,max)=>{const t=h(v);return t===v?v:t.slice(0,max);};
+  return {...s,memo:fit(s.memo,L.memo),coders:s.coders.map(t=>fit(t,L.speaker)),
+   docs:s.docs.map(d=>({...d,name:fit(d.name,L.title),memo:fit(d.memo,L.memo),speakers:d.speakers.map(p=>({...p,n:fit(p.n,L.speaker)}))})),
+   codes:s.codes.map(c=>{const name=fit(c.name,L.name);return {...c,name,def:fit(c.def,L.def),yes:fit(c.yes,L.def),no:fit(c.no,L.def),memo:fit(c.memo,L.memo),...(name===c.name?{}:{quote:1})};}),
+   marks:s.marks.map(m=>m.memo===undefined?m:{...m,memo:fit(m.memo,L.memo)})};
  }
  // Marks the codes whose name is a quotation, so that pictures can leave it out. The mark stays until the code is renamed, also
  // when the quoted words leave the transcripts.
@@ -438,7 +457,7 @@ const KodJezgra=(()=>{
  const HISTORY=42e6;
  function space(used,step){
   const left=Math.max(0,Math.floor((HISTORY-used)/step));if(used<HISTORY/2&&left>=300)return '';
-  return 'Povijest ovog rada ima ograničenje: zauzeto je '+String(Math.round(used/1e5)/10).replace('.',',')+' od 42 MB, pa stane još oko '+(left>99?Math.floor(left/10)*10:left)+' izmjena. Kad se popuni, nove izmjene ne spremaju se. Kopija i varijanta nose istu povijest, zato ostale razgovore analiziraj u novom radu.';
+  return 'Povijest ovog rada ima ograničenje: zauzeto je '+String(Math.round(used/1e5)/10).replace('.',',')+' od 42 MB, pa stane još najviše oko '+pl(left>99?Math.floor(left/10)*10:left,'izmjena','izmjene','izmjena')+'. Kad se popuni, nove izmjene ne spremaju se. Kopija i varijanta nose istu povijest, zato ostale razgovore analiziraj u novom radu.';
  }
  // ---------- validity ----------
  const T=(v,n,min=0)=>typeof v==='string'&&v.length<=n&&v.trim().length>=min,I=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,B=v=>typeof v==='boolean';
@@ -493,6 +512,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,pick,space,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,gone,share,label,resize,pick,space,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;

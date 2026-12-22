@@ -311,7 +311,29 @@ test('tipkovnica bira riječ po riječ u odlomku, a Shift širi odabir', () => {
 
 test('granica povijesti najavljuje se davno prije nego što se dosegne', () => {
   assert.equal(K.space(5e6, 3000), ''); assert.equal(K.space(0, 50000), '');
-  const half = K.space(21.5e6, 30000); assert.match(half, /21,5 od 42 MB/); assert.match(half, /oko 680 izmjena/);
+  const half = K.space(21.5e6, 30000); assert.match(half, /21,5 od 42 MB/); assert.match(half, /najviše oko 680 izmjena/);
   assert.match(K.space(2e6, 270000), /oko 140 izmjena/, 'veliki rad upozorava i kad je još malo zauzeto');
   assert.match(K.space(41.9e6, 250000), /oko 0 izmjena/);
+});
+
+test('uz uključene podatke citat iz uklonjenog razgovora ne izlazi ni u nazivu, definiciji ni bilješkama', () => {
+  const { s, d } = work('Ana: Nikad nisam platila kaznu na vrijeme.\nAna: Kraj.'), e = K.addDoc(s, 'Drugi', 'Iva: Posao mi je blizu kuće.', ['Iva']);
+  const c = K.addCode(s, 'Nikad nisam platila kaznu'); c.def = 'Kaže: nikad nisam platila kaznu na vrijeme. I: posao mi je blizu.'; c.memo = s.memo = 'nikad nisam platila kaznu';
+  mark(s, e, c.id, 'blizu'); e.memo = 'Usporedi: nikad nisam platila kaznu'; const first = K.lean(s, []); K.dropDoc(s, d.id); K.flag(s, [first]);
+  const out = K.share(K.lean(s, [first]), [first], [s]);
+  assert.doesNotMatch(JSON.stringify(out), /platila/); assert.match(out.codes[0].def, /posao mi je blizu/, 'riječi iz razgovora koji je ostao ostaju'); assert.ok(K.valid(out)); assert.equal(out.codes[0].quote, 1);
+  assert.equal(K.gone([first], [s])('posao mi je blizu kuće'), 'posao mi je blizu kuće'); assert.equal(K.gone([first], [s])(c.name), K.CUT);
+});
+
+test('spajanje kodova se odbija umjesto da skrati definiciju ili bilješku', () => {
+  const { s, d, code } = work(), a = code('Prvi'), b = code('Drugi'); K.code(s, a).def = 'x'.repeat(900); K.code(s, b).def = 'y'.repeat(900);
+  const was = JSON.stringify(s); assert.throws(() => K.merge(s, a, b), /1500/); assert.equal(JSON.stringify(s), was);
+  K.code(s, a).def = ''; mark(s, d, a, 'Volim'); mark(s, d, b, 'Volim svoj'); s.marks[0].memo = 'x'.repeat(2500); s.marks[1].memo = 'y'.repeat(2500);
+  const then = JSON.stringify(s); assert.throws(() => K.merge(s, a, b), /4000/); assert.equal(JSON.stringify(s), then);
+  assert.throws(() => K.move(s, [0], s.marks[1].c), /4000/); assert.equal(JSON.stringify(s), then);
+});
+
+test('preostale izmjene: množina i „najviše”', () => {
+  const at = (left) => K.space(42e6 - left * 1000, 1000);
+  assert.match(at(4), /stane još najviše oko 4 izmjene\./); assert.match(at(1), /oko 1 izmjena\./); assert.match(at(12), /oko 12 izmjena\./); assert.match(at(0), /oko 0 izmjena\./);
 });

@@ -69,7 +69,13 @@ await part('citat iz uklonjenog razgovora ne izlazi ni pod novim nazivom koda', 
   assert.equal((await state()).docs.length, 1);
   const out = await page.evaluate(() => { const s = doc.strokes.findLast((q) => q.media?.mode === 'coding').media.state; return [s.codes[0].name, s.codes[0].quote, JSON.stringify(KodJezgra.closed(s))]; });
   assert.deepEqual(out.slice(0, 2), ['Nikad nisam platila kaznu (strah)', 1]); assert.doesNotMatch(out[2], /platila/);
-  await tab('Izvoz');
+  // I uz uključene podatke: riječi uklonjenog razgovora ne idu ni u tablici ni u kopiji rada.
+  const data = () => box.getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)');
+  await tab('Izvoz'); await data().check();
+  const [csvFile] = await Promise.all([page.waitForEvent('download'), box.locator('.proTools10').getByRole('button', { name: 'Knjiga kodova', exact: true }).click()]);
+  assert.doesNotMatch(readFileSync(await csvFile.path(), 'utf8'), /platila/);
+  const copy = await page.evaluate(async () => JSON.stringify((await Pro10.withData(doc)).strokes.map((q) => q.media.state)));
+  assert.doesNotMatch(copy, /platila/); assert.match(copy, /Sve je u redu/); await data().uncheck();
   for (const name of ['Knjiga kodova', 'Matrica', 'Preklapanje']) {
     const [file_] = await Promise.all([page.waitForEvent('download'), box.locator('.proTools10').getByRole('button', { name, exact: true }).click()]);
     assert.doesNotMatch(readFileSync(await file_.path(), 'utf8'), /platila/, name);
@@ -81,8 +87,55 @@ await part('granica povijesti piše u studiju prije nego što se dosegne', async
     const K = KodJezgra, s = K.blank(); K.addDoc(s, 'Prvi', 'Ana: Sve je u redu.', ['Ana']); for (let i = 0; i < 100; i++) K.addCode(s, 'Kod ' + i).def = 'x'.repeat(1500);
     const d = newDoc(false); d.studio = 'coding'; useDoc(d, 'ink'); storeDoc(d); for (let i = 0; i < 140; i++) d.strokes.push(Pro10.record('coding', K.lean(s, []), 'a', 1, i ? 'change' : 'start')); openPro10('coding', d);
   });
-  await page.waitForSelector('.kodSpace'); assert.match(await box.locator('.kodSpace').innerText(), /od 42 MB, pa stane još oko \d+ izmjena/); assert.ok(await inView(box.locator('.kodSpace')));
+  await page.waitForSelector('.kodSpace'); assert.match(await box.locator('.kodSpace').innerText(), /od 42 MB, pa stane još najviše oko \d+ izmjena/); assert.ok(await inView(box.locator('.kodSpace')));
   await page.screenshot({ path: 'test/e2e/out/kod-granice-povijest.png' });
+});
+const two = () => page.evaluate(() => {
+  const K = KodJezgra, s = K.blank(), a = K.addDoc(s, 'Prvi', 'Ana: Ana radi u luci danas.\nAna: Kraj priče.', ['Ana']), b = K.addDoc(s, 'Drugi', 'Iva: Ana je moja susjeda.', ['Iva']);
+  const c = K.addCode(s, 'Posao').id; for (const [q, w] of [[a, 'radi'], [b, 'susjeda']]) { const i = q.text.indexOf(w); K.addMark(s, q.id, c, i, i + w.length); }
+  const d = newDoc(false); d.studio = 'coding'; useDoc(d, 'ink'); storeDoc(d); d.strokes.push(Pro10.record('coding', K.lean(s, []), 'a', 1, 'start')); openPro10('coding', d);
+});
+const head = (name) => box.getByRole('button', { name, exact: true }).first().click();
+const draftText = 'Ana: Ana radi u luci danas.\nAna: Upisano.', passage = (n) => box.getByRole('button', { name: 'Otvori u tekstu', exact: true }).nth(n).tap();
+await part('nespremljeni nacrt: Poništi ga ne briše, a zamjena imena ga čeka', async () => {
+  await two(); await tab('Tekst'); await page.waitForSelector('.kodP'); await hit('Uredi tekst'); await field('Tekst prijepisa').fill(draftText);
+  await tab('Kodovi'); await field('Novi kod').fill('Drugi kod'); await hit('Dodaj kod'); await head('Poništi promjenu'); await tab('Tekst');
+  assert.equal(await field('Tekst prijepisa').inputValue(), draftText);
+  await tab('Ulomci'); await passage(0); assert.equal(await field('Tekst prijepisa').inputValue(), draftText); assert.match(await alarm().innerText(), /spremi ili odbaci/);
+  const replace = async () => { await hit('Zamijeni imena'); await field('Ime, mjesto ili ustanova').fill('Ana'); await field('Pseudonim').fill('Osoba 1'); await hit('Pronađi oblike'); await hit('Zamijeni označeno'); };
+  await tab('Ulomci'); await passage(1); await replace();
+  assert.match(await alarm().innerText(), /„Prvi”/); assert.ok(await inView(alarm())); assert.match((await state()).text, /Ana je moja susjeda/);
+  await hit('Natrag na tekst'); await tab('Ulomci'); await passage(0); await hit('Odustani');
+  await tab('Ulomci'); await passage(1); await replace(); assert.doesNotMatch((await state()).text, /\bAna\b/);
+  await hit('Natrag na tekst'); await box.getByLabel('Prijepis', { exact: true }).selectOption({ label: 'Prvi' }); await hit('Uredi tekst'); assert.doesNotMatch(await field('Tekst prijepisa').inputValue(), /\bAna\b/);
+});
+await part('spajanje predugih definicija odbija se porukom na zaslonu', async () => {
+  await two(); await page.evaluate(() => { const K = KodJezgra, l = doc.strokes.filter((q) => q.media?.mode === 'coding').map((q) => q.media.state), s = structuredClone(K.whole(l.at(-1), l)); s.codes[0].def = 'x'.repeat(900); K.addCode(s, 'Drugi').def = 'y'.repeat(900); doc.strokes.push(Pro10.record('coding', K.lean(s, l), 'b', 1)); openPro10('coding', doc); });
+  await tab('Kodovi'); await box.locator('.kodRow').first().tap(); await hit('Spoji');
+  assert.match(await alarm().innerText(), /dulje od 1500/); assert.ok(await inView(alarm())); assert.equal(await box.locator('.kodRow').count(), 2);
+});
+await part('poruka o uklonjenim ulomcima je na zaslonu', async () => {
+  await open(120); await tab('Tekst'); await page.waitForSelector('.kodP');
+  await box.getByRole('button', { name: 'Odlomak 1, odaberi cijeli' }).tap(); await box.locator('.kodPick .kodChip').first().tap();
+  await hit('Uredi tekst'); await field('Tekst prijepisa').fill('Pita: Nešto sasvim drugo.\n'.repeat(120)); await hit('Spremi tekst');
+  assert.match(await alarm().innerText(), /Uklonjeno je 1 mjesto kodiranja/); assert.ok(await inView(alarm()));
+});
+await part('na granici povijesti Poništi kaže da nije spremljeno', async () => {
+  await open(60); await tab('Tekst'); await page.waitForSelector('.kodP');
+  await box.getByRole('button', { name: 'Odlomak 1, odaberi cijeli' }).tap(); await box.locator('.kodPick .kodChip').first().tap();
+  await page.evaluate(() => { window.realSize = Compact11.size; Compact11.size = () => 5e7; });
+  await head('Poništi promjenu');
+  const said = box.locator('.proAlert10'); assert.match(await said.innerText(), /Poništavanje nije spremljeno/); assert.ok(await inView(said));
+  await page.evaluate(() => { Compact11.size = window.realSize; });
+});
+await part('Poništi ponovno označi naziv koji je citat', async () => {
+  await page.evaluate(() => {
+    const K = KodJezgra, s = K.blank(); K.addDoc(s, 'Prvi', 'Ana: Nikad nisam platila kaznu na vrijeme.', ['Ana']); K.addCode(s, 'Nikad nisam platila kaznu');
+    const d = newDoc(false); d.studio = 'coding'; useDoc(d, 'ink'); storeDoc(d); const a = K.lean(s, []), t = structuredClone(s); t.pic = 1;
+    d.strokes.push(Pro10.record('coding', a, 'a', 1, 'start'), Pro10.record('coding', K.lean(t, [a]), 'b', 1)); openPro10('coding', d);
+  });
+  await head('Poništi promjenu');
+  assert.equal(await page.evaluate(() => doc.strokes.findLast((q) => q.media?.mode === 'coding').media.state.codes[0].quote), 1);
 });
 assert.deepEqual(errors, []);
 await browser.close();

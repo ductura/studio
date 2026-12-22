@@ -78,6 +78,8 @@ const Pro10=(()=>{
      // One record on its own gets the shared text first: filled in later, it would bring back what `settle` took out.
      if(data&&v!==d)q.state=whole(d,mode,q.state);
      if(api.settle&&!now.includes(was))q.state=api.settle(q.state,now);
+     // Data that goes along still leaves out what only earlier steps hold.
+     if(data&&api.share)q.state=api.share(q.state,steps(d,mode).map(s=>s.media.state),now);
      if(!data)q.state=api.closed(q.state);
      if(q!==at&&(!data||api.settle))at.src=canvas10(mode,q.state).toDataURL('image/png');
      if(i%25===24)await new Promise(r=>setTimeout(r));
@@ -221,15 +223,17 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,history:saved});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,history:saved,size:()=>size});
    sync();repaint();
  }
  function restore(again){
    const {kept,redo}=stack;const j=again?redo.at(-1):kept.at(-2);
    if(j===undefined||reviewing)return;
-   state=structuredClone(full(frames[j].media.state));
-   if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(full(latest()));
+   state=structuredClone(full(frames[j].media.state));spec.renew?.(state,saved());
+   const ok=commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo');if(!ok)state=structuredClone(full(latest()));
    const box=view.closest('#dialog'),y=box?.scrollTop;mount();if(box)box.scrollTop=y;
+   // Mounting clears the message, so a refusal is said again and brought into view.
+   if(!ok){report((again?'Ponavljanje':'Poništavanje')+' nije spremljeno: povijest ovog rada je puna.');box?.querySelector('.proAlert10')?.scrollIntoView({block:'nearest'});}
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){
