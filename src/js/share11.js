@@ -30,7 +30,7 @@ const Share11=(()=>{
    const sections=list.map(({data,kind},i)=>{
      if(typeof data!=='string')throw Error('data');
      let visible;
-     if(kind==='image'&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
+     if(kind==='image'&&Board.RASTER.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
      else if(kind==='text')visible='<p>'+esc(data)+'</p>';
      else throw Error('not a rendered frame');
      return '<section>'+visible+'</section>';
@@ -77,8 +77,8 @@ const Share11=(()=>{
    ].filter(([,n])=>n>0);
  }
  // `json` is the live work (to notice a change); the file and its fingerprint are of the version for the recipient.
- async function snapshot(d,included=false){
-   const json=JSON.stringify(payload(d)),data=await sharedNote(d,included),sha=await digest(JSON.stringify(data));
+ async function snapshot(d,included=false,trim=false){
+   const json=JSON.stringify(payload(d)),data=await sharedNote(d,included,trim),sha=await digest(JSON.stringify(data));
    if(!sha)throw Error('hash');
    const proof=await proof7(data);if(!proof)throw Error('hash');
    const raw=JSON.stringify({format:'ductura-note-3',data,sha256:sha,proof});
@@ -254,14 +254,19 @@ function share11(d=doc){
    note.textContent='Zahtjev vrijedi sedam dana za jednu verziju rada. Datoteke ne provjeravaju identitet sudionika. Otisak sam ne dokazuje autorstvo ni vrijeme nastanka.';
    try{
      // A request that is still open keeps the choice it was made with.
-     const has=Pro10.hasData(payload(d)),before=pending();let archive=null,included=choice===true;
-     if(has&&choice===undefined&&before?.data===true){archive=await Share11.snapshot(d,true);included=Share11.requested(before,archive.sha);if(!included)archive=null;}
-     archive??=await Share11.snapshot(d,included);
+     const has=Pro10.hasData(payload(d)),before=pending();let archive=null,{data:included=false,trim=false}=choice||{};
+     if(!choice&&(before?.data===true||before?.trim===true)){
+       archive=await Share11.snapshot(d,before.data===true,before.trim===true);
+       if(Share11.requested(before,archive.sha)){included=has&&before.data===true;trim=before.trim===true;}else archive=null;
+     }
+     archive??=await Share11.snapshot(d,included,trim);
      if(!live(id))return;
      if(has){
-       const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,data.checked);
-       el('small',Pro10.sent(payload(d),included),controls);
+        const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,{data:data.checked,trim});
+        el('small',Pro10.sent(payload(d),included),controls);
      }
+     const extra=Pro10.review(d,controls,'shCheck11');
+     if(extra?.box){extra.box.checked=trim;extra.update();extra.box.onchange=()=>open(3,{data:included,trim:extra.box.checked});}
      screen.replaceChildren();
      const page=el('div','',screen,'shReview11');
      el('h3','Sadržaj pune kopije',page);
@@ -278,7 +283,7 @@ function share11(d=doc){
      function stale(){
        actions.replaceChildren();
        el('p','Rad ili zahtjev promijenio se nakon pregleda. Izvoz je zaustavljen.',actions);
-       button(actions,'Osvježi pregled',()=>open(3,included));
+       button(actions,'Osvježi pregled',()=>open(3,{data:included,trim}));
      }
      function current(){return JSON.stringify(payload(d))===archive.json;}
      function steps(){
@@ -292,11 +297,11 @@ function share11(d=doc){
            if(d.demo11===true){
              const savedDemo=materialize11(d);if(!savedDemo)throw Error('save');
              d=savedDemo;
-             if(!current()){open(3,included);note.textContent='Primjer je spremljen. Provjeri novu kopiju pa preuzmi zahtjev.';return;}
+             if(!current()){open(3,{data:included,trim});note.textContent='Primjer je spremljen. Provjeri novu kopiju pa preuzmi zahtjev.';return;}
            }
            const req=Share11.request(archive.sha);
            if(!d.id||d.demo11===true)throw Error('save');
-           localStorage.setItem('req7.'+d.id,JSON.stringify({...req,data:included}));
+           localStorage.setItem('req7.'+d.id,JSON.stringify({...req,data:included,trim}));
            send(req,'Zahtjev.json');steps();
            state.textContent='Zahtjev sadrži samo identifikator, otisak i rok. Pošalji ga nastavniku.';
          }catch{state.textContent='Zahtjev nije spremljen. Provjeri lokalnu pohranu i podršku preglednika.';}
@@ -332,7 +337,13 @@ function share11(d=doc){
        }
      }
      steps();button(controls,'Pregledaj tijek rada',()=>replay11(d));
-   }catch(e){if(live(id))blank('Puna kopija nije spremna',e.message==='size'?'Kopija prelazi 48 MB. Odaberi pojedine faze.':'Otisak nije dostupan. Provjeri podršku preglednika za SHA-256.');}
+   }catch(e){
+     if(!live(id))return;
+     const drawing=e.message==='slika'||e.message==='hidden';
+     blank('Puna kopija nije spremna',e.message==='size'?'Kopija prelazi 48 MB. Odaberi pojedine faze.':drawing?'Kopija nije pripremljena: jedan se crtež ne da pripremiti za izvoz.':'Otisak nije dostupan. Provjeri podršku preglednika za SHA-256.');
+     // The screen without a copy has no checkbox, so the way back from the choice is a button.
+     if(drawing&&(choice?.trim||pending()?.trim===true))button(controls,'Nastavi bez izostavljanja',()=>open(3,{data:!!choice?.data,trim:false}),true);
+   }
  }
  open(0);
 }

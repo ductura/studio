@@ -31,6 +31,22 @@ test('zatvoreni prikaz svake analize i oba pogleda valjan je, bez podataka i ost
   const wrong = S.initial(); wrong.y = []; assert.equal(closed(wrong).said.length, 1, 'poruka umjesto nalaza');
 });
 
+// Zapis ne smije reći više od slike: iz položaja točaka točan odgovor ne smije izaći finije od jedne točke platna.
+test('zatvoreni prikaz čuva samo cijele položaje na slici, i za izdvojene vrijednosti i za najmanju i najveću', () => {
+  let z = 7; const R = () => (z = z * 48271 % 2147483647) / 2147483647, n = 60;
+  const v = (name, x) => ({ name, level: 2, labels: [], miss: [], x }), novac = Array.from({ length: n }, () => 600 + Math.round(R() * 3000)); novac[0] = 9137;
+  const s = { ...S.initial(), demo: false, vars: [v('Dob', novac.map(() => 18 + Math.floor(R() * 40))), v('Primanja', novac)], y: [0, 1], g: -1, x: [] };
+  const whole = (c) => { for (const [op, ...a] of c.ops) for (const q of { dot: a.slice(0, 2), bar: a.slice(0, 4), clip: a.slice(0, 4), text: a.slice(1, 3), line: (a[0]?.flat?.() ?? []), free: [] }[op]) assert.ok(Number.isInteger(q), op + ' ' + q); };
+  for (const t of S.TESTS) { const o = open(t.id); whole(closed(o)); }
+  S.fit(s, 'corr'); const c = plain(closed(s)); whole(c); assert.ok(Pro10.valid('stats', c));
+  // Isti napad kao pri pregledu: mjerilo osi iz natpisa, zatim vrijednost iz položaja.
+  const num = (t) => Number(t.replace(/[\s.]/g, '').replace(',', '.')), txt = c.ops.filter((o) => o[0] === 'text' && /^[\d\s.,]+$/.test(o[1]));
+  const os = txt.filter((o) => o[6] === 'right').map((o) => [o[3], num(o[1])]), [a, b] = [os[0], os.at(-1)], koliko = Math.abs((b[1] - a[1]) / (b[0] - a[0]));
+  const dots = c.ops.filter((o) => o[0] === 'dot'), procjena = dots.map((o) => Math.round(a[1] + (o[2] - a[0]) * (b[1] - a[1]) / (b[0] - a[0])));
+  assert.ok(koliko > 10 && dots.length > 50); assert.ok(procjena.filter((q) => novac.includes(q)).length < n / 4, 'točni iznosi iz slike');
+  assert.equal(new Set(dots.map(String)).size, dots.length, 'dvije osobe na istom mjestu su jedna točka');
+});
+
 test('u najvećoj tablici slika stane u zatvoreni oblik', () => {
   const x = Array.from({ length: 1000 }, (_, i) => i * 1.01), v = (name, f) => ({ name, level: 2, labels: [], miss: [], x: x.map(f) });
   const s = { ...S.initial(), vars: [v('a', (q) => q), v('b', (q) => (q * 7) % 501)], y: [0, 1], g: -1, x: [] };

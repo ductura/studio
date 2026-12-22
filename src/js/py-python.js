@@ -103,7 +103,7 @@ def show(*args, **kwargs):
         slika(m.canvas.figure)
     Gcf.destroy_all()
 `;
- // Šalje se radniku kao tekst: ne smije koristiti ništa izvan sebe. Iza nje u istoj skripti stoji python.js.
+ // Šalje se radniku kao tekst: ne smije koristiti ništa izvan sebe. Iza nje u istoj skripti stoji Pyodide (skripta).
  function okolina(p,zastiti,mjera){
   'use strict';
   const g=globalThis,salji=g.postMessage.bind(g),slusaj=g.addEventListener.bind(g),Adresa=g.URL,odgovor=g.WebAssembly;
@@ -164,6 +164,18 @@ def show(*args, **kwargs):
     if(r){const [s,l]=r.toJs();salji({t:'greska',s:'Python: '+s,l});}else salji({t:'gotovo'});
    }catch(x){isprazni();salji({t:'greska',s:'Python je stao: '+String(x?.message||x).slice(-600),l:0});}
   });
+ }
+ // Pyodide dolazi kao dva ES modula, a zaštićeni radnik je obična skripta u kojoj import ne smije postojati. Datoteke zato
+ // ostaju nepromijenjene na poslužitelju i na uređaju, a tek u tekstu radnika svaki import (grane za Node) postaje pogreška.
+ function skripta(ucitaj,jezgra){
+  const obicna=(t,izvoz)=>{
+   const s=t.replace(/(?<![.\w$])import\s*\(/g,'uvoz(').replace(/\bimport\.meta\.url\b/g,'"https://ductura.invalid/"');
+   if(!izvoz.test(s)||/(?<![.\w$])import\s*[(.]/.test(s))throw Error('Dodatak nema očekivani oblik.');
+   return '(()=>{"use strict";'+s.replace(izvoz,'return $1;')+'\n})()';
+  };
+  return '{const uvoz=()=>Promise.reject(Error("import"));const stvori='+obicna(jezgra,/export default (\w+);\s*$/)+
+   ';const ucitaj='+obicna(ucitaj,/export\s*\{\s*([\w$]+) as loadPyodide\b[^}]*\};/)+
+   ';globalThis.pokreniPyodide=o=>ucitaj({...o,createPyodideModule:stvori});}';
  }
  const BRAVA=JSON.stringify({info:{abi_version:'2026_0',arch:'wasm32',platform:'emscripten_5_0_3',version:'314.0.8',python:'3.14.2'},packages:{}});
 
@@ -227,11 +239,12 @@ def show(*args, **kwargs):
   [/^Python: ValueError/,()=>'Vrijednost je prave vrste, ali nije dopuštena u ovoj funkciji.'],
   [/^Python: RuntimeError: (?:can't start new thread|Cannot stack switch)/,()=>'Niti i asyncio.run() nisu dostupni u pregledniku. Program piši kao niz naredbi.'],
   [/^Python: RecursionError/,()=>'Funkcija poziva samu sebe bez kraja. Provjeri uvjet zaustavljanja.'],
+  [/^Python: FileNotFoundError.*sample_data/,()=>'Ogledni podaci matplotliba nisu u dodatku. Dodaj svoju datoteku s Uvezi kod.'],
   [/^Python: FileNotFoundError/,()=>'Program vidi samo datoteke ovog projekta. Dodaj datoteku s Uvezi kod i provjeri naziv.'],
   [/^Python: MemoryError|^Python je stao.*(?:memory|allocation)/i,()=>'Program traži više memorije nego što je preglednik daje.'],
   [/^Python: AssertionError/,()=>'Uvjet u naredbi assert nije ispunjen.'],
   [/^Python/,()=>''],
  ];
- return {POMOC,CRTANJE,BRAVA,okolina,paketi,izBiljeznice,OBJASNJENJA};
+ return {POMOC,CRTANJE,BRAVA,skripta,okolina,paketi,izBiljeznice,OBJASNJENJA};
 })();
 if(typeof module!=='undefined')module.exports=PyPython;

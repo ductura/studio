@@ -48,12 +48,12 @@ const Pro10=(()=>{
  // picture and finding without the table. Copies the student keeps carry everything; whatever goes to someone else is closed.
  const CHOICE='Uključi podatke (odgovori će biti vidljivi primatelju)';
  const held=(mode,state)=>!!Studiji.get(mode)?.data&&!!state&&!state.closed;
- function holders(v,out=[]){
-   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,out);}
+ function holders(v,test=held,out=[]){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,test,out);}
    else if(v&&typeof v==='object'){
-     if(v.kind==='pro10'&&held(v.mode,v.state))out.push([v,v.mode]);
-     else if(v.pro&&held(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
-     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],out);
+     if(v.kind==='pro10'&&test(v.mode,v.state))out.push([v,v.mode]);
+     else if(v.pro&&test(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
+     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],test,out);
    }
    return out;
  }
@@ -81,15 +81,75 @@ const Pro10=(()=>{
      // Data that goes along still leaves out what only earlier steps hold.
      if(data&&api.share)q.state=api.share(q.state,steps(d,mode).map(s=>s.media.state),now);
      if(!data)q.state=api.closed(q.state);
-     if(q!==at&&(!data||api.settle))at.src=canvas10(mode,q.state).toDataURL('image/png');
+     if(q!==at&&(!data||api.settle)){await ready(mode,q.state);at.src=canvas10(mode,q.state).toDataURL('image/png');}
      if(i%25===24)await new Promise(r=>setTimeout(r));
    }
    return copy;
  }
+ async function rewritten(v,test,change){
+   if(!holders(v,test).length)return v;
+   const copy=structuredClone(v),list=holders(copy,test);
+   for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
+   for(const [i,[at,mode]] of list.entries()){
+     const own=at.kind==='pro10'?at:at.pro;own.state=change(mode,own.state);
+     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state).toDataURL('image/png');}
+     if(i%25===24)await new Promise(r=>setTimeout(r));
+   }
+   return copy;
+ }
+ // A copy whose figures carry only what they show, as far as the studio allows it (`hidden` in studiji.js). Earlier steps too.
+ const found=(mode,state)=>{try{return Studiji.hidden(mode,state);}catch{return [];}};
+ const spare=(mode,state)=>found(mode,state).some(q=>q.cut);
+ const trimmed=(mode,state)=>{for(const q of Studiji.hidden(mode,state))q.cut?.(state);if(!valid(mode,state))throw Error('hidden');return state;};
+ const withoutHidden=v=>rewritten(v,spare,trimmed);
+ // Every figure of the work as it is now: the last one on each sheet and those on the board.
+ function figures(d){
+   const out=[],add=(place,m)=>{const items=Studiji.hiddenIn(m);if(items.length)out.push({name:place+' · '+(m.kind==='model'?'3D model':Studiji.name(m.kind==='pro10'?m.mode:m.kind)),items});};
+   for(const n of Papers.ids(d))add('List '+n,Papers.strokes(d,n).filter(s=>s.media).at(-1)?.media);
+   for(const [,p] of Board.visible(d.board||[]))if(p.pro)add('Platno',{kind:'pro10',...p.pro});
+   return out;
+ }
+ // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
+ const words=(items,cut)=>{
+   const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
+   if(!gone.length)return list(kept);
+   return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
+ };
+ const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
+ // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
+ async function ready(mode,state){await modules.get(mode)?.ready?.(state);}
+ // The same question for a caller that cannot wait (print from the browser menu).
+ const loaded=(mode,state)=>modules.get(mode)?.loaded?.(state)??true;
+ const TRIM='Izostavi ono što se ne vidi na slikama';
+ // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
+ function review(d,parent,cls=''){
+   const list=figures(d),any=holders(payload(d),spare).length>0;
+   // Earlier steps can carry what the latest figures do not.
+   const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
+   if(!list.length&&!any&&!earlier.length){
+     // Nothing was detected, which is not the same as nothing being there.
+     if(!holders(payload(d),()=>true).length)return null;
+     el('small',NOTE,el('div','',parent,'hid10'));return {box:null,update(){},checked:false};
+   }
+   const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
+   const lines=list.map(f=>[f,el('small','',box)]);let c=null;
+   if(!list.length){
+     const all=new Map();
+     for(const [at,mode] of earlier)for(const q of found(mode,(at.kind==='pro10'?at:at.pro).state))all.set(q.text,Studiji.name(mode));
+     if(all.size)el('small','Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.',box);
+   }
+   if(any)c=pick(TRIM,box,cls);
+   const note=el('small','',box);
+   const update=()=>{
+     for(const [f,line] of lines)line.textContent=f.name+': '+words(f.items,c?.checked);
+     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length?'Isto vrijedi za ranije korake. ':'')+NOTE;
+   };
+   update();return {box:c,update,get checked(){return !!c?.checked;}};
+ }
  const withoutData=(v,d=v)=>outgoing(v,d,false),withData=(v,d=v)=>outgoing(v,d,true);
  const TELL={stats:'Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',coding:'Kopija sadrži i prijepise iz Analize teksta: riječi ispitanika, i iz ranijih koraka, prije zamjene imena.'};
  const SENT={
-   stats:['Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.','Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.'],
+   stats:['Statistika ide bez tablice s odgovorima: primatelj vidi slike i nalaz. Točke na slici mogu pokazati pojedine odgovore.','Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.'],
    coding:['Analiza teksta ide bez prijepisa: primatelj vidi slike i nalaz, a riječi ispitanika ostaju na uređaju.','Uključeni su prijepisi iz Analize teksta: primatelj vidi riječi ispitanika i tvoje bilješke u tom studiju. Raniji koraci nose samo ono što i zadnji, bez imena koja si zamijenio.']
  };
  const kinds=d=>[...new Set(holders(d).map(q=>q[1]))];
@@ -97,8 +157,9 @@ const Pro10=(()=>{
  // What the recipient gets, in one text.
  const sent=(d,data)=>kinds(d).map(k=>SENT[k][data?1:0]).join(' ');
  // The one choice, always unticked at first.
- function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,withData,whole,sent,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
+ const choose=(parent,cls)=>pick(CHOICE,parent,cls);
+ return {held,hasData,withoutData,withData,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,whole,sent,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
@@ -207,6 +268,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(disposed||reviewing)return false;
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    if(op==='change'&&same(state)===latestText){repaint();return true;}
+   Ink.input.drop();
    const ok=add(Pro10.record(key,spec.lean?spec.lean(state,saved()):state,label,n,op));if(!ok)return false;
    sync();repaint();return true;
  }
@@ -214,7 +276,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
- function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
+ function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
