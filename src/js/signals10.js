@@ -759,7 +759,7 @@ function click(delay,accent){
    }
    if(v.time>=1024){stop();return;}
    if(start!=null&&metro.checked)while(nextTick<=v.time+.12){click(Math.max(0,(nextTick-v.time)*sec()),nextTick%4===0);nextTick++;}
-   if(start!=null)info.textContent=(v.play?'Reprodukcija':'Snimanje')+' · '+v.time.toFixed(1)+' doba';
+   if(start!=null)info.textContent=(v.play?'Reprodukcija':'Snimanje')+' · '+v.time.toFixed(1).replace('.',',')+' doba';
    paint();raf=requestAnimationFrame(frame);
  }
  const play=button(tools,'Sviraj',()=>{
@@ -803,7 +803,7 @@ function click(delay,accent){
    clear.disabled=downloadMidi.disabled=align.disabled=v.play||v.record||!s.notes.length;importMidi.disabled=v.play||v.record;
    layer.disabled=tempo.querySelector('input').disabled=v.play||v.record;
    picks.forEach((b,i)=>{b.setAttribute('aria-pressed',String(s.instrument===i));b.disabled=v.play||v.record;});
-   info.textContent=v.record?'Spremno · odsviraj prvu notu':'Nota · '+s.notes.length+'     Trajanje · '+(lengthOf(s)*sec()).toFixed(1)+' s';
+   info.textContent=v.record?'Spremno · odsviraj prvu notu':'Nota · '+s.notes.length+'     Trajanje · '+(lengthOf(s)*sec()).toFixed(1).replace('.',',')+' s';
  }
  layer.onchange=refresh;
  const keyAt=e=>{

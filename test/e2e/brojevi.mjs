@@ -157,6 +157,19 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       assert.equal((await h.saved(sold))[1], 4);
       await h.close();
     },
+    // The music studio only prints numbers: beats while recording and the length in seconds, with a comma.
+    async Glazba() {
+      const h = await open('music');
+      const info = h.page.locator('#contents .sigRead10');
+      const button = (name) => h.page.locator('#contents').getByRole('button', { name, exact: true });
+      await button('Snimi').click();
+      await h.page.keyboard.down('a'); await h.page.waitForTimeout(300);
+      assert.match(await info.textContent(), /^Snimanje · \d+,\d doba$/);
+      await h.page.keyboard.up('a');
+      await button('Završi snimanje').click();
+      assert.match(await info.textContent(), /Trajanje · \d+,\d s$/);
+      await h.close();
+    },
   };
   for (const [name, run] of Object.entries(scenarios)) {
     try { await run(); console.log('ok', locale, name); }
