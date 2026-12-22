@@ -18,12 +18,19 @@ const pw = await import('playwright');
 const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || await slobodnaVrata();
 const server = spawn('node', [join(root, 'scripts', 'serve.mjs'), '--dist'], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
-const browser = await pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+// Svaki prolaz ima svoj preglednik: Pyodide zauzme stotine megabajta, a drugi prolaz ne smije naslijediti memoriju prvoga.
+// Ništa se ne ponavlja. Kad preglednik ili stranica padne, Playwright javi samo da je cilj zatvoren: ispiši što je palo i gdje.
+let browser, korak = 'pokretanje', zatvaram = false;
+const otvori = () => pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const zatvori = async () => { zatvaram = true; await browser?.close(); };
 
 try {
   for (const [oznaka, viewport] of [['mob', { width: 390, height: 844 }], ['desk', { width: 1280, height: 800 }]]) {
+    browser = await otvori(); zatvaram = false; korak = oznaka + ' otvaranje';
+    browser.on('disconnected', () => { if (!zatvaram) console.error(`PAD preglednika (${ime}) kod: ${korak}`); });
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
     const page = await ctx.newPage(), greske = [], zahtjevi = [];
+    page.on('crash', () => console.error(`PAD stranice (${ime}) kod: ${korak}`));
     page.on('pageerror', (e) => greske.push(String(e)));
     await page.goto(`http://127.0.0.1:${port}/index.html`); await page.waitForTimeout(1500);
     await page.evaluate(() => startPro10('code'));
@@ -33,13 +40,14 @@ try {
     // Zahtjevi se broje tek kad je provjera nove inačice (sw.js) gotova: na sporom računalu stigne nakon otvaranja studija.
     await page.evaluate(async () => { const reg = await navigator.serviceWorker.ready; await reg.update(); });
     ctx.on('request', (r) => { if (!/^(blob|data):/.test(r.url())) zahtjevi.push(new URL(r.url()).pathname); });
-    const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
+    const primjer = async (n) => { korak = `${oznaka} ${n}`; await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
     const kraj = (uzorak = /^(Gotovo|Prekinuto|Pogreška)/) => page.waitForFunction((u) => new RegExp(u).test(document.querySelector('.pyStanje').textContent), uzorak.source, { timeout: 120000 });
     // Što učenik vidi nakon pokretanja; ulazi u poruku svakog pada, da se zna pravi razlog.
     const sadrzaj = () => page.evaluate(() => ['.pyStanje', '.pyGreska', '.pyIspis', '.pyDodatak'].map((q) => q + ': ' + document.querySelector(q).innerText.slice(0, 1500)).join('\n'));
     const preuzeto = (n) => gumb(n).waitFor({ timeout: 60000 }).catch(async () => assert.fail('preuzimanje nije završilo\n' + await sadrzaj()));
     // Natpis prethodnog pokretanja ne smije proći kao kraj novoga, a pogreška je kraj samo kad je test očekuje.
     const pokreni = async (tekst, pogreska = false) => {
+      if (tekst !== undefined) korak = `${oznaka} program: ${tekst.trim().slice(0, 60)}`;
       if (tekst !== undefined) await kod.fill(tekst);
       await stanje.evaluate((n) => { n.textContent = 'prije pokretanja'; }); await gumb('Pokreni').click();
       await kraj().catch(async () => assert.fail('pokretanje nije završilo\n' + await sadrzaj()));
@@ -53,12 +61,12 @@ try {
 
     // Bez klika nema preuzimanja; gumb pokazuje veličinu.
     await primjer('Python: prosjek ocjena (unos)');
-    await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor();
+    await gumb('Preuzmi dodatak Python (13,4 MB)').waitFor();
     assert.ok(await gumb('Pokreni').isDisabled()); assert.deepEqual(zahtjevi, []);
     await slika('dodatak');
-    await gumb('Preuzmi dodatak Python (13,2 MB)').click();
+    await gumb('Preuzmi dodatak Python (13,4 MB)').click();
     await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
-    assert.deepEqual(zahtjevi.splice(0), ['python.js', 'pyodide.asm.wasm', 'python_stdlib.zip'].map((f) => '/dodaci/python/314.0.8/' + f));
+    assert.deepEqual(zahtjevi.splice(0), ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip'].map((f) => '/dodaci/python/314.0.8/' + f));
 
     // Unos: (5 + 4 + 3) / 3 = 4, ručni račun. Program se nakon svakog unosa ponavlja.
     await gumb('Pokreni').click();
@@ -173,6 +181,7 @@ print(json.dumps(v))
     await prekidi({ paket: 1 }); assert.equal(await pokreni('print("cijelo")'), 'cijelo'); assert.equal(await broj('zivih'), 0);
     // Dok program čeka unos, u pozadini se priprema radnik za nastavak: i njegov prekid se nadoknadi, s istim unosima.
     const cekaUnos = async (q, pripravni = 1) => {
+      korak = `${oznaka} čeka unos ${JSON.stringify(q)}`;
       await prekidi({}); await kod.fill('a = input("a")\nprint("dobio", a)\nb = input("b")\nprint(a, b, "kraj")\n');
       await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1); await page.evaluate((q) => window.postavi(q), q);
       await kraj(/^Program čeka unos/); await page.waitForFunction((n) => window.prekinutih === n, pripravni, { timeout: 60000 });
@@ -182,7 +191,7 @@ print(json.dumps(v))
     assert.equal(await ispis.innerText().then((t) => t.trim()), 'a 1\ndobio 1'); await upisi('2'); await kraj(/^Gotovo/);
     assert.match(await ispis.innerText(), /1 2 kraj/); assert.equal(await broj('zivih'), 0);
     // Zaustavi na unosu nakon tog prekida, i odmah nakon ponovnog pokretanja: ništa se ne pokrene naknadno.
-    const miruje = async (sto) => { await page.waitForTimeout(1500); assert.equal(await stanje.innerText(), 'Zaustavljeno', sto); assert.equal(await broj('zivih'), 0, sto); };
+    const miruje = async (sto) => { korak = `${oznaka} ${sto}`; await page.waitForTimeout(1500); assert.equal(await stanje.innerText(), 'Zaustavljeno', sto); assert.equal(await broj('zivih'), 0, sto); };
     await cekaUnos({ paket: 1 }); await gumb('Zaustavi').click(); await miruje('Zaustavi na unosu');
     await cekaUnos({ paket: 1 }); await page.locator('.pyUnos input').fill('1');
     await page.evaluate(() => { const g = (n) => [...document.querySelectorAll('.proForm10 button')].find((b) => b.textContent === n); g('Unesi').click(); setTimeout(() => g('Zaustavi').click(), 0); }); await miruje('Zaustavi uz nastavak');
@@ -210,16 +219,16 @@ print(json.dumps(v))
       await kraj(/^(Prekinuto|Pogreška)/); const s = await stanje.innerText(); assert.match(await greska.innerText(), /dodatak uklonjen/);
       await page.waitForTimeout(1500); assert.equal(await stanje.innerText(), s); assert.equal(await broj('zivih'), 0); assert.ok(await gumb('Zaustavi').isDisabled());
     };
-    const ukloni = async () => { await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor(); };
+    const ukloni = async () => { await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,4 MB)').waitFor(); };
     if (oznaka === 'desk') {
     await cekaUnos({}, 0); await ukloni(); await upisi('1'); await bezNastavka();
-    await gumb('Preuzmi dodatak Python (13,2 MB)').click(); await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
+    await gumb('Preuzmi dodatak Python (13,4 MB)').click(); await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
     await prekidi({ kod: 1, drzi: true }); await kod.fill('while True:\n    pass\n'); await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1, null, { timeout: 60000 });
     await ukloni(); await page.evaluate(() => window.prekini()); await bezNastavka();
     } else await ukloni();
     assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ductura-dodatak-'))), []);
     assert.deepEqual(greske, []);
     console.log('ok python', oznaka);
-    await ctx.close();
+    await ctx.close(); await zatvori();
   }
-} finally { await browser.close(); server.kill(); }
+} finally { await zatvori(); server.kill(); }

@@ -87,10 +87,34 @@ test('dodaci: svaki ima otisak, veličinu i izvor s inačicom; veličina na gumb
     assert.match(k, /^[a-z]+$/, 'bez crtice: predmemorije dodataka brišu se po prefiksu');
     for (const f of d.datoteke) {
       assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(Number.isInteger(f.bajtova) && f.bajtova > 0);
-      if (f.ime !== 'python.js') assert.ok(f.izvor.startsWith('https://cdn.jsdelivr.net/') && f.izvor.includes(d.inacica), f.izvor);
+      assert.ok(f.izvor.startsWith('https://cdn.jsdelivr.net/') && f.izvor.includes(d.inacica), f.izvor);
     }
   }
   assert.equal(D.bajtova('sql'), 63692 + 688280); assert.equal(D.velicina('sql'), '0,75 MB');
+});
+
+test('Pyodide je na uređaju nepromijenjen, a import nestaje tek u tekstu radnika', async () => {
+  const Y = M['py-python'], jezgra = 'async function _m(o={}){if(o.node){await import("node:fs")}return [import.meta.url,o.x]}export default _m;\n';
+  const ucitaj = 'async function dt(o){return o.uvoz?import("a"):o.createPyodideModule(o)}export{dt as loadPyodide,U as version};\n//# sourceMappingURL=a.map\n';
+  const s = Y.skripta(ucitaj, jezgra), g = {}; vm.runInNewContext(s, g);
+  assert.doesNotMatch(s, /import\s*[(.]/);
+  assert.deepEqual(plain(await g.pokreniPyodide({ x: 5 })), ['https://ductura.invalid/', 5]);
+  await assert.rejects(g.pokreniPyodide({ node: 1 })); await assert.rejects(g.pokreniPyodide({ uvoz: 1 }));
+  assert.throws(() => Y.skripta('x', jezgra), /očekivani oblik/); assert.throws(() => Y.skripta(ucitaj, 'x'), /očekivani oblik/);
+});
+
+test('dodaci: stara inačica briše se samo ako je nijedna kartica ne koristi', async () => {
+  const D = M['py-dodaci'], ime = 'ductura-dodatak-python-', nova = ime + D.POPIS.python.inacica, brave = new Set([ime + '1.0']);
+  const kes = new Set([ime + '1.0', ime + '2.0', nova, 'ductura-dodatak-paketi-1.0', 'ductura-ljuska-1']), stari = {};
+  const okolina = { caches: { keys: async () => [...kes], has: async (n) => kes.has(n), delete: async (n) => kes.delete(n), open: async () => ({ match: async () => ({}) }) },
+    navigator: { locks: { request: async (n, o, f) => (o.ifAvailable ? f(brave.has(n) ? null : {}) : (brave.add(n), f({}))) } }, crypto: { subtle: {} }, URL,
+    location: { protocol: 'https:' }, document: { baseURI: 'https://x.invalid/', documentElement: { dataset: {} } } };
+  for (const k of Object.keys(okolina)) { stari[k] = Object.getOwnPropertyDescriptor(ctx, k); Object.defineProperty(ctx, k, { value: okolina[k], configurable: true, writable: true }); }
+  try {
+    assert.equal(await D.preuzeto('python'), true);
+    assert.deepEqual([...kes], [ime + '1.0', nova, 'ductura-dodatak-paketi-1.0', 'ductura-ljuska-1']); assert.ok(brave.has(nova), 'vlastita inačica je zauzeta');
+    ctx.navigator = {}; kes.add(ime + '3.0'); await D.preuzeto('python'); assert.ok(kes.has(ime + '3.0'), 'bez Web Locksa se ne briše');
+  } finally { for (const k of Object.keys(okolina)) if (stari[k]) Object.defineProperty(ctx, k, stari[k]); else delete ctx[k]; }
 });
 
 test('dodaci u buildu: datoteka s krivim otiskom ili veličinom ruši preuzimanje', async () => {

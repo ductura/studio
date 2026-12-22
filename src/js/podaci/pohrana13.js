@@ -174,6 +174,8 @@ export const Pohrana13=(()=>{
      if(opts.hadLog||st)segs.delete(range(id));
      return {mode:'legacy',commit(){state.delete(d);}};
    }
+   // record.strokes je živi popis rada: dok se transakcija upisuje, korisnik može dodati, poništiti ili ponoviti potez.
+   // Zato se ono što je upisano pamti sada, a ne u commit(). Inače bi potez vrijedio kao spremljen, a ne bi bio u bazi.
    const n=record.strokes.length,head={...record,strokes:[],_log13:{v:mark,n}};
    if(canAppend({id,strokes:record.strokes},st)&&st.n<=n){
      let starts=st.starts.slice(),small=st.small.slice();
@@ -188,11 +190,12 @@ export const Pohrana13=(()=>{
        }
      }
      pages.put(pack(head));
+     const added=record.strokes.slice(st.n,n),sigs=record.strokes.slice(Math.max(0,n-3)).map(sig);
      return {mode:'append',commit(){
        // Stanje se dopunjuje, ne gradi iznova: kopiranje cijelog popisa poteza bio bi mjerljiv trošak.
-       for(let i=st.n;i<n;i++)st.refs.push(record.strokes[i]);
+       for(const s of added)st.refs.push(s);
        st.n=n;st.starts=starts;st.small=small;
-       st.sigs=record.strokes.slice(Math.max(0,n-3)).map(sig);
+       st.sigs=sigs;
        state.set(d,st);
      }};
    }
@@ -202,7 +205,8 @@ export const Pohrana13=(()=>{
    segs.delete(IDBKeyRange.bound([id,starts.length],[id,Infinity]));
    for(let a=starts.length,b;a<n;a=b){b=a+1;if(!page(record.strokes[a]))while(b<n&&b<a+SEAL&&!page(record.strokes[b]))b++;segs.put({id,start:a,v:2,...encodeRange(record.strokes,a,b),count:b-a});starts.push(a);}
    pages.put(pack(head));
-   return {mode:'full',commit(){state.set(d,snapshotState({id,strokes:record.strokes},starts,[]));}};
+   const stored=snapshotState({id,strokes:record.strokes},starts,[]);
+   return {mode:'full',commit(){state.set(d,stored);}};
  }
  // Sastavlja rad iz glave i segmenata. unpack je Compact11.unpack.
  function assemble(head,segments,unpack,known=Draft.VERSION){

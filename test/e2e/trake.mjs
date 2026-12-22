@@ -19,6 +19,9 @@ mkdirSync(out, { recursive: true });
 const args = process.argv.slice(2).filter((a) => a !== '--lezece');
 const file = pathToFileURL(resolve(args[0] || join(root, 'dist', 'ductura-studio.html'))).href;
 const browser = await launch();
+// Kad preglednik ili stranica padne, Playwright javi samo da je cilj zatvoren: ispiši što je palo i gdje je test bio.
+let stage = 'pokretanje', closing = false;
+browser.on('disconnected', () => { if (!closing) console.error(`PAD preglednika (${PREGLEDNIK}) kod: ${stage}`); });
 const chromium = PREGLEDNIK === 'chromium';
 const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
@@ -199,6 +202,8 @@ async function phone(width, height, init) {
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`${width}x${height} pogreška stranice: ${e.message}`));
+  page.on('crash', () => console.error(`PAD stranice ${width}x${height} (${PREGLEDNIK}) kod: ${stage}`));
+  stage = `${width}x${height}`;
   // iPhone s urezom: sigurni umeci lijevo, desno i dolje (samo Chromium ih može oponašati).
   if (chromium && Math.max(width, height) >= 844 && width > height) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21, top: 0 } });
   await page.goto(file);
@@ -219,6 +224,7 @@ const work = async (page, label, name, selector, least, tag = '') => {
   if (r.over.length) problems.push(`${label}: rad prekriva ${r.over.join(', ')}`);
 };
 const buttons = async (page, label, scope, min) => {
+  stage = label;
   await settle(page);
   const r = await page.evaluate(check, scope), t = await page.evaluate(reachable, { scope, min });
   views++;
@@ -484,6 +490,7 @@ async function reachDown(page, label, id) {
 }
 
 for (const [size, v] of Object.entries(shares)) console.log(size, Object.entries(v).map(([k, n]) => `${k} ${Math.round(n * 100)} %`).join(', '));
+closing = true;
 await browser.close();
 for (const p of problems) console.error('FAIL', p);
 console.log(`${views} prikaza, problema: ${problems.length}`);

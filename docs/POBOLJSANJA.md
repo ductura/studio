@@ -141,6 +141,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Na radu s 5.000 poteza spremanje jednog poteza traje ispod 16 ms glavne niti; nakon prisilnog zatvaranja kartice usred crtanja izgubljen je najviše zadnji potez.
 
+**Dopuna (utrka pri spremanju).** Potez dodan ili ponovljen dok se prethodno spremanje još upisivalo vrijedio je kao spremljen, a nije bio u bazi. Rad je nakon ponovnog otvaranja završio među nečitljivim zapisima ili je umjesto novog poteza vratio poništeni. Sada se pamti samo ono što je stvarno upisano (`pohrana-utrka.mjs`, `pohrana13.test.mjs`). Već oštećeni zapisi ostaju među nečitljivima i mogu se izvesti.
+
 **Veličina.** L
 
 ### P-010 · P1 · Dvije kartice istog projekta stvaraju neočekivanu varijantu
@@ -150,6 +152,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 **Prijedlog.** BroadcastChannel("ductura-studio") javlja spremanja; kartica bez nespremljenih izmjena tiho učita novu verziju. navigator.locks po projektu: druga kartica otvara projekt samo za čitanje uz gumb "Preuzmi uređivanje".
 
 **Prihvat.** Dvije kartice istog projekta: druga prikazuje stanje "otvoreno drugdje", nakon preuzimanja nema nove varijante; izmjene iz jedne kartice vidljive su u drugoj unutar 1 s.
+
+**Dopuna (brza izmjena radova).** Otvaranje A, B, A u istoj kartici naišlo je na vlastitu bravu, pa je A ostao samo za čitanje. Zauzimanje i oslobađanje istog rada sada idu jedno za drugim (`kartice-utrka.mjs`).
 
 **Veličina.** M
 
@@ -1197,6 +1201,8 @@ Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, sl
 Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče potez, obriše dio ili umetne nova slika. Zalijepljeni odgovor čuva se na uređaju dok se crtež ne umetne. Čitač podnosi komentare, „početak” i velika slova u obliku. Izmjena natpisa ponovno računa raspored; ako je student elemente već ručno slagao, okvir raste, a ostali okviri istog crteža se odmiču. Uklanjanje elementa uklanja i njegove veze, u jednom koraku. Granica: odmiču se samo elementi istog crteža, a ne i drugi objekti na platnu.
 
 Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
+
+U CI-ju WebKit povremeno izgubi stranicu ili preglednik usred testa (`python.mjs`, `trake.mjs`, `preglednici.mjs`), a isti kod u drugom pokretanju prođe. Uzrok nije dokazan; moguće je opterećenje memorije. Zato `python.mjs` za svaki prolaz otvara novi preglednik, a `python.mjs` i `trake.mjs` pri padu ispišu što je palo i na kojem koraku. Ništa se ne ponavlja: pad i dalje ruši test.
 
 Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
 

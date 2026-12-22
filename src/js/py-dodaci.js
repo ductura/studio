@@ -3,15 +3,16 @@
 // build (scripts/dodaci.mjs, polje izvor) i za provjeru na uređaju. Dodatak se preuzima samo na klik, s vlastite
 // adrese, i sprema u zasebnu predmemoriju koju ažuriranje aplikacije ne dira. Datoteka s krivim otiskom se odbija.
 const PyDodaci=(()=>{
- const PYODIDE='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
+ const PYODIDE='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/',PYODIDE_NPM='https://cdn.jsdelivr.net/npm/pyodide@314.0.8/';
  const POPIS={
   sql:{naziv:'SQL',opis:'SQLite, baza podataka u pregledniku',inacica:'1.17.0',licenca:'sql.js: MIT · SQLite: javno dobro',datoteke:[
    {ime:'sql-wasm.js',bajtova:63692,sha256:'d6a9cc234ef1104c49d5c3756bc5c85e312213e9d072fdcdb4523089a51d0fcd',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.js'},
    {ime:'sql-wasm.wasm',bajtova:688280,sha256:'6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.wasm'},
   ]},
-  // python.js build složi iz dvije izvorne datoteke (scripts/dodaci.mjs), zato nema vlastitu adresu izvora.
+  // Datoteke Pyodidea (MPL 2.0) objavljuju se i spremaju nepromijenjene i svaka za sebe.
   python:{naziv:'Python',opis:'CPython 3.14 u pregledniku, Pyodide',inacica:'314.0.8',licenca:'Pyodide: MPL 2.0 · Python: PSF',datoteke:[
-   {ime:'python.js',bajtova:1068443,sha256:'9071fa86f569b80e0ca83e525fef76e2044d8bed56df42a698d12964808c70c2',izvor:''},
+   {ime:'pyodide.mjs',bajtova:17758,sha256:'1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70',izvor:PYODIDE_NPM+'pyodide.mjs'},
+   {ime:'pyodide.asm.mjs',bajtova:1250259,sha256:'22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972',izvor:PYODIDE_NPM+'pyodide.asm.mjs'},
    {ime:'pyodide.asm.wasm',bajtova:9597892,sha256:'e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329',izvor:PYODIDE+'pyodide.asm.wasm'},
    {ime:'python_stdlib.zip',bajtova:2545550,sha256:'2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28',izvor:PYODIDE+'python_stdlib.zip'},
   ]},
@@ -39,8 +40,20 @@ const PyDodaci=(()=>{
  // Samostalna datoteka (file://) nema ni predmemoriju ni vlastitu adresu s dodacima.
  const dostupno=()=>typeof caches!=='undefined'&&!!globalThis.crypto?.subtle&&/^https?:$/.test(location.protocol)&&!('portable' in document.documentElement.dataset);
  const otisak=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+ // Kartica koja koristi dodatak drži zajedničku bravu njegove inačice dok je otvorena. Nakon ažuriranja aplikacije stara se
+ // inačica briše samo ako je nitko ne drži; bez Web Locksa to se ne može znati, pa ostaje dok je korisnik ne ukloni.
+ const drzane=new Set();
+ function drzi(ime){
+  const l=globalThis.navigator?.locks;if(!l||drzane.has(ime))return;
+  drzane.add(ime);l.request(ime,{mode:'shared'},()=>new Promise(()=>{})).catch(()=>drzane.delete(ime));
+ }
+ async function pocisti(k){
+  const l=globalThis.navigator?.locks;if(!l)return;
+  for(const n of await caches.keys())if(n.startsWith(PREFIKS+k+'-')&&n!==spremnik(k)&&!drzane.has(n))await l.request(n,{ifAvailable:true},b=>b?caches.delete(n):false);
+ }
  async function preuzeto(k){
   if(!dostupno())return false;
+  drzi(spremnik(k));await pocisti(k).catch(()=>{});
   if(!await caches.has(spremnik(k)))return false;
   const c=await caches.open(spremnik(k));
   for(const f of POPIS[k].datoteke)if(!await c.match(adresa(k,f)))return false;
