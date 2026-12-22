@@ -281,11 +281,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
  }
- function mount(){
+ function mount(refused=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,history:saved,size:()=>size});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,history:saved,size:()=>size,refused});
    sync();repaint();
  }
  function restore(again){
@@ -293,9 +293,10 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(j===undefined||reviewing)return;
    state=structuredClone(full(frames[j].media.state));spec.renew?.(state,saved());
    const ok=commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo');if(!ok)state=structuredClone(full(latest()));
-   const box=view.closest('#dialog'),y=box?.scrollTop;mount();if(box)box.scrollTop=y;
-   // Mounting clears the message, so a refusal is said again and brought into view.
-   if(!ok){report((again?'Ponavljanje':'Poništavanje')+' nije spremljeno: povijest ovog rada je puna.');box?.querySelector('.proAlert10')?.scrollIntoView({block:'nearest'});}
+   const box=view.closest('#dialog'),y=box?.scrollTop,why=ok?'':(again?'Ponavljanje':'Poništavanje')+' nije spremljeno: povijest ovog rada je puna.';
+   mount(why);if(box)box.scrollTop=y;
+   // Mounting clears the message, so a refusal is said again. A studio that shows `refused` itself keeps the student in place.
+   if(why){report(why);if(!spec.refused)box?.querySelector('.proAlert10')?.scrollIntoView({block:'nearest'});}
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){
@@ -330,7 +331,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!d.studio)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
+   // A field still being typed in gets no `change` when the dialog closes; the studio saves it first.
+   cleanup?.closing?.();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
  window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);

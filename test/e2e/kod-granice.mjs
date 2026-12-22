@@ -124,8 +124,9 @@ await part('na granici povijesti Poništi kaže da nije spremljeno', async () =>
   await open(60); await tab('Tekst'); await page.waitForSelector('.kodP');
   await box.getByRole('button', { name: 'Odlomak 1, odaberi cijeli' }).tap(); await box.locator('.kodPick .kodChip').first().tap();
   await page.evaluate(() => { window.realSize = Compact11.size; Compact11.size = () => 5e7; });
-  await head('Poništi promjenu');
-  const said = box.locator('.proAlert10'); assert.match(await said.innerText(), /Poništavanje nije spremljeno/); assert.ok(await inView(said));
+  const y = await page.evaluate(() => { const d = document.getElementById('dialog'); d.scrollTop = 300; return d.scrollTop; });
+  await box.getByRole('button', { name: 'Poništi promjenu', exact: true }).evaluate((e) => e.click()); assert.equal(await page.evaluate(() => document.getElementById('dialog').scrollTop), y, 'student ostaje na mjestu');
+  assert.match(await alarm().innerText(), /Poništavanje nije spremljeno/); assert.ok(await inView(alarm()));
   await page.evaluate(() => { Compact11.size = window.realSize; });
 });
 await part('Poništi ponovno označi naziv koji je citat', async () => {
@@ -136,6 +137,34 @@ await part('Poništi ponovno označi naziv koji je citat', async () => {
   });
   await head('Poništi promjenu');
   assert.equal(await page.evaluate(() => doc.strokes.findLast((q) => q.media?.mode === 'coding').media.state.codes[0].quote), 1);
+});
+const reopen = async () => { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#dialog').open); await page.evaluate(() => openPro10('coding', doc)); await page.waitForSelector('#dialog .kodTabs'); };
+const pick = (label) => box.getByLabel('Prijepis', { exact: true }).selectOption({ label });
+await part('svaki prijepis ima svoj nacrt, a upisano ostaje kad se studio odmah zatvori', async () => {
+  await two(); await tab('Tekst'); await page.waitForSelector('.kodP'); await hit('Uredi tekst'); await field('Tekst prijepisa').fill('Ana: PRVI NACRT.');
+  await tab('Ulomci'); await box.getByRole('button', { name: 'Otvori u tekstu', exact: true }).nth(1).tap(); await hit('Uredi tekst'); await field('Tekst prijepisa').fill('Iva: DRUGI NACRT.');
+  await reopen(); await tab('Tekst'); assert.equal(await field('Tekst prijepisa').inputValue(), 'Iva: DRUGI NACRT.'); await hit('Odustani');
+  await pick('Prvi'); assert.equal(await field('Tekst prijepisa').inputValue(), 'Ana: PRVI NACRT.'); await hit('Odustani');
+  await hit('Dodaj prijepis'); await field('Zalijepi prijepis').fill('Ivo: Zalijepljeno.'); await field('Naziv prijepisa').fill('Treći'); await reopen(); await hit('Dodaj prijepis');
+  assert.equal(await field('Zalijepi prijepis').inputValue(), 'Ivo: Zalijepljeno.'); assert.equal(await field('Naziv prijepisa').inputValue(), 'Treći'); await hit('Odustani');
+  await field('Naziv').fill('Prvi razgovor'); await field('Naziv').blur(); await field('Bilješka uz prijepis').fill('Zapisano pa odmah zatvoreno.'); await reopen();
+  assert.equal(await field('Naziv').inputValue(), 'Prvi razgovor'); assert.equal(await field('Bilješka uz prijepis').inputValue(), 'Zapisano pa odmah zatvoreno.');
+});
+await part('uz uključene podatke ni naziv govornika ne nosi citat uklonjenog razgovora', async () => {
+  await page.evaluate(() => {
+    const K = KodJezgra, s = K.blank(); K.addDoc(s, 'Prvi', 'Ana: Nikad nisam platila kaznu na vrijeme.', ['Ana']); const b = K.addDoc(s, 'Drugi', 'Iva: Sve je u redu.', ['Iva']);
+    b.speakers[0].n = 'Nikad nisam platila kaznu'; const c = K.addCode(s, 'Kod').id; K.addMark(s, b.id, c, 5, 8);
+    const d = newDoc(false); d.studio = 'coding'; useDoc(d, 'ink'); storeDoc(d); d.strokes.push(Pro10.record('coding', K.lean(s, []), 'a', 1, 'start')); openPro10('coding', d);
+  });
+  await page.waitForSelector('.kodP'); await hit('Ukloni prijepis'); await hit('Ukloni ga i sve njegove oznake'); await tab('Izvoz');
+  await box.getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)').check();
+  const [csvFile] = await Promise.all([page.waitForEvent('download'), box.locator('.proTools10').getByRole('button', { name: 'Ulomci', exact: true }).click()]);
+  const text = readFileSync(await csvFile.path(), 'utf8'); assert.match(text, /Sve|odlomak 1/); assert.doesNotMatch(text, /platila/);
+});
+await part('nešifrirana kopija za dijeljenje kaže što ide kad su podaci uključeni', async () => {
+  await two(); await page.keyboard.press('Escape'); await page.evaluate(() => plainCopy8(doc, () => {}, () => {}));
+  assert.match(await box.innerText(), /Analiza teksta ide bez prijepisa/); await box.getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)').check();
+  assert.match(await box.innerText(), /Uključeni su prijepisi iz Analize teksta/); assert.doesNotMatch(await box.innerText(), /ide bez prijepisa/);
 });
 assert.deepEqual(errors, []);
 await browser.close();

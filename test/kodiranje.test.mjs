@@ -337,3 +337,12 @@ test('preostale izmjene: množina i „najviše”', () => {
   const at = (left) => K.space(42e6 - left * 1000, 1000);
   assert.match(at(4), /stane još najviše oko 4 izmjene\./); assert.match(at(1), /oko 1 izmjena\./); assert.match(at(12), /oko 12 izmjena\./); assert.match(at(0), /oko 0 izmjena\./);
 });
+
+test('uređivanje i zamjena imena koji bi prerezali bilješke spojenih ulomaka odbijaju se prije ikakve izmjene', () => {
+  const s = K.blank(), d = K.addDoc(s, 'Prvi', 'Ana: Jučer je Ana Marić došla.', ['Ana']), c = K.addCode(s, 'Kod').id;
+  for (const [w, note] of [['Ana Marić', 'x'], ['Marić', 'y']]) { const i = d.text.indexOf(w); K.addMark(s, d.id, c, i, i + (w === 'Marić' ? w.length : 3)); s.marks.find((m) => d.text.slice(m.a, m.b) === (w === 'Marić' ? w : 'Ana')).memo = note.repeat(2500); }
+  assert.equal(s.marks.length, 2);
+  const before = JSON.stringify(s);
+  assert.throws(() => K.replace(s, [['Ana Marić', 'Osoba 1']]), /dulje od 4000/); assert.equal(JSON.stringify(s), before);
+  assert.throws(() => K.edit(s, s.docs[0], 'Ana: Jučer je netko došla.\nPetra: Da.\nPetra: Ne.'), /dulje od 4000/); assert.equal(JSON.stringify(s), before);
+});

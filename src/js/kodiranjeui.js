@@ -80,14 +80,14 @@ const example=()=>[0,1,2].map(i=>{const s=initial();if(!i)s.marks=s.marks.filter
 // ---------- files ----------
 // Words of respondents leave only with `open`. Without it transcripts are I1, I2 and so on, a passage is a place, and quotations that
 // the student wrote into a definition or a note are left out.
-const place=(q,open)=>(q.from===q.to?'odlomak '+q.from:'odlomci '+q.from+' do '+q.to)+(open&&q.who.length?', '+q.who.join(', '):'');
+const place=(q,open,h=t=>t)=>(q.from===q.to?'odlomak '+q.from:'odlomci '+q.from+' do '+q.to)+(open&&q.who.length?', '+q.who.map(h).join(', '):'');
 function sheets(s,open,memos,old=[]){
  const h=open?K.gone(old,[s]):K.hider(s,old),name=c=>h(open?c.name:K.label(c)),docs=s.docs.map((d,i)=>open?h(d.name):'I'+(i+1)),m=K.matrix(s),t=K.together(s),list=K.tree(s),at=new Map(list.map(q=>[q.c.id,q])),here=s.docs.every(d=>d.text!==undefined);
  const passages=here?K.passages(s,new Set(s.codes.map(c=>c.id))):[];
  const book={head:['Broj','Kod','Definicija','Kad se koristi','Kad se ne koristi','Ulomaka',...(memos?['Bilješka']:[])],rows:list.map((q,i)=>[q.no,name(q.c),h(q.c.def),h(q.c.yes),h(q.c.no),t.n[i][i],...(memos?[h(q.c.memo)]:[])])};
  const matrix={head:['Kod',...docs,'Ukupno'],rows:[...m.rows.map(r=>[r.no+' '+name(r.c),...r.n,r.sum]),['Svi ulomci',...m.totals,m.sum]]};
  const pairs={head:['Kod',...t.rows.map(r=>r.no)],rows:t.rows.map((r,i)=>[r.no+' '+name(r.c),...t.n[i]])};
- const cited={head:['Kod','Prijepis','Mjesto','Riječi',...(open?['Ulomak']:[]),...(memos?['Bilješka']:[])],rows:list.flatMap(q=>passages.filter(p=>p.m.c===q.c.id)).map(p=>[at.get(p.m.c).no+' '+name(at.get(p.m.c).c),docs[s.docs.indexOf(p.d)],place(p,open),K.words(p.text),...(open?[p.text]:[]),...(memos?[h(p.m.memo||'')]:[])])};
+ const cited={head:['Kod','Prijepis','Mjesto','Riječi',...(open?['Ulomak']:[]),...(memos?['Bilješka']:[])],rows:list.flatMap(q=>passages.filter(p=>p.m.c===q.c.id)).map(p=>[at.get(p.m.c).no+' '+name(at.get(p.m.c).c),docs[s.docs.indexOf(p.d)],place(p,open,h),K.words(p.text),...(open?[p.text]:[]),...(memos?[h(p.m.memo||'')]:[])])};
  const g=K.agree(s),agree={head:['Kod','Oba','Samo prvi','Samo drugi','Nijedan','Slaganje (%)','Kapa'],rows:g.rows.map(r=>[r.no+' '+name(r.c),r.both,r.one,r.two,r.none,num(100*r.po,1),num(r.k,3)])};
  return {book,matrix,pairs,cited,agree,g,docs,said:K.said(s,m,t),name,h,passages,list};
 }
@@ -108,7 +108,7 @@ function word(s,open,memos,old){
  if(x.g.rows.length){p('Slaganje dvaju kodera','h2');for(const t of agreed(x.g,x.docs,s))p(t);table(x.agree,[2.6,.8,1,1.1,1,1.2,1.3]);}
  p('Ulomci po kodovima','h2');
  for(const q of x.list){const own=x.passages.filter(v=>v.m.c===q.c.id);if(!own.length)continue;p(q.no+' '+x.name(q.c),'h3');
-  for(const v of own){if(open)p(v.text,'blockquote');p(x.docs[s.docs.indexOf(v.d)]+', '+place(v,open)+' ('+K.pl(K.words(v.text),'riječ','riječi','riječi')+')');if(memos&&v.m.memo)p('Bilješka: '+x.h(v.m.memo));}}
+  for(const v of own){if(open)p(v.text,'blockquote');p(x.docs[s.docs.indexOf(v.d)]+', '+place(v,open,x.h)+' ('+K.pl(K.words(v.text),'riječ','riječi','riječi')+')');if(memos&&v.m.memo)p('Bilješka: '+x.h(v.m.memo));}}
  if(memos)for(const [i,d] of s.docs.entries())if(d.memo)p('Bilješka uz '+x.docs[i]+': '+x.h(d.memo));
  return WordFile.create(out);
 }
@@ -116,7 +116,9 @@ const csv=(q,name)=>download(new Blob([Format13.csv(q.head,q.rows,3)],{type:'tex
 
 // ---------- screen ----------
 const sizes=new WeakMap();// the size of each saved step, counted once
- let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,editing=null,filter='';
+ let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,filter='';
+// Texts being edited, one for each transcript. They stay, as the pasted text does, when the studio is closed.
+const drafts=new Map();
  // The text being edited outlives the screen (undo builds it again); it is dropped when saved or given up.
 const PAGE=60;
 function table(parent,name,q){
@@ -137,10 +139,12 @@ function mount(api){
  const row=(parent,cls='')=>el('div','',parent,'f10row '+cls),group=(title,parent)=>{const b=el('section','',parent,'statBox');el('h3',title,b);return b;};
  const act=(parent,name,fn,cls='')=>btn(name,()=>attempt(fn),'f10action '+cls,parent);
  const field=(name,parent)=>el('label',name,parent,'f10field');
+ // What is typed in a field that saves on `change` is saved also when the studio closes before that.
+ const pending=new Set(),keep=(e,fn)=>{e.addEventListener('input',()=>pending.add(e));e.onchange=()=>{pending.delete(e);attempt(fn);};};
  function select(name,options,value,fn,parent){const l=field(name,parent),e=el('select','',l);e.setAttribute('aria-label',name);for(const [v,t] of options)el('option',t,e).value=String(v);e.value=String(value);e.onchange=()=>attempt(()=>fn(+e.value));return e;}
  function check(name,value,fn,parent){const l=el('label','',parent,'statCheck kodCheck'),e=el('input','',l);e.type='checkbox';e.checked=value;el('span',name,l);e.onchange=()=>attempt(()=>fn(e.checked));return e;}
- function input(name,value,parent,max,fn){const l=field(name,parent),e=el('input','',l);e.type='text';e.value=value;e.maxLength=max;e.autocomplete='off';e.setAttribute('aria-label',name);if(fn)e.onchange=()=>attempt(()=>fn(e));return e;}
- function area(name,value,parent,max,fn){const l=field(name,parent),e=el('textarea','',l,'kodArea');e.value=value;e.maxLength=max;e.setAttribute('aria-label',name);if(fn)e.onchange=()=>attempt(()=>fn(e.value.trim()));return e;}
+ function input(name,value,parent,max,fn){const l=field(name,parent),e=el('input','',l);e.type='text';e.value=value;e.maxLength=max;e.autocomplete='off';e.setAttribute('aria-label',name);if(fn)keep(e,()=>fn(e));return e;}
+ function area(name,value,parent,max,fn){const l=field(name,parent),e=el('textarea','',l,'kodArea');e.value=value;e.maxLength=max;e.setAttribute('aria-label',name);if(fn)keep(e,()=>fn(e.value.trim()));return e;}
  // The first press asks, the second does it.
  function twice(parent,name,sure,fn){const b=act(parent,name,()=>{if(b.dataset.sure){fn();return;}b.dataset.sure='1';b.textContent=sure;});b.onblur=()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=name;}};return b;}
  const say=t=>{view.parentElement.querySelector('.kodAlert')?.remove();report(t);el('p',t,tools,'kodAlert').setAttribute('role','alert');};
@@ -161,7 +165,7 @@ function mount(api){
    throw new K.Problem('');
   };
  const D=()=>K.doc(s,docId),missing=()=>s.docs.some(d=>d.text===undefined);
- const here=()=>doc.id+'/'+paperID,unsaved=d=>editing&&d&&editing.at===here()&&editing.id===d.id&&editing.value!==editing.base?editing:null;
+ const here=()=>doc.id+'/'+paperID,slot=d=>here()+'/'+d.id,unsaved=d=>{const q=d&&drafts.get(slot(d));return q&&q.value!==q.base?q:null;};
  const codes=()=>K.tree(s),options=list=>list.map(q=>[q.c.id,'\u2003'.repeat(q.depth)+q.no+' '+q.c.name]);
  const badge=(q,parent)=>{const b=el('span',q.no,parent,'kodNo');b.style.background=SWATCH[q.c.col];return b;};
  const at=new Map();const where=d=>{if(!at.has(d.key))at.set(d.key,K.starts(d.text));return at.get(d.key);};
@@ -286,7 +290,7 @@ function mount(api){
   return StatJezgra.decode(b);
  }
  function addForm(){
-  draft??={text:'',name:'',off:new Set(),asks:null};
+  if(draft?.at!==here())draft={at:here(),text:'',name:'',off:new Set(),asks:null};
   const guess=()=>{const sure=K.speakers(draft.text);draft.off=new Set(K.speakers(draft.text,true).filter(n=>!sure.includes(n)));draft.asks=null;};
   const b=group('Novi prijepis',tools);el('p','Svaki redak je odlomak. Ime i dvotočka na početku retka označavaju govornika, npr. „Ispitanica: ...”.',b);
   const t=area('Zalijepi prijepis',draft.text,b,2e6);t.classList.add('kodPaste');
@@ -318,7 +322,7 @@ function mount(api){
  function editForm(){
   const d=D(),b=group('Uredi tekst: '+d.name,tools);el('p','Kodovi ostaju na svojim riječima. Govornika promijeni na početku retka. Novi govornik prepoznaje se kad se njegovo ime ponovi.',b);
   // What is typed stays while the student looks at another tab.
-  const kept=unsaved(d)||(editing={at:here(),id:d.id,base:K.written(d),value:K.written(d),off:new Set()});
+  const kept=unsaved(d)||{base:K.written(d),value:K.written(d),off:new Set()};drafts.set(slot(d),kept);
   const t=area('Tekst prijepisa',kept.value,b,2e6);t.classList.add('kodPaste','kodTall');
   // An ordinary sentence with a colon can look like a label, so new speakers are shown before saving and can be unticked.
   const off=kept.off,found=el('div','',b,'statPreview');found.setAttribute('role','status');let delay=0;
@@ -329,9 +333,9 @@ function mount(api){
   },250);};
   const r=row(b);
   act(r,'Spremi tekst',()=>attempt(()=>{
-   const x=K.edit(s,d,t.value,off);save('Uređen tekst');editing=null;mode='';sel=null;build();
+   const x=K.edit(s,d,t.value,off);save('Uređen tekst');drafts.delete(slot(d));mode='';sel=null;build();
    (x.lost||x.check?say:report)('Tekst je spremljen.'+(x.added.length?' Dodani govornici: '+x.added.join(', ')+'.':'')+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer se njihove riječi više ne mogu sa sigurnošću pronaći: '+x.gone.map(([n,k])=>'„'+n+'” ('+k+')').join(', ')+'.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
-  }),'statMain');act(r,'Odustani',()=>{editing=null;go('text');});
+  }),'statMain');act(r,'Odustani',()=>{drafts.delete(slot(d));go('text');});
   if(kept.value!==K.written(d)){t.oninput();if(kept.base!==K.written(d))el('p','Prijepis se promijenio otkad si počeo uređivati. Spremanjem vraćaš upisani tekst, a Odustani ga odbacuje.',b,'kodHint');}
  }
  function namesForm(){
@@ -345,7 +349,7 @@ function mount(api){
    if(find.rows.length)act(list2,'Zamijeni označeno',()=>attempt(()=>{
     // A draft written before the replacement would bring the real names back.
     const open=s.docs.find(unsaved);if(open)throw new K.Problem('Najprije spremi ili odbaci uređeni tekst prijepisa „'+open.name+'”, pa ponovi zamjenu.');
-    const n=K.replace(s,find.rows.filter(q=>q.on).map(q=>[q.f,q.to]));save('Zamijenjena imena');editing=null;find=null;sel=null;build();report('Zamijenjeno: '+n+'. Potraži i nadimke, mjesta i ustanove.');}),'statMain');
+    const n=K.replace(s,find.rows.filter(q=>q.on).map(q=>[q.f,q.to]));save('Zamijenjena imena');for(const d of s.docs)drafts.delete(slot(d));find=null;sel=null;build();report('Zamijenjeno: '+n+'. Potraži i nadimke, mjesta i ustanove.');}),'statMain');
   }
   act(row(b),'Natrag na tekst',()=>{find=null;go('text');});
   const p=group('Što ostaje na uređaju',panel);el('p','Raniji koraci na uređaju i dalje sadrže stara imena, pa zamjenu možeš poništiti. Sadrže ih i kopije koje čuvaš za sebe.',p);el('p','U datoteke za druge stara imena ne ulaze, ni kad uključiš podatke.',p);
@@ -441,13 +445,16 @@ function mount(api){
   add('h2','Analiza teksta');for(const t of x.said)add('p',t);if(!has){const f=el('span','\u200b',editor);f.dataset.fig=n;f.contentEditable='false';}
   add('h3','Knjiga kodova');const ul=document.createElement('ul');editor.appendChild(ul);for(const q of x.book.rows)add('li',q[0]+' '+q[1]+(q[2]?': '+q[2]:'')+' ('+K.pl(q[5],'ulomak','ulomka','ulomaka')+')',ul);
   if(x.g.rows.length)for(const t of agreed(x.g,x.docs,s))add('p',t);
-  if(open)for(const q of x.list){const own=x.passages.filter(v=>v.m.c===q.c.id);if(!own.length)continue;add('h3',q.no+' '+x.name(q.c));for(const v of own){add('blockquote',v.text);add('p',x.docs[s.docs.indexOf(v.d)]+', '+place(v,true));}}
+  if(open)for(const q of x.list){const own=x.passages.filter(v=>v.m.c===q.c.id);if(!own.length)continue;add('h3',q.no+' '+x.name(q.c));for(const v of own){add('blockquote',v.text);add('p',x.docs[s.docs.indexOf(v.d)]+', '+place(v,true,x.h));}}
   add('p','').appendChild(document.createElement('br'));recordText('figure');refreshArt(n);report('Dodano na kraj teksta u bilježnici.');
  }
  build();
- return ()=>{clearTimeout(waiting);document.removeEventListener('selectionchange',selected);tabs.remove();view.hidden=false;root.classList.remove('kod','kodWide');sel=null;draft=null;find=null;mode='';picked.clear();};
+ if(api.refused)el('p',api.refused,tools,'kodAlert').setAttribute('role','alert');
+ const cleanup=()=>{clearTimeout(waiting);document.removeEventListener('selectionchange',selected);tabs.remove();view.hidden=false;root.classList.remove('kod','kodWide');sel=null;find=null;mode='';picked.clear();};
+ cleanup.closing=()=>{for(const e of [...pending])if(e.isConnected)e.onchange();};
+ return cleanup;
 }
 Studiji.exporter('coding',s=>{if(s.closed)return toast(CLOSED+' u ovaj prikaz.');csv(sheets(s,false,false).matrix,'Matrica kodova');});
-registerStudio10('coding',{initial,valid:s=>s?.closed!==undefined?K.validClosed(s):K.valid(s),mount,paint,closed:K.closed,share:K.share,renew:K.flag,lean:K.lean,whole:K.whole,settle:K.settle,example,describe:s=>{const m=K.model(s);return {title:m.title+'. '+m.said.join(' ')+(s.closed?' '+CLOSED+'.':''),head:['Kod',...m.cols],rows:m.rows.map((r,i)=>[r,...m.cells[i].map(String)])};}});
+registerStudio10('coding',{refused:true,initial,valid:s=>s?.closed!==undefined?K.validClosed(s):K.valid(s),mount,paint,closed:K.closed,share:K.share,renew:K.flag,lean:K.lean,whole:K.whole,settle:K.settle,example,describe:s=>{const m=K.model(s);return {title:m.title+'. '+m.said.join(' ')+(s.closed?' '+CLOSED+'.':''),head:['Kod',...m.cols],rows:m.rows.map((r,i)=>[r,...m.cells[i].map(String)])};}});
 if(typeof module!=='undefined')module.exports={initial,example,sheets,agreed,word,SWATCH,LINE};
 })();

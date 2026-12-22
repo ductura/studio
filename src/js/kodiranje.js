@@ -196,7 +196,9 @@ const KodJezgra=(()=>{
   s.marks=kept;return {lost:lost.length,check,gone:[...gone]};
  }
  function setText(s,d,text,who,list=changes(d.text,text)){
-  const r=remap(s,d,text,list);d.text=text;d.who=who;d.n=text.length;d.key=key(text,who);join(s);return r;
+  // Passages that come to touch join their notes; when those would not fit, nothing changes.
+  const was=s.marks,r=remap(s,d,text,list);try{join(s,s.marks,true);}catch(e){s.marks=was;throw e;}
+  d.text=text;d.who=who;d.n=text.length;d.key=key(text,who);return r;
  }
 
  // Labels of an edited text that would become new speakers: not in the text before, and either repeated or a usual word for one.
@@ -209,8 +211,9 @@ const KodJezgra=(()=>{
   const {text,who}=parse(raw,names);room(s,d,text.length);const used=new Set(who),to=names.map((_,i)=>i<known.length?i:-1);
   const added=names.filter((_,i)=>i>=known.length&&used.has(i));
   added.forEach((n,i)=>{to[names.indexOf(n)]=known.length+i;});
+  const r=setText(s,d,text,who.map(i=>i<0?i:to[i]));
   d.speakers.push(...added.map(n=>({n:n.slice(0,L.speaker),q:ASKS.test(n)})));
-  return {...setText(s,d,text,who.map(i=>i<0?i:to[i])),added};
+  return {...r,added};
  }
 
  // ---------- state ----------

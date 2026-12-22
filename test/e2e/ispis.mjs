@@ -38,7 +38,7 @@ await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (pa
     useDoc(d, 'both'); window.print = () => { dispatchEvent(new Event('beforeprint')); window.shown = document.getElementById('print13').cloneNode(true); window.ready = [...document.querySelectorAll('#print13 img')].every((i) => i.complete && i.naturalWidth); };
     return keys;
   });
-  assert.equal(keys.length, 14);
+  assert.equal(keys.length, 15);
   await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.shown);
   const r = await page.evaluate(() => {
