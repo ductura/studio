@@ -991,6 +991,18 @@ Stanje, dio 2 (tablice): umetanje iz ploče „Umetni”, redci i stupci, zaglav
 
 Mobitel na boku: ploče „Boja i marker”, „Umetni” i „Uredi tablicu” otvaraju se uz stupac alata i ne prelaze zaslon (`test/e2e/trake.mjs --lezece`, svijetli i tamni papir). Rad koji uz tablicu i boje ima Statistiku i crtež uz AI alat i dalje izlazi bez podataka i s oznakom podrijetla (`test/e2e/tekst.mjs`, tijek „zajedno”).
 
+### P-089 · P1 · Zvuk uz bilješke
+
+**Problem i dokaz.** Na predavanju student ne stigne zapisati sve, a poslije ne zna što je predavač govorio dok je nastajala pojedina rečenica ili skica. Potezi i izmjene teksta već imaju vrijeme nastanka, pa ih je moguće povezati sa zvukom.
+
+**Prijedlog.** Snimanje zvuka na uređaju dok student piše ili crta; dodir na rečenicu ili potez pušta zvuk iz tog trenutka, a pri slušanju su istaknute bilješke nastale tada.
+
+**Prihvat.** Snimanje kreće samo na dodir, vidi se cijelo vrijeme i staje jednim dodirom. Pad, zatvorena kartica i puna pohrana ne gube snimljeno. Veza nikad ne pokazuje na krivi trenutak: ako se ne zna, kaže da nema zvuka. Zvuk ne napušta uređaj osim ručnim izvozom.
+
+**Veličina.** L
+
+**Stanje (prvi dio: pohrana i snimanje).** Napravljeno: odgođena skupina `zvuk`, vlastita baza (`docs/MODEL-PODATAKA.md`, 9.1), snimanje sa stankom, oporavak nakon pada, rad pri punoj pohrani, slušanje sa skokom, izvoz i brisanje samo zvuka. Zvuk nije u paketu, kopijama ni prijenosu, i dijalozi to kažu. Na mobitelu na boku Zvuk je u ladici s tri točke, a traka snimanja je prvi redak i skraćuje rad umjesto da ga prekrije. Zatvaranje kartice pita kad god je dio zvuka samo u memoriji, i u stanci. Snimanje je automatski provjereno u Chromiumu i Firefoxu, a u WebKitu sve osim snimanja. Poznata granica: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`). Povezivanje s bilješkama je drugi dio.
+
 ### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
 
 **Problem i dokaz.** Računalo pokaže rezultat ili cijeli postupak, ali studentu koji je račun napravio sam ne kaže u kojem je retku skrenuo.

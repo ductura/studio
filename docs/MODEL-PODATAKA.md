@@ -10,10 +10,12 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | --- | --- | --- |
 | IndexedDB `ductura.skice.v1`, verzija 2 | skladište `pages`, ključ `id` | jedan projekt po retku, spremljen kroz `Compact11.pack` |
 | IndexedDB `ductura.skice.v1.recovery.v11` | skladišta `list`, `data`, `removed` | kontrolne kopije projekata (odjeljak 9) |
+| IndexedDB `ductura.skice.v1.zvuk`, verzija 1 | skladišta `snimke`, `dijelovi`, `komadi` | zvuk uz bilješke (odjeljak 9.1); u zapisu projekta nema traga o njemu |
 | localStorage `ductura.skice.v1` | id zadnjeg otvorenog projekta ili `sample` | nastavak rada |
 | localStorage `ductura.skice.v1.settings` | `{grid, light, shorten, input}` | postavke papira i unosa |
 | localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
+| localStorage `ductura.skice.v1.zvuk` | `1` | na uređaju je snimano, pa ljuska provjerava prekinute snimke; ako nedostaje, pri pokretanju se vraća kad baza zvuka postoji |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
 | localStorage `ductura.studio.pogreske13` | prsten od 50 zapisa | lokalni zapis pogrešaka (odjeljak 10) |
@@ -243,6 +245,22 @@ Katalog (`list`) i sadržaj (`data`) su odvojeni, da popis ne dekodira sve verzi
 | `size` | veličina u bajtovima |
 
 Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestane mjesta uklanjaju se najstarije (`Recovery11.eviction`). Brisanje projekta ostavlja zapis u `removed` samo s id-om, bez naziva i sadržaja. Vraćanje stvara novi projekt s `lineage11.label = 'Oporavak'`; izvornik se ne dira.
+
+### 9.1. Zvuk uz bilješke (`ZvukSpremnik`, P-089)
+
+Zvuk je u zasebnoj bazi iz tri razloga: baza radova ostaje verzija 3 i stari se radovi otvaraju bez promjene; pokretanje aplikacije čita cijelu bazu radova u memoriju, a predavanje od dva sata ima oko 45 MB; kontrolne kopije, paket, šifrirana kopija i prijenos nastaju iz zapisa projekta, pa zvuk ne mogu ni sadržavati ni udvostručiti.
+
+| Skladište | Ključ | Sadržaj |
+| --- | --- | --- |
+| `snimke` (indeks `note`) | `id` | `{id, note, name, at, state}`; `note` je id projekta, `state` je `snima`, `gotova` ili `prekinuta` |
+| `dijelovi` | `[rec, n]` | neprekinut odsječak: `{rec, n, start, sure, end, bytes, count, mime}` |
+| `komadi` | `[rec, part, n]` | `{rec, part, n, data}`, `data` je `ArrayBuffer` |
+
+`start`, `sure` i `end` su po satu uređaja, isto kao `at` poteza i izmjena. `end` je zadnji primljeni komad, a `sure` trenutak do kojeg su komadi stizali na vrijeme, dakle dokle veza sata i mjesta u zvuku sigurno vrijedi. Stanka, prekid mikrofona, skok sata i svakih 20 minuta počinju novi dio.
+
+Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
+
+Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri slušanju i izvozu slaže datoteku s trajanjem i kazalom. Trajno brisanje projekta briše i njegov zvuk; snimke bez projekta ne brišu se same.
 
 ## 10. Lokalni zapis pogrešaka
 

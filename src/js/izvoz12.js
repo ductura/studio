@@ -262,6 +262,7 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ Bilj13.bezZvuka(foot);
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;

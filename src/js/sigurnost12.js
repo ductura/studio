@@ -7,11 +7,13 @@ const Privatnost12=(()=>{
  const dataFlow=[
    'Studio nema korisničkih računa, praćenja ni telemetrije. Rad i njegova povijest ostaju na uređaju dok ih sam ne odlučiš prenijeti.',
    'Kad Studio otvoriš preko weba, preglednik može preuzeti datoteke aplikacije, uključujući fontove, s iste web-adrese. To nije prijenos sadržaja rada.',
+   'Mikrofon se uključuje samo kad u prozoru Zvuk uz bilješku pokreneš snimanje. Traka snimanja vidi se cijelo vrijeme, stanka i zaustavljanje isključuju mikrofon. Zvuk ostaje na uređaju i ne pretvara se u tekst.',
    'Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije. Upit za crtež uz AI alat kopiraš sam: ono što zalijepiš u drugi alat dobiva pružatelj tog alata i za to vrijede njegovi uvjeti.'
  ];
  const stores=[
    ['IndexedDB ductura.skice.v1','Bilješke, skice, platna, povijest izmjena, obrisani dijelovi, komentari mentora i uvezene datoteke (u bazi radova).'],
    ['IndexedDB ductura.skice.v1.recovery.v11','Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB).'],
+   ['IndexedDB ductura.skice.v1.zvuk','Zvuk snimljen uz bilješke, s vremenom početka i kraja. Nalazi se samo ovdje: nije dio rada, kontrolnih kopija ni izvoza rada.'],
    ['localStorage','Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka, geste i nedovršeni opis za crtež uz AI alat (ključevi koji počinju s ductura.skice.v1, req7. i studio13.).'],
    ['Predmemorija service workera (ductura-studio-…)','Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika.'],
    ['Dodaci za izvršavanje koda (ductura-dodatak-…)','Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite ili Python. Nema sadržaja korisnika i možeš je ukloniti.']
@@ -23,6 +25,7 @@ const Privatnost12=(()=>{
    ['Završni rezultat, Odabrane faze, Obrana, Portfelj','Samostalni HTML s odabranim tekstom i slikama. Bez privatnog naziva projekta, vremena rada i komentara. Šalješ ga sam.'],
    ['Word, slika, OBJ, MIDI, CSV, IPYNB, SVG','Samo sadržaj tog rada u tom obliku, bez povijesti.'],
    ['Potpuna reprodukcija (.json)','Cijeli rad s poviješću, tek nakon zahtjeva i prihvata primatelja. Statistika ide kao slika i nalaz; podaci (odgovori) ulaze samo ako ih sam uključiš.'],
+   ['Zvuk uz bilješku (.m4a, .webm)','Samo zvuk jedne snimke, na tvoj zahtjev. Nijedan drugi izvoz ni prijenos ne sadrži zvuk.'],
    ['Zahtjev i prihvat suglasnosti (.json)','Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada.']
  ];
  const fonts=[
@@ -40,7 +43,8 @@ const Privatnost12=(()=>{
  async function wipe(){
    const result={databases:0,keys:0,caches:0};
    try{if(typeof db!=='undefined'&&db){db.close();Platno.db=null;}}catch{}
-   const names=new Set([session,session+'.recovery.v11']);
+   try{if(localStorage.getItem(session+'.zvuk'))await zvukOcisti13();}catch{}
+   const names=new Set([session,session+'.recovery.v11',session+'.zvuk']);
    try{for(const x of await indexedDB.databases())if(x.name)names.add(x.name);}catch{}
    for(const name of names){
      await new Promise(resolve=>{
@@ -76,7 +80,7 @@ function privatnost12(){
 }
 function obrisi12(){
  const box=modal('Obriši sve podatke','privatnost12');
- el('p','Briše se sve što je Studio spremio na ovom uređaju: svi radovi i njihova povijest, kontrolne kopije Oporavka, postavke i predmemorija aplikacije. To se ne može poništiti.',box);
+ el('p','Briše se sve što je Studio spremio na ovom uređaju: svi radovi i njihova povijest, snimljeni zvuk, kontrolne kopije Oporavka, postavke i predmemorija aplikacije. To se ne može poništiti.',box);
  el('p','Prije brisanja spremi ono što želiš zadržati.',box);
  const keep=el('div','',box,'priv12Actions');
  btn('Izvezi trenutnu bilješku',()=>{try{exportNote();}catch{}},'minor',keep);

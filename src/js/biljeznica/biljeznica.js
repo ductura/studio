@@ -411,7 +411,7 @@ function plainCopy8(d,back,run){
   el('strong',d.name,b,'name8');
   Board.tell(d,b);
   el('p','Datoteka .json nije šifrirana. Svatko tko je dobije može je pročitati bez koda. Zadana je šifrirana kopija (.dkopija).',b);
-  el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);
+  el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);Bilj13.bezZvuka(b);
   // Sharing goes to someone else, so it asks about collected answers; a copy for oneself has them and says so.
   const ask=run&&Pro10.hasData(payload(d)),label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);

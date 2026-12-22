@@ -248,6 +248,7 @@ const Ux13=(()=>{
    ['Studiji','studio odaberi',()=>studios()],
    ['Platno','beskonačno platno ploča',()=>boardOpen()],
    ['Crtež uz AI alat','dijagram toka organigram mentalna mapa vremenska crta ai upit',()=>aiCrtez()],
+   ['Zvuk uz bilješku','snimi snimanje predavanje mikrofon audio slušaj',()=>zvuk13()],
    ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
    ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
    ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],

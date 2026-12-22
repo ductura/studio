@@ -33,7 +33,7 @@ history/<id>.json                     neobavezno: povijest bloka, samo ako ju je
 
 ## Što paket nikad ne sadrži
 
-Studio u paket stavlja samo blokove koje je student označio. Nema imena studenta, naziva projekta, putanja ni naziva datoteka s uređaja, komentara mentora ni obrisanih dijelova teksta i skica. Povijest se dodaje samo ako student uključi „Uključi povijest nastanka odabranih blokova”, i to samo za odabrane blokove.
+Studio u paket stavlja samo blokove koje je student označio. Nema imena studenta, naziva projekta, putanja ni naziva datoteka s uređaja, komentara mentora, snimljenog zvuka ni obrisanih dijelova teksta i skica. Povijest se dodaje samo ako student uključi „Uključi povijest nastanka odabranih blokova”, i to samo za odabrane blokove.
 
 `createPackage` ne čita ništa iz projekta: sprema točno ono što primi. Nazivi priloga moraju odgovarati `^[a-z0-9][a-z0-9._-]{0,63}$`, pa se u njih ne može provući putanja.
 
