@@ -12,7 +12,7 @@ const Zvuk13=(()=>{
  const NO_EXPORT='Zvuk ostaje samo na ovom uređaju i ne pretvara se u tekst. Ne ulazi u paket za Ducturu, u šifriranu ni nešifriranu kopiju, ni u prijenos na drugi uređaj. Ako ga želiš sačuvati drugdje, izvezi ga ovdje kao zvučnu datoteku.';
  const LOCKED=iOS?'Na iPhoneu i iPadu drži Studio otvoren i zaslon uključen. Kad se zaslon zaključa, prijeđeš u drugu aplikaciju ili stigne poziv, sustav može zaustaviti mikrofon. Snimljeno do tada ostaje spremljeno, a za nastavak treba tvoj dodir.'
    :'Dok snimaš, drži Studio otvoren i zaslon uključen. U pozadini ili na zaključanom zaslonu sustav može zaustaviti mikrofon. Snimljeno do tada ostaje spremljeno.';
- let unlock=null,wake=null,timer=0,phase='mir',bar=null,rescued=null,player=null,listening=null,errorText='';
+ let recovering=null,unlock=null,wake=null,timer=0,phase='mir',bar=null,rescued=null,player=null,listening=null,errorText='';
 
  // ----- okolina snimača -----
  function mime(){
@@ -52,6 +52,7 @@ const Zvuk13=(()=>{
    if(doc===sample)useDoc(newDoc(false));
    if(typeof Kartice13!=='undefined'&&Kartice13.readOnly(doc)){errorText='Rad je otvoren u drugoj kartici. Uređuj ovdje pa snimaj.';return false;}
    stopListening();
+   await recovering?.catch(()=>{});
    if(!await lock()){errorText='Druga kartica Studija već snima zvuk.';return false;}
    const note=doc;
    try{
@@ -241,9 +242,12 @@ const Zvuk13=(()=>{
  addEventListener('beforeunload',e=>{if(ACTIVE.includes(phase)&&(phase!=='stanka'||recorder.status().memory)){e.preventDefault();e.returnValue='';}});
 
  // Nakon pada ili zatvaranja: zvuk je već u bazi, treba samo reći da je tu.
- async function recover(){
-   if(phase!=='mir'||await elsewhere())return;
-   const rows=await ZvukSpremnik.recover();if(!rows.length)return;
+ // Brava se drži dok spašavanje traje: inače bi snimka započeta u međuvremenu u drugoj kartici bila proglašena prekinutom.
+ function recover(){return recovering||=rescue().finally(()=>{recovering=null;});}
+ async function rescue(){
+   if(phase!=='mir'||unlock||!await lock())return;// druga kartica snima ili upravo spašava
+   let rows;try{rows=await ZvukSpremnik.recover();}finally{unlock?.();unlock=null;}
+   if(!rows.length)return;
    const r=rows[0],name=docs.get(r.note)?.name||r.name;
    rescued={note:r.note,text:'Snimanje je bilo prekinuto. Spašeno je '+clock(length(r))+' zvuka'+(name?' uz „'+name+'”':'')+'.'};draw();
  }

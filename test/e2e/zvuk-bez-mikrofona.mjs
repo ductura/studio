@@ -103,6 +103,17 @@ try {
   });
   assert.deepEqual(ostalo, [true, ['ostaje'], ['ostaje']]);
   ok('ostaci bez snimke se čiste');
+
+  // Dok jedna kartica spašava, druga ne smije početi snimati: njezinu bi novu snimku spašavanje proglasilo prekinutom.
+  const brava = await page.evaluate(async () => {
+    const held = async () => (await navigator.locks.query()).held.filter((l) => /zvuk/i.test(l.name)).length, real = ZvukSpremnik.recover, during = [];
+    ZvukSpremnik.recover = async () => { during.push(await held()); const r = await real(); during.push(await held()); return r; };
+    const before = await held(); await Zvuk13.recover(); ZvukSpremnik.recover = real;
+    await new Promise((r) => setTimeout(r, 50));
+    return [before, ...during, await held()];
+  });
+  assert.deepEqual(brava, [0, 1, 1, 0]);
+  ok('spašavanje drži bravu snimanja');
   assert.deepEqual(errors, []);
 } catch (e) {
   await page?.screenshot({ path: join(out, 'zvuk-bez-pad.png') }).catch(() => {});
