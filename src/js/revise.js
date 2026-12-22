@@ -278,8 +278,11 @@ async function openRetake10(d,q,example=false,previous=null){
      showMentor9(d,{topic:q.id,index:Mentor9.filtered(d,q.id).findIndex(e=>e.kind==='revision'&&e.edition===v.id)});
    }catch(e){status.textContent=e.message==='size'?'Nema mjesta za još jedno izdanje. Spremi kopiju.':'Provjeri sadržaj dorade pa pokušaj ponovno.';}
  }
- stopRevise10=()=>{live=false;cancelAnimationFrame(raf);flush();window.removeEventListener('pagehide',flush);};
- window.addEventListener('pagehide',flush);
+ // Kao u studijima (Pro10): u pozadinu i pri ponovnom učitavanju upis ne čeka odgodu, a dok traje, pita se za ostanak.
+ const hidden=()=>{if(document.hidden)flush();};
+ const leaving=e=>{flush();if(pending.has(d.id)){e.preventDefault();e.returnValue='';}};
+ stopRevise10=()=>{live=false;cancelAnimationFrame(raf);flush();window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);};
+ window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',leaving);document.addEventListener('visibilitychange',hidden);
  draw();
  if(origin.png){
    try{

@@ -127,6 +127,27 @@ try {
     assert.equal(JSON.stringify(await stored(page)).split('SLOG').length, 2, 'composed word stored once');
     await context.close();
   }
+  for (const way of ['hidden', 'reload', 'back', 'x']) { // The answer in a revision has its own delayed save.
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await context.addInitScript(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}'));
+    const page = await open(context);
+    await page.evaluate(async () => {
+      close(); await Ucitavanje.zaDokument({ editions: [], strokes: [] }); Kuke.useDoc(newDoc(false), 'both');
+      const v = { id: 'proba', title: 'Proba', slides: [{ label: 'Faza', text: 'Izmišljeni tekst', png: '' }], comments: [] };
+      doc.editions = [v]; Mentor9.sync(doc, v, 'created', Date.now() - 2000);
+      v.comments.push({ id: 'k1', slide: 0, text: 'Izmišljeni komentar.', x: null, y: null, done: false }); Mentor9.sync(doc, v, 'imported', Date.now() - 1000);
+      storeDoc(); await openRetake10(doc, doc.mentoring.at(-1));
+    });
+    await page.locator('#revAnswer10').focus();
+    await page.keyboard.type('odgovor KRAJ');
+    await WAYS[way](page);
+    // Shorter than the save delay when the app goes to the background.
+    await page.waitForTimeout(way === 'hidden' ? 100 : 700);
+    const answers = await page.evaluate(() => new Promise((ok) => { const q = db.transaction('pages').objectStore('pages').getAll(); q.onsuccess = () => ok(JSON.stringify(q.result.map((r) => Compact11.unpack(r).retakes || []))); }));
+    assert.match(answers, /odgovor KRAJ/, 'revision answer · ' + way);
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
   { // Another tab takes the work over while a field still has focus: the value goes with it.
     const { context, page, field } = await studio('circuit', 'Otpor u Ω');
     const other = await open(context);
