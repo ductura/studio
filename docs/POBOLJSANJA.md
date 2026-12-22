@@ -1125,7 +1125,9 @@ Studio Statistika, drugi dio (studio i sučelje): trinaesti studio `stats`. `src
 
 Studio Statistika, treći dio: ANOVA za ponovljena mjerenja (Mauchly, Greenhouse-Geisser, Huynh-Feldt, parovi s Holmovom prilagodbom), Friedmanov test (Kendallov W, parovi Wilcoxonovim testom) i McNemarov točan test, provjereni prema statsmodelsu, pingouinu i scipyju; vodič sada vodi do njih, pa od navedenog nedostaje samo logistička regresija. Pri promjeni analize varijable se biraju po razini mjerenja (hi-kvadrat više ne nudi brojčanu varijablu dok postoji kategorija), a izbor korisnika ostaje ako odgovara. Ogledni podaci dobili su tri izmišljene varijable: Odgođeni test, Plan učenja prije i Plan učenja poslije.
 
-Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu. Drugi studiji i dalje u paket stavljaju cijelo stanje.
+Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu.
+
+Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, upisi na drugoj kartici). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
 
 Pitanje „Imaš li radove u samostalnoj datoteci Studija?” stajalo je kao plutajuća traka preko rada (P-014 je tražio samo pitanje pri prvom pokretanju); sada je na početnom zaslonu bez radova, a prijenos ostaje i u „Kopija bilježnice”.
 

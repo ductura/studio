@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Ono što se ne vidi na slici studija: piše prije izvoza, a uz kvačicu ne izlazi ni jednim putem. Oznaka se traži u bajtovima.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/skriveno-izvoz.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { file, launch, out, waitStorage } from './podaci-pomocno.mjs';
+
+const TRIM = 'Izostavi ono što se ne vidi na slikama', MARK = 'TajnaOznaka';
+mkdirSync(out, { recursive: true });
+const browser = await launch();
+for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    window.shared = []; Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ files }) => { window.shared.push(...files); } });
+  });
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  // Sedam listova i platno; svaka oznaka je na mjestu koje slika ne pokazuje. Rez ne smije promijeniti sliku.
+  const pictures = await page.evaluate(async (mark) => {
+    await Ucitavanje.treba('studiji', 'veza', 'izvoz', 'pregled');
+    const make = {
+      graphic: (s) => { s.pages.push(structuredClone(s.pages[0])); s.pages.at(-1).items.find((v) => v.type === 4).text = mark; },
+      anatomy: (s) => { s.hide = true; s.points[0].name = mark; }, art: (s) => { s.layers[1].visible = false; s.layers[1].name = mark; },
+      cinema: (s) => { s.shots[2].name = mark; }, code: (s) => { s.files[1].body = mark; }, math: (s) => { s.racun.mat.A[0][0] = mark; }, arch: (s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; },
+    };
+    const d = newDoc(false), same = {}; d.name = 'Mapa'; let n = 0;
+    for (const [id, change] of Object.entries(make)) {
+      const s = Pro10.get(id).initial(); change(s); d.strokes.push(Pro10.record(id, s, 'Korak', ++n));
+      const c = structuredClone(s); for (const q of Studiji.hidden(id, s)) q.cut?.(c);
+      same[id] = canvas10(id, s).toDataURL() === canvas10(id, c).toDataURL();
+      if (id === 'graphic') window.board = s;
+    }
+    useDoc(d, 'ink'); storeDoc(d); await addProBoard10(d, canvas10('graphic', window.board), 'graphic', window.board); close();
+    // Isti crtež nosi i podrijetlo iz AI alata: izostavljanje skrivenog ne smije ga ukloniti.
+    const ai = (id) => ({ id, tool: 'Izmišljeni alat', at: 1766400000000, prompt: 'Nacrtaj plakat' });
+    d.strokes[0].media.ai = [ai('ai-list')]; d.board.findLast((e) => e.item?.pro).item.ai = ai('ai-platno'); storeDoc(d); window.work = d; return same;
+  }, MARK);
+  assert.deepEqual(pictures, { graphic: true, anatomy: true, art: true, cinema: true, code: false, math: true, arch: true }, 'kod mijenja samo broj datoteka');
+  const box = page.locator('#dialog'), button = (name) => box.getByRole('button', { name, exact: true }).first(), trim = box.getByLabel(TRIM);
+  const saves = async (name) => { const [d] = await Promise.all([page.waitForEvent('download'), button(name).click()]); return readFileSync(await d.path()); };
+  const fits = async () => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth <= d.clientWidth + 1; }), 'izlazi iz zaslona');
+  const check = (name, bytes, may) => { assert.equal(bytes.includes(MARK), may, name + ' ' + width); console.log(width, name, bytes.length, may ? 'oznaka je unutra' : 'bez oznake'); };
+
+  await page.evaluate(() => izvoz12(work)); await page.waitForSelector('.izList12 input');
+  assert.equal(await trim.isVisible(), false, 'izbor se nudi tek uz odabran blok');
+  for (const c of await page.locator('.izList12 input').all()) await c.check();
+  let text = await box.innerText();
+  for (const t of [/Još \d stranic\S+ koj\S+ se ne vid\S+ na slici/, /Nazivi skrivenih oznaka/, /1 skriveni sloj/, /Nazivi slojeva/, /Još 2 kadra/, /Još 1 datoteka koja nije otvorena/, /Matrice i sustavi/, /Još 1 etaža/, /Studio s platna · Grafički dizajn/]) assert.match(text, t);
+  assert.doesNotMatch(text, /Grafički dizajn[^\n]*3D/); assert.equal(await trim.isChecked(), false); await fits();
+  await page.screenshot({ path: join(out, 'skriveno_paket_' + width + '.png') });
+  check('paket', await saves('Spremi paket'), true);
+  await trim.check(); assert.doesNotMatch(await box.innerText(), /TajnaOznaka/);
+  const cut = await saves('Spremi paket'); check('paket uz izbor', cut, false);
+  const read = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.filter((q) => q.data.source?.mode).map((q) => [q.kind, q.data.source.mode, Pro10.valid(q.data.source.mode, q.data.source.state)]), r.blocks.find((q) => q.kind === 'code').data.files.length, r.blocks.filter((q) => q.data.source?.mode === 'graphic').map((q) => [q.data.ai?.[0].tool, q.data.ai?.[0].prompt, /navedeno: iz AI alata/.test(q.title), q.data.source.state.pages.length])]; }, [...cut]);
+  assert.deepEqual(read[3], [1, 2].map(() => ['Izmišljeni alat', 'Nacrtaj plakat', true, 1]), 'skriveno je izostavljeno, a podrijetlo iz AI alata ostaje');
+  assert.equal(read[0], true); assert.equal(read[2], 1); assert.equal(read[1].length, 7); assert.ok(read[1].every((q) => q[2] && (q[0] === 'model') === (q[1] === 'arch')), JSON.stringify(read[1]));
+
+  for (const on of [false, true]) {
+    await page.evaluate(() => { window.shared.length = 0; useDoc(work); return deviceMenu(); }); await button('Podijeli nešifrirani JSON').click();
+    assert.match(await box.innerText(), /List 1 · Grafički dizajn: Još/); if (on) await trim.check(); await fits();
+    if (on) assert.match(await box.innerText(), /List 1 · Grafički dizajn: izostavljeno/); else await page.screenshot({ path: join(out, 'skriveno_json_' + width + '.png') });
+    await box.getByRole('checkbox').first().check(); await button('Izvezi nešifriranu kopiju').click(); await page.waitForFunction(() => window.shared.length === 1);
+    check('dijeljeni JSON' + (on ? ' uz izbor' : ''), Buffer.from(await page.evaluate(() => window.shared[0].text())), !on);
+  }
+  await page.evaluate(() => plainCopy8(work)); assert.equal(await trim.count(), 0, 'vlastita kopija ostaje cijela');
+  for (const on of [false, true]) {
+    const tab = async () => { await page.evaluate(() => share11(work)); await box.locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11'); };
+    await page.evaluate(() => localStorage.removeItem('req7.' + work.id)); await tab();
+    if (on) { await trim.click(); await page.waitForFunction(() => /izostavljeno/.test(document.getElementById('dialog').innerText)); }
+    const ask = JSON.parse(await saves('Izvezi zahtjev')); await tab(); assert.equal(await trim.isChecked(), on, 'otvoreni zahtjev čuva izbor');
+    await fits(); if (on) await page.screenshot({ path: join(out, 'skriveno_puna_' + width + '.png') });
+    await box.locator('.shFlow11 input[type=file]').setInputFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' })) });
+    await box.getByLabel(/^Pristajem izvesti/).check(); check('puna reprodukcija' + (on ? ' uz izbor' : ''), await saves('Izvezi punu povijest'), !on);
+  }
+  for (const on of [false, true]) {
+    await page.evaluate(() => { useDoc(work); return consent7(work); }); if (on) await trim.check();
+    await page.waitForFunction(() => { const b = [...document.querySelectorAll('#dialog button')].find((q) => q.textContent === 'Izvezi zahtjev'); return b && !b.disabled; });
+    const ask = JSON.parse(await saves('Izvezi zahtjev')); const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Uvezi prihvat primatelja').click()]);
+    await chooser.setFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' })) });
+    await box.getByLabel(/^Pristajem izvesti/).check(); check('pristup nastavnika' + (on ? ' uz izbor' : ''), await saves('Izvezi punu povijest'), !on);
+  }
+  assert.ok(await page.evaluate((m) => JSON.stringify(payload(work)).includes(m), MARK), 'rad na uređaju ostaje cijel'); assert.deepEqual(errors, []);
+  await ctx.close();
+}
+await browser.close();
+console.log('skriveno-izvoz: svi putovi provjereni');

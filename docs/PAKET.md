@@ -141,6 +141,8 @@ Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG a
 
 Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
 
+Ostali studiji: `source.state` je cijelo stanje. Uz izbor „Izostavi ono što se ne vidi na slikama” iz njega su uklonjeni dijelovi koje slika ne pokazuje, a stanje i dalje prolazi provjeru studija. Slika s platna iz studija koji nije 3D sada je blok vrste `image`, a ne `model`.
+
 ## Podrijetlo iz AI alata (`data.ai`)
 
 Odluka vlasnika: nastavnik uz crtež vidi i upit koji je složio Studio, a student prije slanja vidi što je uključeno. Ovdje piše što sučelje Ducture čita i prikazuje te što ne smije zaključiti. Točke označene s „prijedlog Studija” nisu dio te odluke i o njima odlučuje repozitorij Ducture.
