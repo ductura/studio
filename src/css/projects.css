@@ -158,6 +158,8 @@
 #dialog[data-page=project11] .dialogHead h2{display:none}
 #dialog[data-page=project11] #contents{gap:18px}
 .hPath11{min-height:46px;padding-right:49px}
+/* Natrag i Zatvori stoje iznad retka putanje, pa im redak ostavlja mjesto. */
+#dialog[data-page=project11]:has(.back13:not([hidden])) .hPath11{padding-right:150px}
 .pathOpt11{margin-left:auto}
 .hPath11>.ic{width:14px;color:var(--c-999999)}
 .hPath11>.hBtn11{max-width:25%}
@@ -231,6 +233,10 @@
  #dialog[data-page=project11] .dialogHead{right:15px;top:9px}
  #dialog[data-page=project11] #contents{gap:11px}
  .hPath11{gap:6px}
+ #dialog[data-page=project11] .hPath11{flex-wrap:wrap}
+ #dialog[data-page=project11] .back13{justify-content:center;width:44px;padding:0}
+ #dialog[data-page=project11] .back13 span{display:none}
+ #dialog[data-page=project11]:has(.back13:not([hidden])) .hPath11{padding-right:104px}
  .hPath11>.hBtn11{max-width:none}
  #dialog .hPath11 .pathOpt11 button.hBtn11{padding:0 10px;min-height:37px}
  .hPath11 .pathOpt11 .hBtn11:not(:last-child) span{display:none}
