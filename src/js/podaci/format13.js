@@ -5,15 +5,15 @@ export const Format13=(()=>{
  const round=(n,d=2)=>{const r=Number(Number(n).toFixed(d));return Object.is(r,-0)?0:r;};
  // Broj za CSV: decimalni zarez, bez razdvajanja tisućica.
  const csvNumber=(n,d=2)=>String(round(n,d)).replace('.',',');
- const csvCell=v=>{
-  if(typeof v==='number')return Number.isFinite(v)?csvNumber(v):'';
+ const csvCell=(v,d=2)=>{
+  if(typeof v==='number')return Number.isFinite(v)?csvNumber(v,d):'';
   const t=String(v??'');
   // Ćelije koje počinju znakom formule ne smiju se izvršiti u Excelu.
   const safe=/^[=+\-@\t\r]/.test(t)?"'"+t:t;
   return /[";\r\n]/.test(safe)?'"'+safe.replaceAll('"','""')+'"':safe;
  };
  // Razdjelnik ; i decimalni zarez; BOM da Excel prepozna UTF-8.
- const csv=(header,rows)=>'\ufeff'+[header,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n')+'\r\n';
+ const csv=(header,rows,d=2)=>'\ufeff'+[header,...rows].map(r=>r.map(v=>csvCell(v,d)).join(';')).join('\r\n')+'\r\n';
  const coef=n=>String(round(n)).replace('.',',');
  // Članovi oblika [koeficijent, ostatak]; vraća "x² − 2" bez 1x, bez 0x i bez "+ -".
  function terms(list){
