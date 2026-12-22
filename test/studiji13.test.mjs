@@ -437,6 +437,10 @@ test('medicina: provjera znanja broji točne odgovore, više oznaka, vlastita sl
   assert.equal(f.quizScore(points, answers), 8);
   assert.equal(f.quizScore(points, []), 0);
   assert.equal(f.quizScore(points, names), 10);
+  // točka na kraju odgovora nije pogreška; sama točka nije odgovor
+  assert.equal(f.quizScore(points, names.map((n) => n + '.')), 10);
+  assert.equal(f.quizScore(points, ['Lubanja .', '.']), 1);
+  assert.equal(f.quizScore(points, ['Lubanja. ']), 1, 'razmak iza točke s tipkovnice na telefonu');
   assert.ok(f.validBg(undefined));
   assert.ok(f.validBg('data:image/jpeg;base64,/9j/4AAQ'));
   assert.ok(!f.validBg('data:text/html;base64,AAAA'));
