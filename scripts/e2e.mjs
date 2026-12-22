@@ -21,6 +21,9 @@ export const PREGLEDNICI = {
     'node test/e2e/ucitavanje.mjs',
     // Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
     'node test/e2e/povijest.mjs 20',
+    // Red transakcija i brava ovisi o motoru.
+    'node test/e2e/pohrana-utrka.mjs',
+    'node test/e2e/kartice-utrka.mjs',
     // Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
     { samo: 'webkit', naredba: 'node test/e2e/trake.mjs --lezece' },
     { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },
