@@ -1,67 +1,140 @@
-// Seeded workings for Statika nosača: correct ones in several ways of rounding, and the same lines with one mistake each.
-// Its own statics (simple beam and cantilever), no code of the studio.
+// Seeded workings for Statika nosača: correct ones as a student writes them, rounding every step and carrying the rounded
+// numbers on, and wrong ones with a value or a load at least 5 % off. Its own statics, no code of the studio.
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 const trim = (s) => s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
-export const MODES = {
+const MODES = {
   d1: (v) => v.toFixed(1), d2: (v) => v.toFixed(2),
   s3: (v) => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2),
 };
-const member = { a: 0, b: 1, E: 210, A: 28.48, I: 1943 };
+export const KINDS = ['simple', 'cantilever', 'overhang', 'inclined', 'truss', 'frame', 'gerber', 'continuous'];
 
-export function cases(seed, count) {
-  const r = rng(seed), pick = (list) => list[Math.floor(r() * list.length)], tenth = (lo, hi) => Math.round((lo + r() * (hi - lo)) * 10) / 10, out = [];
+const member = (a, b, more) => ({ a, b, E: 210, A: 28.48, I: 1943, ...more });
+const node = (x, y, s = 0, more) => ({ x, y, s, ...more });
+const uniform = (i, L, q) => ({ k: 'q', i, d1: 0, d2: L, q1: q, q2: q, dir: 0 });
+const force = (i, d, v, g = -90) => ({ k: 'F', at: 'm', i, d, v, g });
+
+export function cases(seed, count, kinds = KINDS) {
+  const r = rng(seed), pick = (list) => list[Math.floor(r() * list.length)], tenth = (lo, hi) => Math.round((lo + r() * (hi - lo)) * 10) / 10;
+  const halfMetre = (L) => Math.min(L - 0.5, Math.max(0.5, Math.round(r() * L * 2) / 2)), out = [];
   for (let n = 0; n < count; n++) {
-    const L = pick([3, 4, 4.5, 5, 5.5, 6, 6.1, 7, 7.5, 8, 9]), cant = r() < 0.25, mode = pick(Object.keys(MODES));
-    const q = r() < 0.7 ? tenth(2, 14) : 0, F = !q || r() < 0.5 ? tenth(4, 40) : 0, a = F ? Math.round((0.2 + r() * 0.6) * L * 2) / 2 : 0;
-    const s = { nodes: [{ x: 0, y: 0, s: cant ? 1 : 2 }, { x: L, y: 0, s: cant ? 0 : 3 }], members: [{ ...member }],
-      loads: [...(q ? [{ k: 'q', i: 0, d1: 0, d2: L, q1: q, q2: q, dir: 0 }] : []), ...(F ? [{ k: 'F', at: 'm', i: 0, d: a, v: F, g: -90 }] : [])] };
-    const R = MODES[mode], c = (v) => trim(R(v)).replace('.', ','), back = (v) => +trim(R(v));
-    const terms = [...(q ? [q * L * L / 2] : []), ...(F ? [F * a] : [])], S = terms.reduce((x, y) => x + y, 0), W = q * L + F;
-    const B = cant ? 0 : S / L, A = W - B, MA = cant ? S : 0, S_ = back(terms.map(back).reduce((x, y) => x + y, 0)), W_ = back(W);
-    const B_ = cant ? 0 : back(S_ / L), A_ = cant ? W_ : back(W_ - B_), num = (v) => trim(v.toFixed(4)).replace('.', ',');
-    const at = Math.round(r() * (F ? a : L) * 2) / 2 || (F ? a : L) / 2, M = -MA + A * at - q * at * at / 2 - (F && at > a ? F * (at - a) : 0);
-    const M_ = -(cant ? S_ : 0) + A_ * at - back(q / 2) * at * at;
-    // [line, mistaken lines]
-    const lines = [], add = (line, ...wrong) => lines.push([line, wrong]);
-    const sum = terms.map(c).join(' - '), off = (v) => v * 1.12 + 0.7, big = (v) => Math.abs(v) >= 2;
-    if (terms.every(big)) {
-      if (cant) {
-        add(`ΣM_A = 0: M_A - ${c(S)} = 0`, `ΣM_A = 0: M_A - ${c(off(S))} = 0`, `ΣM_A = 0: M_A + ${c(S)} = 0`);
-        add(`ΣM_A = 0: M_A - ${sum} = 0`, `ΣM_A = 0: M_A - ${terms.map((t, i) => c(i ? t : t * 2)).join(' - ')} = 0`);
-        add(`M_A = ${c(S_)}`, `M_A = ${c(off(S))}`, `M_A = ${c(S * 0.9)}`);
-      } else {
-        add(`ΣM_A = 0: ${num(L)}B_y - ${c(S)} = 0`, `ΣM_A = 0: ${num(L)}B_y - ${c(off(S))} = 0`, `ΣM_A = 0: ${num(L)}B_y + ${c(S)} = 0`, `ΣM_A = 0: ${num(L + 1)}B_y - ${c(S)} = 0`);
-        add(`ΣM_A = 0: B_y*${num(L)} - ${sum} = 0`, `ΣM_A = 0: B_y*${num(L)} - ${terms.map((t, i) => c(i ? t : t * 2)).join(' - ')} = 0`);
-        if (big(B)) add(`B_y = ${c(S_)}/${num(L)} = ${c(B_)}`, `B_y = ${c(off(B))}`, `B_y = ${c(B * 0.9)}`, `B_y = ${c(-B)}`);
-      }
+    const kind = kinds[n % kinds.length], mode = pick(Object.keys(MODES));
+    const R = (v) => +trim(MODES[mode](v)), t = (v) => trim(MODES[mode](v)).replace('.', ','), c = (v) => trim(v.toFixed(3)).replace('.', ',');
+    const lines = [];
+    // a line, the true value it states (when it states one) and lines that are wrong
+    const add = (line, ...wrong) => lines.push([line, wrong.filter(Boolean)]);
+    // a value at least 5 % off the true one, written as the student writes numbers
+    const miss = (v) => { for (let k = 0; k < 9; k++) { const w = R(v * (r() < 0.5 ? 1.06 + r() * 0.2 : 0.94 - r() * 0.2)); if (Math.abs(w - v) >= 0.05 * Math.abs(v)) return w; } return null; };
+    const value = (name, v, shown = R(v), work = '') => { if (Math.abs(v) < 2) return; const a = miss(v), b = miss(v);
+      add(`${name} = ${work}${t(shown)}`, a !== null && `${name} = ${t(a)}`, b !== null && `${name} = ${t(b)}`); };
+    const wrongLoad = (F) => Math.round((F * (r() < 0.5 ? 1.05 + r() * 0.15 : 0.95 - r() * 0.15) + (F > 20 ? 0 : 0.05)) * 10) / 10;
+    const far = (F, G) => Math.abs(G - F) >= 0.05 * F;
+    let s;
+    if (kind === 'simple' || kind === 'overhang') {
+      const L = pick([3, 4, 4.4, 4.5, 5, 5.5, 6, 6.1, 7, 7.5, 8, 9]), e = kind === 'overhang' ? pick([1, 1.5, 2]) : 0, total = L + e;
+      const q = tenth(2, 14), F = tenth(4, 40), a = e ? total : halfMetre(L);
+      s = { nodes: [node(0, 0, 2), node(L, 0, 3), ...(e ? [node(total, 0)] : [])], members: [member(0, 1), ...(e ? [member(1, 2)] : [])],
+        loads: [uniform(0, L, q), ...(e ? [uniform(1, e, q), force(1, e, F)] : [force(0, a, F)])] };
+      const B = (q * total * total / 2 + F * a) / L, A = q * total + F - B;
+      const W = R(q * total), Mq = R(W * (total / 2)), MF = R(F * a), S = R(Mq + MF), B_ = R(S / L), V = R(W + F), A_ = R(V - B_);
+      add(`${c(q)}*${c(total)} = ${t(W)}`, `${c(q)}*${c(total)} = ${t(miss(q * total))}`);
+      const G = wrongLoad(F);
+      add(`ΣM_A = 0: ${c(L)}B_y - ${t(Mq)} - ${t(MF)} = 0`, far(F, G) && `ΣM_A = 0: ${c(L)}B_y - ${t(Mq)} - ${c(G)}*${c(a)} = 0`, `ΣM_A = 0: ${c(L)}B_y - ${t(miss(S))} = 0`);
+      add(`ΣM_A = 0: - ${c(L)}*B_y + ${t(S)} = 0`, far(F, G) && `ΣM_A = 0: - ${c(L)}*B_y + ${t(Mq)} + ${c(G)}*${c(a)} = 0`);
+      value('B_y', B, B_, `${t(S)}/${c(L)} = `);
+      add(`ΣF_y = 0: A_y + B_y - ${t(W)} - ${c(F)} = 0`, far(F, G) && G - F > 0.05 * (q * total + F) && `ΣF_y = 0: A_y + B_y - ${t(W)} - ${c(G)} = 0`);
+      add(`ΣF_y = 0: A_y + ${t(B_)} - ${t(V)} = 0`, `ΣF_y = 0: A_y + ${t(B_)} - ${t(miss(q * total + F))} = 0`);
+      value('A_y', A, A_, `${t(V)} - ${t(B_)} = `);
+      const x = Math.round(r() * Math.min(a, L) * 2) / 2 || 0.5, M = A * x - q * x * x / 2;
+      value(`M(${c(x)})`, M, R(R(A_ * x) - R(R(q / 2) * x * x)), `${t(A_)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
+      value(`M(${c(x)})`, M, R(A_ * x - R(q / 2) * x * x));
+    } else if (kind === 'cantilever') {
+      const L = pick([2, 2.5, 3, 3.5, 4, 5]), q = tenth(2, 14), F = tenth(4, 40), a = halfMetre(L);
+      s = { nodes: [node(0, 0, 1), node(L, 0)], members: [member(0, 1)], loads: [uniform(0, L, q), force(0, a, F)] };
+      const M = q * L * L / 2 + F * a, A = q * L + F, W = R(q * L), Mq = R(W * (L / 2)), MF = R(F * a), S = R(Mq + MF), V = R(W + F), G = wrongLoad(F);
+      add(`ΣM_A = 0: M_A - ${t(Mq)} - ${t(MF)} = 0`, far(F, G) && `ΣM_A = 0: M_A - ${t(Mq)} - ${c(G)}*${c(a)} = 0`, `ΣM_A = 0: M_A - ${t(miss(M))} = 0`);
+      value('M_A', M, S, `${t(Mq)} + ${t(MF)} = `);
+      add(`ΣF_y = 0: A_y - ${t(V)} = 0`, `ΣF_y = 0: A_y - ${t(miss(A))} = 0`);
+      value('A_y', A, V);
+      const x = Math.round(r() * a * 2) / 2 || 0.5, m = -M + A * x - q * x * x / 2;
+      value(`M(${c(x)})`, m, R(-S + R(V * x) - R(R(q / 2) * x * x)), `-${t(S)} + ${t(V)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
+      value(`M(${c(x)})`, m, R(-S + V * x - R(q / 2) * x * x));
+    } else if (kind === 'inclined') {
+      const L = pick([4, 5, 6, 7, 8]), F = tenth(6, 40), a = halfMetre(L), angle = pick([30, 45, 60]), q = r() < 0.5 ? tenth(2, 9) : 0;
+      s = { nodes: [node(0, 0, 2), node(L, 0, 3)], members: [member(0, 1)], loads: [force(0, a, F, -angle), ...(q ? [uniform(0, L, q)] : [])] };
+      const rad = angle * Math.PI / 180, fx = F * Math.cos(rad), fy = F * Math.sin(rad), B = (fy * a + q * L * L / 2) / L, A = fy + q * L - B;
+      // sines and cosines as they are written: 0,5, 0,71 or 0,707, 0,87 or 0,866
+      const places = pick([2, 3]), k = +Math.sin(rad).toFixed(places), fy_ = R(F * k), fx_ = R(F * +Math.cos(rad).toFixed(places)), Mq = R(R(q * L) * (L / 2)), P = R(fy_ * a), S = R(P + Mq), B_ = R(S / L), V = R(fy_ + R(q * L)), G = wrongLoad(F);
+      add(`${c(F)}*${c(k)} = ${t(fy_)}`, `${c(F)}*${t(k)} = ${t(miss(fy))}`);
+      add(`ΣF_x = 0: A_x + ${t(fx_)} = 0`, `ΣF_x = 0: A_x + ${t(miss(fx))} = 0`);
+      value('A_x', -fx, -fx_);
+      add(`ΣM_A = 0: ${c(L)}B_y - ${t(fy_)}*${c(a)}${q ? ' - ' + t(Mq) : ''} = 0`, far(F, G) && `ΣM_A = 0: ${c(L)}B_y - ${c(G)}*${c(k)}*${c(a)}${q ? ' - ' + t(Mq) : ''} = 0`);
+      add(`ΣM_A = 0: ${c(L)}B_y - ${t(S)} = 0`, `ΣM_A = 0: ${c(L)}B_y - ${t(miss(fy * a + q * L * L / 2))} = 0`);
+      value('B_y', B, B_, `${t(S)}/${c(L)} = `);
+      add(`ΣF_y = 0: A_y + B_y - ${t(V)} = 0`, `ΣF_y = 0: A_y + B_y - ${t(miss(fy + q * L))} = 0`);
+      value('A_y', A, R(V - B_), `${t(V)} - ${t(B_)} = `);
+    } else if (kind === 'truss') {
+      const L = pick([4, 5, 6, 8]), x = halfMetre(L), h = pick([1.5, 2, 2.5, 3]), F = tenth(5, 40);
+      s = { nodes: [node(0, 0, 2, { h: true }), node(L, 0, 3, { h: true }), node(x, h, 0, { h: true })], members: [member(0, 1), member(0, 2), member(1, 2)], loads: [{ k: 'F', at: 'n', i: 2, v: F, g: -90 }] };
+      const B = F * x / L, A = F - B, sin = h / Math.hypot(x, h), sin2 = h / Math.hypot(L - x, h), cot = x / h;
+      const B_ = R(R(F * x) / L), A_ = R(F - B_), k = +sin.toFixed(3), k2 = +sin2.toFixed(3), ct = +cot.toFixed(3), G = wrongLoad(F);
+      add(`ΣM_A = 0: ${c(L)}B_y - ${t(R(F * x))} = 0`, far(F, G) && `ΣM_A = 0: ${c(L)}B_y - ${c(G)}*${c(x)} = 0`);
+      value('B_y', B, B_); value('A_y', A, A_, `${c(F)} - ${t(B_)} = `);
+      value('S_AB', A * cot, R(A_ * ct), `${t(A_)}*${c(ct)} = `);
+      value('S_AC', -A / sin, -R(A_ / k), `-${t(A_)}/${c(k)} = `);
+      value('S_BC', -B / sin2, -R(B_ / k2));
+    } else if (kind === 'frame') {
+      const h = pick([2, 2.5, 3, 4]), w = pick([4, 4.4, 5, 6, 7]), q = tenth(3, 14), F = tenth(4, 30);
+      s = { nodes: [node(0, 0, 2), node(0, h), node(w, h), node(w, 0, 3)], members: [member(0, 1), member(1, 2), member(2, 3)], loads: [uniform(1, w, q), { k: 'F', at: 'n', i: 1, v: F, g: 0 }] };
+      const D = (q * w * w / 2 + F * h) / w, A = q * w - D;
+      const W = R(q * w), Mq = R(W * (w / 2)), MF = R(F * h), S = R(Mq + MF), D_ = R(S / w), G = wrongLoad(F);
+      add(`ΣF_x = 0: A_x + ${c(F)} = 0`, far(F, G) && `ΣF_x = 0: A_x + ${c(G)} = 0`);
+      add(`ΣM_A = 0: ${c(w)}D_y - ${t(Mq)} - ${t(MF)} = 0`, far(F, G) && `ΣM_A = 0: ${c(w)}D_y - ${t(Mq)} - ${c(G)}*${c(h)} = 0`, `ΣM_A = 0: ${c(w)}D_y - ${t(miss(q * w * w / 2 + F * h))} = 0`);
+      value('D_y', D, D_, `${t(S)}/${c(w)} = `);
+      add(`ΣF_y = 0: A_y + D_y - ${t(W)} = 0`, `ΣF_y = 0: A_y + D_y - ${t(miss(q * w))} = 0`);
+      value('A_y', A, R(W - D_), `${t(W)} - ${t(D_)} = `);
+    } else if (kind === 'gerber') {
+      const a = pick([1.5, 2, 2.5, 3]), b = pick([3, 4, 4.4, 5, 6]), p = halfMetre(b), F = tenth(6, 40), q = tenth(2, 9);
+      s = { nodes: [node(0, 0, 1), node(a, 0, 0, { h: true }), node(a + b, 0, 3)], members: [member(0, 1), member(1, 2)], loads: [uniform(0, a, q), force(1, p, F)] };
+      const C = F * p / b, A = F + q * a - C, M = F * (a + p) + q * a * a / 2 - C * (a + b);
+      const FP = R(F * p), C_ = R(FP / b), V = R(F + R(q * a)), A_ = R(V - C_), M1 = R(F * (a + p)), M2 = R(R(q * a) * (a / 2)), M3 = R(C_ * (a + b)), G = wrongLoad(F);
+      add(`ΣM_B = 0: ${c(b)}C_y - ${t(FP)} = 0`, far(F, G) && `ΣM_B = 0: ${c(b)}C_y - ${c(G)}*${c(p)} = 0`);
+      value('C_y', C, C_, `${t(FP)}/${c(b)} = `);
+      add(`ΣF_y = 0: A_y + C_y - ${t(V)} = 0`, `ΣF_y = 0: A_y + C_y - ${t(miss(F + q * a))} = 0`);
+      value('A_y', A, A_, `${t(V)} - ${t(C_)} = `);
+      value('M_A', M, R(M1 + M2 - M3), `${t(M1)} + ${t(M2)} - ${t(M3)} = `);
+    } else {
+      const L = pick([3, 4, 4.4, 5, 6, 7]), q = tenth(3, 14);
+      s = { nodes: [node(0, 0, 2), node(L, 0, 3), node(2 * L, 0, 3)], members: [member(0, 1), member(1, 2)], loads: [uniform(0, L, q), uniform(1, L, q)] };
+      const A = 3 * q * L / 8, B = 10 * q * L / 8, qL = R(q * L), A_ = R(R(3 * qL) / 8), B_ = R(R(2 * qL) - R(2 * A_));
+      value('A_y', A, A_, `3*${t(qL)}/8 = `);
+      value('B_y', B, B_, `2*${t(qL)} - 2*${t(A_)} = `);
+      value('C_y', A, A_);
+      add(`ΣF_y = 0: ${t(A_)} + B_y + ${t(A_)} - ${t(R(2 * qL))} = 0`, `ΣF_y = 0: ${t(A_)} + B_y + ${t(A_)} - ${t(miss(2 * q * L))} = 0`);
+      const x = Math.round(r() * L * 2) / 2 || 0.5;
+      value(`M(${c(x)})`, A * x - q * x * x / 2, R(R(A_ * x) - R(R(q / 2) * x * x)), `${t(A_)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
     }
-    if (big(W)) {
-      add(cant ? `ΣF_y = 0: A_y - ${c(W)} = 0` : `ΣF_y = 0: A_y + B_y - ${c(W)} = 0`, cant ? `ΣF_y = 0: A_y - ${c(off(W))} = 0` : `ΣF_y = 0: A_y + B_y - ${c(off(W))} = 0`);
-      if (big(A)) add(cant ? `A_y = ${c(W_)}` : `A_y = ${c(W_)} - ${c(B_)} = ${c(A_)}`, `A_y = ${c(off(A))}`, `A_y = ${c(A * 0.9)}`);
-    }
-    if (big(M) && big(M_)) add(`M(${num(at)}) = ${c(M_)}`, `M(${num(at)}) = ${c(off(M))}`, `M(${num(at)}) = ${c(M * 0.85)}`);
-    if (q && big(A) && big(q / 2)) add(`M(x) = ${cant ? '-' + c(S_) + ' + ' : ''}${c(A_)}x - ${c(q / 2)}x^2 za 0 <= x <= ${num(F ? a : L)}`, `M(x) = ${cant ? '-' + c(S) + ' + ' : ''}${c(off(A))}x - ${c(q / 2)}x^2 za 0 <= x <= ${num(F ? a : L)}`, `M(x) = ${cant ? '-' + c(S) + ' + ' : ''}${c(A)}x - ${c(q)}x^2 za 0 <= x <= ${num(F ? a : L)}`);
-    if (q && big(q * L)) add(`${num(q)}*${num(L)} = ${c(q * L)}`, `${num(q)}*${num(L)} = ${c(off(q * L))}`);
-    if (big(S / 3)) add(`${c(S)}/3 = ${c(back(S) / 3)}`, `${c(S)}/3 = ${c(off(back(S) / 3))}`);
-    out.push({ s, mode, lines });
+    out.push({ s, kind, mode, lines });
   }
   return out;
 }
 
-// Every line of every correct working, and every mistake in the place of its line
+// Every line of every correct working, and every wrong line in the place of its line. Counts per kind of structure.
 export function measure(check, list) {
-  const out = { lines: 0, bad: [], mistakes: 0, caught: 0, accepted: [] };
-  for (const { s, lines } of list) {
+  const kinds = {};
+  for (const { s, kind, lines } of list) {
+    const k = kinds[kind] ||= { lines: 0, unknown: 0, bad: [], wrong: 0, caught: 0, open: 0, accepted: [] };
     const right = lines.map((q) => q[0]), verdicts = check({ s, lines: right }).lines;
-    out.lines += right.length;
-    verdicts.forEach((v, i) => { if (v.state === 'bad' || v.after) out.bad.push({ s, lines: right.slice(0, i + 1), v: v.after ? 'carry' : 'bad' }); });
+    k.lines += right.length;
+    verdicts.forEach((v, i) => { if (v.state === 'bad' || v.after) k.bad.push({ s, lines: right.slice(0, i + 1), v: v.after ? 'carry' : 'bad' }); else if (v.state === 'unknown') k.unknown++; });
     lines.forEach(([, wrong], i) => {
       for (const line of wrong) {
         const v = check({ s, lines: [...right.slice(0, i), line] }).lines[i];
-        out.mistakes++; if (v.state === 'bad') out.caught++; else if (v.state === 'ok' && !v.after) out.accepted.push({ s, line, right: lines[i][0] });
+        k.wrong++; if (v.state === 'bad' || v.after) k.caught++; else if (v.state === 'unknown') k.open++; else k.accepted.push({ s, line, right: right[i], before: right.slice(0, i) });
       }
     });
   }
-  return out;
+  return kinds;
 }
+export const total = (kinds) => Object.values(kinds).reduce((a, k) => ({ lines: a.lines + k.lines, unknown: a.unknown + k.unknown, bad: a.bad.concat(k.bad), wrong: a.wrong + k.wrong, caught: a.caught + k.caught, open: a.open + k.open, accepted: a.accepted.concat(k.accepted) }),
+  { lines: 0, unknown: 0, bad: [], wrong: 0, caught: 0, open: 0, accepted: [] });

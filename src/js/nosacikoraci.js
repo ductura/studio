@@ -69,7 +69,7 @@ function mount(ui){
     'Unutarnje sile: V(x) = 30 − 10x za 0 ≤ x ≤ 3, M(2) = 40, M_max = 45. Na štapu BC piši M_BC(x). Udaljenost x mjeri se od lijevog kraja grede. N > 0 je vlak, V = dM/dx, a M > 0 rasteže donju stranu.',
     'Presjek i naprezanje: W = 557 cm³, σ_max = 45 kNm/557 cm³ = 80,8 MPa, σ_dolje, σ_gore, σ(2). Vlak je pozitivan. Napiši jedinicu.',
     'Progib ravne grede: w_max = 9,6 mm, w(3) = 9,6 mm ili w_C = 9,6 mm. Napiši jedinicu.',
-    'Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %.'])say(d,t);
+    'Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %. Redak koji od točnog odstupa najviše 2 % ne proglašava se ni točnim ni pogrešnim kad ga zaokruživanje ne objašnjava.'])say(d,t);
   },
  });
  return ()=>{clearTimeout(timer);stop();};

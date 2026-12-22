@@ -34,7 +34,7 @@ const RULES={
  other:['Usporedi jednadžbu sa slikom konstrukcije, silu po silu.',''],
 };
 const ok=(text,o={})=>({state:'ok',text,...o}),bad=(kind,text,o={})=>({state:'bad',kind,text,hint:RULES[kind][0],rule:RULES[kind][1],...o}),unknown=(text,o={})=>({state:'unknown',text,...o});
-const ONE='Zaokruženo na jednu znamenku ne mogu provjeriti. Napiši barem dvije značajne znamenke.',EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
+const ONE='Zaokruženo na jednu znamenku ne mogu provjeriti. Napiši barem dvije značajne znamenke.',NEAR='Razlika prema točnoj vrijednosti je najviše 2 % i može biti od zaokruživanja, pa redak ne ocjenjujem. Računaj s više decimala.',EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
 const num=x=>P.fmt(x),kids=t=>t.t==='fn'?t.a:[t.a,t.b].filter(Boolean),count=t=>kids(t).reduce((a,q)=>a+count(q),1);
 // A unit only after a number, a bracket or x; elsewhere the same letters are a symbol of the student's own.
 const UNIT=/(?<=[\d)\]x²³] ?)(?:kNm|kN\/m|kN(?: ?m)?|m)(?:\^-?[123]|[²³]|⁻[¹²³])?(?![A-Za-z_])/g;
@@ -63,26 +63,30 @@ const BUDGET=4000,LATE='Provjera je trajala predugo, pa ovaj redak nije ocijenje
 // way cannot be judged, unless an earlier correct line rules that out.
 function check({s,lines,dirs={},budget=BUDGET}){
  const res=N.solve(s);if(!res.ok)return {lines:[],first:null,error:res.message,final:''};
- const deadline=Date.now()+budget,base=judgeAll(s,lines,dirs,res,deadline),doubt=new Set(base.lines.flatMap((l,i)=>l.state==='bad'||l.after?[i]:[]));
- const names=base.used.filter(n=>!(n in dirs));if(!doubt.size||!names.length)return nameEnd(base);
+ const start=Date.now(),deadline=start+budget,base=judgeAll(s,lines,dirs,res,deadline);
+ const names=base.used.filter(n=>!(n in dirs)),mentions=i=>base.seen[i]?.some(n=>names.includes(n));
+ const doubt=base.lines.flatMap((l,i)=>(l.state==='bad'||l.after)&&mentions(i)?[i]:[]);if(!doubt.length)return nameEnd(base);
  // every set of at most eight reactions, the smallest first
  const tried=names.slice(0,8);let sets=[[]];for(const n of tried)sets=sets.concat(sets.map(q=>[...q,n]));
  sets=sets.slice(1).sort((a,b)=>a.length-b.length);
- const excused=new Map(),open=new Map();let late=false;
- for(const F of sets){
-  if(!doubt.size)break;
-  if(late=Date.now()>deadline)break;
-  const alt=judgeAll(s,lines.slice(0,Math.max(...doubt)+1),{...dirs,...Object.fromEntries(F.map(n=>[n,-1]))},res,deadline);
-  const clash=base.lines.findIndex((l,j)=>l.state==='ok'&&!l.after&&alt.lines[j]&&alt.lines[j].state==='bad');
-  // not wrong the other way round: right, or not to be judged
-  const holds=l=>l&&(l.state==='ok'&&!l.after||l.fits||l.rounding);
-  for(const i of doubt)if((clash<0||i<clash)&&holds(alt.lines[i])&&!F.some(n=>base.declared.get(n)<i)){excused.set(i,F);doubt.delete(i);}
+ const excused=new Map(),open=new Map();
+ function search(rest,until){
+  for(const F of sets){
+   if(!rest.size)return;
+   if(Date.now()>until){for(const i of rest)open.set(i,LATE);return;}
+   const alt=judgeAll(s,lines.slice(0,Math.max(...rest)+1),{...dirs,...Object.fromEntries(F.map(n=>[n,-1]))},res,until);
+   const clash=base.lines.findIndex((l,j)=>l.state==='ok'&&!l.after&&alt.lines[j]&&alt.lines[j].state==='bad');
+   // not wrong the other way round: right, or not to be judged
+   const holds=l=>l&&(l.state==='ok'&&!l.after||l.fits||l.rounding);
+   for(const i of rest)if((clash<0||i<clash)&&holds(alt.lines[i])&&!F.some(n=>base.declared.get(n)<i)){excused.set(i,F);rest.delete(i);}
+  }
+  // reactions beyond the eighth were not tried
+  for(const i of rest)if(base.seen.slice(0,i+1).some(q=>q?.some(n=>!tried.includes(n)&&!(n in dirs))))open.set(i,'Reakcija je previše da provjerim sve smjerove, pa ovaj redak nije ocijenjen. Napiši smjerove reakcija prije računa.');
  }
- // what could not be tried stays open: reactions beyond the eighth, and everything once the time is up
- for(const i of doubt){
-  if(late)open.set(i,LATE);
-  else if(base.seen[i]?.some(n=>!tried.includes(n)&&!(n in dirs)))open.set(i,'Reakcija je previše da provjerim sve smjerove, pa ovaj redak nije ocijenjen. Napiši smjerove reakcija prije računa.');
- }
+ // one by one until an error is certain (with time of its own, so there is one to show), then the others together
+ let next=0;
+ while(next<doubt.length){const i=doubt[next++];search(new Set([i]),start+2*budget);if(!excused.has(i)&&!open.has(i)&&base.lines[i].state==='bad')break;}
+ if(next<doubt.length)search(new Set(doubt.slice(next)),deadline);
  if(!excused.size&&!open.size)return nameEnd(base);
  let first=null;
  base.lines=base.lines.map((l,i)=>{
@@ -99,26 +103,43 @@ function check({s,lines,dirs={},budget=BUDGET}){
  base.first=first;base.final='';return nameEnd(base);
 }
 function judgeAll(s,lines,dirs,res,deadline){
- const out={lines:[],first:null,error:'',final:'',seen:[]};
+ const out={lines:[],first:null,error:'',final:'',seen:[]},mentioned=new Set();
  const M=N.prepare(s),loads=P.resultants(s),size=Math.max(1,...M.members.map(m=>m.L)),scale=Math.max(1e-6,...loads.map(l=>l.size)),mode={...dirs},eps=1e-9*scale*size;
  const U=P.reactions(s,res).values.map((u,j)=>{const r=res.reactions.find(q=>q.i===u.i);return {...u,j,c:HOLD[j],v:u.f?r.x*u.d[0]+r.y*u.d[1]:r.m};});
  const sign=u=>mode[u.name]===-1?-1:1,truth=u=>{const v=u.v*sign(u);return Math.abs(v)<eps?0:v;};
- const own=new Map(),bent=[],moduli=[],seen=new Set(),off=u=>own.has(u.j)&&Math.abs(own.get(u.j).v-truth(u))>own.get(u.j).tol+eps;
+ const carried=new Set(),result=raw=>{const q=raw.match(/\d+(?:[.,]\d+)?/g);return q&&+q.at(-1).replace(',','.');};
+ const own=new Map(),bent=[],moduli=[],seen=new Set(),off=u=>own.has(u.j)&&Math.abs(own.get(u.j).v-truth(u))>Math.max(own.get(u.j).half,.02*Math.abs(truth(u)))+eps;
+ // How far the line being read is from the truth (t) or from the student's own earlier values (m), as a share of its largest
+ // term. A line within 2 % is never called wrong, and one more than 2 % off the truth is never confirmed.
+ let gap={t:Infinity,m:Infinity};
+ const share=(diff,...sizes)=>{const big=Math.max(0,...sizes.map(Math.abs));return Math.abs(diff)<=eps?0:big>eps?Math.abs(diff)/big:Infinity;};
+ const terms=t=>t.t==='add'||t.t==='sub'?[...terms(t.a),...terms(t.b)]:t.t==='neg'?terms(t.a):[t],largestTerm=(trees,env)=>Math.max(0,...trees.flatMap(terms).map(q=>Math.abs(I.compile(q)(env))||0));
+ // half a unit of a result typed as a bare number; a difference it explains is none
+ const lastHalf=t=>{while(t.t==='neg')t=t.a;return t.t==='num'?half(t.s):0;},beyond=(diff,h)=>Math.abs(diff)<=h*(1+1e-6)+eps?0:Math.abs(diff);
  // Which earlier value a line rests on. `from` lists [name, line]; the line to correct first is the first wrong one.
  const listing=l=>l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0];
  const origin=from=>{const l=[...new Map(from.map(q=>[q[0],q])).values()].sort((a,b)=>a[1]-b[1]),first=Math.min(out.first??Infinity,l[0][1])+1;return {text:listing(l.map(q=>q[0]+' iz '+(q[1]+1)+'. retka')),many:l.length>1,first};};
- const carry=from=>{if(!from.length)return {state:'ok',after:true,text:'Račun je dosljedan, ali slijedi iz ranijeg retka koji nije točan. Ispravi najprije '+((out.first??0)+1)+'. redak.'};const o=origin(from);return {state:'ok',after:true,text:'Račun je dosljedan, ali koristi '+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak.'};};
- const waits=from=>{const o=origin(from);return unknown('Redak ovisi o '+(o.many?'vrijednostima ':'vrijednosti ')+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak, pa provjeri ponovno.',{waits:true});};
+ // nothing is known to be wrong: the lines it rests on were not judged
+ const unjudged=l=>l?.state==='unknown'||l?.state==='ok'&&!l.after,unsure=from=>from.length?from.every(q=>unjudged(out.lines[q[1]])):out.first===null,UNSURE='Redak ovisi o ranijem retku koji ne mogu provjeriti.';
+ const carry=from=>{if(unsure(from))return unknown(UNSURE);if(!from.length)return {state:'ok',after:true,text:'Račun je dosljedan, ali slijedi iz ranijeg retka koji nije točan. Ispravi najprije '+((out.first??0)+1)+'. redak.'};const o=origin(from);return {state:'ok',after:true,text:'Račun je dosljedan, ali koristi '+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak.'};};
+ const waits=from=>{if(unsure(from))return unknown(UNSURE,{waits:true});const o=origin(from);return unknown('Redak ovisi o '+(o.many?'vrijednostima ':'vrijednosti ')+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak, pa provjeri ponovno.',{waits:true});};
  const wrongs=(pick=()=>true)=>U.filter((u,j)=>off(u)&&pick(u,j)).map(u=>[u.name,own.get(u.j).i]);
  // a number of two digits or more that is one of the reactions rounded, and is not itself a load or a length
- const digits=x=>x.replace('.','').replace(/^0+/,'').length,given=x=>loads.some(l=>Math.abs(l.size-x)<1e-9)||M.members.some(m=>Math.abs(m.L-x)<1e-9);
+ const digits=x=>x.replace('.','').replace(/^0+/,'').length;
+ // the numbers of the task: sizes, places of the nodes and loads, middles of the distributed ones, and the distances between them
+ const exact=(()=>{
+  const at=M.members.flatMap((m,i)=>{const a=M.nodes[m.a],from=a.x-Math.min(...M.nodes.map(n=>n.x)),here=[0,m.L,...s.loads.flatMap(l=>l.i!==i?[]:l.k==='q'?[l.d1,l.d2,(l.d1+l.d2)/2]:l.at==='m'?[l.d]:[])];return [...here,...here.map(q=>q+from)];});
+  // and the exact sines and cosines of the inclined loads
+  const turns=s.loads.flatMap(l=>l.k==='F'?[l.g,l.g+90].map(g=>Math.abs(Math.cos(g*Math.PI/180))):[]).filter(v=>Math.abs(v*2-Math.round(v*2))<1e-9);
+  return [...turns,...at,...at.flatMap(a=>at.map(b=>Math.abs(a-b))),...loads.map(l=>l.size),...s.loads.flatMap(l=>[l.v,l.q1,l.q2].filter(Number.isFinite).map(Math.abs))];
+ })(),given=x=>exact.some(q=>Math.abs(q-x)<1e-9);
  const near=x=>digits(x)>1&&!given(+x)&&U.some(u=>{const d=Math.abs(Math.abs(u.v)-+x);return d>eps&&d<=half(x)+1e-9;});
  // a decimal with two digits or more may be rounded, and so may a shorter one that repeats an earlier inexact result
  const rounded=x=>(x.split('.')[1]||'').length>1||seen.has(x)||near(x);
- // Second reading of a line that would be wrong: any number in it may be a rounded result (a product, a sum, a quotient),
- // good to half a unit in its last digit. 1: decimals and whole numbers of three digits; 2: whole numbers of two digits too.
- let loose=0;
- const soft=x=>loose>0&&!given(+x)&&(x.includes('.')||digits(x)>=(loose>1?2:3));
+ // Second reading of a line that would be wrong: a number that is not of the task may be a rounded result (a product, a sum,
+ // a quotient), good to half a unit in its last digit
+ let loose=false;
+ const soft=x=>loose&&!given(+x)&&(x.includes('.')||digits(x)>2);
  // the typed result when it is a whole number without a decimal part
  const whole=t=>{while(t.t==='neg')t=t.a;return t.t==='num'&&!t.s.includes('.')?t.s:null;};
  const used=new Set(),declared=new Map(),turned=new Map(U.map(u=>[u.name,u.name+' '+(!u.f?'↻':Math.abs(u.d[1])>=Math.abs(u.d[0])?(u.d[1]>0?'prema dolje':'prema gore'):u.d[0]>0?'prema lijevo':'prema desno')]));
@@ -131,7 +152,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   if(new RegExp('['+HOLD+']').test(t))stop('Grčka slova ovdje ne prepoznajem. '+listed);
   let q;try{q=I.parse(encode(t));}catch(e){if(e instanceof I.MathError)stop(e.message);throw e;}
   if(count(q)>300)stop('Redak je predug za provjeru.');
-  for(const n of I.symbols(q)){const u=U.find(u=>u.c===n);if(u)used.add(u.name);else if(!free.includes(n))stop('Slovo „'+n+'” ne prepoznajem. '+listed);}return q;
+  for(const n of I.symbols(q)){const u=U.find(u=>u.c===n);if(u){used.add(u.name);mentioned.add(u.name);}else if(!free.includes(n))stop('Slovo „'+n+'” ne prepoznajem. '+listed);}return q;
  };
 
  // ---- equations ----
@@ -159,16 +180,26 @@ function judgeAll(s,lines,dirs,res,deadline){
   return {same:!miss.length&&!rest,miss,rest,round:d>10*eps*Q};
  }
  const real=u=>({v:truth(u),tol:0}),mine=u=>own.get(u.j)||real(u),equations=[];
+ // Does every product of numbers in the line stand for a load, or a sum of loads, of the equation to within 2 %? Rounded
+ // numbers elsewhere in the line could otherwise hide a wrong load.
+ function matchesLoads(t,pool){
+  const sums=pool.flatMap(r=>r.l.reduce((a,x)=>a.length>64?[...a,x.v]:[...a,...a.map(q=>q+x.v),x.v],[])).map(Math.abs);
+  const product=q=>q.t==='mul'||q.t==='div'||q.t==='pow';
+  return terms(t).every(q=>{if(!product(q)||I.symbols(q).size)return true;const w=Math.abs(I.compile(q)({}));return sums.some(v=>Math.abs(v-w)<=.02*v+eps);});
+ }
  function equation(label,t){
   const e=linear(t),pool=label?rows.filter(r=>r.label===label):rows,save=state=>{equations.push({e,state,i:out.lines.length});};
   if(!pool.length)return unknown('Čvora '+label.slice(3)+' nema na konstrukciji.');
   const left=U.reduce((a,u,j)=>({v:a.v+e.c[j].v*truth(u),tol:a.tol+e.c[j].tol*Math.abs(truth(u))}),e.k),fits=Math.abs(left.v)<=left.tol+eps*Math.max(1e-3,...e.c.map(q=>Math.abs(q.v)));
+  const env=value=>Object.fromEntries(U.map(u=>[u.c,value(u)])),residual=value=>{const v=U.reduce((a,u,j)=>a+e.c[j].v*value(u),e.k.v);return share(v,largestTerm([t],env(value)));};
+  gap={t:residual(truth),m:residual(u=>mine(u).v)};
   if(!e.has.some(Boolean)){
+   gap.t=gap.m=share(beyond(e.k.v,Math.max(lastHalf(t.a),lastHalf(t.b))),largestTerm([t],{}));
    if(fits)return ok('Zbroj je 0.',{proof:'Provjeren je samo račun u retku.'});
    return U.some(off)?waits(wrongs()):bad('arithmetic','Zbroj u ovom retku nije 0.',{counter:'Lijeva strana iznosi '+num(e.k.v)+'.'});
   }
   const hit=pool.map(r=>equals(e,r,real)).find(q=>q?.same);
-  if(hit){save('ok');return ok(label?'Jednadžba je točna.':'Ovo je jednadžba ravnoteže.',{proof:hit.round?ROUND:EXACT});}
+  if(hit){save('ok');if(hit.round&&!matchesLoads(t,pool))return unknown(NEAR,{rounding:true});return ok(label?'Jednadžba je točna.':'Ovo je jednadžba ravnoteže.',{proof:hit.round?ROUND:EXACT});}
   if(pool.some(r=>equals(e,r,mine)?.same)){save('own');return carry(wrongs((u,j)=>pool.some(r=>Math.abs(r.a[j])>1e-9)));}
   if(fits){save('ok');return unknown('Točne reakcije zadovoljavaju ovu jednadžbu, ali '+(label?'ona nije '+label+' = 0.':'ne prepoznajem o kojoj je jednadžbi ravnoteže riječ.'),{fits:true});}
   save('bad');
@@ -199,18 +230,20 @@ function judgeAll(s,lines,dirs,res,deadline){
    v=q;
   }
   let last=parts.at(-1);while(last.t==='neg')last=last.a;if(last.t==='num'&&last.s.includes('.')&&Math.abs(v.v-T)>eps)seen.add(last.s);
-  const int=whole(parts.at(-1)),off1=Math.abs(v.v-T),short=int!==null&&off1>v.tol+eps&&off1<=.5+eps;
+  const int=whole(parts.at(-1)),off1=Math.abs(v.v-T),short=int!==null&&off1>v.tol+eps&&off1<=.5+eps,h=lastHalf(parts.at(-1));
   if(short){v={...v,tol:.5};seen.add(int);}
-  own.set(u.j,{...v,i:out.lines.length});
+  own.set(u.j,{...v,half:h,i:out.lines.length});
+  const big=Math.max(Math.abs(v.v),Math.abs(T),largestTerm(parts,env)),near1=share(beyond(off1,h),big);
+  gap.t=split?Math.max(near1,share(split[0]-split[1],big)):near1;
   if(split)return bad('arithmetic','Dvije strane ovog retka nisu jednake.',{counter:num(split[0])+' nije jednako '+num(split[1])+'.'});
   if(short&&digits(int)<2)return unknown(ONE,{rounding:true});
   if(Math.abs(v.v-T)<=v.tol+eps)return ok('Vrijednost je točna.',{proof:Math.abs(v.v-T)>10*eps?ROUND:EXACT,warn:wrong?[EARLIER]:[]});
   // does it solve one of the equations above, with the student's other values?
   const from=equations.filter(q=>q.e.has[u.j]&&q.e.has.every((h,j)=>!h||j===u.j||before.has(j))).map(({e,state,i})=>{
    let k=e.k.v,room=e.k.tol+e.c[u.j].tol*Math.abs(v.v);for(const [j,w] of before)if(j!==u.j&&e.has[j]){k+=e.c[j].v*w.v;room+=Math.abs(e.c[j].v)*w.tol+e.c[j].tol*Math.abs(w.v);}
-   const a=e.c[u.j].v;return {state,i,same:Math.abs(a*v.v+k)<=Math.abs(a)*v.tol+room+eps};});
+   const a=e.c[u.j].v;if(!split)gap.m=Math.min(gap.m,share(a*v.v+k,a*v.v,k));return {state,i,same:Math.abs(a*v.v+k)<=Math.abs(a)*v.tol+room+eps};});
   const good=from.filter(q=>q.same);
-  const accepted=good.some(q=>q.state==='ok')&&!wrong;if(accepted)own.get(u.j).tol=Math.max(v.tol,Math.abs(v.v-T));
+  const accepted=good.some(q=>q.state==='ok')&&!wrong;
   if(good.length)return accepted?ok('Vrijednost je točna do na zaokruživanje iz prethodnih redaka.',{proof:ROUND}):carry(wrongs(q=>q!==u));
   // no equation above, but in balance with the student's other values
   if(wrong){
@@ -228,11 +261,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   for(const {m,k} of l){const a=M.nodes[m.a];if(Math.abs(a.x-x)>1e-6||Math.abs(a.y-from.y)>1e-6)return null;q.push({k,x0:x-from.x});x+=m.L;}
   return q;
  })();
- let shown=res.members,slack=false;
- // How far a value at x can move when a student carries rounded numbers: a reaction rounded twice to one decimal (only where
- // it is not exact there), and half of a distributed load rounded to one decimal, which counts with x² in a moment
- const inexact=v=>Math.abs(v-Math.round(v*10)/10)>1e-9,coefficient=s.loads.reduce((a,l)=>l.k==='q'?a+Math.max(...[l.q1,l.q2].map(q=>Math.abs(q/2-Math.round(q*5)/10))):a,0);
- const room=(key,x)=>{const off1=U.filter(u=>inexact(u.v)).length?.1:0,far=Math.max(1,Math.abs(x));return key==='M'?off1*far+coefficient*x*x:off1;};
+ let shown=res.members;
  const pieces=(key,places)=>places.flatMap(({k,x0,turn})=>{const L=M.members[k].L;return shown[k].pieces.filter(p=>p.x1-p.x0>1e-9).map(p=>({x0:turn?L-p.x1:x0+p.x0,x1:turn?L-p.x0:x0+p.x1,at:x=>N.value(p[key],(turn?L-x:x-x0)-p.x0)}));});
  const later=()=>U.some(off)?waits(wrongs()):null;
  // Diagrams of a straight beam with other reactions than the true ones (`value` gives them, or null), from the left and from the right
@@ -246,10 +275,8 @@ function judgeAll(s,lines,dirs,res,deadline){
    for(const c of d)if(side>0?c.x<=at+1e-9:c.x>=from+p.x1-1e-9){add(q.N,0,-side*c.f[0]);add(q.V,0,side*c.f[1]);add(q.M,0,side*(c.f[1]*(at-c.x)-c.m));add(q.M,1,side*c.f[1]);}
    return q;})};return {members,from,touched:touched.length};}).filter(q=>q.touched);
  };
- // Reactions rounded as a student would carry them on: as written above or to one decimal. Rounding them to whole numbers
- // can move a moment a long way, so a line that only that explains is not judged.
+ // Reactions rounded as a student would carry them on: as written above, to one decimal or to three digits
  const roundings=()=>[u=>own.has(u.j)&&!off(u)?own.get(u.j).v:null,u=>Math.round(truth(u)*10)/10,u=>+truth(u).toPrecision(3)].flatMap(q=>shifted(q));
- const coarse=()=>shifted(u=>Math.abs(truth(u))>=10?Math.round(truth(u)):null),COARSE='Redak odgovara reakcijama zaokruženima na cijeli broj, pa ga ne mogu pouzdano provjeriti. Napiši ih s decimalama.';
  const flipped='Iznos je dobar, a predznak suprotan od dogovora u studiju: N > 0 je vlak, M > 0 vlak na donjoj strani, a V = dM/dx. Ako tvoj predmet koristi drugi dogovor, redak je u redu.';
  // a line that is not right may still follow from the student's own reactions
  function internal(...a){
@@ -257,12 +284,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   const holds=l=>{shown=l.members;const w=diagram(...a);shown=res.members;return w;};
   let other=null; // rounded reactions and the other sign convention together: M(2) = -17,2
   for(const l of roundings()){const w=holds(l);if(w.state==='ok')return {...w,proof:ROUND};if(w.text===flipped)other=w;}
-  // a result worked out from coefficients rounded to one decimal
-  let nearly=null; // one span only, where a value is worked out from two reactions
-  if(U.filter(u=>u.f&&Math.abs(u.d[1])>.5).length<=2){slack=true;nearly=diagram(...a);slack=false;}
-  if(nearly?.state==='ok')return unknown('Vrijednost je vrlo blizu točne, a razlika može biti od zaokruživanja međurezultata. Računaj s više decimala.',{rounding:true});
   for(const l of shifted())if(l.from.length&&holds(l).state==='ok')return carry(l.from);
-  if(coarse().some(l=>holds(l).state==='ok'))return unknown(COARSE,{rounding:true});
   return other||v;
  }
  function diagram(key,id,arg,parts,range,about){
@@ -272,23 +294,33 @@ function judgeAll(s,lines,dirs,res,deadline){
    sets.push(pieces(key,[{k:i,x0:0,turn:k<0}]));const g=chain?.find(q=>q.k===i);if(g?.x0)sets.push(pieces(key,[g]));
   }else if(chain)sets.push(pieces(key,chain));
   else return unknown('Napiši i štap, na primjer '+key+'_'+N.letter(M.members[0].a)+N.letter(M.members[0].b)+'('+arg+').');
-  const env=Object.fromEntries(U.map(q=>[q.c,truth(q)])),big=10*Math.max(eps,res.scale*1e-9),f=parts.map(t=>measured(t,x=>about||(arg!=='x'||loose<2)&&soft(x)||(arg==='x'?rounded(x):x.includes('.'))));
+  const env=Object.fromEntries(U.map(q=>[q.c,truth(q)])),big=10*Math.max(eps,res.scale*1e-9),f=parts.map(t=>measured(t,x=>about||soft(x)||(arg==='x'?rounded(x):x.includes('.'))));
   // every side of the chain must be the value; one that repeats the side before keeps that side's rounding room
   const agree=(p,x,k=1,at=x)=>{let last=null;return f.every((g,i)=>{
    const q=g({...env,x:at}),int=arg!=='x'&&i===f.length-1?whole(parts[i]):null;
    if(last&&Math.abs(q.v-last.v)<=q.tol+last.tol+big)q.tol=Math.max(q.tol,last.tol);
    if(int!==null&&digits(int)>1)q.tol=Math.max(q.tol,.5);
-   last=q;return Math.abs(q.v-k*p.at(x))<=(slack?Math.max(q.tol,room(key,x)+.05):q.tol)+big;});};
+   last=q;return Math.abs(q.v-k*p.at(x))<=q.tol+big;});};
+  // the distance from the diagram of this piece, against the largest term of the line at these places
+  // a value at a section is made of reactions and their arms, which can dwarf the result: that counts when it would be wrong,
+  // never when it would be confirmed
+  const made=x=>Math.max(...U.map(u=>Math.abs(u.v)))*(key==='M'?Math.max(1,Math.abs(x)):1);
+  const measure=(p,xs,h=0)=>{
+   let diff=[0,0],size=0,terms_=0;
+   for(const x of xs){const e={...env,x},v=p.at(x);size=Math.max(size,Math.abs(v),largestTerm(parts,e));terms_=Math.max(terms_,made(x));f.forEach((g,i)=>{const q=g(e).v;[1,-1].forEach((k,j)=>diff[j]=Math.max(diff[j],beyond(q-k*v,i===f.length-1?h:0)));});}
+   const way=shown===res.members?'t':'m';gap[way]=Math.min(gap[way],share(Math.min(...diff),size,terms_));if(way==='t')gap.s=Math.min(gap.s,share(Math.min(...diff),size));
+  };
   if(arg!=='x'){
    const a=I.compile(read(arg))(env);if(!Number.isFinite(a))stop('Mjesto presjeka nije broj.');
    const here=sets.flatMap(l=>l.filter(p=>a>=p.x0-1e-6&&a<=p.x1+1e-6)),x=p=>Math.min(p.x1,Math.max(p.x0,a));if(!here.length)return unknown('Presjek x = '+num(a)+' nije na štapu.');
+   for(const p of here)measure(p,[x(p)],lastHalf(parts.at(-1)));
    const hit=here.filter(p=>agree(p,x(p)));
    if(hit.length)return ok('Vrijednost je točna.',{proof:EXACT,warn:here.some(p=>Math.abs(p.at(x(p))-hit[0].at(x(hit[0])))>big)&&sets.length===1?['Na tom mjestu dijagram ima skok. Vrijednost vrijedi s jedne strane.']:[]});
    if(here.some(p=>agree(p,x(p),-1)))return unknown(flipped);
-   const int=whole(parts.at(-1));if(int!==null&&digits(int)<2){const v=typed(parts.at(-1),env).v;if(here.some(p=>Math.abs(p.at(x(p))-v)<=.5+big))return unknown(ONE,{rounding:true});}
    return later()||bad('field','Vrijednost u tom presjeku nije točna.');
   }
   const X=p=>Array.from({length:7},(_,i)=>p.x0+(p.x1-p.x0)*(i+.5)/7),[lo,hi]=range||[-Infinity,Infinity];
+  for(const l of sets)for(const p of l)if(p.x1>lo+1e-6&&p.x0<hi-1e-6)measure(p,X({x0:Math.max(lo,p.x0),x1:Math.min(hi,p.x1)}));
   const match=k=>{for(const l of sets){const part=l.filter(p=>p.x1>lo+1e-6&&p.x0<hi-1e-6),good=part.filter(p=>X({x0:Math.max(lo,p.x0),x1:Math.min(hi,p.x1)}).every(x=>agree(p,x,k)));if(good.length&&(!range||good.length===part.length))return good;}return null;};
   const hit=match(1);if(hit)return ok('Izraz je točan za '+num(Math.max(lo,hit[0].x0))+' ≤ x ≤ '+num(Math.min(hi,hit.at(-1).x1))+' m.',{proof:EXACT});
   if(match(-1))return unknown(flipped);
@@ -302,9 +334,9 @@ function judgeAll(s,lines,dirs,res,deadline){
   const extremes=l=>{const e=l.map(m=>N.extremes(m,'M'));return [Math.max(...e.map(q=>q.max.v)),Math.min(...e.map(q=>q.min.v))].filter((w,_,a)=>Math.abs(w)>eps||a.every(z=>Math.abs(z)<=eps));};
   const hits=(l,room=0)=>{const v=extremes(l);return q.every(p=>v.some(w=>Math.abs(Math.abs(w)-Math.abs(p.v))<=Math.max(p.tol,room)+eps));};
   const right=hits(res.members)||roundings().some(l=>hits(l.members));
-  if(!right&&int!==null&&digits(int)<2&&hits(res.members,.5))return unknown(ONE,{rounding:true});
-  if(!right&&coarse().some(l=>hits(l.members)))return unknown(COARSE,{rounding:true});
-  bent.push({v:Math.abs(q.at(-1).v),tol:q.at(-1).tol,i:out.lines.length,right,name:'M_max'});
+  const against=l=>Math.min(...extremes(l).map(w=>share(Math.max(...q.map((p,i)=>beyond(Math.abs(p.v)-Math.abs(w),i===q.length-1?lastHalf(parts[i]):0))),w,largestTerm(parts,env))));
+  gap={t:against(res.members),m:Math.min(Infinity,...shifted().map(l=>against(l.members)))};
+  bent.push({v:Math.abs(q.at(-1).v),tol:q.at(-1).tol,i:out.lines.length,right:right||gap.t<=.02,name:'M_max'});
   return right?ok('Vrijednost je točna.',{proof:EXACT}):(from=>from?carry(from):later())(shifted().find(l=>l.from.length&&hits(l.members))?.from)||bad('field','To nije najveći moment na konstrukciji.');
  }
 
@@ -332,10 +364,12 @@ function judgeAll(s,lines,dirs,res,deadline){
  // `marks` are other right values; `mine` gives [[value,[name,line]]] that follow from the student's own earlier values
  function amount(text,group,truth,kind,{mine=[],earlier=[],note=''}={}){
   const {list,last,letters}=amounts(text,group),warn=letters?['Dio s općim slovima nije provjeren, samo brojevi.']:[];
+  gap={t:share(Math.abs(last.v)-Math.abs(truth),truth,last.v),m:Math.min(Infinity,...mine.map(([v])=>share(Math.abs(last.v)-Math.abs(v),v,last.v)))};
   for(const q of list.slice(0,-1)){
    if(!last.v||!q.v){if(Math.abs(last.v)>last.tol||Math.abs(q.v)>q.tol)return bad('arithmetic','Dvije strane ovog retka nisu jednake.');continue;}
    const near=(v,k=1)=>Math.abs(Math.abs(v)-Math.abs(last.v))<=q.tol*k+last.tol+LOOSE*Math.abs(last.v),t=ten(q.v,last.v);
    if(q.clean?near(q.v):near(t.v,10**-t.k))continue;
+   gap.t=gap.m=Math.max(gap.t,share((q.clean?Math.abs(q.v):Math.abs(t.v))-Math.abs(last.v),last.v));
    return q.clean&&near(t.v,10**-t.k)?bad('units','Dvije strane ovog retka razlikuju se za potenciju broja 10.'):bad('arithmetic','Dvije strane ovog retka nisu jednake.');
   }
   const close=Math.abs(Math.abs(last.v)-Math.abs(truth))<=1e-6*Math.abs(truth);
@@ -354,7 +388,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   if(name==='W'){
    const e=edges(0);if(!alike1('I')||!alike1('A'))return unknown('Štapovi imaju različite presjeke, pa ne znam na koji se W odnosi.');if(!e)return unknown(noSection);
    const v=amounts(text,'W').last,t=[e.b,e.t].sort((a,b)=>Math.abs(a-Math.abs(v.v))-Math.abs(b-Math.abs(v.v)))[0],q=amount(text,'W',t,'modulus',Math.abs(e.b/e.t-1)>1e-6?{note:' Presjek ima dva momenta otpora, za donji i za gornji rub.'}:{});
-   moduli.push({v:Math.abs(v.v),i:out.lines.length,right:q.state==='ok'});return q;
+   moduli.push({v:Math.abs(v.v),i:out.lines.length,right:q.state==='ok'||gap.t<=.02});return q;
   }
   const key=name[0];if(!alike1(key))return unknown('Štapovi imaju različite podatke, pa ne znam na koji se redak odnosi.');
   return amount(text,key==='E'?'stress':key,s.members[0][key]*{E:1e3,I:1e4,A:100}[key],'data');
@@ -424,7 +458,7 @@ function judgeAll(s,lines,dirs,res,deadline){
   if(at){
    const w=aimed[3],k=at.f?at.d[1]*(w==='↑'?1:w==='↓'?-1:0)+at.d[0]*(w==='→'?1:w==='←'?-1:0):w==='↺'?1:w==='↻'?-1:0;
    if(!k)return unknown('Taj smjer ne odgovara reakciji '+at.name+'.');
-   used.add(at.name);const sides=aimed[2].split('=').map(q=>read(q.trim()));
+   used.add(at.name);mentioned.add(at.name);const sides=aimed[2].split('=').map(q=>read(q.trim()));
    if(sides.some(q=>I.symbols(q).size))return unknown('Uz strelicu napiši samo brojeve.');
    const turn=(k<0?-1:1)*sign(at),minus=typed(sides.at(-1),{},about).v<0,v=reaction(at,turn<0?sides.map(a=>({t:'neg',a})):sides,about);
    return minus&&v.state==='bad'?unknown('Predznak minus uz strelicu nije jednoznačan. Napiši iznos sa strelicom ili vrijednost s predznakom.'):v;
@@ -451,7 +485,7 @@ function judgeAll(s,lines,dirs,res,deadline){
     const inx=parts.filter(q=>I.symbols(q).has('x'));
     if(arg==='x'&&inx.length&&inx.length<parts.length){const w=run(inx);return w.state==='bad'?w:unknown('Ne znam na kojem mjestu x vrijedi broj na kraju. Napiši ga u zaseban redak, na primjer M(2) = 16.');}
     const v=run(parts);if(letters)return v;
-    if(m[1]==='M'&&arg!=='x'&&(v.state==='bad'||v.after))bent.push({v:Math.abs(typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v),i:out.lines.length,right:false,name:'M('+arg+')'});return v;
+    if(m[1]==='M'&&arg!=='x'&&(v.state==='bad'||v.after)&&gap.t>.02)bent.push({v:Math.abs(typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v),i:out.lines.length,right:false,name:'M('+arg+')'});return v;
    }
    const top=/^M_?\(?max\)? ?=(.+)$/i.exec(t);if(top){const {parts}=chainOf(top[1]);return peak(parts,about);}
    const rod=/^[SN]_?([A-Z]\d*)([A-Z]\d*) ?=(.+)$/.exec(t);
@@ -461,6 +495,7 @@ function judgeAll(s,lines,dirs,res,deadline){
     const value=typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v,doubt='Predznak uz (vlak) ili (tlak) nije jednoznačan. Napiši iznos uz (vlak) ili (tlak), ili vrijednost s predznakom.';
     if(said.length>1||said[0]==='(vlak)'&&value<0)return unknown(doubt);
     const v=run(said[0]==='(tlak)'&&value>0?parts.map(q=>({t:'neg',a:q})):parts);
+    if(v.text===flipped)gap={t:1,m:1}; // the student said which it is
     return v.text===flipped?bad('field','Iznos je dobar, ali štap nije u '+(said[0]==='(tlak)'?'tlaku':'vlaku')+'.'):v;
    }
   }
@@ -476,15 +511,16 @@ function judgeAll(s,lines,dirs,res,deadline){
  }
  // What a line leaves behind, so that it can be read again
  const keep=()=>{const o=new Map(own),m={...mode},w=new Set(seen),n=[equations.length,bent.length,moduli.length];return ()=>{own.clear();for(const [k,v] of o)own.set(k,v);for(const k in mode)delete mode[k];Object.assign(mode,m);seen.clear();for(const x of w)seen.add(x);[equations.length,bent.length,moduli.length]=n;partial=false;};};
- const attempt=(raw,level)=>{loose=level;try{return raw.length>CHARS?unknown('Redak je predug (najviše '+CHARS+' znakova).'):judge(raw);}catch(e){if(e instanceof Unread)return unknown(e.message,{unread:true});throw e;}finally{loose=0;}};
- // Wrong only as typed to the last digit: right with rounded numbers is right, with very coarse ones it is not judged
+ const attempt=(raw,again=false)=>{loose=again;gap={t:Infinity,m:Infinity,s:Infinity};try{return raw.length>CHARS?unknown('Redak je predug (najviše '+CHARS+' znakova).'):judge(raw);}catch(e){if(e instanceof Unread)return unknown(e.message,{unread:true});throw e;}finally{loose=false;}};
+ // Wrong only as typed to the last digit: right with its numbers taken as rounded is right. Then the 2 % rule.
  function read1(raw){
-  const back=keep();let v=attempt(raw,0);
-  if(v.state==='bad'||v.after){
-   let fits=false;
-   for(const level of [1,2]){back();const w=attempt(raw,level);if(w.state==='ok'&&!w.after){v=level<2?w:unknown('Redak se slaže samo uz jako zaokružene brojeve, pa ga ne mogu pouzdano provjeriti. Napiši ih s više znamenaka.',{rounding:true,fits:true});fits=true;break;}}
-   if(!fits){back();v=attempt(raw,0);}
-  }
+  const back=keep();let v=attempt(raw);
+  if(v.state==='bad'||v.after){back();const w=attempt(raw,true);if(w.state==='ok'&&!w.after)v=w;else{back();v=attempt(raw);}}
+  const strict=gap.s<Infinity?gap.s:gap.t; // what confirms a line, or calls it a consequence, takes the smaller of its terms
+  if(v.state==='bad'&&Math.min(gap.t,gap.m)<=.02||v.state==='ok'&&!v.after&&strict>.02&&strict<Infinity||v.after&&strict<=.02)v=unknown(NEAR,{rounding:true});
+  const numbers=(raw.match(/\d+(?:[.,]\d+)?/g)||[]).map(q=>+q.replace(',','.'));
+  if(v.state==='bad'&&v.kind!=='arithmetic'&&numbers.some(q=>carried.has(q)))v=unknown('Redak koristi broj iz ranijeg retka koji je samo približno točan, pa ga ne ocjenjujem.',{rounding:true});
+  if((v.rounding||v.state==='ok'&&!v.after&&v.proof===ROUND)&&/=[^=]*$/.test(raw)&&digits(String(result(raw)))>1&&!given(result(raw)))carried.add(result(raw));
   if(partial){
    if(v.state==='ok')v={...v,warn:[...v.warn||[],'Dio s općim slovima nije provjeren, samo brojevi.']};
    else{back();v=unknown('Slova iz tvoje formule ne prepoznajem, a brojeve sam ne mogu pouzdano ocijeniti. '+listed,{unread:true});}
@@ -494,9 +530,9 @@ function judgeAll(s,lines,dirs,res,deadline){
  }
  for(const raw of (lines||[]).slice(0,LINES).map(q=>String(q??''))){
   const i=out.lines.length;if(!raw.trim()){out.lines.push({state:'empty',text:''});continue;}
-  let v;
-  if(Date.now()>deadline)v=unknown(LATE,{late:true});else{v=read1(raw);}
-  out.seen[i]=[...used];
+  mentioned.clear();
+  const v=Date.now()>deadline?unknown(LATE):read1(raw);
+  out.seen[i]=[...mentioned];
   if(v.state==='bad'){if(out.first===null)out.first=i;else v.later=true;}
   out.lines.push(v);
  }
