@@ -1084,7 +1084,7 @@
 .dgmBoard>svg{display:block;width:100%;height:100%;cursor:grab;touch-action:none;font-family:DM,sans-serif;stroke-linejoin:round;stroke-linecap:round}
 .dgmBoard:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .dgmZoom{position:absolute;right:6px;bottom:6px;display:flex;gap:4px}
-#dialog[data-page=pro10] #contents .dgmBoard .dgmZoom button{min-width:44px;min-height:44px;margin:0;padding:0 11px;border:1px solid var(--white-15);border-radius:9px;background:var(--c-151618);color:var(--text);font-size:15px}
+#dialog[data-page=pro10] #contents .dgmBoard .dgmZoom button{min-width:44px;height:44px;margin:0;padding:0 11px;border:1px solid var(--white-15);border-radius:9px;background:var(--c-151618);color:var(--text);font-size:15px}
 #contents .dgmQuick{min-height:44px;align-items:center}
 #dialog[data-page=pro10] #contents :is(.dgmKinds,.dgmQuick,.dgmForm,.stkTabs:has(+.dgmForm)) :is(.sigBtn10,select,input:not([type=checkbox])){min-height:44px}
 .dgmHint{color:var(--muted);font-size:14px}

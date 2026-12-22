@@ -287,7 +287,7 @@ function izvoz12(d=doc){
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  // Prije spremanja student vidi da uz sliku dijagrama ide i sve što je u njega upisano.
- const whole=el('div','',root,'izAi12');whole.hidden=true;whole.setAttribute('role','status');
+ const whole=el('div','',root,'izWhole12');whole.hidden=true;whole.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');

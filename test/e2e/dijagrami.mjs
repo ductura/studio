@@ -224,9 +224,9 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
       const figs = await page.evaluate(() => [...document.querySelectorAll('#editor [data-fig], [contenteditable] [data-fig]')].map((f) => f.dataset.fig)); assert.equal(new Set(figs).size, n, 'dijelovi u bilježnici');
       if (name === '1280' || name === '390') {
         await page.evaluate(() => izvoz12(doc)); await page.locator('.izList12 input').first().waitFor(); for (const c of await page.locator('.izList12 input').all()) await c.check();
-        const told = await page.locator('#dialog .izAi12', { hasText: 'cijeli zapis' }).textContent();
+        const told = await page.locator('#dialog .izWhole12', { hasText: 'cijeli zapis' }).textContent();
         assert.match(told, /ne vide/, 'dio velikog dijagrama nosi i nazive izvan slike'); assert.match(told, /prava imena/);
-        await page.locator('#dialog .izAi12', { hasText: 'cijeli zapis' }).scrollIntoViewIfNeeded(); await shot('10_paket');
+        await page.locator('#dialog .izWhole12', { hasText: 'cijeli zapis' }).scrollIntoViewIfNeeded(); await shot('10_paket');
         const pack = await saved(page.getByRole('button', { name: 'Spremi paket' })), blocks = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return r.ok && r.blocks.map((q) => [q.kind, q.data.source?.state?.kind]); }, Array.from(pack.bytes));
         assert.ok(blocks && blocks.filter((b) => b[0] === 'image' && b[1] === 'gen').length >= n, JSON.stringify(blocks));
         // Word nudi odabir odlomaka, pa bilježnica uz slike treba i rečenicu teksta.
