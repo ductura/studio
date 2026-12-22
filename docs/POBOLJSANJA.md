@@ -989,6 +989,8 @@ Stanje, dio 1 (boje, marker, okviri): u bilješku se spremaju samo imena s popis
 
 Stanje, dio 2 (tablice): umetanje iz ploče „Umetni”, redci i stupci, zaglavlje, kretanje tipkom Tab i lijepljenje iz Excela i Worda (najviše 200 redaka i 20 stupaca; spojene ćelije se razdvajaju). Lijepi se samo ono što prođe `Draft.clean`. Inačica rječnika je 14. U Wordu je prava tablica, a u paketu svaki redak jedan odlomak. Formule, popis za označavanje, slika uz tekst i predlošci dolaze u sljedećim dijelovima.
 
+Stanje, dio 3 (formule i popis za označavanje): oboje se umeće iz ploče „Umetni”. Formula se upisuje kao običan izraz (npr. v = v_0 + a t) i crta kao MathML, bez `eval` i bez nove ovisnosti; u zapisu je samo upisani tekst. Stavka popisa označava se dodirom na kućicu, gumbom „Označi stavku” ili s Ctrl+Enter. Inačica rječnika je 15. U Wordu je formula jednadžba, a stavke počinju znakom ☐ ili ☑; u paketu, pretrazi i kopiranju formula je upisani zapis. Slika uz tekst i predlošci dolaze u sljedećim dijelovima.
+
 ## Redoslijed rada u valovima
 
 ### Val 0: odmah, prije spajanja paralelnih paketa
