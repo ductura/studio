@@ -32,6 +32,22 @@ test('uvezeni list s filtriranim retcima bez filtra ostaje valjan nakon umetanja
   }
 });
 
+test('„Zbroji” uz filtrirane retke bez filtra piše 109, a izvoz .xlsx kaže da će biti skriveni kao rukom', async () => {
+  const s = await imported(); assert.equal(U.sumFormula(s, 0, box('B2:B7')), '=SUBTOTAL(109;B2:B7)');
+  const list = S.hiddenRows(s); assert.match(S.hiddenNote(s, list, false), /skriveni kao rukom.*SUBTOTAL 1 do 11/);
+  assert.doesNotMatch(S.hiddenNote(s, list, true), /rukom/);
+  const kept = await imported('<filters><filter val="Zadar"/></filters>'); assert.ok(kept.sheets[0].flt); assert.doesNotMatch(S.hiddenNote(kept, S.hiddenRows(kept), false), /rukom/);
+  assert.equal(U.sumFormula(kept, 0, box('B2:B7')), '=SUBTOTAL(9;B2:B7)');
+});
+
+test('traka stanja uz skrivene retke ne zbraja ćelije sa SUBTOTAL, kao ni „Zbroji”', () => {
+  const s = U.blank(); s.sheets[0].cells = { A1: 1, A2: 2, A3: '=SUBTOTAL(9,A1:A2)', A4: 4, A5: '=SUBTOTAL(9,A4)+1' };
+  const get = (si, r, c) => new J.Model(s).get(si, r, c), sel = () => plain(U.selected(s, 0, box('A1:A5'), get));
+  assert.deepEqual(sel(), { n: 5, k: 5, sum: 15, bad: false, hidden: false, nested: false });
+  s.sheets[0].hide = [1]; assert.deepEqual(sel(), { n: 3, k: 3, sum: 10, bad: false, hidden: true, nested: true });
+  const t = structuredClone(s); U.type(t, 0, 6, 0, U.sumFormula(s, 0, box('A1:A5'))); assert.equal(new J.Model(t).get(0, 6, 0), 10);
+});
+
 test('nasumične izmjene nad praznom, oglednom i uvezenom knjigom ostavljaju valjanu knjigu', async () => {
   const filled = () => { const s = U.blank(); for (let r = 0; r < 12; r++) for (let c = 0; c < 4; c++) U.put(s, 0, r, c, r ? (c === 3 ? '=SUM(A' + (r + 1) + ':C' + (r + 1) + ')' : (r * 7 + c) % 5) : 'n' + c); return s; };
   const starts = [U.blank, filled, () => S.sample(2), () => imported(), () => imported('<filters><filter val="Zadar"/></filters>'), () => imported('<customFilters><customFilter operator="greaterThan" val="1"/><customFilter operator="lessThan" val="5"/></customFilters>')];

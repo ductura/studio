@@ -342,11 +342,22 @@ const TablUredi=(()=>{
   if(list.length)q.merge=list;else delete q.merge;return putAll(s,si,gone);
  }
 
+ // What the status bar adds up in a selection: the visible cells. Over hidden rows SUBTOTAL cells are left out, as SUBTOTAL does.
+ function selected(s,si,[r1,c1,r2,c2],get){
+  const [R,C]=used(s.sheets[si]),off=hidden(s,si),out={n:0,k:0,sum:0,bad:false,hidden:anyHidden(s,si,r1,r2),nested:false};
+  const subtotal=v=>{if(!/^=SUBTOTAL\(/i.test(v))return false;try{const a=J.parse(v);return a.t==='fn'&&a.n==='SUBTOTAL';}catch{return false;}};
+  for(let r=r1;r<=Math.min(r2,R);r++)if(!off.has(r))for(let c=c1;c<=Math.min(c2,C);c++){
+   const v=get(si,r,c);if(v===null||v===undefined)continue;if(out.hidden&&subtotal(raw(s,si,r,c))){out.nested=true;continue;}
+   out.k++;if(typeof v==='number'){out.n++;out.sum+=v;}else if(J.isErr(v))out.bad=true;
+  }
+  return out;
+ }
  // The sum that „Zbroji” writes, as typed. Over hidden rows it is a SUBTOTAL, so that it matches the sum of the visible cells
- // in the status bar: 9 leaves out filtered rows, 109 also the ones hidden by hand.
+ // in the status bar: 9 leaves out filtered rows, 109 also the ones hidden by hand. Without a filter on the sheet (an imported
+ // one that was not carried over) .xlsx has all of them as hidden by hand, so 109 it is.
  function sumFormula(s,si,[r1,c1,r2,c2]){
   const q=s.sheets[si],ref=key(r1,c1)+(r1===r2&&c1===c2?'':':'+key(r2,c2)),off=(q.hide||[]).filter(r=>r>=r1&&r<=r2);if(!off.length)return '=SUM('+ref+')';
-  const filtered=new Set(J.filteredRows(q)),hand=new Set(q.fm||[]);return '=SUBTOTAL('+(off.some(r=>!filtered.has(r)||hand.has(r))?109:9)+';'+ref+')';
+  const filtered=new Set(J.filteredRows(q)),hand=new Set(q.fm||[]);return '=SUBTOTAL('+(q.flt&&off.every(r=>filtered.has(r)&&!hand.has(r))?9:109)+';'+ref+')';
  }
 
  // ---------- picture for the note ----------
@@ -360,6 +371,6 @@ const TablUredi=(()=>{
   const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
   const out={t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)},f=face(s);if(f){out.g=G.data(s,f[0],s.sheets[f[0]].charts[f[1]],(i,r,c)=>asked(i,r,c)).p;Object.assign(out,{t:s.sheets[f[0]].name,w:[],h:[],c:[],m:0});}return out;
  }
- return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,face,setFace,addChart,dropChart,table,filterArea,sort,filter,unfilter,hideRows,showRows,removeRows,sumFormula,clipText,boxOf,picture,align,isFormula,sheetName};
+ return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,face,setFace,addChart,dropChart,table,filterArea,sort,filter,unfilter,hideRows,showRows,removeRows,sumFormula,selected,clipText,boxOf,picture,align,isFormula,sheetName};
 })();
 if(typeof module!=='undefined')module.exports=TablUredi;

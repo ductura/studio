@@ -1181,7 +1181,7 @@ Studio Tablica, peti dio (grafikoni, sortiranje, filtar): `src/js/tablgraf.js` i
 Studio Tablica, skriveni redci i nazivi stupaca (dopuna petom dijelu):
 
 - Brisanje, ispunjavanje, lijepljenje, izgled i rubovi preskaču sve skrivene retke (filtrirane i skrivene rukom) i to javljaju. „Ukloni retke” uklanja samo vidljive i javlja koliko ih je skrivenih ostalo. Izrezivanje, lijepljenje izrezanog i spajanje ćelija preko skrivenih redaka se odbijaju.
-- Kopiranje i zbroj u traci stanja uzimaju samo vidljive retke. „Zbroji” preko skrivenih redaka piše `SUBTOTAL(9;…)`, a kad su neki skriveni rukom `SUBTOTAL(109;…)`.
+- Kopiranje i zbroj u traci stanja uzimaju samo vidljive retke. „Zbroji” preko skrivenih redaka piše `SUBTOTAL(9;…)`, a kad su neki skriveni rukom ili list nema filtar `SUBTOTAL(109;…)`. Traka stanja uz skrivene retke, kao i `SUBTOTAL`, ne zbraja ćelije sa `SUBTOTAL`.
 - Filtar i njegovo uklanjanje ne otkrivaju retke skrivene rukom (polja `fh` i `fm`, docs/MODEL-PODATAKA.md). Stupac filtra prati umetnute i uklonjene stupce, a redci dopisani ispod tablice ulaze u ponovno filtriranje.
 - Sortiranje, filtar, „Dodaj u tekst” i PNG čekaju izračun, a nakon „Zaustavi” se odbijaju.
 - Tekst uz uzastopne godine prepoznaje se kao redak s nazivima. Učenik u „Prvi redak tablice” može odabrati i nazive i podatke.
