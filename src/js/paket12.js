@@ -9,7 +9,7 @@ const DucturaPaket=(()=>{
  const FORMAT='ductura-studio-paket',VERSION=1,BLOCK_FORMAT='ductura-studio-blok',HISTORY_FORMAT='ductura-studio-povijest';
  const MAX_BYTES=48000000,MAX_ENTRIES=4096,MAX_BLOCKS=500,MAX_EVENTS=50000;
  const KINDS=['text','sketch','ink','model','code','image'];
- const ASSET_TYPES=['image/png','image/svg+xml','application/json','application/x-ipynb+json','text/plain'];
+ const ASSET_TYPES=['image/png','image/jpeg','image/svg+xml','application/json','application/x-ipynb+json','text/plain'];
  const EVENT_SOURCES=['studio','word','autocad','blender','photoshop','illustrator','revit','import'];
  const EVENT_TYPES=['edit','save','snapshot','import','comment','revision','share','export'];
  const TIMINGS=['recorded','file-mtime','estimated','sample'];
@@ -18,6 +18,8 @@ const DucturaPaket=(()=>{
  const HEX=/^[a-f0-9]{64}$/,BLOCK_ID=/^blk_[a-f0-9]{32}$/,ASSET_NAME=/^[a-z0-9][a-z0-9._-]{0,63}$/;
  const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
  const enc=new TextEncoder();
+ // A JPEG attachment has to start as one.
+ const signed=(type,b)=>type!=='image/jpeg'||b[0]===0xff&&b[1]===0xd8&&b[2]===0xff;
  const utf8=s=>enc.encode(s);
  const text=b=>new TextDecoder('utf-8',{fatal:true}).decode(b);
 
@@ -255,7 +257,7 @@ const DucturaPaket=(()=>{
      if(b.fromVariant!==undefined&&b.fromVariant!==null&&!/^var_[A-Za-z0-9_-]{1,80}$/.test(b.fromVariant))throw new PackageError('blok','Neispravna oznaka varijante.');
      const assets=[];
      for(const a of b.assets||[]){
-       if(!isObj(a)||!ASSET_NAME.test(a.name??'')||!ASSET_TYPES.includes(a.type)||!(a.bytes instanceof Uint8Array))throw new PackageError('blok','Neispravan prilog bloka.');
+       if(!isObj(a)||!ASSET_NAME.test(a.name??'')||!ASSET_TYPES.includes(a.type)||!(a.bytes instanceof Uint8Array)||!signed(a.type,a.bytes))throw new PackageError('blok','Neispravan prilog bloka.');
        if(assets.some(x=>x.name===a.name))throw new PackageError('blok','Prilog se ponavlja.');
        assets.push({name:a.name,type:a.type,bytes:a.bytes,hash:await sha256(a.bytes)});
      }
@@ -318,6 +320,7 @@ const DucturaPaket=(()=>{
        if(!data){fail('nedostaje','Nedostaje prilog bloka.',a.file);broken=true;continue;}
        const h=await sha256(data);
        if(data.length!==a.size||h!==a.hash){fail('otisak-bloka','Prilog bloka „'+b.title+'” je izmijenjen nakon izvoza.',a.file);broken=true;continue;}
+       if(!signed(a.type,data)){fail('blok','Prilog bloka „'+b.title+'” nije slika koju navodi.',a.file);broken=true;continue;}
        assets.push({file:a.file,name:a.file.slice(b.id.length+8),type:a.type,hash:h,bytes:data});
      }
      if(broken)continue;
