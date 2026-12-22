@@ -290,8 +290,14 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    if(s.kind==='gen')run('Dodan odnos','relation',from,id,'blizak');else run('Dodana veza','tie',from,id);v.tab=0;refresh();return;}
   if(id===v.sel&&!id)return;v.sel=id;if(v.tab!==1&&v.tab!==0&&id)v.tab=0;report('');refresh();view();
  }
+ // The palm rule of every studio surface (Ink.input). A pen that goes down takes back what a resting palm moved; a zoom made
+ // with two fingers stays.
+ const letGo=pen=>{
+  if(!touch.size)return;const back=pen&&!pinch?drag:null;touch.clear();drag=null;pinch=null;ghost=null;cancelAnimationFrame(frame);
+  if(back){v.x=back.x;v.y=back.y;}view();
+ };
  root.onpointerdown=e=>{
-  if(e.button!==0)return;const p=local(e);touch.set(e.pointerId,p);root.setPointerCapture(e.pointerId);
+  if(e.button!==0||Ink.input.role(e)==='ignore')return;if(e.pointerType==='pen')letGo(e);Ink.input.hold(e,letGo);const p=local(e);touch.set(e.pointerId,p);root.setPointerCapture(e.pointerId);
   if(touch.size===2){drag=null;ghost=null;const [a,b]=[...touch.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};view();return;}
   if(touch.size>2)return;const id=at(...p),n=D.byId(s).has(id);
   // With a finger only the selected element moves, so that a full screen can still be panned.
