@@ -392,6 +392,10 @@ function exportNote(){
  const itemOut=item&&(Studiji.exportLabel(item)||exportsFor[item.kind]);
  if(itemOut&&!Papers.strokes(source,screenSheet()).some(s=>s.tool==='eraser')){
    opt(item.kind==='pro10'?item.mode:item.kind,itemOut,'Trenutačna verzija bez rukopisnih bilježaka',()=>{close();saveItem(item);});
+   if(item.kind==='model'){
+     const scale=item.shape==='walls'?source.ratio||50:1;
+     opt('model','Model za 3D ispis (.stl)',scale>1?'U milimetrima, u mjerilu 1 : '+scale:'Stvarna veličina u milimetrima',()=>{close();saveStl(item,{scale});});
+   }
  }
  if(!item&&['tech','arch'].includes(doc.studio)&&Papers.strokes(source,screenSheet()).length){
    const n=screenSheet();
