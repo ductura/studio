@@ -265,6 +265,7 @@ for (const [width, height] of LANDSCAPE) {
       await page.tap('#dialog [aria-label="Primjer: Studija slučaja"]');
       await buttons(page, `${size} ${key} obrazac`, '#dialog', min);
       await page.tap('#dialog .obrTabs [data-tab=map]');
+      await page.evaluate(() => { dialog.scrollTop = 0; });
       await buttons(page, `${size} ${key} veze`, '#dialog', min);
     }
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);

@@ -284,6 +284,10 @@ function izvoz12(d=doc){
    const said=[...new Set(selected.map(r=>r.note).filter(Boolean))];
    notes.replaceChildren();notes.hidden=!said.length;
    for(const t of said)el('p',t,notes);
+   // Uz sam redak koji ga donosi, da se vidi i na malom zaslonu.
+   if(said.length){selected.find(r=>r.note).check.parentElement.after(notes);notes.scrollIntoView({block:'nearest'});
+     // Na niskom zaslonu donja traka s gumbima prekriva kraj popisa: napomena tada ide na sredinu.
+     if(notes.getBoundingClientRect().bottom>bar.getBoundingClientRect().top)notes.scrollIntoView({block:'center'});}
    const told=[...new Map(selected.flatMap(r=>r.ai||[]).map(o=>[o.id,o])).values()];
    prompts.replaceChildren();prompts.hidden=!told.length;
    if(told.length){

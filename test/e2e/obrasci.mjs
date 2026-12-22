@@ -137,6 +137,9 @@ for (const [width, height] of sizes) {
     assert.equal(await about.isVisible(), false);
     await hit(dialog.locator('.izRow12[data-kind=image] input'));
     assert.match(await about.innerText(), /sve što je upisano.*izmišljeni ili anonimizirani/); await shot('paket');
+    assert.equal(await about.evaluate((e) => e.previousElementSibling.querySelector('input').checked), true, 'napomena stoji uz odabrani redak');
+    // Bez pomicanja se vidi početak napomene, a cijela kad popis ima toliko visine.
+    assert.ok(await about.evaluate((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, seen = (y) => e.contains(document.elementFromPoint(x, y)); return seen(r.top + 8) && (r.height > e.parentElement.clientHeight || seen(r.bottom - 8)); }), 'napomena je vidljiva bez pomicanja');
 
     // Ostala tri predloška: primjer, svaka kartica, dokument.
     for (const [title, id] of [['Proces zdravstvene njege', 'care'], ['Priprema za sat', 'lesson'], ['Procjena i plan intervencije', 'support']]) {
