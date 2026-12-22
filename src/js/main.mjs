@@ -7,5 +7,6 @@ import { izlozi } from './ljuska/kuke.js';
 
 // Prva naredba: lokalni zapis pogrešaka hvata i pogreške pri pokretanju.
 MOST.Pogreske13.install();
+if (typeof document !== 'undefined' && document.addEventListener) MOST.Duljine.install(document);
 Object.assign(globalThis, MOST);
 izlozi(globalThis);

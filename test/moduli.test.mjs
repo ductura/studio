@@ -37,7 +37,7 @@ test('paket ES modula je prva skripta, prije labs.js i notebook.js', () => {
 });
 
 test('most: paket izlaže točno popis iz most.js, bez klasične skripte s istim imenom', () => {
-  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Dijalog', 'Draft', 'Format13', 'Kuke', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'close', 'digest', 'el', 'endShow8', 'icon', 'iconEl', 'opt', 'payload', 'toast', 'toggle']);
+  assert.deepEqual(Object.keys(MOST).sort(), ['$', 'Compact11', 'Dijalog', 'Draft', 'Duljine', 'Format13', 'Kuke', 'Migracije13', 'Papers', 'Pogreske13', 'Pohrana13', 'Radnik13', 'btn', 'close', 'digest', 'el', 'endShow8', 'icon', 'iconEl', 'opt', 'payload', 'toast', 'toggle']);
   const g = vm.createContext({ console, crypto: webcrypto, TextEncoder, Blob, URL });
   vm.runInContext(bundle('js/main.mjs', { debug: true }), g, { filename: 'main.js' });
   for (const name of Object.keys(MOST)) assert.equal(typeof run(g, 'globalThis.' + name), ['icon', 'iconEl', 'digest', 'payload', '$', 'el', 'btn', 'opt', 'toggle', 'toast', 'close', 'endShow8'].includes(name) ? 'function' : 'object', name);
