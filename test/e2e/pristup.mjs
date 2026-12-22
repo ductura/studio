@@ -41,6 +41,13 @@ const aktivni = (page) => page.evaluate("(document.activeElement.id||document.ac
   await page.evaluate("connectMenu&&connectMenu()"); await page.waitForTimeout(300);
   assert.ok(await unutra(page));
   assert.equal(await page.getAttribute('#modalName', 'aria-live'), 'polite');
+  // Sličica koja kasni (spor uređaj) ne otima fokus korisniku koji je dotad otišao na gumb; inače i dalje ide na naslov.
+  await page.evaluate("window.pravaSlicica=requestAnimationFrame;window.cekaju=[];window.requestAnimationFrame=f=>cekaju.push(f);window.pusti=()=>{for(const f of cekaju.splice(0))f(performance.now())}");
+  await page.evaluate("studios()"); await page.evaluate("document.querySelector('#contents button').focus()");
+  const cilj = await aktivni(page); await page.evaluate("pusti()");
+  assert.notEqual(cilj, 'modalName'); assert.equal(await aktivni(page), cilj, 'zakašnjela sličica otima fokus');
+  await page.evaluate("connectMenu()"); await page.evaluate("pusti()"); assert.equal(await aktivni(page), 'modalName');
+  await page.evaluate("window.requestAnimationFrame=pravaSlicica");
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   assert.equal(await page.locator('#dialog[open]').count(), 0, 'Escape ne zatvara');
   assert.equal(await aktivni(page), 'settings', 'fokus se ne vraća na pokretač');
