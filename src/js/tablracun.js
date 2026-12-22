@@ -63,11 +63,13 @@ const TablRacun=(()=>{
    this.onchange();
   }
   // Sends what changed since the last call and resolves when the results are here.
-  sync(book){
+  // `one` is [sheet, row, column] when the caller knows that no other cell differs.
+  sync(book,one){
    const J=TablJezgra,now=serial(new Date()),names=JSON.stringify(book.names||{}),prev=this.prev,old=this.names,look=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join()}));this.book=book;this.names=names;
    // The copy of the last contents is updated in place: only the cells that differ are written.
    if(prev&&this.port&&!this.stopped&&!this.whole&&old===names&&prev.length===look.length&&prev.every((p,i)=>p.name===look[i].name&&p.hide===look[i].hide)&&this.day===Math.floor(now)){
-    const out=[];book.sheets.forEach((q,si)=>{const p=prev[si].cells;let n=0;for(const a in q.cells){const v=J.rawOf(q.cells[a]);n++;if(p.get(a)!==v){out.push([si,...J.parseAddr(a),v]);p.set(a,v);}}if(n<p.size)for(const a of p.keys())if(!Object.hasOwn(q.cells,a)){out.push([si,...J.parseAddr(a),null]);p.delete(a);}});
+    const out=[];if(one){const [si,r,c]=one,a=J.addr(r,c),q=book.sheets[si].cells,p=prev[si].cells,has=Object.hasOwn(q,a),v=has?J.rawOf(q[a]):null;if(has?p.get(a)!==v:p.has(a)){out.push([si,r,c,v]);if(has)p.set(a,v);else p.delete(a);}}
+    else book.sheets.forEach((q,si)=>{const p=prev[si].cells;let n=0;for(const a in q.cells){const v=J.rawOf(q.cells[a]);n++;if(p.get(a)!==v){out.push([si,...J.parseAddr(a),v]);p.set(a,v);}}if(n<p.size)for(const a of p.keys())if(!Object.hasOwn(q.cells,a)){out.push([si,...J.parseAddr(a),null]);p.delete(a);}});
     if(!out.length)return this.done();
     if(out.length<3000){for(const [si,r,c,v] of out)if(typeof v!=='string'||v[0]!=='=')this.values[si]?.delete(r*K+c);return this.ask('set',out).catch(()=>{});}
    }

@@ -79,6 +79,9 @@ test('izračun izvan stranice daje iste vrijednosti kao model, i nakon izmjene, 
   const c = new R.Racun(), s = S.sample(), all = (w) => { const m = new J.Model(w); w.sheets.forEach((q, i) => { for (const a of Object.keys(q.cells)) assert.equal(String(c.get(i, ...at(a))), String(m.get(i, ...at(a))), a); }); };
   await c.sync(s); all(s); const old = structuredClone(s); U.type(s, 0, 7, 1, '100'); U.type(s, 0, 14, 0, '=1/0'); U.type(s, 0, 15, 0, '=A16'); await c.sync(s); all(s); assert.equal(c.get(0, ...at('B12')), 22225 - 3890 + 100); assert.equal(c.get(0, 14, 0), J.ERR.DIV); assert.equal(c.get(0, 15, 0), J.ERR.CIRC);
   await c.sync(old); all(old); assert.equal(c.get(0, 14, 0), null); U.addSheet(old); await c.sync(old); all(old);
+  // samo jedna ćelija: nova, promijenjena, obrisana i vraćena daje isto što i cijeli pregled
+  for (const [r, col, text] of [[40, 1, '7'], [40, 2, '=B41*2'], [40, 1, '9'], [40, 1, ''], [7, 1, '55'], [40, 1, '3']]) { U.type(old, 0, r, col, text); await c.sync(old, [0, r, col]); all(old); }
+  assert.equal(c.get(0, 40, 2), 6); await c.sync(old); all(old);
   U.type(old, 0, 7, 1, '1'); c.sync(old); assert.equal(c.busy, true); c.stop(); assert.equal(c.stopped, true); await c.again(old); assert.equal(c.stopped, false); all(old);
   const file = await c.read(new TextEncoder().encode('a;b\n1;2')); assert.equal(file.book.sheets[0].cells.B2, 2); await assert.rejects(c.read(new Uint8Array([80, 75, 3, 4])), R.FileError); assert.equal(R.crc32(new TextEncoder().encode('123456789')), 0xcbf43926); c.close();
 });

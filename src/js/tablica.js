@@ -214,9 +214,11 @@ function mount(api){
   calc.done().then(()=>setTimeout(()=>{if(waiting!==keep||dead)return;shot();keep();}));
  }
  // Returns the refusal, or null when the change was made. TablUredi checks before it writes, so a refused change leaves the book as it was.
- function change(label,fn){
+ // `one` is [sheet, row, column] when nothing but that cell was written: a large table is then not read through again.
+ function change(label,fn,one){
+  const known=!!one&&Object.hasOwn(s.sheets[one[0]].cells,J.addr(one[1],one[2]));
   tell('');try{fn();}catch(e){if(e instanceof J.FormulaError||e instanceof U.TableLimit||e?.name==='TableFileError'){tell(e.message);return e;}throw e;}
-  U.tidy(s);if(s.styles.length>L.styles*.8)U.cleanStyles(s);calc.sync(s);version++;measure();sheets();save(label);follow();return null;
+  if(!known)U.tidy(s);if(s.styles.length>L.styles*.8)U.cleanStyles(s);calc.sync(s,one);version++;measure();sheets();save(label);follow();return null;
  }
  const style=(label,patch)=>change(label+' '+name(every()),()=>U.restyle(s,s.active,every(),patch));
 
@@ -236,7 +238,7 @@ function mount(api){
  function finish(back=true){
   if(!ed)return true;const {si,r,c}=ed,t=target(),text=t.value;home();
   if(text===F.edit(U.raw(s,si,r,c),U.look(s,si,r,c).n)){leave(back);follow();return true;}
-  const old=ed;ed=null;const bad=change((text.trim()===''?'Brisanje ':'Unos u ')+J.addr(r,c),()=>U.type(s,si,r,c,text));
+  const old=ed;ed=null;const bad=change((text.trim()===''?'Brisanje ':'Unos u ')+J.addr(r,c),()=>U.type(s,si,r,c,text),[si,r,c]);
   if(bad){ed=old;twin(t,text);t.focus({preventScroll:true});if(bad.at!==undefined)t.setSelectionRange(bad.at,bad.at);draw();return false;}
   leave(back);follow();return true;
  }
