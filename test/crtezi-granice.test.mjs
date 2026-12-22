@@ -1,0 +1,108 @@
+// Nalazi neovisne provjere crteža uz AI alat (P-091): smjer opterećenja na kosom štapu, granice studija nasuprot pogreškama zapisa,
+// petlje bez otpora, ispis ulaznih vrijednosti i trajanje čitanja. Očekivane vrijednosti izračunate su ručno.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadModules, run } from './pomocno/moduli.mjs';
+import { krugovi, nosaci } from './fixtures/ai/odgovori.mjs';
+
+const { ctx, exports } = loadModules();
+const Zapis = exports.crtezzapis, Studio = exports.crtezstudio, Pro10 = run(ctx, 'Pro10');
+const Krug = Pro10.get('circuit'), Greda = Pro10.get('beams'), Nosaci = run(ctx, 'Nosaci'), PRESETS = run(ctx, 'NosaciPostupak.PRESETS');
+const E = 'elektricna-shema', B = 'shema-nosaca';
+const krug = (...elementi) => JSON.stringify({ ductura: 'crtez-1', vrsta: E, elementi: elementi.map(([id, vrsta, iznos, od, na]) => ({ id, vrsta, ...(vrsta === 'sklopka' ? { stanje: iznos } : { iznos }), od, do: na })) });
+const nosac = (cvorovi, stapovi, opterecenja) => JSON.stringify({ ductura: 'crtez-1', vrsta: B, cvorovi, stapovi, opterecenja });
+async function answer(raw, kind) {
+  const r = Zapis.read(raw, kind); if (!r.ok) return r;
+  return kind === E ? Studio.circuit(r.drawing, Krug, { budget: 0 }) : Studio.beam(r.drawing, Greda, { solve: Nosaci.solve, PRESETS });
+}
+const slope = (po, b = [4, 3]) => nosac([{ id: 'A', x: 0, y: 0, oslonac: 'nepomicni' }, { id: 'B', x: b[0], y: b[1], oslonac: 'pomicni' }], [{ od: 'A', do: 'B' }],
+  [{ vrsta: 'kontinuirano', od: 'A', do: 'B', iznos: 10, ...(po ? { po } : {}) }]);
+
+test('kosi štap: opterećenje mora reći po čemu je zadano, a reakcije se razlikuju', async () => {
+  const bare = await answer(slope(), B);
+  assert.equal(bare.ok, false); assert.equal(bare.limit, undefined); assert.match(bare.errors.join(' '), /kos, a nedostaje polje "po"/);
+  for (const [po, each, words] of [['tlocrtu', 20, 'po metru tlocrta'], ['duljini', 25, 'po metru duljine štapa']]) {
+    const r = await answer(slope(po), B);
+    assert.ok(!r.errors, String(r.errors));
+    for (const letter of ['A', 'B']) assert.ok(r.results.includes(`Reakcija u ${letter}: okomito ${each} kN`), r.results.join('; '));
+    assert.ok(r.list.some((t) => t === `Kontinuirano na AB: 10 kN/m prema dolje, ${words}`), r.list.join('; '));
+  }
+  // Na vodoravnom su štapu oba značenja ista, pa polje nije potrebno ni ispisano.
+  const flat = await answer(slope(null, [4, 0]), B);
+  assert.ok(flat.list.includes('Kontinuirano na AB: 10 kN/m prema dolje'), String(flat.errors || flat.list));
+  assert.match((await answer(slope('tlocrtu', [0, 3]), B)).errors.join(' '), /okomit, pa opterećenje po metru tlocrta/);
+  assert.match(Zapis.prompt(B, 'x'), /„po”: „duljini”.*„tlocrtu”/);
+});
+
+test('granica studija nije pogreška zapisa: uz nju nema ispravka', async () => {
+  const x = [{ id: 'A', x: 0, y: 0, oslonac: 'nepomicni' }, { id: 'B', x: 4, y: 0, oslonac: 'nepomicni' }, { id: 'C', x: 0, y: 3 }, { id: 'D', x: 4, y: 3 }];
+  const bars = ['AC', 'BD', 'CD', 'AD', 'BC'].map(([od, na]) => ({ od, do: na }));
+  const limits = [
+    [E, krug(['V1', 'izvor', 230, 'A', '0'], ['R1', 'otpornik', 100, 'A', '0']), /je „230”/],
+    [E, krug(['V1', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', 0.5, 'A', '0']), /dopušteno je od 1/],
+    [E, krug(['R1', 'otpornik', 100, 'A', '0'], ['R2', 'otpornik', 100, 'A', '0']), /nema naponski izvor/],
+    [E, krug(['V1', 'izvor', 9, 'A', '0'], ['D1', 'dioda', 1, 'A', '0']), /dioda/],
+    [B, nosac(x, bars, []), /križaju se/],
+    [B, nosaci.prosta.replace('"smjer": "dolje"', '"smjer": 225'), /225/],
+    [B, nosac(x.slice(0, 2), [{ od: 'A', do: 'B', presjek: 'IPE 999' }], []), /nije u studiju/],
+  ];
+  for (const [kind, raw, want] of limits) {
+    const r = await answer(raw, kind);
+    assert.equal(r.limit, true, raw); assert.match(r.errors.join(' '), want); assert.doesNotMatch(r.errors.join(' '), /Stavi čvor|Premjesti|podijeli oba/);
+  }
+  for (const [kind, raw] of [[E, krug(['V1', 'izvor', '9 V', 'A', '0'], ['R1', 'otpornik', 100, 'A', '0'])], [E, krug(['V1', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', -5, 'A', '0'])],
+    [E, krug(['V1', 'Izvor', 9, 'A', '0'], ['R1', 'otpornik', 5, 'A', '0'])], [E, krug(['V1', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', 100, 'A', 'B'])], [B, nosaci.prosta.replace('"smjer": "dolje"', '"smjer": "Dolje"')]]) {
+    const r = await answer(raw, kind);
+    assert.ok(r.errors, raw); assert.equal(r.limit, undefined, raw);
+  }
+  // Upit navodi iste raspone koje čitač provjerava.
+  const prompt = Zapis.prompt(E, 'x');
+  for (const [, [type, min, max]] of Object.entries(Zapis.PARTS)) if (type !== 'S') for (const v of [min, max]) assert.ok(prompt.includes(v.toFixed(9).replace(/\.?0+$/, '')), type + ' ' + v);
+  for (const kind of [E, B]) { assert.match(Zapis.prompt(kind, 'x'), /ne mijenjaj vrijednosti iz opisa/); assert.match(Zapis.correction(kind, ['x']), /Ne mijenjaj vrijednosti iz opisa/); }
+});
+
+test('petlja bez otpora nije kratki spoj: poruka kaže da se ne zna samo podjela struje', async () => {
+  const load = ['R1', 'otpornik', 100, 'A', 'B'], source = ['V1', 'izvor', 9, 'A', '0'];
+  for (const raw of [krug(source, load, ['H1', 'zavojnica', 1, 'B', '0'], ['H2', 'zavojnica', 2, 'B', '0']), krug(source, ['V2', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', 100, 'A', '0'])]) {
+    const r = await answer(raw, E);
+    assert.equal(r.limit, true, raw); assert.match(r.errors[0], /To nije kratki spoj/); assert.doesNotMatch(r.errors[0], /proturječe/);
+  }
+  for (const raw of [krug(source, ['V2', 'izvor', 5, 'A', '0'], ['R1', 'otpornik', 100, 'A', '0']), krug(source, ['R1', 'otpornik', 100, 'A', '0'], ['H1', 'zavojnica', 1, 'A', '0'])]) {
+    const r = await answer(raw, E);
+    assert.equal(r.limit, undefined, raw); assert.match(r.errors[0], /kratki spoj ili izvore/);
+  }
+});
+
+test('kratko spojen strujni izvor daje istu struju u sva tri prikaza', () => {
+  const { solve, solveAC, solveTransient } = exports.signals10;
+  const parts = [{ type: 'V', x: 64, y: 84, r: 0, n: 9 }, { type: 'R', x: 182, y: 84, r: 0, n: 100 }, { type: 'A', x: 300, y: 84, r: 0, n: 0.02 }, { type: 'S', x: 418, y: 84, r: 0, n: 1 }];
+  const s = { parts, wires: [[0, 2], [1, 3], [4, 6], [5, 7], [4, 0]], selected: 2 };
+  assert.equal(solve(s).readings[2].amp, 0.02); assert.equal(solveAC(s, 50).readings[2].amp, 0.02);
+  const t = solveTransient(s, { steps: 4 });
+  assert.equal(t.error, null); assert.equal(t.readings[2].i.at(-1), 0.02);
+});
+
+test('popis piše zadane vrijednosti bez zaokruživanja, a ostatak računa ne kao rezultat', async () => {
+  const r = await answer(krug(['V1', 'izvor', 10, 'A', '0'], ['R1', 'otpornik', 12345.6, 'A', 'B'], ['R2', 'otpornik', 12345.6, 'B', '0'], ['R3', 'otpornik', 12345.6, 'A', 'C'], ['R4', 'otpornik', 12345.6, 'C', '0'], ['R5', 'otpornik', 1, 'B', 'C']), E);
+  assert.ok(r.list.some((t) => t.includes('12,3456 kΩ')), r.list.join('; '));
+  assert.ok(r.results.includes('R5: 0 V, 0 A'), r.results.join('; '));
+  const g = await answer(nosac([{ id: 'A', x: -0, y: 0, oslonac: 'nepomicni' }, { id: 'B', x: 4.12345, y: 0, oslonac: 'pomicni' }], [{ od: 'A', do: 'B' }], [{ vrsta: 'moment', cvor: 'B', iznos: 0 }]), B);
+  assert.ok(g.list.some((t) => t.includes('x 4,12345 m')), g.list.join('; '));
+  assert.doesNotMatch([...g.list, ...g.results].join(' '), /[−-]0(?![,\d])/);
+});
+
+test('neprijateljski niz nezatvorenih navodnika čita se brzo, a odgovor iza proze i dalje prolazi', () => {
+  for (const raw of ['{„'.repeat(20000), '{"'.repeat(20000), '{„a”:“'.repeat(6600), '{ „'.repeat(13000)]) {
+    const start = performance.now(), r = Zapis.read(raw, E);
+    assert.equal(r.ok, false); assert.ok(performance.now() - start < 400, raw.slice(0, 8) + ' ' + Math.round(performance.now() - start) + ' ms');
+  }
+  assert.equal(Zapis.read('Zapis {ovako}: {„ evo ga.\n' + krugovi.serija, E).ok, true);
+});
+
+test('slike sheme izvan studija dobivaju podrijetlo spremljenog zapisa', () => {
+  const read = (name) => readFileSync(new URL('../src/js/' + name, import.meta.url), 'utf8');
+  assert.match(read('tree11.js'), /canvas10\(last\.mode,last\.state,1150,last\.ai\)/);
+  assert.match(read('home11.js'), /canvas10\(m\.mode,m\.state,wide\?960:600,m\.ai\)/);
+  assert.match(read('izvoz12.js'), /canvas10\(m\.mode,shown\.state,1200,ai\)/);
+});

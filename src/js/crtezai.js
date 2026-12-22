@@ -68,7 +68,7 @@ function aiCrtez(d=doc){
    clear();const name=CrtezZapis.tool(tool.value);
    if(!name){missing.textContent='Upiši naziv alata koji si koristio. Naziv je tvoja izjava i ostaje zapisan uz crtež.';tool.setAttribute('aria-invalid','true');tool.setAttribute('aria-describedby',missing.id);tool.focus({preventScroll:true});tool.parentElement.scrollIntoView({block:'center'});return;}
    const r=CrtezZapis.read(answer.value,kind);
-   if(!r.ok)return refuse(r.errors);
+   if(!r.ok)return refuse(r.errors,r.limit);
    if(K[kind].studio)return scheme(r.drawing,name);
    const rows=CrtezRaspored.items(r.drawing,aiMjera,uid),at=Date.now();
    result={rows,ai:{id:uid(),tool:name,at,prompt:(sent||ask.value).slice(0,12000),title:r.drawing.title}};
@@ -80,10 +80,11 @@ function aiCrtez(d=doc){
    el('small','Provjeri sadržaj: Studio provjerava samo zapis, ne i točnost. Uz crtež ostaju naziv alata, upit i vrijeme.',view);
    btn('Umetni na platno',insert,'primary',view);view.focus();
  }
- function refuse(errors){
-   el('strong','Odgovor se ne može pretvoriti u crtež',view,'aiError');
+ function refuse(errors,limit=false){
+   el('strong',limit?'Studio ovo ne podržava':'Odgovor se ne može pretvoriti u crtež',view,'aiError');
    const list=el('ul','',view);for(const e of errors)el('li',e,list);
-   if(answer.value.trim()){
+   if(limit)el('p','Ovo je granica Studija, a ne pogreška alata, pa se ispravak ne nudi: alat bi mogao promijeniti zadatak. Shemu možeš nacrtati ručno, u studiju ili na platnu.',view);
+   else if(answer.value.trim()){
      const fix=field('Ispravak koji možeš poslati istom alatu',view);fix.readOnly=true;fix.value=CrtezZapis.correction(kind,errors);
      const note=el('small','');note.remove();
      btn('Kopiraj ispravak',()=>{const next=(sent||ask.value)+'\n\n---\n\n'+fix.value;if(next.length<=12000)sent=next;keep();aiKopiraj(fix,note,'Ispravak je kopiran. Pošalji ga u isti razgovor pa zalijepi novi odgovor.');},'primary',view);
@@ -100,7 +101,7 @@ function aiCrtez(d=doc){
    if(!live())return;
    const api=Pro10.get(key),r=key==='circuit'?await CrtezStudio.circuit(drawing,api,{pause:()=>new Promise(done=>setTimeout(()=>done(live()),0))}):CrtezStudio.beam(drawing,api,{solve:Nosaci.solve,PRESETS:NosaciPostupak.PRESETS});
    if(!r||!live())return;
-   view.replaceChildren();if(r.errors)return refuse(r.errors);
+   view.replaceChildren();if(r.errors)return refuse(r.errors,r.limit);
    const ai={id:uid(),tool:name,at:Date.now(),prompt:(sent||ask.value).slice(0,12000),...(drawing.title?{title:drawing.title}:{})};
    Pro10.sign(r.state,[ai]);result={state:r.state,ai};
    el('strong','Pregled prije umetanja',view);
@@ -116,8 +117,11 @@ function aiCrtez(d=doc){
  function place(){
    if(!result?.state||!box.isConnected||d!==doc)return;
    const {state,ai}=result;result=null;ai.at=Date.now();
-   AiCrtez.save({kind,tool:tool.value,text:'',sent:''});
+   // Opis i odgovor brišu se tek kad studio prihvati shemu i zapiše prvi korak.
+   const before=d.strokes.length;
    openPro10(K[kind].studio,d,state,'',[ai]);
+   if(d.strokes.length>before)AiCrtez.save({kind,tool:tool.value,text:'',sent:''});
+   else{result={state,ai};toast('Shema nije otvorena. Opis i odgovor su sačuvani.');}
  }
  async function insert(){
    if(!result||!box.isConnected||d!==doc)return;

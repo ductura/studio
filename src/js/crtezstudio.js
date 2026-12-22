@@ -70,15 +70,31 @@ const CrtezStudio=(()=>{
      for(let grow=true;grow;){grow=false;for(const p of parts)if(passes(p)&&reach.has(p.from)!==reach.has(p.to)){reach.add(p.from);reach.add(p.to);grow=true;}}
      if(!reach.has(a.to))out.push('Struja strujnog izvora '+say(a.id)+' nema zatvoren put: prekidaju ga otvorena sklopka, kondenzator ili drugi strujni izvor, pa studio ne može izračunati shemu.');
    }
-   if(out.length)return out;
+   // Sve ovdje osim prekinutog kruga i odvojenih dijelova granice su studija, a ne pogreške zapisa.
+   if(out.length){if(out.some(t=>t.includes('nema zatvoren put')))out.limit=true;return out;}
    // Studio računa samo dio spojen s prvim izvorom, a struju kroz zavojnicu uz zatvorenu sklopku nitko ne može odrediti.
    const spread=(from,keep)=>{const set=new Set([from]);for(let grow=true;grow;){grow=false;for(const p of parts)if(keep(p)&&set.has(p.from)!==set.has(p.to)){set.add(p.from);set.add(p.to);grow=true;}}return set;};
    const first=parts.find(p=>p.type==='V'),main=first&&spread(first.to,passes);
    for(const p of parts){
      if(main&&['V','A'].includes(p.type)&&!main.has(p.from))out.push('Izvor '+say(p.id)+' je u dijelu kruga koji je kondenzatorom ili otvorenom sklopkom odvojen od prvog izvora '+say(first.id)+', pa ga studio ne može izračunati.');
-     if(p.type==='H'&&spread(p.from,q=>q.type==='S'&&!!q.n).has(p.to))out.push('Zavojnica '+say(p.id)+' premoštena je zatvorenom sklopkom, pa se struja kroz nju ne može odrediti. Otvori sklopku ili ukloni jedan od ta dva elementa.');
+     if(p.type==='H'&&spread(p.from,q=>q.type==='S'&&!!q.n).has(p.to))out.push('Zavojnica '+say(p.id)+' premoštena je zatvorenom sklopkom, pa se struja kroz nju ne može odrediti.');
    }
+   if(out.length)out.limit=true;
    return out;
+ }
+ // Petlja izvora napona i zavojnica bez otpora: ako se naponi u njoj zbrajaju u nulu, samo podjela struje nije određena
+ // i vraća se element koji zatvara petlju; inače je to kratki spoj ili proturječje i vraća se null.
+ function loop({parts}){
+   const up=new Map(),find=n=>{if(!up.has(n))return [n,0];const [next,d]=up.get(n),[root,rest]=find(next);return [root,d+rest];};
+   let closes=null;
+   for(const p of parts){
+     if(p.type!=='V'&&p.type!=='H'&&!(p.type==='S'&&p.n))continue;
+     const [a,x]=find(p.from),[b,y]=find(p.to),u=p.type==='V'?p.n:0;
+     if(a!==b){up.set(a,[b,y+u-x]);continue;}
+     if(Math.abs(x-y-u)>1e-9)return null;
+     if(p.type!=='S')closes??=p.id;
+   }
+   return closes;
  }
  // Početni raspored kakav se crta rukom: najdulja petlja kroz prvi izvor ide uz rub (izvor lijevo, plus gore), ostalo u sredinu.
  // Vraća [mjesto, zakret] po elementu.
@@ -109,11 +125,15 @@ const CrtezStudio=(()=>{
  // Smještaj na mrežu mjesta: simulirano hlađenje sa stalnim sjemenom. Radi u kratkim odsječcima da sučelje ostane živo;
  // pause() vraća false kad je posao otkazan. Ako u zadanom vremenu nema uredne sheme, vraća najbolju i clean:false.
  async function circuit(drawing,api,{budget=6000,pause=async()=>true}={}){
-   const errors=wrong(drawing);if(errors.length)return {errors};
+   const errors=wrong(drawing);if(errors.length)return {errors:[...errors],...(errors.limit?{limit:true}:{})};
    const list=[...drawing.parts].sort((a,b)=>(b.type==='V')-(a.type==='V')),map=new Map();
    list.forEach((p,i)=>pins(p,i).forEach(([k,n])=>{if(!map.has(n))map.set(n,[]);map.get(n).push(k);}));
    const nets=[...map.values()],net=[];nets.forEach((l,i)=>l.forEach(k=>{net[k]=i;}));
-   if(api.solve({parts:list,wires:nets.flatMap(l=>l.slice(1).map(k=>[l[0],k]))}).short)return {errors:['Krug ima kratki spoj ili izvore koji si proturječe, npr. dva različita napona između istih čvorova.']};
+   if(api.solve({parts:list,wires:nets.flatMap(l=>l.slice(1).map(k=>[l[0],k]))}).short){
+     const id=loop(drawing);
+     return id===null?{errors:['Krug ima kratki spoj ili izvore koji si proturječe, npr. dva različita napona između istih čvorova.']}:
+       {limit:true,errors:['Element '+say(id)+' zatvara petlju idealnih izvora i zavojnica bez ijednog otpora (npr. dvije zavojnice ili dva jednaka izvora paralelno). To nije kratki spoj, ali se ne može odrediti kako se struja dijeli među njima.']};
+   }
    let seed=20260,best=null,slice=performance.now();const start=slice;
    const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
    for(let run=0;run<60&&!(best&&!best.bad)&&(performance.now()-start<budget||!best);run++){
@@ -134,26 +154,31 @@ const CrtezStudio=(()=>{
    }
    const state={parts:best.parts,wires:best.wires,selected:0};
    if(!api.valid(state))return {errors:['Studio Elektrotehnika ne prihvaća ovu shemu. Provjeri vrijednosti elemenata.']};
-   return {state,clean:!best.bad,...circuitText(list,api.solve(state))};
+   return {state,clean:!best.bad,...circuitText(list,{...api.solve(state),wires:state.wires},api.solve)};
  }
  const UNIT={V:'V',A:'A',R:'Ω',L:'Ω',C:'F',H:'H'},NAME={V:'izvor',A:'strujni izvor',R:'otpornik',L:'žaruljica',C:'kondenzator',H:'zavojnica',S:'sklopka'};
- function si(n,unit){
+ function si(n,unit,digits=4){
    if(!n||Math.abs(n)<1e-12)return '0 '+unit;
    const [k,p]=[[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n']].find(([k])=>Math.abs(n)>=k*.9999995)||[1e-12,'p'];
-   return (n/k).toLocaleString('hr-HR',{maximumSignificantDigits:4})+' '+p+unit;
+   return (n/k).toLocaleString('hr-HR',{maximumSignificantDigits:digits})+' '+p+unit;
  }
  // Popis za provjeru: oznaka u studiju, vrijednost, čvorovi i izračun studija.
- function circuitText(list,res){
+ function circuitText(list,res,solve){
    const seq={},open=list.some(p=>p.type==='S'&&!p.n);
+   // Šum rješavača (npr. 9 nV na uravnoteženom mostu) nije rezultat; ulazne vrijednosti pišu točno kako su zadane.
+   const K=Math.PI,again=solve({parts:list.map(p=>['V','A'].includes(p.type)?{...p,n:p.n*K}:p),wires:res.wires}).readings;
+   // Pravi rezultat raste razmjerno izvorima, a ostatak zaokruživanja ne: drugi proračun s uvećanim izvorima to razlikuje.
+   const clean=(i,key)=>{const v=res.readings[i][key],w=again[i]?.[key]/K;return Math.abs(w-v)>1e-3*Math.abs(v)?0:v;};
    return {
-     list:list.map(p=>{const code=p.type+(seq[p.type]=(seq[p.type]||0)+1);return code+(code===p.id?'':' (u odgovoru '+say(p.id)+')')+': '+NAME[p.type]+', '+(p.type==='S'?(p.n?'zatvorena':'otvorena'):si(p.n,UNIT[p.type]))+', '+(['V','A'].includes(p.type)?'plus u čvoru ':'između ')+p.from+(['V','A'].includes(p.type)?', minus u ':' i ')+p.to;}),
-     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?open?'nije spojen s krugom kad je sklopka otvorena':'napon se ne može odrediti, jer do njega u ustaljenom stanju nema puta za istosmjernu struju':si(r.u,'V')+(r.amp===null?'':', '+si(Math.abs(r.amp),'A')))];}):[],
+     list:list.map(p=>{const code=p.type+(seq[p.type]=(seq[p.type]||0)+1);return code+(code===p.id?'':' (u odgovoru '+say(p.id)+')')+': '+NAME[p.type]+', '+(p.type==='S'?(p.n?'zatvorena':'otvorena'):si(p.n,UNIT[p.type],12))+', '+(['V','A'].includes(p.type)?'plus u čvoru ':'između ')+p.from+(['V','A'].includes(p.type)?', minus u ':' i ')+p.to;}),
+     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?open?'nije spojen s krugom kad je sklopka otvorena':'napon se ne može odrediti, jer do njega u ustaljenom stanju nema puta za istosmjernu struju':si(clean(i,'u'),'V')+(r.amp===null?'':', '+si(Math.abs(clean(i,'amp')),'A')))];}):[],
      notes:list.some(p=>['C','H'].includes(p.type))?['Izračun je za istosmjerno ustaljeno stanje: kondenzator ne propušta struju, a zavojnica je kratki spoj.']:[],
    };
  }
 
  // Nosač: mjere daje odgovor (one su podatak iz zadatka, a ne raspored), a stanje slaže studio Statika nosača.
  function beam({nodes,members,loads},api,{solve,PRESETS}){
+   let limit=false;
    const errors=[],same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-3,fallback=PRESETS.find(p=>p.n==='IPE 300');
    nodes.forEach((n,i)=>{const twin=nodes.slice(0,i).find(q=>same(n,q));if(twin)errors.push('Čvorovi '+say(twin.id)+' i '+say(n.id)+' imaju isti položaj.');});
    for(const m of members){
@@ -162,16 +187,16 @@ const CrtezStudio=(()=>{
        if(i===m.a||i===m.b)return;const t=((n.x-a.x)*(b.x-a.x)+(n.y-a.y)*(b.y-a.y))/L/L;
        if(t>0&&t<1&&Math.abs((n.x-a.x)*(b.y-a.y)-(n.y-a.y)*(b.x-a.x))/L<1e-3)errors.push('Čvor '+say(n.id)+' leži na štapu '+a.id+'-'+b.id+', a nije s njim spojen. Podijeli štap u tom čvoru.');
      });
-     if(m.section&&!PRESETS.some(p=>p.n===m.section))errors.push('Presjek '+say(m.section)+' nije u studiju. Dostupni su: '+PRESETS.map(p=>p.n).join(', ')+'. Ako ga zadatak ne navodi, izostavi polje "presjek".');
+     if(m.section&&!PRESETS.some(p=>p.n===m.section))limit=true,errors.push('Presjek '+say(m.section)+' nije u studiju. Dostupni su: '+PRESETS.map(p=>p.n).join(', ')+'. Ako ga zadatak ne navodi, upiši u opis da presjek nije zadan.');
    }
    nodes.forEach((n,i)=>{if(!members.some(m=>m.a===i||m.b===i)&&!errors.some(e=>e.startsWith('Čvor '+say(n.id)+' leži')))errors.push('Čvor '+say(n.id)+' nije spojen ni s jednim štapom.');});
    // Križanje bez čvora može značiti i spoj i mimoilaženje, pa se ne pogađa.
    const side=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x),name=m=>nodes[m.a].id+'-'+nodes[m.b].id;
    members.forEach((m,i)=>{for(const q of members.slice(0,i)){
      const [a,b,c,d]=[nodes[m.a],nodes[m.b],nodes[q.a],nodes[q.b]];
-     if(side(a,b,c)*side(a,b,d)<-1e-9&&side(c,d,a)*side(c,d,b)<-1e-9)errors.push('Štapovi '+name(q)+' i '+name(m)+' križaju se, a na tom mjestu nema čvora. Stavi čvor na sjecište i podijeli oba štapa.');
+     if(side(a,b,c)*side(a,b,d)<-1e-9&&side(c,d,a)*side(c,d,b)<-1e-9)limit=true,errors.push('Štapovi '+name(q)+' i '+name(m)+' križaju se, a na tom mjestu nema čvora. Studio ne računa štapove koji se mimoilaze. Ako su u zadatku na tom mjestu spojeni, upiši to u opis.');
    }});
-   if(errors.length)return {errors:[...new Set(errors)].slice(0,6)};
+   if(errors.length)return {errors:[...new Set(errors)].slice(0,6),...(limit?{limit:true}:{})};
    // Štap ide slijeva nadesno (okomit odozdo prema gore), pa je donja strana ondje gdje je crtež očekuje.
    const turned=members.map(m=>{const a=nodes[m.a],b=nodes[m.b];return b.x<a.x-1e-9||Math.abs(b.x-a.x)<=1e-9&&b.y<a.y;});
    const model={
@@ -181,24 +206,29 @@ const CrtezStudio=(()=>{
        if(l.kind==='F')return {k:'F',at:'n',i:l.node,d:0,v:l.n,g:l.angle};
        if(l.kind==='M')return {k:'M',at:'n',i:l.node,d:0,v:l.n};
        const m=members[l.member],first=(l.from===m.a)!==turned[l.member],L=Math.hypot(nodes[m.b].x-nodes[m.a].x,nodes[m.b].y-nodes[m.a].y);
-       return {k:'q',i:l.member,d1:0,d2:L,q1:first?l.n:l.end,q2:first?l.end:l.n,dir:0};
+       return {k:'q',i:l.member,d1:0,d2:L,q1:first?l.n:l.end,q2:first?l.end:l.n,dir:l.per==='tlocrtu'?2:0};
      }),
    };
    const state=api.build(model,0);
    if(!api.valid(state))return {errors:['Studio Statika nosača ne prihvaća ovaj nosač. Provjeri mjere i opterećenja.']};
    const res=solve(state);
-   if(!res.ok)return {errors:[res.error==='hingeMoment'?'Moment djeluje na zglob u čvoru '+say(nodes[res.node].id)+'. Zglob ne prenosi moment. Premjesti ga u čvor lijevo ili desno od zgloba.':res.error==='mechanism'?'Konstrukcija je labilna: može se pomaknuti bez deformiranja štapova. Provjeri oslonce, zglobove i jesu li svi štapovi spojeni.':res.message]};
-   const letter=i=>String.fromCharCode(65+i),num=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:3}),label=i=>letter(i)+(nodes[i].id===letter(i)?'':' (u odgovoru '+say(nodes[i].id)+')');
+   if(!res.ok)return {...(res.error==='hingeMoment'?{limit:true}:{}),errors:[res.error==='hingeMoment'?'Moment djeluje na zglob u čvoru '+say(nodes[res.node].id)+'. Zglob ne prenosi moment, pa se ne zna na koji štap djeluje.':res.error==='mechanism'?'Konstrukcija je labilna: može se pomaknuti bez deformiranja štapova. Provjeri oslonce, zglobove i jesu li svi štapovi spojeni.':res.message]};
+   const letter=i=>String.fromCharCode(65+i),num=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:3}).replace(/^[-−](?=0$)/,''),exact=v=>(v+0).toLocaleString('hr-HR',{maximumSignificantDigits:12}),label=i=>letter(i)+(nodes[i].id===letter(i)?'':' (u odgovoru '+say(nodes[i].id)+')');
    const SUPPORT=['bez oslonca','uklještenje','nepomični ležaj','pomični ležaj'],WAY={'-90':'dolje',90:'gore',180:'lijevo',0:'desno'};
    return {
      state,clean:true,
-     list:[...nodes.map((n,i)=>'Čvor '+label(i)+': x '+num(n.x)+' m, y '+num(n.y)+' m, '+SUPPORT[n.support]+(n.hinge?', zglob':'')),
+     list:[...nodes.map((n,i)=>'Čvor '+label(i)+': x '+exact(n.x)+' m, y '+exact(n.y)+' m, '+SUPPORT[n.support]+(n.hinge?', zglob':'')),
        ...model.members.map(m=>'Štap '+letter(m.a)+letter(m.b)+': '+m.n),
-       ...loads.map((l,i)=>l.kind==='F'?'Sila u '+letter(l.node)+': '+num(l.n)+' kN, '+WAY[l.angle]:l.kind==='M'?'Moment u '+letter(l.node)+': '+num(Math.abs(l.n))+' kNm, '+(l.n<0?'u smjeru kazaljke na satu':'suprotno od kazaljke na satu'):'Kontinuirano na '+letter(model.members[l.member].a)+letter(model.members[l.member].b)+': '+spreadText(model.loads[i],num))],
+       ...loads.map((l,i)=>l.kind==='F'?'Sila u '+letter(l.node)+': '+exact(l.n)+' kN, '+WAY[l.angle]:l.kind==='M'?'Moment u '+letter(l.node)+': '+exact(Math.abs(l.n))+' kNm, '+(l.n<0?'u smjeru kazaljke na satu':'suprotno od kazaljke na satu'):'Kontinuirano na '+letter(model.members[l.member].a)+letter(model.members[l.member].b)+': '+spreadText(model.loads[i],exact)+meaning(model,l))],
      results:[res.degree?'Nosač je '+res.degree+' × statički neodređen.':'Nosač je statički određen.',...reactions(res,letter,num)],
      notes:members.some(m=>!m.section)?['Presjek nije naveden, pa je uzet '+fallback.n+'. O njemu ovise pomaci, a kod statički neodređenog nosača i reakcije.']:[],
    };
  }
+ // Na kosom ili okomitom štapu piše po čemu je opterećenje zadano.
+ const meaning=({nodes,members},l)=>{
+   const m=members[l.member],a=nodes[m.a],b=nodes[m.b];
+   return Math.abs(b.y-a.y)<1e-3?'':l.per==='tlocrtu'?', po metru tlocrta':', po metru duljine štapa';
+ };
  // Smjer uvijek piše riječima; predznak ostaje samo kad opterećenje mijenja smjer duž štapa.
  const spreadText=({q1,q2},num)=>{
    const mixed=q1*q2<0,sign=mixed?1:(q1+q2<0?-1:1),a=num(q1*sign),b=num(q2*sign);

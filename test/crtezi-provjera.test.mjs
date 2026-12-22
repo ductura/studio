@@ -139,7 +139,7 @@ function frame(nodes, members, loads) {
     if (l.vrsta === 'kontinuirano') {
       const e = list[l.member], end = l.iznosKraj ?? l.iznos;
       // q1 na početku elementa, q2 na kraju; „od” iz odgovora nosi iznos.
-      const [q1, q2] = l.od === e.a ? [l.iznos, end] : [end, l.iznos];
+      const per = l.po === 'tlocrtu' ? Math.abs(e.c) : 1, [q1, q2] = (l.od === e.a ? [l.iznos, end] : [end, l.iznos]).map((q) => q * per);
       // Opterećenje prema dolje u osima štapa: uzduž -q·s, okomito -q·c.
       const n1 = -q1 * e.s, n2 = -q2 * e.s, v1 = -q1 * e.c, v2 = -q2 * e.c, L = e.L;
       const add = [L * (2 * n1 + n2) / 6, L * (7 * v1 + 3 * v2) / 20, L * L * (3 * v1 + 2 * v2) / 60, L * (n1 + 2 * n2) / 6, L * (3 * v1 + 7 * v2) / 20, -L * L * (2 * v1 + 3 * v2) / 60];
@@ -196,7 +196,11 @@ function randomBeam(rnd) {
     const kind = rnd(4), node = rnd(count), member = rnd(members.length), m = members[member];
     if (kind === 0 && !nodes[node].zglob) loads.push({ vrsta: 'moment', node, iznos: rnd(41) - 20 });
     else if (kind < 2) loads.push({ vrsta: 'sila', node, iznos: 1 + rnd(50), smjer: ['dolje', 'dolje', 'gore', 'lijevo', 'desno'][rnd(5)] });
-    else loads.push({ vrsta: 'kontinuirano', member, od: rnd(2) ? m.a : m.b, iznos: 1 + rnd(30), ...(rnd(2) ? { iznosKraj: rnd(30) } : {}) });
+    else {
+      // Na okomitom štapu tlocrt nema duljine, a na vodoravnom su oba značenja ista.
+      const flat = nodes[m.a].y === nodes[m.b].y, upright = nodes[m.a].x === nodes[m.b].x, po = upright ? (rnd(2) ? 'duljini' : null) : flat && !rnd(3) ? null : ['duljini', 'tlocrtu'][rnd(2)];
+      loads.push({ vrsta: 'kontinuirano', member, od: rnd(2) ? m.a : m.b, iznos: 1 + rnd(30), ...(rnd(2) ? { iznosKraj: rnd(30) } : {}), ...(po || !(upright || flat) ? { po: po || 'duljini' } : {}) });
+    }
   }
   const section = PRESETS[rnd(PRESETS.length)];
   for (const m of members) { m.preset = rnd(2) ? section : PRESETS.find((p) => p.n === 'IPE 300'); m.named = m.preset === section; }

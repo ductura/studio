@@ -363,6 +363,8 @@ function solveTransient(s,{tEnd=.01,steps=400,only}={}){
   const u=connected.has(pin(2*i))||connected.has(pin(2*i+1))?minus(node(pin(2*i)),node(pin(2*i+1))):zeroRow();
   const fixed=v=>{const r=zeroRow();r[m]=v;return r;},none=zeroRow();
   if(o.type==='S')return [scaled(u),o.n?null:none];
+  // Kratko spojen strujni izvor i dalje daje svoju struju, kao u istosmjernom i izmjeničnom prikazu.
+  if(o.type==='A'&&pin(2*i)===pin(2*i+1))return [scaled(u),fixed(o.n)];
   if(!on(i))return [scaled(o.type==='V'?u.map(v=>-v):u),none];
   if(o.type==='V')return [scaled(u.map(v=>-v)),scaled(Z[current(i)])];
   if(o.type==='A')return [scaled(u),fixed(o.n)];

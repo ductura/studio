@@ -194,7 +194,7 @@ const Izvoz12=(()=>{
            // Drawn as on the board, so the same figure on a sheet and on the board stays two different blocks.
            const data={source:source(shown),...told(ai)},g=model?await geometry(shown):null;if(g)data.geometry=g;
            if(shown!==m)await Pro10.ready(m.mode,shown.state);
-           return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m?canvas10(m.mode,shown.state).toDataURL('image/png'):p.src)]};
+           return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m||ai?canvas10(m.mode,shown.state,1200,ai).toDataURL('image/png'):p.src)]};
          },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);rows.at(-1).hidden=Studiji.hiddenIn(m);
        }else if(p.src){

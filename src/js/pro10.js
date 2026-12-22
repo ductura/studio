@@ -85,7 +85,7 @@ const Pro10=(()=>{
    for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
    for(const [i,[at,mode]] of list.entries()){
      const own=at.kind==='pro10'?at:at.pro;own.state=change(mode,own.state);
-     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state).toDataURL('image/png');}
+     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state,1200,at.ai&&[at.ai].flat()).toDataURL('image/png');}
      if(i%25===24)await new Promise(r=>setTimeout(r));
    }
    return copy;
@@ -148,9 +148,9 @@ const Pro10=(()=>{
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
 let stopPro10=null;
-function canvas10(key,s,width=1200){
+function canvas10(key,s,width=1200,ai){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
- const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.show(c,key,s);return cv;
+ const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.show(c,key,s,ai);return cv;
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));

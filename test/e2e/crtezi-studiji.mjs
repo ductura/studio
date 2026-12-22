@@ -74,6 +74,29 @@ for (const [width, height] of SIZES) {
     assert.match(await page.getByLabel('Ispravak koji možeš poslati istom alatu').inputValue(), c.why);
     assert.equal(await page.getByRole('button', { name: 'Otvori u studiju ' + c.studio }).count(), 0);
 
+    // Granica studija: kaže se što nije podržano i ne nudi se ispravak. Kosi štap bez smjera opterećenja traži polje.
+    const refused = async (raw, want, name) => {
+      await page.getByLabel('Odgovor AI alata').fill(raw); await press(page.getByRole('button', { name: 'Provjeri i prikaži' }));
+      await page.locator('.aiView .aiError').waitFor({ timeout: 20000 });
+      assert.match(await page.locator('.aiView').innerText(), want, what);
+      await settle(page); await fits(page, what + ' ' + name); await page.locator('.aiView').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-${name}-${at}.png`) });
+    };
+    const fix = page.getByLabel('Ispravak koji možeš poslati istom alatu');
+    if (c.mode === 'circuit') {
+      await refused(krugovi.serija.replace(/"iznos": *\d+/, '"iznos": 230'), /Studio ovo ne podržava[\s\S]*od 0\.1 do 48[\s\S]*nacrtati ručno/, 'granica');
+      assert.equal(await fix.count(), 0); assert.equal(await page.getByRole('button', { name: 'Kopiraj ispravak' }).count(), 0);
+    } else {
+      const slope = (po) => JSON.stringify({ ductura: 'crtez-1', vrsta: 'shema-nosaca', cvorovi: [{ id: 'A', x: 0, y: 0, oslonac: 'nepomicni' }, { id: 'B', x: 4, y: 3, oslonac: 'pomicni' }],
+        stapovi: [{ od: 'A', do: 'B' }], opterecenja: [{ vrsta: 'kontinuirano', od: 'A', do: 'B', iznos: 10, ...(po ? { po } : {}) }] });
+      await refused(slope(), /kos, a nedostaje polje "po"/, 'bez-polja');
+      assert.equal(await fix.count(), 1);
+      await page.getByLabel('Odgovor AI alata').fill(slope('tlocrtu')); await press(page.getByRole('button', { name: 'Provjeri i prikaži' }));
+      await page.locator('.aiShot canvas').waitFor({ timeout: 30000 });
+      const row = page.locator('.aiView li', { hasText: 'po metru tlocrta' }); await row.scrollIntoViewIfNeeded();
+      assert.match(await page.locator('.aiView').innerText(), /Reakcija u A: okomito 20 kN/);
+      await settle(page); await fits(page, what + ' polje'); await page.screenshot({ path: join(out, `crtezi-polje-${at}.png`) });
+    }
+
     await page.getByLabel('Odgovor AI alata').fill(c.answer); await press(page.getByRole('button', { name: 'Provjeri i prikaži' }));
     await page.locator('.aiShot canvas').waitFor({ timeout: 30000 });
     assert.match(await page.locator('.aiView').innerText(), c.results, what);
@@ -81,6 +104,17 @@ for (const [width, height] of SIZES) {
     await settle(page); await fits(page, what + ' pregled');
     await page.locator('.aiShot').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-pregled-${c.mode}-${at}.png`) });
     if (width === 1280) (await import('node:fs')).writeFileSync(join(out, `crtezi-${c.mode}.png`), Buffer.from((await page.evaluate(() => document.querySelector('.aiShot canvas').toDataURL('image/png'))).split(',')[1], 'base64'));
+
+    // Kad studio ne primi shemu, opis i odgovor ostaju.
+    if (!step) {
+      await page.evaluate(() => { globalThis.validWas = Papers.valid; Papers.valid = () => false; });
+      await press(page.getByRole('button', { name: 'Otvori u studiju ' + c.studio }));
+      await page.evaluate(() => { Papers.valid = globalThis.validWas; close(); aiCrtez(); });
+      assert.equal(await page.getByLabel('Odgovor AI alata').inputValue(), c.answer, what + ' odgovor nije obrisan');
+      assert.match(await page.getByLabel('Što crtež treba prikazati').inputValue(), /Izmišljeni zadatak/);
+      await page.getByLabel('Naziv alata koji si koristio').fill('Izmišljeni alat'); await press(page.getByRole('button', { name: 'Provjeri i prikaži' }));
+      await page.locator('.aiShot canvas').waitFor({ timeout: 30000 });
+    }
 
     // Otvara se u postojećem studiju; oznaka i upit vide se uz crtež.
     await press(page.getByRole('button', { name: 'Otvori u studiju ' + c.studio }));
