@@ -21,12 +21,12 @@ const WordFile=(()=>{
  const wp='http://schemas.openxmlformats.org/wordprocessingml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',rels='http://schemas.openxmlformats.org/package/2006/relationships';
  const xml=t=>t.replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  const style={h1:'Heading1',h2:'Heading2',h3:'Heading3',blockquote:'Quote',li:'ListBullet',p:'Normal'};
- // Colours and boxes (P-088): shading and a left border on each paragraph; Word joins neighbours with the same border.
+ // Colours and boxes (P-088): shading and a thin border on each paragraph; Word joins neighbours with the same border.
  const shade=fill=>'<w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/>';
  function framed(b){
    if(!b.box)return '';
-   const [,fill,edge]=Draft.BOXES[b.box];
-   return '<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+edge+'"/></w:pBdr>'+shade(fill)+(b.style==='p'?'<w:ind w:left="240"/>':'');
+   const sides=['top','left','bottom','right'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="6" w:color="8C8C8C"/>').join('');
+   return '<w:pBdr>'+sides+'</w:pBdr>'+shade(Draft.BOXES[b.box][1])+(b.style==='p'?'<w:ind w:left="240"/>':'');
  }
  const boxTitle=box=>paragraph({style:'p',box,runs:[{text:Draft.BOXES[box][0],b:true}]});
  const run=r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.c?'<w:color w:val="'+Draft.INKS[r.c][1]+'"/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.h?shade(Draft.MARKERS[r.h][1]):'')+'</w:rPr>'+r.text.split('\n').map(t=>'<w:t xml:space="preserve">'+xml(t)+'</w:t>').join('<w:br/>')+'</w:r>';

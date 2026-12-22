@@ -101,6 +101,14 @@ test('boje: isti popis u Draftu i u CSS-u, heksadecimalna vrijednost za Word jed
   for (const pre of ['ink', 'mark', 'box']) for (const k of names(DARK, pre)) assert.ok(rules.some((r) => r.selectors.includes(`[data-${pre}=${k}]`)), `${pre} ${k} nema pravilo`);
 });
 
+test('okviri i presude nemaju obojenu lijevu crtu: stanje nose riječ i znak', () => {
+  for (const [f, part] of [['notebook.css', '[data-box'], ['studios.css', '.mat14verdict']]) {
+    const own = css(f).filter((r) => r.selectors.some((s) => s.includes(part)));
+    assert.ok(own.length > 2, f);
+    for (const r of own) for (const d of r.declarations) assert.doesNotMatch(d.prop, /^border-(left|inline-start|color)/, `${f}: ${r.selectors} ${d.prop}`);
+  }
+});
+
 test('boje: svaka boja teksta na svakoj podlozi ima kontrast barem 4,5 : 1 (WCAG 2.1, relativna svjetlina)', () => {
   const lum = (h) => { const f = (i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(1) + 0.7152 * f(3) + 0.0722 * f(5); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -120,6 +128,7 @@ test('Word: boja, sjenčanje, okvir s naslovom i mjesto crteža', async () => {
   assert.match(xml, /<w:color w:val="A8261C"\/><w:u w:val="single"\/><w:shd w:val="clear" w:color="auto" w:fill="FFE98A"\/>/);
   assert.equal(xml.match(/>Definicija</g).length, 1);
   assert.equal(xml.match(/<w:pBdr>/g).length, 3, 'naslov, odlomak i stavka');
+  for (const m of xml.matchAll(/<w:pBdr>(.*?)<\/w:pBdr>/g)) assert.deepEqual([...m[1].matchAll(/<w:(\w+) [^>]*w:sz="(\d+)"[^>]*w:color="(\w+)"/g)].map((q) => q.slice(1).join()), ['top', 'left', 'bottom', 'right'].map((k) => k + ',4,8C8C8C'), 'tanak rub sa svih strana, bez obojene lijeve crte');
   assert.deepEqual(['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)), ['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)).sort((a, b) => a - b));
   assert.doesNotMatch(Buffer.from(await X.word.create([{ style: 'p', runs: [r('a')] }]).arrayBuffer()).toString(), /w:shd|w:pBdr|w:color/);
 });

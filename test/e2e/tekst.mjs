@@ -272,6 +272,7 @@ for (const [naziv, options] of [['320', { viewport: { width: 320, height: 640 },
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && $('scrollText').scrollWidth <= $('scrollText').clientWidth), true, 'vodoravno prelijevanje');
     if (naziv.includes('svijetlo')) assert.equal(await page.locator('#editor [data-box]').first().evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(234, 241, 251)');
+    assert.deepEqual(await page.locator('#editor [data-box]').evaluateAll((a) => a.map((b) => { const s = getComputedStyle(b); return new Set(['Top', 'Right', 'Bottom', 'Left'].map((k) => s[`border${k}Width`] + s[`border${k}Color`])).size; })), [1, 1, 1, 1, 1], 'rub okvira je jednak sa svih strana');
     assert.deepEqual(await page.evaluate(KONTRAST), []);
     await page.screenshot({ path: join(out, `tekst_${naziv.replace(' ', '-')}.png`) });
     // dijalog sa stilovima: svi okviri dohvatljivi

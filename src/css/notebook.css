@@ -35,7 +35,7 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 [data-ink=red]{color:var(--ink-red)}[data-ink=orange]{color:var(--ink-orange)}[data-ink=green]{color:var(--ink-green)}[data-ink=blue]{color:var(--ink-blue)}[data-ink=purple]{color:var(--ink-purple)}
 [data-mark=yellow]{background-color:var(--mark-yellow)}[data-mark=green]{background-color:var(--mark-green)}[data-mark=blue]{background-color:var(--mark-blue)}[data-mark=pink]{background-color:var(--mark-pink)}[data-mark=orange]{background-color:var(--mark-orange)}
 [data-box=definition]{--fill:var(--box-definition);--edge:var(--ink-blue)}[data-box=exam]{--fill:var(--box-exam);--edge:var(--ink-red)}[data-box=example]{--fill:var(--box-example);--edge:var(--ink-green)}[data-box=note]{--fill:var(--box-note);--edge:var(--ink-orange)}[data-box=question]{--fill:var(--box-question);--edge:var(--ink-purple)}
-:is(.prose,#print13) [data-box]{margin:.9em 0;padding:.7em 1em .75em;background:var(--fill);border-left:4px solid var(--edge);border-radius:4px 14px 14px 4px}
+:is(.prose,#print13) [data-box]{margin:.9em 0;padding:.7em 1em .75em;background:var(--fill);border:1px solid var(--c-88888877);border-radius:12px}
 :is(.prose,#print13) [data-box]::before{display:block;margin-bottom:.35em;font:600 .72em/1.4 DM,system-ui,sans-serif;letter-spacing:.02em;color:var(--edge)}
 :is(.prose,#print13) [data-box]>:last-child{margin-bottom:0}
 :is(.prose,#print13) table{margin:.9em 0;border-collapse:collapse;font-size:.88em;line-height:1.45}
@@ -57,7 +57,7 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 #colors14 .swatch14[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold)}
 .boxHead14{margin:10px 0 2px;font-size:15px;color:var(--muted)}
 #contents .option[data-box] .ic{color:var(--edge)}
-#contents .para[data-box]{padding-left:10px;border-left:3px solid var(--edge)}
+#contents .para[data-box]{padding-inline:10px;background:var(--fill)}
 #contents .boxName14{display:block;color:var(--edge)}
 .prose li::marker{color:var(--goldink)}
 #editor[data-empty=true]::before{content:attr(data-placeholder);color:var(--sub);position:absolute;pointer-events:none;left:0;top:0;font-size:1em;font-style:italic}

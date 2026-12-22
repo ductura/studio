@@ -317,7 +317,7 @@ function htmlOfBlocks(blocks){
    if(list&&(b.rows||b.box!==box||b.boxStart)){out+='</ul>';list=false;}
    if(b.box!==box||b.boxStart){
      if(box)out+='</div>';
-     box=b.box;if(box){const [name,fill,edge]=Draft.BOXES[box];out+='<div data-box="'+box+'" style="background:#'+fill+';border-left:4px solid #'+edge+';padding:6px 12px"><p><strong>'+name+'</strong></p>';}
+     box=b.box;if(box){const [name,fill]=Draft.BOXES[box];out+='<div data-box="'+box+'" style="background:#'+fill+';border:1px solid #8C8C8C;padding:6px 12px"><p><strong>'+name+'</strong></p>';}
    }
    if(b.rows){
      out+='<table border="1" style="border-collapse:collapse"><tbody>'+b.rows.map(r=>'<tr>'+r.map(c=>{const t=c.head?'th':'td';return '<'+t+' style="padding:4px 8px">'+c.runs.map(runHtml).join('')+'</'+t+'>';}).join('')+'</tr>').join('')+'</tbody></table>';
