@@ -2,15 +2,33 @@
 // Brojčana polja u Statici, Električnom krugu i Planu radionice, pravim tipkama, uz preglednik na engleskom i na hrvatskom:
 // "0,5" mora biti 0,5 (type=number je na engleskom davao 5), nečitljiv unos ostaje u polju, a spremljena vrijednost ista.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/brojevi.mjs
-import { launch, file, PREGLEDNIK } from './podaci-pomocno.mjs';
+import { launch, file, out, PREGLEDNIK } from './podaci-pomocno.mjs';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
+mkdirSync(out, { recursive: true });
+
 let failed = 0;
-for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-HR', { width: 390, height: 844 }]]) {
+for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-HR', { width: 390, height: 844 }]]) {
   // type=number followed the language of the browser itself, not only of the page, so each language gets its own browser.
   const browser = await launch(null, PREGLEDNIK === 'chromium'
     ? { args: ['--no-sandbox', '--lang=' + locale], env: { ...process.env, LANGUAGE: locale.replace('-', '_') } } : {});
-  const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
+  // No `locale` on the context: it would set navigator.language whatever the browser speaks.
+  const chromium = PREGLEDNIK === 'chromium';
+  const ctx = await browser.newContext({ ...(chromium ? {} : { locale }), viewport, hasTouch: viewport.width < 500 });
+  try {
+    const probe = await ctx.newPage();
+    await probe.setContent('<input type="number" step="any">');
+    assert.equal(await probe.evaluate(() => navigator.language), locale);
+    // The browser really speaks that language: its own number field reads the comma only in Croatian.
+    if (chromium) {
+      await probe.locator('input').click(); await probe.keyboard.type('0,5');
+      assert.equal(await probe.locator('input').inputValue(), locale === 'hr-HR' ? '0.5' : '5');
+    }
+    await probe.close();
+    console.log('ok', locale, 'jezik preglednika');
+  } catch (e) { failed++; console.error('PAD', locale, 'jezik preglednika', e.message.split('\n').slice(0, 8).join('\n')); }
   const open = async (key) => {
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -50,8 +68,13 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       assert.equal(await field(label).getAttribute('aria-invalid'), 'true');
       assert.match(await message(label), expected);
     };
+    // A picture of the field and what stands around it, for the owner.
+    const shot = async (name, label) => {
+      await field(label).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: join(out, `brojevi_${name}_${viewport.width}x${viewport.height}.png`) });
+    };
     const close = async () => { assert.deepEqual(errors, []); await page.close(); };
-    return { page, field, saved, type, takes, refuses, close };
+    return { page, field, saved, type, takes, refuses, shot, close };
   };
   const scenarios = {
     async Statika() {
@@ -60,9 +83,11 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       const x = 's.nodes[1].x', y = 's.nodes[1].y';
       await h.takes('y (m)', '0,5', y, 0.5);
       await h.takes('y (m)', '-2,5', y, -2.5);
+      await h.shot('statika_zarez', 'y (m)');
       await h.takes('y (m)', '0.25', y, 0.25);
       await h.refuses('y (m)', '', y, /Upiši broj/);
       await h.refuses('y (m)', 'abc', y, /Upiši broj/);
+      await h.shot('statika_odbijeno', 'y (m)');
       await h.refuses('y (m)', '1.234', y, /1234 ili 1,234/);
       await h.refuses('y (m)', '900', y, /Dopušteno je od/);
       assert.equal(await h.field('y (m)').getAttribute('inputmode'), 'text', 'tipkovnica s minusom');
@@ -79,8 +104,10 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       const h = await open('circuit');
       const r = 's.parts[2].n';// the selected resistor, from 1 ohm
       await h.takes('Otpor u Ω', '2,5', r, 2.5);
+      await h.shot('krug_zarez', 'Otpor u Ω');
       await h.takes('Otpor u Ω', '4.5', r, 4.5);
       await h.refuses('Otpor u Ω', '0,5', r, /Dopušteno je od 1 do/);
+      await h.shot('krug_odbijeno', 'Otpor u Ω');
       await h.refuses('Otpor u Ω', '-2,5', r, /Dopušteno/);
       await h.refuses('Otpor u Ω', '', r, /Upiši broj/);
       await h.refuses('Otpor u Ω', 'abc', r, /Upiši broj/);
@@ -105,7 +132,9 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       const start = 's.start', price = 's.rows[0][1]', sold = 's.rows[0][0]';
       await h.takes('Početno stanje', '0,5', start, 0.5);
       await h.takes('Početno stanje', '0.25', start, 0.25);
+      await h.shot('plan_zarez', 'Početno stanje');
       await h.refuses('Početno stanje', '-2,5', start, /Dopušteno je od 0 do 999999/);
+      await h.shot('plan_odbijeno', 'Početno stanje');
       await h.refuses('Početno stanje', '', start, /Upiši broj/);
       await h.refuses('Početno stanje', 'abc', start, /Upiši broj/);
       await h.refuses('Početno stanje', '1,005', start, /2 decimale/);
