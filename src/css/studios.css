@@ -1069,7 +1069,7 @@
 .stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .stkWork .stkResult{color:var(--gold)}
 .stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}
-.stkBad strong{color:#f3998c}
+.stkBad strong,.dgmError{color:#f3998c}
 .stkNote{display:block;margin-top:12px}
 /* Na telefonu crtež ostaje vidljiv dok se mijenjaju polja ispod njega. */
 @media(max-width:735px) and (orientation:portrait){
@@ -1154,4 +1154,34 @@
  .obrDoc thead{display:table-header-group}
  .obrDoc :is(h1,h2,h3){break-after:avoid}
  .obrDoc mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* Dijagrami (dijagramiui.js): živa ploha leži preko slike koraka. */
+/* Selecting an element lengthens the panel below; the browser must not move the drawing from under the finger. */
+#dialog:has(.dgmBoard){overflow-anchor:none}
+.dgmBoard{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dgmBoard>svg{display:block;width:100%;height:100%;cursor:grab;touch-action:none;font-family:DM,sans-serif;stroke-linejoin:round;stroke-linecap:round}
+.dgmBoard:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.dgmZoom{position:absolute;right:6px;bottom:6px;display:flex;gap:4px}
+#dialog[data-page=pro10] #contents .dgmBoard .dgmZoom button{min-width:44px;min-height:44px;margin:0;padding:0 11px;border:1px solid var(--white-15);border-radius:9px;background:var(--c-151618);color:var(--text);font-size:15px}
+#contents .dgmQuick{min-height:44px;align-items:center}
+#dialog[data-page=pro10] #contents :is(.dgmKinds,.dgmQuick,.dgmForm,.stkTabs:has(+.dgmForm)) :is(.sigBtn10,select,input:not([type=checkbox])){min-height:44px}
+.dgmHint{color:var(--muted);font-size:14px}
+.dgmForm{margin-top:12px}
+.stkTabs:has(+.dgmForm){gap:6px}
+.dgmTwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+#contents label.dgmCheck{display:flex;align-items:center;gap:10px;min-height:44px;padding:0;font-size:15px;text-align:left}
+#contents .dgmCheck input{flex:none;width:22px;height:22px;margin:0}
+#contents .dgmForm textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45;resize:vertical}
+#contents .dgmForm textarea.dgmText{overflow:auto;white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
+#dialog[data-page=pro10] #contents .dgmKeys .sigBtn10{min-width:44px}
+.dgmError:empty{display:none}
+.dgmError{font-size:15px}
+#contents .dgmMore summary{display:flex;align-items:center;min-height:44px;color:var(--gold);cursor:pointer}
+#contents .dgmMore[open]{display:grid;gap:10px}
+.dgmHelp{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.dgmSource{margin:0;font-size:14px;line-height:1.55;color:var(--c-c5c6c7)}
+@media(max-width:735px) and (orientation:portrait){
+ .proView10:has(>.dgmBoard){aspect-ratio:auto;height:44dvh}
+ #dialog[data-page=pro10] #contents:has(.dgmForm) :is(.proReplay10,.proInfo10){order:1}
 }

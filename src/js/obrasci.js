@@ -148,6 +148,17 @@ const Obrasci=(()=>{
   // Pairs of a name and a value; empty pairs are left out.
   pairs:list=>({k:'table',head:null,rows:list.filter(q=>q[1]),w:[3,7]})
  };
- return {LIMITS,FULL,refused,define,templates,get,part,head,val,rows,links,find,code,back,linked,initial,valid,tidy,put,add,remove,move,link,missing,empty,gap,or,unmark,date,option,cut,label,count,B};
+ // Removes what the map does not show: the head, and of each entry all but its first text, choices and numbers (studiji.js).
+ function trim(s){
+  const t=get(s);s.head={};
+  for(const [id,list] of Object.entries(s.rows)){
+   const fields=part(t,id).fields,mark=k=>['pick','num'].includes(fields.find(f=>f.k===k).kind);
+   for(const r of list){
+    const shown=fields.find(f=>!['pick','date','num'].includes(f.kind)&&val(r,f.k))?.k;
+    r.f=Object.fromEntries(Object.entries(r.f).filter(([k])=>k===shown||mark(k)));
+   }
+  }
+ }
+ return {trim,LIMITS,FULL,refused,define,templates,get,part,head,val,rows,links,find,code,back,linked,initial,valid,tidy,put,add,remove,move,link,missing,empty,gap,or,unmark,date,option,cut,label,count,B};
 })();
 if(typeof module!=='undefined')module.exports=Obrasci;

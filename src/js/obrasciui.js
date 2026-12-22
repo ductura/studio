@@ -295,7 +295,7 @@ function describe(s){
  const t=O.get(s);if(!t)return {title:'Odabir obrasca: '+[...O.templates.values()].map(q=>q.name.toLowerCase()).join(', ')+'.',head:[],rows:[]};
  const tr=t.trace(s);return {title:t.name+'. '+tr.title+(tr.rows.length?'':': još nema stavki')+'.',head:tr.head,rows:tr.rows};
 }
-registerStudio10('forms',{initial:()=>O.initial(),valid:O.valid,mount,paint,example,describe,texts});
+registerStudio10('forms',{initial:()=>O.initial(),valid:O.valid,trim:O.trim,mount,paint,example,describe,texts});
 return {START,layout,chain,paint,texts,example,describe};
 })();
 if(typeof module!=='undefined')module.exports=ObrasciUI;

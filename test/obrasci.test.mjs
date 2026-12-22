@@ -278,3 +278,22 @@ test('tužba samo sa sudom, sporom ili vrijednosti ulazi u tekst za paket', () =
     assert.ok(!texts(s).some(([, t]) => t === 'Nema tužbenog zahtjeva.'), 'provjera potpunosti se ne mijenja');
   }
 });
+
+test('skriveno: izbor uklanja polja kojih nema na slici, a slika i zapis ostaju valjani (svi predlošci)', () => {
+  const S = X.studiji;
+  for (const id of IDS) {
+    const s = plain(example(id)), cut = structuredClone(s);
+    for (const q of S.hidden('forms', cut)) q.cut?.(cut);
+    assert.equal(pro.valid('forms', cut), true, id);
+    const map = (v) => plain(UI.layout(v, 13).boxes.map((b) => [b.id, b.x, b.y, b.w, b.h, O.label(v, b.p, b.r, 120), O.get(v).mark?.(v, b.p, b.r) || '']));
+    assert.deepEqual(map(cut), map(s), id);
+    assert.deepEqual(plain(cut.head), {});
+    for (const [part, list] of Object.entries(cut.rows)) for (const r of list) assert.deepEqual(r.l, s.rows[part].find((q) => q.id === r.id).l);
+  }
+  const law = plain(example('law'));
+  assert.match(JSON.stringify(law), /00000000000/);
+  for (const q of S.hidden('forms', law)) q.cut?.(law);
+  assert.doesNotMatch(JSON.stringify(law), /00000000000|Ogledna ulica|Općinski sud/);
+  assert.match(JSON.stringify(law), /Ana Primjer/);
+  assert.deepEqual(plain(S.hidden('forms', plain(O.initial()))), []);
+});

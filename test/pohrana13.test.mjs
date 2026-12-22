@@ -5,7 +5,7 @@ import { Pohrana13 } from '../src/js/podaci/pohrana13.js';
 import { createHash } from 'node:crypto';
 
 // range() čita IDBKeyRange kao globalno ime preglednika.
-globalThis.IDBKeyRange = { bound: (a) => ({ rangeOf: a[0] }) };
+globalThis.IDBKeyRange = { bound: (a, b) => ({ rangeOf: a[0], from: a[1], to: b[1] }) };
 const P = Pohrana13;
 const round2 = (x) => Math.round(x * 100) / 100;
 const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -79,7 +79,7 @@ function lazniTx() {
     delete: (k) => {
       ops.push([name, 'delete']);
       if (name === 'pages') stores.pages.delete(k);
-      else if (k.rangeOf !== undefined) { for (const key of [...stores.strokes13.keys()]) if (key.startsWith(k.rangeOf + ':')) stores.strokes13.delete(key); }
+      else if (k.rangeOf !== undefined) { for (const [key, g] of [...stores.strokes13]) if (g.id === k.rangeOf && g.start >= k.from && g.start <= k.to) stores.strokes13.delete(key); }
       else stores.strokes13.delete(k[0] + ':' + k[1]);
     },
   });
@@ -168,4 +168,117 @@ test('podsjetnik na kopiju: nakon 7 dana, najviše jednom tjedno, nestaje nakon 
   assert.equal(P.reminderDue(now, { ...bez, start: now - 20 * D, shown: now - 8 * D }), true, 'ponovno nakon tjedan dana');
   assert.equal(P.reminderDue(now, { ...bez, start: now - 20 * D, last: now - D }), false, 'svježa kopija');
   assert.equal(P.reminderDue(now, { notes: 0, start: now - 30 * D }), false, 'bez radova nema podsjetnika');
+});
+
+test('potez dodan, poništen ili zamijenjen dok se zapis još upisuje ne vrijedi kao spremljen', () => {
+  const [a, b, c] = rad(3, true, 500);
+  for (const [prije, usred] of [[[], [a]], [[a], [a, b]], [[a, b], [a]], [[a, b], [a, c]]]) for (const dopuna of [false, true]) {
+    const tx = lazniTx(), d = { id: 'u', name: 'U', body: '', edits: [], strokes: dopuna ? prije.slice(0, -1) : prije.slice() };
+    if (dopuna) { P.write(tx, d, { ...d }, pack).commit(); d.strokes.push(...prije.slice(-1)); }
+    const plan = P.write(tx, d, { ...d }, pack);
+    d.strokes.splice(0, d.strokes.length, ...usred); // korisnik radi dalje prije kraja transakcije
+    plan.commit(); P.write(tx, d, { ...d }, pack).commit();
+    assert.equal(sha(sastavi(tx, 'u').strokes), sha(usred), JSON.stringify([prije.length, usred.length, dopuna]));
+  }
+});
+
+// ----- segmenti: sažimanje nakon ponovnog otvaranja i popravak zapisa iz ranije inačice -----
+const segmenti = (tx, id) => [...tx.stores.strokes13.values()].filter((g) => g.id === id).sort((a, b) => a.start - b.start);
+const raspored = (tx, id) => segmenti(tx, id).map((g) => [g.start, g.count]);
+// Segmenti moraju pokriti 0..n bez rupe i bez preklapanja, a pročitani rad mora biti jednak očekivanom.
+function provjeri(tx, id, strokes, opis) {
+  let kraj = 0;
+  for (const [start, count] of raspored(tx, id)) { assert.equal(start, kraj, `${opis}: raspored ${JSON.stringify(raspored(tx, id))}`); kraj += count; }
+  assert.equal(kraj, strokes.length, opis);
+  assert.equal(JSON.stringify(sastavi(tx, id).strokes), JSON.stringify(strokes), opis);
+}
+const spremi = (tx, d) => { const plan = P.write(tx, d, { ...d }, pack); plan.commit(); return plan.mode; };
+const list = (n) => ({ sheet: n, tool: 'image', c: 0, w: 1, at: 2e12 + n, p: [[0, 0, 0, 1], [9, 9, 0, 1]], media: { kind: 'image', page: n, src: 'data:image/png;base64,' + n } });
+
+test('nizovi poteza s ponovnim otvaranjem između njih ostaju čitljivi nakon svakog spremanja', () => {
+  for (const nizovi of [[33, 31], [1, 32, 32], [40, 40, 40], [20, 5, 70, 3, 31, 1, 64]]) {
+    const tx = lazniTx(); let d = { id: 'n', name: 'N', strokes: [] }, k = 0;
+    for (const niz of nizovi) {
+      for (let i = 0; i < niz; i++) { d.strokes.push(...rad(1, true, ++k)); spremi(tx, d); provjeri(tx, 'n', d.strokes, `${nizovi} potez ${k}`); }
+      d = sastavi(tx, 'n');
+    }
+  }
+});
+
+test('sažimanje nakon ponovnog otvaranja ne prepisuje veliki segment', () => {
+  const tx = lazniTx(); let d = { id: 'v', name: 'V', strokes: rad(1, true) }; spremi(tx, d);
+  d.strokes.push(...rad(300, true, 2)); spremi(tx, d); d = sastavi(tx, 'v');
+  const veliki = tx.stores.strokes13.get('v:1');
+  for (let i = 0; i < 70; i++) { d.strokes.push(...rad(1, true, 1000 + i)); assert.equal(spremi(tx, d), 'append'); }
+  assert.equal(tx.stores.strokes13.get('v:1'), veliki);
+  provjeri(tx, 'v', d.strokes, 'uz veliki segment');
+});
+
+test('slučajan slijed dodavanja, poništavanja, ponavljanja, stranica i otvaranja jednak je običnom popisu', () => {
+  for (let run = 1; run <= 25; run++) {
+    let seed = run * 7919; const R = (n) => (seed = (seed * 16807) % 2147483647) % n;
+    const tx = lazniTx(); let d = { id: 'f', name: 'F', strokes: [] }, redo = [], k = 0, naDisku = null;
+    const novi = () => ({ sheet: 1, tool: 'pen', c: 0, w: 3, at: 1e12 + ++k, input: 'pen', p: [[k, 1, 0, 1], [2, 3, 9, 1]] });
+    const izmjena = () => {
+      const x = R(40);
+      if (x < 31) { d.strokes.push(novi()); redo = []; } else if (x < 34) { if (d.strokes.length) redo.push(d.strokes.pop()); } else if (x < 37) { if (redo.length) d.strokes.push(redo.pop()); } else if (x === 37) { for (let i = R(40); i--;) d.strokes.push(novi()); redo = []; } else if (x === 38) { for (let i = 1 + R(3); i--;) d.strokes.push(list(++k)); redo = []; } else if (d.strokes.length) d.strokes.splice(R(d.strokes.length), 1);
+    };
+    for (let s = 0; s < 150; s++) {
+      for (let i = R(3); i--;) izmjena();
+      const prije = structuredClone(d.strokes), baza = [new Map(tx.stores.pages), new Map(tx.stores.strokes13)];
+      const plan = P.write(tx, d, { ...d }, pack);
+      if (R(4) === 0) izmjena(); // korisnik radi dalje dok se zapis upisuje
+      if (R(9) === 0) { for (const [store, stari] of [[tx.stores.pages, baza[0]], [tx.stores.strokes13, baza[1]]]) { store.clear(); for (const [a, b] of stari) store.set(a, b); } } // prekinuta transakcija
+      else { plan.commit(); naDisku = prije; }
+      if (naDisku) provjeri(tx, 'f', naDisku, `sjeme ${run}, spremanje ${s}`);
+      if (naDisku && R(12) === 0) { d = sastavi(tx, 'f'); redo = []; }
+    }
+  }
+});
+
+// Zapis kakav ostavlja ranija inačica (33 poteza, ponovno otvaranje, još 31): sažeti segment 0..64 i zaostali 1..33.
+function zaostali(dalje = 0, potezi = rad(64 + dalje, true, 77)) {
+  const tx = lazniTx(), d = { id: 'z', name: 'Z', strokes: potezi.slice(0, 1) }; spremi(tx, d);
+  d.strokes.push(...potezi.slice(1, 33)); spremi(tx, d);
+  const ostatak = tx.stores.strokes13.get('z:1'), prazan = { ...d, strokes: [] };
+  spremi(tx, prazan); prazan.strokes.push(...potezi.slice(0, 64)); spremi(tx, prazan); const cijeli = sastavi(tx, 'z');
+  for (const s of potezi.slice(64)) { cijeli.strokes.push(s); spremi(tx, cijeli); }
+  tx.stores.strokes13.set('z:1', ostatak);
+  return { tx, potezi, ostatak };
+}
+
+test('rad s potpuno pokrivenim zaostalim segmentom opet se otvara cijeli, a prvo spremanje čisti ostatak', () => {
+  for (const [dalje, stranice] of [[0], [1], [40], [0, true]]) {
+    const popis = rad(64 + dalje, true, 77); if (stranice) popis.splice(5, 3, list(1), list(2), list(3));
+    for (const izmjena of [(d) => d.strokes.push(...rad(1, true, 5)), (d) => d.strokes.pop(), () => {}]) {
+      const { tx, potezi } = zaostali(dalje, popis);
+      const prvi = raspored(tx, 'z'); assert.deepEqual(prvi.slice(0, 2), [[0, 64], [1, 32]]);
+      let d = sastavi(tx, 'z');
+      assert.equal(JSON.stringify(d.strokes), JSON.stringify(potezi));
+      assert.deepEqual(raspored(tx, 'z'), prvi, 'čitanje ne mijenja bazu');
+      izmjena(d); assert.equal(spremi(tx, d), 'full');
+      provjeri(tx, 'z', d.strokes, 'nakon prvog spremanja');
+      for (let i = 0; i < 70; i++) { d.strokes.push(...rad(1, true, 900 + i)); spremi(tx, d); if (i % 33 === 32) { provjeri(tx, 'z', d.strokes, 'dalje'); d = sastavi(tx, 'z'); } }
+    }
+  }
+});
+
+test('više zaostalih segmenata unutar sažetoga također se preskače', () => {
+  const { tx, potezi } = zaostali();
+  const d = { id: 'y', strokes: potezi.slice(0, 40) }; spremi(tx, d); d.strokes.push(...potezi.slice(40, 60)); spremi(tx, d);
+  tx.stores.strokes13.set('z:40', { ...tx.stores.strokes13.get('y:40'), id: 'z' });
+  assert.deepEqual(raspored(tx, 'z'), [[0, 64], [1, 32], [40, 20]]);
+  assert.equal(JSON.stringify(sastavi(tx, 'z').strokes), JSON.stringify(potezi));
+});
+
+test('preklapanje koje nije jednak i potpuno pokriven ostatak i dalje je oštećenje', () => {
+  const pada = (promijeni, opis) => { const z = zaostali(); promijeni(z); assert.throws(() => sastavi(z.tx, 'z'), /Oštećen lokalni zapis/, opis); };
+  const bezZbroja = (g, x) => { const o = { ...structuredClone(g), ...x }; delete o.checksum; return o; };
+  pada(({ tx, ostatak }) => { const g = bezZbroja(ostatak); g.rows[3][1 + g.k[g.rows[3][0]].indexOf('c')]++; tx.stores.strokes13.set('z:1', g); }, 'druga boja');
+  pada(({ tx, ostatak }) => { tx.stores.strokes13.set('z:1', { ...ostatak, checksum: ostatak.checksum ^ 1 }); }, 'pogrešan zbroj');
+  pada(({ tx, ostatak }) => { tx.stores.strokes13.set('z:1', bezZbroja(ostatak, { start: 2 })); }, 'drugi početak');
+  pada(({ tx, ostatak }) => { tx.stores.strokes13.set('z:1', bezZbroja(ostatak, { start: 40 })); }, 'prelazi kraj');
+  pada(({ tx, ostatak }) => { tx.stores.strokes13.set('z:1', { ...ostatak, count: 31 }); }, 'pogrešan broj');
+  pada(({ tx }) => { tx.stores.strokes13.delete('z:0'); }, 'nedostaje sažeti segment');
+  pada(({ tx }) => { const g = tx.stores.pages.get('z'); g._log13.n = 65; }, 'manje poteza nego u glavi');
 });

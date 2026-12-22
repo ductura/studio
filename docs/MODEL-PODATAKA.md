@@ -33,7 +33,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `forms`, `beams` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams`, `diagrams`, `forms` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
@@ -232,6 +232,7 @@ Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis do
 
 ## Statistika bez podataka
 
+Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
 Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
 
 Stanje studija `forms` (Stručni obrasci, P-092) je `{v: 1, t, head, rows, next, light, demo}`. `t` je predložak (`law`, `care`, `lesson`, `support`, a prazno dok nije odabran), `head` ima pojedinačna polja, a `rows` popise stavki po dijelu: `{id, f: {polje: tekst}, l: {dio: [id]}}`. Zapisuju se samo ispunjena polja i postojeće veze, pa novo polje predloška ne mijenja stare radove. Oznake (Č1, D2) ne spremaju se nego se računaju iz redoslijeda. `Obrasci.valid` odbija nepoznata polja, veze na nepostojeće stavke i prekoračene granice (40 stavki po dijelu, 200 znakova u retku, 4000 u duljem tekstu).

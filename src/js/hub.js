@@ -20,7 +20,7 @@ async function images7(d,max=930){
 function still7(parent,cv){const frame=el('span','',parent,'still7');frame.appendChild(cv);return frame;}
 function thumb7(parent,d){
  const v=el('span','',parent,'still7 mini7');
- if(d.board?.length)warmBoard(d.board).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
+ if(d.board?.length)warmBoard(d.board,true).then(()=>{if(v.isConnected)v.appendChild(boardShot(d.board,340));});
  else if(d.strokes.length){
    // Veliki rad: pregled crta svaki n-ti potez (najviše 200), da uvoz ne blokira sučelje.
    const all=Papers.strokes(d,Papers.firstWithInk(d)),step=Math.ceil(all.length/200);
@@ -163,10 +163,10 @@ async function curate(rows){
  update();
  btn('Odaberi ponovno',portfolio,'minor');
 }
-const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',beams:'Građevinarstvo',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija',stats:'Psihologija i društvene znanosti',forms:'Pravo, sestrinstvo, nastavnički studiji i socijalni rad'};
+const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',beams:'Građevinarstvo',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija',stats:'Psihologija i društvene znanosti',diagrams:'Socijalni rad, filozofija i lingvistika',forms:'Pravo, sestrinstvo, nastavnički studiji i socijalni rad'};
 function suggest7(text){
  const plain=Versions.fold(text);
- const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,beams:/\bstatik|nosac|resetk|(otporn|cvrst).* materijal|gradevin/,circuit:/struj|elekt|otporn/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,stats:/statisti|psiholog|sociolog|anket/,forms:/\bprav(o|a|u|om|osud\w*|n[aeiou]\w*)\b|tuzb|sestrins|zdravstven\w* njeg|priprem\w* za sat|nastavni sat|socijaln\w* rad/,tech:/tehnick|stroj|koti|nacrt/};
+ const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,beams:/\bstatik|nosac|resetk|(otporn|cvrst).* materijal|gradevin/,circuit:/struj|elekt|otporn/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,stats:/statisti|psiholog|sociolog|anket/,diagrams:/genogram|ekomap|socijaln\w* rad|lingvist|sintak|argument|filozof/,forms:/\bprav(o|a|u|om|osud\w*|n[aeiou]\w*)\b|tuzb|sestrins|zdravstven\w* njeg|priprem\w* za sat|nastavni sat|socijaln\w* rad/,tech:/tehnick|stroj|koti|nacrt/};
  return Object.keys(groups).find(k=>groups[k].test(plain))||'';
 }
 function templates(preset=null){

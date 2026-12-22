@@ -7,6 +7,8 @@ const Pro10=(()=>{
    if(modules.has(key)||!['initial','valid','mount','paint'].every(p=>typeof api[p]==='function'))throw Error(key);
    modules.set(key,api);
  }
+ // A studio that fails to draw is reported once, so that tests and the error log see it.
+ const logged=new Set(),logDraw=(key,e)=>{if(!logged.has(key)){logged.add(key);console.error('Studio '+key+': prikaz nije nacrtan ('+String(e?.message||e).slice(0,200)+')');}};
  function valid(key,s){try{return !!modules.get(key)?.valid(s);}catch{return false;}}
  function paint(c,key,s){
    // Studio čija skripta još nije učitana (P-017): ne crta, učita je u pozadini; sljedeće crtanje je prikazuje.
@@ -14,7 +16,11 @@ const Pro10=(()=>{
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
-   try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   // A record that cannot be drawn shows a card instead: the rest of the screen, opening and export go on.
+   const {save,restore}=c;let open=0;c.save=()=>{open++;save.call(c);};c.restore=()=>{open--;restore.call(c);};let failed=false;
+   try{modules.get(key).paint(c,s);}catch(e){failed=true;logDraw(key,e);}finally{c.save=save;c.restore=restore;while(open-->0)c.restore();if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   if(failed){c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.fillStyle='#e7e5e1';c.font='20px DM, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Ovaj prikaz nije moguće nacrtati.',300,180);c.restore();}
+   return !failed;
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
@@ -48,23 +54,25 @@ const Pro10=(()=>{
  // picture and finding without the table. Copies the student keeps carry everything; whatever goes to someone else is closed.
  const CHOICE='Uključi podatke (odgovori će biti vidljivi primatelju)';
  const held=(mode,state)=>!!Studiji.get(mode)?.data&&!!state&&!state.closed;
- function holders(v,out=[]){
-   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,out);}
+ function holders(v,test=held,out=[]){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,test,out);}
    else if(v&&typeof v==='object'){
-     if(v.kind==='pro10'&&held(v.mode,v.state))out.push([v,v.mode]);
-     else if(v.pro&&held(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
-     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],out);
+     if(v.kind==='pro10'&&test(v.mode,v.state))out.push([v,v.mode]);
+     else if(v.pro&&test(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
+     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],test,out);
    }
    return out;
  }
  const hasData=v=>holders(v).length>0;
  // A copy without collected data. It throws when a state cannot be closed, so an export never falls back to the open one.
- async function withoutData(v){
-   const copy=structuredClone(v),list=holders(copy);
+ const withoutData=v=>rewritten(v,held,(mode,state)=>modules.get(mode).closed(state));
+ async function rewritten(v,test,change){
+   if(!holders(v,test).length)return v;
+   const copy=structuredClone(v),list=holders(copy,test);
    for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
    for(const [i,[at,mode]] of list.entries()){
-     const own=at.kind==='pro10'?at:at.pro;own.state=modules.get(mode).closed(own.state);
-     if(own!==at)at.src=canvas10(mode,own.state).toDataURL('image/png');
+     const own=at.kind==='pro10'?at:at.pro;own.state=change(mode,own.state);
+     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state).toDataURL('image/png');}
      if(i%25===24)await new Promise(r=>setTimeout(r));
    }
    return copy;
@@ -84,17 +92,73 @@ const Pro10=(()=>{
  // One short line beside an export button of a screen that does not list what goes along.
  const REMINDER='Rad sadrži stručni obrazac: prije slanja provjeri da u njemu nema podataka o stvarnim osobama.';
  const remind=(d,parent)=>{if(notices(d).length)el('small',REMINDER,parent);};
+ // A copy whose figures carry only what they show, as far as the studio allows it (`hidden` in studiji.js). Earlier steps too.
+ const found=(mode,state)=>{try{return Studiji.hidden(mode,state);}catch{return [];}};
+ const spare=(mode,state)=>found(mode,state).some(q=>q.cut);
+ const trimmed=(mode,state)=>{for(const q of Studiji.hidden(mode,state))q.cut?.(state);if(!valid(mode,state))throw Error('hidden');return state;};
+ const withoutHidden=v=>rewritten(v,spare,trimmed);
+ // Every figure of the work as it is now: the last one on each sheet and those on the board.
+ function figures(d){
+   const out=[],add=(place,m)=>{const items=Studiji.hiddenIn(m);if(items.length)out.push({name:place+' · '+(m.kind==='model'?'3D model':Studiji.name(m.kind==='pro10'?m.mode:m.kind)),items});};
+   for(const n of Papers.ids(d))add('List '+n,Papers.strokes(d,n).filter(s=>s.media).at(-1)?.media);
+   for(const [,p] of Board.visible(d.board||[]))if(p.pro)add('Platno',{kind:'pro10',...p.pro});
+   return out;
+ }
+ // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
+ const words=(items,cut)=>{
+   const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
+   if(!gone.length)return list(kept);
+   return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
+ };
+ const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
+ // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
+ async function ready(mode,state){await modules.get(mode)?.ready?.(state);}
+ // The same question for a caller that cannot wait (print from the browser menu).
+ const loaded=(mode,state)=>modules.get(mode)?.loaded?.(state)??true;
+ const TRIM='Izostavi ono što se ne vidi na slikama';
+ // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
+ function review(d,parent,cls=''){
+   const list=figures(d),any=holders(payload(d),spare).length>0;
+   // Earlier steps can carry what the latest figures do not.
+   const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
+   if(!list.length&&!any&&!earlier.length){
+     // Nothing was detected, which is not the same as nothing being there.
+     if(!holders(payload(d),()=>true).length)return null;
+     el('small',NOTE,el('div','',parent,'hid10'));return {box:null,update(){},checked:false};
+   }
+   const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
+   const lines=list.map(f=>[f,el('small','',box)]);let c=null;
+   if(!list.length){
+     const all=new Map();
+     for(const [at,mode] of earlier)for(const q of found(mode,(at.kind==='pro10'?at:at.pro).state))all.set(q.text,Studiji.name(mode));
+     if(all.size)el('small','Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.',box);
+   }
+   if(any)c=pick(TRIM,box,cls);
+   const note=el('small','',box);
+   const update=()=>{
+     for(const [f,line] of lines)line.textContent=f.name+': '+words(f.items,c?.checked);
+     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length?'Isto vrijedi za ranije korake. ':'')+NOTE;
+   };
+   update();return {box:c,update,get checked(){return !!c?.checked;}};
+ }
  const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);warn(d,parent);};
  // The one choice, always unticked at first.
- function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,notice,notices,warn,remind,REMINDER,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
+ const choose=(parent,cls)=>pick(CHOICE,parent,cls);
+ return {held,hasData,withoutData,notice,notices,warn,remind,REMINDER,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
 let stopPro10=null;
 function canvas10(key,s,width=1200){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
- const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
+ const c=cv.getContext('2d');c.scale(width/600,width/600);cv.failed=Pro10.paint(c,key,s)===false;return cv;
+}
+// The card of a picture that cannot be drawn never becomes an image on the board, from where it would go into a package.
+async function toBoard10(d,key,content,boardId,report){
+ const cv=canvas10(key,content);
+ if(cv.failed)return report('Ovaj prikaz nije moguće nacrtati, pa ne ide na platno. Rad je sačuvan.');
+ await addProBoard10(d,cv,key,content,boardId);
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
@@ -132,7 +196,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
-   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId);
+   await toBoard10(d,key,structuredClone(latest()),boardId,report);
  },'',toolsTop);
  const done=btn('U bilježnicu',()=>{if(!ensure())return;close();showSheet(n);},'go10',toolsTop);
  const left=el('div','',area,'proLeft10'),view=el('div','',left,'proView10');
@@ -195,6 +259,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    const json=JSON.stringify(state);
    if(op==='change'&&json===latestText){repaint();return true;}
+   Ink.input.drop();
    const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
    sync();repaint();return true;
  }
@@ -202,7 +267,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
- function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
+ function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
@@ -211,7 +276,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
+   try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});}
+   catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. '+(stack.kept.length>1?'Poništi zadnju izmjenu':'Raniju verziju rada otvori iz izbornika Oporavak')+'; rad je sačuvan.');}
    sync();repaint();
  }
  function restore(again){

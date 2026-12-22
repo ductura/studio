@@ -12,9 +12,10 @@ const Board=(()=>{
    return only?live:linked(live);
  };
  // Podrijetlo iz AI alata (P-091): studentova izjava uz element. `prompt` nosi samo prvi element umetanja; dnevnik se samo dopunjuje, pa ostaje dostupan.
+ // Naslov se mjeri u znakovima kao u CrtezZapis (emoji je jedan znak, a dvije jedinice UTF-16).
  function origin(o){
    if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>120||typeof o.tool!=='string'||!o.tool||o.tool.length>60||!Number.isSafeInteger(o.at)||o.at<0||o.at>8.64e15||
-     o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>100)||
+     o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>200||[...o.title].length>100)||
      Object.keys(o).some(k=>!['id','tool','at','prompt','title'].includes(k)))throw Error('origin');
    // Uvezeni naziv prolazi isto čišćenje kao upisani: nevidljivi i usmjerivački znakovi ne smiju sakriti ni preokrenuti izjavu.
    o.tool=toolName(o.tool)||'alat bez čitljivog naziva';
@@ -108,6 +109,9 @@ const Board=(()=>{
    if(e.op==='drop')return {id:e.id,op:'add',item:old};
    return {id:e.id,op:'move',item:{x:old.x,y:old.y,k:old.k,r:old.r}};
  }
+ // A picture that may be read: PNG as always, or JPEG with its signature (FF D8 FF is "/9j/" in base64).
+ // Nothing writes JPEG yet; readers come first, so that a later release can.
+ const RASTER=/^data:image\/(png;base64,[A-Za-z0-9+/]+=*|jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*)$/;
  function check(list){
    if(!Array.isArray(list)||list.length>50000)throw Error('board');
    for(const e of list){
@@ -126,7 +130,7 @@ const Board=(()=>{
      if(p.link!==undefined&&(p.kind!=='line'||![p.link?.from,p.link?.to].every(t=>typeof t==='string'&&t.length<=120)||![p.link.a,p.link.b].every(q=>Array.isArray(q)&&q.length===6&&q.every(Number.isFinite))))throw Error('link');
      if(p.label!==undefined&&(p.kind!=='line'||typeof p.label!=='string'||p.label.length>60||!Array.isArray(p.at)||p.at.length!==2||!p.at.every(Number.isFinite)))throw Error('label');
      if(p.src!==undefined&&!['image','studio'].includes(p.kind))throw Error('src');
-     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.src))throw Error('png');}
+     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!RASTER.test(p.src))throw Error('png');}
      if(p.kind==='text'&&(typeof p.text!=='string'||p.text.length>2000))throw Error('message');
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
@@ -206,13 +210,17 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
-async function warmBoard(list){
+// Pictures that could not be decoded; only a view shows their place, everything else is told.
+const brokenPictures=new Set();
+async function warmBoard(list,view=false){
  for(const e of list)if(e.op==='add'&&['image','studio'].includes(e.item?.kind)&&e.item.src&&!imageCache7.has(e.item.src)){
-   const img=new Image();img.src=e.item.src;await img.decode();if(img.width>2400||img.height>2400)throw Error('image');
+   const img=new Image();img.src=e.item.src;
+   try{await img.decode();if(img.width>2400||img.height>2400)throw Error('image');}
+   catch(error){if(!view)throw error;brokenPictures.add(e.item.src);continue;}
    if(imageCache7.size>150){const current=new Set(list.map(e=>e.item?.src));for(const key of imageCache7.keys())if(!current.has(key))imageCache7.delete(key);}
    imageCache7.set(e.item.src,img);
  }
@@ -239,6 +247,10 @@ function drawBoard(c,items,focus,zoom,partial=null){
        c.fillStyle='#f1eee8';c.fillText(p.label,p.at[0],p.at[1]);
      }
    }else if(imageCache7.has(p.src))c.drawImage(imageCache7.get(p.src),x,y,p.w,p.h);
+   else if(brokenPictures.has(p.src)){
+     c.fillStyle='#2a2d30';c.fillRect(x,y,p.w,p.h);c.fillStyle='#c9c4b8';c.textAlign='center';c.textBaseline='middle';
+     c.font=Math.max(12,Math.min(24,p.w/14))+'px Georgia, serif';c.fillText('Slika se ne može prikazati',0,0,p.w-10);
+   }
    if(focus===id){
      c.lineWidth=1.5/(p.k*zoom);c.strokeStyle='#e3c18b';c.strokeRect(x-4,y-4,p.w+8,p.h+8);
      c.fillStyle='#ffdc99';for(const a of [-1,1])for(const b of [-1,1]){c.beginPath();c.arc(a*(x-4),b*(y-4),4/(p.k*zoom),0,Math.PI*2);c.fill();}

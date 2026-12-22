@@ -80,10 +80,18 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const head=el('div','',p,'row');el('strong',name,head);
    button(head,'Zatvori alat','close',()=>p.remove(),'iconOnly');return p;
  }
+ // A note with pictures has to fit into its copy. Said before the student picks a photo, not after.
+ const ROOM=43000000,COPY=39500000,PHOTO=2600000;
+ function photosLeft(){
+   const own=log.filter(e=>e.op==='add'&&e.item?.kind==='image'&&e.item.src),per=own.length?own.reduce((n,e)=>n+e.item.src.length,0)/own.length:PHOTO;
+   const n=Math.max(0,Math.floor((COPY-new Blob([JSON.stringify(payload(d))]).size)/per)),few=n%10>=2&&n%10<=4&&(n%100<12||n%100>14);
+   return n?(few?'Stanu':'Stane')+' još otprilike '+n+' '+(few?'fotografije':'fotografija')+'.':'S novom fotografijom ova bilješka više ne stane u kopiju cijele bilježnice.';
+ }
  function addMenu(){
    const p=panelBox('Dodaj na platno');
    const file=el('input','',p);file.type='file';file.accept='image/png,image/jpeg,image/webp';file.hidden=true;
    btn('Slika s uređaja',()=>file.click(),'primary',p);
+   el('small',photosLeft(),p).dataset.mjesto='';
    file.onchange=async()=>{
      const f=file.files[0];if(!f)return;
      try{
@@ -142,7 +150,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(!active()||idx!==log.length||raf||filter||held)return false;
    const e=list[0];
    if(log.length+list.length>50000||(e.item?.points?.length||0)>120000){status.textContent='Za nastavak otvori novo platno.';return false;}
-   if(e.item?.src&&new Blob([JSON.stringify(payload(d)),JSON.stringify(e)]).size>43000000){status.textContent='Za ovu sliku nema dovoljno mjesta u kopiji.';return false;}
+   if(e.item?.src&&new Blob([JSON.stringify(payload(d)),JSON.stringify(e)]).size>ROOM){status.textContent='Za ovu sliku nema dovoljno mjesta u kopiji.';return false;}
    held=null;page=Infinity;
    const at=Date.now();d.board=log;
    for(const e of list){
@@ -538,7 +546,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(e.button!==0)return;
    const role=Ink.input.role(e);
    if(role==='ignore'){e.preventDefault();return;}
-   if(e.pointerType==='pen'&&pointers.size&&drag?.type!=='draw'){pointers.clear();measure=null;drag=pts=null;}
+   if(e.pointerType==='pen'&&pointers.size&&!drag?.pen){pointers.clear();measure=null;drag=pts=ghost=null;}
    if(pointers.size>=2)return;
    if(e.pointerType==='touch'&&drag?.type==='draw'&&drag.pen)return;
    e.preventDefault();canvas.setPointerCapture(e.pointerId);
@@ -648,7 +656,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  const cleanup=()=>{if(active()){dialog.addEventListener('close',cleanup,{once:true});return;}cancelAnimationFrame(raf);cancelAnimationFrame(moveFrame);obs.disconnect();};
  dialog.addEventListener('close',cleanup,{once:true});
 
- await warmBoard(log);
+ await warmBoard(log,true);
  if(!active())return;
  obs.observe(stage);layout(true);switchMode('select');focus=selectId;page=Infinity;updateLane();layout(true);
 }
