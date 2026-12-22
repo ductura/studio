@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Pohrana13 } from '../src/js/podaci/pohrana13.js';
+import { Draft } from '../src/js/podaci/draft.js';
 import { createHash } from 'node:crypto';
 
 // range() čita IDBKeyRange kao globalno ime preglednika.
@@ -179,5 +180,21 @@ test('potez dodan, poništen ili zamijenjen dok se zapis još upisuje ne vrijedi
     d.strokes.splice(0, d.strokes.length, ...usred); // korisnik radi dalje prije kraja transakcije
     plan.commit(); P.write(tx, d, { ...d }, pack).commit();
     assert.equal(sha(sastavi(tx, 'u').strokes), sha(usred), JSON.stringify([prije.length, usred.length, dopuna]));
+  }
+});
+
+test('oznaka rječnika opisuje tekst koji je upisan; tablica dodana usred upisa dobiva je u sljedećem', () => {
+  const t = '<table><tbody><tr><td>1</td></tr></tbody></table>';
+  for (const [strokes, studio] of [[[], undefined], [rad(2, true), undefined], [[], 'art']]) {
+    const tx = lazniTx(), d = { id: 'r', name: 'R', body: '<p>a</p>', edits: [], strokes, ...(studio && { studio }) };
+    const upis = () => P.write(tx, d, { ...d, schemaVersion: d.schemaVersion = Draft.version(d) }, pack);
+    const glava = () => { const h = tx.stores.pages.get('r'); return [h.body, h.schemaVersion, h._log13?.v]; };
+    const plan = upis();
+    d.body = t; d.edits.push(Draft.delta('<p>a</p>', t, 2)); d.strokes.push(rad(1, true, 9)[0]); // korisnik radi dalje prije kraja transakcije
+    plan.commit();
+    assert.deepEqual(glava(), ['<p>a</p>', 12, studio ? undefined : 1]);
+    upis().commit();
+    assert.deepEqual(glava(), [t, 14, 14]);
+    assert.equal(sha(sastavi(tx, 'r').strokes), sha(d.strokes));
   }
 });

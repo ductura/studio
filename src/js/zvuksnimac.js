@@ -64,7 +64,7 @@ const ZvukSnimac=(()=>{
            const part={...row(q.p),sure:q.sure,end:q.end,bytes:q.p.bytes+data.byteLength,count:q.n+1};
            await store.addChunk(part,q.n,data);
            q.p.bytes=part.bytes;cur.bytes+=data.byteLength;if(cur.queue[0]===q)cur.queue.shift();cur.full=false;
-           if(cur.doc.id!==cur.rec.note){cur.rec.note=cur.doc.id;await store.updateRec({...cur.rec});}// rad je u međuvremenu dobio novu oznaku (sukob kartica)
+           const note=cur.doc.id;if(note!==cur.rec.note){await store.updateRec({...cur.rec,note});cur.rec.note=note;}// rad je u međuvremenu dobio novu oznaku (sukob kartica)
          }catch(e){
            if(e?.gone){lost(cur);break;}
            cur.full=true;

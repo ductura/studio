@@ -175,3 +175,14 @@ test('snimka obrisana u stanci: zaustavljanje je ne vraća nego javlja', async (
   assert.equal(await r.stop(), false);
   assert.equal(r.status().phase, 'mir'); assert.equal(w.snimke.size, 0); assert.deepEqual(javljeno, ['rad']);
 });
+
+test('nova oznaka rada vrijedi kao zapisana tek kad je u bazi; neuspjeli upis se ponavlja', async () => {
+  const { w, r, prodi, doc } = okolina();
+  await r.start(doc); await prodi(3000);
+  doc.id = 'varijanta'; // sukob kartica: rad je dobio novu oznaku
+  const put = w.snimke.set.bind(w.snimke); let kvar = true;
+  w.snimke.set = (...a) => { if (kvar) { kvar = false; throw Error('kvota'); } return put(...a); };
+  await prodi(3000); assert.equal(kvar, false, 'upis je pokušan i nije uspio');
+  await prodi(3000);
+  assert.equal([...w.snimke.values()][0].note, 'varijanta', 'bez zaustavljanja snimanja: pad kartice sada ne bi odvojio zvuk od rada');
+});
