@@ -239,6 +239,7 @@ def show(*args, **kwargs):
   [/^Python: ValueError/,()=>'Vrijednost je prave vrste, ali nije dopuštena u ovoj funkciji.'],
   [/^Python: RuntimeError: (?:can't start new thread|Cannot stack switch)/,()=>'Niti i asyncio.run() nisu dostupni u pregledniku. Program piši kao niz naredbi.'],
   [/^Python: RecursionError/,()=>'Funkcija poziva samu sebe bez kraja. Provjeri uvjet zaustavljanja.'],
+  [/^Python: FileNotFoundError.*sample_data/,()=>'Ogledni podaci matplotliba nisu u dodatku. Dodaj svoju datoteku s Uvezi kod.'],
   [/^Python: FileNotFoundError/,()=>'Program vidi samo datoteke ovog projekta. Dodaj datoteku s Uvezi kod i provjeri naziv.'],
   [/^Python: MemoryError|^Python je stao.*(?:memory|allocation)/i,()=>'Program traži više memorije nego što je preglednik daje.'],
   [/^Python: AssertionError/,()=>'Uvjet u naredbi assert nije ispunjen.'],
