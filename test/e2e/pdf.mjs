@@ -145,11 +145,10 @@ await scenario('kopije: šifrirana, oporavak i paket .ductura; izvoz PDF-a s ruk
 await scenario('kontrolne kopije: popis koji stigne nakon ostalih zahtjeva', async () => {
   const ctx = await context(), page = await open(ctx);
   await page.evaluate(() => {
-    const getAll = IDBObjectStore.prototype.getAll, citanja = [];
-    for (const ime of ['getAllKeys', 'getKey', 'get']) { const f = IDBObjectStore.prototype[ime]; IDBObjectStore.prototype[ime] = function (...a) { const q = f.apply(this, a); if (this.name === 'data') citanja.push(q); return q; }; }
-    // Blob se upisuje tek kad nijedno čitanje ne čeka; WebKit inače ostavi transakciju otvorenom kad Blob odbije.
-    const add = IDBObjectStore.prototype.add;
-    IDBObjectStore.prototype.add = function (...a) { if (a[0] instanceof Blob && citanja.some((q) => q.readyState !== 'done')) throw Error('upis prije kraja čitanja'); return add.apply(this, a); };
+    const getAll = IDBObjectStore.prototype.getAll, add = IDBObjectStore.prototype.add, upisane = new WeakSet();
+    // Nakon upisa Bloba u istoj transakciji nema više čitanja; WebKit je inače ostavi otvorenom kad Blob odbije.
+    for (const ime of ['getAllKeys', 'getKey', 'get']) { const f = IDBObjectStore.prototype[ime]; IDBObjectStore.prototype[ime] = function (...a) { if (upisane.has(this.transaction)) throw Error('čitanje nakon upisa Bloba'); return f.apply(this, a); }; }
+    IDBObjectStore.prototype.add = function (...a) { if (a[0] instanceof Blob) upisane.add(this.transaction); return add.apply(this, a); };
     IDBObjectStore.prototype.getAll = function (...a) {
       if (this.name !== 'list') return getAll.apply(this, a);
       const q = getAll.apply(this, a), late = { onsuccess: null, get result() { if (!late.done) throw new DOMException('The request has not finished.', 'InvalidStateError'); return q.result; } };
@@ -196,6 +195,68 @@ await scenario('nepouzdane datoteke: oštećen, tuđi, zaključan, zlonamjerni, 
   await ctx.close();
 });
 
+// Stranica se otvara po širini i lista se uvećana: dva prsta, kotačić, tipkovnica i traka na papiru.
+const pogled = (page) => page.evaluate(() => { const r = document.querySelector('#stranica div').getBoundingClientRect(), b = surface.getBoundingClientRect(); return { list: paperID, k: viewScale(), w: r.width, lijevo: r.left - b.left, vrh: r.top - b.top, dno: r.bottom - b.top, W: b.width, H: b.height }; });
+async function dvaPrsta(page, dx, dy, sirenje = 0) {
+  const b = await page.locator('#surface').boundingBox(), cdp = await page.context().newCDPSession(page), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  const pts = (t) => [-1, 1].map((s, id) => ({ x: x + s * (40 + sirenje * t) + dx * (t - 0.5), y: y + dy * (t - 0.5), id }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(0) });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(i / 10) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(200);
+}
+await scenario('stranica po širini, listanje i zum na 390, 740 i 1280 px', async () => {
+  for (const [w, h] of [[390, 844], [740, 330], [1280, 800]]) {
+    const ctx = await context(w, h, { isMobile: w < 1000 }), page = await open(ctx), oznaka = `${w}x${h}: `;
+    const sirina = await page.evaluate(() => { useDoc(newDoc(false), 'ink'); return [sheetView.k, document.querySelector('.listanje')]; });
+    assert.deepEqual(sirina, [1, null], oznaka + 'obična skica ostaje kakva je bila');
+    await importPdf(page, napraviPdf({ stranica: 4 }));
+    await page.getByRole('button', { name: 'Ne, hvala' }).click({ timeout: 8000 }).catch(() => {});
+    let v = await pogled(page);
+    assert.ok(Math.abs(v.w - Math.min(v.W - 12, 860)) < 1 && Math.abs(v.vrh - 6) < 1, oznaka + 'po širini od vrha ' + JSON.stringify(v));
+    await page.screenshot({ path: join(out, `pdf_sirina_${w}.png`) });
+    // Listanje je na papiru u svakom rasporedu, bez otvaranja ladice, i nijedan gumb nije prekriven.
+    assert.match(await page.locator('#toast').textContent(), /listaj strelicama na papiru/);
+    const skriveni = await page.evaluate(() => [...document.querySelectorAll('.listanje button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 40 || r.height < 40 || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).map((b) => b.title));
+    assert.deepEqual(skriveni, [], oznaka + 'traka za listanje je dohvatljiva');
+    // Prst i olovka pišu ondje gdje dotaknu, i na pomaknutoj stranici.
+    await dvaPrsta(page, 0, -Math.min(120, v.H * 0.5)); const p = await pogled(page);
+    assert.ok(p.vrh < v.vrh - 20 && Math.abs(p.k - v.k) < 1e-6 && p.list === 1, oznaka + 'pomak s dva prsta ' + JSON.stringify(p));
+    for (const [i, type] of ['touch', 'pen'].entries()) {
+      await pen(page, type);
+      const e = await page.evaluate(() => { const s = doc.strokes.at(-1).p[0]; return [doc.strokes.length, originX() + s[0] * viewScale() - surface.clientWidth / 2, originY() + s[1] * viewScale() - surface.clientHeight / 2]; });
+      assert.ok(e[0] === 5 + i && Math.abs(e[1] + 60) < 1.5 && Math.abs(e[2]) < 1.5, oznaka + type + ' ' + e);
+    }
+    assert.ok(Math.abs((await pogled(page)).vrh - p.vrh) < 1, oznaka + 'pisanje ne pomiče stranicu');
+    // Kotačić ide do dna i ne dalje; tipkovnica zatim otvara sljedeću stranicu od vrha.
+    const sredina = await page.locator('#surface').boundingBox(); await page.mouse.move(sredina.x + sredina.width / 2, sredina.y + sredina.height / 2);
+    if (w > 1000) { await page.mouse.wheel(0, 9000); await wait(200); } else for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown'), await page.evaluate(() => 0);
+    if (w < 1000) for (let i = 0; i < 40 && (await pogled(page)).dno > (await pogled(page)).H - 59; i++) await page.keyboard.press('ArrowDown');
+    await wait(100); v = await pogled(page); assert.ok(Math.abs(v.dno - (v.H - 60)) < 1.5 && v.list === 1, oznaka + 'dno ' + JSON.stringify(v));
+    assert.equal(await page.evaluate(() => review), false, oznaka + 'strelice na stranici ne pokreću reprodukciju');
+    await page.keyboard.press('PageDown'); await wait(150); v = await pogled(page); assert.ok(v.list === 2 && Math.abs(v.vrh - 6) < 1, oznaka + 'Page Down ' + JSON.stringify(v));
+    await page.keyboard.press('PageUp'); await wait(150); v = await pogled(page); assert.ok(v.list === 1 && Math.abs(v.dno - (v.H - 60)) < 1.5, oznaka + 'Page Up na dno prethodne ' + JSON.stringify(v));
+    // Zum korisnika ostaje na sljedećoj stranici i nakon promjene veličine platna.
+    await dvaPrsta(page, 0, 0, 40); const z = await pogled(page); assert.ok(z.k > v.k * 1.5, oznaka + 'zum ' + z.k);
+    await page.getByRole('button', { name: 'Sljedeća stranica' }).click(); await wait(150); v = await pogled(page);
+    assert.ok(v.list === 2 && Math.abs(v.k - z.k) < 1e-6 && Math.abs(v.vrh - 6) < 1 && Math.abs(v.lijevo - z.lijevo) < 1, oznaka + 'zum na sljedećoj ' + JSON.stringify([z, v]));
+    await page.evaluate(() => resize()); assert.ok(Math.abs((await pogled(page)).k - z.k) < 1e-6, oznaka + 'zum nakon promjene veličine');
+    await page.screenshot({ path: join(out, `pdf_uvecano_${w}.png`) });
+    // Jedan dodir: cijela stranica, pa opet po širini.
+    await page.getByRole('button', { name: 'Cijela stranica' }).click(); v = await pogled(page); assert.ok(v.vrh >= 0 && v.dno <= v.H, oznaka + 'cijela ' + JSON.stringify(v));
+    await page.getByRole('button', { name: 'Sljedeća stranica' }).click(); await wait(150); v = await pogled(page); assert.ok(v.list === 3 && v.dno <= v.H, oznaka + 'cijela ostaje');
+    await page.getByRole('button', { name: 'Po širini' }).click(); v = await pogled(page); assert.ok(Math.abs(v.w - Math.min(v.W - 12, 860)) < 1, oznaka + 'opet po širini');
+    // Povlačenje preko ruba okreće list; kratko ne.
+    await dvaPrsta(page, 0, 60); assert.equal((await pogled(page)).list, 3, oznaka + 'kratko povlačenje');
+    await dvaPrsta(page, -Math.min(240, w * 0.6), 0); v = await pogled(page); assert.ok(v.list === 4 && Math.abs(v.vrh - 6) < 1, oznaka + 'povlačenje u stranu ' + JSON.stringify(v));
+    assert.ok(await page.getByRole('button', { name: 'Sljedeća stranica' }).isDisabled(), oznaka + 'zadnja stranica');
+    // Reprodukcija prikazuje cijele stranice, a uređivanje vraća pogled.
+    await page.evaluate(() => showSheet(1)); const prije = await pogled(page);
+    await page.evaluate(() => { pause(); seekTo(0); seekTo(timeline.end); toEdit(); }); await wait(100); v = await pogled(page);
+    assert.ok(Math.abs(v.k - prije.k) < 1e-6, oznaka + 'nakon reprodukcije ' + JSON.stringify([prije, v]));
+    await ctx.close();
+  }
+});
+
 await scenario('samostalni HTML i izgled na 390 i 1280 px', async () => {
   for (const [w, h] of [[390, 844], [320, 640], [1280, 800]]) {
     const ctx = await context(w, h, { deviceScaleFactor: 2 }), page = await open(ctx, w === 1280 ? url : file), shot = (n) => page.screenshot({ path: join(out, `pdf_${n}_${w}.png`) });
@@ -212,7 +273,7 @@ await scenario('samostalni HTML i izgled na 390 i 1280 px', async () => {
       for (let d = 60; d <= 130; d += 10) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(d) });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(500); await shot('zum');
       const z = await page.evaluate(() => { const r = document.querySelector('#stranica div').getBoundingClientRect(), b = surface.getBoundingClientRect(), m = Stranice.naListu(doc, 1); const g = document.getElementById('newSheet').getBoundingClientRect(); if (document.elementFromPoint(g.x + 5, g.y + 5)?.closest('#newSheet') === null) throw Error('stranica prekriva traku skica'); return [sheetView.k, r.width - m.w * viewScale(), (r.left + r.right) / 2 - b.left - originX(), (r.top + r.bottom) / 2 - b.top - originY()]; });
-      assert.ok(z[0] > 1.8 && z.slice(1).every((v) => Math.abs(v) < 1), 'zum ' + z);
+      assert.ok(z[0] > 2.4 && z.slice(1).every((v) => Math.abs(v) < 1), 'zum ' + z);
     }
     await page.evaluate(() => openSheets()); await wait(700); await shot('skice'); await page.evaluate(() => close());
     await page.evaluate(() => Kuke.exportNote()); await wait(400); await shot('izvoz');

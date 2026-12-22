@@ -143,6 +143,7 @@ function useScale(id){
  else if(!S.doc.studio&&S.doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(S.doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
  S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
  if(kept?.doc===S.doc&&kept.id===id)S.sheetView={k:kept.k,x:kept.x*S.scale,y:kept.y*S.scale};
+ Stranice.smjesti(id);// PDF stranica otvara se po širini (P-081)
  $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }

@@ -335,7 +335,7 @@ const Ux13=(()=>{
  const KEYS=[
   ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],
   ['P','Olovka'],['M','Marker'],['E','Gumica'],['[','Tanji potez'],[']','Deblji potez'],
-  ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
+  ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Page Up i Page Down','Pomak po stranici PDF-a i na susjednu stranicu'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
  ];
  function shortcuts(){
   const box=modal('Prečaci na tipkovnici','keys13');
