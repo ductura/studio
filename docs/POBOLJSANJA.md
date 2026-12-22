@@ -1001,7 +1001,11 @@ Mobitel na boku: ploče „Boja i marker”, „Umetni” i „Uredi tablicu” 
 
 **Veličina.** L
 
-**Stanje (prvi dio: pohrana i snimanje).** Napravljeno: odgođena skupina `zvuk`, vlastita baza (`docs/MODEL-PODATAKA.md`, 9.1), snimanje sa stankom, oporavak nakon pada, rad pri punoj pohrani, slušanje sa skokom, izvoz i brisanje samo zvuka. Zvuk nije u paketu, kopijama ni prijenosu, i dijalozi to kažu. Na mobitelu na boku Zvuk je u ladici s tri točke, a traka snimanja je prvi redak i skraćuje rad umjesto da ga prekrije. Zatvaranje kartice pita kad god je dio zvuka samo u memoriji, i u stanci. Snimanje je automatski provjereno u Chromiumu i Firefoxu, a u WebKitu sve osim snimanja. Poznata granica: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`). Povezivanje s bilješkama je drugi dio.
+**Stanje.** Napravljeno: odgođena skupina `zvuk`, vlastita baza (`docs/MODEL-PODATAKA.md`, 9.1), snimanje sa stankom, oporavak nakon pada, rad pri punoj pohrani, slušanje sa skokom, izvoz i brisanje samo zvuka. Zvuk nije u paketu, kopijama ni prijenosu, i dijalozi to kažu. Na mobitelu na boku Zvuk je u ladici s tri točke, a traka snimanja je prvi redak i skraćuje rad umjesto da ga prekrije. Zatvaranje kartice pita kad god je dio zvuka samo u memoriji, i u stanci. Snimanje je automatski provjereno u Chromiumu i Firefoxu, a u WebKitu sve osim snimanja.
+
+Dok se sluša, dodir na riječ ili potez pušta zvuk od dvije sekunde prije nego što je nastao, istaknuto je ono što se tada pisalo i crtalo, a gumbi vode na prethodnu i sljedeću bilješku. Vrijeme riječi čita se iz povijesti izmjena (`zvukkarta.js`): oblikovanje, novi odlomak, izrezivanje i lijepljenje te poništavanje ne mijenjaju vrijeme nastanka. Zapisano prije, u stanci ili poslije, uvezeno i obrisano gumicom nema vezu.
+
+Poznate granice: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju; varijanta bilješke ne vidi snimke izvornika; crteži iz studija (`stroke.media`) i objekti platna nisu povezani; dok se sluša, skica se ne može povećati ni pomaknuti; ako je rad pisan na drugom uređaju, veza je točna koliko i satovi oba uređaja. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`).
 
 ### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
 

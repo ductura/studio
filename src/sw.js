@@ -46,6 +46,8 @@ const SHELL = [
   'js/zvukspremnik.js',
   'js/zvuksnimac.js',
   'js/zvuksvirac.js',
+  'js/zvukkarta.js',
+  'js/zvukveza.js',
   'js/zvuk.js',
   'js/ink.js',
   'js/example.js',

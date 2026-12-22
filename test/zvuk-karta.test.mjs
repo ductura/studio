@@ -1,0 +1,115 @@
+// P-089: veza bilješke i zvuka. Izmjene nastaju istom funkcijom Draft.delta kao u aplikaciji; očekivana vremena slijede iz opisa radnji.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { Draft } from '../src/js/podaci/draft.js';
+
+const module = { exports: {} };
+vm.runInNewContext(readFileSync(new URL('../src/js/zvukkarta.js', import.meta.url), 'utf8'), { module });
+const K = module.exports;
+const obicno = (x) => JSON.parse(JSON.stringify(x));
+
+// Piše niz stanja teksta: [vrijeme, html, vrsta]
+function pisi(koraci) {
+  const t = K.trace(); let body = '';
+  for (const [at, html, kind = 'insertText'] of koraci) { t.push(Draft.delta(body, html, at, kind)); body = html; }
+  assert.equal(t.html, body);
+  const { text, at } = t.read();
+  return Object.fromEntries(K.words(text, at).map((w) => [text.slice(w.from, w.to), w.at]));
+}
+const tipkaj = (od, prije, tekst, poslije, korak = 100) => [...tekst].map((_, i) => [od + i * korak, prije + tekst.slice(0, i + 1) + poslije]);
+
+test('riječ nosi vrijeme kad je napisana', () => {
+  const w = pisi([...tipkaj(1000, '<p>', 'medijan ', '</p>'), ...tipkaj(9000, '<p>medijan ', 'mod', '</p>')]);
+  assert.deepEqual(w, { medijan: 1000, mod: 9000 });
+});
+
+test('oblikovanje, naslov i novi odlomak nakon predavanja ne mijenjaju vrijeme', () => {
+  const start = tipkaj(1000, '<p>', 'jedan dva tri', '</p>');
+  assert.deepEqual(pisi([...start, [50000, '<p>jedan <b>dva</b> tri</p>', 'format']]), { jedan: 1000, dva: 1600, tri: 2000 });
+  assert.deepEqual(pisi([...start, [50000, '<h1>jedan dva tri</h1>', 'format']]), { jedan: 1000, dva: 1600, tri: 2000 });
+  assert.deepEqual(pisi([...start, [50000, '<blockquote>jedan dva tri</blockquote>', 'format']]), { jedan: 1000, dva: 1600, tri: 2000 });
+  assert.deepEqual(pisi([...start, [50000, '<h1>jedan dva tri</h1>', 'format'], [51000, '<h2>jedan dva tri</h2>', 'format'], [52000, '<p><i><b>jedan dva tri</b></i></p>', 'format']]), { jedan: 1000, dva: 1600, tri: 2000 });
+  const t = K.trace(); let b = '';
+  for (const [at, h] of [...start, [50000, '<p>jedan </p><p>dva tri</p>'], [51000, '<p>jedan dva tri</p>'], [52000, '<ul><li>jedan dva tri</li></ul>']]) { t.push(Draft.delta(b, h, at)); b = h; }
+  assert.equal(t.read().at.filter((x) => x >= 50000).length, 0);
+});
+
+test('dopisano poslije ima svoje vrijeme, a ispravak slova ne seli riječ', () => {
+  const start = tipkaj(1000, '<p>', 'jedam dva', '</p>');
+  assert.deepEqual(pisi([...start, [50000, '<p>jedan dva</p>'], [60000, '<p>jedan novo dva</p>']]), { jedan: 1000, novo: 60000, dva: 1600 });
+});
+
+test('poništi i ponovi vraćaju izvorno vrijeme, i kad je brisano znak po znak', () => {
+  const pun = '<p>jedan dva</p>', start = tipkaj(1000, '<p>', 'jedan dva', '</p>');
+  const brisanje = [3, 2, 1, 0].slice(1).map((n, i) => [30000 + i * 100, `<p>jedan ${'dva'.slice(0, n)}</p>`, 'deleteContentBackward']);
+  assert.deepEqual(pisi([...start, ...brisanje, [40000, pun, 'undo']]), { jedan: 1000, dva: 1600 });
+  assert.deepEqual(pisi([...start, [40000, '<p>jedan </p>', 'undo'], [41000, '<p></p>', 'undo'], [42000, '<p>jedan </p>', 'redo'], [43000, pun, 'redo']]), { jedan: 1000, dva: 1600 });
+  assert.deepEqual(pisi([...start, [40000, '<p><b>jedan</b> dva</p>', 'format'], [41000, pun, 'undo']]), { jedan: 1000, dva: 1600 });
+});
+
+test('poništi do stanja kojeg u zapisu nema: vrijeme je nepoznato, ne vrijeme poništavanja', () => {
+  assert.deepEqual(pisi([...tipkaj(1000, '<p>', 'jedan', '</p>'), [40000, '<p>jedan nepoznato</p>', 'undo']]), { jedan: 1000, nepoznato: null });
+});
+
+test('izrezani tekst zalijepljen drugdje zadržava vrijeme; novi zalijepljeni nosi vrijeme lijepljenja; uvoz i primjer nemaju vremena', () => {
+  const start = tipkaj(1000, '<p>', 'jedan dva tri', '</p>');
+  assert.deepEqual(pisi([...start, [50000, '<p>jedan tri</p>', 'deleteByCut'], [51000, '<p>jedan tri dva</p>', 'paste']]), { jedan: 1000, tri: 2000, dva: 1600 });
+  assert.equal(pisi([...start, [50000, '<p>jedan dva tri izvana</p>', 'paste']]).izvana, 50000);
+  for (const kind of ['import', 'example']) assert.equal(pisi([[5000, '<p>uvezeno</p>', kind]]).uvezeno, null);
+});
+
+test('znakovi &, < i > broje se kao jedan, mjesto skice se ne broji', () => {
+  const t = K.trace(); t.push(Draft.delta('', '<p>a &amp; b &lt;c</p>' + Draft.figure(2) + '<p>d</p>', 7));
+  assert.equal(t.read().text, 'a & b <cd'); assert.equal(t.read().at.length, 9);
+});
+
+const dio = (start, sure, end = sure, extra = {}) => ({ start, sure, end, bytes: 1, ...extra });
+test('trenutak: stanka, više snimki i rubovi', () => {
+  const recs = [{ id: 'a', parts: [dio(1000, 11000), dio(71000, 81000)] }, { id: 'b', parts: [dio(200000, 210000)] }];
+  assert.deepEqual(obicno([1000, 6000, 75000, 200001].map((x) => K.moment(recs, x))), [{ rec: 'a', part: 0, t: 0 }, { rec: 'a', part: 0, t: 5000 }, { rec: 'a', part: 1, t: 4000 }, { rec: 'b', part: 0, t: 1 }]);
+  for (const x of [999, 11001, 40000, 81001, 150000, 210001, null, NaN]) assert.equal(K.moment(recs, x), null, String(x));
+});
+
+test('trenutak: iza zadnjeg pouzdanog komada samo ako je zvuka koliko i vremena; dva odgovora nisu odgovor', () => {
+  const recs = (ms) => [{ id: 'a', parts: [dio(1000, 5000, 61000, { ms })] }];
+  assert.equal(K.moment(recs(undefined), 30000), null);
+  assert.equal(K.moment(recs(9000), 30000), null);
+  assert.deepEqual(obicno(K.moment(recs(59500), 30000)), { rec: 'a', part: 0, t: 29000 });
+  assert.equal(K.moment([{ id: 'a', parts: [dio(1000, 9000), dio(5000, 12000)] }], 6000), null, 'sat vraćen unatrag');
+  assert.equal(K.wall(dio(1000, 5000, 61000), 4000), 5000); assert.equal(K.wall(dio(1000, 5000, 61000), 4001), null);
+});
+
+const potez = (at, p, extra = {}) => ({ tool: 'pen', w: 4, at, sheet: 1, p, ...extra });
+test('potez: vrijeme dodirnute točke, vrh ispred dna, obrisano se ne nudi', () => {
+  const crta = potez(1000, [[0, 0, 0, 1], [100, 0, 10000, 1]]), preko = potez(90000, [[50, -50, 0, 1], [50, 50, 1000, 1]]);
+  assert.equal(K.stroke([crta], 30, 3, 10).at, 4000);
+  assert.equal(K.stroke([crta], 30, 40, 10), null);
+  assert.equal(K.stroke([crta, preko], 50, 0, 10).at, 90500);
+  const gumica = { tool: 'eraser', w: 20, at: 95000, p: [[30, -20, 0, 1], [30, 20, 9, 1]] };
+  assert.equal(K.stroke([crta, gumica], 30, 0, 10), null);
+  assert.equal(K.stroke([crta, gumica], 80, 0, 10).at, 9000);
+  assert.equal(K.stroke([gumica, crta], 30, 0, 10).at, 4000, 'crta nacrtana nakon brisanja');
+  assert.equal(K.stroke([{ ...crta, media: { kind: 'music' } }], 30, 0, 10), null);
+});
+
+test('bilješke redom: spajaju se uzastopne, bez onih izvan snimke', () => {
+  const recs = [{ id: 'a', parts: [dio(0, 100000)] }];
+  const w = [{ from: 0, to: 5, at: 1000 }, { from: 6, to: 9, at: 3000 }, { from: 10, to: 14, at: 30000 }, { from: 15, to: 19, at: null }, { from: 20, to: 24, at: 500000 }];
+  const r = obicno(K.notes(w, [potez(31000, [[0, 0, 0, 1], [1, 1, 900, 1]]), potez(33000, [[0, 0, 0, 1]], { sheet: 2 })], recs));
+  assert.deepEqual(r.map((n) => [n.kind, n.t, n.from, n.to, n.sheet]), [['text', 1000, 0, 9, undefined], ['text', 30000, 10, 14, undefined], ['ink', 31000, undefined, undefined, 1], ['ink', 33000, undefined, undefined, 2]].map((x) => x.map((y) => y === undefined ? undefined : y)));
+});
+
+test('nasumične izmjene: tekst prati Draft.apply, a vrijeme znaka nikad nije novije od zadnje izmjene ni prije prve', () => {
+  let seed = 11; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  const t = K.trace(); let body = '';
+  for (let i = 1; i <= 800; i++) {
+    const rijeci = [...body.replace(/<[^>]*>/g, '')]; const p = rnd(rijeci.length + 1);
+    const tekst = rnd(4) ? rijeci.slice(0, p).join('') + 'abc '[rnd(4)] + rijeci.slice(p).join('') : rijeci.slice(0, p).join('') + rijeci.slice(p + 1 + rnd(3)).join('');
+    const tag = ['p', 'h1', 'blockquote'][rnd(3)], next = `<${tag}>${tekst}</${tag}>`;
+    const e = Draft.delta(body, next, i, ['insertText', 'format', 'undo', 'paste', 'deleteByCut'][rnd(5)]); t.push(e); body = Draft.apply(body, e);
+  }
+  assert.equal(t.html, body);
+  const r = t.read(); assert.equal(r.text, body.replace(/<[^>]*>/g, '')); assert.ok(r.at.every((x) => Number.isNaN(x) || x >= 1 && x <= 800));
+});
