@@ -29,7 +29,7 @@ Neobavezni dodaci za izvršavanje koda (`docs/IZVRSAVANJE.md`) nisu dio aplikaci
 
 Pyodide i paketi za Python osim matplotliba objavljuju se nepromijenjeni, svaka datoteka zasebno, s otiskom iz `src/js/py-dodaci.js`. Kotač matplotliba je izmijenjen (niže). Puni tekstovi licenci, i dijelova ugrađenih u Pyodide i kotače, su niže pod „Licence dodataka za Python”.
 
-Izmjena matplotliba 3.10.8: build iz kotača uklanja datoteku `matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf`, jer font Humor Sans nema tekst licence, i prema tome mijenja popis `RECORD`. Sve ostale datoteke su nepromijenjene. Licenca matplotliba (točke 2 i 3) dopušta izmijenjenu inačicu uz kratak sažetak izmjena; sažetak je i u samom kotaču, u `matplotlib-3.10.8.dist-info/IZMJENE.txt`. Font se ne objavljuje. Ova inačica matplotliba ga ne traži ni u `matplotlib.pyplot.xkcd()`.
+Izmjena matplotliba 3.10.8: build iz kotača uklanja datoteku `matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf`, jer font Humor Sans nema tekst licence, i njegov redak u popisima `matplotlib/fontlist.json` i `RECORD`. Sve ostale datoteke su nepromijenjene. Licenca matplotliba (točke 2 i 3) dopušta izmijenjenu inačicu uz kratak sažetak izmjena; sažetak je i u samom kotaču, u `matplotlib-3.10.8.dist-info/IZMJENE.txt`. Font se ne objavljuje. Ova inačica matplotliba ga ne traži ni u `matplotlib.pyplot.xkcd()`.
 
 Licenca same aplikacije još nije određena (odluka vlasnika, vidi `docs/POBOLJSANJA.md` P-085).
 

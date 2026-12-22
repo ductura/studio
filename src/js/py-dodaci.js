@@ -22,7 +22,7 @@ const PyDodaci=(()=>{
    {ime:'cycler-0.12.1-py3-none-any.whl',bajtova:8321,sha256:'8ee450085f15b47f78b034d60059af6a3649e98fa5dde073363437742cc0b4ea',izvor:PYODIDE+'cycler-0.12.1-py3-none-any.whl'},
    {ime:'fonttools-4.62.1-py3-none-any.whl',bajtova:1152647,sha256:'0d1516e073fd0a8d8e6d9af46417b6a26209a42518024a18f7085e72d2599605',izvor:PYODIDE+'fonttools-4.62.1-py3-none-any.whl'},
    {ime:'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:36616,sha256:'47781998156721147c128a3c74547d5703e0e3cc454d8203e629339368308a93',izvor:PYODIDE+'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
-   {ime:'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:6994802,sha256:'ad3ae1178392f13d26a2ab907fe5076ce9c6d4ae28e9e021d410f78abee0dc31',izvor:PYODIDE+'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
+   {ime:'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:7017911,sha256:'5fa3211cae71d2078ecba37a23d7850801144e4236f616f645beb60ff975b67a',izvor:PYODIDE+'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',
     izvorno:{bajtova:6982033,sha256:'722857932f8f62eac64f8439af15c94d427f9fb945f9590cd242805c983d2d54'},bez:['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf']},
    {ime:'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:2960568,sha256:'a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf',izvor:PYODIDE+'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
    {ime:'packaging-26.1-py3-none-any.whl',bajtova:95852,sha256:'565acbbea54da30348b6d68b6a54373e6f777987db9f1db6966b4b3a5060d303',izvor:PYODIDE+'packaging-26.1-py3-none-any.whl'},

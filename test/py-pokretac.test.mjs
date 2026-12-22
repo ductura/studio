@@ -110,6 +110,10 @@ test('kotač bez datoteke: ostalo ostaje isto, RECORD i sažetak izmjena odgovar
   const novi = citaj(bezDatoteka(ulaz, ['x/f.ttf'])), N = 'x-1.dist-info/IZMJENE.txt';
   assert.deepEqual(Object.keys(novi), ['x/a.py', N, R]); assert.equal(novi['x/a.py'], 'a = 1\n'); assert.match(novi[N], /removed x\/f\.ttf/);
   assert.equal(novi[R], red('x/a.py', 'a = 1\n') + red(N, novi[N]) + R + ',,\n');
+  // Gotov popis fontova matplotliba ne smije pokazivati na uklonjenu datoteku.
+  const F = 'matplotlib/fontlist.json', T = 'matplotlib/mpl-data/fonts/ttf/a.ttf', popis = (...n) => JSON.stringify({ ttflist: n.map((x) => ({ fname: `fonts/ttf/${x}.ttf` })), afmlist: [] });
+  const s = citaj(bezDatoteka(zip({ [T]: 'font', [F]: popis('a', 'b'), [R]: red(T, 'font') + red(F, popis('a', 'b')) + R + ',,\n' }), [T]));
+  assert.deepEqual(JSON.parse(s[F]), JSON.parse(popis('b'))); assert.match(s[N], /entry from matplotlib\/fontlist\.json/); assert.equal(s[R], red(F, s[F]) + red(N, s[N]) + R + ',,\n');
   assert.throws(() => bezDatoteka(ulaz, ['x/nema']), /nema datoteke/);
   const m = M['py-dodaci'].POPIS.paketi.datoteke.find((f) => f.ime.startsWith('matplotlib-'));
   assert.deepEqual(plain(m.bez), ['matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf']); assert.notEqual(m.sha256, m.izvorno.sha256);
