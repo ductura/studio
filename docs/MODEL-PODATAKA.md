@@ -16,6 +16,7 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
 | localStorage `ductura.skice.v1.traka14` | `1` | uputa o Safarijevoj traci na iPhoneu već je viđena |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
+| localStorage `ductura.skice.v1.nacrt.<id>.<dijalog>` | tekst ili polja obrasca | nespremljeni unos u tekstu na platnu i obrascu projekta; briše se pri spremanju ili odbacivanju |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
 | localStorage `ductura.studio.pogreske13` | prsten od 50 zapisa | lokalni zapis pogrešaka (odjeljak 10) |
 

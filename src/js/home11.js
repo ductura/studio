@@ -161,6 +161,14 @@ function dir11(){
  catch{msg.textContent='Mapa se nije spremila. Provjeri lokalnu pohranu.';}};
  field.onkeydown=e=>{if(e.key==='Enter')add();};btn('Izradi mapu',add,'primary',x);btn('Odustani',()=>home11(),'minor',x);field.focus();
 }
+// Nespremljeni unos u dijalozima s gumbom „Spremi”: upisuje se odmah, pa preživi Natrag, odlazak u pozadinu i ponovno
+// učitavanje, a nudi se kad se isti dijalog opet otvori.
+const Nacrt={
+ key:(d,what)=>session+'.nacrt.'+(d?.id||'novi')+'.'+what,
+ read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}},
+ write(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}catch{}},
+ told(parent,discard){const box=el('div','',parent,'nacrt13');el('small','Vraćen je unos koji nije bio spremljen.',box);btn('Odbaci',()=>{discard();box.remove();},'minor',box);return box;},
+};
 function editProject11(d=null){
  const area=modal(d?'Podaci o projektu':'Novi projekt','hForm11');
  const input=(key,title,val,choices=null)=>{
@@ -184,6 +192,14 @@ function editProject11(d=null){
    let touched=false;space.onchange=()=>touched=true;
    course.oninput=()=>{if(!touched)space.value=suggest7(course.value)||'both';};
  }
+ const typed={name,course,folder,tags:tagsField},first=Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value]));
+ const key=Nacrt.key(d,'projekt'),kept=Nacrt.read(key);
+ const keep=()=>Nacrt.write(key,Object.entries(typed).some(([k,f])=>f.value!==first[k])?Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value])):null);
+ for(const f of Object.values(typed))f.addEventListener('input',keep);
+ if(kept){
+   for(const [k,f] of Object.entries(typed))if(typeof kept[k]==='string')f.value=kept[k].slice(0,f.maxLength>0?f.maxLength:undefined);
+   Nacrt.told(area,()=>{Nacrt.write(key,null);for(const [k,f] of Object.entries(typed))f.value=first[k];});
+ }
  const error=el('small','',area);error.setAttribute('role','status');
  const submit=()=>{
    if(!name.value.trim()){error.textContent='Upiši naziv projekta.';name.focus();return;}
@@ -192,6 +208,7 @@ function editProject11(d=null){
    const row=d||studioSheet(Pro10.get(mode)?mode:null);if(name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
    row.folder11=folder.value.trim();row.course11=course.value.trim();
    const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(parsed.length)row.tags13=parsed;else delete row.tags13;
+   Nacrt.write(key,null);
    if(d){storeDoc(row);project11(row);return;}
    leaveDemo11();desk11.word='';desk11.view='all';close();useDoc(row,mode==='both'?'both':'ink');storeDoc(row);
    if(mode==='board')boardOpen();else if(Pro10.get(mode))openPro10(mode,row);
@@ -201,7 +218,7 @@ function editProject11(d=null){
    opt('pin',d.pinned?'Otkvači projekt':'Prikvači projekt','',()=>Kartice13.whenFree(d,()=>{d.pinned=!d.pinned;storeDoc(d,false);home11('all');}),area);
    opt('trash','Premjesti u koš','Možeš ga vratiti iz koša.',()=>Kartice13.whenFree(d,()=>{if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);if(doc===d)useDoc(sample);home11('all');}),area);
  }else btn('Upotrijebi predložak zadatka',()=>templates(),'minor',area);
- btn('Odustani',()=>d?project11(d):home11(),'minor',area);name.focus();
+ btn('Odustani',()=>{Nacrt.write(key,null);return d?project11(d):home11();},'minor',area);name.focus();
 }
 function open11(d,mode='continue'){
  const a=materialize11(d);if(!a)return;
