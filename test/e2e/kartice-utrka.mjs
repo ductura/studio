@@ -27,6 +27,27 @@ for (const [naziv, mirno] of [['dok se prvi zahtjev još čeka', false], ['nakon
   } catch (e) { failed++; console.error('FAIL', PREGLEDNIK, naziv + ':', e.message); }
   await ctx.close();
 }
+// Druga kartica preuzme bravu baš dok je ova otpušta: preglednik tada zahtjev odbije s AbortError, iako rad ovdje više nije otvoren.
+// Trenutak je zadan omotom oko zahtjeva. Rad ne smije ostati označen kao tuđi, ni kad je oznaka već zaostala.
+{
+  const ctx = await browser.newContext(), page = await ctx.newPage(), naziv = 'preuzimanje u trenutku otpuštanja';
+  try {
+    await page.goto(server.url + 'index.html?prikaz=plan'); await waitStorage(page);
+    await page.evaluate(() => {
+      const pravi = navigator.locks.request.bind(navigator.locks); window.kasni13 = true;
+      navigator.locks.request = (...a) => { const odbij = window.kasni13; return pravi(...a).then((v) => { if (odbij) throw new DOMException('preuzeto', 'AbortError'); return v; }); };
+      for (const n of ['A', 'B']) { const d = newDoc(false); d.name = 'Rad ' + n; storeDoc(d); window[n + '13'] = d; }
+    });
+    await page.waitForFunction(() => !pending.size);
+    await page.evaluate(() => useDoc(window.A13)); await page.waitForFunction(() => Kartice13.held.has(window.A13.id));
+    await page.evaluate(() => { window.kasni13 = false; useDoc(window.B13); }); await page.waitForFunction(() => Kartice13.held.has(window.B13.id)); await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => [...Kartice13.lost]), [], 'zatvoren rad nije izgubljen');
+    await page.evaluate(() => { Kartice13.lost.add(window.A13.id); useDoc(window.A13); }); await page.waitForFunction(() => Kartice13.held.has(window.A13.id)); await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => [Kartice13.readOnly(doc), document.getElementById('kartica13').hidden]), [false, true], 'zauzet rad se može uređivati');
+    console.log('ok  ', PREGLEDNIK, naziv);
+  } catch (e) { failed++; console.error('FAIL', PREGLEDNIK, naziv + ':', e.message); }
+  await ctx.close();
+}
 await browser.close(); server.stop();
 if (failed) process.exit(1);
 console.log('kartice-utrka: svi slučajevi prošli');

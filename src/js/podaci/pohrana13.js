@@ -184,9 +184,10 @@ export const Pohrana13=(()=>{
        starts.push(st.n);small.push(st.n);
        if(small.length>=MERGE){
          const first=small[0];
-         for(const x of small.slice(1))segs.delete([id,x]);
+         // Briše se sve od first, ne samo mali segmenti: segment koji ostane unutar sažetog preklapa ga i rad se više ne otvara.
+         segs.delete(IDBKeyRange.bound([id,first],[id,Infinity]));
          segs.put({id,start:first,v:2,...encodeRange(record.strokes,first,n),count:n-first});
-         starts=starts.filter(x=>x<first||x===first);small=[];
+         starts=starts.filter(x=>x<=first);small=[];
        }
      }
      pages.put(pack(head));
@@ -216,20 +217,32 @@ export const Pohrana13=(()=>{
    if(log.whole===true&&log.v>VERSION){const all={...head};delete all._log13;return unpack(all);}
    if(log.v!==VERSION&&!(log.v>12)||!Number.isSafeInteger(log.n)||log.n<0)fail();
    const list=[...segments].sort((a,b)=>a.start-b.start),strokes=[],starts=[];
+   let leftover=false;
    for(const seg of list){
-     if(seg.id!==head.id||seg.start!==strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
-     if(seg.count!==seg.rows.length||!seg.count||seg.count>log.n-strokes.length)fail();
+     if(seg.id!==head.id||!Number.isSafeInteger(seg.start)||seg.start>strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
+     if(seg.count!==seg.rows.length||!seg.count||seg.count>log.n-seg.start)fail();
      // Stari segmenti nemaju kontrolni zbroj i smiju ostati uz nove.
      if(Object.hasOwn(seg,'checksum')&&seg.checksum!==checksum(seg.k,seg.rows))fail();
+     const rows=decodeRows(seg);
+     // Ranija inačica je pri sažimanju znala ostaviti stari segment unutar sažetoga. Preskače se samo ako su
+     // svi njegovi potezi već pročitani i jednaki; svako drugo preklapanje i dalje je oštećenje.
+     if(seg.start<strokes.length){
+       if(JSON.stringify(strokes.slice(seg.start,seg.start+seg.count))!==JSON.stringify(rows))fail();
+       leftover=true;continue;
+     }
      starts.push(seg.start);
-     for(const e of decodeRows(seg))strokes.push(e);
+     for(const e of rows)strokes.push(e);
    }
    if(strokes.length!==log.n)fail();
    const base={...head};delete base._log13;
    const out=unpack(base);
    out.strokes=strokes;
-   state.set(out,{id:out.id,n:strokes.length,refs:strokes.slice(),sigs:strokes.slice(Math.max(0,strokes.length-3)).map(sig),starts,
-     small:list.filter(x=>x.count<SMALL&&!page(strokes[x.start])).map(x=>x.start)});
+   // Bez stanja je sljedeće spremanje cijeli zapis, a on briše ostatke. Do tada se rad pri svakom otvaranju čita kao gore.
+   if(leftover)return out;
+   // Sažima se samo neprekinut niz malih segmenata na kraju, da se veliki ne prepisuju.
+   const small=[];
+   for(let i=list.length;i--&&list[i].count<SMALL&&!page(strokes[list[i].start]);)small.unshift(list[i].start);
+   state.set(out,{id:out.id,n:strokes.length,refs:strokes.slice(),sigs:strokes.slice(Math.max(0,strokes.length-3)).map(sig),starts,small});
    return out;
  }
  function remove(tx,id){

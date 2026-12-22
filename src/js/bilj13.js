@@ -124,7 +124,8 @@ const Bilj13=(()=>{
    const area=modal('Nečitljivi zapisi','karantena13');
    el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i upite za AI alat.',area);
    const list=el('div','',area,'rcList11');
-   const rows=await quarantineRows();
+   // Rad koji se u međuvremenu otvorio ne smije se odavde obrisati, ni ako mu je zapis ostao u karanteni.
+   const rows=(await quarantineRows()).filter(q=>!docs.has(q.id));
    if(!list.isConnected)return;
    if(!rows.length)el('p','Nema nečitljivih zapisa.',list);
    for(const q of rows){
