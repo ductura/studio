@@ -302,9 +302,13 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #print13{display:block!important;margin:0;padding:0;color:var(--black);background:var(--white);font:12pt/1.5 Literata,Georgia,serif}
  #print13 h1{font-size:20pt;margin:0 0 12pt}
  #print13 h2{font-size:14pt;margin:18pt 0 6pt}
+ #print13 :is(h1,h2,h3){break-after:avoid}
  #print13 img{display:block;max-width:100%;max-height:22cm;margin:8pt 0;break-inside:avoid}
  #print13 :is([data-ink],[data-mark],[data-box]){-webkit-print-color-adjust:exact;print-color-adjust:exact}
  #print13 :is([data-box],tr){break-inside:avoid}
+ #print13 figure{margin:8pt 0;break-inside:avoid}
+ #print13 figure img{max-height:min(22cm,84vh);margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #print13 figcaption{margin-top:4pt;font-size:10pt;overflow-wrap:anywhere;break-before:avoid}
  #print13 blockquote{margin:8pt 0 8pt 12pt;padding-left:10pt;border-left:2pt solid var(--c-999999)}
  @page{margin:18mm}
 }

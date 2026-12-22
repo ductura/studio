@@ -418,7 +418,7 @@ for (const [width, height] of LANDSCAPE) {
   await ctx.close();
 }
 
-// Stranica PDF-a (P-081) je zaseban sloj ispod platna: na boku je cijela uz alate, piše se po njoj i prati platno pri okretanju.
+// Stranica PDF-a (P-081) je zaseban sloj ispod platna: na boku se otvara po širini, jedan je dodir čini cijelom, piše se po njoj i prati platno pri okretanju.
 if (chromium) for (const [width, height] of LANDSCAPE) {
   const { ctx, page } = await phone(width, height), size = `${width}x${height} PDF`, min = height > 370 ? 44 : 40;
   await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
@@ -432,14 +432,17 @@ if (chromium) for (const [width, height] of LANDSCAPE) {
     await settle(page);
     const r = await page.evaluate(() => {
       const a = document.querySelector('#stranica div').getBoundingClientRect(), c = surface.getBoundingClientRect(), m = doc.strokes[0].media, k = viewScale();
-      return { off: Math.max(Math.abs(a.left - (c.left + originX() - m.w * k / 2)), Math.abs(a.top - (c.top + originY() - m.h * k / 2)), Math.abs(a.height - m.h * k)), whole: a.top >= c.top - 1 && a.bottom <= c.bottom + 1 && a.left >= c.left - 1 && a.right <= c.right + 1 };
+      return { off: Math.max(Math.abs(a.left - (c.left + originX() - m.w * k / 2)), Math.abs(a.top - (c.top + originY() - m.h * k / 2)), Math.abs(a.height - m.h * k)), whole: a.top >= c.top - 1 && a.bottom <= c.bottom + 1 && a.left >= c.left - 1 && a.right <= c.right + 1, wide: Math.abs(a.width - Math.min(c.width - 12, 860)) < 1.5 && Math.abs(a.top - c.top - 6) < 1.5 };
     });
     if (r.off > 1) problems.push(`${label}: slika stranice odmaknuta je od platna ${Math.round(r.off)} px`);
+    if (whole === false && !r.wide) problems.push(`${label}: stranica nije po širini od vrha`);
     if (whole && !r.whole) problems.push(`${label}: stranica nije cijela na platnu`);
   };
   for (const view of ['ink', 'both']) {
     await page.evaluate((v) => changeView(v), view);
-    await buttons(page, `${size} ${view}`, '#app', min); await work(page, `${size} ${view}`, `PDF ${view}`, '#drawing', 0.75); await sheet(`${size} ${view}`, true);
+    await buttons(page, `${size} ${view}`, '#app', min); await work(page, `${size} ${view}`, `PDF ${view}`, '#drawing', 0.75); await sheet(`${size} ${view}`, false);
+    await page.locator('.listanje').getByRole('button', { name: 'Cijela stranica' }).tap(); await sheet(`${size} ${view} cijela`, true);
+    await page.locator('.listanje').getByRole('button', { name: 'Po širini' }).tap(); await sheet(`${size} ${view} natrag`, false);
   }
   await page.evaluate(() => changeView('ink')); await settle(page);
   const box = await page.locator('#surface').boundingBox(), n = await page.evaluate(() => doc.strokes.length);
