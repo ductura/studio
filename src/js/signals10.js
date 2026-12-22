@@ -279,8 +279,9 @@ function ladder(A,b,d){
  const levels=[{P,q}];for(let k=1;k<=halvings;k++)levels.push(twice(levels[k-1]));
  return levels;
 }
-function solveTransient(s,{tEnd=.01,steps=400}={}){
- const bad=error=>({error,t:[],readings:[],notes:[]}),unreliable='Ne mogu pouzdano izračunati ovaj krug s ovim vrijednostima.';
+// `only`: element čiji se raspon računa kod prebrzog titraja (crta se samo odabrani); bez njega svi.
+function solveTransient(s,{tEnd=.01,steps=400,only}={}){
+ const bad=error=>({error,t:[],readings:[],notes:[]}),unreliable='Ne mogu izračunati ovaj krug: s ovim vrijednostima račun nije pouzdan (preveliki međusobni omjeri vrijednosti).';
  if(!(tEnd>=TRAN_MIN&&tEnd<=TRAN_MAX))return bad('Trajanje mora biti između 1 µs i 100 s.');
  if(!Number.isInteger(steps)||steps<2||steps>TRAN_STEPS)return bad('Broj koraka mora biti između 2 i '+TRAN_STEPS+'.');
  const parts=s.parts,h=tEnd/steps,ids=parts.flatMap((_,i)=>[i*2,i*2+1]);
@@ -288,7 +289,7 @@ function solveTransient(s,{tEnd=.01,steps=400}={}){
  for(const [a,b] of s.wires)merge(a,b);
  parts.forEach((o,i)=>{if(o.type==='S'&&o.n)merge(2*i,2*i+1);});
  const pin=k=>root(k),ground=()=>root(0);
- if(parts.some((o,i)=>o.type==='V'&&pin(2*i)===pin(2*i+1)))return bad('Kratki spoj izvora. Ukloni vod ili otvori sklopku.');
+ if(parts.some((o,i)=>o.type==='V'&&pin(2*i)===pin(2*i+1)))return bad('Ne mogu izračunati. Kratki spoj izvora. Ukloni vod ili otvori sklopku.');
  const reach=(from,edges)=>{const seen=new Set([from]);for(let grow=true;grow;){grow=false;for(const [a,b] of edges)if(seen.has(a)!==seen.has(b)){seen.add(a);seen.add(b);grow=true;}}return seen;};
  const pair=i=>[pin(2*i),pin(2*i+1)];
  const connected=reach(ground(),parts.flatMap((o,i)=>o.type!=='A'&&o.type!=='S'?[pair(i)]:[]));
@@ -309,7 +310,7 @@ function solveTransient(s,{tEnd=.01,steps=400}={}){
  const link=(k,v)=>{if(!next.has(k))next.set(k,[]);next.get(k).push(v);};
  for(const i of [...of('V'),...of('C'),...of('RL'),...of('H')]){
   const [a,b]=pair(i),x=top(a),y=top(b);
-  if(x===y){if(parts[i].type==='V')return bad('Krug nema jedinstveno rješenje (npr. petlja samo od izvora).');continue;}
+  if(x===y){if(parts[i].type==='V')return bad('Ne mogu izračunati: krug nema jedinstveno rješenje (npr. petlja samo od izvora).');continue;}
   forest.set(x,y);tree.add(i);link(a,[b,i,1]);link(b,[a,i,-1]);
  }
  // Put u stablu od a do b: element -> +1 kad se prolazi od priključka 0 prema 1.
@@ -318,7 +319,7 @@ function solveTransient(s,{tEnd=.01,steps=400}={}){
   return walk(a);
  };
  const loop=new Map();
- for(const i of live)if(!tree.has(i)){const [a,b]=pair(i),q=path(a,b);if(!q)return bad('Krug nema jedinstveno rješenje (npr. strujni izvor bez zatvorenog puta).');loop.set(i,q);}
+ for(const i of live)if(!tree.has(i)){const [a,b]=pair(i),q=path(a,b);if(!q)return bad('Ne mogu izračunati: krug nema jedinstveno rješenje (npr. strujni izvor bez zatvorenog puta).');loop.set(i,q);}
  const states=[...of('C').filter(i=>tree.has(i)),...of('H').filter(i=>!tree.has(i))],m=states.length;
  // Nepoznanice: naponi čvorova, struje izvora, kondenzatora i zavojnica u stablu, te derivacije stanja.
  const sources=of('V'),caps=of('C'),treeCoils=of('H').filter(i=>tree.has(i)),extra=[...sources,...caps,...treeCoils];
@@ -391,6 +392,7 @@ function solveTransient(s,{tEnd=.01,steps=400}={}){
  const widen=(box,u,i)=>{if(u<box.uMin)box.uMin=u;if(u>box.uMax)box.uMax=u;if(i!==null){if(i<box.iMin)box.iMin=i;if(i>box.iMax)box.iMax=i;}};
  const fresh=()=>parts.map(()=>({uMin:Infinity,uMax:-Infinity,iMin:Infinity,iMax:-Infinity}));
  const see=(box,values)=>values.forEach(([u,i],k)=>widen(box[k],u,i));
+ const watched=only===undefined?rows.map((_,i)=>i):[only],glance=(box,x)=>{for(const k of watched){const [u,i]=rows[k];widen(box[k],value(u,x),i===null?null:value(i,x));}};
  const modes=m?eigenvalues(A):[];
  if(!modes)return bad(unreliable);
  const levels=ladder(A,b,h),K=levels.length-1,quarter=levels[K-2];
@@ -402,7 +404,7 @@ function solveTransient(s,{tEnd=.01,steps=400}={}){
  const cache=new Map(),sweep=(box,x,alive)=>{
   const window=Math.max(...alive.map(q=>q.period)),least=Math.min(...alive.map(q=>q.period)),count=Math.min(TRAN_POINTS,Math.ceil(16*window/least)),key=window+':'+count;
   if(!cache.has(key)){const l=ladder(A,b,window/count*1.0137);cache.set(key,l[l.length-1]);}
-  for(let j=0;j<count;j++){x=advance(cache.get(key),x);see(box,read(x));}
+  for(let j=0;j<count;j++){x=advance(cache.get(key),x);glance(box,x);}
  };
  const out=parts.map(()=>({u:[0],i:[0],uLo:[0],uHi:[0],iLo:[0],iHi:[0]})),t=[0],history=[start],swept=[false];
  let x=start,aliased=false;
@@ -621,7 +623,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    tranBox.replaceChildren();tranBox.style.display=tranText.style.display=s.tran?'':'none';if(!s.tran)return;
    const add=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;tranBox.appendChild(e);};
    const label=(x,y,txt,anchor)=>add('text',{x,y,fill:muted,'font-size':11,'text-anchor':anchor},txt);
-   const r=solveTransient(s,{tEnd:s.tran.t,steps:400});
+   const r=solveTransient(s,{tEnd:s.tran.t,steps:400,only:s.selected});
    if(r.error){label(10,70,r.error,'start');tranText.textContent=r.error;tranBox.setAttribute('aria-label',r.error);return;}
    const d=r.readings[s.selected],name=names[s.parts[s.selected].type],T=s.tran.t,notes=[];
    [['Napon','V',d.u,mint,10],['Struja','A',d.i,gold,135]].forEach(([title,unit,y,color,top])=>{
