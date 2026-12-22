@@ -337,6 +337,7 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
  if(!all.length&&!source.strokes.length){toast('Za prijenos odaberi trenutak s tekstom ili crtežom.');return;}
  const list=subset?selected:all;
  const box=Kuke.modal('Pripremi za Ducturu','transfer');
+ Pro10.remind(source,box);
  if(review&&position<timeline.end)el('div','Prikaz na '+displayTime(position)+' · bez kasnijih izmjena',box,'momentLabel');
  const flags=[],pictures=[];
  let snapshot=[];

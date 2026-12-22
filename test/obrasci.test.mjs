@@ -259,3 +259,22 @@ test('prije slanja drugome student saznaje da ide sav sadržaj obrasca, i kad je
   }
   assert.deepEqual(plain(pro.notices({ strokes: [{ media: { kind: 'pro10', mode: 'stats', state: {} } }] })), []);
 });
+
+test('nemoguć datum dobiva poruku, a ne nestaje bez riječi', () => {
+  const day = O.templates.get('law').parts.flatMap((p) => p.fields).find((f) => f.kind === 'date'), o = { [day.k]: '2026-05-04' };
+  for (const v of ['12026-05-04', '2026-02-30']) assert.match(O.refused(day, v, o), /datum/, v);
+  assert.equal(O.put(o, day, '12026-05-04'), '2026-05-04');
+  assert.equal(O.refused(day, '2028-02-29', o), '');
+  assert.equal(O.refused(day, '', o), '');
+});
+
+test('tužba samo sa sudom, sporom ili vrijednosti ulazi u tekst za paket', () => {
+  for (const k of ['court', 'about', 'value']) {
+    const s = plain(O.initial('law'));
+    s.head[k] = 'TajniPodatak';
+    const got = plain(UI.texts(s));
+    assert.ok(got.some((d) => d.title === 'Nacrt tužbe' && d.paragraphs.map((p) => p.text).join(' ').includes('TajniPodatak')), k);
+    assert.ok(!got.some((d) => d.title === 'Nacrt odgovora na tužbu'), k);
+    assert.ok(!texts(s).some(([, t]) => t === 'Nema tužbenog zahtjeva.'), 'provjera potpunosti se ne mijenja');
+  }
+});

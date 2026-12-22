@@ -112,6 +112,7 @@ async function compare7(d,rows){
 async function curate(rows){
  const b=modal('Pregled za izvoz','curate');
  el('p','Označi tekst i slike za ispis ili spremanje u PDF. U HTML ulaze samo označeni dijelovi s javnim naslovima. Provjeri sadrže li osobne podatke.',b);
+ Pro10.remind(rows,b);
  const area=el('div','',b,'review7'),items=[];
  const active=()=>area.isConnected&&dialog.open&&dialog.dataset.page==='curate';
  const status=el('small','Pripremam pregled…',b);status.setAttribute('role','status');

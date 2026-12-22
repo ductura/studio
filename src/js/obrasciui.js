@@ -130,20 +130,20 @@ function mount(api){
    e.value=o[f.k]||'';const fit=()=>{if(f.kind!=='text')return;e.style.height='auto';e.style.height=Math.min(420,e.scrollHeight+2)+'px';};
    const err=el('small','',l,'obrErr');err.setAttribute('role','alert');err.hidden=true;
    const complain=t=>{err.textContent=t;err.hidden=!t;};
-   // `shown` is the last accepted text of the field, `before` the number it had when the student entered it.
+   // `shown` is the last accepted text of the field, `before` the number or date it had when last entered or saved.
    let shown=e.value,before=shown;e.onfocus=()=>{before=o[f.k]||'';};
    e.oninput=()=>{
     const why=O.refused(f,e.value,o,s);complain(why);
     if(!why){O.put(o,f,e.value,s);shown=e.value;}
     // A number stays as typed until the field is left, so that no character disappears under the fingers.
-    else if(f.kind==='num'){if(before)o[f.k]=before;else delete o[f.k];}
+    else if(f.kind==='num'||f.kind==='date'){if(before)o[f.k]=before;else delete o[f.k];}
     else{const at=Math.max(0,e.selectionStart-(e.value.length-shown.length));e.value=shown;e.setSelectionRange(at,at);}
     fit();typed();title();
    };
    e.onchange=()=>{
     const why=O.refused(f,e.value,o,s);
-    if(why)complain(why+(o[f.k]?' Ostaje '+o[f.k]+'.':' Polje je prazno.'));
-    const v=why?o[f.k]||'':O.put(o,f,e.value,s);if(e.value!==v)e.value=v;shown=v;typed();settle();
+    if(why)complain(why+(o[f.k]?' Ostaje '+(f.kind==='date'?O.date(o[f.k]):o[f.k]).replace(/\.$/,'')+'.':' Polje je prazno.'));
+    const v=why?o[f.k]||'':O.put(o,f,e.value,s);if(e.value!==v)e.value=v;shown=before=v;typed();settle();
    };
    requestAnimationFrame(fit);
   }

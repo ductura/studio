@@ -86,7 +86,7 @@ define({
    for(const r of rows(s,'concl'))out.push(B.p(full(s,'concl',r)),B.p('Oslanja se na: '+refs(s,'apps',linked(s,r,'apps'),gap('poveži s primjenom'))+'. Činjenice: '+(factRefs(s,factsOf(s,r))||gap('nema činjenica'))+'.','sub'));
    return [...out,...traced(t.trace(s))];
   }},
-  {id:'suit',name:'Nacrt tužbe',file:'Nacrt-tuzbe',ready:s=>suing(s),make(s){
+  {id:'suit',name:'Nacrt tužbe',file:'Nacrt-tuzbe',ready:s=>suing(s)||!replying(s)&&filled(s,'court','about','value'),make(s){
    const out=[B.p(or(head(s,'court'),'upiši sud'),'strong'),B.pairs([side(s,'p','Tužitelj'),side(s,'d','Tuženik'),['Radi',or(head(s,'about'),'upiši radi čega')],['Vrijednost predmeta spora',or(head(s,'value'),'upiši vrijednost')]]),B.h(1,'Tužba')];
    out.push(B.h(2,'I. Činjenice i dokazi'));
    const facts=inTime(rows(s,'facts'));if(!facts.length)out.push(B.p(gap('dodaj činjenice')));

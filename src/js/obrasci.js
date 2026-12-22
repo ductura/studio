@@ -67,6 +67,7 @@ const Obrasci=(()=>{
  function refused(f,v,o={},s=null){
   const t=tidy(f,v),limit=f.kind==='text'?LIMITS.text:LIMITS.line;
   if(!t)return '';
+  if(f.kind==='date')return day(t)?'':'Taj datum ne postoji ili godina ima više od četiri znamenke, pa nije prihvaćen.';
   if(f.kind==='num')return /^\d{1,3}$/.test(t)?'':'„'+String(v).trim()+'” nije cijeli broj od 0 do 999, pa nije prihvaćeno.';
   if((f.kind==='line'||f.kind==='text')&&t.length>limit)return 'Nije prihvaćeno: tekst je dulji od granice za '+count(t.length-limit,'znak','znaka','znakova')+'. Polje prima najviše '+limit+' znakova.';
   if(s&&t.length>(o[f.k]||'').length){

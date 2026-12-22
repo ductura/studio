@@ -126,6 +126,9 @@ for (const [width, height] of sizes) {
       assert.equal(await min.inputValue(), '45'); assert.equal((await state()).head.minutes, '45');
       assert.match(await field('minutes').locator('.obrErr').innerText(), new RegExp(bad + '.*nije cijeli broj.*Ostaje 45'));
     }
+    // Enter sprema i bez izlaska iz polja: nevaljan nastavak vraća taj broj, a ne onaj od ulaska.
+    await min.focus(); await page.keyboard.press('Control+A'); await page.keyboard.type('50'); await page.keyboard.press('Enter'); await page.keyboard.type(',5'); await min.blur();
+    assert.equal(await min.inputValue(), '50'); assert.equal((await state()).head.minutes, '50');
     await open(); await area().fill('Promijenjena činjenica.'); await area().blur();
 
     // Provjera vodi na mjesto; Svijetla podloga i dodir na slici.
