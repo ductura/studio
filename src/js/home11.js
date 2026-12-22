@@ -242,7 +242,7 @@ function cover11(host,d,wide=false){
  }
  if(d.strokes.length){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};
-   if(m?.kind==='image')Media.load(d).then(image).catch(()=>{});else image();return;
+   if(m?.kind==='image')Media.load({strokes:Papers.strokes(d,Papers.firstWithInk(d))}).then(image).catch(()=>{});else image();return;
  }
  const clip=el('div','',host,'textCover11');clip.replaceChildren(hico11('file'));
  el('span',plain7(d).slice(0,155)||d.name,clip);

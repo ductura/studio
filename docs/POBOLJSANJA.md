@@ -905,6 +905,14 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
+**Stanje (riješeno u kodu, čeka probu na iPadu).** Uvezi datoteku, PDF predavanja: svaka stranica postaje list na kojem piše olovka, prst ili miš, najviše 100 stranica po bilješci (raspon se bira). Stranica je podloga: gumica i poništavanje diraju samo rukopis, a PDF rad uvijek ima svijetli papir. Izvoz: PDF s bilješkama, PNG po listu, ispis, paket `.ductura` (blok Slika po stranici) i šifrirana kopija.
+
+- *Biblioteka.* pdf.js 6.5.438 (Apache 2.0, točna inačica u `package.json`, licence u THIRD-PARTY-NOTICES.md, u "O aplikaciji" i na početku `js/pdfjs.js`). Radi pod nepromijenjenim CSP-om: bez evala i bez wasma (JPEG 2000 i JBIG2 rade JS inačicama), Worker iz Blob URL-a, bez dohvata s mreže. Datoteka ima 2,34 MB (742 kB gzip), učitava se tek uz prvi PDF, a service worker je sprema pri instalaciji pa uvoz radi i bez mreže. Samostalni HTML je zato veći za 2,4 MB.
+- *Slike umjesto izvornog PDF-a.* Bilješka čuva sliku stranice (2.200 px po duljoj strani), ne PDF. Izmjereno na izmišljenim predavanjima od 20 stranica: tekst A4 135 kB, slajdovi sa slikama 117 kB po stranici, 100 stranica 18 MB. Izvorni PDF je manji (75 kB i 1,8 MB), ali bi svako otvaranje, sličica, kopija i izvoz tražili biblioteku od 2,3 MB, a paket i starije kopije ne bi se mogli prikazati bez nje. Tekst od 7 točaka čitljiv je na zumu 2x.
+- *Pohrana.* Baza ostaje v3. Svaka stranica je zaseban segment dnevnika poteza, pa novi potez i poništavanje ne prepisuju slike. Kontrolne kopije Oporavka dijele jedan skup slika po radu. Slike jedne bilješke su ograničene na 28 MB da stanu u kopiju bilježnice (40 MB po radu) i u šifriranu kopiju (48 MB); ostatak PDF-a korisnik na upit uvozi kao drugu bilješku.
+- *Nepouzdan ulaz.* Skripte, privici, poveznice i XFA obrasci se ne čitaju, tekst iz PDF-a ne ulazi u DOM. Granice: 50 MB, 100 stranica, 20.000 točaka po strani, 30 s po stranici. Zaključan PDF traži lozinku (ne sprema se), oštećen daje poruku.
+- *Granice.* Tekst stranice nije moguće pretraživati ni označiti, poveznice ne rade, a kineski, japanski i korejski tekst bez ugrađenog fonta može nedostajati.
+
 ### P-082 · P2 · Omot za računalo (Tauri ili Electron)
 
 **Problem i dokaz.** Connect za računalo trenutačno se pokreće skriptama Projekt.cmd i Projekt.command (bridge10.js:155).

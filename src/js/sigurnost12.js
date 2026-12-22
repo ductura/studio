@@ -28,6 +28,12 @@ const Privatnost12=(()=>{
    ['DM Sans','Copyright 2014 The DM Sans Project Authors','https://github.com/googlefonts/dm-fonts'],
    ['Literata','Copyright 2017 The Literata Project Authors','https://github.com/googlefonts/literata']
  ];
+ // Biblioteke trećih strana (P-081). Licence su u THIRD-PARTY-NOTICES.md i na početku datoteke js/pdfjs.js.
+ const libraries=[
+   ['pdf.js','Copyright Mozilla Foundation · Apache 2.0 · čitanje PDF-a','https://github.com/mozilla/pdf.js'],
+   ['OpenJPEG','Autori OpenJPEG-a · BSD 2-Clause · dio pdf.js-a','https://github.com/uclouvain/openjpeg'],
+   ['PDFium','The PDFium Authors · BSD 3-Clause · JBIG2 i fontovi Foxit, dio pdf.js-a','https://pdfium.googlesource.com/pdfium']
+ ];
  const ownLicence='Licenca same aplikacije još nije određena (odluka vlasnika). Do tada su sva prava pridržana.';
  // Briše sve lokalne podatke ovog ishodišta: baze, localStorage, predmemoriju service workera.
  async function wipe(){
@@ -49,7 +55,7 @@ const Privatnost12=(()=>{
    try{const regs=await navigator.serviceWorker?.getRegistrations?.();for(const r of regs||[])await r.unregister();}catch{}
    return result;
  }
- return {VERSION,dataFlow,stores,exports,fonts,ownLicence,wipe};
+ return {VERSION,dataFlow,stores,exports,fonts,libraries,ownLicence,wipe};
 })();
 if(typeof module!=='undefined')module.exports=Privatnost12;
 
@@ -101,7 +107,10 @@ function onama12(){
  el('strong','Licenca aplikacije',box);el('small',Privatnost12.ownLicence,box);
  el('strong','Fontovi (SIL Open Font License 1.1)',box);
  for(const [name,copy,url] of Privatnost12.fonts){const row=el('div','',box,'priv12');el('strong',name,row);el('small',copy+' · '+url,row);}
- el('small','Fontovi su ugrađeni u aplikaciju. Puni tekst licence OFL 1.1 priložen je u datoteci THIRD-PARTY-NOTICES.md i u zaglavlju samostalnog HTML-a. Neobavezni dodatak SQL koristi sql.js (MIT) i SQLite (javno dobro). Ostalih biblioteka trećih strana nema.',box);
+ el('small','Fontovi su ugrađeni u aplikaciju. Puni tekst licence OFL 1.1 priložen je u datoteci THIRD-PARTY-NOTICES.md i u zaglavlju samostalnog HTML-a.',box);
+ el('strong','Biblioteke',box);
+ for(const [name,copy,url] of Privatnost12.libraries){const row=el('div','',box,'priv12');el('strong',name,row);el('small',copy+' · '+url,row);}
+ el('small','Učitavaju se tek kad otvoriš PDF. Neobavezni dodatak SQL preuzima se na klik i koristi sql.js (MIT) i SQLite (javno dobro). Puni tekst licenci je u datoteci THIRD-PARTY-NOTICES.md i na početku datoteke js/pdfjs.js.',box);
  const actions=el('div','',box,'priv12Actions');
  btn('Privatnost',privatnost12,'minor',actions);
  if(typeof Pogreske13!=='undefined')btn('Zapis pogrešaka',()=>Pogreske13.show(),'minor',actions);
