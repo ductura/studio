@@ -173,7 +173,8 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
         await page.evaluate(() => izvoz12(doc)); await page.locator('.izList12 input').first().waitFor(); for (const c of await page.locator('.izList12 input').all()) await c.check();
         const pack = await saved(page.getByRole('button', { name: 'Spremi paket' })), blocks = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return r.ok && r.blocks.map((q) => [q.kind, q.data.source?.state?.kind]); }, Array.from(pack.bytes));
         assert.ok(blocks && blocks.filter((b) => b[0] === 'image' && b[1] === 'gen').length >= n, JSON.stringify(blocks));
-        await page.evaluate(() => transfer([], doc)); for (const c of await page.locator('#dialog').getByRole('checkbox').all()) await c.check();
+        // Word nudi odabir odlomaka, pa bilježnica uz slike treba i rečenicu teksta.
+        await page.evaluate(() => { editor.insertAdjacentHTML('afterbegin', '<p>Obitelj u tri generacije.</p>'); recordText('typing'); storeDoc(doc); transfer([], doc); }); for (const c of await page.locator('#dialog').getByRole('checkbox').all()) await c.check();
         const word = await saved(page.locator('#dialog').getByRole('button', { name: 'Izvezi DOCX' })); assert.equal(word.bytes.subarray(0, 2).toString(), 'PK'); assert.ok(word.bytes.toString('latin1').match(/word\/media\/[^\0]*?png/g).length >= n);
         await page.evaluate(() => close()); await page.waitForTimeout(400); await shot('9_biljeznica');
       }
