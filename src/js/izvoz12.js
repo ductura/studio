@@ -44,6 +44,8 @@ const Izvoz12=(()=>{
  const NODATA=' (bez podataka)';
  async function mediaShot(m){
    const stamp=Media.stamp(m,0);await Media.load({strokes:[stamp]});
+   // A drawing that fails is shown as a card on screen; that card must not leave in a package as if it were the drawing.
+   if(m.kind==='pro10'&&Pro10.paint(document.createElement('canvas').getContext('2d'),m.mode,m.state)===false)throw Error('crtež');
    return sketchCanvas([stamp],0,1600).toDataURL('image/png');
  }
  function inkSvg(points,color){
@@ -229,7 +231,11 @@ const Izvoz12=(()=>{
  async function build(d,rows,history,included=false){
    const fromVariant=await tag('var_',d.id),blocks=[];
    for(const row of rows){
-     const b=await row.build(included);b.fromVariant=fromVariant;
+     let b;
+     try{b=await row.build(included);}
+     // Without the name the student cannot tell which block to leave out.
+     catch(e){if(e?.code==='velicina')throw e;throw Object.assign(Error('Paket nije složen: blok „'+row.label+'” ne da se pripremiti. Isključi ga ili popravi crtež.'),{code:'blok'});}
+     b.fromVariant=fromVariant;
      if(history){const h=await events(d,row);if(h.length)b.history=h;}
      blocks.push(b);
    }
@@ -309,7 +315,7 @@ function izvoz12(d=doc){
    if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;hc.disabled=data.disabled=true;
    status.textContent='Slažem paket…';
    try{const p=await pack();if(root.isConnected&&dialog.open)step(p);}
-   catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
+   catch(e){status.textContent=['velicina','blok'].includes(e?.code)?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
    finally{busy=false;list.inert=false;hc.disabled=data.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
  // Informativna granica pojedinog uvoza; Studio ne ograničava spremanje paketa na tu veličinu.

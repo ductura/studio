@@ -184,6 +184,24 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
       await page.waitForSelector('.dgmBoard g text');
     });
 
+    await step('blok koji se ne može nacrtati i studio s jednim korakom', async () => {
+      // Paket ne smije tiho ponijeti karticu umjesto crteža.
+      await page.evaluate(() => { Kuke.flush?.(); close(); }); await page.waitForTimeout(600);
+      await page.evaluate(() => { window.__paint = DijagramiPlatno.paint; DijagramiPlatno.paint = () => { throw Error('namjerno'); }; izvoz12(doc); });
+      await page.locator('.izList12 input').first().waitFor(); for (const c of await page.locator('.izList12 input').all()) await c.check();
+      await press(page.getByRole('button', { name: 'Spremi paket' }));
+      await page.waitForFunction(() => /blok „.+” ne da se pripremiti/.test(document.querySelector('.izStatus12').textContent), null, { timeout: 5000 });
+      await page.evaluate(() => { DijagramiPlatno.paint = window.__paint; close(); });
+      // Rad s jednim korakom: poništavanje ne postoji, pa ga poruka ne nudi.
+      await page.evaluate(() => startPro10('diagrams')); await page.waitForSelector('.dgmBoard g text'); await page.waitForTimeout(600);
+      await page.evaluate(() => close()); await page.waitForTimeout(600);
+      await page.evaluate(async () => { window.__sheet = DijagramiPlatno.sheet; DijagramiPlatno.sheet = () => { throw Error('namjerno'); }; await openPro10('diagrams', doc); });
+      const said = await page.locator('#contents .proAlert10').textContent();
+      await page.evaluate(() => { DijagramiPlatno.sheet = window.__sheet; close(); });
+      assert.match(said, /nije moguće nacrtati/); assert.doesNotMatch(said, /Poništi/); assert.match(said, /Oporavak/);
+      await page.evaluate(() => openPro10('diagrams', doc)); await page.waitForSelector('.dgmBoard g text');
+    });
+
     if (name === '1280') await step('tipkovnica', async () => {
       await kind('Genogram'); await page.locator('.dgmBoard').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Ime ili oznaka'); await page.locator('.dgmBoard').focus();
