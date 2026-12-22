@@ -303,7 +303,8 @@ const Ux13=(()=>{
  $('view').appendChild(palBtn);
 
  // ---------- P-079: ispis bilješke ----------
- function buildPrint(){
+ // `shots` holds the pictures the print command has already drawn, by sheet.
+ function buildPrint(shots){
   let host=$('print13');
   if(!host){host=document.createElement('div');host.id='print13';document.body.appendChild(host);}
   host.replaceChildren();
@@ -316,11 +317,11 @@ const Ux13=(()=>{
   const sketch=n=>{
    const strokes=Papers.strokes(doc,n),m=latestItem(doc,n);
    if(!strokes.length)return null;
-   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=sketchCanvas(strokes,1,max).toDataURL();return img;};
+   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=shots?.get(n)??sketchCanvas(strokes,1,max).toDataURL();return img;};
    if(!m)return picture('Skica '+n,1200);
    // Crtež studija: slika, naslov i podrijetlo iz AI alata. Podaci iz kojih je nastao ne idu u ispis.
    const fig=document.createElement('figure'),title='Skica '+n+' · '+(m.ai?.[0].title||(m.kind==='image'?'Slika':Studiji.get(printKey(m))?.title||'Model'));
-   if(drawn(n).every(printReady))fig.appendChild(picture(title,1900));
+   if(shots?.has(n)||printReady(painted(n)))fig.appendChild(picture(title,1900));
    else{const p=document.createElement('p');p.textContent='Slika u crtežu nije se učitala pa crteža nema u ovom ispisu. Ispiši ponovno.';fig.appendChild(p);}
    const cap=document.createElement('figcaption');cap.textContent=[title,...new Set(Board.sheetOrigins(strokes).map(Board.originText))].join(' · ');fig.appendChild(cap);
    return fig;
@@ -336,20 +337,35 @@ const Ux13=(()=>{
   return host;
  }
  const printKey=m=>m.kind==='pro10'?m.mode:m.kind;
- // Every drawing of the sheet is painted, so each one has to be ready, with the pictures inside it.
- const drawn=n=>Papers.strokes(doc,n).flatMap(s=>s.media?[s.media]:[]);
+ // A sheet shows only its last drawing (Ink.compose), so only that one has to be ready.
+ const painted=n=>Papers.strokes(doc,n).filter(s=>s.media).at(-1)?.media;
  const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m))&&(m.kind!=='pro10'||Pro10.loaded(m.mode,m.state));
  // Skripte studija i slike učitavaju se odgođeno, a preglednik na ispis ne čeka: naredba ih najprije učita, pa tek onda ispisuje.
- let printed=false;
+ let printed=false,preparing=false;
+ const sendPrint=()=>{printed=true;try{window.print();}finally{printed=false;}};
  async function printNote(){
-  const list=Papers.ids(doc).flatMap(drawn);
-  await Promise.allSettled(list.map(async m=>{
-   if(m.kind==='image')return Media.prepare(m);
-   if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));
-   if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);
-  }));
-  await Promise.allSettled([...buildPrint().querySelectorAll('img')].map(img=>img.decode()));
-  printed=true;try{window.print();}finally{printed=false;}
+  if(preparing)return;preparing=true;
+  const d=doc,started=performance.now(),shots=new Map();
+  try{
+   if(Papers.ids(d).map(painted).some(m=>m&&!printReady(m)))toast('Slike se učitavaju…');
+   // Sheet by sheet, and drawn at once: the picture cache is small and would drop the first ones of a long note.
+   for(const n of Papers.ids(d)){
+    const m=painted(n);if(!m)continue;
+    try{
+     if(m.kind==='image')await Media.prepare(m);
+     else{if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);}
+     if(doc!==d)return;
+     if(printReady(m))shots.set(n,sketchCanvas(Papers.strokes(d,n),1,latestItem(d,n)?1900:1200).toDataURL());
+    }catch{}// buildPrint says which drawing is missing.
+   }
+   if(doc!==d)return;
+   await Promise.allSettled([...buildPrint(shots).querySelectorAll('img')].map(img=>img.decode()));
+   // After a long wait the browser no longer counts the request as the student's own, and may block printing.
+   if(navigator.userActivation?navigator.userActivation.isActive:performance.now()-started<1000)return sendPrint();
+   const box=modal('Ispis je spreman');el('p','Priprema je potrajala pa ispis pokreni gumbom.',box);
+   btn('Ispiši',()=>{close();if(doc!==d)return;if(!$('print13')?.childElementCount)buildPrint(shots);sendPrint();},'primary',box);
+   btn('Odustani',close,'minor',box);
+  }finally{preparing=false;}
  }
  on(window,'beforeprint',()=>{if(!printed)buildPrint();});
  on(window,'afterprint',()=>$('print13')?.replaceChildren());

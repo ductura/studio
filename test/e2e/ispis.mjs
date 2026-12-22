@@ -104,6 +104,46 @@ await check('ispis: slika koja se ne da učitati javlja se porukom', async (page
   assert.match(await page.evaluate(() => shown), /nije se učitala pa crteža nema u ovom ispisu/);
 });
 
+await check('ispis: čeka i provjerava samo crtež koji se vidi, list po list', async (page) => {
+  const told = await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const pic = (i) => { const c = document.createElement('canvas'); c.width = 60; c.height = 36; const g = c.getContext('2d'); g.fillStyle = 'rgb(0,200,' + i + ')'; g.fillRect(0, 0, 60, 36); return c.toDataURL('image/png'); };
+    const plot = (i) => { const s = Pro10.get('code').initial(); s.out = { f: 'radionica.py', ok: true, p: [['s', pic(i), '']] }; return s; };
+    const bad = Pro10.get('anatomy').initial(); bad.layer = 2; bad.bg = 'data:image/jpeg;base64,AAAA';
+    const d = newDoc(false); d.name = 'Mnogo';
+    // List 1: neispravna slika u ranijem koraku, a zatim 65 pokretanja. Ostalih 65 listova ima svaki svoj grafikon.
+    d.strokes.push(Pro10.record('anatomy', bad, 'Korak', 1));
+    for (let i = 0; i < 65; i++) d.strokes.push(Pro10.record('code', plot(i), 'Korak', 1));
+    for (let n = 2; n <= 66; n++) d.strokes.push(Pro10.record('code', plot(100 + n), 'Korak', n));
+    useDoc(d, 'both');
+    window.print = () => { const f = [...document.querySelectorAll('#print13 figure')]; window.shown = [f.length, f.filter((q) => q.querySelector('img')).length]; };
+    return true;
+  });
+  assert.ok(told);
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.shown || [...document.querySelectorAll('#dialog button')].some((b) => b.textContent === 'Ispiši'), null, { timeout: 90000 });
+  if (!(await page.evaluate(() => !!window.shown))) await page.locator('#dialog').getByRole('button', { name: 'Ispiši', exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => shown), [66, 66]);
+});
+
+await check('ispis: dok se čeka piše da se slike učitavaju, a nakon duljeg čekanja ispis pokreće gumb', async (page) => {
+  await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const s = Pro10.get('anatomy').initial(), d = newDoc(false); d.strokes.push(Pro10.record('anatomy', s, 'Korak', 1)); useDoc(d, 'both');
+    let go; const wait = new Promise((r) => { go = r; }), real = Pro10.ready, loaded = Pro10.loaded; let done = false; window.release = () => { done = true; go(); };
+    Pro10.ready = (m, v) => wait.then(() => real(m, v)); Pro10.loaded = (m, v) => done && loaded(m, v);
+    window.printedN = 0; window.print = () => { window.printedN++; };
+  });
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.getByText('Slike se učitavaju').waitFor();
+  // Chromium pamti dodir pet sekundi, a svaki evaluate vrijedi kao dodir: otpuštanje zato kreće iz stranice.
+  await page.evaluate(() => { setTimeout(release, 5500); }); await page.waitForTimeout(6500);
+  const button = page.locator('#dialog').getByRole('button', { name: 'Ispiši', exact: true }); await button.waitFor();
+  assert.equal(await page.evaluate(() => printedN), 0, 'bez dodira se ne ispisuje kasno');
+  await button.click(); await page.waitForFunction(() => printedN === 1);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('#print13 figure img').length), 1);
+});
+
 await check('opis slike za čitač zaslona: svaki studio koji ima describe()', async (page) => {
   const list = await page.evaluate(async () => {
     await Ucitavanje.treba('studiji'); const res = [];
