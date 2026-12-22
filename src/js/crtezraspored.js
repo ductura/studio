@@ -57,6 +57,7 @@ const CrtezRaspored=(()=>{
    return pool.flatMap(q=>Array(q.n).fill(q.sum/q.weight)).map((x,i)=>x+offset[i]);
  }
 
+ // uid(izvor, uloga): izvor je element, veza ili cijeli crtež, da ponovni raspored može zadržati postojeće oznake.
  function flow({nodes,edges},measure,uid){
    const N=nodes.map((n,i)=>({i,size:fit(n.text,BOX[n.shape],measure),shape:n.shape,text:n.text}));
    const index=new Map(nodes.map((n,i)=>[n.id,i])),out=N.map(()=>[]);
@@ -141,7 +142,7 @@ const CrtezRaspored=(()=>{
    const middle=c=>tops[c.row]+heights[c.row]/2;
    // Rub oblika na zadanoj okomici: strelica mora dotaknuti kosi rub romba.
    const rim=(c,x,sign)=>middle(c)+sign*c.h/2*(c.node?.shape==='odluka'?Math.max(0,1-Math.abs(x-c.x)/(c.w/2)):1);
-   const boxes=N.map((n,i)=>node(uid(),n.text,BOX[n.shape],seat[i].x,middle(seat[i]),n.size,TONES[n.shape]));
+   const boxes=N.map((n,i)=>node(uid(nodes[i],'box'),n.text,BOX[n.shape],seat[i].x,middle(seat[i]),n.size,TONES[n.shape]));
    const lines=down.map(e=>{
      const own=segs.filter(s=>s.e===e),pts=[];let label=null;
      own.forEach((s,i)=>{
@@ -150,7 +151,7 @@ const CrtezRaspored=(()=>{
        if(s.b.label)label=[s.b.x,middle(s.b)];
      });
      if(e.back)pts.reverse();
-     return wire(uid(),pts,boxes[e.a],boxes[e.b],{arrow:true,label:e.text,at:label,color:e.back?'#c2a56f':WIRE});
+     return wire(uid(edges[e.i],'link'),pts,boxes[e.a],boxes[e.b],{arrow:true,label:e.text,at:label,color:e.back?'#c2a56f':WIRE});
    });
    return [...lines,...boxes];
  }
@@ -170,20 +171,20 @@ const CrtezRaspored=(()=>{
    const roots=nodes.filter(n=>n.parent===null);for(const n of roots)level(n,0);
    const top=[];depth.reduce((y,h,i)=>{top[i]=y;return y+h+52;},0);
    const put=(n,x,d)=>{
-     const s=size.get(n.id),me=node(uid(),n.text,'rect',x,top[d]+s.h/2,s,TONES[d?d>1?'korak':'odluka':'pocetak']),q=kids.get(n.id);boxes.push(me);
+     const s=size.get(n.id),me=node(uid(n,'box'),n.text,'rect',x,top[d]+s.h/2,s,TONES[d?d>1?'korak':'odluka':'pocetak']),q=kids.get(n.id);boxes.push(me);
      if(stacked(n)){
        // Stupac: zajednička okomica lijevo, ispod ruba nadređenog okvira.
        const bus=x-s.w*.36;let y=top[d]+s.h+30;
        for(const c of q){
-         const z=size.get(c.id),kid=node(uid(),c.text,'rect',bus+22+z.w/2,y+z.h/2,z,TONES.korak);boxes.push(kid);y+=z.h+16;
-         lines.push(wire(uid(),[[bus,top[d]+s.h],[bus,kid.item.y],[bus+22,kid.item.y]],me,kid));
+         const z=size.get(c.id),kid=node(uid(c,'box'),c.text,'rect',bus+22+z.w/2,y+z.h/2,z,TONES.korak);boxes.push(kid);y+=z.h+16;
+         lines.push(wire(uid(c,'link'),[[bus,top[d]+s.h],[bus,kid.item.y],[bus+22,kid.item.y]],me,kid));
        }
        return me;
      }
      const all=q.reduce((sum,c)=>sum+width(c)+28,-28);let left=x-all/2;const mid=top[d]+depth[d]+26;
      for(const c of q){
        const w=width(c),kid=put(c,left+w/2,d+1);left+=w+28;
-       lines.push(wire(uid(),[[x,top[d]+s.h],[x,mid],[kid.item.x,mid],[kid.item.x,top[d+1]]],me,kid));
+       lines.push(wire(uid(c,'link'),[[x,top[d]+s.h],[x,mid],[kid.item.x,mid],[kid.item.x,top[d+1]]],me,kid));
      }
      return me;
    };
@@ -199,16 +200,16 @@ const CrtezRaspored=(()=>{
    // Grane zadržavaju redoslijed: prve idu desno dok ne popune polovicu visine.
    let sum=0,cut=0;while(cut<main.length&&(cut===0||sum+heights[cut]/2<=total/2)){sum+=heights[cut];cut++;}
    if(main.length>1&&cut===main.length)cut--;
-   const s0=size.get(root.id),center=node(uid(),root.text,'round',0,0,s0,TONES.pocetak);boxes.push(center);
+   const s0=size.get(root.id),center=node(uid(root,'box'),root.text,'round',0,0,s0,TONES.pocetak);boxes.push(center);
    for(const [sign,list,from] of [[1,main.slice(0,cut),0],[-1,main.slice(cut),cut]]){
      const wide=[],scan=(n,d)=>{wide[d]=Math.max(wide[d]||0,size.get(n.id).w);for(const c of kids.get(n.id))scan(c,d+1);};
      for(const n of list)scan(n,0);
      const near=[];wide.reduce((x,w,i)=>{near[i]=x+64;return near[i]+w;},s0.w/2);
      const put=(n,parent,d,y,color,edge)=>{
-       const s=size.get(n.id),x=sign*(near[d]+s.w/2),me=node(uid(),n.text,'round',x,y,s,color);boxes.push(me);
+       const s=size.get(n.id),x=sign*(near[d]+s.w/2),me=node(uid(n,'box'),n.text,'round',x,y,s,color);boxes.push(me);
        const x0=parent.item.x+sign*parent.item.w/2,x1=sign*near[d],c=sign*edge,pts=[[x0,parent.item.y]];
        for(let i=0;i<=16;i++){const t=i/16,q=t*t*(3-2*t);pts.push([c+(x1-c)*t,parent.item.y+(y-parent.item.y)*q]);}
-       lines.push(wire(uid(),pts,parent,me,{color,width:d?.62:.85}));
+       lines.push(wire(uid(n,'link'),pts,parent,me,{color,width:d?.62:.85}));
        let at=y-kids.get(n.id).reduce((a,k)=>a+tall(k)+16,-16)/2;
        for(const k of kids.get(n.id)){const h=tall(k);put(k,me,d+1,at+h/2,color,near[d]+wide[d]);at+=h+16;}
      };
@@ -218,25 +219,26 @@ const CrtezRaspored=(()=>{
    return [...lines,...boxes];
  }
  // Vremenska crta: do osam događaja vodoravno, naizmjence iznad i ispod; više njih okomito. Razmaci nisu u mjerilu vremena.
- function timeline({nodes},measure,uid){
+ function timeline(drawing,measure,uid){
+   const {nodes}=drawing;
    const lines=[],boxes=[],flat=nodes.length<=8;
    const times=nodes.map(n=>fit(n.time,'round',measure,flat?150:170)),texts=nodes.map(n=>fit(n.text,'rect',measure,flat?200:300));
    if(flat){
      const band=Math.max(...times.map(t=>t.h)),xs=[];
      nodes.forEach((_,i)=>{let x=0;if(i)x=xs[i-1]+(times[i].w+times[i-1].w)/2+26;if(i>1)x=Math.max(x,xs[i-2]+(texts[i].w+texts[i-2].w)/2+26);xs.push(x);});
      const a=xs[0]-times[0].w/2-26,b=xs.at(-1)+times.at(-1).w/2+34;
-     lines.push(wire(uid(),[[a,0],[b,0]],null,null,{arrow:true,width:.8}));
+     lines.push(wire(uid(drawing,'axis'),[[a,0],[b,0]],null,null,{arrow:true,width:.8}));
      nodes.forEach((n,i)=>{
-       const sign=i%2?1:-1,t=node(uid(),n.time,'round',xs[i],0,times[i],TONES.pocetak),y=sign*(band/2+38+texts[i].h/2),e=node(uid(),n.text,'rect',xs[i],y,texts[i],TONES.korak);
-       lines.push(wire(uid(),[[xs[i],sign*times[i].h/2],[xs[i],y-sign*texts[i].h/2]],t,e));boxes.push(t,e);
+       const sign=i%2?1:-1,t=node(uid(n,'time'),n.time,'round',xs[i],0,times[i],TONES.pocetak),y=sign*(band/2+38+texts[i].h/2),e=node(uid(n,'box'),n.text,'rect',xs[i],y,texts[i],TONES.korak);
+       lines.push(wire(uid(n,'link'),[[xs[i],sign*times[i].h/2],[xs[i],y-sign*texts[i].h/2]],t,e));boxes.push(t,e);
      });
    }else{
      const wide=Math.max(...times.map(t=>t.w));let y=0;const from=y-26;
      nodes.forEach((n,i)=>{
-       const h=Math.max(times[i].h,texts[i].h),t=node(uid(),n.time,'round',0,y+h/2,times[i],TONES.pocetak),x=wide/2+44+texts[i].w/2,e=node(uid(),n.text,'rect',x,y+h/2,texts[i],TONES.korak);
-       lines.push(wire(uid(),[[times[i].w/2,y+h/2],[x-texts[i].w/2,y+h/2]],t,e));boxes.push(t,e);y+=h+20;
+       const h=Math.max(times[i].h,texts[i].h),t=node(uid(n,'time'),n.time,'round',0,y+h/2,times[i],TONES.pocetak),x=wide/2+44+texts[i].w/2,e=node(uid(n,'box'),n.text,'rect',x,y+h/2,texts[i],TONES.korak);
+       lines.push(wire(uid(n,'link'),[[times[i].w/2,y+h/2],[x-texts[i].w/2,y+h/2]],t,e));boxes.push(t,e);y+=h+20;
      });
-     lines.unshift(wire(uid(),[[0,from],[0,y+14]],null,null,{arrow:true,width:.8}));
+     lines.unshift(wire(uid(drawing,'axis'),[[0,from],[0,y+14]],null,null,{arrow:true,width:.8}));
    }
    return [...lines,...boxes];
  }
@@ -247,7 +249,7 @@ const CrtezRaspored=(()=>{
    for(const {item} of rows){item.x-=b.x;item.y-=b.y;if(item.link)for(const q of [item.link.a,item.link.b]){q[0]-=b.x;q[1]-=b.y;}}
    if(drawing.title){
      const s=fit(drawing.title,'plain',measure,Math.max(320,Math.min(b.w,620)));
-     rows.push(node(uid(),drawing.title,'plain',0,-b.h/2-s.h/2-14,s,TONES.pocetak));
+     rows.push(node(uid(drawing,'title'),drawing.title,'plain',0,-b.h/2-s.h/2-14,s,TONES.pocetak));
      for(const {item} of rows){item.y+=(s.h+14)/2;if(item.link)for(const q of [item.link.a,item.link.b])q[1]+=(s.h+14)/2;}
    }
    return rows;
@@ -257,6 +259,55 @@ const CrtezRaspored=(()=>{
    const s=fit(text,p.box,measure,Math.max(230,p.box==='diamond'?0:p.w-PAD*2-40));
    return {...p,text,lines:s.lines,w:Math.max(p.w,s.w),h:Math.max(p.h,s.h)};
  }
- return {wrap,fit,items,refit,spread};
+ // Crtež iz elemenata na platnu: ista struktura kakvu je dao zapis, s postojećim oznakama; null ako se više ne može prepoznati.
+ function recover(own){
+   const box=new Map(own.filter(([,p])=>p.box&&p.box!=='plain')),titles=own.filter(([,p])=>p.box==='plain'),lines=own.filter(([,p])=>p.kind==='line'),links=lines.filter(([,p])=>p.link),loose=lines.filter(([,p])=>!p.link);
+   if(titles.length>1||box.size+titles.length+lines.length!==own.length||own.some(([,p])=>p.r||p.k!==1)||links.some(([,p])=>!box.has(p.link.from)||!box.has(p.link.to)))return null;
+   const out={title:titles[0]?.[1].text||'',ids:{title:titles[0]?.[0],axis:loose[0]?.[0]},nodes:[],edges:[]};
+   if(loose.length){
+     if(loose.length>1||box.size!==2*links.length||new Set(links.flatMap(([,p])=>[p.link.from,p.link.to])).size!==box.size)return null;
+     out.kind='vremenska-crta';out.nodes=links.map(([id,p])=>({text:box.get(p.link.to).text,time:box.get(p.link.from).text,ids:{box:p.link.to,time:p.link.from,link:id}}));return out;
+   }
+   const into=new Map();for(const [id,p] of links)into.set(p.link.to,[...into.get(p.link.to)||[],[id,p]]);
+   if(links.length&&links.every(([,p])=>p.arrow)){
+     out.kind='dijagram-toka';out.nodes=[...box].map(([id,p],i)=>({id,text:p.text,shape:({diamond:'odluka',slant:'podatak',rect:'korak'})[p.box]||(i&&into.has(id)?'kraj':'pocetak'),ids:{box:id}}));
+     out.edges=links.map(([id,p])=>({from:p.link.from,to:p.link.to,text:p.label||'',ids:{link:id}}));return out;
+   }
+   const all=[...box.values()];out.kind=all.every(p=>p.box==='rect')?'organigram':all.every(p=>p.box==='round')?'mentalna-mapa':'';
+   if(!out.kind||links.some(([,p])=>p.arrow)||[...into.values()].some(q=>q.length>1))return null;
+   out.nodes=[...box].map(([id,p])=>({id,text:p.text,parent:into.get(id)?.[0][1].link.from??null,ids:{box:id,link:into.get(id)?.[0][0]}}));
+   const roots=out.nodes.filter(n=>n.parent===null).length;
+   return roots&&(roots===1||out.kind==='organigram')&&links.length===box.size-roots?out:null;
+ }
+ // Izmjena natpisa u crtežu: popis događaja. Crtež koji student nije ručno slagao dobiva nov raspored; inače okvir raste, a ostali se
+ // odmiču od njega. Pomak je monoton po obje osi (sve što je bilo sa strane ostaje sa strane), pa novog preklapanja ne može biti.
+ function edit(live,id,change,measure){
+   const p=live.get(id),own=[...live].filter(([key,q])=>key===id||q.ai&&q.ai.id===p.ai?.id),put=(key,item)=>({op:'add',id:key,history:'edit',item});
+   const drawing=recover(own);
+   if(drawing){
+     const uid=(source,part)=>source.ids[part],build=d=>new Map(items(d,measure,uid).map(r=>[r.id,r.item])),near=(a,b)=>Math.abs(a-b)<.6;
+     const was=build(drawing),dx=p.x-(was.get(id)?.x??NaN),dy=p.y-(was.get(id)?.y??NaN);
+     if(was.size===own.length&&own.every(([key,q])=>{const o=was.get(key);return o&&near(o.x+dx,q.x)&&near(o.y+dy,q.y)&&near(o.w,q.w)&&near(o.h,q.h);})){
+       if(p.box==='plain')drawing.title=change.text;
+       else for(const s of [...drawing.nodes,...drawing.edges]){if(s.ids.time===id)s.time=change.text;else if(s.ids.box===id)s.text=change.text;else if(change.label!==undefined&&s.ids.link===id&&s.from)s.text=change.label;}
+       const now=build(drawing),me=now.get(id),mx=p.x-me.x,my=p.link?p.y-me.y:p.y-p.h/2-me.y+me.h/2;
+       const flat=q=>JSON.stringify([q.x,q.y,q.w,q.h,q.text,q.label,q.at,q.points,q.link?.a,q.link?.b],(k,v)=>typeof v==='number'?Math.round(v*50):v);
+       return own.flatMap(([key,q])=>{
+         const n=now.get(key),item={...n,x:n.x+mx,y:n.y+my,...(q.ai?{ai:q.ai}:{})};
+         if(n.link)item.link={...n.link,a:[n.link.a[0]+mx,n.link.a[1]+my,...n.link.a.slice(2)],b:[n.link.b[0]+mx,n.link.b[1]+my,...n.link.b.slice(2)]};
+         return flat(item)===flat(q)?[]:[put(key,item)];
+       });
+     }
+   }
+   if(change.text===undefined)return [put(id,{...p,label:change.label,at:p.at||[0,0]})];
+   const next=refit(p,change.text,measure),rows=[put(id,next)];
+   for(const [key,q] of own)if(key!==id&&!q.link){
+     const step=(at,size,q0,s0,grow)=>q0-s0>=at+size-1?grow:q0+s0<=at-size+1?-grow:0;
+     const dx=step(p.x,p.w*p.k/2,q.x,q.w*q.k/2,(next.w-p.w)*p.k/2),dy=step(p.y,p.h*p.k/2,q.y,q.h*q.k/2,(next.h-p.h)*p.k/2);
+     if(dx||dy)rows.push({op:'move',id:key,item:{x:q.x+dx,y:q.y+dy,k:q.k,r:q.r}});
+   }
+   return rows;
+ }
+ return {wrap,fit,items,refit,edit,spread};
 })();
 if(typeof module!=='undefined')module.exports=CrtezRaspored;

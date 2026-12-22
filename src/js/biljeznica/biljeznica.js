@@ -2,9 +2,10 @@
 // mjesto imena: ono što druge skripte čitaju izlaže biljeznica/most.js (export niže), `exportNote` živi u `Kuke`, a usmjeravanje po
 // adresi (zadnji dio nekadašnje skripte) je funkcija `pokreni()` koju ulaz zove nakon mosta. Tijelo `pokreni()` nije uvučeno, da
 // razlika prema klasičnoj skripti ostane čitljiva.
+import { T } from './stanje.js';
+import { visibleText } from './duljina.js';
 Object.assign(Kuke,{exportNote});
 const app=$('app'),editor=$('editor'),textFrame=$('replayText'),scrollText=$('scrollText');
-let view='ink',written='',idx=0,selection=null,redoWriting=[],undoWriting=[],lastInput=0,composing=false,pasting=false,previousType='',lastReplay=-1,previousDoc=null;
 const viewButtons=[...document.querySelectorAll('#modes button')];
 const countWords=n=>n+' '+(n%10===1&&n%100!==11?'riječ':'riječi');
 const textOf=Versions.bodyText;
@@ -15,18 +16,18 @@ function noteSummary(d){
  return parts.join(' · ')||'Bez sadržaja';
 }
 function changeView(name){
- if(view===name)return;
+ if(T.view===name)return;
  if(draft)finish(null);
  if(name==='ink')editor.blur();
- view=app.dataset.view=name;
- for(const b of viewButtons)b.setAttribute('aria-pressed',String(b.dataset.view===view));
+ T.view=app.dataset.view=name;
+ for(const b of viewButtons)b.setAttribute('aria-pressed',String(b.dataset.view===T.view));
  if(doc!==sample){
   doc.view=name;
   try{localStorage.setItem(session+'.view.'+doc.id,name);}catch{}
  }
 }
 function createNote(){
- const v=view;
+ const v=T.view;
  Kuke.useDoc(studioSheet(doc.studio),v);
  if(v==='text')focusAtEnd();
  else toast('Nova bilješka je spremna.');
@@ -37,14 +38,14 @@ function loadWriting(d,mode){
  const chosen=mode||saved||(d.edits?.length?(d.strokes.length?'both':'text'):'ink');
  editor.innerHTML=Draft.safe(d.body||'')||'<p><br></p>';
  editor.hidden=false;textFrame.hidden=true;textFrame.replaceChildren();
- selection=null;undoWriting=[];redoWriting=[];idx=0;written='';lastInput=0;lastReplay=-1;
+ T.selection=null;T.undoWriting=[];T.redoWriting=[];T.idx=0;T.written='';T.lastInput=0;T.lastReplay=-1;T.composing=false;
  scrollText.scrollTop=0;changeView(chosen);refreshArt();updateWriting();syncFormat();
 }
 function showReplayView(){
  if(doc===sample||solo)return;
  const desired=doc.edits?.length&&doc.strokes.length?'both':doc.edits?.length?'text':'ink';
  if(document.activeElement===editor)editor.blur();
- if(view!==desired&&view!=='both')changeView(desired);
+ if(T.view!==desired&&T.view!=='both')changeView(desired);
 }
 for(const b of viewButtons)b.onclick=()=>{
  const next=b.dataset.view;
@@ -56,8 +57,8 @@ function updateWriting(){
  const empty=!(editor.textContent||'').trim()&&!editor.querySelector('[data-fig]');
  editor.dataset.empty=String(empty);
  if(!editor.dataset.placeholder)editor.dataset.placeholder='Počni pisati…';
- $('undoText').disabled=!undoWriting.length||review;
- $('redoText').disabled=!redoWriting.length||review;
+ $('undoText').disabled=!T.undoWriting.length||review;
+ $('redoText').disabled=!T.redoWriting.length||review;
  $('transfer').disabled=(!doc.strokes.length&&!doc.body)||(review&&position<=0);
  $('embed').disabled=review;
  if(!review)$('words').textContent=countWords(Draft.words(editor.innerText||editor.textContent));
@@ -65,27 +66,27 @@ function updateWriting(){
 }
 function renderWriting(reset){
  if(!review){
-   editor.hidden=false;textFrame.hidden=true;idx=0;written='';lastReplay=-1;return;
+   editor.hidden=false;textFrame.hidden=true;T.idx=0;T.written='';T.lastReplay=-1;return;
  }
- if(view==='ink')return;
+ if(T.view==='ink')return;
  editor.hidden=true;textFrame.hidden=false;
  const events=timeline.events||[];
- if(reset||doc!==previousDoc||idx>events.length||idx&&position<events[idx-1].start){
-   idx=0;written='';lastReplay=-1;previousDoc=doc;
+ if(reset||doc!==T.previousDoc||T.idx>events.length||T.idx&&position<events[T.idx-1].start){
+   T.idx=0;T.written='';T.lastReplay=-1;T.previousDoc=doc;
  }
- while(idx<events.length&&events[idx].start<=position&&position>0){
-   written=Draft.apply(written,events[idx++].s.e);
+ while(T.idx<events.length&&events[T.idx].start<=position&&position>0){
+   T.written=Draft.apply(T.written,events[T.idx++].s.e);
  }
  // Embedded drawings follow the current point in the shared timeline.
- if(lastReplay===idx&&!written.includes('data-fig='))return;
- if(lastReplay!==idx){
-   try{textFrame.innerHTML=Draft.safe(written);}catch{textFrame.textContent='Preskočena je nečitljiva promjena.';}
-   lastReplay=idx;
+ if(T.lastReplay===T.idx&&!T.written.includes('data-fig='))return;
+ if(T.lastReplay!==T.idx){
+   try{textFrame.innerHTML=Draft.safe(T.written);}catch{textFrame.textContent='Preskočena je nečitljiva promjena.';}
+   T.lastReplay=T.idx;
    const wc=Draft.words(textFrame.innerText||textFrame.textContent);$('words').textContent=countWords(wc);
-   if(!idx)scrollText.scrollTop=0;
+   if(!T.idx)scrollText.scrollTop=0;
    else{
-     const e=events[idx-1].s.e;
-     const prefix=written.slice(0,e.pos+e.add.length).replace(/<[^>]*>?/g,'').replace(/&(?:amp|lt|gt|#8203);/g,'x');
+     const e=events[T.idx-1].s.e;
+     const prefix=visibleText(T.written.slice(0,e.pos+e.add.length));
      let index=prefix.length;
      const it=document.createTreeWalker(textFrame,NodeFilter.SHOW_TEXT);let n;
      while(n=it.nextNode()){
@@ -102,14 +103,14 @@ function renderWriting(reset){
      }
    }
  }
- if(written.includes('data-fig='))decorateArt(textFrame,position);
+ if(T.written.includes('data-fig='))decorateArt(textFrame,position);
 }
 import { setupColors, syncColors, boxOptions } from './oblik.js';
 import { setupInsert, syncTable, tableInput, pasteRich } from './umetni.js';
 function keepRange(){
  const s=window.getSelection();
  if(!review&&s?.rangeCount&&editor.contains(s.anchorNode)&&editor.contains(s.focusNode)){
-   selection=s.getRangeAt(0).cloneRange();
+   T.selection=s.getRangeAt(0).cloneRange();
  }
 }
 function focusAtEnd(){
@@ -119,7 +120,7 @@ function focusAtEnd(){
 }
 function focusSaved(){
  if(review)toEdit();
- const saved=selection;
+ const saved=T.selection;
  if(!saved||!editor.contains(saved.commonAncestorContainer)){focusAtEnd();return;}
  editor.focus({preventScroll:true});const s=getSelection();s.removeAllRanges();s.addRange(saved);keepRange();
 }
@@ -133,30 +134,40 @@ function syncFormat(){
 }
 document.addEventListener('selectionchange',()=>{if(editor.contains(getSelection()?.anchorNode)){keepRange();syncFormat();}});
 function recordText(kind='typing',history=true){
- if(doc===sample||review||composing)return;
+ if(doc===sample||review)return;
  let html=Rich.stored(Draft.clean(editor));
  const old=doc.body||'';
  if(old===html){updateWriting();return;}
  if(watcher?.word){stopConnect();toast("Praćenje Worda zaustavljeno je zbog izmjene u Studiju.");}
  const now=Date.now();
  if(history){
-   if(!undoWriting.length||previousType!==kind||now-lastInput>950||!['insertText','deleteContentBackward','deleteContentForward'].includes(kind))undoWriting.push(old);
-   if(undoWriting.length>120)undoWriting.shift();
-   redoWriting=[];
+   if(!T.undoWriting.length||T.previousType!==kind||now-T.lastInput>950||!['insertText','deleteContentBackward','deleteContentForward'].includes(kind))T.undoWriting.push(old);
+   if(T.undoWriting.length>120)T.undoWriting.shift();
+   T.redoWriting=[];
  }
- lastInput=now;previousType=kind;
+ T.lastInput=now;T.previousType=kind;
  if(!doc.edits)doc.edits=[];
  doc.edits.push(Draft.delta(old,html,now,kind));
  doc.body=html;
  Kuke.plan();Kuke.storeDoc();keepRange();syncFormat();
  if(html.includes('data-fig='))decorateArt(editor);
 }
+// Prije naredbe koja mijenja tekst ili bilješku: riječ koja se još sastavlja prvo dobiva svoj korak u povijesti.
+// Kad je druga kartica preuzela rad, ovdje je stari objekt: zapis bi njime zamijenio noviji.
+function finishWord(){
+ if(!T.composing)return;
+ T.composing=false;const saved=docs.get(doc.id);
+ if(saved&&saved!==doc||Kartice13.readOnly(doc))return;
+ recordText('composition');
+}
+Kuke.omotaj('useDoc',useDoc=>function(...a){finishWord();return useDoc.apply(this,a);});// zapis ide u bilješku iz koje se izlazi
 function historyText(isRedo){
  if(review||doc===sample)return;
- const stack=isRedo?redoWriting:undoWriting;
+ finishWord();
+ const stack=isRedo?T.redoWriting:T.undoWriting;
  if(!stack.length)return;
- (isRedo?undoWriting:redoWriting).push(doc.body||'');
- editor.innerHTML=stack.pop()||'<p><br></p>';focusAtEnd();recordText(isRedo?'redo':'undo',false);lastInput=0;
+ (isRedo?T.undoWriting:T.redoWriting).push(doc.body||'');
+ editor.innerHTML=stack.pop()||'<p><br></p>';focusAtEnd();recordText(isRedo?'redo':'undo',false);T.lastInput=0;
 }
 $('undoText').onclick=()=>historyText(false);$('redoText').onclick=()=>historyText(true);
 editor.onbeforeinput=e=>{
@@ -165,14 +176,25 @@ editor.onbeforeinput=e=>{
  if(['insertParagraph','deleteContentBackward'].includes(e.inputType)&&e.cancelable&&Rich.leaveBox(editor,e.inputType)){e.preventDefault();recordText('format');return;}
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
-editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(pasting?'paste':e.inputType||'typing');};
-editor.oncompositionstart=()=>{composing=true;};
-editor.oncompositionend=()=>{composing=false;recordText('composition');};
-editor.onblur=()=>{if(composing){composing=false;recordText('composition');}keepRange();};
+editor.oninput=e=>{
+ if(e.inputType==='insertParagraph')Rich.paragraphs(editor);
+ // `isComposing` se čita uz svaki unos: naredba usred riječi može prekinuti sastavljanje bez događaja compositionend.
+ T.composing=!!e.isComposing&&e.inputType!=='insertFromComposition';
+ if(!T.composing)recordText(T.pasting?'paste':e.inputType||'typing');
+};
+// Preglednici nemaju svojstva oncompositionstart i oncompositionend, pa ovdje mora biti addEventListener: bez njega se
+// zadnja riječ s tipkovnice koja sastavlja slova (Android, diktiranje, japanski) ne bi zapisala do sljedećeg unosa.
+editor.addEventListener('compositionstart',()=>{T.composing=true;});
+editor.addEventListener('compositionend',finishWord);
+// Izlazak iz aplikacije ili zatvaranje usred riječi: tipkovnica ne mora javiti kraj, pa se napisano zapisuje odmah.
+const unfinished=()=>{if(T.composing){finishWord();T.composing=true;}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)unfinished();},true);
+window.addEventListener('pagehide',unfinished,true);
+editor.onblur=()=>{finishWord();keepRange();};
 editor.onpaste=e=>{
  if(pasteRich(editor,e.clipboardData)){e.preventDefault();return;}
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
- pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
+ finishWord();T.pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();T.pasting=false;
 };
 editor.ondrop=e=>e.preventDefault();
 editor.onkeydown=e=>{
@@ -189,7 +211,7 @@ $('format').onmousedown=e=>e.preventDefault();
 $('writingFoot').onmousedown=e=>e.preventDefault();
 function format(cmd,value=null){
  if(review)return;
- focusSaved();Platno.changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
+ finishWord();focusSaved();Platno.changed=true;Rich.format(editor,cmd,value);recordText('format');keepRange();syncFormat();
 }
 for(const b of document.querySelectorAll('#format [data-cmd]'))b.onclick=()=>format(b.dataset.cmd);
 $('quote').onclick=()=>format('formatBlock',$('quote').getAttribute('aria-pressed')==='true'?'p':'blockquote');
@@ -202,7 +224,7 @@ $('blockStyle').onclick=()=>{
  boxOptions(editor,format);
 };
 $('embed').onclick=()=>{
- if(view==='text'&&Papers.ids(doc).length>1){openSheets(true);return;}
+ if(T.view==='text'&&Papers.ids(doc).length>1){openSheets(true);return;}
  insertSketch(paperID);
 };
 function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
@@ -217,10 +239,17 @@ function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
  if(!Number.isFinite(x0)){x0=y0=0;x1=300;y1=180;}
  const pad=Math.max(frameStrokes.some(s=>s.g==='measure')?34:14,Math.max(x1-x0,y1-y0)*.05);
  const w=x1-x0+pad*2,h=y1-y0+pad*2,s=Math.min(3,max/Math.max(w,h));
- c.width=Math.ceil(w*s);c.height=Math.ceil(h*s);
+ // Rukopis ili gumica preko AI crteža mogu prekriti natpis u samoj slici, pa ga tada nosi i rub ispod nje. Sličice su premale za tekst.
+ const told=max<300?[]:Board.sheetOrigins(frameStrokes),strip=told.length&&(frameStrokes.some(q=>!q.media)||!frameStrokes.findLast(q=>q.media).media.ai)?Math.max(18,Math.round(w*s*.035)):0;
+ c.width=Math.ceil(w*s);c.height=Math.ceil(h*s)+strip;
  const context=c.getContext('2d');context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
  Ink.compose(context,strokes,palette[theme]);
  context.resetTransform();context.globalCompositeOperation='destination-over';context.fillStyle=theme?'#ffffff':'#121314';context.fillRect(0,0,c.width,c.height);
+ if(strip){
+  context.globalCompositeOperation='source-over';context.fillRect(0,c.height-strip,c.width,strip);context.fillStyle=theme?'#3a3d40':'#c9c4b8';
+  context.font=Math.round(strip*.62)+'px Georgia, serif';context.textAlign='center';context.textBaseline='middle';
+  context.fillText(Board.originText(Board.mergeOrigin(told,'')),c.width/2,c.height-strip/2,c.width*.96);
+ }
  return c;
 }
 function refreshArt(id){
@@ -264,11 +293,11 @@ function selectedParagraphs(){
    return [];
  }
  keepRange();
- if(!selection||selection.collapsed||!editor.contains(selection.commonAncestorContainer))return [];
- const part=selection.cloneContents();
+ if(!T.selection||T.selection.collapsed||!editor.contains(T.selection.commonAncestorContainer))return [];
+ const part=T.selection.cloneContents();
  const b=blocksOf(Draft.clean(part));
  if(b.length===1){
-   const container=selection.startContainer.parentElement?.closest('p,h1,h2,h3,blockquote,li');
+   const container=T.selection.startContainer.parentElement?.closest('p,h1,h2,h3,blockquote,li');
    if(container&&editor.contains(container))b[0].style=container.localName;
  }
  return b;
@@ -530,6 +559,6 @@ document.body.classList.remove('boot11');
 // Ono što druge (klasične) skripte čitaju: živi izvoz, a globalna imena postavlja biljeznica/most.js. Popis mora biti jednak
 // MOST_BILJEZNICA (osim kuka); test/moduli.test.mjs to provjerava.
 export {
- view,app,editor,textFrame,scrollText,countWords,noteSummary,changeView,createNote,loadWriting,showReplayView,updateWriting,
+ app,editor,textFrame,scrollText,countWords,noteSummary,changeView,createNote,loadWriting,showReplayView,updateWriting,
  renderWriting,focusSaved,recordText,sketchCanvas,refreshArt,transfer,backup,plainCopy8,requestedView,startBoth,pokreni
 };

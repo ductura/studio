@@ -16,6 +16,7 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
 | localStorage `ductura.skice.v1.zvuk` | `1` | na uređaju je snimano, pa ljuska provjerava prekinute snimke; ako nedostaje, pri pokretanju se vraća kad baza zvuka postoji |
+| localStorage `ductura.skice.v1.traka14` | `1` | uputa o Safarijevoj traci na iPhoneu već je viđena |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
 | localStorage `ductura.studio.pogreske13` | prsten od 50 zapisa | lokalni zapis pogrešaka (odjeljak 10) |
@@ -183,7 +184,7 @@ Dodatna polja za crteže uz AI alat (P-091), sva po izboru. Zapis ostaje v3, sta
 | `line`: `link` | `{from, to, a, b}`: predmeti koje crta spaja i njihov položaj `[x, y, k, r, w, h]` pri zapisu; ako se predmet pomakne, crta se pri prikazu računa ponovno, a dnevnik se ne mijenja |
 | `ai` | podrijetlo koje je naveo student: `{id, tool (do 60), at, prompt? (do 12.000), title? (do 100)}` |
 
-`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. To je izjava studenta, a ne nalaz Studija.
+`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). To je izjava studenta, a ne nalaz Studija.
 
 Primjer (predmet iz studija arhitekture, skraćeno):
 

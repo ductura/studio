@@ -39,6 +39,14 @@ Automatski testovi u WebKitu provjeravaju samo ono za što ne treba mikrofon: sp
 7. Slušaj, pa dodirni riječ i potez: zvuk kreće odmah, bez drugog dodira, i odgovara onome što se tada govorilo. Tipkovnica se ne otvara. Dodirni nešto napisano poslije: piše da se zvuk tada nije snimao.
 8. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
 
+### Safarijeva traka u vodoravnom položaju (iPhone, u pregledniku)
+
+1. U Safariju otvori Studio, otvori bilješku i položi mobitel vodoravno: na dnu piše "Povuci zaglavlje prema gore za cijeli zaslon".
+2. Povuci prstom prema gore po zaglavlju (u Skici može i po stupcu s alatima lijevo; u Tekstu i Oboje samo po zaglavlju): Safarijeva traka nestane, uputa nestane, a papir zauzme cijeli zaslon.
+3. Nacrtaj crtu od ruba do ruba papira: crta je točno pod prstom, a traka se ne vraća.
+4. Otvori Tekst, napiši nekoliko redaka i zatvori tipkovnicu, pa otvori i zatvori Studije: ništa nije odrezano ni pomaknuto. Zapiši vraća li se pritom traka.
+5. Povuci zaglavlje prema dolje: Safarijeva traka se vraća. Okreni mobitel uspravno pa opet vodoravno: raspored je oba puta cijel.
+
 ## Prijenos između uređaja
 
 1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka (.dkopija) i QR kod; kod ima 20 znakova. Provjeri i da se stara kopija .ductura s kodom od 12 znamenki još otvara, i da otključavanje na iPhoneu traje ispod 2 s (600.000 iteracija, P-005).
