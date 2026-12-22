@@ -150,7 +150,13 @@ function recordText(kind='typing',history=true){
  if(html.includes('data-fig='))decorateArt(editor);
 }
 // Prije naredbe koja mijenja tekst ili bilješku: riječ koja se još sastavlja prvo dobiva svoj korak u povijesti.
-function finishWord(){if(T.composing){T.composing=false;recordText('composition');}}
+// Kad je druga kartica preuzela rad, ovdje je stari objekt: zapis bi njime zamijenio noviji.
+function finishWord(){
+ if(!T.composing)return;
+ T.composing=false;const saved=docs.get(doc.id);
+ if(saved&&saved!==doc||Kartice13.readOnly(doc))return;
+ recordText('composition');
+}
 Kuke.omotaj('useDoc',useDoc=>function(...a){finishWord();return useDoc.apply(this,a);});// zapis ide u bilješku iz koje se izlazi
 function historyText(isRedo){
  if(review||doc===sample)return;
@@ -226,10 +232,17 @@ function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
  if(!Number.isFinite(x0)){x0=y0=0;x1=300;y1=180;}
  const pad=Math.max(frameStrokes.some(s=>s.g==='measure')?34:14,Math.max(x1-x0,y1-y0)*.05);
  const w=x1-x0+pad*2,h=y1-y0+pad*2,s=Math.min(3,max/Math.max(w,h));
- c.width=Math.ceil(w*s);c.height=Math.ceil(h*s);
+ // Rukopis ili gumica preko AI crteža mogu prekriti natpis u samoj slici, pa ga tada nosi i rub ispod nje. Sličice su premale za tekst.
+ const told=max<300?[]:Board.sheetOrigins(frameStrokes),strip=told.length&&(frameStrokes.some(q=>!q.media)||!frameStrokes.findLast(q=>q.media).media.ai)?Math.max(18,Math.round(w*s*.035)):0;
+ c.width=Math.ceil(w*s);c.height=Math.ceil(h*s)+strip;
  const context=c.getContext('2d');context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
  Ink.compose(context,strokes,palette[theme]);
  context.resetTransform();context.globalCompositeOperation='destination-over';context.fillStyle=theme?'#ffffff':'#121314';context.fillRect(0,0,c.width,c.height);
+ if(strip){
+  context.globalCompositeOperation='source-over';context.fillRect(0,c.height-strip,c.width,strip);context.fillStyle=theme?'#3a3d40':'#c9c4b8';
+  context.font=Math.round(strip*.62)+'px Georgia, serif';context.textAlign='center';context.textBaseline='middle';
+  context.fillText(Board.originText(Board.mergeOrigin(told,'')),c.width/2,c.height-strip/2,c.width*.96);
+ }
  return c;
 }
 function refreshArt(id){
