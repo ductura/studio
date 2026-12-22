@@ -221,8 +221,9 @@ const TablUredi=(()=>{
   let sums=0,filled=0;for(let c=c1;c<=c2;c++){const f=raw(s,si,r,c);if(f===null)continue;filled++;if(typeof f==='string'&&/^=(SUM|SUBTOTAL|AVERAGE|COUNT|COUNTA|MAX|MIN)\(/.test(f)&&J.lex(f.slice(1)).some(w=>w.t==='ref'&&w.v.s===null&&J.box(w.v)[2]<r))sums++;}
   return sums>0&&sums>=filled/2;
  }
- // The filled block around one cell, or the selection without its empty end; head: the first row holds names (headed: the student says so).
- function table(s,si,[r1,c1,r2,c2],get,headed=false){
+ // The filled block around one cell, or the selection without its empty end; head: the first row holds names.
+ // headed: what the student says about that (true or false); null leaves it to the rules here.
+ function table(s,si,[r1,c1,r2,c2],get,headed=null){
   const [R,C]=used(s.sheets[si]);
   if(r1===r2&&c1===c2)[r1,c1,r2,c2]=J.region(s.sheets[si].cells,[r1,c1,r2,c2]);
   r2=Math.min(r2,R);c2=Math.min(c2,C);if(r2<=r1||c2<c1)stop('Odaberi tablicu s više redaka ili ćeliju u njoj.');
@@ -231,7 +232,7 @@ const TablUredi=(()=>{
   const a=row(r1,''),b=row(r1+1,0),texts=v=>v.every(q=>q===null||typeof q==='string');
   // Names next to consecutive years are a header as well.
   const y=a.filter(q=>typeof q==='number'),years=y.length>1&&y.length<a.length&&a.every(q=>q===null||typeof q==='string'||typeof q==='number')&&y.every((q,i)=>Number.isInteger(q)&&q>=1800&&q<=2200&&(!i||q===y[i-1]+1));
-  const head=headed||years||count(a)>0&&texts(a)&&(!texts(b)||a.some((_,i)=>look(s,si,r1,c1+i).b&&!look(s,si,r1+1,c1+i).b));
+  const head=headed??(years||count(a)>0&&texts(a)&&(!texts(b)||a.some((_,i)=>look(s,si,r1,c1+i).b&&!look(s,si,r1+1,c1+i).b)));
   let end=r2;while(end-r1>1&&totals(s,si,end,c1,c2))end--;
   return {box:[r1,c1,end,c2],head,foot:end<r2};
  }

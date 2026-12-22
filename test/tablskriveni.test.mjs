@@ -118,3 +118,10 @@ test('uvezeni grafikon raspršenja s različitim x rasponima javlja se kao nepre
   const trend = /<c:trendline>.*?<\/c:trendline>/.exec(xml)[0], moved = xml.replace(trend, '').replace(/(<c:idx val="1"\/>.*?)(<c:xVal>)/, '$1' + trend + '$2');
   assert.equal(read(moved), null, 'pravac na drugom nizu');
 });
+
+test('učenik može reći i da je prvi redak podatak, i kad ga Studio prepozna kao nazive', () => {
+  const s = book({ A1: 'Grad', B1: 2023, C1: 2024, A2: 'Zadar', B2: 2, C2: 3, A3: 'Osijek', B3: 9, C3: 1 }), g = reader(s);
+  assert.equal(U.table(s, 0, box('A2'), g).head, true); assert.equal(U.table(s, 0, box('A2'), g, null).head, true);
+  const t = U.table(s, 0, box('A2'), g, false); assert.equal(t.head, false); U.sort(s, 0, t, 1, false, g); assert.deepEqual(col(s, 0, 3), ['Zadar', 'Osijek', 'Grad']);
+  assert.throws(() => U.filter(s, 0, U.table(s, 0, box('A2'), reader(s), false), 0, '=', 'Grad', reader(s)), /nazive stupaca/);
+});
