@@ -53,7 +53,10 @@ function mount(ui){
    box.classList.add('mat14');el('h3','Gdje sam pogriješio?',box);
    say(box,'Upiši svoj račun za nosač na slici, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji nije točan. Ne ocjenjuje i ništa ne šalje. Reakcije su na shemi skrivene.','mat14hint');
    const names=K.check({s,lines:[]}).names,data=given(s);
-   if(names?.length)say(box,'Reakcije piši kao '+names.join(', ')+'.','mat14hint');
+   if(names?.length){
+    say(box,'Reakcije piši kao '+names.join(', ')+'.','mat14hint');
+    say(box,'Pozitivno je udesno, prema gore i suprotno od kazaljke. Ako pretpostaviš drugi smjer, napiši ga prije računa, na primjer: '+(names.find(n=>n.includes('_y'))||names[0])+(names.some(n=>n.includes('_y'))?' prema dolje.':names[0].startsWith('M')?' ↻.':' prema lijevo.'),'mat14hint');
+   }
    if(data)say(box,data,'mat14hint');
    const all=loads(s);if(all.length)say(box,'Opterećenje: '+all.join('; ')+'.','mat14hint');
    select(box,'Primjer s pogreškom',['Odaberi',...EXAMPLES.map(q=>q[0])],0,i=>{if(i)load(EXAMPLES[i-1][0],EXAMPLES[i-1][1](),EXAMPLES[i-1][2]);});
@@ -62,7 +65,7 @@ function mount(ui){
   after(box){
    action(el('div','',box,'f10row'),'Postupak u bilježnicu',()=>{const l=lines().map(q=>q.trim()).filter(Boolean);if(!l.length)return report('Upiši barem jedan redak postupka.');note(l);});
    const d=el('details','',box,'mat14set');el('summary','Kako pisati retke',d);
-   for(const t of ['Jednadžbe ravnoteže: ΣF_x = 0: …, ΣF_y = 0: …, ΣM_A = 0: … Pozitivno je desno, gore i suprotno od kazaljke. Drugi smjer reakcije najavi retkom, na primjer: B_y prema dolje.',
+   for(const t of ['Jednadžbe ravnoteže: ΣF_x = 0: …, ΣF_y = 0: …, ΣM_A = 0: … Pozitivno je desno, gore i suprotno od kazaljke. Drugi smjer reakcije najavi retkom, na primjer: B_y prema dolje. Bez toga redak kojem je kriv samo predznak reakcije ne može se provjeriti. Strelica uz rezultat vrijedi kao smjer: B_y = 4 ↑.',
     'Unutarnje sile: V(x) = 30 − 10x za 0 ≤ x ≤ 3, M(2) = 40, M_max = 45. Na štapu BC piši M_BC(x). Udaljenost x mjeri se od lijevog kraja grede. N > 0 je vlak, V = dM/dx, a M > 0 rasteže donju stranu.',
     'Presjek i naprezanje: W = 557 cm³, σ_max = 45 kNm/557 cm³ = 80,8 MPa, σ_dolje, σ_gore, σ(2). Vlak je pozitivan. Napiši jedinicu.',
     'Progib ravne grede: w_max = 9,6 mm, w(3) = 9,6 mm ili w_C = 9,6 mm. Napiši jedinicu.',

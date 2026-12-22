@@ -35,11 +35,15 @@ const ger={nodes:[n(0,0,1),n(2,0,0,{h:true}),n(6,0,3)],members:[b(0,1),b(1,2)],l
 // Propped cantilever q=8, L=4: B_y=3qL/8=12, A_y=20, M_A=qL²/8=16
 const prop={nodes:[n(0,0,1),n(4,0,3)],members:[b(0,1)],loads:[q(0,0,4,8)]};
 
+// every reaction declared in the studio's own convention, so that a turned sign stays an error
+const declared = (s) => Object.fromEntries(Array.from(K.check({ s, lines: [] }).names, (name) => [name, 1]));
+
 test('zasebno riješene konstrukcije: nijedna točna tvrdnja nije proglašena pogrešnom ni pogrešna točnom', () => {
   const rows = read('koracistatike.json'), wrong = []; let open = 0;
   assert.ok(rows.length > 1000);
   for (const [s, before, line, truth, tag] of rows) {
-    const l = K.check({ s, lines: [...before, line] }).lines.at(-1), what = tag + ': ' + line + ' -> ' + l.state;
+    const l = K.check({ s, lines: [...before, line], dirs: declared(s) }).lines.at(-1), what = tag + ': ' + line + ' -> ' + l.state;
+    if (truth !== 0) { const free = K.check({ s, lines: [...before, line] }).lines.at(-1); if (free.state === 'bad') wrong.push('bez smjera ' + tag + ': ' + line + ' -> bad'); }
     if (truth === 1 ? l.state === 'bad' : truth === 2 ? l.state !== 'ok' || !l.after : l.state === 'ok') wrong.push(what);
     else if (l.state === 'unknown') open++;
   }
@@ -53,25 +57,29 @@ test('udžbenik: 32 slučaja, točne vrijednosti prolaze, a pogrešne ne', () =>
   for (const [title, s, right, wrong] of rows) {
     assert.ok(N.solve(s).ok, title);
     if (states(K.check({ s, lines: right })) !== 'o'.repeat(right.length)) out.push(title);
-    for (const q of wrong) if (states(K.check({ s, lines: [q] })) !== 'b') out.push(title + ': ' + q);
+    for (const q of wrong) {
+      if (states(K.check({ s, lines: [q], dirs: declared(s) })) !== 'b') out.push(title + ': ' + q);
+      if (!'bu'.includes(states(K.check({ s, lines: [q] })))) out.push('bez smjera ' + title + ': ' + q);
+    }
   }
   assert.deepEqual(out, []);
 });
 
 const C=[
 [tri,['ΣM_A = 0: -½*9*6*4 + B_y*6 = 0'],'u'],[tri,['ΣM_A = 0: -0,5*9*6*4 + B_y*6 = 0','B_y=18','A_y=27-18=9','M(x)=9x-0,25x^3','V(x)=9-0,75x^2','M(3)=20,25','M_max=20,78'],'ooooooo'],[tri,['ΣM_A = 0: -0,5*9*6*3 + B_y*6 = 0','B_y=13,5','A_y=13,5'],'baa'],[tri,['ΣM_A = 0: -27*2 + B_y*6 = 0'],'b'],[tri,['M(x)=9x-0,75x^3'],'b'],[tri,['ΣF_y = 0: A_y + B_y = 27','A_y + B_y = 54'],'ob'],
-[can,['ΣF_y=0: A_y-4*3-2=0','A_y=14 kN','ΣM_A=0: M_A-4*3*1,5-2*3=0','M_A=24 kNm','M(x)=-24+14x-2x^2','V(x)=14-4x','M(0)=-24','M(3)=0'],'oooooooo'],[can,['ΣM_A=0: M_A-4*3*3-2*3=0','M_A=42'],'ba'],[can,['ΣM_A=0: M_A+4*3*1,5-2*3=0'],'b'],[can,['A_y=10'],'b'],[can,['ΣM_A=0: M_A-4*3*1,5=0'],'b'],[can,['M_A=-24'],'b'],[can,['M_A ↻','M_A=-24'],'oo'],
+[can,['ΣF_y=0: A_y-4*3-2=0','A_y=14 kN','ΣM_A=0: M_A-4*3*1,5-2*3=0','M_A=24 kNm','M(x)=-24+14x-2x^2','V(x)=14-4x','M(0)=-24','M(3)=0'],'oooooooo'],[can,['ΣM_A=0: M_A-4*3*3-2*3=0','M_A=42'],'ba'],[can,['ΣM_A=0: M_A+4*3*1,5-2*3=0'],'b'],[can,['A_y=10'],'b'],[can,['ΣM_A=0: M_A-4*3*1,5=0'],'b'],[can,['M_A ↺','M_A=-24'],'ob'],[can,['M_A=-24'],'u'],[can,['M_A ↻','M_A=-24'],'oo'],
 [tr,['A_y=5','B_y=5','S_AB=5','S_AC=-7,07 (tlak)','S_BC=-7,07'],'ooooo'],[tr,['S_AC=-5√2'],'o'],[tr,['S_AC=-5'],'b'],[tr,['S_AB=10'],'b'],[tr,['S_AC=7,07'],'u'],[tr,['ΣM_A: B_y*4-10*2=0','ΣM_C: 2B_y-2A_y=0'],'oo'],[tr,['ΣM_A: B_y*4-10*4=0'],'b'],
-[inc,['ΣF_x=0: A_x+10cos(30°)=0','A_x=-8,66','ΣM_A=0: B_y*5-10 sin(30°)*2=0','B_y=2','ΣF_y=0: A_y+B_y-5=0','A_y=3','N(1)=8,66','N(x)=0 za 2<x<5'],'oooooooo'],[inc,['ΣF_x=0: A_x+10 sin(30°)=0'],'b'],[inc,['ΣM_A=0: B_y*5-10*2=0','B_y=4'],'ba'],[inc,['A_x=8,66'],'b'],[inc,['A_x lijevo','A_x=8,66','ΣF_x=0: -A_x+8,66=0'],'ooo'],[inc,['N(3)=8,66'],'b'],
-[mom,['ΣM_A=0: 12+B_y*4=0','B_y=-3','A_y=3','M(x)=3x za 0<=x<=1','M(x)=3x-12','M(1)=3','M(1)=-9','V(2)=3'],'oooooooo'],[mom,['ΣM_A=0: 12*1+B_y*4=0'],'o'],[mom,['ΣM_A=0: -12+B_y*4=0','B_y=3'],'ba'],[mom,['ΣF_y=0: A_y+B_y-12=0'],'b'],[mom,['M(x)=3x+12'],'b'],
-[col,['ΣF_x=0: A_x+2*3=0','A_x=-6','ΣM_A=0: M_A-2*3*1,5=0','M_A=9'],'oooo'],[col,['ΣH=0: A_x+6=0','ΣV=0: A_y=0'],'oo'],[col,['ΣM_A=0: M_A-2*3*3=0'],'b'],[col,['A_x=6'],'b'],
-[ger,['ΣM_B (desno)=0: C_y*4-8*2=0','C_y=4','ΣF_y=0: A_y+4-8=0','A_y=4','ΣM_A=0: M_A-8*4+4*6=0','M_A=8','M_BC(2)=8','M(2)=0'],'oooooooo'],[ger,['ΣM_B=0: C_y*4-8*4=0','C_y=8','A_y=0'],'baa'],[ger,['ΣM_B=0: M_A-2A_y=0'],'o'],[ger,['ΣM_B=0: M_A+2A_y=0'],'b'],
+[inc,['ΣF_x=0: A_x+10cos(30°)=0','A_x=-8,66','ΣM_A=0: B_y*5-10 sin(30°)*2=0','B_y=2','ΣF_y=0: A_y+B_y-5=0','A_y=3','N(1)=8,66','N(x)=0 za 2<x<5'],'oooooooo'],[inc,['ΣF_x=0: A_x+10 sin(30°)=0'],'b'],[inc,['ΣM_A=0: B_y*5-10*2=0','B_y=4'],'ba'],[inc,['A_x desno','A_x=8,66'],'ob'],[inc,['A_x=8,66'],'u'],[inc,['A_x lijevo','A_x=8,66','ΣF_x=0: -A_x+8,66=0'],'ooo'],[inc,['N(3)=8,66'],'b'],
+[mom,['ΣM_A=0: 12+B_y*4=0','B_y=-3','A_y=3','M(x)=3x za 0<=x<=1','M(x)=3x-12','M(1)=3','M(1)=-9','V(2)=3'],'oooooooo'],[mom,['ΣM_A=0: 12*1+B_y*4=0'],'o'],[mom,['B_y prema gore','ΣM_A=0: -12+B_y*4=0','B_y=3'],'oba'],[mom,['ΣM_A=0: -12+B_y*4=0','B_y=3'],'uu'],[mom,['ΣF_y=0: A_y+B_y-12=0'],'b'],[mom,['M(x)=3x+12'],'b'],
+[col,['ΣF_x=0: A_x+2*3=0','A_x=-6','ΣM_A=0: M_A-2*3*1,5=0','M_A=9'],'oooo'],[col,['ΣH=0: A_x+6=0','ΣV=0: A_y=0'],'oo'],[col,['ΣM_A=0: M_A-2*3*3=0'],'b'],[col,['A_x desno','A_x=6'],'ob'],[col,['A_x=6'],'u'],
+[ger,['ΣM_B (desno)=0: C_y*4-8*2=0','C_y=4','ΣF_y=0: A_y+4-8=0','A_y=4','ΣM_A=0: M_A-8*4+4*6=0','M_A=8','M_BC(2)=8','M(2)=0'],'oooooooo'],[ger,['ΣM_B=0: C_y*4-8*4=0','C_y=8','A_y=0'],'baa'],[ger,['ΣM_B=0: M_A-2A_y=0'],'o'],[ger,['A_y prema gore','M_A ↺','ΣM_B=0: M_A+2A_y=0'],'oob'],[ger,['ΣM_B=0: M_A+2A_y=0'],'u'],
 [prop,['B_y=12','A_y=20','M_A=16','ΣF_y=0: A_y+B_y-32=0'],'oooo'],[prop,['ΣM_A=0: M_A+4B_y-64=0','B_y=16'],'ob'],[prop,['B_y=3*8*4/8'],'o'],
 [tri,['Ay=9 kN','By=18 kN','R_B=18'],'ooo'],[tri,['A_y≈9','A_y≈8'],'ob'],[tri,['ΣM_A=0 → 6B_y=108','B_y=108/6=18'],'oo'],[tri,['B_y=108/6=16'],'b'],[tri,['ΣM_A=0: 6B_y-108=0 ⇒ B_y=18'],'u'],[tri,['ΣM_B=0: -6A_y+27*2=0','A_y=54/6'],'oo'],[tri,['ΣM_B=0: -6A_y+27*4=0'],'b'],
 ];
 const T=(name,s,lines,e)=>C.push([s,lines,e.split(' ').map(q=>q==='oa'?'a':q[0]).join('')]);
 T('ok',beam,['ΣF_x = 0: A_x = 0','ΣM_A = 0: -12*2 + B_y*6 = 0','B_y = 4 kN','ΣF_y = 0: A_y - 12 + 4 = 0','A_y = 8 kN','ΣM_B = 0: 12*4 - 6A_y = 0','V(1) = 8','M(2) = 16 kNm','M(x) = 8x za 0 ≤ x ≤ 2','M(x) = 8x - 12(x-2)','V(x)=-4','M_max = 16'],'o o o o o o o o o o o o');
-T('sign',beam,['ΣM_A = 0: 12*2 + B_y*6 = 0','B_y = -4','ΣF_y = 0: A_y - 4 - 12 = 0','A_y = 16','M(2) = 32'],'b oa oa oa oa');
+T('sign',beam,['B_y prema gore','ΣM_A = 0: 12*2 + B_y*6 = 0','B_y = -4','ΣF_y = 0: A_y - 4 - 12 = 0','A_y = 16','M(2) = 32'],'o b oa oa oa oa');
+T('sign without a declared direction',beam,['ΣM_A = 0: 12*2 + B_y*6 = 0','B_y = -4','ΣF_y = 0: A_y - 4 - 12 = 0','A_y = 16','M(2) = 32'],'u u u u u');
 T('arm',beam,['ΣM_A: -12*2 + B_y*4 = 0','B_y = 6','A_y = 12 - 6 = 6'],'b oa oa');
 T('arm2',beam,['ΣM_A: -12*2 + B_y*4 = 0','B_y = 6','ΣF_y: A_y+6-12=0','A_y = 12 - 6 = 6'],'b oa oa oa');
 T('solve',beam,['ΣM_A: -12*2 + 6 B_y = 0','B_y = 5','A_y = 7'],'o b oa');
@@ -90,9 +98,61 @@ test('ručno pisani postupci: presuda za svaki redak', () => {
   assert.deepEqual(out, []);
 });
 
+// Each block: the structure, the lines, the verdict of every line
+const block = (rows) => () => { const out = []; for (const [s, lines, e] of rows) { const g = states(K.check({ s, lines })); if (g !== e) out.push(lines.join(' / ') + ': ' + g + ' umjesto ' + e); } assert.deepEqual(out, []); };
+
+test('smjer koji nije napisan: redak koji objašnjava samo suprotan predznak reakcije ne proglašava se pogrešnim', block([
+  [beam, ['ΣM_A: -12*2 - 6B_y = 0', 'B_y=-4', 'ΣF_y: A_y - (-4) - 12 = 0', 'A_y = 8'], 'uuoo'],
+  [cant, ['ΣM_A: -M_A - 5*3 = 0', 'M_A=-15'], 'uu'],
+  [cant, ['M_A ↻', 'ΣM_A: -M_A - 5*3 = 0', 'M_A=-15'], 'ooo'],
+  [beam, ['B_y prema gore', 'B_y=-4'], 'ob'],
+  [beam, ['ΣM_A: -12*2 + 6B_y = 0', 'B_y=-4'], 'ob'], // an earlier correct equation fixes the direction
+  [beam, ['B_y = 4', 'B_y = -4'], 'ob'],
+  [beam, ['ΣM_A: -12*2 - 6B_y = 0', 'B_y=-5'], 'ub'],
+  [beam, ['B_y = -4', 'M(2) = 50'], 'uu'],
+]));
+
+// A 7 m beam with 12 kN at 2 m: A_y = 60/7 = 8,571, B_y = 24/7 = 3,429, M(2) = 120/7 = 17,14
+const seven = { ...beam, nodes: [n(0, 0, 2), n(7, 0, 3)] };
+// 20 m with 100 kN at 8 m: B_y = 40; 14 m with 200 kN at 4 m: B_y = 400/7 = 57,14, A_y = 142,86
+const long = { nodes: [n(0, 0, 2), n(14, 0, 3)], members: [b(0, 1)], loads: [F(0, 4, 200)] };
+
+test('zaokruživanje: točan korak sa zaokruženim brojem nije pogreška', block([
+  [long, ['B_y = 57', 'A_y = 200 - 57 = 143', 'M(4) = 143*4 = 572'], 'ooo'],
+  [long, ['B_y = 57 kN', 'A_y = 143'], 'oo'],
+  [long, ['M_max = 571'], 'o'], [long, ['B_y = 58'], 'b'], [long, ['B_y = 56'], 'b'],
+  [seven, ['B_y = 3'], 'u'], [seven, ['A_y = 9'], 'u'], [seven, ['B_y = 4'], 'b'],
+  [seven, ['M(2) = 17'], 'o'], [seven, ['M(2) = 8,6*2 = 17,2'], 'o'], [seven, ['A_y = 8,6', 'M(2) = 8,6*2 = 17,2'], 'oo'],
+  [seven, ['A_y = 8,6', 'M(2) = 17,2'], 'oo'], [seven, ['M(2) = 17,2'], 'o'], [seven, ['M_max = 17,2'], 'o'], [seven, ['M(x) = 8,6x za 0 ≤ x ≤ 2'], 'o'],
+  [seven, ['ΣM_B: 12*5 - 8,6*7 = 0'], 'o'], [seven, ['ΣF_y: 8,6 + 3,4 - 12 = 0'], 'o'],
+  [seven, ['B_y = 12 - 8,6 = 3,4'], 'o'],
+  [seven, ['M(2) = 17,4'], 'b'], [seven, ['M(2) = 8,7*2 = 17,4'], 'b'], [seven, ['B_y = 3,44'], 'b'],
+]));
+
+test('uobičajeni zapisi: jedinica s točkom, strelica, ΣM bez znaka zbroja i dulji lanac', block([
+  [beam, ['M(2) = 16 kN·m', 'M_max = 16 kN·m', 'ΣM_A = 0: -12 kN*2 m + B_y*6 m = 0'], 'ooo'],
+  [beam, ['B_y = 4 ↑', 'B_y = 4 kN ↑', 'A_y = -8 ↓', 'A_y = 12 - 4 = 8 ↑'], 'oooo'],
+  [beam, ['B_y = 4 ↓'], 'b'], [beam, ['B_y = 5 ↑'], 'b'], [beam, ['B_y = -4 ↑'], 'u'], [beam, ['B_y = 4 →'], 'u'],
+  [beam, ['B_y prema dolje', 'B_y = 4 ↑', 'ΣM_A: -12*2 - 6B_y = 0', 'B_y = -4'], 'oooo'],
+  [cant, ['M_A = 15 ↺', 'M_A = 15 kNm ↺'], 'oo'], [cant, ['M_A = 15 ↻'], 'b'],
+  [beam, ['M_A: -12*2 + 6B_y = 0', 'M_B: 12*4 - 6A_y = 0'], 'oo'], [beam, ['M_A: -12*2 + 4B_y = 0'], 'b'],
+  [cant, ['M_A: M_A - 5*3 = 0'], 'o'], [cant, ['M_A: 5*3 = 15'], 'u'],
+  [beam, ['A_y = 12 - B_y = 12 - 4 = 8'], 'o'], [beam, ['A_y = 12 - B_y = 12 - 4 = 9'], 'b'],
+  [beam, ['ΣM_A = 0 = -12*2 + 6B_y', 'ΣF_y = 0 = A_y + 4 - 12'], 'oo'], [beam, ['ΣM_A = 0 = -12*2 + 4B_y'], 'b'],
+  [beam, ['ΣF_y=0: 8-12+4', 'ΣF_y=0: 8 - 12 + 4 = 0'], 'oo'], [beam, ['ΣF_y=0: 9-12+4'], 'b'], [beam, ['ΣF_y: 8-12+4'], 'u'],
+]));
+
+const fixedBeam = { nodes: [n(0, 0, 1), n(4, 0, 1)], members: [b(0, 1)], loads: [q(0, 0, 4, 12)] };
+test('jednadžbe kompatibilnosti, oznake smjera i mjesto x = 2 nisu pogreške', block([
+  [prop, ['B_y*4^3/3 = 8*4^4/8', 'B_y*64/3 - 256 = 0', 'B_y*21,33 = 256'], 'ooo'],
+  [prop, ['B_y*4^3/3 + 8*4^4/8 = 0'], 'u'], // the other direction assumed
+  [fixedBeam, ['8M_A + 4M_B = -12*4^3/4'], 'u'], // Clapeyron, with the internal moments at the ends
+  [prop, ['↺+ ΣM_A: M_A + 4B_y - 64 = 0', 'ΣF_y ↑+: A_y + B_y - 32 = 0', '→+ ΣF_x = 0: A_x = 0', 'ΣM_A (↺+) = 0: M_A + 48 - 64 = 0', 'M(x=2) = 8'], 'ooooo'],
+]));
+
 test('jedna pogreška javlja se jednom, a neispravan unos ne ruši provjeru', () => {
-  const r = K.check({ s: beam, lines: ['ΣM_A = 0: 12*2 + B_y*6 = 0', 'B_y = -4', 'ΣF_y = 0: A_y - 4 - 12 = 0', 'A_y = 16'] });
-  assert.equal(r.first, 0); assert.deepEqual(Array.from(r.lines, (l) => !!l.after), [false, true, true, true]);
+  const r = K.check({ s: beam, lines: ['B_y prema gore', 'ΣM_A = 0: 12*2 + B_y*6 = 0', 'B_y = -4', 'ΣF_y = 0: A_y - 4 - 12 = 0', 'A_y = 16'] });
+  assert.equal(r.first, 1); assert.deepEqual(Array.from(r.lines, (l) => !!l.after), [false, false, true, true, true]);
   for (const q of ['(', '='.repeat(300), 'A_y'.repeat(200), '9^9^9^9 = A_y', 'M(x) = ' + '1,234*'.repeat(60) + 'x', '<img onerror=1>']) assert.notEqual(K.check({ s: beam, lines: [q] }).lines[0].state, 'ok');
   assert.equal(K.check({ s: beam, lines: Array(60).fill('B_y = 4') }).lines.length, K.LINES);
 });
