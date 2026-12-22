@@ -314,11 +314,22 @@ function showMentor9(d,options={}){
    btn9(buttons,'Odustani',render,'mSoft9');
    return [wrap,buttons];
  }
+ // Nespremljen odgovor i opis dorade čuvaju se kao i drugi nacrti (Nacrt); ogledni primjer se ne čuva.
+ function draft(field,buttons,wrap,what,changed=()=>{}){
+   if(example)return ()=>{};
+   const key=Nacrt.key(d,what),kept=Nacrt.read(key),drop=()=>Nacrt.write(key,null);
+   field.addEventListener('input',()=>Nacrt.write(key,field.value||null));
+   if(typeof kept==='string'){field.value=kept.slice(0,field.maxLength);changed();Nacrt.told(wrap,()=>{drop();field.value='';changed();});}
+   buttons.querySelector('button').addEventListener('click',drop);
+   return drop;
+ }
  function answer(q){
    const [wrap,buttons]=form('Odgovor',q);
    const input=el('textarea','',wrap);input.maxLength=2200;input.setAttribute('aria-label','Odgovor na komentar');input.placeholder='Kako ćeš doraditi rad?';
-   const submit=btn9(buttons,'Spremi odgovor',()=>{if(input.value.trim()){Mentor9.reply(d,q.id,input.value);updated('Odgovor je u privatnoj povijesti.');}},'mGold9');
-   submit.disabled=true;input.oninput=()=>submit.disabled=!input.value.trim();input.focus();
+   let drop=()=>{};
+   const submit=btn9(buttons,'Spremi odgovor',()=>{if(input.value.trim()){drop();Mentor9.reply(d,q.id,input.value);updated('Odgovor je u privatnoj povijesti.');}},'mGold9');
+   const ready=()=>{submit.disabled=!input.value.trim();};
+   ready();input.oninput=ready;drop=draft(input,buttons,wrap,'mentor.odgovor.'+q.id,ready);input.focus();
  }
  function linkRevision(q){
    const [wrap,buttons]=form('Poveži doradu',q);
@@ -332,7 +343,8 @@ function showMentor9(d,options={}){
    for(const c of choices)el('option','Izdanje '+(d.editions.indexOf(c.v)+1)+' · '+c.s.label,select);
    const label=el('textarea','',wrap);label.maxLength=2200;label.setAttribute('aria-label','Opis dorade');label.placeholder='Što si promijenio?';
    const test=()=>{const c=choices[select.selectedIndex];draw({edition:c.v.id,slide:c.n,kind:'revision'},q);};select.onchange=test;test();
-   btn9(buttons,'Spremi poveznicu',()=>{const c=choices[select.selectedIndex];Mentor9.link(d,q.id,c.v,c.n,label.value);updated('Dorada je povezana s komentarom.');},'mGold9');
+   const drop=draft(label,buttons,wrap,'mentor.dorada.'+q.id);
+   btn9(buttons,'Spremi poveznicu',()=>{drop();const c=choices[select.selectedIndex];Mentor9.link(d,q.id,c.v,c.n,label.value);updated('Dorada je povezana s komentarom.');},'mGold9');
  }
  build();render();
 }

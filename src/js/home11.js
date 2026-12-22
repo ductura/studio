@@ -171,6 +171,8 @@ const Nacrt={
  read(k){try{const x=JSON.parse(localStorage.getItem(k)||'null');return x&&Date.now()-x.at<Nacrt.AGE?x.v:null;}catch{return null;}},
  write(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify({v,at:Date.now()}));}catch{}},
  // Bilješka koja još nije spremljena nestala bi pri ponovnom učitavanju, a s njom i nacrt: zato se sprema.
+ // Ključ sa svime što mu pripada (npr. slike faza uz nacrt obrane).
+ drop(k){try{for(const q of Object.keys(localStorage))if(q===k||q.startsWith(k+'.'))localStorage.removeItem(q);}catch{}},
  hold(d){if(d&&d!==sample&&!d.demo11&&!docs.has(d.id))storeDoc(d);},
  told(parent,discard){const box=el('div','',parent,'nacrt13');el('small','Vraćen je unos koji nije bio spremljen.',box);btn('Odbaci',()=>{discard();box.remove();},'minor',box);return box;},
  offer(parent,apply,discard){const box=el('div','',parent,'nacrt13');el('small','Postoji unos koji nije bio spremljen, a rad je otvoren u drugoj kartici.',box);btn('Vrati unos',()=>{box.remove();apply();},'minor',box);btn('Odbaci',()=>{box.remove();discard();},'minor',box);},

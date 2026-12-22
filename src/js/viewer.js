@@ -166,11 +166,13 @@ function viewDefense(host,story,config={}){
  const guide=add('div',notes,'hint','Dodirni mjesto na slici ili komentiraj cijelu fazu.');
  const entry=add('textarea',notes);entry.placeholder='Komentar za ovu fazu…';entry.maxLength=1400;entry.setAttribute('aria-label','Tekst komentara');
  const send=add('div',notes,'row');
+ // Komentar koji još nije dodan čuva aplikacija (config.draft); u izvezenoj datoteci toga nema.
+ if(config.draft){const kept=config.draft.read();if(typeof kept==='string')entry.value=kept.slice(0,1400);entry.addEventListener('input',()=>config.draft.write(entry.value||null));}
  const place=button(send,'Dodaj komentar','',()=>{
    if(!entry.value.trim())return;
    if(marks.length>=150){report('Dosegnuto je 150 komentara.');return;}
    marks.push({id:newId(),slide:i,text:entry.value.trim(),x:point?.x??null,y:point?.y??null,done:false});
-   selected=marks.at(-1).id;entry.value='';point=null;changed();render();
+   selected=marks.at(-1).id;entry.value='';config.draft?.write(null);point=null;changed();render();
  },'main');
  const reset=button(send,'Bez oznake','',()=>{point=null;drawPins();},'plain');
  const noteList=add('div',notes,'noteList');

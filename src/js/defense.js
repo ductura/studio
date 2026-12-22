@@ -92,6 +92,7 @@ function present8(v,d,guest=false,demo=false){
    },
    comments:v.comments,memo:demo?marks=>v.comments=marks:null,help:demo?'Ogledni rad · preuzmi komentare prije izlaska.':guest?'Komentare preuzmi prije izlaska.':'Komentari ostaju u privatnoj bilješci. Za razmjenu preuzmi datoteku.',
    close:exit,edit:guest?null:()=>compose8(d,v,demo),save:guest||demo?null:save,
+   draft:guest||demo||!d?null:{read:()=>Nacrt.read(Nacrt.key(d,'komentar.'+v.id)),write:text=>Nacrt.write(Nacrt.key(d,'komentar.'+v.id),text)},
    download:guest?null:()=>exportEdition8(v,d,demo)
  });
 }
@@ -135,13 +136,34 @@ async function compose8(d,old=null,demo=false,issue=null){
      Mentor9.adopt(d);
      d.editions??=[];d.editions.push(v);Mentor9.sync(d,v,'created',Date.now());
      if(issue)Mentor9.link(d,issue.id,v,idx);
-     storeDoc(d);if(demo)useDoc(d,'both');
+     if(key)Nacrt.drop(key);storeDoc(d);if(demo)useDoc(d,'both');
      if(issue)showMentor9(d,{topic:issue.id});else present8(v,d);
    }catch{status.textContent='Dodaj naslov i barem jednu fazu. Svaka faza treba svoj naslov i sliku ili tekst.';}
  },'primary',result);
- btn('Odustani',()=>issue?showMentor9(d,{topic:issue.id,example:demo}):old?present8(old,d,false,demo):defenseMenu8(d),'minor',result);
+ btn('Odustani',()=>{if(key)Nacrt.drop(key);return issue?showMentor9(d,{topic:issue.id,example:demo}):old?present8(old,d,false,demo):defenseMenu8(d);},'minor',result);
+ // Nacrt obrane: tekst se upisuje pri svakoj izmjeni, a slika faze samo jednom, pod vlastitim ključem.
+ const key=demo?'':Nacrt.key(d,'obrana.'+(old?.id||'nova')+(issue?'.'+issue.id:'')),stored=new Set();
+ const mark=png=>{let h=0;for(let i=0;i<png.length;i+=97)h=(h*31+png.charCodeAt(i))>>>0;return png.length.toString(36)+'-'+h.toString(36);};
+ const state=()=>({title:title.value,slides:slides.map(s=>({label:s.label,text:s.text,img:s.png?mark(s.png):''}))});
+ const first=structuredClone(slides),firstTitle=title.value,initial=JSON.stringify(state());
+ function keep(){
+   if(!key)return;const now=state();
+   if(JSON.stringify(now)===initial){Nacrt.drop(key);stored.clear();return;}
+   Nacrt.hold(d);
+   for(const [i,s] of slides.entries())if(s.png&&!stored.has(now.slides[i].img)){stored.add(now.slides[i].img);Nacrt.write(key+'.slika.'+now.slides[i].img,s.png);}
+   Nacrt.write(key,now);
+ }
+ title.addEventListener('input',keep);
+ const kept=key?Nacrt.read(key):null;
+ if(kept&&Array.isArray(kept.slides)){
+   title.value=String(kept.title||'').slice(0,100);
+   let missing=0;
+   slides.splice(0,slides.length,...kept.slides.slice(0,80).map(s=>{const png=s.img?Nacrt.read(key+'.slika.'+s.img)||'':'';if(s.img&&!png)missing++;if(png)stored.add(s.img);return {label:String(s.label||'').slice(0,80),text:String(s.text||'').slice(0,20000),png};}));
+   const box=Nacrt.told(right,()=>{Nacrt.drop(key);stored.clear();title.value=firstTitle;slides.splice(0,slides.length,...structuredClone(first));idx=0;focusSlide();});
+   if(missing)el('small','Slike nekih faza nisu se mogle sačuvati. Dodaj ih ponovno.',box);
+ }
  function focusSlide(){
-   form.replaceChildren();steps.replaceChildren();
+   keep();form.replaceChildren();steps.replaceChildren();
    status.textContent=slides.length?'Faze · '+slides.length+(old?'  /  Izmjene stvaraju novo izdanje.':''):'Odaberi prvu fazu.';
    save.disabled=!slides.length;
    if(issue){save.textContent='Spremi i poveži fazu '+(idx+1);status.textContent='Označena faza novog izdanja bit će povezana s komentarom.';}
@@ -156,8 +178,8 @@ async function compose8(d,old=null,demo=false,issue=null){
    if(q.png){const img=el('img','',form,'big8');img.src=q.png;img.alt=q.label;}
    const name=el('input','',form);name.type='text';name.value=q.label;name.setAttribute('aria-label','Naslov faze');name.maxLength=80;
    const body=el('textarea','',form);body.rows=4;body.maxLength=20000;body.value=q.text;body.placeholder='Što se promijenilo u ovoj fazi?';body.setAttribute('aria-label','Opis faze');
-   body.oninput=()=>{q.text=body.value;};
-   name.oninput=()=>{q.label=name.value;steps.children[idx].textContent=(idx+1)+' · '+name.value;};
+   body.oninput=()=>{q.text=body.value;keep();};
+   name.oninput=()=>{q.label=name.value;steps.children[idx].textContent=(idx+1)+' · '+name.value;keep();};
    slides.forEach((s,j)=>{const a=btn((j+1)+' · '+s.label,()=>{idx=j;focusSlide();},'subbtn',steps);a.setAttribute('aria-pressed',String(j===idx));});
    steps.scrollLeft=steps.children[idx].offsetLeft-steps.offsetLeft;
  }

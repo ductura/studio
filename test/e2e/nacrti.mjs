@@ -55,6 +55,69 @@ try {
     assert.deepEqual(errors, [], name);
     await context.close();
   }
+  // Mentorship and defence: a new defence, an answer to a comment, and a comment not yet added in the viewer.
+  const EDITORS = {
+    'defense phase text': {
+      start: async () => {},
+      open: async (page) => { await page.evaluate(async () => { close(); await Ucitavanje.zaDokument({ editions: [], strokes: [] }); await compose8(doc); }); },
+      first: (page) => page.getByRole('button', { name: 'Prazna tekstualna faza' }).click(),
+      field: (page) => page.getByLabel('Opis faze'),
+      done: (page) => page.getByRole('button', { name: 'Spremi i pregledaj' }).click(),
+      saved: (page) => page.evaluate(() => doc.editions?.at(-1)?.slides[0].text === 'Dugi tekst koji nije spremljen'),
+    },
+    'mentor answer': {
+      start: (page) => page.evaluate(async () => {
+        await Ucitavanje.zaDokument({ editions: [], strokes: [] });
+        const v = { id: 'proba', title: 'Proba', slides: [{ label: 'Faza', text: 'Izmišljeni tekst faze', png: '' }], comments: [] };
+        doc.editions = [v]; Mentor9.sync(doc, v, 'created', Date.now() - 2000);
+        v.comments.push({ id: 'k1', slide: 0, text: 'Izmišljeni komentar.', x: null, y: null, done: false }); Mentor9.sync(doc, v, 'imported', Date.now() - 1000);
+        storeDoc();
+      }),
+      open: async (page) => { await page.evaluate(async () => { close(); await Ucitavanje.zaDokument(doc); showMentor9(doc); }); await page.getByRole('button', { name: /^Odgovori/ }).first().click(); },
+      field: (page) => page.getByLabel('Odgovor na komentar'),
+      done: (page) => page.getByRole('button', { name: 'Spremi odgovor' }).click(),
+      saved: (page) => page.evaluate(() => doc.mentoring.some((e) => e.text === 'Dugi tekst koji nije spremljen')),
+    },
+    'viewer comment': {
+      start: (page) => page.evaluate(async () => { await Ucitavanje.zaDokument({ editions: [], strokes: [] }); doc.editions = [{ id: 'proba', title: 'Proba', slides: [{ label: 'Faza', text: 'Tekst', png: '' }], comments: [] }]; storeDoc(); }),
+      open: async (page) => { await page.evaluate(async () => { close(); await Ucitavanje.zaDokument(doc); present8(doc.editions[0], doc); }); await page.getByRole('button', { name: 'Komentiraj' }).click(); },
+      field: (page) => page.getByLabel('Tekst komentara'),
+      // The viewer covers the dialog's own close button and has its own.
+      close: (page) => page.getByRole('button', { name: 'Zatvori prikaz' }).first().click(),
+      done: (page) => page.getByRole('button', { name: 'Dodaj komentar' }).click(),
+      saved: (page) => page.evaluate(() => doc.editions[0].comments.some((c) => c.text === 'Dugi tekst koji nije spremljen')),
+    },
+  };
+  for (const [name, d] of Object.entries(EDITORS)) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await context.addInitScript(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}'));
+    const page = await context.newPage(), errors = [];
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(server.url);
+    await ready(page);
+    await page.evaluate(() => { close(); Kuke.useDoc(newDoc(false), 'both'); storeDoc(); });
+    await d.start(page);
+    await page.waitForTimeout(500);
+    const id = await page.evaluate(() => doc.id);
+    for (const [way, leave] of Object.entries(WAYS)) {
+      await d.open(page);
+      if (d.first && !(await d.field(page).count())) await d.first(page);
+      await d.field(page).fill('Dugi tekst koji nije spremljen');
+      await (way === 'x' && d.close ? d.close : leave)(page);
+      await page.waitForTimeout(400);
+      await page.evaluate((id) => { close(); if (doc.id !== id) useDoc(docs.get(id), 'both'); }, id);
+      await d.open(page);
+      assert.equal(await d.field(page).inputValue(), 'Dugi tekst koji nije spremljen', name + ' · ' + way);
+    }
+    await d.done(page);
+    await page.waitForTimeout(400);
+    assert.equal(await d.saved(page), true, name + ' · saved');
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('.nacrt.'))), [], name + ' · no draft after saving');
+    assert.deepEqual(errors, [], name);
+    console.log('ok', name);
+    await context.close();
+  }
   { // Where a draft must not go, and when it must disappear.
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     await context.addInitScript(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}'));
