@@ -66,13 +66,171 @@ dialog :is(input,textarea,select){scroll-margin:16px}
    !important ostaje: skrivanje mora nadjačati display pravila s ID selektorima (#sketchBar, #statusLine, footer#player). */
 #traka13{display:none}
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
- body:not(.traka13) :is(footer#player,#sketchBar,#statusLine){display:none!important}
- body.traka13 :is(footer#player,#sketchBar:not([hidden]),#statusLine){position:fixed;left:0;right:0;z-index:5;background:#101112f5;margin:0}
- body.traka13 footer#player{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
- body.traka13 #statusLine{bottom:var(--t13f,90px);height:auto;min-height:44px}
- body.traka13 #sketchBar:not([hidden]){bottom:calc(var(--t13f,90px) + var(--t13s,44px))}
+ body:not(.ladica13) :is(footer#player,#sketchBar,#statusLine){display:none!important}
+ body.ladica13 :is(footer#player,#sketchBar:not([hidden]),#statusLine){position:fixed;left:0;right:0;z-index:5;background:#101112f5;margin:0}
+ body.ladica13 footer#player{bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+ body.ladica13 #statusLine{bottom:var(--t13f,90px);height:auto;min-height:44px}
+ body.ladica13 #sketchBar:not([hidden]){bottom:calc(var(--t13f,90px) + var(--t13s,44px))}
  #traka13{display:inline-flex;position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));z-index:6;background:#1d1e20e6;border:1px solid var(--border);border-radius:22px;padding:0 14px;font-size:14px}
- body.traka13 #traka13{bottom:calc(var(--t13f,90px) + var(--t13s,44px) + var(--t13k,0px) + 8px)}
+ body.ladica13 #traka13{bottom:calc(var(--t13f,90px) + var(--t13s,44px) + var(--t13k,0px) + 8px)}
+}
+/* Mobitel na boku: rad (platno ili tekst) zauzima cijelu visinu ispod jednog tankog retka zaglavlja.
+   Alati su u uskim stupcima uz lijevi i desni rub, a sve rjeđe (skice, papir, naredbe, Platno, Studiji, reprodukcija)
+   u ladici koju otvara gumb #traka13 na kraju zaglavlja. Vrijedi do 1050 px širine (docs/PRIJELOMI.md).
+   --dno: razmak od donjeg ruba do rada; --traka: visina obavijesti (.traka13), koja ovdje ne prekriva rad nego ga skraćuje. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse){
+ body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px;--zvuk:0px}
+ /* Traka snimanja (zvuk.js) je prvi redak zaslona ili otvorenog prozora; sve što je ovdje pričvršćeno uz vrh pomiče se ispod nje. */
+ body:has(#zvukTraka){--zvuk:var(--hit)}
+ body #zvukTraka{box-sizing:border-box;height:var(--zvuk);min-height:0;margin:0;border-radius:0;padding:0 8px}
+ body #zvukTraka button{height:var(--hit);min-height:0;border:2px solid transparent;border-radius:12px;background-clip:padding-box}
+ #dialog[data-page=home11]>#zvukTraka{padding:0 calc(8px + var(--sr)) 0 calc(8px + var(--sl))}
+ /* Player snimke u istoj je visini kao traka reprodukcije koju zamjenjuje, pa ladica stoji iznad njega. */
+ body #zvukPlayer{box-sizing:border-box;flex-wrap:nowrap;height:var(--player);padding:0 8px}
+ body #zvukPlayer .zvukTipke button{min-height:0;height:var(--hit)}
+ body #zvukPlayer small{flex:0 1 auto;font-size:12px;line-height:1.2}
+ body:has(>.traka13:not([hidden])){--traka:var(--hit)}
+ body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
+ #app{padding-bottom:var(--dno)}
+ body>.traka13{left:0;right:0;bottom:0;transform:none;flex-wrap:nowrap;box-sizing:border-box;max-width:none;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;border-radius:0;box-shadow:none;line-height:1.2}
+ body>.traka13:not([hidden])~.traka13:not([hidden]){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
+ body>#kartica13{top:auto}
+ body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
+ #toast{bottom:calc(var(--dno) + 12px)}
+
+ /* Zaglavlje: naziv, prikazi, poništavanje skice, prikaz bez ometanja, izvoz, nova bilješka, ladica. */
+ #app header{z-index:0;height:var(--hit);padding:0 4px}
+ #app #modes{position:static;flex:none;transform:none;margin-left:4px;padding:0;gap:0;border:0;background:none}
+ #app #modes button{padding:0 9px}
+ /* Prikazi stoje uz naziv, pa im se mjesto ne mijenja kad se prikaz promijeni. */
+ #app header>:is(.spacer,.spacer~:not(#modes)){order:1}
+ #app .brand,#app #library{margin:0;padding:0 5px}
+ #app #docTitle{max-width:22vw}
+ body:not(.ladica13) #private{display:none}
+ #app[data-view=ink] #export{margin-left:calc(3*var(--hit))}
+ #app[data-view=both] #export{margin-left:var(--hit)}
+ body #traka13{position:static;padding:0;border:0;background:none}
+ body #traka13[aria-expanded=true]{color:var(--gold);background:var(--gold-18)}
+ #traka13 .long13{display:none}
+ #app[data-view] #paper #view{display:contents}
+ #app[data-view] #paper #focus,#app[data-view=ink] #paper #history{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + var(--zvuk));color:var(--text)}
+ #app[data-view] #paper #focus{right:calc(4px + 3*var(--hit) + var(--sr))}
+ #app[data-view=ink] #paper #history{left:auto;right:calc(4px + 4*var(--hit) + var(--sr))}
+ .focus #app[data-view] #paper #focus{right:calc(4px + var(--sr));background:var(--panel);border-radius:50%}
+ .focus #paletteBtn13{display:none}
+
+ /* Stupci alata. */
+ #app[data-view] #paper{z-index:1;flex-direction:row}
+ #app[data-view] #paper #toptools{position:static;z-index:auto;flex:none;flex-flow:column;justify-content:flex-start;align-items:stretch;width:var(--rail);height:auto;margin:0;background:var(--base);border-right:1px solid var(--border)}
+ .focus #app[data-view] #paper #toptools{width:0;border:0}
+ #app[data-view] #paper :is(#tools,#history,#special),#app[data-view] #writing #format{padding:0;gap:0;border:0;border-radius:0;background:none;box-shadow:none}
+ #app[data-view=both] #paper #history{position:static;flex:none;flex-direction:column;color:var(--text)}
+ #app[data-view] :is(#paper :is(#tools,#special),#writing #format){--edge:var(--base);flex-direction:column;justify-content:flex-start;align-items:center;width:100%;max-width:none;height:auto;min-height:0;max-height:100%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:26px}
+ #app[data-view] #paper #tools{order:0;flex:0 1 auto;margin:0}
+ #app[data-view] :is(#paper :is(#tools,#special),#writing #format)>*{flex:none}
+ #app[data-view] :is(#paper :is(#tools,#special),#writing #format)>.sep{display:block;width:22px;height:1px;margin:2px 0}
+ #app[data-view] #paper #tools .tool{width:var(--hit);height:var(--hit)}
+ #app[data-view] #paper #tools .tool svg{width:25px;transform:translateY(9px)}
+ #app[data-view] #paper #tools .tool[aria-pressed=true] svg{transform:translateY(3px)}
+ #app[data-view] #paper #tools .tool[aria-pressed=true]::after{width:26px}
+ /* Boje: u stupcu je samo odabrana, a dodir otvara sve u retku uz stupac (profiles.js). */
+ #app[data-view] #paper #tools #colors{width:auto;min-width:0}
+ #app[data-view] #paper #tools .swatch{width:var(--hit)}
+ #app[data-view] #paper #tools .swatch span{width:20px;height:20px}
+ #colors:not(.open) .swatch:not([aria-pressed=true]),#colors:not(.open):has([aria-pressed=true]) .swatch:not([aria-pressed=true]){display:none}
+ #colors:not(.open):not(:has([aria-pressed=true])) .swatch:first-child{display:inline-flex}
+ #colors.open{position:fixed;z-index:4;left:calc(var(--colorsX,var(--rail)) + 6px);top:var(--colorsY,50%);padding:0 4px;background:var(--panel);border:1px solid var(--white-1a);border-radius:14px;box-shadow:0 7px 21px var(--black-33)}
+ #app[data-view] #paper #special{order:1;width:var(--rail);margin:0;background:var(--base);border-left:1px solid var(--border);color:var(--text);--ink:var(--text)}
+ .focus #app[data-view] #paper #special{display:none}
+ #app[data-view] #paper #special button{width:var(--hit);padding:0}
+ #app[data-view] #paper #special .editDesk{border-color:transparent}
+ #app[data-view] #paper #special button:not(.units) span{display:none}
+ #app[data-view] #paper #special :is(.units .ic,.annotationHint){display:none}
+ #app[data-view] #paper #special .units{font-size:12px;letter-spacing:-.04em}
+ #app[data-view] :is(#tools,#special,#format)[data-more]::before,#app[data-view] :is(#tools,#special,#format)[data-more]::after{left:auto;right:auto;width:100%;height:26px;margin:0;padding:0;place-items:center;writing-mode:vertical-rl;text-orientation:sideways}
+ #app[data-view] :is(#tools,#special,#format)[data-more]::before{top:0;margin-bottom:-26px;background:linear-gradient(0deg,transparent,var(--edge) 55%)}
+ #app[data-view] :is(#tools,#special,#format)[data-more]::after{bottom:0;margin-top:-26px;background:linear-gradient(180deg,transparent,var(--edge) 55%)}
+
+ /* Tekst: oblikovanje lijevo, poništavanje, sadržaj i „U rad” desno. */
+ #app[data-view] #writing{flex-direction:row}
+ #app[data-view] #writing #writingTools{align-items:stretch;width:var(--rail);height:auto;margin:0;background:var(--base);border-right:1px solid var(--border)}
+ #app[data-view] #writing #format button{width:var(--hit);height:var(--hit)}
+ #app[data-view] #writing #format #blockStyle{flex:none;justify-content:center;font-size:0}
+ #format #blockStyle::before{content:'¶';font:19px Literata,Georgia,serif}
+ #format #blockStyle :is(span,.ic){display:none}
+ #app #writing #writingPage{padding:14px 20px 12px}
+ #app[data-view=text] #writing #writingFoot{flex-direction:column;justify-content:flex-start;gap:0;width:var(--rail);height:auto;padding:0;overflow:hidden auto;scrollbar-width:none;background:var(--base);border-left:1px solid var(--border)}
+ #app #writing #writingFoot>*{flex:none}
+ #app[data-view=text] #writing #writingFoot>div{flex-direction:column;margin:0}
+ #app[data-view=text] #writing #words{order:1;width:min-content;align-self:center;margin-top:auto;font-size:12px;line-height:1.2;text-align:center;white-space:normal}
+ #app[data-view=text] #writing #findHere{margin:0}
+ #app[data-view=text] #writing #transfer{flex-direction:column;gap:1px;width:100%;padding:0;border:0;border-radius:0;font-size:12px}
+ body:not(.ladica13) #app[data-view=both] #writingFoot{display:none}
+
+ /* Ladica: reci jedan iznad drugoga od dna: reprodukcija, stanje i studiji, skice i papir, a u Oboje i tekst. */
+ body.ladica13 #app footer#player{bottom:var(--dno);height:var(--player);padding:0 calc(12px + var(--sr)) 0 calc(8px + var(--sl))}
+ body.ladica13 #app :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
+ body.ladica13 #app .trackText{display:none}
+ body.ladica13 #app #journeySmall{display:flex}
+ body.ladica13 #app[data-view] #statusLine{bottom:calc(var(--dno) + var(--player));height:var(--hit);min-height:0;padding:0 calc(12px + var(--sr)) 0 calc(12px + var(--sl));border-top:1px solid var(--border)}
+ body.ladica13 #app[data-view] #sketchBar:not([hidden]){bottom:calc(var(--dno) + var(--player) + var(--hit));height:var(--hit);min-height:0;justify-content:flex-start;padding:0 calc(16px + 2*var(--hit) + var(--sr)) 0 calc(6px + var(--sl));color:var(--text);border-top:1px solid var(--border)}
+ body:not(.ladica13) :is(#settings,#paletteBtn13){display:none}
+ body.ladica13 #paper :is(#settings,#paletteBtn13){position:fixed;z-index:6;right:calc(8px + var(--hit) + var(--sr));bottom:calc(var(--dno) + var(--player) + var(--hit));color:var(--text);background:var(--c-101113)}
+ body.ladica13 #paper #paletteBtn13{right:calc(8px + var(--sr))}
+ body.ladica13 #app[data-view=both] #writing #writingFoot{position:fixed;z-index:5;left:0;right:0;bottom:calc(var(--dno) + var(--player) + 2*var(--hit));height:var(--hit);padding:0 calc(12px + var(--sr)) 0 calc(12px + var(--sl));background:var(--base);border-top:1px solid var(--border)}
+
+ /* Tipkovnica: dok se piše, cijeli vidljivi dio pripada tekstu. */
+ .keyboard #app header{display:none}
+
+ /* Uređivač studija preko cijelog zaslona: crtež stane cijeli i ostaje na mjestu, a pomiče se samo stupac s kontrolama. */
+ #dialog[data-page=pro10]{scroll-padding:calc(var(--zvuk) + var(--hit) + 8px) 0 8px;width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0 calc(8px + var(--sr)) calc(6px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
+ #dialog[data-page=pro10] .dialogHead{position:sticky;z-index:4;top:var(--zvuk);height:0;margin:0;justify-content:flex-end;align-items:flex-start}
+ #dialog[data-page=pro10] #modalName{position:absolute;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #dialog[data-page=pro10] #close{margin:0;background:none}
+ #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((100dvh - var(--zvuk) - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
+ #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:var(--zvuk);flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
+ /* Studio otvoren iz drugog prozora ima i Natrag: ovdje je samo ikona, a naredbe studija počinju iza nje. */
+ #dialog[data-page=pro10] .back13{justify-content:center;width:var(--hit);height:var(--hit);padding:0}
+ #dialog[data-page=pro10] .back13 span{display:none}
+ #dialog[data-page=pro10]:has(.back13:not([hidden])) .proTop10{padding-left:calc(var(--hit) + 4px)}
+ #dialog[data-page=pro10] .proName10{flex:0 1 auto}
+ #dialog[data-page=pro10] .proName10 strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #dialog[data-page=pro10] .proButtons10{flex:none;flex-wrap:nowrap;gap:4px}
+ #dialog[data-page=pro10] #contents .proTop10 button:not(.go10){border-color:transparent;background:none}
+ #dialog[data-page=pro10] .proLeft10{display:contents}
+ #dialog[data-page=pro10] .proView10{position:sticky;top:calc(var(--zvuk) + var(--hit) + 8px);grid-area:2/1/span 9/2;width:100%;margin:0;border-radius:8px}
+ #dialog[data-page=pro10] :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:2;margin:0}
+ #dialog[data-page=pro10] .proTools10{justify-content:flex-start}
+ #dialog[data-page=pro10] .proRight10{max-height:none;padding:0;overflow:visible}
+ #dialog[data-page=pro10] :is(.proReplay10,.proInfo10){order:1}
+ #dialog[data-page=pro10] .sigRow10 .sigBtn10{flex-basis:40%}
+
+ /* Platno preko cijelog zaslona: Natrag, alati i Zatvori u istom retku. */
+ #dialog[data-page=board]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;padding:0 calc(8px + var(--sr)) calc(4px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
+ #dialog[data-page=board] .dialogHead{position:absolute;z-index:2;top:var(--zvuk);left:calc(4px + var(--sl));right:calc(4px + var(--sr));pointer-events:none}
+ #dialog[data-page=board] .dialogHead button{pointer-events:auto}
+ #dialog[data-page=board] #modalName{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #dialog[data-page=board] #close{margin:0 0 0 auto;background:none}
+ #dialog[data-page=board] #contents{height:calc(100% - var(--zvuk));gap:0}
+ #dialog[data-page=board] .boardTop{max-height:none;margin:0 var(--hit) 0 88px}
+
+ /* Početni zaslon: niže zaglavlje i istaknuti rad koji stane cijeli. */
+ #contents .homeMain11{padding-top:max(8px,env(safe-area-inset-top))}
+ #contents .homeHead11{display:flex;gap:8px;margin-bottom:8px}
+ #contents .homeHead11 h1{font-size:22px}
+ #contents .homeHead11 .search11{width:28%}
+ #contents .feature11{grid-template:auto/minmax(0,1.08fr) minmax(0,1fr);min-height:0}
+ #contents .focusInfo11{grid-area:1/1;padding:14px 0 14px 18px}
+ #dialog #contents .focusInfo11 h2{margin:8px 0 2px;font-size:28px;-webkit-line-clamp:2}
+ #contents .facts11{margin:6px 0 10px}
+ #contents .heroActions11 button.hBtn11,#contents .heroActions11 button.hBtn11.gold11{flex:none}
+ #contents .heroHelp11{display:none}
+ #contents .focusCover11{grid-area:1/2;min-height:0;margin:10px}
+ #contents .focusCover11.drafting11{margin:0}
+}
+/* Najniži zasloni (Safari na boku uz adresnu traku): ciljevi 40 px umjesto 44. */
+@media (orientation:landscape) and (max-height:370px) and (max-width:1050px) and (pointer:coarse){
+ body{--hit:40px;--player:48px}
 }
 /* ==== ux13 ==== */
 /* Studio 13 (UX): navigacija Više, povratak u dijalogu, prvi koraci, paleta, prečaci, ispis. */
@@ -86,6 +244,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 .empty13{padding:18px;margin:0 0 18px;border:1px solid var(--white-1c);border-radius:16px;background:var(--white-08)}
 .empty13 h3{margin:0 0 6px}
 .empty13 p{margin:0 0 12px;color:var(--c-b8b8b9)}
+.transfer13{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:12px;font-size:14px;color:var(--c-b8b8b9)}
 .empty13Actions,.start13Row{display:flex;flex-wrap:wrap;gap:8px}
 #dialog[data-page=start13] #contents h3{font-size:22px;margin:4px 0 10px}
 #palette13{width:min(520px,92vw);margin:12vh auto 0;padding:10px;border:1px solid var(--white-22);border-radius:16px;background:var(--c-1a1b1d);color:var(--c-eeeeee)}

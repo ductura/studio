@@ -80,6 +80,14 @@ jobs:
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
         run: node test/e2e/povijest.mjs 20
+      # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/trake.mjs --lezece
+      # Zvuk (P-089): Firefox ima lažni mikrofon pa snima, a WebKit na Linuxu nema snimača pa se provjerava sve osim snimanja.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'firefox' }}
+        run: node test/e2e/zvuk.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/zvuk-bez-mikrofona.mjs
 
   ci-ok:
     if: ${{ always() }}

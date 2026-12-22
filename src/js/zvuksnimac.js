@@ -15,7 +15,7 @@ const ZvukSnimac=(()=>{
    function status(){
      if(!s)return {phase:'mir'};
      const live=s.part&&s.phase==='snima'?mono()-s.part.mono:0;
-     return {phase:s.phase,id:s.rec.id,note:s.rec.note,name:s.rec.name,ms:s.done+live,full:s.full,queued:s.queue.reduce((n,q)=>n+q.blob.size,0),bytes:s.bytes};
+     return {phase:s.phase,id:s.rec.id,note:s.rec.note,name:s.rec.name,ms:s.done+live,full:s.full,queued:s.queue.reduce((n,q)=>n+q.blob.size,0),memory:!!(s.queue.length||s.part||s.closing),bytes:s.bytes};
    }
    function row(p){return {rec:p.rec,n:p.n,start:p.start,sure:p.sure,end:p.end,bytes:p.bytes,count:p.count,mime:p.mime};}
 
@@ -45,6 +45,7 @@ const ZvukSnimac=(()=>{
    function closePart(){
      const p=s.part;if(!p)return Promise.resolve();
      s.part=null;s.done+=Math.max(0,mono()-p.mono);
+     const cur=s;cur.closing++;p.stopped.then(()=>{cur.closing--;});// zadnji komad je još u snimaču
      try{if(p.recorder.state!=='inactive')p.recorder.stop();else p.onstop();}catch{p.onstop();}
      return Promise.race([p.stopped,env.wait(4000)]);
    }
@@ -97,7 +98,7 @@ const ZvukSnimac=(()=>{
    }
    async function start(doc){
      if(s)throw Error('busy');
-     s={doc,rec:{id:uid(),note:doc.id,name:String(doc.name||''),at:now(),state:'snima'},phase:'trazi',stream:null,part:null,parts:0,done:0,queue:[],full:false,draining:null,checked:0,bytes:0,auto:false};
+     s={doc,rec:{id:uid(),note:doc.id,name:String(doc.name||''),at:now(),state:'snima'},phase:'trazi',stream:null,part:null,parts:0,done:0,queue:[],full:false,draining:null,checked:0,bytes:0,closing:0,auto:false};
      const cur=s;
      try{
        if(!await microphone())return false;

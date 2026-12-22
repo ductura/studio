@@ -73,9 +73,11 @@ function drawingMode(){
  return ['arch','tech'].includes(doc.studio)&&tool==='pen'&&instrument!=='free';
 }
 // Which end of a toolbar has more tools beyond the edge; studios.css draws the arrow there.
+// Phone on its side: the trays are columns (access.css).
+const upright=tray=>getComputedStyle(tray).flexDirection==='column';
 function trayEdges(){
  for(const id of ['special','tools','format']){
-  const tray=$(id),room=tray.scrollWidth-tray.clientWidth,at=tray.scrollLeft;
+  const tray=$(id),down=upright(tray),room=down?tray.scrollHeight-tray.clientHeight:tray.scrollWidth-tray.clientWidth,at=down?tray.scrollTop:tray.scrollLeft;
   tray.dataset.more=!(room>1)?'':at<=1?'end':at>=room-1?'start':'both';
  }
 }
@@ -85,6 +87,19 @@ for(const id of ['special','tools','format']){
  // The browser leaves a partly visible button where it is; keyboard focus must show all of it, clear of the arrow.
  $(id).addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});});
 }
+// In a column only the chosen colour is shown; the first tap opens the row, the second one picks and closes.
+function openColors(open){
+ const row=$('colors'),at=row.getBoundingClientRect();
+ if(open){row.style.setProperty('--colorsX',at.right+'px');row.style.setProperty('--colorsY',at.top+'px');}
+ row.classList.toggle('open',open);
+}
+$('colors').addEventListener('click',e=>{
+ const open=$('colors').classList.contains('open');
+ if(!open&&upright($('tools'))){e.stopPropagation();openColors(true);}
+ else if(open)openColors(false);
+},true);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#colors'))openColors(false);},true);
+window.addEventListener('resize',()=>openColors(false));
 function syncProfile(){
  const m=doc.studio;
  $('work7').hidden=review&&!playing&&doc!==sample;
@@ -110,7 +125,9 @@ function syncProfile(){
  }
  if(Media.fields.includes(m)){
    // No studio has a dialog any more: old records open in the studio, which converts them (P-049).
-   el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');trayEdges();
+   const hint='Olovkom možeš pisati po prikazu.',pro=tray.querySelector('.editDesk');
+   el('small',hint,tray,'annotationHint');trayEdges();
+   if(pro)pro.title+='. '+hint; // na mobitelu je natpis skriven
    return;
  }
  for(const name of fields[m].tools){

@@ -9,9 +9,8 @@ import { out, serve, waitStorage } from './podaci-pomocno.mjs';
 import { pokreni, predavanje, ton, uhvatiZvuk } from './zvuk-pomocno.mjs';
 
 mkdirSync(out, { recursive: true });
-const { chromium } = await import('playwright');
 const temp = mkdtempSync(join(tmpdir(), 'zvuk-veza-')), wav = join(temp, 'predavanje.wav'); predavanje(wav, 90);
-const server = await serve(), ctx = await pokreni(chromium, join(temp, 'profil'), wav);
+const server = await serve(), ctx = await pokreni(join(temp, 'profil'), wav);
 const page = ctx.pages()[0], errors = [];
 page.on('pageerror', (e) => errors.push(e.stack)); page.on('dialog', (d) => d.accept().catch(() => {}));
 const ok = (name) => console.log('ok  ', name), button = (name) => page.getByRole('button', { name, exact: true });

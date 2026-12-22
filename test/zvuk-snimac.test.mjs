@@ -48,6 +48,16 @@ test('svaki komad je u pohrani čim stigne, a dio pamti početak i kraj po satu'
   assert.equal(r.status().phase, 'mir');
 });
 
+test('stanka javlja ima li zvuka samo u memoriji', async () => {
+  const { w, r, prodi, doc } = okolina();
+  await r.start(doc); await prodi(3000);
+  assert.equal(r.status().memory, true, 'snimač drži zadnje sekunde');
+  w.kvar = true; r.pause(); await mirno();
+  assert.deepEqual([r.status().phase, r.status().memory, r.status().full], ['stanka', true, true]);
+  w.kvar = false; await r.retry(); await mirno();
+  assert.deepEqual([r.status().phase, r.status().memory, r.status().full], ['stanka', false, false]);
+});
+
 test('stanka gasi mikrofon; nastavak je novi dio s vlastitim početkom', async () => {
   const { w, r, prodi, parts, doc } = okolina();
   await r.start(doc); await prodi(6000); r.pause(); await mirno();
