@@ -35,16 +35,15 @@ for (let round = 1; round <= rounds; round++) {
     await open(page);
     await page.evaluate(() => chooseStudy('code'));
     const kod = page.getByLabel('Izvorni kod'); await kod.waitFor();
-    const gumb = page.locator('.proForm10').getByRole('button', { name: 'Preuzmi dodatak Python (13,4 MB)', exact: true });
-    await gumb.click(); await page.locator('.proForm10').getByRole('button', { name: /^Preuzmi dodatak s paketima/ }).waitFor({ timeout: 60000 });
+    await page.getByLabel('Naziv datoteke', { exact: true }).fill('proba.js');
     const run1 = page.locator('.proForm10').getByRole('button', { name: 'Pokreni', exact: true });
     // A finished run first, so that there is older output to lose or keep.
-    await kod.fill('print("stari ispis")\n'); await run1.click();
+    await kod.fill('console.log("stari ispis")\n'); await run1.click();
     await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent), null, { timeout: 120000 });
     await page.waitForTimeout(800);
     // The student's edit: real key events.
     await kod.fill(''); await page.waitForTimeout(800); await kod.click();
-    const marker = `# oznaka ${round}-${wait}-${run ? 'r' : 't'}`, text = `print("novi")\nwhile True:\n    pass\n${marker}`;
+    const marker = `// oznaka ${round}-${wait}-${run ? 'r' : 't'}`, text = `console.log("novi")\nwhile (true) {}\n${marker}`;
     await page.keyboard.insertText(text.slice(0, -1)); await page.keyboard.type(text.slice(-1));
     if (run) await run1.click();
     if (wait) await page.waitForTimeout(wait);

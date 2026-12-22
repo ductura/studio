@@ -14,11 +14,13 @@ jobs:
       matrix:
         include:
           - { id: kill, variant: input, cpu: "1", jsc: "", kill: "1", minutes: "0" }
-          - { id: full1, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
-          - { id: full2, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
-          - { id: full3, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
-          - { id: full4, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
-          - { id: full5, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: base, variant: full, cpu: "1", jsc: "", kill: "", minutes: "22" }
+          - { id: noomg1, variant: full, cpu: "1", jsc: "JSC_useOMGJIT=false", kill: "", minutes: "22" }
+          - { id: noomg2, variant: full, cpu: "1", jsc: "JSC_useOMGJIT=false", kill: "", minutes: "22" }
+          - { id: nodfgftl1, variant: full, cpu: "1", jsc: "JSC_useDFGJIT=false JSC_useFTLJIT=false", kill: "", minutes: "22" }
+          - { id: nodfgftl2, variant: full, cpu: "1", jsc: "JSC_useDFGJIT=false JSC_useFTLJIT=false", kill: "", minutes: "22" }
+          - { id: nobbq1, variant: full, cpu: "1", jsc: "JSC_useBBQJIT=false", kill: "", minutes: "22" }
+          - { id: nobbq2, variant: full, cpu: "1", jsc: "JSC_useBBQJIT=false", kill: "", minutes: "22" }
     env:
       PREGLEDNIK: webkit
       VARIANT: ${{ matrix.variant }}
