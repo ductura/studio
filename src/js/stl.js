@@ -97,22 +97,67 @@ const Stl=(()=>{
    }
    out.push(rest);return out;
  }
- // Vanjska strana plohe mora gledati van. Tijela iz crteža okreću se svako za sebe jer smjer ovisi o potezu;
- // uvezen model okreće se samo cijeli, jer unutarnja šupljina s razlogom ima suprotan smjer.
- function orient(mesh,whole){
+ // Vanjska strana plohe mora gledati van. Tijela iz crteža okreću se svako za sebe jer smjer ovisi o potezu.
+ function orient(mesh){
    const {vertices,faces}=mesh,up=vertices.map((_,i)=>i);
    const root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;};
    for(const f of faces){up[root(f[1])]=root(f[0]);up[root(f[2])]=root(f[0]);}
-   const body=f=>whole?0:root(f[0]),sum=new Map();
-   for(const f of faces)sum.set(body(f),(sum.get(body(f))||0)+signed(vertices,f));
-   for(const f of faces)if(sum.get(body(f))<0)f.reverse();
+   const sum=new Map();
+   for(const f of faces)sum.set(root(f[0]),(sum.get(root(f[0]))||0)+signed(vertices,f));
+   for(const f of faces)if(sum.get(root(f[0]))<0)f.reverse();
+ }
+ // Uvezen model: tijela su plohe povezane bridovima. Vanjsko tijelo okrenuto prema unutra ispravlja se, a šupljina unutar
+ // drugog tijela s razlogom ima suprotan smjer. Gdje se to ne može pouzdano odrediti, ništa se ne mijenja i to se kaže.
+ function orientImported(mesh){
+   const {vertices,faces}=mesh,n=vertices.length,up=faces.map((_,i)=>i),edges=new Map();
+   const root=i=>{while(up[i]!==i)i=up[i]=up[up[i]];return i;};
+   faces.forEach((f,i)=>{for(let j=0;j<3;j++){const a=f[j],b=f[(j+1)%3],k=Math.min(a,b)*n+Math.max(a,b),e=edges.get(k);if(e)e.push(i);else edges.set(k,[i]);}});
+   for(const e of edges.values())if(e.length===2)up[root(e[1])]=root(e[0]);
+   const bodies=new Map();
+   faces.forEach((f,i)=>{const k=root(i);let b=bodies.get(k);if(!b)bodies.set(k,b={faces:[],volume:0,lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],kids:[],parent:null,doubt:false});
+     b.faces.push(i);b.volume+=signed(vertices,f);for(const v of f)for(let j=0;j<3;j++){b.lo[j]=Math.min(b.lo[j],vertices[v][j]);b.hi[j]=Math.max(b.hi[j],vertices[v][j]);}});
+   const list=[...bodies.values()],negative=list.some(b=>b.volume<0);
+   const giveUp=()=>({turned:[],unsure:negative});
+   if(list.length>500||!list.every(b=>check({vertices,faces:b.faces.map(i=>faces[i])}).closed))return giveUp();
+   // Neparan broj probijenih ploha na zraci znači da je točka unutar tijela.
+   const inside=(p,body)=>{
+     const d=[1,.0137,.00719];let hits=0;
+     for(const i of body.faces){
+       const [a,b,c]=faces[i].map(k=>vertices[k]),e=[0,1,2].map(j=>b[j]-a[j]),g=[0,1,2].map(j=>c[j]-a[j]),t=[0,1,2].map(j=>p[j]-a[j]);
+       const cross=(x,y)=>[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]],dot=(x,y)=>x[0]*y[0]+x[1]*y[1]+x[2]*y[2];
+       const h=cross(d,g),det=dot(e,h);if(Math.abs(det)<1e-12)continue;
+       const u=dot(t,h)/det,q=cross(t,e),v=dot(d,q)/det;if(u>=0&&v>=0&&u+v<=1&&dot(g,q)/det>1e-9)hits++;
+     }
+     return hits%2===1;
+   };
+   for(const b of list){
+     const sample=[...new Set(b.faces.flatMap(i=>faces[i]))],step=Math.max(1,Math.floor(sample.length/8));
+     for(const o of list){
+       if(o===b||[0,1,2].some(j=>b.lo[j]<o.lo[j]||b.hi[j]>o.hi[j]))continue;
+       let yes=0,all=0;for(let i=0;i<sample.length;i+=step){all++;if(inside(vertices[sample[i]],o))yes++;}
+       if(yes&&yes<all)b.doubt=true;else if(yes&&(!b.parent||Math.abs(o.volume)<Math.abs(b.parent.volume)))b.parent=o;
+     }
+   }
+   for(const b of list)if(b.parent&&b.parent!==b&&b.parent.parent!==b)b.parent.kids.push(b);else b.parent=null;
+   const alternates=b=>b.kids.every(k=>!k.doubt&&k.volume*b.volume<0&&alternates(k));
+   const flip=new Set(),mark=(b,deep)=>{flip.add(b);if(deep)b.kids.forEach(k=>mark(k,true));};
+   for(const b of list)if(!b.parent&&!b.doubt&&b.volume<0)mark(b,alternates(b));
+   const depth=b=>b.parent?1+depth(b.parent):0,sign=b=>Math.sign(b.volume)*(flip.has(b)?-1:1);
+   const unsure=list.some(b=>b.doubt?negative:sign(b)!==(depth(b)%2?-1:1)&&sign(b)!==0);
+   const turned=[];for(const b of flip)for(const i of b.faces){faces[i].reverse();turned.push(i);}
+   return {turned,unsure};
  }
  function write(polygons,{scale=1,whole=false}={}){
    const build=builder();
-   for(const p of polygons)for(const t of triangles(p.map(v=>v.map(n=>n/scale))))build.add(...t);
+   const from=[];// kojem višekutu pripada koji trokut
+   polygons.forEach((p,i)=>{for(const t of triangles(p.map(v=>v.map(n=>n/scale)))){const had=build.faces.length;build.add(...t);if(build.faces.length>had)from.push(i);}});
    const mesh={vertices:build.vertices,faces:build.faces},state=check(mesh);
    if(!mesh.faces.length)throw fail('empty','Model nema ploha za izvoz.');
-   if(state.closed)orient(mesh,whole);
+   let flipped=[],unsure=false;
+   if(state.closed){
+     if(!whole)orient(mesh);
+     else{const r=orientImported(mesh);flipped=[...new Set(r.turned.map(i=>from[i]))];unsure=r.unsure;}
+   }
    const buffer=new ArrayBuffer(84+50*mesh.faces.length),view=new DataView(buffer);
    new Uint8Array(buffer).set(new TextEncoder().encode('Ductura Studio, mm'));// ne smije početi riječju "solid"
    view.setUint32(80,mesh.faces.length,true);
@@ -121,13 +166,20 @@ const Stl=(()=>{
      const n=[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],r=Math.hypot(...n)||1;
      [n.map(x=>x/r),a,b,c].flat().forEach((x,j)=>view.setFloat32(84+50*i+4*j,x,true));
    });
-   return {buffer,count:mesh.faces.length,size:extent(mesh.vertices),...state};
+   return {buffer,count:mesh.faces.length,size:extent(mesh.vertices),flipped,unsure,...state};
  }
  const sizeText=size=>size.map(n=>Design.nice(n,n<10?2:1)).join(' × ')+' mm';
  const warning=s=>s.open?'Model nije zatvoren (otvorenih bridova: '+count(s.open)+'). Program za 3D ispis možda ga neće ispravno ispuniti.':
    s.turned?'Dio ploha okrenut je prema unutra. Program za 3D ispis možda ga neće ispravno ispuniti.':
+   s.unsure?'Smjer ploha nekih tijela ne može se pouzdano odrediti, pa su ostavljena kakva su. Provjeri model u programu u kojem je izrađen.':
    s.shared?'Model ima više zatvorenih dijelova koji se dodiruju. Program za 3D ispis obično ih spaja.':'';
- return {LIMIT,tooBig,read,write,check,triangles,sizeText,warning};
+ // OBJ uvezenog modela: iste plohe, naopako okrenut model ispravljen i isto upozorenje kao za STL.
+ function forObj(mesh){
+   let state;try{state=write(mesh.faces.map(f=>f.map(i=>mesh.vertices[i])),{whole:true});}catch{return {mesh,warning:''};}
+   const turned=new Set(state.flipped);
+   return {mesh:turned.size?{vertices:mesh.vertices,faces:mesh.faces.map((f,i)=>turned.has(i)?[...f].reverse():f)}:mesh,warning:warning(state)};
+ }
+ return {LIMIT,tooBig,read,write,forObj,check,triangles,sizeText,warning};
 })();
 // Uvoz (imports.js): datoteka u mrežu za 3D prikaz, opis i upozorenje. Veličina se provjerava prije čitanja u memoriju.
 async function readStl(file){
@@ -142,5 +194,10 @@ async function saveStl(m,{scale=1,name='Model'}={}){
  download(new Blob([file.buffer],{type:'model/stl'}),name+'.stl');
  const text='STL je izvezen · '+Stl.sizeText(file.size)+(scale>1?' u mjerilu 1 : '+scale:'')+'. '+Stl.warning(file);
  toast(text.trim());return text.trim();
+}
+async function saveObj(m){
+ const r=Stl.forObj(Mesh.create(m));
+ download(new Blob([Mesh.obj(r.mesh)],{type:'text/plain'}),'Model.obj');
+ const text=('OBJ je izvezen. '+r.warning).trim();toast(text);return text;
 }
 if(typeof module!=='undefined')module.exports=Stl;

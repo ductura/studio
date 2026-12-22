@@ -113,7 +113,9 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     const png = await download('Izvezi PNG');
     assert.equal(png.readUInt32BE(16), 2400);
     const text = (await download('Izvezi tablice (CSV)')).toString('utf8');
-    assert.match(text, /;/); assert.ok(text.includes(String(Number(Math.abs(w.welch.p).toFixed(6))).replace('.', ',')), 'p u CSV-u ima šest decimala: ' + text.slice(0, 900));
+    assert.match(text, /;/);
+    const welchRow = text.split(/\r?\n/).find((l) => l.startsWith('Welch;'));
+    assert.ok(welchRow && Math.abs(Number(welchRow.split(';')[3].replace(',', '.')) - w.welch.p) < 5e-9, 'p u CSV-u odgovara referenci na barem osam decimala: ' + text.slice(0, 900));
 
     // reprodukcija: raniji korak se prikazuje na slici, i kad je otvorena kartica Podaci
     await name('Podaci').click();
