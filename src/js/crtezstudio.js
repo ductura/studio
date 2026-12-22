@@ -69,6 +69,14 @@ const CrtezStudio=(()=>{
    for(let grow=true;grow;){grow=false;for(const p of parts)if(seen.has(p.from)!==seen.has(p.to)){seen.add(p.from);seen.add(p.to);grow=true;}}
    const apart=parts.filter(p=>!seen.has(p.from)).map(p=>say(p.id));
    if(apart.length)out.push('Shema nije u jednom dijelu: '+apart.join(', ')+' nema vezu s elementom '+say(parts[0].id)+'.');
+   // Strujni izvor bez puta natrag studio bi računao kao da ga nema, i kad si izvori proturječe.
+   const passes=p=>['V','R','L','H'].includes(p.type)||p.type==='S'&&!!p.n;
+   for(const a of parts){
+     if(a.type!=='A'||out.length)continue;
+     const reach=new Set([a.from]);
+     for(let grow=true;grow;){grow=false;for(const p of parts)if(passes(p)&&reach.has(p.from)!==reach.has(p.to)){reach.add(p.from);reach.add(p.to);grow=true;}}
+     if(!reach.has(a.to))out.push('Struja strujnog izvora '+say(a.id)+' nema zatvoren put: prekidaju ga otvorena sklopka, kondenzator ili drugi strujni izvor, pa studio ne može izračunati shemu.');
+   }
    return out;
  }
  // Početni raspored kakav se crta rukom: najdulja petlja kroz prvi izvor ide uz rub (izvor lijevo, plus gore), ostalo u sredinu.
@@ -139,7 +147,7 @@ const CrtezStudio=(()=>{
    const seq={};
    return {
      list:list.map(p=>{const code=p.type+(seq[p.type]=(seq[p.type]||0)+1);return code+(code===p.id?'':' (u odgovoru '+say(p.id)+')')+': '+NAME[p.type]+', '+(p.type==='S'?(p.n?'zatvorena':'otvorena'):si(p.n,UNIT[p.type]))+', '+(['V','A'].includes(p.type)?'plus u čvoru ':'između ')+p.from+(['V','A'].includes(p.type)?', minus u ':' i ')+p.to;}),
-     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?'nije spojen s krugom kad je sklopka otvorena':si(r.u,'V')+(r.amp===null?'':', '+si(Math.abs(r.amp),'A')))];}):[],
+     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?'studio ne može odrediti napon (otvorena sklopka ili kondenzator)':si(r.u,'V')+(r.amp===null?'':', '+si(Math.abs(r.amp),'A')))];}):[],
      notes:list.some(p=>['C','H'].includes(p.type))?['Izračun je za istosmjerno ustaljeno stanje: kondenzator ne propušta struju, a zavojnica je kratki spoj.']:[],
    };
  }
