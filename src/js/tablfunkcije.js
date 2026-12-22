@@ -2,7 +2,7 @@
 // Studio Tablica: the function library on top of TablJezgra (names and rules as in Excel; test/fixtures/tablica compares them with LibreOffice).
 // The distributions come from StatJezgra, the engine of the Statistika studio.
 const TablFunkcije=(()=>{
- const J=TablJezgra,F=TablFormat,S=StatJezgra,{ERR,define,num,str,bool,isErr,isGrid,scalar,each,list,numbers,total,round,order,lift,ev,Arr,Area}=J;
+ const J=TablJezgra,F=TablFormat,S=StatJezgra,{ERR,define,num,str,bool,isErr,isGrid,scalar,each,list,numbers,total,round,order,lift,ev,Arr,Area,spend}=J;
  const {abs,sqrt,exp,log,floor,ceil,min,max,trunc,PI}=Math;
  const need=(ok,e=ERR.NUM)=>{if(!ok)throw e;};
  const opt=(a,i,d)=>a[i]===undefined||a[i]===null?d:num(a[i]);
@@ -15,7 +15,7 @@ const TablFunkcije=(()=>{
  const ceiling=(v,s,f)=>s===0?0:round(f(round(v/s,9))*s,12);
  const gcd=(a,b)=>{while(b)[a,b]=[b,a%b];return a;};
  function whole(args){const v=list(args).map(trunc);need(v.every(q=>q>=0));return v;}
- function combin(n,k){n=trunc(n);k=trunc(k);need(n>=0&&k>=0&&k<=n);k=min(k,n-k);let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return round(r,0);}
+ function combin(n,k){n=trunc(n);k=trunc(k);need(n>=0&&k>=0&&k<=n);k=min(k,n-k);let r=1;for(let i=1;i<=k;i++){r=r*(n-k+i)/i;need(r<1e308);}return round(r,0);}// at least doubles each time, so it ends after about 1000 steps
  define({
   ABS:math(abs),SIGN:math(Math.sign),SQRT:math(v=>{need(v>=0);return sqrt(v);}),EXP:math(exp),LN:math(v=>{need(v>0);return log(v);}),LOG10:math(v=>{need(v>0);return Math.log10(v);}),
   LOG:[1,2,a=>{const v=num(a[0]),b=opt(a,1,10);need(v>0&&b>0);need(b!==1,ERR.DIV);return b===10?Math.log10(v):b===2?Math.log2(v):log(v)/log(b);}],
@@ -27,7 +27,7 @@ const TablFunkcije=(()=>{
   EVEN:math(v=>Math.sign(v)*ceil(abs(v)/2)*2||0),ODD:math(v=>v===0?1:Math.sign(v)*(ceil((abs(v)+1)/2)*2-1)),
   MOD:[2,2,a=>{const v=num(a[0]),d=num(a[1]);need(d!==0,ERR.DIV);const r=J.add(v,-d*floor(v/d));return J.same(r,d)?0:r;}],QUOTIENT:[2,2,a=>{const d=num(a[1]);need(d!==0,ERR.DIV);return trunc(num(a[0])/d);}],
   FACT:math(v=>{v=trunc(v);need(v>=0&&v<=170);let r=1;for(let i=2;i<=v;i++)r*=i;return r;}),COMBIN:[2,2,a=>combin(num(a[0]),num(a[1]))],
-  PERMUT:[2,2,a=>{const n=trunc(num(a[0])),k=trunc(num(a[1]));need(n>0&&k>=0&&k<=n);let r=1;for(let i=0;i<k;i++)r*=n-i;return r;}],
+  PERMUT:[2,2,a=>{const n=trunc(num(a[0])),k=trunc(num(a[1]));need(n>0&&k>=0&&k<=n);let r=1;for(let i=0;i<k;i++){r*=n-i;need(r<1e308);}return r;}],
   PI:[0,0,()=>PI],SIN:math(Math.sin),COS:math(Math.cos),TAN:math(Math.tan),ASIN:math(v=>{need(abs(v)<=1);return Math.asin(v);}),ACOS:math(v=>{need(abs(v)<=1);return Math.acos(v);}),ATAN:math(Math.atan),
   ATAN2:[2,2,a=>{const x=num(a[0]),y=num(a[1]);need(x||y,ERR.DIV);return Math.atan2(y,x);}],SINH:math(Math.sinh),COSH:math(Math.cosh),TANH:math(Math.tanh),RADIANS:math(v=>v*PI/180),DEGREES:math(v=>v*180/PI)
  },{each:true});
@@ -35,7 +35,7 @@ const TablFunkcije=(()=>{
  function random(x){let h=(x.m.seed^Math.imul(x.si+1,73856093)^Math.imul(x.r+1,19349663)^Math.imul(x.c+1,83492791)^Math.imul(x.n=(x.n||0)+1,2654435761))>>>0;for(let i=0;i<3;i++){h=Math.imul(h^h>>>16,0x45d9f3b)>>>0;}return ((h^h>>>16)>>>0)/4294967296;}
  define({RAND:[0,0,(a,x)=>random(x)],RANDBETWEEN:[2,2,(a,x)=>{const lo=ceil(num(one(a[0]))),hi=floor(num(one(a[1])));need(lo<=hi);return lo+floor(random(x)*(hi-lo+1));}]},{volatile:true});
  define({
-  PRODUCT:[1,255,a=>{const v=list(a);return v.length?v.reduce((p,q)=>p*q,1):0;}],SUMSQ:[1,255,a=>total(list(a).map(v=>v*v))],GCD:[1,255,a=>whole(a).reduce(gcd,0)],LCM:[1,255,a=>whole(a).reduce((p,q)=>p&&q?p/gcd(p,q)*q:0)],
+  PRODUCT:[1,255,a=>{const v=list(a);return v.length?v.reduce((p,q)=>p*q,1):0;}],SUMSQ:[1,255,a=>total(list(a).map(v=>v*v))],GCD:[1,255,a=>whole(a).reduce(gcd,0)],LCM:[1,255,a=>{const v=whole(a);return v.length?v.reduce((p,q)=>p&&q?p/gcd(p,q)*q:0):0;}],
   SUMPRODUCT:[1,255,a=>{
    const g=a.map(q=>isGrid(q)?q:new Arr([[q]])),h=max(...g.map(q=>q.uh)),w=max(...g.map(q=>q.uw)),out=[];need(g.every(q=>q.h===g[0].h&&q.w===g[0].w),ERR.VALUE);
    for(let i=0;i<h;i++)for(let j=0;j<w;j++){let p=1;for(const q of g){const v=q.at(i,j);if(isErr(v))throw v;p*=typeof v==='number'?v:0;}out.push(p);}
@@ -44,17 +44,27 @@ const TablFunkcije=(()=>{
  });
 
  // ---------- criteria ----------
- const wild=t=>/[*?~]/.test(t);
+ const wild=t=>/[*?~]/.test(t),fold=t=>{const l=t.toLowerCase();return l.length===t.length?l:t;};
+ // Text with * and ? without regular expressions: every piece between two stars is looked for from the left, so the time grows only with the length.
  function pattern(t,all=true){
-  let r='';for(let i=0;i<t.length;i++){const ch=t[i];if(ch==='~'&&/[*?~]/.test(t[i+1]||''))r+='\\'+t[++i];else r+=ch==='*'?'[^]*':ch==='?'?'[^]':ch.replace(/[\\^$.*+?()[\]{}|/]/,'\\$&');}
-  return new RegExp(all?'^'+r+'$':r,'iu');
+  const parts=[[]];for(let i=0,q=fold(t);i<q.length;i++){const ch=q[i];if(ch==='~'&&/[*?~]/.test(q[i+1]||''))parts.at(-1).push(q[++i]);else if(ch==='*')parts.push([]);else parts.at(-1).push(ch==='?'?null:ch);}
+  const fits=(q,p,i)=>{for(let k=0;k<p.length;k++)if(p[k]!==null&&q[i+k]!==p[k])return false;return i+p.length<=q.length;};
+  const texts=parts.map(p=>p.includes(null)?null:p.join('')),find=(q,k,i)=>{if(texts[k]!==null)return q.indexOf(texts[k],i);spend(q.length>>3);for(;i+parts[k].length<=q.length;i++)if(fits(q,parts[k],i))return i;return -1;};
+  // Position of the match in the text, or -1.
+  return v=>{
+   const q=fold(v),n=parts.length;if(q.length>99)spend(q.length>>5);
+   if(all&&n===1)return q.length===parts[0].length&&fits(q,parts[0],0)?0:-1;
+   let at=all?fits(q,parts[0],0)?0:-1:find(q,0,0);if(at<0)return -1;let i=at+parts[0].length;
+   for(let k=1;k<n-(all?1:0);k++){const j=find(q,k,i);if(j<0)return -1;i=j+parts[k].length;}
+   const end=q.length-parts[n-1].length;return !all||end>=i&&fits(q,parts[n-1],end)?at:-1;
+  };
  }
  // ">5", "<>Split", "Zag*", 7 or an empty text as a test of one value.
  function criterion(c){
   c=scalar(c);if(isErr(c))return v=>v===c;if(c===null||c===undefined)c=0;
   let op='=',t=c;
   if(typeof c==='string'){const m=/^(<=|>=|<>|=|<|>)?([^]*)$/.exec(c);op=m[1]||'=';t=m[2];if(t===''){if(op==='='&&m[1])return v=>v===null;if(op==='=')return v=>v===null||v==='';if(op==='<>')return v=>v!==null;return ()=>false;}const n=J.scalarNumber(t);if(n!==null)t=n;else if(/^(true|false)$/i.test(t))t=/^t/i.test(t);}
-  if(typeof t==='string'&&(op==='='||op==='<>')){const re=wild(t)?pattern(t):null,is=v=>typeof v==='string'&&(re?re.test(v):order(v,t)===0);return op==='='?is:v=>!is(v);}
+  if(typeof t==='string'&&(op==='='||op==='<>')){const re=wild(t)?pattern(t):null,is=v=>typeof v==='string'&&(re?re(v)>=0:order(v,t)===0);return op==='='?is:v=>!is(v);}
   const like=v=>typeof t==='number'&&typeof v==='string'&&op==='='?J.scalarNumber(v):v;
   if(op==='='||op==='<>'){const is=v=>{v=like(v);return v!==null&&!isErr(v)&&typeof v===typeof t&&order(v,t)===0;};return op==='='?is:v=>!is(v);}
   return v=>{if(v===null||isErr(v)||typeof v!==typeof t)return false;const d=order(v,t);return op==='<'?d<0:op==='>'?d>0:op==='<='?d<=0:d>=0;};
@@ -97,7 +107,7 @@ const TablFunkcije=(()=>{
  // Position in a one-dimensional range. mode 0 exact (text may hold wildcards), 1 the last value not above, -1 the last value not below.
  function find(v,n,at,mode,wildcards=true){
   if(isErr(v))throw v;if(v===null)v=0;
-  if(mode===0){const re=wildcards&&typeof v==='string'&&wild(v)?pattern(v):null;for(let i=0;i<n;i++){const q=at(i);if(q!==null&&typeof q===typeof v&&(re?re.test(q):order(q,v)===0))return i;}return -1;}
+  if(mode===0){const re=wildcards&&typeof v==='string'&&wild(v)?pattern(v):null;for(let i=0;i<n;i++){const q=at(i);if(q!==null&&typeof q===typeof v&&(re?re(q)>=0:order(q,v)===0))return i;}return -1;}
   let best=-1;for(let i=0;i<n;i++){const q=at(i);if(q===null||typeof q!==typeof v)continue;if(order(q,v)*mode>0)break;best=i;}
   return best;
  }
@@ -113,7 +123,7 @@ const TablFunkcije=(()=>{
  function seek(v,g,mode,back){
   if(isErr(v))throw v;const q=line(g);if(v===null)v='';const step=back?-1:1;let best=-1;need([0,-1,1,2].includes(mode),ERR.VALUE);const re=mode===2&&typeof v==='string'?pattern(v):null;
   for(let i=back?q.n-1:0;i>=0&&i<q.n;i+=step){
-   const c=q.at(i);if(re?typeof c==='string'&&re.test(c):c===null?v==='':typeof c===typeof v&&order(c,v)===0)return i;
+   const c=q.at(i);if(re?typeof c==='string'&&re(c)>=0:c===null?v==='':typeof c===typeof v&&order(c,v)===0)return i;
    if(abs(mode)===1&&c!==null&&typeof c===typeof v&&order(c,v)*mode>0&&(best<0||order(c,q.at(best))*mode<0))best=i;
   }
   return best;
@@ -140,8 +150,8 @@ const TablFunkcije=(()=>{
    const v=part(g,r?r-1:0,c?c-1:0,r||g.h===1?1:g.h,c||g.w===1?1:g.w);return v;
   }],
   ROWS:[1,1,a=>grid(a[0]).h],COLUMNS:[1,1,a=>grid(a[0]).w],
-  ROW:[0,1,(a,x)=>{if(!a.length)return x.r+1;need(a[0] instanceof Area,ERR.VALUE);const g=a[0];if(g.h===1)return g.r+1;if(!x.native)x.arr=true;return new Arr(Array.from({length:g.uh},(_,i)=>[g.r+i+1]));}],
-  COLUMN:[0,1,(a,x)=>{if(!a.length)return x.c+1;need(a[0] instanceof Area,ERR.VALUE);const g=a[0];if(g.w===1)return g.c+1;if(!x.native)x.arr=true;return new Arr([Array.from({length:g.uw},(_,i)=>g.c+i+1)]);}]
+  ROW:[0,1,(a,x)=>{if(!a.length)return x.r+1;need(a[0] instanceof Area,ERR.VALUE);const g=a[0];if(g.h===1)return g.r+1;spend(g.uh*25);if(!x.native)x.arr=true;return new Arr(Array.from({length:g.uh},(_,i)=>[g.r+i+1]));}],
+  COLUMN:[0,1,(a,x)=>{if(!a.length)return x.c+1;need(a[0] instanceof Area,ERR.VALUE);const g=a[0];if(g.w===1)return g.c+1;spend(g.uw*25);if(!x.native)x.arr=true;return new Arr([Array.from({length:g.uw},(_,i)=>g.c+i+1)]);}]
  });
 
  // ---------- text ----------
@@ -149,30 +159,32 @@ const TablFunkcije=(()=>{
  const ansi=new TextDecoder('windows-1250');
  function place(a,insensitive){
   const what=str(a[0]),inside=str(a[1]),from=trunc(opt(a,2,1));need(from>=1&&from<=inside.length+1,ERR.VALUE);
-  let i;if(!insensitive)i=inside.indexOf(what,from-1);else{const m=pattern(what,false).exec(inside.slice(from-1));i=m?m.index+from-1:-1;}
+  let i;if(!insensitive)i=inside.indexOf(what,from-1);else{i=pattern(what,false)(inside.slice(from-1));if(i>=0)i+=from-1;}
   need(i>=0,ERR.VALUE);return i+1;
  }
- const joined=args=>{const out=[];for(const a of args)for(const v of values(a))out.push(str(v));return out;};
- const limited=t=>{need(t.length<=32767,ERR.VALUE);return t;};
+  // Pieces are joined only when the result fits in a cell.
+ const join=(list,by='')=>{let n=0;for(const t of list)need((n+=t.length+by.length)<=32767+by.length,ERR.VALUE);return list.join(by);},joined=args=>{const out=[];for(const a of args)for(const v of values(a))out.push(str(v));return out;};
+ const words=t=>{spend(t.length*2);return t;};// text that is taken apart piece by piece
+ const CHARS=Array.from({length:256},(_,i)=>i?ansi.decode(Uint8Array.of(i)):'');
  define({
   LEN:[1,1,a=>str(a[0]).length],LEFT:[1,2,a=>str(a[0]).slice(0,cut(0,opt(a,1,1)))],RIGHT:[1,2,a=>{const t=str(a[0]);return t.slice(max(0,t.length-cut(0,opt(a,1,1))));}],
   MID:[3,3,a=>{const s=trunc(num(a[1])),n=trunc(num(a[2]));need(s>=1&&n>=0,ERR.VALUE);return str(a[0]).slice(s-1,s-1+n);}],
-  UPPER:[1,1,a=>str(a[0]).toLocaleUpperCase('hr')],LOWER:[1,1,a=>str(a[0]).toLocaleLowerCase('hr')],PROPER:[1,1,a=>str(a[0]).toLocaleLowerCase('hr').replace(/\p{L}+/gu,w=>w[0].toLocaleUpperCase('hr')+w.slice(1))],
-  TRIM:[1,1,a=>str(a[0]).replace(/ +/g,' ').replace(/^ | $/g,'')],CLEAN:[1,1,a=>[...str(a[0])].filter(c=>c>=' ').join('')],EXACT:[2,2,a=>str(a[0])===str(a[1])],
+  UPPER:[1,1,a=>str(a[0]).toLocaleUpperCase('hr')],LOWER:[1,1,a=>str(a[0]).toLocaleLowerCase('hr')],PROPER:[1,1,a=>words(str(a[0])).toLocaleLowerCase('hr').replace(/\p{L}+/gu,w=>w[0].toLocaleUpperCase('hr')+w.slice(1))],
+  TRIM:[1,1,a=>words(str(a[0])).replace(/ +/g,' ').replace(/^ | $/g,'')],CLEAN:[1,1,a=>[...words(str(a[0]))].filter(c=>c>=' ').join('')],EXACT:[2,2,a=>str(a[0])===str(a[1])],
   FIND:[2,3,a=>place(a,false)],SEARCH:[2,3,a=>place(a,true)],REPT:[2,2,a=>{const t=str(a[0]),n=trunc(num(a[1]));need(n>=0&&n*t.length<=32767,ERR.VALUE);return t.repeat(n);}],
   REPLACE:[4,4,a=>{const t=str(a[0]),s=trunc(num(a[1])),n=trunc(num(a[2]));need(s>=1&&n>=0,ERR.VALUE);return t.slice(0,s-1)+str(a[3])+t.slice(s-1+n);}],
   SUBSTITUTE:[3,4,a=>{
-   const t=str(a[0]),old=str(a[1]),fresh=str(a[2]);if(!old)return t;if(a[3]===undefined)return limited(t.split(old).join(fresh));
+   const t=words(str(a[0])),old=str(a[1]),fresh=str(a[2]);if(!old)return t;if(a[3]===undefined)return join(t.split(old),fresh);
    const k=trunc(num(a[3]));need(k>=1,ERR.VALUE);let i=-1;for(let n=0,from=0;n<k;n++){i=t.indexOf(old,from);if(i<0)return t;from=i+old.length;}
    return t.slice(0,i)+fresh+t.slice(i+old.length);
   }],
-  VALUE:[1,1,a=>num(a[0])],TEXT:[2,2,a=>{const v=a[0]===null?0:a[0],code=str(a[1]);if(!code)return '';const n=typeof v==='string'?J.scalarNumber(v):v;return F.show(n??v,F.textCode(code)).text;}],
-  CHAR:[1,1,a=>{const n=trunc(num(a[0]));need(n>=1&&n<=255,ERR.VALUE);return ansi.decode(Uint8Array.of(n));}],UNICHAR:[1,1,a=>{const n=trunc(num(a[0]));need(n>=1&&n<=0x10ffff,ERR.VALUE);return String.fromCodePoint(n);}],
-  CODE:[1,1,a=>{const t=str(a[0]);need(t,ERR.VALUE);for(let i=1;i<256;i++)if(ansi.decode(Uint8Array.of(i))===t[0])return i;return 63;}],UNICODE:[1,1,a=>{const t=str(a[0]);need(t,ERR.VALUE);return t.codePointAt(0);}]
+  VALUE:[1,1,a=>num(a[0])],TEXT:[2,2,a=>{const v=a[0]===null?0:a[0],code=str(a[1]);if(!code)return '';need(code.length<=255,ERR.VALUE);spend(code.includes('/')?12000:100+code.length*4);const n=typeof v==='string'?J.scalarNumber(v):v;return F.show(n??v,F.textCode(code)).text;}],
+  CHAR:[1,1,a=>{const n=trunc(num(a[0]));need(n>=1&&n<=255,ERR.VALUE);return CHARS[n];}],UNICHAR:[1,1,a=>{const n=trunc(num(a[0]));need(n>=1&&n<=0x10ffff&&!(n>=0xd800&&n<0xe000),ERR.VALUE);return String.fromCodePoint(n);}],
+  CODE:[1,1,a=>{const t=str(a[0]);need(t,ERR.VALUE);const i=CHARS.indexOf(t[0]);return i<0?63:i;}],UNICODE:[1,1,a=>{const t=str(a[0]);need(t,ERR.VALUE);return t.codePointAt(0);}]
  },{each:true});
  define({
-  CONCAT:[1,254,a=>limited(joined(a).join(''))],CONCATENATE:[1,255,a=>limited(a.map(v=>str(one(v))).join(''))],
-  TEXTJOIN:[3,254,a=>{const skip=bool(one(a[1]));return limited(joined(a.slice(2)).filter(t=>!skip||t!=='').join(str(one(a[0]))));}]
+  CONCAT:[1,254,a=>join(joined(a))],CONCATENATE:[1,255,a=>join(a.map(v=>str(one(v))))],
+  TEXTJOIN:[3,254,a=>{const skip=bool(one(a[1]));return join(joined(a.slice(2)).filter(t=>!skip||t!==''),str(one(a[0])));}]
  });
 
  // ---------- dates ----------
@@ -194,7 +206,7 @@ const TablFunkcije=(()=>{
   if(basis===2)return (b-a)/360;if(basis===3)return (b-a)/365;if(basis===4)return days360(a,b,true)/360;
   const [y1,m1,d1]=J.toYmd(a),[y2,m2,d2]=J.toYmd(b),leap=y=>lastDay(y,2)===29;let len;
   if(y1===y2||y2===y1+1&&(m1>m2||m1===m2&&d1>=d2)){len=y1===y2?leap(y1)?366:365:leap(y1)&&a<=J.fromYmd(y1,2,29)||leap(y2)&&b>=J.fromYmd(y2,2,29)?366:365;}
-  else{let n=0;for(let y=y1;y<=y2;y++)n+=leap(y)?366:365;len=n/(y2-y1+1);}
+  else{len=(Date.UTC(y2+1,0,1)-Date.UTC(y1,0,1))/864e5/(y2-y1+1);}
   return (b-a)/len;
  }
  const off=a=>{const s=new Set();if(a!==undefined)numbers([a],v=>s.add(floor(v)));return s;},work=(n,free)=>{const k=J.weekday(n);return k!==0&&k!==6&&!free.has(n);};
@@ -223,13 +235,19 @@ const TablFunkcije=(()=>{
  define({TODAY:[0,0,(a,x)=>floor(x.m.now)],NOW:[0,0,(a,x)=>x.m.now]},{volatile:true});
  define({
   NETWORKDAYS:[2,3,a=>{let p=day(one(a[0])),q=day(one(a[1]));const free=off(a[2]),s=p>q?-1:1;if(p>q)[p,q]=[q,p];const weeks=floor((q-p+1)/7);let n=weeks*5;for(let i=p+weeks*7;i<=q;i++)if(work(i,new Set()))n++;for(const f of free)if(f>=p&&f<=q&&work(f,new Set()))n--;return s*n;}],
-  WORKDAY:[2,3,a=>{let n=day(one(a[0])),k=trunc(num(one(a[1])));const free=off(a[2]),s=Math.sign(k);need(abs(k)<200000);while(k){n+=s;need(n>=0);if(work(n,free))k-=s;}return n;}]
+  WORKDAY:[2,3,a=>{
+   const from=day(one(a[0])),k=trunc(num(one(a[1]))),s=Math.sign(k);need(abs(k)<3e6);if(!k)return from;
+   // Whole weeks at once; then every holiday passed on the way moves the end by one more working day.
+   const go=(n,k)=>{let d=(J.weekday(n)+6)%7;if(d>4){n+=s>0?4-d:7-d;d=s>0?4:0;}const t=d+k,w=floor(t/5);return n-d+w*7+t-w*5;};
+   let n=go(from,k);for(const f of [...off(a[2])].filter(f=>s*(f-from)>0&&work(f,new Set())).sort((p,q)=>s*(p-q))){if(s*(f-n)>0)break;n=go(n,s);}
+   need(n>=0&&n<2958466);return n;
+  }]
  });
 
  // ---------- statistics ----------
  const mean=v=>total(v)/v.length,squares=v=>{const m=mean(v);return total(v.map(q=>(q-m)**2));};
  const spreadOf=(sample,root)=>[1,255,a=>{const v=list(a);need(v.length>(sample?1:0),ERR.DIV);const q=squares(v)/(v.length-(sample?1:0));return root?sqrt(q):q;}];
- const sorted=a=>list([a]).sort((p,q)=>p-q);
+ const sort=v=>{spend(v.length*8);return v.sort((p,q)=>p-q);},sorted=a=>sort(list([a]));
  function percentile(a,p,inc){const v=has(sorted(a)),n=v.length;need(p>=0&&p<=1);const h=inc?(n-1)*p:(n+1)*p-1;need(h>-1e-9&&h<=n-1+1e-9);const i=floor(h),f=h-i;return f?J.add(v[i],f*(v[i+1]-v[i])):v[i];}
  const quart=(a,inc)=>{const q=trunc(num(one(a[1])));need(q>=0&&q<=4);return percentile(a[0],q/4,inc);};
  const kth=(a,top)=>{const v=sorted(a[0]),k=ceil(num(one(a[1])));need(k>=1&&k<=v.length);return top?v[v.length-k]:v[k-1];};
@@ -242,10 +260,29 @@ const TablFunkcije=(()=>{
  const fit=a=>{const [y,x]=pairs(a[0],a[1]),b=slope(y,x);return [mean(y)-b*mean(x),b,x,y];};
  const mode=a=>{const n=new Map();for(const v of list(a))n.set(v,(n.get(v)||0)+1);const top=max(0,...n.values());need(top>1,ERR.NA);return [...n].find(q=>q[1]===top)[0];};
  const density=(x,m,s)=>exp(-(((x-m)/s)**2)/2)/(s*sqrt(2*PI));
- const lchoose=(n,k)=>{let r=0;for(let i=1;i<=k;i++)r+=log((n-k+i)/i);return r;};
- const binom=(k,n,p)=>p===0?k===0?1:0:p===1?k===n?1:0:exp(lchoose(n,min(k,n-k))+k*log(p)+(n-k)*Math.log1p(-p));
- const poisson=(k,m)=>{let r=-m+(k?k*log(m):0);for(let i=2;i<=k;i++)r-=log(i);return m===0?k===0?1:0:exp(r);};
- const upTo=(k,f)=>{let s=0;for(let i=0;i<=k;i++)s+=f(i);return min(1,s);};
+ // Binomial and Poisson probabilities by Loader's method: exact to about 1e-14 also for millions of trials, with no loop over them.
+ const stirling=n=>n<16?S.lgamma(n+1)-(n+.5)*log(n)+n-log(2*PI)/2:(1/12-(1/360-(1/1260-1/1680/n/n)/n/n)/n/n)/n;
+ function deviance(x,m){if(abs(x-m)>=.1*(x+m))return x*log(x/m)+m-x;const v=(x-m)/(x+m);let s=(x-m)*v,e=2*x*v;for(let j=1;j<1000;j++){e*=v*v;const t=s+e/(2*j+1);if(t===s)break;s=t;}return s;}
+ function binom(k,n,p){
+  if(k<0||k>n)return 0;if(p===0)return k===0?1:0;if(p===1)return k===n?1:0;if(k===0)return exp(n*Math.log1p(-p));if(k===n)return exp(n*log(p));
+  return exp(stirling(n)-stirling(k)-stirling(n-k)-deviance(k,n*p)-deviance(n-k,n*(1-p)))*sqrt(n/(2*PI*k*(n-k)));
+ }
+ const poisson=(k,m)=>k<0?0:m===0?k===0?1:0:k===0?exp(-m):exp(-stirling(k)-deviance(k,m))/sqrt(2*PI*k);
+ const hyper=(k,n,M,N)=>{if(k<max(0,n+M-N)||k>min(n,M))return 0;const p=n/N;return p===1?1:p===0?1:binom(k,M,p)*binom(n-k,N-M,p)/binom(n,N,p);};
+ // Sum of f from k away from the middle; the terms fall there, so it ends after a few standard deviations.
+ function tail(f,k,step,cost=8){let s=0;for(let i=k;;i+=step){const t=f(i);s+=t;spend(cost);if(t<=s*1e-17)return s;}}
+ // P(X <= k), or P(X > k) with `above`; the shorter side is summed. The spread is limited so that the sum stays short.
+ function sumTo(f,k,middle,variance,above=false){need(variance<=1e6);const low=k<middle,s=min(1,low?tail(f,k,-1):tail(f,k+1,1));return low===above?1-s:s;}
+ const binomTo=(k,n,p,above)=>k<0?above?1:0:k>=n?above?0:1:sumTo(i=>binom(i,n,p),k,n*p,n*p*(1-p),above);
+ // The smallest k with P(X <= k) >= a: a start from the normal curve, then single steps.
+ function binomInv(n,p,a){
+  if(p===0)return 0;if(p===1)return n;const z=S.normPpf(a),sd=sqrt(n*p*(1-p)),goal=a*(1-1e-13);spend(100);
+  let k=max(0,min(n,floor(n*p+z*sd+(z*z-1)*(1-2*p)/6))),c=binomTo(k,n,p);
+  while(k>0){const b=c-binom(k,n,p);if(b<goal)break;c=b;k--;spend(4);}while(c<goal&&k<n){c+=binom(++k,n,p);spend(4);}return k;
+ }
+ // Degrees of freedom up to a million; the continued fractions get longer with their root, which the work limit has to know.
+ const free=(...v)=>{let c=20;for(const d of v){need(d>=1&&d<=1e6);c+=6*sqrt(d);}spend(c);},upper=(f,p,...v)=>{for(let i=0;i<60;i++)free(...v);return S.invert(x=>x<=0?-1:-f(x),-p,0,4);};
+ const tInv=(p,d)=>p===1?0:upper(t=>S.tTwo(t,d),p,d);
  const same=(to,from)=>{for(const [n,o] of Object.entries(to))J.FN.set(n,J.FN.get(o));};
  function tTest(a){
   const tails=trunc(num(one(a[2]))),type=trunc(num(one(a[3])));need(tails===1||tails===2);need(type>=1&&type<=3);let t,df;
@@ -255,10 +292,10 @@ const TablFunkcije=(()=>{
    if(type===2){df=x.length+y.length-2;t=(mean(x)-mean(y))/sqrt((u*(x.length-1)+v*(y.length-1))/df*(1/x.length+1/y.length));}
    else{const p=u/x.length,q=v/y.length;t=(mean(x)-mean(y))/sqrt(p+q);df=(p+q)**2/(p*p/(x.length-1)+q*q/(y.length-1));}
   }
-  return S.tTwo(t,df)*tails/2;
+  spend(100);return S.tTwo(t,df)*tails/2;
  }
  define({
-  'STDEV.S':spreadOf(true,true),'STDEV.P':spreadOf(false,true),'VAR.S':spreadOf(true),'VAR.P':spreadOf(false),MEDIAN:[1,255,a=>{const v=has(list(a)).sort((p,q)=>p-q),h=(v.length-1)/2;return (v[floor(h)]+v[ceil(h)])/2;}],'MODE.SNGL':[1,255,mode],
+  'STDEV.S':spreadOf(true,true),'STDEV.P':spreadOf(false,true),'VAR.S':spreadOf(true),'VAR.P':spreadOf(false),MEDIAN:[1,255,a=>{const v=sort(has(list(a))),h=(v.length-1)/2;return (v[floor(h)]+v[ceil(h)])/2;}],'MODE.SNGL':[1,255,mode],
   AVERAGEA:[1,255,a=>{const v=[];for(const g of a)if(isGrid(g))each(g,q=>{if(isErr(q))throw q;if(q!==null)v.push(typeof q==='number'?q:q===true?1:0);});else v.push(num(g));return average(v);}],
   LARGE:[2,2,a=>kth(a,true)],SMALL:[2,2,a=>kth(a,false)],'RANK.EQ':[2,3,a=>rank(a)],'RANK.AVG':[2,3,a=>rank(a,true)],
   'PERCENTILE.INC':[2,2,a=>percentile(a[0],num(one(a[1])),true)],'PERCENTILE.EXC':[2,2,a=>percentile(a[0],num(one(a[1])),false)],'QUARTILE.INC':[2,2,a=>quart(a,true)],'QUARTILE.EXC':[2,2,a=>quart(a,false)],
@@ -268,39 +305,52 @@ const TablFunkcije=(()=>{
   AVEDEV:[1,255,a=>{const v=has(list(a)),m=mean(v);return mean(v.map(q=>abs(q-m)));}],DEVSQ:[1,255,a=>squares(has(list(a)))],
   SKEW:[1,255,a=>{const v=list(a),n=v.length;need(n>2,ERR.DIV);const s=sqrt(squares(v)/(n-1)),m=mean(v);need(s>0,ERR.DIV);return n/((n-1)*(n-2))*total(v.map(q=>((q-m)/s)**3));}],
   KURT:[1,255,a=>{const v=list(a),n=v.length;need(n>3,ERR.DIV);const s=sqrt(squares(v)/(n-1)),m=mean(v);need(s>0,ERR.DIV);return n*(n+1)/((n-1)*(n-2)*(n-3))*total(v.map(q=>((q-m)/s)**4))-3*(n-1)**2/((n-2)*(n-3));}],
-  'T.TEST':[4,4,tTest]
+  'T.TEST':[4,4,tTest],
+  'CHISQ.TEST':[2,2,a=>{const o=grid(a[0]),e=grid(a[1]);need(o.h===e.h&&o.w===e.w&&o.h*o.w>1,ERR.NA);const d=o.h>1&&o.w>1?(o.h-1)*(o.w-1):o.h*o.w-1,s=[];for(let i=0;i<o.uh;i++)for(let j=0;j<o.uw;j++){const u=num(o.at(i,j)),v=num(e.at(i,j));need(v!==0,ERR.DIV);need(v>0);s.push((u-v)**2/v);}free(d);return S.chiSf(total(s),d);}]
  });
  define({
   STANDARDIZE:[3,3,a=>{const s=num(a[2]);need(s>0);return (num(a[0])-num(a[1]))/s;}],
-  'NORM.DIST':[4,4,a=>{const x=num(a[0]),m=num(a[1]),s=num(a[2]);need(s>0);return bool(a[3])?S.normCdf((x-m)/s):density(x,m,s);}],'NORM.INV':[3,3,a=>{const p=num(a[0]),s=num(a[2]);need(p>0&&p<1&&s>0);return num(a[1])+s*S.normPpf(p);}],
-  'NORM.S.DIST':[2,2,a=>bool(a[1])?S.normCdf(num(a[0])):density(num(a[0]),0,1)],NORMSDIST:[1,1,a=>S.normCdf(num(a[0]))],'NORM.S.INV':[1,1,a=>{const p=num(a[0]);need(p>0&&p<1);return S.normPpf(p);}],
-  'T.DIST.2T':[2,2,a=>{const t=num(a[0]),d=trunc(num(a[1]));need(t>=0&&d>=1);return S.tTwo(t,d);}],'T.DIST.RT':[2,2,a=>{const d=trunc(num(a[1]));need(d>=1);return S.tCdf(-num(a[0]),d);}],TDIST:[3,3,a=>{const t=num(a[0]),d=trunc(num(a[1])),k=trunc(num(a[2]));need(t>=0&&d>=1&&(k===1||k===2));return S.tTwo(t,d)*k/2;}],
-  'T.INV':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>0&&p<1&&d>=1);return S.tPpf(p,d);}],'T.INV.2T':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>0&&p<=1&&d>=1);return S.tPpf(1-p/2,d);}],
-  'CHISQ.DIST.RT':[2,2,a=>{const x=num(a[0]),d=trunc(num(a[1]));need(x>=0&&d>=1);return S.chiSf(x,d);}],'F.DIST.RT':[3,3,a=>{const f=num(a[0]),p=trunc(num(a[1])),q=trunc(num(a[2]));need(f>=0&&p>=1&&q>=1);return S.fSf(f,p,q);}],
-  'BINOM.DIST':[4,4,a=>{const k=trunc(num(a[0])),n=trunc(num(a[1])),p=num(a[2]);need(k>=0&&k<=n&&n<=1e5&&p>=0&&p<=1);return bool(a[3])?upTo(k,i=>binom(i,n,p)):binom(k,n,p);}],
-  'POISSON.DIST':[3,3,a=>{const k=trunc(num(a[0])),m=num(a[1]);need(k>=0&&k<=5000&&m>=0);return bool(a[2])?upTo(k,i=>poisson(i,m)):poisson(k,m);}],
+  'NORM.DIST':[4,4,a=>{const x=num(a[0]),m=num(a[1]),s=num(a[2]);need(s>0);return bool(a[3])?S.normCdf((x-m)/s):density(x,m,s);}],'NORM.INV':[3,3,a=>{const p=num(a[0]),s=num(a[2]);need(p>0&&p<1&&s>0);spend(300);return num(a[1])+s*S.normPpf(p);}],
+  'NORM.S.DIST':[2,2,a=>bool(a[1])?S.normCdf(num(a[0])):density(num(a[0]),0,1)],NORMSDIST:[1,1,a=>S.normCdf(num(a[0]))],'NORM.S.INV':[1,1,a=>{const p=num(a[0]);need(p>0&&p<1);spend(300);return S.normPpf(p);}],
+  'T.DIST.2T':[2,2,a=>{const t=num(a[0]),d=trunc(num(a[1]));need(t>=0);free(d);return S.tTwo(t,d);}],'T.DIST':[3,3,a=>{const t=num(a[0]),d=trunc(num(a[1]));free(d);return bool(a[2])?S.tCdf(t,d):exp(S.lgamma((d+1)/2)-S.lgamma(d/2)-(d+1)/2*Math.log1p(t*t/d))/sqrt(d*PI);}],'T.DIST.RT':[2,2,a=>{const d=trunc(num(a[1]));free(d);return S.tCdf(-num(a[0]),d);}],TDIST:[3,3,a=>{const t=num(a[0]),d=trunc(num(a[1])),k=trunc(num(a[2]));need(t>=0&&(k===1||k===2));free(d);return S.tTwo(t,d)*k/2;}],
+  'T.INV':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>0&&p<1);return p<.5?-tInv(2*p,d):tInv(2*(1-p),d);}],'T.INV.2T':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>0&&p<=1);return tInv(p,d);}],
+  'CHISQ.DIST.RT':[2,2,a=>{const x=num(a[0]),d=trunc(num(a[1]));need(x>=0);free(d);return S.chiSf(x,d);}],
+  'CHISQ.DIST':[3,3,a=>{const x=num(a[0]),d=trunc(num(a[1]));need(x>=0);free(d);if(bool(a[2]))return 1-S.chiSf(x,d);need(x>0||d>1);return x===0?d===2?.5:0:exp((d/2-1)*log(x/2)-x/2-S.lgamma(d/2))/2;}],
+  'CHISQ.INV.RT':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>0&&p<=1);return p===1?0:upper(x=>S.chiSf(x,d),p,d);}],'CHISQ.INV':[2,2,a=>{const p=num(a[0]),d=trunc(num(a[1]));need(p>=0&&p<1);return p===0?0:upper(x=>S.chiSf(x,d),1-p,d);}],
+  'F.DIST.RT':[3,3,a=>{const f=num(a[0]),p=trunc(num(a[1])),q=trunc(num(a[2]));need(f>=0);free(p,q);return S.fSf(f,p,q);}],
+  'F.INV.RT':[3,3,a=>{const s=num(a[0]),p=trunc(num(a[1])),q=trunc(num(a[2]));need(s>0&&s<=1);return s===1?0:upper(x=>S.fSf(x,p,q),s,p,q);}],'F.INV':[3,3,a=>{const s=num(a[0]),p=trunc(num(a[1])),q=trunc(num(a[2]));need(s>=0&&s<1);return s===0?0:upper(x=>S.fSf(x,p,q),1-s,p,q);}],
+  
+  'BINOM.DIST':[4,4,a=>{const k=trunc(num(a[0])),n=trunc(num(a[1])),p=num(a[2]);need(k>=0&&k<=n&&n<=1e15&&p>=0&&p<=1);return bool(a[3])?binomTo(k,n,p):binom(k,n,p);}],
+  'BINOM.INV':[3,3,a=>{const n=trunc(num(a[0])),p=num(a[1]),q=num(a[2]);need(n>=0&&n<=1e15&&p>=0&&p<=1&&q>0&&q<1);return binomInv(n,p,q);}],
+  'NEGBINOM.DIST':[4,4,a=>{const f=trunc(num(a[0])),s=trunc(num(a[1])),p=num(a[2]);need(f>=0&&s>=1&&f+s<=1e15&&p>0&&p<1);return bool(a[3])?binomTo(s-1,f+s,p,true):s/(s+f)*binom(s,s+f,p);}],
+  'HYPGEOM.DIST':[5,5,a=>{const [k,n,M,N]=a.slice(0,4).map(v=>trunc(num(v)));need(k>=0&&n>=0&&M>=0&&N>0&&n<=N&&M<=N&&k<=min(n,M)&&k>=n+M-N&&N<=1e15);const f=i=>hyper(i,n,M,N),p=M/N;return !bool(a[4])?f(k):k>=min(n,M)?1:sumTo(f,k,n*p,n*p*(1-p));}],
+  'POISSON.DIST':[3,3,a=>{const k=trunc(num(a[0])),m=num(a[1]);need(k>=0&&k<=1e15&&m>=0);return bool(a[2])?sumTo(i=>poisson(i,m),k,m,m):poisson(k,m);}],
   'EXPON.DIST':[3,3,a=>{const x=num(a[0]),l=num(a[1]);need(x>=0&&l>0);return bool(a[2])?-Math.expm1(-l*x):l*exp(-l*x);}],
-  'CONFIDENCE.NORM':[3,3,a=>{const p=num(a[0]),s=num(a[1]),n=trunc(num(a[2]));need(p>0&&p<1&&s>0&&n>=1);return S.normPpf(1-p/2)*s/sqrt(n);}],'CONFIDENCE.T':[3,3,a=>{const p=num(a[0]),s=num(a[1]),n=trunc(num(a[2]));need(p>0&&p<1&&s>0&&n>=1);need(n>1,ERR.DIV);return S.tPpf(1-p/2,n-1)*s/sqrt(n);}]
+  'CONFIDENCE.NORM':[3,3,a=>{const p=num(a[0]),s=num(a[1]),n=trunc(num(a[2]));need(p>0&&p<1&&s>0&&n>=1);spend(300);return S.normPpf(1-p/2)*s/sqrt(n);}],'CONFIDENCE.T':[3,3,a=>{const p=num(a[0]),s=num(a[1]),n=trunc(num(a[2]));need(p>0&&p<1&&s>0&&n>=1);need(n>1,ERR.DIV);return tInv(p,n-1)*s/sqrt(n);}]
  },{each:true});
  same({STDEV:'STDEV.S',STDEVP:'STDEV.P',VAR:'VAR.S',VARP:'VAR.P',MODE:'MODE.SNGL',RANK:'RANK.EQ',PERCENTILE:'PERCENTILE.INC',QUARTILE:'QUARTILE.INC',COVAR:'COVARIANCE.P',PEARSON:'CORREL',FORECAST:'FORECAST.LINEAR',TTEST:'T.TEST',
-  NORMDIST:'NORM.DIST',NORMINV:'NORM.INV',NORMSINV:'NORM.S.INV',TINV:'T.INV.2T',CHIDIST:'CHISQ.DIST.RT',FDIST:'F.DIST.RT',BINOMDIST:'BINOM.DIST',POISSON:'POISSON.DIST',EXPONDIST:'EXPON.DIST',CONFIDENCE:'CONFIDENCE.NORM'});
+  NORMDIST:'NORM.DIST',NORMINV:'NORM.INV',NORMSINV:'NORM.S.INV',TINV:'T.INV.2T',CHIDIST:'CHISQ.DIST.RT',CHIINV:'CHISQ.INV.RT',FINV:'F.INV.RT',CHITEST:'CHISQ.TEST',CRITBINOM:'BINOM.INV',FDIST:'F.DIST.RT',BINOMDIST:'BINOM.DIST',POISSON:'POISSON.DIST',EXPONDIST:'EXPON.DIST',CONFIDENCE:'CONFIDENCE.NORM'});
+
+ // The older forms have no argument for a cumulative sum.
+ for(const [n,o,k] of [['HYPGEOMDIST','HYPGEOM.DIST',4],['NEGBINOMDIST','NEGBINOM.DIST',3]])define({[n]:[k,k,(a,x)=>J.FN.get(o).run([...a,false],x)]},{each:true});
 
  // SUBTOTAL leaves out other subtotals and rows hidden by a filter; 101 to 111 leave out all hidden rows (here hidden rows always come from a filter).
  const SUB=['AVERAGE','COUNT','COUNTA','MAX','MIN','PRODUCT','STDEV.S','STDEV.P','SUM','VAR.S','VAR.P'];
  define({SUBTOTAL:[2,255,(a,x)=>{
   const k=trunc(num(one(a[0])))%100,f=SUB[k-1];need(f,ERR.VALUE);const rows=[];
-  for(const g of a.slice(1)){need(g instanceof Area,ERR.VALUE);const s=g.m.sheets[g.si];for(let i=0;i<g.uh;i++)if(!s.hidden?.has(g.r+i))for(let j=0;j<g.uw;j++){const n=g.m.node(g.si,g.r+i,g.c+j);if(n&&!(n.ast?.t==='fn'&&n.ast.n==='SUBTOTAL'))rows.push([n.v]);}}
+  for(const g of a.slice(1)){need(g instanceof Area,ERR.VALUE);const s=g.m.sheets[g.si];spend(g.uh*g.uw);for(let i=0;i<g.uh;i++)if(!s.hidden?.has(g.r+i))for(let j=0;j<g.uw;j++){const n=g.m.node(g.si,g.r+i,g.c+j);if(n&&!(n.ast?.t==='fn'&&n.ast.n==='SUBTOTAL'))rows.push([n.v]);}}
   return J.FN.get(f).run([rows.length?new Arr(rows):new Arr([[null]])],x);
  },{volatile:true}]});
 
  // ---------- finance ----------
  // Signs as in Excel: money paid out is negative. type 1 means payments at the beginning of the period.
  const grow=(r,n)=>exp(n*Math.log1p(r)),annuity=(r,n)=>r===0?n:Math.expm1(n*Math.log1p(r))/r;
- const fv=(r,n,p,pv,t)=>-(pv*grow(r,n)+p*(1+r*t)*annuity(r,n)),pmt=(r,n,pv,f,t)=>-(pv*grow(r,n)+f)/((1+r*t)*annuity(r,n));
+ const fv=(r,n,p,pv,t)=>-(pv*grow(r,n)+p*(1+r*t)*annuity(r,n)),pmt=(r,n,pv,f,t)=>r>0?-(pv+f*grow(r,-n))/((1+r*t)*annuity(r,-n)*-1):-(pv*grow(r,n)+f)/((1+r*t)*annuity(r,n));
  const kind=(a,i)=>opt(a,i,0)?1:0;
  function interest(r,k,n,pv,f,t){need(k>=1&&k<n+1);if(k===1&&t)return 0;const i=fv(r,k-1,pmt(r,n,pv,f,t),pv,t)*r;return t?i/(1+r):i;}
  // Root of f near the guess: Newton's method, then a search for a change of sign from the guess outwards.
- function solve(f,guess,scale){
+ function solve(g,guess,scale,cost){
+  const f=r=>{spend(cost);return g(r);};
   const good=r=>Number.isFinite(r)&&r>-1&&abs(f(r))<=1e-8*scale;let r=guess;
   for(let i=0;i<60;i++){const y=f(r),h=max(1e-7,abs(r)*1e-7),d=(f(r+h)-f(r-h))/(2*h),s=r-y/d;if(!Number.isFinite(s)||s<=-1)break;if(abs(s-r)<1e-14*max(1,abs(s))){r=s;break;}r=s;}
   if(good(r))return r;
@@ -310,25 +360,29 @@ const TablFunkcije=(()=>{
  }
  const flows=g=>{const v=list([g]);need(v.some(q=>q>0)&&v.some(q=>q<0));return v;},npv=(r,v)=>total(v.map((q,i)=>q/(1+r)**i));
  const dated=(g,d)=>{const v=list([g]),t=list([d]).map(floor);need(v.length===t.length&&v.length>0&&t.every(q=>q>=t[0]));return [v,t.map(q=>(q-t[0])/365)];};
- const cumulative=(a,principal)=>{const [r,n,pv,s,e,t]=a.map(num);need(r>0&&n>0&&pv>0&&s>=1&&s<=e&&e<=n&&(t===0||t===1));let sum=0;const p=pmt(r,n,pv,0,t);for(let k=ceil(s);k<=floor(e);k++){const i=interest(r,k,n,pv,0,t);sum+=principal?p-i:i;}return sum;};
+ // The principal paid is the difference of two balances; a balance is the value of the payments still to come.
+ const cumulative=(a,principal)=>{
+  const [r,n,pv,from,to,t]=a.map(num),s=ceil(from),e=floor(to);need(r>0&&n>0&&pv>0&&from>=1&&from<=to&&to<=n&&(t===0||t===1));if(e<s)return 0;
+  const p=pmt(r,n,pv,0,t),left=k=>k===0?pv:-p*-annuity(r,k-n)||0,paid=left(e)-left(s-1);return principal?paid:p*(e-s+1)-paid;
+ };
  define({
   PMT:[3,5,a=>{const n=num(a[1]);need(n!==0);return pmt(num(a[0]),n,num(a[2]),opt(a,3,0),kind(a,4));}],
   IPMT:[4,6,a=>interest(num(a[0]),num(a[1]),num(a[2]),num(a[3]),opt(a,4,0),kind(a,5))],PPMT:[4,6,a=>{const [r,k,n,pv]=a.slice(0,4).map(num),f=opt(a,4,0),t=kind(a,5);return pmt(r,n,pv,f,t)-interest(r,k,n,pv,f,t);}],
   FV:[3,5,a=>fv(num(a[0]),num(a[1]),num(a[2]),opt(a,3,0),kind(a,4))],PV:[3,5,a=>{const r=num(a[0]),n=num(a[1]);return -(opt(a,3,0)+num(a[2])*(1+r*kind(a,4))*annuity(r,n))/grow(r,n);}],
   NPER:[3,5,a=>{const r=num(a[0]),p=num(a[1]),pv=num(a[2]),f=opt(a,3,0),t=kind(a,4);if(r===0){need(p!==0);return -(pv+f)/p;}const q=p*(1+r*t)/r,k=(q-f)/(pv+q);need(k>0);return log(k)/Math.log1p(r);}],
-  RATE:[3,6,a=>{const n=num(a[0]),p=num(a[1]),pv=num(a[2]),f=opt(a,3,0),t=kind(a,4);need(n>0);const r=solve(q=>-fv(q,n,p,pv,t)+f,opt(a,5,.1),abs(pv)+abs(f)+abs(p*n)||1);return abs(r)<1e-13?0:r;}],
+  RATE:[3,6,a=>{const n=num(a[0]),p=num(a[1]),pv=num(a[2]),f=opt(a,3,0),t=kind(a,4);need(n>0);const r=solve(q=>-fv(q,n,p,pv,t)+f,opt(a,5,.1),abs(pv)+abs(f)+abs(p*n)||1,30);return abs(r)<1e-13?0:r;}],
   SLN:[3,3,a=>{const n=num(a[2]);need(n!==0,ERR.DIV);return (num(a[0])-num(a[1]))/n;}],SYD:[4,4,a=>{const [c,s,n,k]=a.map(num);need(n>0&&k>=1&&k<=n);return (c-s)*(n-k+1)*2/(n*(n+1));}],
-  DDB:[4,5,a=>{const [c,s,n,k]=a.slice(0,4).map(num),r=min(1,opt(a,4,2)/n);need(c>=0&&s>=0&&n>0&&k>=1&&k<=n&&r>0);let left=c,d=0;for(let i=1;i<=k;i++){d=max(0,min(left*r,left-s));left-=d;}return d;}],
-  DB:[4,5,a=>{const [c,s,n,k]=a.slice(0,4).map(num),m=opt(a,4,12);need(c>0&&s>=0&&n>0&&k>=1&&m>=1&&m<=12&&k<=n+(m<12?1:0));const r=round(1-(s/c)**(1/n),3);let sum=c*r*m/12,d=sum;for(let i=2;i<=k;i++){d=i>n?(c-sum)*r*(12-m)/12:(c-sum)*r;sum+=d;}return d;}],
+  DDB:[4,5,a=>{const [c,s,n,k]=a.slice(0,4).map(num),r=min(1,opt(a,4,2)/n);need(c>=0&&s>=0&&n>0&&k>=1&&k<=n&&r>0);const left=c*(1-r)**(k-1);return max(0,min(left*r,left-s));}],
+  DB:[4,5,a=>{const [c,s,n,q]=a.slice(0,4).map(num),m=trunc(opt(a,4,12)),k=trunc(q);need(c>0&&s>=0&&n>0&&k>=1&&m>=1&&m<=12&&k<=n+(m<12?1:0));const r=round(1-(s/c)**(1/n),3);return k===1?c*r*m/12:c*(1-r*m/12)*(1-r)**(k-2)*r*(k>n?(12-m)/12:1);}],
   EFFECT:[2,2,a=>{const r=num(a[0]),n=trunc(num(a[1]));need(r>0&&n>=1);return (1+r/n)**n-1;}],NOMINAL:[2,2,a=>{const r=num(a[0]),n=trunc(num(a[1]));need(r>0&&n>=1);return n*((1+r)**(1/n)-1);}],
   CUMIPMT:[6,6,a=>cumulative(a,false)],CUMPRINC:[6,6,a=>cumulative(a,true)]
  },{each:true});
  define({
   NPV:[2,255,a=>{const r=num(one(a[0]));need(r!==-1,ERR.DIV);return total(list(a.slice(1)).map((v,i)=>v/(1+r)**(i+1)));}],
-  IRR:[1,2,a=>{const v=flows(a[0]);return solve(r=>npv(r,v),a[1]===undefined?.1:opt([one(a[1])],0,.1),total(v.map(abs)));}],
+  IRR:[1,2,a=>{const v=flows(a[0]);return solve(r=>npv(r,v),a[1]===undefined?.1:opt([one(a[1])],0,.1),total(v.map(abs)),5+5+12*v.length);}],
   MIRR:[3,3,a=>{const v=flows(a[0]),f=num(one(a[1])),r=num(one(a[2])),n=v.length;return (-npv(r,v.map(q=>max(q,0)))*(1+r)**(n-1)/npv(f,v.map(q=>min(q,0))))**(1/(n-1))-1;}],
   XNPV:[3,3,a=>{const r=num(one(a[0])),[v,t]=dated(a[1],a[2]);need(r>-1);return total(v.map((q,i)=>q/(1+r)**t[i]));}],
-  XIRR:[2,3,a=>{const [v,t]=dated(a[0],a[1]);flows(a[0]);return solve(r=>total(v.map((q,i)=>q/(1+r)**t[i])),a[2]===undefined?.1:num(one(a[2])),total(v.map(abs)));}]
+  XIRR:[2,3,a=>{const [v,t]=dated(a[0],a[1]);flows(a[0]);return solve(r=>total(v.map((q,i)=>q/(1+r)**t[i])),a[2]===undefined?.1:num(one(a[2])),total(v.map(abs)),5+12*v.length);}]
  });
 
  // Newer functions carry a prefix in the .xlsx file.

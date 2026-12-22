@@ -489,7 +489,7 @@ const StatJezgra=(()=>{
   if(bytes[0]===254&&bytes[1]===255)return as('utf-16be');
   try{return as('utf-8',true);}catch{return as('windows-1250');}
  }
- return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,nctCdf,nctLimits,tukeySf,tukeyPpf,
+ return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,lgamma,invert,nctCdf,nctLimits,tukeySf,tukeyPpf,
   mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,mannWhitney,wilcoxon,holm,kruskal,
   chiSquare,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,separator,parseTable,decode};
 })();

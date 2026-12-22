@@ -15,11 +15,26 @@ const TablJezgra=(()=>{
   VALUE:new XlError('#VALUE!','Formula očekuje drugu vrstu podatka, na primjer broj umjesto teksta.'),REF:new XlError('#REF!','Formula upućuje na ćeliju ili list kojeg više nema.'),
   NUM:new XlError('#NUM!','Rezultat se ne može izračunati s tim brojevima.'),NAME:new XlError('#NAME?','Nepoznat naziv funkcije ili raspona. Provjeri pravopis.'),
   NULL:new XlError('#NULL!','Rasponi se ne sijeku.'),
-  CIRC:new XlError('#CIKLUS!','Formula ovisi sama o sebi (kružna referenca).'),SPILL:new XlError('#VALUE!','Rezultat je više vrijednosti, a ćelija prikazuje jednu. Koristi npr. SUM ili INDEX.')};
- const CODES=new Map(Object.values(ERR).filter(e=>e!==ERR.SPILL).map(e=>[e.code,e]));
+  CIRC:new XlError('#CIKLUS!','Formula ovisi sama o sebi (kružna referenca).'),SPILL:new XlError('#VALUE!','Rezultat je više vrijednosti, a ćelija prikazuje jednu. Koristi npr. SUM ili INDEX.'),
+  BUSY:new XlError('#PREVIŠE!','Izračun je prevelik. Skrati raspone u formulama ili podijeli podatke u više tablica.')};
+ const CODES=new Map(Object.values(ERR).filter(e=>e!==ERR.SPILL&&e!==ERR.BUSY).map(e=>[e.code,e]));
  const isErr=v=>v instanceof XlError;
  class FormulaError extends Error{constructor(message,at=0){super(message);this.name='FormulaError';this.at=at;}}
  const fail=(m,at)=>{throw new FormulaError(m,at);};
+
+ // ---------- work limit ----------
+ // One unit is about one cell read. A formula may use CELL units and one recalculation TOTAL units (about two seconds), so neither a typed formula
+ // nor an opened file can freeze the page. The count depends only on the data, never on the speed of the device.
+ const WORK={cell:2e7,total:6e7},TEXT=32767;
+ class Stop{}
+ let used=0,start=0;
+ function spend(n){used+=n;if(used>WORK.total||used-start>WORK.cell)throw new Stop();}
+ // Every result of a function passes here: never NaN, Infinity or a text longer than a cell can hold.
+ function valid(v){
+  if(typeof v==='number')return Number.isFinite(v)?v:ERR.NUM;
+  if(typeof v==='string'){if(v.length>TEXT)return ERR.VALUE;if(v.length>99)spend(v.length>>4);}
+  return v;
+ }
 
  // ---------- addresses ----------
  function colName(c){let s='';for(c++;c>0;c=floor((c-1)/26))s=String.fromCharCode(65+(c-1)%26)+s;return s;}
@@ -215,7 +230,7 @@ const TablJezgra=(()=>{
   throw ERR.VALUE;
  }
  function scalarNumber(t){
-  t=t.trim();if(!t)return null;const pct=/%$/.test(t),n=toNumber(pct?t.slice(0,-1):t.replace(/^€\s*|\s*€$/g,''));
+  t=t.trim();if(!t||t.length>80)return null;const pct=/%$/.test(t),n=toNumber(pct?t.slice(0,-1):t.replace(/^€\s*|\s*€$/g,''));
   return n!==null?pct?n/100:n:readDate(t)?.v??null;
  }
  const str=v=>{if(isErr(v))throw v;return v===null||v===undefined?'':typeof v==='number'?general(v):v===true?'TRUE':v===false?'FALSE':v;};
@@ -237,7 +252,7 @@ const TablJezgra=(()=>{
  // ---------- ranges and arrays ----------
  class Area{ // a range on a sheet; uh and uw leave out the empty rest of whole columns and rows
   constructor(m,si,r,c,h,w){this.m=m;this.si=si;this.r=r;this.c=c;this.h=h;this.w=w;const s=m.sheets[si];this.uh=max(0,min(h,s.maxR+1-r));this.uw=max(0,min(w,s.maxC+1-c));}
-  at(i,j){return this.m.get(this.si,this.r+i,this.c+j);}
+  at(i,j){spend(1);return this.m.get(this.si,this.r+i,this.c+j);}
  }
  class Arr{constructor(rows){this.rows=rows;this.h=this.uh=rows.length;this.w=this.uw=rows[0]?.length||0;}at(i,j){return this.rows[i][j];}}
  const isGrid=v=>v instanceof Area||v instanceof Arr;
@@ -246,38 +261,38 @@ const TablJezgra=(()=>{
  // fn over single values; when an argument is a range the result is an array, element by element.
  function lift(x,args,fn){
   args=args.map(scalar);
-  const run=v=>{try{for(const a of v)if(isErr(a))return a;return fn(v,x);}catch(e){if(isErr(e))return e;throw e;}};
+  const run=v=>{try{for(const a of v)if(isErr(a))return a;return valid(fn(v,x));}catch(e){if(isErr(e))return e;throw e;}};
   if(!args.some(isGrid))return run(args);
   if(!x.native)x.arr=true;
   const g=args.filter(isGrid),size=(k,u)=>{const v=g.map(a=>a[k]>MAXC?a[u]:a[k]);return max(...v);},h=size('h','uh'),w=size('w','uw');
-  if(h*w>200000)return ERR.NUM;
+  if(h*w>200000)return ERR.NUM;spend(h*w*8);
   const pick=(a,i,j)=>{if(!isGrid(a))return a;const r=a.h===1?0:i,c=a.w===1?0:j;return r<a.h&&c<a.w?a.at(r,c):ERR.NA;};
   return new Arr(Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>run(args.map(a=>pick(a,i,j))))));
  }
 
  // ---------- evaluation ----------
- const finite=v=>Number.isFinite(v)?v:ERR.NUM;
- const OPS={'+':v=>finite(add(num(v[0]),num(v[1]))),'-':v=>finite(add(num(v[0]),-num(v[1]))),'*':v=>finite(num(v[0])*num(v[1])),
-  '/':v=>{const a=num(v[0]),b=num(v[1]);return b===0?ERR.DIV:finite(a/b);},'^':v=>power(num(v[0]),num(v[1])),'&':v=>str(v[0])+str(v[1]),
+ const OPS={'+':v=>valid(add(num(v[0]),num(v[1]))),'-':v=>valid(add(num(v[0]),-num(v[1]))),'*':v=>valid(num(v[0])*num(v[1])),
+  '/':v=>{const a=num(v[0]),b=num(v[1]);return b===0?ERR.DIV:valid(a/b);},'^':v=>power(num(v[0]),num(v[1])),'&':v=>str(v[0])+str(v[1]),
   '=':v=>order(v[0],v[1])===0,'<>':v=>order(v[0],v[1])!==0,'<':v=>order(v[0],v[1])<0,'>':v=>order(v[0],v[1])>0,'<=':v=>order(v[0],v[1])<=0,'>=':v=>order(v[0],v[1])>=0};
- const power=(a,b)=>a===0&&b===0?ERR.NUM:a===0&&b<0?ERR.DIV:finite(a**b);
+ const power=(a,b)=>a===0&&b===0?ERR.NUM:a===0&&b<0?ERR.DIV:valid(a**b);
  // x: {m: model, si: sheet, r, c, arr: set when a range was calculated element by element, native: inside a function that always does so}
  function ev(n,x){
   switch(n.t){
    case 'val':return n.v;
    case 'miss':return null;
    case 'ref':{const si=x.m.sheetOf(n.q.s,x.si);if(si<0)return ERR.REF;const [r1,c1,r2,c2]=box(n.q);return new Area(x.m,si,r1,c1,r2-r1+1,c2-c1+1);}
-   case 'name':{const a=x.m.names.get(n.n.toLowerCase());return a?ev(a,x):ERR.NAME;}
+   case 'name':{const a=x.m.names.get(n.n.toLowerCase());if(!a||x.deep>20)return ERR.NAME;spend(1);x.deep=(x.deep||0)+1;try{return ev(a,x);}finally{x.deep--;}}
    case 'neg':return lift(x,[ev(n.a,x)],v=>-num(v[0])||0);
    case 'pct':return lift(x,[ev(n.a,x)],v=>num(v[0])/100);
    case 'bin':return lift(x,[ev(n.a,x),ev(n.b,x)],OPS[n.o]);
   }
   const d=FN.get(n.n);if(!d)return ERR.NAME;
+  spend(15);
   try{
-   if(d.lazy)return d.run(n.args,x);
+   if(d.lazy)return valid(d.run(n.args,x));
    const y=d.native&&!x.native?{...x,native:true}:x,args=n.args.map(a=>ev(a,y));
    if(d.each)return lift(x,args,d.run);
-   const out=d.run(args.map(a=>a instanceof Area?a:scalar(a)),x);return typeof out==='number'?finite(out):out;
+   return valid(d.run(args.map(a=>{if(a instanceof Arr)spend(a.h*a.w);return a instanceof Area?a:scalar(a);}),x));
   }catch(e){if(isErr(e))return e;throw e;}
  }
  // Registers functions: {NAME:[min, max, run, options]}. max 0 is the same as min, 255 means any number of arguments.
@@ -289,7 +304,7 @@ const TablJezgra=(()=>{
  const KEY=MAXC,rawOf=e=>Array.isArray(e)?e[0]:e??null;
  class Model{
   constructor(book,{now=0,seed=1}={}){
-   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),maxR:-1,maxC:-1,ranges:[],hidden:new Set(s.hide||[])}));
+   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),cols:[],maxR:-1,maxC:-1,ranges:new Set(),hidden:new Set(s.hide||[])}));
    this.byName=new Map(this.sheets.map((s,i)=>[s.name.toLowerCase(),i]));this.names=new Map();
    for(const [n,f] of Object.entries(book.names||{}))try{this.names.set(n.toLowerCase(),parse('='+f));}catch{/* a name that cannot be read stays unknown */}
    this.users=new Map();this.volatile=new Set();const all=[];
@@ -297,13 +312,13 @@ const TablJezgra=(()=>{
    this.calc(all.filter(n=>n?.ast));
   }
   sheetOf(name,own){return name===null?own:this.byName.get(name.toLowerCase())??-1;}
-  node(si,r,c){return this.sheets[si]?.cells.get(r*KEY+c);}
+  node(si,r,c){const s=this.sheets[si];return r<LIMITS.rows?s?.cols[c]?.[r]:s?.cells.get(r*KEY+c);}
   get(si,r,c){const n=this.node(si,r,c);return n?n.v:null;}
   put(si,r,c,raw){
-   const s=this.sheets[si],k=r*KEY+c,old=s.cells.get(k);
+   const s=this.sheets[si],k=r*KEY+c,old=s.cells.get(k),place=n=>{if(r>=LIMITS.rows)return;const q=s.cols[c]??=[];while(q.length<r)q.push(undefined);q[r]=n;};
    if(old)this.release(old);
-   if(raw===null){s.cells.delete(k);return null;}
-   const n={si,r,c,k,v:raw,ast:null,deps:null};s.cells.set(k,n);if(r>s.maxR)s.maxR=r;if(c>s.maxC)s.maxC=c;
+   if(raw===null||raw===''){if(old){s.cells.delete(k);place(undefined);}return null;}
+   const n={si,r,c,k,v:typeof raw==='number'&&!Number.isFinite(raw)?ERR.NUM:raw,ast:null,deps:null,own:null,pass:0,ix:-1,low:0,on:false,done:false};s.cells.set(k,n);place(n);if(r>s.maxR)s.maxR=r;if(c>s.maxC)s.maxC=c;
    if(typeof raw==='string'){
     if(raw[0]==='='){try{n.ast=parse(raw);}catch{n.v=ERR.NAME;n.bad=true;}if(n.ast)this.connect(n);}
     else if(raw[0]==="'")n.v=raw.slice(1);
@@ -311,68 +326,76 @@ const TablJezgra=(()=>{
    return n;
   }
   connect(n){
-   n.deps=[];let vol=false;
-   const walk=(a,deep)=>{
+   n.deps=[];n.own=[];let vol=false;const seen=new Set();
+   const walk=a=>{
     if(a.t==='ref'){const si=this.sheetOf(a.q.s,n.si);if(si>=0)n.deps.push([si,...box(a.q)]);}
-    else if(a.t==='name'){const q=this.names.get(a.n.toLowerCase());if(q&&deep<20)walk(q,deep+1);}
-    else if(a.t==='fn'){if(FN.get(a.n)?.volatile)vol=true;a.args.forEach(q=>walk(q,deep));}
-    else{if(a.a)walk(a.a,deep);if(a.b)walk(a.b,deep);}
+    else if(a.t==='name'){const q=this.names.get(a.n.toLowerCase());if(q&&!seen.has(q)){seen.add(q);walk(q);}}
+    else if(a.t==='fn'){if(FN.get(a.n)?.volatile)vol=true;a.args.forEach(walk);}
+    else{if(a.a)walk(a.a);if(a.b)walk(a.b);}
    };
-   walk(n.ast,0);if(vol)this.volatile.add(n);
+   walk(n.ast);if(vol)this.volatile.add(n);
    for(const d of n.deps){
     if(d[1]===d[3]&&d[2]===d[4]){const id=d[0]+'/'+(d[1]*KEY+d[2]);let u=this.users.get(id);if(!u)this.users.set(id,u=new Set());u.add(n);}
-    else this.sheets[d[0]].ranges.push([d[1],d[2],d[3],d[4],n]);
+    else{const q=[d[1],d[2],d[3],d[4],n];this.sheets[d[0]].ranges.add(q);n.own.push([d[0],q]);}
    }
   }
   release(n){
    if(!n.deps)return;this.volatile.delete(n);
    for(const d of n.deps)if(d[1]===d[3]&&d[2]===d[4])this.users.get(d[0]+'/'+(d[1]*KEY+d[2]))?.delete(n);
-    else{const s=this.sheets[d[0]];s.ranges=s.ranges.filter(q=>q[4]!==n);}
+   for(const [si,q] of n.own)this.sheets[si].ranges.delete(q);
   }
   // changes: [[sheet, row, column, value]]
   set(changes){
-   const queue=changes.map(([si,r,c,raw])=>{const n=this.put(si,r,c,raw);return n||{si,r,c,k:r*KEY+c};}),dirty=new Set();
-   for(const n of this.volatile)queue.push(n);
+   const queue=changes.map(([si,r,c,raw])=>this.put(si,r,c,raw)||{si,r,c,k:r*KEY+c}),dirty=new Set();let steps=0;
+   const add=n=>{if(!dirty.has(n)){dirty.add(n);queue.push(n);}};
+   for(const n of [...queue])if(n.ast)dirty.add(n);for(const n of this.volatile)add(n);
    for(let i=0;i<queue.length;i++){
-    const n=queue[i];if(n.ast){if(dirty.has(n))continue;dirty.add(n);}
-    for(const u of this.users.get(n.si+'/'+n.k)||[])if(!dirty.has(u))queue.push(u);
-    for(const q of this.sheets[n.si].ranges)if(n.r>=q[0]&&n.r<=q[2]&&n.c>=q[1]&&n.c<=q[3]&&!dirty.has(q[4]))queue.push(q[4]);
+    const n=queue[i],s=this.sheets[n.si];for(const u of this.users.get(n.si+'/'+n.k)||[])add(u);
+    // With very many ranges it is quicker to recalculate everything than to look for what depends on what.
+    if((steps+=s.ranges.size)>2e7)return this.calc(this.sheets.flatMap(q=>[...q.cells.values()].filter(c=>c.ast)));
+    for(const q of s.ranges)if(n.r>=q[0]&&n.r<=q[2]&&n.c>=q[1]&&n.c<=q[3])add(q[4]);
    }
    this.calc([...dirty]);
   }
   // Order by dependency without recursion (Tarjan), so long chains do not overflow the stack; a group of more than one cell is a cycle.
   calc(list){
-   const dirty=new Set(list),index=new Map(),low=new Map(),on=new Set(),stack=[];let count=0;
-   const before=n=>{
-    const out=[];
-    for(const [si,r1,c1,r2,c2] of n.deps){
-     const s=this.sheets[si],h=min(r2,s.maxR)-r1+1,w=min(c2,s.maxC)-c1+1;
-     if(h*w>dirty.size){for(const q of dirty)if(q.si===si&&q.r>=r1&&q.r<=r2&&q.c>=c1&&q.c<=c2)out.push(q);}
-     else for(let r=r1;r<r1+h;r++)for(let c=c1;c<c1+w;c++){const q=s.cells.get(r*KEY+c);if(q&&dirty.has(q))out.push(q);}
+   const pass=this.pass=(this.pass||0)+1,stack=[],work=[];let count=0;used=start=0;
+   for(const n of list){n.pass=pass;n.ix=-1;n.on=n.done=false;}
+   // The next cell of this recalculation that the formula of f.n reads; one at a time, so long ranges take no memory.
+   const next=f=>{
+    for(;f.i<f.n.deps.length;f.i++,f.p=-1){
+     const [si,r1,c1,r2,c2]=f.n.deps[f.i],s=this.sheets[si];
+     if(f.p<0){f.p=0;f.h=max(0,min(r2,s.maxR)-r1+1);f.size=f.h*max(0,min(c2,s.maxC)-c1+1);f.wide=f.size>list.length;}
+     if(f.wide){while(f.p<list.length){const q=list[f.p++];used++;if(q.si===si&&q.r>=r1&&q.r<=r2&&q.c>=c1&&q.c<=c2)return q;}}
+     else while(f.p<f.size){const p=f.p++,q=this.node(si,r1+p%f.h,c1+floor(p/f.h));used++;if(q&&q.pass===pass&&q.ast)return q;}
+     if(used>WORK.total)throw new Stop();
     }
-    return out;
+    return null;
    };
-   for(const root of list){
-    if(index.has(root))continue;
-    const work=[];const enter=n=>{index.set(n,count);low.set(n,count++);stack.push(n);on.add(n);work.push([n,before(n),0]);};
-    enter(root);
-    while(work.length){
-     const top=work.at(-1),[n,deps]=top;
-     if(top[2]<deps.length){const q=deps[top[2]++];if(!index.has(q))enter(q);else if(on.has(q))low.set(n,min(low.get(n),index.get(q)));continue;}
-     work.pop();if(work.length){const up=work.at(-1)[0];low.set(up,min(low.get(up),low.get(n)));}
-     if(low.get(n)!==index.get(n))continue;
-     const group=[];let q;do{q=stack.pop();on.delete(q);group.push(q);}while(q!==n);
-     if(group.length>1||deps.includes(n))for(const g of group){g.v=ERR.CIRC;g.arr=false;}
-     else this.run(n);
+   const enter=n=>{n.ix=n.low=count++;stack.push(n);n.on=true;work.push({n,i:0,p:-1,h:0,size:0,wide:false,self:false});};
+   try{
+    for(const root of list){
+     if(root.ix>=0)continue;
+     enter(root);
+     while(work.length){
+      const f=work.at(-1),n=f.n,q=next(f);
+      if(q){if(q===n)f.self=true;else if(q.ix<0)enter(q);else if(q.on)n.low=min(n.low,q.ix);continue;}
+      work.pop();if(work.length){const up=work.at(-1).n;up.low=min(up.low,n.low);}
+      if(n.low!==n.ix)continue;
+      const group=[];let g;do{g=stack.pop();g.on=false;group.push(g);}while(g!==n);
+      if(group.length>1||f.self)for(const g of group){g.v=ERR.CIRC;g.arr=false;g.done=true;}
+      else this.run(n);
+     }
     }
-   }
+   }catch(e){if(!(e instanceof Stop))throw e;for(const n of list)if(!n.done){n.v=ERR.BUSY;n.arr=false;}}
   }
   run(n){
-   const x={m:this,si:n.si,r:n.r,c:n.c,arr:false,native:false};let v=scalar(ev(n.ast,x));
-   n.arr=x.arr;if(isGrid(v))v=ERR.SPILL;n.v=v===null||v===undefined?0:v;
+   const x={m:this,si:n.si,r:n.r,c:n.c,arr:false,native:false};let v;start=used;n.arr=false;n.done=true;
+   try{v=scalar(ev(n.ast,x));}catch(e){if(!(e instanceof Stop))throw e;n.v=ERR.BUSY;if(used>WORK.total)throw e;return;}
+   n.arr=x.arr;if(isGrid(v))v=ERR.SPILL;n.v=v===null||v===undefined?0:typeof v==='number'&&!Number.isFinite(v)?ERR.NUM:v;
   }
   // One formula outside the cells (preview, criteria).
-  evaluate(f,si=0,r=0,c=0){const v=scalar(ev(parse(f),{m:this,si,r,c,arr:false,native:true}));return isGrid(v)?v:v??0;}
+  evaluate(f,si=0,r=0,c=0){used=start=0;try{const v=scalar(ev(parse(f),{m:this,si,r,c,arr:false,native:true}));return isGrid(v)?v:typeof v==='string'?v:valid(v??0);}catch(e){if(e instanceof Stop)return ERR.BUSY;throw e;}}
  }
 
  // ---------- basic functions; the rest is in tablfunkcije.js ----------
@@ -416,7 +439,7 @@ const TablJezgra=(()=>{
  function spread(x,c,pick){const a=scalar(pick(1)),b=scalar(pick(2));return table(x,[c,a,b].filter(isGrid),(i,j)=>{const q=cell(c,i,j);if(isErr(q))return q;try{return cell(bool(q)?a:b,i,j)??0;}catch(e){if(isErr(e))return e;throw e;}});}
  function rescue(n,x,bad){const v=scalar(ev(n[0],x));if(!isGrid(v))return bad(v)?ev(n[1],x)??0:v;const e=scalar(ev(n[1],x));return table(x,[v],(i,j)=>{const q=v.at(i,j);return bad(q)?cell(e,i,j)??0:q;});}
 
- return {LIMITS,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,follow,renameSheet,
+ return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,follow,renameSheet,
   fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,Model};
 })();
 if(typeof module!=='undefined')module.exports=TablJezgra;
