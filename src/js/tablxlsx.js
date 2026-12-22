@@ -298,9 +298,10 @@ const TablXlsx=(()=>{
   return {book:{sheets:[{name:'List1',cells}],styles,names:{}},lost:long?['Tekst duži od '+L.text+' znakova je skraćen.']:[]};
  }
  // Values as text with tabs or semicolons: numbers in full precision with a decimal comma, dates as shown.
+ // The text of a date comes from the number format of the file, which may hold any characters, so it is guarded like text.
  function valueText(v,style){return typeof v==='number'?F.isDate(style?.n)?F.show(v,style.n).text:J.general(v):F.show(v).text;}
  function writeCsv(book,si,m=new J.Model(book)){
-  const s=book.sheets[si],out=[];for(const [a,e] of Object.entries(s.cells)){const [r,c]=J.parseAddr(a),v=m.get(si,r,c);if(v===null)continue;const t=valueText(v,book.styles[Array.isArray(e)?e[1]:0]);(out[r]??=[])[c]=typeof v==='number'?t:Format13.csvCell(t);}
+  const s=book.sheets[si],out=[];for(const [a,e] of Object.entries(s.cells)){const [r,c]=J.parseAddr(a),v=m.get(si,r,c);if(v===null)continue;const x=book.styles[Array.isArray(e)?e[1]:0],t=valueText(v,x);(out[r]??=[])[c]=typeof v==='number'&&!F.isDate(x?.n)?t:Format13.csvCell(t);}
   return '\ufeff'+Array.from(out,r=>Array.from(r||[],q=>q??'').join(';')).join('\r\n')+'\r\n';
  }
  // Reads a file by its content, not by its name.

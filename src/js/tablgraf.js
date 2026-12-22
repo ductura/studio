@@ -86,7 +86,9 @@ const TablGraf=(()=>{
 
  // ---------- drawing ----------
  function ticks(lo,hi,n){
-  if(!(hi>lo)){const d=Math.abs(lo)*.1||1;lo-=d;hi+=d;}const raw=(hi-lo)/n,e=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*e).find(k=>k>=raw*.999),out=[];
+  // Values that differ only in the last binary digits (0,3 and 0,1+0,2) count as equal: a step that small would never reach the end.
+  if(!(hi-lo>Math.max(Math.abs(lo),Math.abs(hi))*1e-8+1e-300)){const d=Math.abs(lo)*.1||1;lo-=d;hi+=d;}if(!Number.isFinite(hi-lo))return [lo,0,hi];
+  const raw=(hi-lo)/n,e=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*e).find(k=>k>=raw*.999),out=[];
   for(let i=Math.floor(lo/step+1e-9);i<=Math.ceil(hi/step-1e-9);i++)out.push(Number((i*step).toPrecision(12)));return out;
  }
  const wording=(list,share)=>{const k=share?100:1,d=Math.min(8,Math.max(...list.map(v=>{const t=String(Number((v*k).toPrecision(10)));return /e-/.test(t)?8:(t.split('.')[1]||'').length;})));return v=>Math.abs(v*k)>=1e12?J.general(v*k):F.show(J.round(v*k,d),'#,##0'+(d?'.'+'0'.repeat(d):'')).text+(share?' %':'');};

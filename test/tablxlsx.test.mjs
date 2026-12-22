@@ -91,7 +91,10 @@ test('CSV i zalijepljen tekst: hrvatski i engleski zapis, navodnici, formule sam
   assert.deepEqual(grid('=1+1;2', { formulas: false }), [["'=1+1", 2]], 'formula iz CSV-a ostaje tekst');
   const cp = Uint8Array.from([...'Ime;Grad\r\n', 0x8a, ...'ime;Zagreb'].map((q) => (typeof q === 'string' ? q.charCodeAt(0) : q))); assert.equal((await T.read(cp)).book.sheets[0].cells.A2, 'Šime');
   const { book } = await T.read(file), csv = T.writeCsv(book, 0); assert.match(csv, /^\ufeffIzmišljena prodaja papirnice\r\nDatum;Artikl;Količina;Cijena;Iznos\r\n05\.01\.2026\.;Bilježnica;12;1,35;16,2\r\n/); assert.match(csv, /\r\n;;;Ukupno;113,75\r\n/);
-  assert.match(T.writeCsv({ sheets: [{ name: 'a', cells: { A1: "'=1+1", B1: -2 } }], styles: [{}] }, 0), /'=1\+1;-2/, 'tekst nalik formuli u drugom programu ostaje tekst'); await fails(bytes(''), /prazna/); await fails(bytes('a\0b'), /tekstualna/);
+  assert.match(T.writeCsv({ sheets: [{ name: 'a', cells: { A1: "'=1+1", B1: -2 } }], styles: [{}] }, 0), /'=1\+1;-2/, 'tekst nalik formuli u drugom programu ostaje tekst'); 
+  const dated = { sheets: [{ name: 'a', cells: { A1: [46000, 1] } }], styles: [{}, { n: '"=cmd;" d.m.yyyy.' }] };
+  assert.equal(T.writeCsv(dated, 0), '\ufeff"\'=cmd; 9.12.2025."\r\n', 'tekst iz formata datuma ne postaje formula ni novi stupac');
+  await fails(bytes(''), /prazna/); await fails(bytes('a\0b'), /tekstualna/);
   const t = performance.now(); await T.read(bytes(' '.repeat(3e6) + 'x;1')); assert.ok(performance.now() - t < 3000);
 });
 

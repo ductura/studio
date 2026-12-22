@@ -118,3 +118,10 @@ test('.xlsx: slika uz grafikon i vrsta koje ovdje nema prijavljuju se, a naslov 
   edit('xl/charts/chart2.xml', (t) => t.replaceAll('lineChart', 'radarChart')); edit('xl/drawings/drawing1.xml', (t) => t.replace('</xdr:wsDr>', '<xdr:oneCellAnchor><xdr:pic/></xdr:oneCellAnchor></xdr:wsDr>'));
   const { book: b, lost } = await read(); assert.equal(b.sheets[0].charts.length, 1); assert.ok(lost.includes('Slike i oblici nisu preneseni.')); assert.ok(lost.includes('1 grafikon nije prenesen jer je vrste koje ovdje nema.'));
 });
+
+test('os ima konačan broj oznaka i kad se vrijednosti razlikuju samo u zadnjoj binarnoj znamenci', () => {
+  for (const [lo, hi] of [[0.3, 0.1 + 0.2], [1, 1 + 2 ** -52], [1e13, 1e13 + 1], [7, 7]]) {
+    const t = JSON.parse(run(ctx, `JSON.stringify(TablGraf.ticks(${lo},${hi},4))`));
+    assert.ok(t.length >= 2 && t.length <= 20 && t[0] < lo && t.at(-1) > hi, `${lo} ${hi}: ${t}`);
+  }
+});
