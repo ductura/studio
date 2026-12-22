@@ -214,3 +214,14 @@ test('P-003: iconEl gradi istu ikonu kao icon, bez HTML niza, i odbija nepoznat 
     for (const id of ['"><img>', 'nema', '', null, undefined, 3]) assert.throws(() => iconEl(id), /icon/);
   } finally { if (before === undefined) delete globalThis.document; else globalThis.document = before; }
 });
+
+test('licence dodataka: svaki kotač, Pyodide i ugrađene biblioteke imaju puni tekst', () => {
+  const t = rd('THIRD-PARTY-NOTICES.md'), dio = t.slice(t.indexOf('## Licence dodataka za Python'));
+  const odjeljak = (n) => { const i = dio.indexOf('\n## ' + n); assert.ok(i >= 0, n); return dio.slice(i + 1, i + 120000); };
+  const kotaci = [...rd('src/js/py-dodaci.js').matchAll(/ime:'([^']+?)-(\d[^-]*)-[^']*\.whl'/g)];
+  assert.ok(kotaci.length >= 13);
+  for (const [, ime, inacica] of kotaci) assert.match(odjeljak(ime.replace('python_dateutil', 'python-dateutil') + ' ' + inacica.replace(/\.post\d+$/, '')), /^## [^\n]+\n\n(`{3,}\n|Tekst je isti)/, ime);
+  assert.match(odjeljak('Pyodide 314.0.8'), /Mozilla Public License Version 2\.0[\s\S]*Exhibit A/);
+  assert.match(odjeljak('CPython 3.14.2'), /PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2/);
+  for (const n of ['musl', 'libffi', 'zlib', 'bzip2', 'XZ Utils', 'Zstandard', 'LLVM libc++', 'FreeType', 'Qhull', 'pybind11', 'Raqm', 'LibTIFF', 'libwebp', 'Independent JPEG Group', 'Anti-Grain']) odjeljak(n);
+});
