@@ -60,11 +60,15 @@ test('kemija: vrijednosti koje prikazana slika ne ispisuje javljaju se jednim re
   const texts = (f) => { const s = first('chem'); s.mol = { atoms: [], bonds: [] }; f(s); assert.ok(Pro10.valid('chem', s)); return S.hidden('chem', s).map((q) => q.text).join('|'); };
   const calc = (id, o) => (s) => { const k = CALCS.findIndex((c) => c.id === id); s.show = 2; s.lab.k = k; s.lab.vals = { [id]: { ...Object.fromEntries(CALCS[k].fields.map((f) => [f[0], f[3] === 'preset' ? 1 : f[2]])), ...o } }; };
   const eq = (f) => (s) => { s.show = 1; f(s.eq); };
-  for (const f of [calc('slaba', { p2: 8 }), calc('slaba', { n: 1, p3: 11 }), calc('krutina', { f: 'Xx', c: 0.2 }), calc('pufer', { m: 3 }), calc('razrjedivanje', { V1: 7 }),
+  for (const f of [calc('slaba', { p2: 8 }), calc('slaba', { n: 1, p3: 11 }), calc('slaba', { n: 1, p2: 8 }), calc('slaba', { n: 2, p3: 11 }), calc('krutina', { f: 'Xx', c: 0.2 }), calc('pufer', { m: 3 }), calc('razrjedivanje', { V1: 7 }),
     eq((e) => { e.given[1] = { u: 0, v: 5, c: 0.1 }; }), eq((e) => { e.given[0].c = 0.3; }), eq((e) => { e.given = []; }), eq((e) => { e.text = 'H2 -> O2'; e.m = 4; }),
     (s) => { s.title = M; }, (s) => { s.show = 3; s.lab.t = { ...s.lab.t, t: 0, pk: [3] }; }]) assert.match(texts(f), line, String(f));
-  for (const f of [calc('slaba', { n: 1, p2: 8 }), calc('pufer', { t: 1, m: 3 }), calc('krutina', { c: 0.2 }), calc('razrjedivanje', { c1: 6 }), eq((e) => { e.given[0] = { u: 5, v: 20, c: 0.3 }; }),
+  for (const f of [calc('pufer', { t: 1, m: 3 }), calc('krutina', { c: 0.2 }), calc('razrjedivanje', { c1: 6 }), eq((e) => { e.given[0] = { u: 5, v: 20, c: 0.3 }; }),
     (s) => { s.title = 'Kofein'; }, (s) => { s.show = 3; s.lab.t = { ...s.lab.t, V: 30 }; }]) assert.doesNotMatch(texts(f), line, String(f));
+  // Izvagana masa: dok slika ispisuje iskorištenje, ne javlja se; kad ga nema (nula množine, nepoznata molarna masa), javlja se.
+  const weighed = (given, extra = {}) => eq((e) => Object.assign(e, { text: 'H2 + O2 -> H2O', given, p: 0, m: 4, ...extra }));
+  assert.doesNotMatch(texts(weighed([{ u: 3, v: 1, c: 0.1 }])), line);
+  for (const f of [weighed([{ u: 3, v: 0, c: 0.1 }]), weighed([]), weighed([{ u: 3, v: 1, c: 0.1 }], { text: 'Uu + O2 -> UuO2' })]) assert.match(texts(f), line);
   // Popis naziva koje studio daje bilješci prati kemui.js.
   const { MOLECULES, EQUATIONS } = exports.kemui;
   for (const [name] of [...MOLECULES, ...EQUATIONS, ['Nova molekula']]) assert.doesNotMatch(texts((s) => { s.title = name; }), line, name);

@@ -114,7 +114,7 @@ for (const [width, height] of sizes) {
       for (const tool of ['Odaberi', 'Naboj +', 'Atom', 'Prsten', 'Obriši']) for (const scrolled of [false, true]) {
         await press(tool);
         for (const [i, at] of [await atomAt(0), await mid(3), [590, 318], await atomAt(1)].entries()) {
-          await page.evaluate((down) => { for (const e of [document.querySelector('#dialog'), document.querySelector('#contents')]) e.scrollTop = down ? 1e5 : 0; window.pressed.length = 0; }, scrolled);
+          await page.evaluate((down) => { for (const e of [document.querySelector('#dialog'), document.querySelector('#contents')]) e.scrollTop = down ? 1e5 : 0; poruka(''); window.pressed.length = 0; }, scrolled);
           await page.waitForTimeout(30);
           const b = await canvas.boundingBox(), p = [b.x + at[0] * b.width / 600, b.y + at[1] * b.height / 360];
           // Uz pomaknutu ploču kanvas može biti izvan zaslona ili ispod zaglavlja; tada ga prst ne može ni dodirnuti.
@@ -212,6 +212,26 @@ for (const [width, height] of sizes) {
     await field('Vrsta titracije').selectOption({ label: 'Slaba baza s jakom kiselinom' }); assert.match(await area.textContent(), /pH = 5,28/);
     await tap(58 + 526 * 12.5 / 40, 200); assert.match(await area.textContent(), /V = 12,\d+ mL, pH = 9,2\d/);
     await page.screenshot({ path: join(out, `kemija_${name}_titracija.png`) });
+
+    // Upisano, a još nepotvrđeno (bez Entera i izlaska iz polja), ostaje kad se studio odmah zatvori ili se stranica napušta.
+    const leave = {
+      Esc: () => page.keyboard.press('Escape'),
+      X: () => page.locator('#close').click(),
+      'drugi studio': () => page.evaluate(() => startPro10('chem')),
+      'napuštanje stranice': () => page.evaluate(() => dispatchEvent(new Event('pagehide'))),
+    };
+    for (const [i, [how, go]] of Object.entries(leave).entries()) {
+      const id = await page.evaluate(() => doc.id), here = () => page.evaluate((k) => docs.get(k).strokes.filter((x) => x.media?.kind === 'pro10').at(-1).media.state, id);
+      const back = async () => { if (how === 'napuštanje stranice') return; await page.evaluate(async (k) => { useDoc(docs.get(k), 'ink'); await openPro10('chem'); }, id); await page.waitForSelector('.kemModes'); };
+      await press('Jednadžba'); await eq.fill(`H2 + O2 -> H2O${' '.repeat(i + 1)}+ N2`); await go(); await page.waitForTimeout(80);
+      assert.equal((await here()).eq.text, `H2 + O2 -> H2O${' '.repeat(i + 1)}+ N2`, how + ': jednadžba'); await back();
+      await press('Otopine'); await field('Koncentracija c (mol/L)').fill(`0,0${i + 2}`); await go(); await page.waitForTimeout(80);
+      assert.equal((await here()).lab.vals.slaba.c, (i + 2) / 100, how + ': broj'); await back();
+    }
+    // Odbijen broj ne prolazi prešutno u bilježnicu.
+    await press('Otopine'); await field('Koncentracija c (mol/L)').fill('abc'); await field('Koncentracija c (mol/L)').press('Enter'); await press('Postupak u bilježnicu');
+    assert.match(await page.locator('.proAlert10, #trakaPoruka').first().textContent(), /Ispravi označeno polje/);
+    await field('Koncentracija c (mol/L)').fill('0,01'); await field('Koncentracija c (mol/L)').press('Enter'); await press('Titracija');
 
     // 9. Veličina dodirnih površina i vodoravni pomak u sva četiri prikaza.
     for (const t of ['Struktura', 'Jednadžba', 'Otopine', 'Titracija']) {

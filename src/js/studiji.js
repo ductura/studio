@@ -176,22 +176,23 @@ const Studiji=(()=>{
  // Names the studio gives a chemistry note (MOLECULES and EQUATIONS of kemui.js, compared by test/skriveno.test.mjs).
  const chemNames=['Nova molekula','Acetilsalicilna kiselina','Etanol','Octena kiselina','Paracetamol','Kofein','L-alanin','Glicin, zwitterion','Limunska kiselina','L-askorbinska kiselina','β-D-glukopiranoza','trans-but-2-en','Kolesterol','Taloženje barijeva sulfata','Izgaranje propana','Permanganat i željezo(II)','Dikromat i jodid','Permanganat i vodikov peroksid (polureakcije)','Permanganat i sulfit u lužnatom (polureakcije)','Fotosinteza'];
  // The equation and calculator scripts load with the chemistry group; without them nothing is taken to be printed.
- const chemSolved=e=>typeof KemFormula!=='undefined'&&(e.mode?KemFormula.redox(e.a,e.b,e.base):KemFormula.balance(e.text)).ok;
+ const chemSolved=e=>{if(typeof KemFormula==='undefined')return null;const q=e.mode?KemFormula.redox(e.a,e.b,e.base):KemFormula.balance(e.text);return q.ok?q:null;};
  // Values of the chosen calculator that its picture does not print: all of them when there is no result, otherwise those it skips.
  const chemLabUnseen=s=>{
   if(typeof KemOtopina==='undefined')return Object.keys(s.lab.vals).length>0;
   const c=KemOtopina.CALCS[s.lab.k],stored=s.lab.vals[c.id];if(!stored)return false;
   const changed=key=>{const f=c.fields.find(q=>q[0]===key);return f[3]!=='preset'&&stored[key]!==f[2];};
   try{c.run(stored);}catch{return c.fields.some(f=>changed(f[0]));}
-  if(c.id==='slaba')return stored.n<1&&changed('p2')||stored.n<2&&changed('p3');
+  if(c.id==='slaba')return changed('p2')||changed('p3');
   if(c.id==='pufer')return !stored.t&&changed('m');
   return c.id==='razrjedivanje'&&changed(['V1','c1','V2','c2'][stored.x]);
  };
  // Amounts and the weighed mass that the picture of the equation does not show.
  const chemEqUnseen=(e,solved)=>{
-  const typed=e.given.some(g=>g.u===0&&g.v!==1||g.u!==5&&g.c!==.1),counted=e.given.some(g=>g.u&&g.v>0);
-  // Without a solved equation the picture shows no amounts at all.
-  return typed||(solved?e.m>0&&!counted:e.m>0||e.given.some(g=>g.u));
+  const typed=e.given.some(g=>g.u===0&&g.v!==1||g.u!==5&&g.c!==.1),used=e.given.some(g=>g.u);
+  // Without a solved equation the picture shows no amounts at all, and without a yield not the weighed mass.
+  const am=solved&&used?KemFormula.amounts(solved,e.given,e.m>0?{p:Math.min(e.p,solved.right.length-1),m:e.m}:null):null;
+  return typed||used&&!am?.ok||e.m>0&&!am?.result;
  };
  const chem=s=>{
   const e=s.eq,noEq={mode:0,text:'',a:'',b:'',base:false,given:[],p:0,m:0},typed=e.mode?[e.a,e.b]:[e.text];

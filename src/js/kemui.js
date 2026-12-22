@@ -117,23 +117,28 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  }
  function number(parent,title,val,min,max,fn){
   // A text field: a number field drops the decimal comma in a browser with an English interface and reads "0,5" as 5.
-  const l=el('label',title,parent,'sigValue10'),f=el('input','',l),shown=()=>String(val).replace('.',',');f.type='text';f.inputMode=min<0?'text':'decimal';f.autocomplete='off';f.value=shown();f.setAttribute('aria-label',title);
+  const l=el('label',title,parent,'sigValue10'),f=el('input','',l),shown=()=>String(val).replace('.',',');f.type='text';f.inputMode=min<0?'text':'decimal';f.autocomplete='off';f.value=shown();f.setAttribute('aria-label',title);f.dataset.broj='';
+  // The text that was last taken or refused.
+  let done=f.value;const read=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.');return /^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;};
   f.onkeydown=e=>{if(e.key==='Enter')f.blur();};
   // A refused number stays in its field with the reason under it until that field gets a good one.
   const key=s.show+':'+s.lab.k+':'+title;let note=null;
-  const mark=why=>{note?.remove();note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);};
+  const mark=why=>{note?.remove();f.setAttribute('aria-invalid','true');note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);};
   const refuse=why=>{v.refused.set(key,{text:f.value,why,val});mark(why);note.scrollIntoView({block:'nearest'});};
   const kept=v.refused.get(key);if(kept?.val===val){f.value=kept.text;mark(kept.why);}else v.refused.delete(key);
-  f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;
+  f.onchange=()=>{done=f.value;const x=read();
    // "1.000" is a thousand for some and one for others (the studio itself prints ten thousand as "10.000").
    if(/^-?[1-9]\d{0,2}\.\d{3}$/.test(f.value.trim())){const typed=f.value.trim();refuse('„'+typed+'” nije jasan broj. Upiši '+typed.replace('.',',')+' ili '+typed.replace('.','')+'.');return;}
-   if(!fin(x,min,max)){refuse((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');return;}v.refused.delete(key);note?.remove();report('');fn(x);};return f;
+   if(!fin(x,min,max)){refuse((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');return;}v.refused.delete(key);note?.remove();f.removeAttribute('aria-invalid');report('');fn(x);};
+  // While the screen stays (a hidden tab), a half-typed number is left in its field.
+  f.settle=final=>{if(f.value===done)return;if(!final&&(!fin(read(),min,max)||/[.,eE-]$/.test(f.value.trim())))return;f.onchange();};
+  return f;
  }
  function select(parent,title,options,value,fn){const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;}
  let caret=null;
  function field(parent,title,val,fn){
   const l=el('label',title,parent,'f10field'),f=el('input','',l);f.type='text';f.value=val;f.maxLength=600;f.autocapitalize='off';f.autocomplete='off';f.spellcheck=false;f.setAttribute('autocorrect','off');f.setAttribute('aria-label',title);
-  f.onfocus=()=>{caret=f;};f.onchange=f.onblur=()=>{if(f.value===val)return;val=f.value;fn(val);};f.onkeydown=e=>{if(e.key==='Enter')f.blur();};return f;
+  f.onfocus=()=>{caret=f;};f.onchange=f.onblur=()=>{if(f.value===val)return;val=f.value;fn(val);};f.onkeydown=e=>{if(e.key==='Enter')f.blur();};f.settle=()=>f.onchange();return f;
  }
  function check(parent,title,val,fn){const l=el('label','',parent,'kemCheck'),f=el('input','',l);f.type='checkbox';f.checked=val;f.setAttribute('aria-label',title);el('span',title,l);f.onchange=()=>fn(f.checked);}
  const more=(title,open=false)=>{const d=el('details','',panel,'stkMore');el('summary',title,d);d.open=open||opened.has(title);d.ontoggle=()=>{d.open?opened.add(title):opened.delete(title);};return d;};
@@ -244,7 +249,9 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   outputs(true);
  }
  function outputs(table2){
-  const r=line(panel);button(r,'Postupak u bilježnicu',()=>insert());button(r,'Izvezi PNG',()=>canvas10('chem',s,2400).toBlob(b=>{if(b)download(b,fileName(s,'png'));}));if(table2)button(r,'Izvezi CSV',()=>saveCsv(s));
+  // What leaves the studio must not pass over a refused number in silence.
+  const r=line(panel),out=(name,fn)=>button(r,name,()=>{if(!Broj13.refused(panel,report))fn();});
+  out('Postupak u bilježnicu',insert);out('Izvezi PNG',()=>canvas10('chem',s,2400).toBlob(b=>{if(b)download(b,fileName(s,'png'));}));if(table2)out('Izvezi CSV',()=>saveCsv(s));
   light(panel);
  }
  const assume=t=>el('small',t,panel,'stkNote');
@@ -384,7 +391,10 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   change('Veza',m=>{let a=d.i;if(a<0){m.atoms.push(S.atom(d.x0,d.y0,e2));a=m.atoms.length-1;}let b=q.i;if(b<0){m.atoms.push(S.atom(q.x,q.y,e2));b=m.atoms.length-1;}S.connect(m,a,b,type[1],type[2]);});
  };
  refresh();repaint();
- return ()=>{current=false;clearTimeout(later);area.removeEventListener('pointerdown',press,true);area.removeEventListener('click',release,true);area.removeEventListener('pointercancel',abort,true);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ const stop=()=>{current=false;clearTimeout(later);area.removeEventListener('pointerdown',press,true);area.removeEventListener('click',release,true);area.removeEventListener('pointercancel',abort,true);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ // Typed text that no `change` has delivered yet is saved before the screen changes hands (Esc, X, another studio, leaving the page).
+ stop.settle=final=>{for(const f of panel.querySelectorAll('input'))f.settle?.(final);};
+ return stop;
 }
 const opened=new Set(),NOTHING='Ploča je prazna. Prvo nacrtaj molekulu.';
 const fileName=(s,ext)=>(['Struktura','Jednadzba','Otopina','Titracija'][s.show])+'.'+ext;
