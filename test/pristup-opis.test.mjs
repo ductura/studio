@@ -3,10 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { loadModules } from './pomocno/moduli.mjs';
+
+const { Pro10 } = loadModules().exports.pro10; // stvarni studiji, pa opis čita isti rub kao crtež
 
 // Samo prvi omot datoteke: ostatak pri učitavanju dira DOM.
 const source = readFileSync(new URL('../src/js/pristup13.js', import.meta.url), 'utf8');
-const P = vm.runInNewContext(source.slice(source.indexOf('var Pristup13='), source.indexOf('\n})();') + 7) + '\nPristup13', { hemWidth: (p) => (p.d < 150 ? 76 : p.hem) });
+const P = vm.runInNewContext(source.slice(source.indexOf('var Pristup13='), source.indexOf('\n})();') + 7) + '\nPristup13', { Pro10 });
 const raw = /\b(yaw|pitch|zoom|true|false|da cut|single|inside|selected|mask|tolH|idx|vp|sel|cols|step|bpm|points|parts|wires|notes|layers|levels|shots|files|pieces|hide|kind|shape|seq)\b/;
 const say = (key, state) => {
   const t = P.sazetak(key, state);

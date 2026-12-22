@@ -1,5 +1,4 @@
 'use strict';
-/* global hemWidth -- iz fields10.js, učitan kad se otvori Modni dizajn */
 // Pristupačnost V13 (P-024 do P-035). Učitava se pred pwa12.js.
 var Pristup13=(()=>{
  const broj=n=>Number(Number(n).toFixed(2)).toLocaleString('hr-HR');
@@ -16,7 +15,7 @@ var Pristup13=(()=>{
  const OPIS={
   code:s=>'datoteke '+imena(s.files)+'. Otvorena je '+s.files[s.i].name+'.',
   cinema:s=>'kadrovi '+s.shots.map(q=>q.name+' ('+q.sec+' s)').join(', ')+'. Odabran je '+s.shots[s.i].name+'.',
-  fashion:s=>{const p=s.pieces[s.i];return 'modela '+s.pieces.length+'. Odabran je '+p.name+': duljina '+p.d+', rukav '+p.sleeve+', struk '+p.waist+', širina ruba '+(typeof hemWidth==='function'&&hemWidth(p)<p.hem?hemWidth(p)+' (ograničena, upisano '+p.hem+')':p.hem)
+  fashion:s=>{const p=s.pieces[s.i],w=(typeof Pro10==='undefined'?null:Pro10.get('fashion')?.hemWidth)?.(p)??p.hem;return 'modela '+s.pieces.length+'. Odabran je '+p.name+': duljina '+p.d+', rukav '+p.sleeve+', struk '+p.waist+', širina ruba '+(w<p.hem?w+' (ograničena, upisano '+p.hem+')':p.hem)
    +', tkanina '+['jednobojna','pruge','karirana','točkice','kose linije'][p.print]+', ovratnik '+['okrugli','V izrez','četvrtasti'][p.neck]+'.';},
   anatomy:s=>['kostur','obris','vlastita slika'][s.layer]+(s.hide?', oznaka '+s.points.length+', nazivi su skriveni.'
    :', oznake '+imena(s.points)+'.'+(s.points[s.i]?' Odabrana je '+s.points[s.i].name+'.':'')),

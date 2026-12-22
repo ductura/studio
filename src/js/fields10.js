@@ -524,6 +524,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  }
  gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
 });
+if(typeof Pro10!=='undefined')Pro10.get('fashion').hemWidth=hemWidth;// opis za čitač zaslona (pristup13.js) čita nacrtani rub
 // Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
 const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim().replace(/\s*\.+$/,'');
 const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
