@@ -395,7 +395,7 @@ function plainCopy8(d,back,run){
   const ask=run&&Pro10.hasData(payload(d)),label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
   const data=ask?Pro10.choose(b):null;
-  if(ask)el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',b);else Pro10.tell(d,b);
+  if(ask)el('small','Bez toga iz Statistike i Analize teksta izlaze samo slika i nalaz, a odgovori i prijepisi ostaju na uređaju.',b);else Pro10.tell(d,b);
   const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run(!data||data.checked);else{close();backup(d);}},'minor',b);go.disabled=true;
   yes.onchange=()=>{go.disabled=!yes.checked;};
   btn('Natrag',back||close,'primary',b);

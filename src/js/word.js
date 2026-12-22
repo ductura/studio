@@ -26,6 +26,14 @@ const WordFile=(()=>{
     const pr='<w:pStyle w:val="'+id+'"/>'+(b.style==='li'?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'')+(/^h[1-3]$/.test(b.style)?'<w:outlineLvl w:val="'+(Number(b.style[1])-1)+'"/>':'');
     return '<w:p><w:pPr>'+pr+'</w:pPr>'+b.runs.map(r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.u?'<w:u w:val="single"/>':'')+'</w:rPr><w:t xml:space="preserve">'+xml(r.text)+'</w:t></w:r>').join('')+'</w:p>';
  }
+ // {style:'table',head:[...],rows:[[...]]}: equal columns except the first ones given in `wide` (parts of the page width).
+ function grid({head,rows,wide}){
+   const n=head.length,part=wide||head.map(()=>1),sum=part.reduce((a,b)=>a+b,0),w=part.map(v=>Math.round(9360*v/sum));
+   const cell=(t,i,bold)=>'<w:tc><w:tcPr><w:tcW w:w="'+w[i]+'" w:type="dxa"/></w:tcPr>'+String(t).split('\n').map(q=>'<w:p><w:pPr><w:pStyle w:val="Normal"/><w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:rPr>'+(bold?'<w:b/>':'')+'<w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">'+xml(q)+'</w:t></w:r></w:p>').join('')+'</w:tc>';
+   const line=(r,bold)=>'<w:tr>'+(bold?'<w:trPr><w:tblHeader/></w:trPr>':'')+Array.from({length:n},(_,i)=>cell(r[i]??'',i,bold)).join('')+'</w:tr>';
+   const edge=['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="0" w:color="808080"/>').join('');
+   return '<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders>'+edge+'</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+w.map(v=>'<w:gridCol w:w="'+v+'"/>').join('')+'</w:tblGrid>'+line(head,true)+rows.map(r=>line(r)).join('')+'</w:tbl><w:p/>';
+ }
  function picture({width,height},n){
    const ratio=Math.min(5100000/width,7000000/height,19050);
    const size=' cx="'+Math.round(width*ratio)+'" cy="'+Math.round(height*ratio)+'"';
@@ -41,7 +49,7 @@ const WordFile=(()=>{
  }
  function create(blocks,art){
    const items=blocks.filter(b=>b.style!=='art');
-   const paragraphs=items.map(paragraph);
+   const paragraphs=items.map(b=>b.style==='table'?grid(b):paragraph(b));
    const drawings=(Array.isArray(art)?art.slice():art?[art]:[]).sort((a,b)=>(a.index??items.length)-(b.index??items.length));
    drawings.forEach((v,i)=>paragraphs.splice((v.index??items.length)+i,0,picture(v,i+1)));
    const entries={

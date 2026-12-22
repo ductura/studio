@@ -18,9 +18,9 @@ async function verifyProof(data,saved){
  const current=await proof7(data);
  return !!current&&current.root===saved.root&&current.format===saved.format&&current.count===saved.count&&JSON.stringify(current.checkpoints)===JSON.stringify(saved.checkpoints);
 }
-// What goes to someone else: the answers collected in a studio stay out unless `data` is chosen.
-async function sharedNote(d,data=false){const all=JSON.parse(JSON.stringify(payload(d)));return data||!Pro10.hasData(all)?all:Pro10.withoutData(all);}
-async function sealedNote(d,included=true){
+// What goes to someone else: the answers collected in a studio stay out unless `data` is chosen. 'own' is a copy the student keeps, with everything.
+async function sharedNote(d,data=false){const all=JSON.parse(JSON.stringify(payload(d)));return data==='own'||!Pro10.hasData(all)?all:data?Pro10.withData(all):Pro10.withoutData(all);}
+async function sealedNote(d,included='own'){
  const data=await sharedNote(d,included);
  const archive={format:'ductura-note-3',data,sha256:await digest(JSON.stringify(data)),proof:await proof7(data)};
  return new Blob([JSON.stringify(archive)],{type:'application/json'});
@@ -256,7 +256,7 @@ async function consent7(d){
  Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
- if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne odgovore.',box);
+ if(data)el('small','Bez toga primatelj vidi samo slike i nalaz, a ne odgovore ni prijepise.',box);
  // The fingerprint is that of the version that will be exported, so the choice comes before the request.
  async function prepare(){
    const mine=++turn;downloadReq.disabled=true;
@@ -287,7 +287,7 @@ function readConsent(d){
        if(v.format!=='ductura-accept-1'||req?.nonce!==v.nonce||req?.expires!==v.expires||req?.sha!==v.sha||v.sha!==await digest(JSON.stringify(await sharedNote(d,req.data===true))))throw Error();
        modal('Potvrda izvoza','connect');
        el('p','Prihvat odgovara ovom zahtjevu. Puna kopija sadrži i nacrte odgovora, sve korake dorade, obrisani tekst, skice, spremljene obrane, komentare i cijeli tijek mentorstva, nazive i otiske povezanih datoteka i ranije verzije. Datoteku nakon slanja nije moguće opozvati.');
-       if(Pro10.hasData(payload(d)))el('p',req.data===true?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice.':'Statistika je bez podataka: primatelj vidi slike i nalaz, a ne odgovore.');
+       if(Pro10.hasData(payload(d)))el('p',Pro10.sent(payload(d),req.data===true));
        const check=el('label'),yes=el('input','',check);yes.type='checkbox';el('span','Pristajem izvesti punu povijest ove verzije.',check);
        const save=btn('Izvezi punu povijest',async()=>{
           if(JSON.parse(localStorage.getItem('req7.'+d.id)||'null')?.nonce!==v.nonce){privacy7();return;}const frozen=await sharedNote(d,req.data===true);if(v.expires<Date.now()||await digest(JSON.stringify(frozen))!==v.sha){privacy7();return;}

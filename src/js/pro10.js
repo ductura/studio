@@ -58,21 +58,45 @@ const Pro10=(()=>{
    return out;
  }
  const hasData=v=>holders(v).length>0;
- // A copy without collected data. It throws when a state cannot be closed, so an export never falls back to the open one.
- async function withoutData(v){
-   const copy=structuredClone(v),list=holders(copy);
-   for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
+ const inside=at=>at.kind==='pro10'?at:at.pro;
+ const steps=(d,mode)=>(d?.strokes||[]).filter(s=>s.media?.kind==='pro10'&&s.media.mode===mode);
+ // A studio can save a step without what an earlier step already holds (`lean`, `whole`); this puts it back from the steps of the same work.
+ function whole(d,mode,state){const f=modules.get(mode)?.whole;return f?f(state,steps(d,mode).map(s=>s.media.state)):state;}
+ // The last step of a studio on each sheet (or its objects on the board when there is none): what the student sees now.
+ function newest(d,mode,list){
+   const last=new Map();for(const s of steps(d,mode))last.set(s.sheet,s.media.state);
+   return last.size?[...last.values()]:list.filter(q=>q[1]===mode).map(q=>inside(q[0]).state);
+ }
+ // A copy for someone else. `v` is the work or one record of the work `d`. A studio with `settle` first takes out of earlier steps
+ // what the last one no longer says. Without `data` every state is closed; it throws when one cannot be, so an export never falls
+ // back to the open one.
+ async function outgoing(v,d,data){
+   const own=holders(v),copy=structuredClone(v),list=holders(copy),last=new Map();
+   for(const mode of new Set(list.map(q=>q[1]))){if(!modules.has(mode))await Ucitavanje.studio(mode);last.set(mode,newest(d,mode,own));}
    for(const [i,[at,mode]] of list.entries()){
-     const own=at.kind==='pro10'?at:at.pro;own.state=modules.get(mode).closed(own.state);
-     if(own!==at)at.src=canvas10(mode,own.state).toDataURL('image/png');
+     const api=modules.get(mode),q=inside(at),was=inside(own[i][0]).state,now=last.get(mode);
+     // One record on its own gets the shared text first: filled in later, it would bring back what `settle` took out.
+     if(data&&v!==d)q.state=whole(d,mode,q.state);
+     if(api.settle&&!now.includes(was))q.state=api.settle(q.state,now);
+     if(!data)q.state=api.closed(q.state);
+     if(q!==at&&(!data||api.settle))at.src=canvas10(mode,q.state).toDataURL('image/png');
      if(i%25===24)await new Promise(r=>setTimeout(r));
    }
    return copy;
  }
- const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);};
+ const withoutData=(v,d=v)=>outgoing(v,d,false),withData=(v,d=v)=>outgoing(v,d,true);
+ const TELL={stats:'Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',coding:'Kopija sadrži i prijepise iz Analize teksta: riječi ispitanika, i iz ranijih koraka, prije zamjene imena.'};
+ const SENT={
+   stats:['Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.','Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.'],
+   coding:['Analiza teksta ide bez prijepisa: primatelj vidi slike i nalaz, a riječi ispitanika ostaju na uređaju.','Uključeni su prijepisi iz Analize teksta: primatelj vidi riječi ispitanika. Raniji koraci nose samo ono što i zadnji, bez imena koja si zamijenio.']
+ };
+ const kinds=d=>[...new Set(holders(d).map(q=>q[1]))];
+ const tell=(d,parent)=>{for(const k of kinds(d))el('p',TELL[k],parent);};
+ // What the recipient gets, in one text.
+ const sent=(d,data)=>kinds(d).map(k=>SENT[k][data?1:0]).join(' ');
  // The one choice, always unticked at first.
  function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,withData,whole,sent,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
@@ -103,8 +127,10 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const frames=prior.filter(s=>Papers.key(s)===n);
  const latest=()=>frames.at(-1)?.media.state;
  const stack=Pro10.stacks(frames);
- let latestText=JSON.stringify(latest()),deadline=0;
- let state=structuredClone(seedState||latest()||spec.initial());
+ // Steps of a studio with `lean` are saved without what earlier steps hold; two states are the same when nothing else differs.
+ const saved=()=>frames.map(f=>f.media.state),full=s=>s&&Pro10.whole(d,key,s),same=s=>JSON.stringify(s&&spec.lean?spec.lean(s):s);
+ let latestText=same(latest()),deadline=0;
+ let state=structuredClone(seedState||full(latest())||spec.initial());
  if(!Pro10.valid(key,state))return toast('Nije moguće otvoriti podatke studija.');
  const area=modal(name10(key),'pro10');
  const top=el('div','',area,'proTop10');
@@ -117,7 +143,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
-   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId);
+   const content=structuredClone(full(latest()));await addProBoard10(d,canvas10(key,content),key,content,boardId);
  },'',toolsTop);
  const done=btn('U bilježnicu',()=>{if(!ensure())return;close();showSheet(n);},'go10',toolsTop);
  const left=el('div','',area,'proLeft10'),view=el('div','',left,'proView10');
@@ -169,7 +195,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
       report('Ova izmjena nije spremljena. Studio čuva do 49 500 koraka skiciranja i 42 MB nekomprimirane povijesti za prijenos. Izvezi spremljeni rad i nastavi u novom dokumentu.');
       return false;
     }
-    size+=len;latestText=json;
+    size+=len;latestText=same(row.media.state);
     Pro10.advance(stack,frames.length,row.media.op);
     frames.push(row);d.strokes.push(row);cursor=frames.length-1;persist();
     if(size>38000000||d.strokes.length>=45000)report('Približavaš se granici za prijenos. Nekomprimirani rad zauzima '+(size/1000000).toFixed(1).replace('.',',')+' od 42 MB. Spremi kopiju.');
@@ -178,9 +204,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  function commit(label='Izmjena',op='change'){
    if(disposed||reviewing)return false;
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
-   const json=JSON.stringify(state);
-   if(op==='change'&&json===latestText){repaint();return true;}
-   const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
+   if(op==='change'&&same(state)===latestText){repaint();return true;}
+   const ok=add(Pro10.record(key,spec.lean?spec.lean(state,saved()):state,label,n,op));if(!ok)return false;
    sync();repaint();return true;
  }
  function ensure(){
@@ -202,8 +227,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  function restore(again){
    const {kept,redo}=stack;const j=again?redo.at(-1):kept.at(-2);
    if(j===undefined||reviewing)return;
-   state=structuredClone(frames[j].media.state);
-   if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(latest());
+   state=structuredClone(full(frames[j].media.state));
+   if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(full(latest()));
    mount();
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
@@ -211,7 +236,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!reviewing){reviewing=true;detach();fresh();}
    cursor=Math.min(frames.length-1,Math.max(0,i));sync();repaint();
  }
- function live(){halt();reviewing=false;cursor=frames.length-1;state=structuredClone(latest());mount();}
+ function live(){halt();reviewing=false;cursor=frames.length-1;state=structuredClone(full(latest()));mount();}
  function begin(){
    if(frames.length<2)return;
    playingNow=true;seek(cursor===frames.length-1?0:cursor);

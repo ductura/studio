@@ -17,12 +17,12 @@ const Privatnost12=(()=>{
    ['Dodaci za izvršavanje koda (ductura-dodatak-…)','Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite ili Python. Nema sadržaja korisnika i možeš je ukloniti.']
  ];
  const exports=[
-   ['Nešifrirana kopija (.json)','Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo, podaci iz Statistike i otisci. Nije šifrirana.'],
+   ['Nešifrirana kopija (.json)','Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo, podaci iz Statistike, prijepisi iz Analize teksta i otisci. Nije šifrirana.'],
    ['Šifrirana kopija (.dkopija)','Isto kao privatna kopija, ali šifrirano AES-GCM-om uz kod od 20 znakova. Kod se ne sprema nigdje.'],
-   ['Paket za Ducturu (.ductura)','Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Uz crtež iz AI alata ide i naziv alata, vrijeme i upit. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. Statistika ide kao slika i nalaz; podaci (odgovori) ulaze samo ako ih sam uključiš.'],
+   ['Paket za Ducturu (.ductura)','Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Uz crtež iz AI alata ide i naziv alata, vrijeme i upit. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. Statistika i Analiza teksta idu kao slika i nalaz; podaci (odgovori i prijepisi) ulaze samo ako ih sam uključiš.'],
    ['Završni rezultat, Odabrane faze, Obrana, Portfelj','Samostalni HTML s odabranim tekstom i slikama. Bez privatnog naziva projekta, vremena rada i komentara. Šalješ ga sam.'],
    ['Word, slika, OBJ, MIDI, CSV, IPYNB, SVG','Samo sadržaj tog rada u tom obliku, bez povijesti.'],
-   ['Potpuna reprodukcija (.json)','Cijeli rad s poviješću, tek nakon zahtjeva i prihvata primatelja. Statistika ide kao slika i nalaz; podaci (odgovori) ulaze samo ako ih sam uključiš.'],
+   ['Potpuna reprodukcija (.json)','Cijeli rad s poviješću, tek nakon zahtjeva i prihvata primatelja. Statistika i Analiza teksta idu kao slika i nalaz; podaci (odgovori i prijepisi) ulaze samo ako ih sam uključiš.'],
    ['Zahtjev i prihvat suglasnosti (.json)','Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada.']
  ];
  const fonts=[

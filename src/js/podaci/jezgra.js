@@ -4,7 +4,7 @@ import { Papers } from './papers.js';
 // `icon` gradi oznaku ikone iz sprite-a (id smije biti samo alfanumeričan, P-003); `digest` je SHA-256 teksta.
 // Klasične skripte ih i dalje zovu kao globale (most.js); tijela su ista kao u studio.js.
 // Zatvoreni popis id-jeva sprite-a u src/index.html (test/sigurnost.test.mjs provjerava da se podudara).
-export const ICON_IDS=new Set('anatomy arch arrow10 art back beams board7 book check cinema circle circuit close code copy cursor7 door down economy expand export fashion file free gouache graphic graphite grid image ink layers letters line link7 list lock magnet math measure measureSet minus7 model more music next open pan7 pause pen pin play plus quote rect redo repeat restore room search shrink split stats studios tech trash undo wall wash wave width'.split(' '));
+export const ICON_IDS=new Set('anatomy arch arrow10 art back beams board7 book check cinema circle circuit close code coding copy cursor7 door down economy expand export fashion file free gouache graphic graphite grid image ink layers letters line link7 list lock magnet math measure measureSet minus7 model more music next open pan7 pause pen pin play plus quote rect redo repeat restore room search shrink split stats studios tech trash undo wall wash wave width'.split(' '));
 export function icon(id){if(typeof id!=='string'||!/^[A-Za-z0-9]+$/.test(id)||!ICON_IDS.has(id))throw Error('icon');return '<svg class="ic '+id+'" aria-hidden="true"><use href="#i-'+id+'"/></svg>';}
 // Ista ikona kao icon(id), ali kao element (P-003): umeće se s append/prepend/replaceChildren, bez innerHTML.
 const SVG_NS='http://www.w3.org/2000/svg';

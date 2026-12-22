@@ -17,7 +17,7 @@ const leaks = (v) => /73219|Kvarner|Tajna|"vars"/.test(JSON.stringify(v));
 
 test('svaki studio s podacima zna dati prikaz bez njih', () => {
   const list = exports.studiji.list.filter((s) => s.data).map((s) => s.id);
-  assert.deepEqual(plain(list), ['stats']);
+  assert.deepEqual(plain(list), ['stats', 'coding']);
   for (const id of list) assert.equal(typeof Pro10.get(id).closed, 'function');
 });
 

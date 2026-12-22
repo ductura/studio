@@ -138,7 +138,7 @@ const Izvoz12=(()=>{
        const model=isModel(media),label=(media.label||'').slice(0,80);
        add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(media.ai?' · navedeno: iz AI alata':''),
          async included=>{
-           const cut=!included&&Pro10.held(media.mode,media.state),shown=cut?await Pro10.withoutData(media):media,data={source:source(shown),...told(media.ai)};
+           const held=Pro10.held(media.mode,media.state),cut=held&&!included,shown=held?await Pro10[cut?'withoutData':'withData'](media,d):media,data={source:source(shown),...told(media.ai)};
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
            return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),media.ai),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
          },events,media.ai);
@@ -182,9 +182,9 @@ const Izvoz12=(()=>{
        }else if(p.pro){
          const m={kind:'pro10',mode:p.pro.mode,state:p.pro.state};
          add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async included=>{
-           const cut=!included&&Pro10.held(m.mode,m.state),shown=cut?await Pro10.withoutData(m):m;
+           const held=Pro10.held(m.mode,m.state),cut=held&&!included,shown=held?await Pro10[cut?'withoutData':'withData'](m,d):m;
            const data={source:source(shown),...told(ai)},g=await geometry(m);if(g)data.geometry=g;
-           return {kind:'model',title:mark(name10(p.pro.mode)+' · model'+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',cut?await mediaShot(shown):p.src)]};
+           return {kind:'model',title:mark(name10(p.pro.mode)+' · model'+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',held?await mediaShot(shown):p.src)]};
          },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);
        }else if(p.src){
@@ -257,7 +257,7 @@ function izvoz12(d=doc){
  hnote.setAttribute('aria-live','polite');
  hnote.hidden=true;
  // Collected answers stay on the device unless the student includes them here.
- const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',foot,'izHint12');
+ const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike i Analize teksta izlaze samo slika i nalaz, a odgovori i prijepisi ostaju na uređaju.',foot,'izHint12');
  data.onchange=changed;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');

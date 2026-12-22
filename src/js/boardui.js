@@ -100,7 +100,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        const item=boardItem(sketchCanvas(strokes,0,1100),cx,cy,Math.min(460,w*.55)/z);
        const m=strokes.at(-1)?.media;
        if(m?.kind==='image'&&m.ai)item.ai=Board.mergeOrigin(m.ai,uid());
-       if(m?.kind==='pro10'&&Pro10.valid(m.mode,m.state))item.pro=structuredClone({mode:m.mode,state:m.state});
+       if(m?.kind==='pro10'&&Pro10.valid(m.mode,m.state))item.pro=structuredClone({mode:m.mode,state:Pro10.whole(note,m.mode,m.state)});
        p.remove();add(item);
      },'source7',p);
      const thumb=el('span','',b,'thumb');thumb.appendChild(sketchCanvas(strokes,0,144));el('span',note.name+' · '+id,b);

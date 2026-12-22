@@ -149,6 +149,13 @@ test('raniji koraci za druge: samo ono što kaže i zadnji', () => {
   const q = K.settle(s, [last]); assert.ok(K.valid(q)); assert.ok(!/Mark|Tajni|Split/.test(JSON.stringify(q))); assert.equal(q.docs[0].text, undefined); assert.equal(q.codes[0].name, 'Njegov posao'); assert.equal(K.settle(last, [last]), last);
 });
 
+test('jedan raniji korak izvezen zasebno (paket) ne vraća tekst koji je zamijenjen', () => {
+  const { s, d, code } = work('Marko: Radim u luci.\nMarko: Marko sam.'), c = code('Posao'); mark(s, d, c, 'Radim');
+  const first = K.lean(s, []), mid = structuredClone(s); mid.light = true; const last = structuredClone(s); K.replace(last, [['Marko', 'Osoba 1']]);
+  const now = K.lean(last, [first]), all = [first, K.lean(mid, [first]), now];
+  for (const q of all.slice(0, 2)) assert.ok(!/Marko|luci/.test(JSON.stringify(K.settle(K.whole(q, all), [now]))));
+});
+
 test('tuđi i oštećeni zapis se provjerava', () => {
   const good = plain(UI.initial()), bad = (f, base = good) => { const c = structuredClone(base); f(c); assert.equal(Pro10.valid('coding', c), false, String(f)); };
   assert.ok(Pro10.valid('coding', good)); for (const s of UI.example()) assert.ok(Pro10.valid('coding', plain(s)));

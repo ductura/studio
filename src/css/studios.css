@@ -1076,3 +1076,68 @@
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proLeft10{display:contents}
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
 }
+
+/* Analiza teksta (kodiranjeui.js) */
+#contents .kodTabs .f10action{flex:1 1 30%}
+#contents.kod .proTools10{justify-content:flex-start;margin-top:0}
+#contents.kod .kodTop{align-items:end}
+#contents.kod :is(.kodTop,.kodNew,.kodForm) label.f10field{display:grid;gap:5px;flex:1 1 190px;font-size:14px}
+#contents.kod label.f10field :is(select,input,textarea){width:100%;max-width:100%;min-height:44px}
+#contents.kod .kodNew,#contents.kod .kodForm{align-items:end;gap:8px}
+#contents.kod .proTools10>.statBox{width:100%}
+#dialog[data-page=pro10] #contents.kod .f10action{min-height:44px;font-size:14px}
+#contents.kod label.kodCheck{min-height:40px}
+#contents.kod label.kodCheck input{flex:none;width:20px;height:20px;min-height:0}
+#contents.kod .kodArea{min-height:72px;font-size:15px;line-height:1.45;resize:vertical}
+#contents.kod .kodPaste{min-height:200px}
+#contents.kod .kodTall{min-height:46dvh}
+#contents.kod .kodHint{margin:0;width:100%;font-size:14px;line-height:1.45;color:var(--c-c5c6c7)}
+.kodDemo{width:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border:1px solid var(--gold-66);border-radius:10px}
+#contents .kodDemo p{flex:1 1 220px;margin:0;font-size:14px;color:var(--gold)}
+.kodText{width:100%;min-width:0;display:grid;gap:4px}
+.kodPara{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 8px;align-items:start}
+#dialog[data-page=pro10] #contents.kod .kodN{min-width:44px;padding:0;color:var(--muted);background:none;border-color:transparent;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none}
+.kodBody{min-width:0;padding-top:4px}
+.kodWho{display:block;font-size:14px;color:var(--gold);user-select:none;-webkit-user-select:none}
+.kodAsks{color:var(--muted)}
+#contents .kodP{margin:0;font-size:17px;line-height:2;overflow-wrap:anywhere;cursor:text;user-select:text;-webkit-user-select:text;touch-action:auto;-webkit-tap-highlight-color:transparent}
+.kodSeg{padding-bottom:4px;background-repeat:no-repeat;background-size:100% 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.kodOn{background-color:var(--gold-4d)}
+.kodP ::selection{background:var(--gold-4d);color:var(--white)}
+.kodTag{user-select:none;-webkit-user-select:none}
+.kodTag::before{content:attr(data-n);margin:0 4px 0 1px;padding:1px 5px;border-radius:5px;background:#3a3d42;color:var(--white);font:600 12px/1 inherit;font-variant-numeric:tabular-nums;vertical-align:2px;font-size:12px}
+.kodChips,.kodPick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;user-select:none;-webkit-user-select:none}
+#dialog[data-page=pro10] #contents.kod .kodChip{display:inline-flex;align-items:center;gap:7px;min-height:40px;max-width:100%;padding:3px 10px 3px 5px;font-size:14px;text-align:left;border-radius:9px}
+#dialog[data-page=pro10] #contents.kod .kodChip[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:var(--gold-14)}
+.kodChip[aria-pressed=true] span:last-child::after{content:' ✓'}
+.kodNo{flex:none;min-width:26px;padding:5px 6px;border-radius:6px;color:var(--white);font-size:13px;font-weight:600;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.kodBox{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:6px 0 14px;padding:12px;border:1px solid var(--gold-66);border-radius:12px;background:var(--panel);user-select:none;-webkit-user-select:none}
+#contents .kodBox p{margin:0}
+#contents .kodQuote{font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+#contents .kodBox .kodEdges{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.kodBox .kodPick{margin:0}
+#contents.kod .kodTurn{justify-content:center;font-size:14px}
+#contents.kod .kodSpeaker{gap:4px 14px;align-items:end}
+#contents.kod .kodSpeaker label.f10field{flex:1 1 130px}
+.kodTree,.kodRead{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#dialog[data-page=pro10] #contents.kod .kodRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:6px 12px 6px 8px;text-align:left;font-size:15px}
+#dialog[data-page=pro10] #contents.kod .kodRow[aria-expanded=true]{border-color:var(--gold)}
+.kodRow span:not(.kodNo){min-width:0;overflow-wrap:anywhere}
+#contents .kodRow small{display:block;margin:2px 0 0;font-size:13px;line-height:1.35;color:var(--c-c5c6c7)}
+.kodCount{font-variant-numeric:tabular-nums;font-weight:600}
+#contents .kodForm2{padding:12px;border:1px solid var(--gold-66);border-radius:12px;background:var(--panel)}
+.kodHues{display:flex;flex-wrap:wrap;gap:6px}
+#dialog[data-page=pro10] #contents.kod .kodHue{min-width:44px;min-height:44px;padding:0 6px;color:var(--white);font-weight:600;border:2px solid transparent}
+#dialog[data-page=pro10] #contents.kod .kodHue[aria-pressed=true]{border-color:var(--white);color:var(--white)}
+#contents .kodRead h3{margin:10px 0 0;font-size:17px}
+.kodCite{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 0 12px;border-bottom:1px solid var(--white-15)}
+#contents .kodCite blockquote{margin:0;padding-left:12px;border-left:3px solid var(--gold-66);font-size:16px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-line;user-select:text;-webkit-user-select:text}
+.kodFrom{display:flex;align-items:center;gap:7px;font-size:14px}
+#contents .kodTable tbody th{min-width:128px;white-space:normal;overflow-wrap:anywhere}
+#contents .kodTable thead th{max-width:110px;white-space:normal;vertical-align:bottom}
+/* Bez slike tekst i kontrole imaju cijelu širinu, i na niskom vodoravnom telefonu. */
+@media(max-width:850px),(max-height:500px){
+ #dialog[data-page=pro10] #contents.kodWide{display:flex;flex-direction:column;align-items:stretch}
+ #dialog[data-page=pro10] #contents.kodWide .proLeft10{display:contents}
+ #dialog[data-page=pro10] #contents.kodWide :is(.proReplay10,.proInfo10){order:1}
+}

@@ -85,6 +85,8 @@ const SHELL = [
   'js/statjezgra.js',
   'js/statizvjestaj.js',
   'js/statistika.js',
+  'js/kodiranje.js',
+  'js/kodiranjeui.js',
   'js/tabljezgra.js',
   'js/tablformat.js',
   'js/tablfunkcije.js',

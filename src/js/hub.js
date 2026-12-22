@@ -162,10 +162,10 @@ async function curate(rows){
  update();
  btn('Odaberi ponovno',portfolio,'minor');
 }
-const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',beams:'Građevinarstvo',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija',stats:'Psihologija i društvene znanosti'};
+const classes7={tech:'Strojarstvo',arch:'Arhitektura',art:'Likovna akademija',circuit:'Elektrotehnika',beams:'Građevinarstvo',music:'Glazbena akademija',graphic:'Grafički fakultet',math:'Matematika',code:'Računarstvo',cinema:'Filmska akademija',fashion:'Tekstilni dizajn',anatomy:'Medicina',economy:'Ekonomija',stats:'Psihologija i društvene znanosti',coding:'Sociologija, politologija i novinarstvo'};
 function suggest7(text){
  const plain=Versions.fold(text);
- const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,beams:/\bstatik|nosac|resetk|(otporn|cvrst).* materijal|gradevin/,circuit:/struj|elekt|otporn/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,stats:/statisti|psiholog|sociolog|anket/,tech:/tehnick|stroj|koti|nacrt/};
+ const groups={code:/program|python|algorit|racunar/,arch:/tlocrt|arhitekt|zgrad/,beams:/\bstatik|nosac|resetk|(otporn|cvrst).* materijal|gradevin/,circuit:/struj|elekt|otporn/,art:/boj[ae]|slikar|kipar|likovn/,music:/notn|glazb|melod|skladb/,graphic:/tipograf|plakat|graficki/,math:/funkcij|matemati|geomet|parabol/,cinema:/animacij|film|kadar/,fashion:/modn|tekstil|kroj/,anatomy:/medicin|anatom/,economy:/ekonom|trosk|financ|rashod/,coding:/kvalitativ|intervju|kodiranj|transkript|prijepis razgov|analiz\w* (teksta|sadrzaja)|fokus.?grup/,stats:/statisti|psiholog|sociolog|anket/,tech:/tehnick|stroj|koti|nacrt/};
  return Object.keys(groups).find(k=>groups[k].test(plain))||'';
 }
 function templates(preset=null){
