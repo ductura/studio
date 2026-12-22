@@ -739,6 +739,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
+**Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Preostaje: Python kao dodatak.
+
 ### P-066 · P2 · Film i animacija: bez zvuka i izvoza videa
 
 **Problem i dokaz.** Kadrovi, redoslijed i trajanje postoje (fields10.js:216), ali sekvenca se ne može izvesti kao video ni uz zvuk.

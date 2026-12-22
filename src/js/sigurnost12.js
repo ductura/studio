@@ -13,7 +13,8 @@ const Privatnost12=(()=>{
    ['IndexedDB ductura.skice.v1','Bilješke, skice, platna, povijest izmjena, obrisani dijelovi, komentari mentora i uvezene datoteke (u bazi radova).'],
    ['IndexedDB ductura.skice.v1.recovery.v11','Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB).'],
    ['localStorage','Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka i geste (ključevi koji počinju s ductura.skice.v1, req7. i studio13.).'],
-   ['Predmemorija service workera (ductura-studio-…)','Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika.']
+   ['Predmemorija service workera (ductura-studio-…)','Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika.'],
+   ['Dodaci za izvršavanje koda (ductura-dodatak-…)','Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite. Nema sadržaja korisnika i možeš je ukloniti.']
  ];
  const exports=[
    ['Nešifrirana kopija (.json)','Cijeli rad: tekst, skice, obrisani dijelovi, nacrti, privatni komentari, mentorstvo, podaci iz Statistike i otisci. Nije šifrirana.'],
@@ -101,7 +102,7 @@ function onama12(){
  el('strong','Licenca aplikacije',box);el('small',Privatnost12.ownLicence,box);
  el('strong','Fontovi (SIL Open Font License 1.1)',box);
  for(const [name,copy,url] of Privatnost12.fonts){const row=el('div','',box,'priv12');el('strong',name,row);el('small',copy+' · '+url,row);}
- el('small','Fontovi su ugrađeni u aplikaciju. Puni tekst licence OFL 1.1 priložen je u datoteci THIRD-PARTY-NOTICES.md i u zaglavlju samostalnog HTML-a. Ostalih biblioteka trećih strana nema.',box);
+ el('small','Fontovi su ugrađeni u aplikaciju. Puni tekst licence OFL 1.1 priložen je u datoteci THIRD-PARTY-NOTICES.md i u zaglavlju samostalnog HTML-a. Neobavezni dodatak SQL koristi sql.js (MIT) i SQLite (javno dobro). Ostalih biblioteka trećih strana nema.',box);
  const actions=el('div','',box,'priv12Actions');
  btn('Privatnost',privatnost12,'minor',actions);
  if(typeof Pogreske13!=='undefined')btn('Zapis pogrešaka',()=>Pogreske13.show(),'minor',actions);
