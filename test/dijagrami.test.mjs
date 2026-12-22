@@ -169,3 +169,170 @@ test('tekst sučelja nema dugih crtica, a velik dijagram se dijeli na čitljive 
   assert.doesNotMatch(JSON.stringify([U.HELP, U.SOURCE, D.EXAMPLES.gen(), D.EXAMPLES.arg()]), /[–—]/);
   assert.deepEqual(plain(U.divide(500, 300, 600, 360, 0.66)), [1, 1]); assert.deepEqual(plain(U.divide(2400, 700, 600, 360, 0.66)), [3, 2]);
 });
+
+// ---- review findings ----
+const copy = (v) => structuredClone(plain(v));
+
+test('dva povezana elementa na istom mjestu crtaju se, sa svakom strelicom i vrstom', () => {
+  for (const tie of Object.keys(D.TIE)) for (let f = 0; f < 4; f++) {
+    const s = read('eko', 'O\nA\nB: jaka, prema središtu\nC\nD'), a = s.nodes[2], o = s.nodes[0];
+    const link = s.links.find((l) => l.a === a.id); link.t = tie; link.f = f;
+    const h = L.layout(s, M).hits.find((q) => q.id === a.id);
+    s.off[a.id] = [-Math.round(h.x + h.w / 2), -Math.round(h.y + h.h / 2)];
+    assert.ok(D.valid(s));
+    const l = L.layout(s, M);
+    assert.ok(l.box.every(Number.isFinite) && l.ops.every((q) => !q.pts || q.pts.every((p) => p.every(Number.isFinite))), tie + ' ' + f);
+    assert.ok(l.hits.some((q) => q.id === o.id));
+  }
+  for (const rel of Object.keys(D.RELATION)) {
+    const s = read('gen', 'A (m) + B (ž): brak\n  C (m)\n  E (ž)'), c = id(s, 'C'), e = id(s, 'E');
+    s.links.push({ id: 99, k: 'odnos', a: c, b: e, t: rel });
+    const l = L.layout(s, M), x = (n) => at(l, n)[0];
+    s.off[c] = [Math.round(x(e) - x(c)), 0];
+    assert.ok(L.layout(s, M).box.every(Number.isFinite), rel);
+  }
+});
+
+test('studio koji ne može nacrtati zapis ne ruši crtanje', () => {
+  let depth = 0; const said = [];
+  const c = { canvas: {}, save() { depth++; }, restore() { depth--; }, fillText: (t) => said.push(t), beginPath() {}, rect() {}, clip() {}, fillRect() {}, measureText: () => ({ width: 10 }) };
+  pro.register('slomljen', { initial: () => ({}), valid: () => true, mount: () => {}, paint: (q) => { q.save(); q.save(); throw Error('x'); } });
+  assert.doesNotThrow(() => pro.paint(c, 'slomljen', {}));
+  assert.equal(depth, 0, 'save i restore su u ravnoteži');
+  assert.match(said.join(' '), /nije moguće nacrtati/);
+});
+
+test('sva djeca para su u istom redu i kad partner jednoga ima dublje pretke', () => {
+  const s = read('gen', 'Edo (m) + Fani (ž)\n  Cvito (m) + Dora (ž)\n    Kata (ž)\nAnte (m) + Bara (ž)\n  Kruno (m) + =Kata\n  Klara (ž)\n  Kosta (m)');
+  const g = D.generations(s), row = (t) => g.get(id(s, t));
+  assert.deepEqual([row('Kruno'), row('Klara'), row('Kosta'), row('Kata')], [2, 2, 2, 2]);
+  assert.deepEqual([row('Ante'), row('Bara'), row('Cvito'), row('Edo')], [1, 1, 1, 0]);
+  apart(s, L.layout(s, M), 'obitelj');
+});
+
+test('brak među naraštajima završava i ostaje nacrtan', () => {
+  const s = read('gen', 'A (m) + B (ž)\n  C (m)\n    D (ž)\n  E (m) + =D\n    F (ž)');
+  assert.ok(D.valid(s));
+  apart(s, L.layout(s, M), 'među naraštajima');
+});
+
+// What the text does not fix (numbers of links and groups, order of links and twin pairs) is put in one order before comparing.
+// The order of siblings in trees and of the systems of an ecomap is part of the drawing, so it is kept.
+function canonical(s) {
+  const q = copy(s);
+  if (s.kind === 'gen') q.nodes.sort((a, b) => a.id - b.id);
+  else if (s.kind === 'eko') q.nodes.sort((a, b) => b.c - a.c);
+  else { const out = [], walk = (n) => { out.push(n); q.nodes.filter((k) => k.p === n.id).forEach(walk); }; q.nodes.filter((n) => !n.p).forEach(walk); q.nodes = out; }
+  if (s.kind === 'arg') { const groups = new Map(); for (const n of q.nodes) if (n.g) { if (!groups.has(n.g)) groups.set(n.g, groups.size + 1); n.g = groups.get(n.g); } }
+  for (const l of q.links) {
+    delete l.id;
+    if (l.k === 'par' && l.b && l.a > l.b) [l.a, l.b] = [l.b, l.a];
+    if (l.k === 'par') l.tw.sort((a, b) => a[0] - b[0]);
+    if (l.k === 'odnos' && l.a > l.b) [l.a, l.b] = [l.b, l.a];
+    if (l.k === 'veza' && l.a > l.b) { [l.a, l.b] = [l.b, l.a]; l.f = l.f % 3 ? 3 - l.f : l.f; }
+  }
+  q.links.sort((a, b) => a.k.localeCompare(b.k) || a.a - b.a || a.b - b.b);
+  q.groups = q.groups.map((g) => [...g].sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]);
+  return q;
+}
+const same = (s, label) => {
+  const r = D.fromText(s, D.toText(s));
+  assert.equal(r.error, undefined, label + ': ' + r.error + '\n' + D.toText(s));
+  assert.deepEqual(canonical(r.state), canonical(s), label + '\n' + D.toText(s));
+};
+
+test('nedirnut zapis ne mijenja činjenice: godine, veza bez središta, oznaka s razmakom', () => {
+  const gen = read('gen', 'A (m) + B (ž): brak 1970\n  C (m)');
+  for (const [t, y, z] of [['brak', '1970', '1990'], ['veza', '', '1990'], ['brak', 'oko 1950', '1950/51'], ['razvedeni', '1950,ž', 'poslije rata'], ['razdvojeni', '', '']]) {
+    const s = copy(gen); Object.assign(s.links[0], { t, y, z }); same(s, [t, y, z].join());
+  }
+  for (const [b, d, x] of [['oko 1950', '', false], ['1950/51', '2001.', true], ['1950,ž', '', false], ['', 'u ratu (?)', true], ['1950.', '', true]]) {
+    const s = copy(gen); Object.assign(s.nodes[0], { b, d, x }); same(s, [b, d, x].join());
+  }
+  const eko = read('eko', 'O\nA: jaka\nB: slaba'); eko.links.splice(0, 1); same(eko, 'bez veze');
+  const syn = read('syn', '[S [NP Ana] [VP čita]]'); syn.nodes[0].t = 'Imenska skupina'; same(syn, 'oznaka s razmakom');
+});
+
+// Random valid diagrams, built by the studio's own edits with awkward names and years.
+test('svaki valjan dijagram prolazi put u tekst i natrag bez promjene', () => {
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const one = (a) => a[rnd(a.length)];
+  const names = ['Ana', 'Ivo Horvat', 'Marija', 'Đurđa-Šimić', 'A: B', '(x)', 'x + y', '=Z', 'Ime #2', 'a, b', 'c\\d', 'Ana'];
+  const years = ['', '', '1950', '2001', 'oko 1950', '1950/51', '1950,ž', '1950.', 'r. 5', '? (možda)'];
+  for (const kind of ['gen', 'eko', 'arg', 'syn']) for (let i = 0; i < 150; i++) {
+    let s = D.EMPTY[kind]();
+    const apply = (...a) => { if (a[1] === 0 && !['person', 'branch', 'argument'].includes(a[0])) return; const r = D.edit(s, ...a); if (!r.error) s = r.state; };
+    for (let step = 0, to = 1 + rnd(14); step < to; step++) {
+      const n = s.nodes.length ? one(s.nodes) : { id: 0 }, m = s.nodes.length ? one(s.nodes) : { id: 0 };
+      if (kind === 'gen') {
+        const u = s.links.filter((l) => l.k === 'par'), l = u.length ? one(u) : null;
+        one([
+          () => apply('partner', n.id), () => apply('child', n.id), () => apply('child', n.id), () => apply('sibling', n.id), () => apply('parents', n.id), () => apply('person'),
+          () => n.id !== m.id && apply('relation', n.id, m.id, one(Object.keys(D.RELATION))),
+          () => n.id !== m.id && apply('pair', n.id, m.id),
+          () => apply('set', n.id, { t: one(names), s: one(['m', 'z', 'n']), b: one(years) }),
+          () => { const x = rnd(2) === 1; apply('set', n.id, { x, d: x ? one(years) : '' }); },
+          () => apply('set', n.id, { i: rnd(2) === 1 }),
+          () => l && l.b && apply('set', l.id, { t: one(Object.keys(D.COUPLE)), y: one(years), z: one(years) }),
+          () => apply('twin', n.id, rnd(3)), () => apply('house', n.id, rnd(3)), () => apply('remove', n.id), () => apply('order', n.id, one([-1, 1])),
+        ])();
+      } else if (kind === 'eko') {
+        const l = s.links.length ? one(s.links) : null;
+        one([
+          () => apply('system'), () => apply('system'), () => apply('set', n.id, { t: one(names) }), () => n.id !== m.id && apply('tie', n.id, m.id),
+          () => l && apply('set', l.id, { t: one(Object.keys(D.TIE)), f: rnd(4) }), () => l && apply('remove', l.id), () => apply('remove', n.id),
+        ])();
+      } else if (kind === 'arg') {
+        one([
+          () => apply('argument', n.id, one(['z', 'p'])), () => apply('argument', n.id, 'o'), () => apply('argument', n.id, 'z', true),
+          () => apply('set', n.id, { t: one(['Da.', '+ tako', '- ne', '& i', '! baš', 'a: b', 'Grad treba stabla.']) }), () => n.id && apply('remove', n.id),
+        ])();
+      } else {
+        const t = one(['NP', 'VP', 'N', 'Imenska skupina', 'X_i', 'a^', '[x]', 'čita', 'vrlo lijepu knjigu', 'c\\d']);
+        one([
+          () => apply('branch', n.id), () => apply('branch', n.id, true), () => apply('above', n.id), () => apply('set', n.id, { t }),
+          () => apply('triangle', n.id), () => apply('split', n.id), () => n.id && apply('remove', n.id),
+        ])();
+      }
+    }
+    // Words alone under a label that were edited into one leaf keep their triangle, as the studio draws them.
+    if (kind === 'syn') for (const n of s.nodes) { const k = D.kids(s, n.id); if (k.length === 1 && k[0].w && /\s/.test(k[0].t)) n.y = true; }
+    if (s.nodes.length && D.valid(s)) same(s, kind + ' ' + i);
+  }
+});
+
+test('jedan roditelj: crtica je u legendi i nestaje s jedinim djetetom', () => {
+  const s = read('gen', 'A (ž)\n  B (m)');
+  assert.ok(L.layout(s, M).legend.some((t) => /jedan .*roditelj/i.test(t)), L.layout(s, M).legend.join('; '));
+  const r = ok(D.edit(s, 'remove', id(s, 'B')));
+  assert.equal(r.state.links.length, 0);
+});
+
+test('veliki ručni pomaci ne čine raspored sporim', () => {
+  const s = D.EXAMPLES.gen();
+  s.nodes.forEach((n, i) => { s.off[n.id] = [i % 2 ? 20000 : -20000, 0]; });
+  assert.ok(D.valid(s));
+  const t = performance.now(); L.layout(s, M); const took = performance.now() - t;
+  assert.ok(took < 800, 'ms: ' + Math.round(took));
+});
+
+test('veliki ručni pomaci: kućanstva, odnosi i veze ostaju brzi', () => {
+  const gen = D.EXAMPLES.gen();
+  gen.nodes.forEach((n, i) => { gen.off[n.id] = [i % 2 ? 20000 : -20000, 0]; });
+  gen.groups = [gen.nodes.filter((_, i) => i % 3 === 0).map((n) => n.id), gen.nodes.filter((_, i) => i % 3 === 1).map((n) => n.id), gen.nodes.filter((_, i) => i % 3 === 2).map((n) => n.id)];
+  const eko = D.EXAMPLES.eko();
+  eko.nodes.forEach((n, i) => { eko.off[n.id] = [i % 2 ? 20000 : -20000, i % 3 ? 20000 : -20000]; });
+  for (const s of [gen, eko]) {
+    assert.ok(D.valid(s));
+    const t = performance.now(); L.layout(s, M); const took = performance.now() - t;
+    assert.ok(took < 800, s.kind + ' ms: ' + Math.round(took));
+  }
+});
+
+test('predloženi studio: statistika ima prednost pred dijagramima', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/js/hub.js', import.meta.url), 'utf8').match(/function suggest7[\s\S]*?\n}/)[0];
+  const suggest = new Function('Versions', `${src}; return suggest7;`)(X.versions);
+  assert.deepEqual(['Socijalna psihologija', 'Statistika za socijalni rad', 'Socijalni rad: genogram', 'Socijalni rad', 'Lingvistika', 'Filozofija'].map(suggest), ['stats', 'stats', 'diagrams', 'diagrams', 'diagrams', 'diagrams']);
+});

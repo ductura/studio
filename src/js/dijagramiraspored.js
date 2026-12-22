@@ -26,7 +26,7 @@ const wrap=(t,max,M,size)=>CrtezRaspored.wrap(t.split(/\s+/).map(w=>M(w,size)>ma
 // ---- lines with a meaning ----
 // Points at equal distances along a path, with the direction there.
 function along(pts,step){
- const out=[];let left=0;
+ const out=[];let left=0;if(!(step>0))return out;
  for(let i=1;i<pts.length;i++){
   const [x,y]=pts[i-1],[u,v]=pts[i],L=Math.hypot(u-x,v-y);if(L<1e-9)continue;const dx=(u-x)/L,dy=(v-y)/L;
   for(;left<=L;left+=step)out.push([x+dx*left,y+dy*left,dx,dy]);left-=L;
@@ -75,7 +75,8 @@ function route(a,b,walls,taken,start=0){
   let cost=Math.abs(bow)*.35;for(const [x,y] of pts){for(const w of walls)if(x>w.x0-5&&x<w.x1+5&&y>w.y0-5&&y<w.y1+5)cost+=w.own?9:30;cost+=3*Math.min(3,taken.get(square(x,y))||0);}
   if(!best||cost<best.cost-1e-9)best={cost,pts};
  }
- if(!best)return [[a.x,a.y],[b.x,b.y]];mark(taken,best.pts);return best.pts;
+ // Two elements on the same spot: a short stroke above them, so that the line can still be seen and picked.
+ if(!best)return [[a.x,a.y-a.r],[a.x,a.y-a.r-30]];mark(taken,best.pts);return best.pts;
 }
 
 // ---- genogram ----
@@ -93,7 +94,8 @@ function genogram(s,M,T,p,hits){
   mates.forEach((q,i)=>{if(!loose(q))return;const side=dir||(mates.length>1?(i?1:-1):map.get(id).s==='z'&&map.get(q).s!=='z'?-1:1);if(side<0)left.unshift(...expand(q,-1));else right.push(...expand(q,1));});
   return [...left,id,...right];
  }
- for(const u of unions)if(u.kids.length)blocks.push({g:g.get(u.kids[0][0]),u,ids:u.kids.flatMap(([k])=>expand(k))});
+ // Brothers and sisters share a row; only a marriage between generations can part them, and then each row has its own block.
+ for(const u of unions)for(const row of new Set(u.kids.map(([k])=>g.get(k))))blocks.push({g:row,u,ids:u.kids.filter(([k])=>g.get(k)===row&&!placed.has(k)).flatMap(([k])=>expand(k))});
  for(const n of [...s.nodes].sort((a,b)=>D.couplesOf(s,b.id).length-D.couplesOf(s,a.id).length))if(!placed.has(n.id))blocks.push({g:g.get(n.id),u:null,ids:expand(n.id)});
  const depth=s.nodes.length?Math.max(...g.values())+1:0,rows=Array.from({length:depth},(_,i)=>blocks.filter(b=>b.g===i));
  const blockOf=new Map(blocks.flatMap(b=>b.ids.map(id=>[id,b])));
@@ -213,7 +215,8 @@ function genogram(s,M,T,p,hits){
 }
 // A closed line around the members that goes around everybody else: cells of a grid are joined by free corridors, then traced.
 function outlineOf(ids,walls){
- const S=8,mine=walls.filter(w=>ids.includes(w.id)),rest=walls.filter(w=>!ids.includes(w.id)),x0=Math.min(...walls.map(w=>w.x0))-6*S,y0=Math.min(...walls.map(w=>w.y0))-6*S;
+ const span=k=>Math.max(...walls.map(w=>w[k+'1']))-Math.min(...walls.map(w=>w[k+'0']));
+ const S=Math.max(8,Math.ceil(Math.sqrt(span('x')*span('y')/40000))),mine=walls.filter(w=>ids.includes(w.id)),rest=walls.filter(w=>!ids.includes(w.id)),x0=Math.min(...walls.map(w=>w.x0))-6*S,y0=Math.min(...walls.map(w=>w.y0))-6*S;
  const W=Math.ceil((Math.max(...walls.map(w=>w.x1))-x0)/S)+6,H=Math.ceil((Math.max(...walls.map(w=>w.y1))-y0)/S)+6,on=new Uint8Array(W*H),no=new Uint8Array(W*H);
  const paint=(g,w,pad,v=1)=>{for(let j=Math.max(0,Math.floor((w.y0-pad-y0)/S));j<=Math.min(H-1,Math.floor((w.y1+pad-y0)/S));j++)for(let i=Math.max(0,Math.floor((w.x0-pad-x0)/S));i<=Math.min(W-1,Math.floor((w.x1+pad-x0)/S));i++)g[j*W+i]=v;};
  for(const w of rest)paint(no,w,3);
@@ -246,7 +249,7 @@ function genLegend(used,T){
  add('n','Spol nepoznat ili nije naveden',(p,x,y)=>p.line([[x,y-11],[x+11,y],[x,y+11],[x-11,y]],T.ink,1.6,{z:true,f:T.fill}));
  add('indeks','Indeksna osoba (o njoj je genogram)',(p,x,y)=>{p.circle(x,y,10,T.ink,1.4,T.fill);p.circle(x,y,6.5,T.ink,1.2,'none');});
  add('smrt','Umrla osoba',(p,x,y)=>{p.box(x-9,y-9,18,18,0,T.ink,1.6,T.fill);p.line([[x-9,y-9],[x+9,y+9]],T.ink,1.5);p.line([[x-9,y+9],[x+9,y-9]],T.ink,1.5);});
- add('brak','Brak',(p,x,y)=>ln(p,x,y));add('veza','Izvanbračna zajednica',(p,x,y)=>ln(p,x,y,{d:[7,5]}));
+ add('brak','Brak',(p,x,y)=>ln(p,x,y));add('veza','Izvanbračna zajednica',(p,x,y)=>ln(p,x,y,{d:[7,5]}));add('sam','Upisan je samo jedan roditelj',(p,x,y)=>ln(p,x,y,{d:[7,5]}));
  const slash=(p,x,y)=>p.line([[x-5,y+8],[x+5,y-8]],T.ink,1.8);
  add('razdvojeni','Razdvojeni',(p,x,y)=>{ln(p,x,y);slash(p,x,y);});add('razvedeni','Razvedeni',(p,x,y)=>{ln(p,x,y);slash(p,x-4,y);slash(p,x+4,y);});
  add('p','Posvojeno dijete',(p,x,y)=>p.line([[x,y-13],[x,y+13]],T.line,1.7,{d:[7,4]}));add('u','Udomljeno dijete',(p,x,y)=>p.line([[x,y-13],[x,y+13]],T.line,1.8,{d:[1.5,4]}));

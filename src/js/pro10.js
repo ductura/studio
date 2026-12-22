@@ -14,7 +14,10 @@ const Pro10=(()=>{
    c.save();c.beginPath();c.rect(0,0,600,360);c.clip();c.lineJoin='round';c.lineCap='round';
    c.fillStyle='#131517';c.fillRect(0,0,600,360);
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
-   try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   // A record that cannot be drawn shows a card instead: the rest of the screen, opening and export go on.
+   const {save,restore}=c;let open=0;c.save=()=>{open++;save.call(c);};c.restore=()=>{open--;restore.call(c);};let failed=false;
+   try{modules.get(key).paint(c,s);}catch{failed=true;}finally{c.save=save;c.restore=restore;while(open-->0)c.restore();if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   if(failed){c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.fillStyle='#e7e5e1';c.font='20px DM, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Ovaj prikaz nije moguće nacrtati.',300,180);c.restore();}
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
@@ -196,7 +199,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
+   try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});}
+   catch{report('Ovaj prikaz nije moguće nacrtati. Poništi zadnju izmjenu; rad je sačuvan.');}
    sync();repaint();
  }
  function restore(again){

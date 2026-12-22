@@ -149,6 +149,41 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
       await press(button('Upiši tekst')); assert.equal(await field('Zapis dijagrama').inputValue(), '[S [NP Ana] [VP čita [NP [X zanimljivu] [X knjigu]]]]');
     });
 
+    await step('povezivanje tipkovnicom', async () => {
+      await kind('Genogram'); await press(button('Uredi')); await tap('Marija'); await press(button('+ Odnos'));
+      assert.equal(await page.evaluate(() => document.activeElement?.className.includes('dgmBoard')), true, 'fokus je na dijagramu');
+      const before = (await state()).links.length; await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+      assert.equal((await state()).links.length, before + 1, 'strelica bira drugu osobu, ne prekida povezivanje');
+    });
+
+    await step('stari nacrt teksta', async () => {
+      await press(button('Upiši tekst')); const f = field('Zapis dijagrama'); await f.press('End'); await f.pressSequentially(' ');
+      await press(button('Uredi')); await tap('Luka'); await field('Ime ili oznaka').fill('Lovro'); await page.waitForTimeout(700);
+      await press(button('Upiši tekst')); assert.match(await page.locator('.dgmError').textContent(), /promijenio/);
+      await press(button('Nacrtaj')); assert.ok(await find('Lovro'), 'prvi pritisak ne briše izmjenu dodirom'); assert.match(await page.locator('.dgmError').textContent(), /još jednom/);
+      await press(button('Vrati zapis s dijagrama'));
+    });
+
+    await step('element povučen na središte i prikaz koji se ne može nacrtati', async () => {
+      await kind('Ekomapa', 'Prazan'); await press(button('Upiši tekst')); await field('Zapis dijagrama').fill('O\nA\nB: jaka, prema središtu\nC\nD'); await press(button('Nacrtaj')); await press(button('Uredi'));
+      await page.locator('.dgmBoard').evaluate((b) => b.scrollIntoView({ block: 'nearest' })); await press(button('Uklopi'));
+      // Ispražnjen naziv vraća spremljeni, a ne ono što je ostalo napola obrisano.
+      await tap('A'); const f = field('Naziv'); await f.fill('Ab'); await f.fill(''); await page.waitForTimeout(700); await f.blur();
+      assert.ok(await find('A')); assert.equal(await find('Ab'), undefined); assert.equal(await f.inputValue(), 'A');
+      const to = await spot('O'); await tap('B'); const from = await spot('B'); await drag('B', to.x - from.x, to.y - from.y);
+      assert.ok((await state()).off[(await find('B')).id], 'pomak je spremljen');
+      // Zapis koji crtač ne zna nacrtati: početni zaslon i otvaranje rada moraju preživjeti.
+      const id = await page.evaluate(() => { Kuke.flush?.(); close(); return doc.id; }); await page.waitForTimeout(900);
+      const survived = await page.evaluate(async (id) => {
+        const real = DijagramiPlatno.paint; DijagramiPlatno.paint = () => { throw Error('namjerno'); };
+        try { const d = [...docs].find((q) => q.id === id) || doc; useDoc(d, 'ink'); const c = sketchCanvas(d.strokes, 0, 600); return c.width > 0; } finally { DijagramiPlatno.paint = real; }
+      }, id);
+      assert.equal(survived, true);
+      await page.reload(); await page.waitForFunction(() => typeof openPro10 === 'function' && !document.body.classList.contains('boot11')); await page.waitForTimeout(700);
+      await page.evaluate(async (id) => { const d = [...docs].find((q) => q.id === id) || doc; await openPro10('diagrams', d); }, id);
+      await page.waitForSelector('.dgmBoard g text');
+    });
+
     if (name === '1280') await step('tipkovnica', async () => {
       await kind('Genogram'); await page.locator('.dgmBoard').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Ime ili oznaka'); await page.locator('.dgmBoard').focus();

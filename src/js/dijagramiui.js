@@ -4,10 +4,10 @@
 const DijagramiUi=(()=>{
 const D=Dijagrami,P=DijagramiPlatno,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const HELP={
- gen:'Jedan par u retku, djeca uvučena ispod njega redom rođenja. Znak = ispred imena označava osobu koja je već upisana.\nAna (ž, 1950-2012) + Ivo (m, 1948): brak 1972 razvod 1990\n  Petra (ž, 1974)\n  Luka (m, 1977, posvojen)\nU zagradi: m, ž ili ?, godine, umro, indeks, blizanac, jednojajčani, posvojen, udomljen. Za par: brak, veza, razdvojeni, razvod i godina.',
- eko:'Prvi redak je središte, a svaki sljedeći jedan sustav.\nObitelj K.\nŠkola: napeta, u oba smjera\nBaka: jaka, prema središtu\nVeza je jaka, slaba ili napeta. Smjer je prema središtu, od središta ili u oba smjera.',
+ gen:'Jedan par u retku, djeca uvučena ispod njega redom rođenja. Znak = ispred imena označava osobu koja je već upisana.\nAna (ž, 1950-2012) + Ivo (m, 1948): brak 1972 razvod 1990\n  Petra (ž, 1974)\n  Luka (m, 1977, posvojen)\nU zagradi: m, ž ili ?, godine, umro, indeks, blizanac, jednojajčani, posvojen, udomljen. Za par: brak, veza, razdvojeni, razvod i godina; kraj veze piše se iza „do”. Godina koja nije četiri znamenke piše se iza „r.” (rođenje) ili „†” (smrt), a kod para iza „od” i „do”.',
+ eko:'Prvi redak je središte, a svaki sljedeći jedan sustav.\nObitelj K.\nŠkola: napeta, u oba smjera\nBaka: jaka, prema središtu\nVeza je jaka, slaba ili napeta, a „bez veze” znači da sustav nema crtu prema središtu. Smjer je prema središtu, od središta ili u oba smjera.',
  arg:'Prvi redak je tvrdnja. Ispod nje uvuci: + razlog, & zajedno s prethodnim, - prigovor, ! odgovor na prigovor.\nGrad treba više stabala.\n  + Stabla hlade ulice.\n  - Stabla su skupa.\n    ! Sadnice daje rasadnik.',
- syn:'Označene zagrade: [S [NP Ana] [VP čita [NP knjigu]]]. Više riječi pod istom oznakom dobiva trokut. Znak ^ iza oznake crta trokut i nad jednom riječi: [NP^ Ana]. Indeks se piše s _, npr. NP_i.'
+ syn:'Označene zagrade: [S [NP Ana] [VP čita [NP knjigu]]]. Više riječi pod istom oznakom dobiva trokut. Znak ^ iza oznake crta trokut i nad jednom riječi: [NP^ Ana]. Indeks se piše s _, npr. NP_i. Razmak unutar oznake piše se s \\ ispred njega: Imenska\\ skupina.'
 };
 const KEYS={gen:['=','+','(',')',',',':'],eko:[':',','],arg:['+','&','-','!'],syn:['[',']','^','_']};
 const SOURCE={
@@ -92,7 +92,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
   v.x=move(b[0],b[2],v.x,w);v.y=move(b[1],b[3],v.y,H-46);view();
  }
  function select(id){v.sel=id;v.join=0;report('');refresh();view();}
- const assign=q=>Object.assign(s,q);
+ const assign=q=>{P.sheet(q);return Object.assign(s,q);};// a diagram that cannot be drawn is never saved
  function save(label,anchor=v.sel){const ok=commit(label);draw(anchor);refresh();return ok;}
  function run(label,name,...args){
   clearTimeout(timer);const r=D.edit(s,name,...args),from=v.sel;if(r.error){report(r.error);refresh();return false;}
@@ -112,7 +112,9 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
   const l=el('label',label,parent,'f10field'),f=el(long?'textarea':'input','',l);if(long)f.rows=3;else f.type='text';f.maxLength=max;f.value=value;f.autocomplete='off';f.setAttribute('aria-label',label);
   let last=value;const store=()=>{clearTimeout(timer);if(D.clean(f.value)===last)return;last=D.clean(f.value);commit('Promijenjen tekst');};
   f.oninput=()=>{
-   const t=D.clean(f.value);if(!t&&!empty)return report('Tekst ne može biti prazan.');const q=structuredClone(s);set(q,t);q.part=null;if(!D.valid(q))return report('Taj unos nije moguć.');
+   const t=D.clean(f.value);
+   // An emptied field goes back to the saved text, not to what was half typed on the way.
+   if(!t&&!empty){clearTimeout(timer);const back=structuredClone(s);set(back,last);if(D.valid(back)){assign(back);draw(v.sel);}return report('Tekst ne može biti prazan.');}const q=structuredClone(s);set(q,t);q.part=null;if(!D.valid(q))return report('Taj unos nije moguć.');
    report('');assign(q);draw(v.sel);clearTimeout(timer);timer=setTimeout(store,400);
   };
   f.onchange=()=>{const t=D.clean(f.value);if(!t&&!empty){f.value=last;report('');return;}f.value=t;store();const o=panel.querySelector('.dgmPick option[value="'+v.sel+'"]');if(o)o.textContent=pickName(v.sel);};
@@ -121,7 +123,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  const pickName=id=>{const n=D.byId(s).get(id);if(!n)return title(s,s.links.find(l=>l.id===id));return s.kind==='arg'?D.ROLE[n.r]+': '+short(n.t,40):s.kind==='syn'?(n.w?'riječ ':'')+short(n.t):nameOf(s,id);};
  const refocus=fn=>{const a=document.activeElement,where=panel.contains(a)?panel:tools.contains(a)?tools:null,label=where&&(a.getAttribute('aria-label')||a.textContent);fn();if(label)[...where.querySelectorAll('button,select,input,textarea')].find(q=>(q.getAttribute('aria-label')||q.textContent)===label&&!q.disabled)?.focus({preventScroll:true});};
  const refresh=()=>refocus(()=>{drawTools();drawPanel();});
- function start(){v.join=v.sel;v.sel=0;view();refresh();report(s.kind==='gen'?'Dodirni drugu osobu. Vrstu odnosa zatim odaberi ispod dijagrama.':'Dodirni drugi sustav.');}
+ function start(){v.join=v.sel;v.sel=0;view();refresh();board.focus({preventScroll:true});report(s.kind==='gen'?'Dodirni drugu osobu. Vrstu odnosa zatim odaberi ispod dijagrama.':'Dodirni drugi sustav.');}
  function drawTools(){
   tools.replaceChildren();
   if(pristine(s)){const a=row(tools,'stkRow dgmKinds');for(const [k,t] of Object.entries(D.KINDS))button(a,t,()=>{if(k!==s.kind)swap({...D.EXAMPLES[k](),light:s.light},'Primjer: '+t);},k===s.kind);}
@@ -205,16 +207,21 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  function write(box){
   const l=el('label','Zapis dijagrama',box,'f10field'),f=el('textarea','',l);f.className='dgmText';f.rows=9;f.spellcheck=false;f.autocapitalize='off';f.setAttribute('aria-label','Zapis dijagrama');f.value=v.text??D.toText(s);
   const note=el('small','',box,'dgmError');note.setAttribute('role','alert');
-  const put=t=>{f.focus();f.setRangeText(t,f.selectionStart,f.selectionEnd,'end');v.text=f.value;};
-  const lines=by=>{const a=f.value.lastIndexOf('\n',f.selectionStart-1)+1;f.focus();if(by>0)f.setRangeText('  ',a,a,'end');else{const m=f.value.slice(a).match(/^ {1,2}/);if(m)f.setRangeText('',a,a+m[0].length,'end');}const z=f.value.indexOf('\n',a);f.setSelectionRange(z<0?f.value.length:z,z<0?f.value.length:z);v.text=f.value;};
+  // A draft that was started before the diagram changed by touch would undo those changes.
+  const stale=()=>v.text!==null&&v.base!==D.toText(s),CHANGED='Dijagram se promijenio otkako si počeo pisati. ';
+  if(stale())note.textContent=CHANGED+'Nacrtaj bi te izmjene zamijenio.';
+  const keep=()=>{if(v.text===null)v.base=D.toText(s);v.text=f.value;};
+  const put=t=>{f.focus();f.setRangeText(t,f.selectionStart,f.selectionEnd,'end');keep();};
+  const lines=by=>{const a=f.value.lastIndexOf('\n',f.selectionStart-1)+1;f.focus();if(by>0)f.setRangeText('  ',a,a,'end');else{const m=f.value.slice(a).match(/^ {1,2}/);if(m)f.setRangeText('',a,a+m[0].length,'end');}const z=f.value.indexOf('\n',a);f.setSelectionRange(z<0?f.value.length:z,z<0?f.value.length:z);keep();};
   const r=row(box,'stkRow dgmKeys');if(s.kind==='gen'||s.kind==='arg'){button(r,'Uvuci',()=>lines(1));button(r,'Izvuci',()=>lines(-1));}for(const k of KEYS[s.kind]){const b=button(r,k,()=>put(k));b.setAttribute('aria-label','Upiši znak '+k);}
   for(const b of r.children)b.onpointerdown=e=>e.preventDefault();// the phone keyboard stays open
   f.oninput=e=>{
    // A new line keeps the indent of the line above.
    if(e.inputType==='insertLineBreak'&&s.kind!=='syn'){const a=f.selectionStart,up=f.value.slice(0,a-1),t=up.slice(up.lastIndexOf('\n')+1).match(/^\s*/)[0];if(t)f.setRangeText(t,a,a,'end');}
-   v.text=f.value;note.textContent='';
+   keep();note.textContent='';
   };
   button(box,'Nacrtaj',()=>{
+   if(stale()){v.base=D.toText(s);note.textContent=CHANGED+'Pritisni Nacrtaj još jednom da ih zamijeniš ovim tekstom.';return;}
    const q=D.fromText({...s,part:null},f.value);
    if(q.error){const at=q.at>=0?q.at:q.line?f.value.split('\n').slice(0,q.line-1).join('\n').length+(q.line>1?1:0):-1;note.textContent=(q.line?'Redak '+q.line+': ':q.at>=0?'Znak '+(q.at+1)+': ':'')+q.error;if(at>=0){f.focus();f.setSelectionRange(at,q.at>=0?at+1:Math.max(at,(f.value+'\n').indexOf('\n',at)));}return;}
    clearTimeout(timer);const lost=D.byId(s).size>q.state.nodes.length;assign(q.state);v.text=null;v.sel=0;v.join=0;v.k=0;commit('Upisan tekst');draw();refresh();report(lost?'Elementi kojih nema u tekstu maknuti su. Poništi ih vraća.':'');
@@ -299,7 +306,9 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  board.onkeydown=e=>{
   if(e.target!==board)return;const way={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(way){
-   e.preventDefault();const h=hit(v.sel),list=L.hits.filter(q=>!q.pts&&q.id!==v.sel);if(!h||h.pts){if(L.hits.length){select((list[0]||L.hits[0]).id);show(v.sel);}return;}
+   e.preventDefault();const h=hit(v.sel),list=L.hits.filter(q=>!q.pts&&q.id!==v.sel&&q.id!==v.join);
+   // While a connection is being made, arrows only move the target.
+   if(!h||h.pts){const first=list[0]||!v.join&&L.hits[0];if(first){if(v.join){v.sel=first.id;view();}else select(first.id);show(first.id);}return;}
    const c=q=>[q.x+q.w/2,q.y+Math.min(q.h/2,22)],[x,y]=c(h);let best=null,d=Infinity;for(const q of list){const [a,b]=c(q),f=(a-x)*way[0]+(b-y)*way[1],g=Math.abs((a-x)*way[1])+Math.abs((b-y)*way[0]);if(f>4&&g<=f*3&&f+2*g<d){d=f+2*g;best=q;}}
    if(best){if(v.join){v.sel=best.id;view();}else select(best.id);show(best.id);const n=D.byId(s).get(best.id);if(n&&!v.join)report(pickName(n.id));}
   }else if(e.key==='Enter'){e.preventDefault();if(v.join&&v.sel){const id=v.sel;tap(id);return;}v.tab=0;refresh();panel.querySelector('.dgmForm :is(input[type=text],textarea)')?.focus();}

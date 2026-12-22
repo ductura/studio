@@ -40,11 +40,20 @@ const under=(s,id)=>{const out=[id];for(let i=0;i<out.length;i++)for(const k of 
 
 // Row of every person: partners share it, a child is one row lower. null when that is impossible (somebody would be their own ancestor).
 function generations(s){
+ let g=rows(s,[]);const level=[];
+ // Brothers and sisters are brought to one row wherever a marriage between generations does not forbid it.
+ if(g)for(const u of couples(s).filter(u=>u.kids.length>1)){
+  if(new Set(u.kids.map(k=>g.get(k[0]))).size<2)continue;const q=rows(s,[...level,u]);if(q){level.push(u);g=q;}
+ }
+ return g;
+}
+function rows(s,level){
  const g=new Map(s.nodes.map(n=>[n.id,0])),list=couples(s),max=s.nodes.length+1;
  const of=u=>[u.a,u.b].filter(Boolean);
  for(let pass=0;pass<4*max+8;pass++){
   let moved=false;const set=(id,v)=>{if(g.get(id)<v){g.set(id,v);moved=true;}};
   for(const u of list){const m=Math.max(...of(u).map(p=>g.get(p)));for(const p of of(u))set(p,m);for(const [k] of u.kids)set(k,m+1);}
+  for(const u of level){const m=Math.max(...u.kids.map(k=>g.get(k[0])));for(const [k] of u.kids)set(k,m);}
   // A couple without parents stands just above its children, not at the top of the drawing.
   if(!moved)for(const u of list){
    if(!u.kids.length)continue;const all=of(u).flatMap(p=>couplesOf(s,p)).flatMap(q=>q.kids);
@@ -113,6 +122,9 @@ const RESERVED=/[\\+():=,]/g,esc=t=>t.replace(RESERVED,'\\$&').replace(/#(?=\d+$
 // Splits at an unescaped separator; the pieces keep their escapes.
 function cut(t,sep,most=Infinity){const out=[];let q='';for(let i=0;i<t.length;i++){if(t[i]==='\\'&&i+1<t.length){q+=t[i]+t[++i];continue;}if(t[i]===sep&&out.length<most-1){out.push(q);q='';}else q+=t[i];}out.push(q);return out;}
 const plain=t=>clean(t.replace(/\\(.)/g,'$1'));
+// A year as typed: at most 12 characters.
+function year4(t,line){const v=plain(t);if(v.length>12)fail('Godina može imati najviše 12 znakova.',line);return v;}
+const YEAR=/^\d{4}$/,word=v=>esc(v).replace(/ /g,'\\ ');
 const START={brak:'brak',vjenčani:'brak',veza:'veza',izvanbračna:'veza',razdvojeni:'razdvojeni',rastava:'razdvojeni',razvedeni:'razvedeni',razvod:'razvedeni'};
 
 function genFromText(src,title=''){
@@ -123,7 +135,7 @@ function genFromText(src,title=''){
   let t=raw.trim();const ref=t.startsWith('=');if(ref)t=t.slice(1).trim();
   const open=cut(t,'(');const name=plain(open[0]),out={rel:'b',twin:0};let list=[];
   if(open.length>2)fail('Previše otvorenih zagrada.',line);
-  if(open.length===2){const [inside,...rest]=cut(open[1],')');if(!rest.length)fail('Nedostaje zatvorena zagrada iza osobe „'+name+'”.',line);if(plain(rest.join(')')))fail('Iza zagrade može doći samo + ili dvotočka.',line);list=inside.split(',').map(x=>clean(x).toLowerCase()).filter(Boolean);}
+  if(open.length===2){const [inside,...rest]=cut(open[1],')');if(!rest.length)fail('Nedostaje zatvorena zagrada iza osobe „'+name+'”.',line);if(plain(rest.join(')')))fail('Iza zagrade može doći samo + ili dvotočka.',line);list=cut(inside,',').map(clean).filter(Boolean);}
   if(name.length>LIMIT.text.gen)fail('Ime može imati najviše '+LIMIT.text.gen+' znakova.',line);
   let p;
   if(ref){
@@ -133,8 +145,11 @@ function genFromText(src,title=''){
    if(!name&&!list.length)fail('Nedostaje ime osobe.',line);
    p=person(fresh(),name);s.nodes.push(p);const k=name.toLowerCase();if(!names.has(k))names.set(k,[]);names.get(k).push(p);
   }
-  for(const w of list){
+  for(const item of list){
    let m;
+   // A year that is not four digits is written after "r." (birth) or "†" (death), as it was typed.
+   if((m=item.match(/^(r\.|†)\s*(.+)$/i))){const v=year4(m[2],line);if(m[1]==='†'){p.d=v;p.x=true;}else p.b=v;continue;}
+   const w=item.toLowerCase();
    if(/^(m|muško|muškarac)$/.test(w))p.s='m';else if(/^(ž|z|žensko|žena)$/.test(w))p.s='z';else if(w==='?'||w==='nepoznato')p.s='n';
    else if((m=w.match(/^(\d{4}|\?)?\.?\s*[-–]\s*(\d{4}|\?)?\.?$/))){p.b=m[1]&&m[1]!=='?'?m[1]:'';if(m[2]){p.d=m[2]==='?'?'':m[2];p.x=true;}}
    else if((m=w.match(/^(\d{4})\.?$/)))p.b=m[1];
@@ -161,11 +176,15 @@ function genFromText(src,title=''){
   const pair=q=>couples(s).find(u=>u.a===a&&u.b===q||u.b===a&&u.a===q&&q);
   if(b){
    if(pair(b))fail('Taj je par već upisan.',r.line);const u=couple(0,a,b);u.id=-(s.links.length+1);
-   let t='';for(const w of clean(r.info).toLowerCase().split(/[\s,]+/).filter(Boolean)){
+   let t='',after='';for(const item of clean(r.info).match(/(?:\\.|[^\s,\\])+/g)||[]){
+    const w=item.toLowerCase();
+    if(after){u[after]=year4(item,r.line);after='';continue;}
+    if(w==='od'||w==='do'){after=w==='od'?'y':'z';continue;}
     if(Object.hasOwn(START,w)){t=START[w];u.t=t;}else if(/^\d{4}\.?$/.test(w)){const v=w.slice(0,4);if(t==='razdvojeni'||t==='razvedeni')u.z=v;else u.y=v;}
     else if(w==='zajednica'){/* second word of "izvanbračna zajednica" */}
     else fail('Ne razumijem „'+w+'”. Iza dvotočke piši npr. brak 1975 razvod 2010.',r.line);
    }
+   if(after)fail('Iza „od” i „do” dolazi godina.',r.line);
    s.links.push(u);r.u=u;
   }
   if(r.up){
@@ -190,12 +209,18 @@ function genToText(s,done=new Set()){
   const n=map.get(id),tag=[];
   if(!done.has(id)){
    done.add(id);const k=n.t.toLowerCase();count.set(k,(count.get(k)||0)+1);label.set(id,count.get(k));
-   tag.push({m:'m',z:'ž',n:'?'}[n.s]);if(n.x&&(n.b||n.d))tag.push((n.b||'?')+'-'+(n.d||'?'));else if(n.b)tag.push(n.b);if(n.x&&!n.b&&!n.d)tag.push('†');if(n.i)tag.push('indeks');
+   tag.push({m:'m',z:'ž',n:'?'}[n.s]);
+   if([n.b,n.d].every(v=>!v||YEAR.test(v))){if(n.x&&(n.b||n.d))tag.push((n.b||'?')+'-'+(n.d||'?'));else if(n.b)tag.push(n.b);else if(n.x)tag.push('†');}
+   else{if(n.b)tag.push('r. '+esc(n.b));if(n.x)tag.push(n.d?'† '+esc(n.d):'†');}
+   if(n.i)tag.push('indeks');
    child?.(tag);return esc(n.t)+(n.t?' ':'')+'('+tag.join(', ')+')';
   }
   child?.(tag);return nameOf(n)+(tag.length?' ('+tag.join(', ')+')':'');
  }
- const about=u=>{const w=[];if(u.t==='veza')w.push('veza');else if(u.y||u.t==='brak')w.push('brak');if(u.y)w.push(u.y);if(u.t==='razdvojeni'||u.t==='razvedeni')w.push(u.t,...(u.z?[u.z]:[]));return u.b?': '+w.join(' '):'';};
+ const about=u=>{
+  const ended=u.t==='razdvojeni'||u.t==='razvedeni',w=[];if(u.t==='veza')w.push('veza');else if(u.y||u.t==='brak')w.push('brak');
+  if(u.y)w.push(YEAR.test(u.y)?u.y:'od '+word(u.y));if(ended)w.push(u.t);if(u.z)w.push(ended&&YEAR.test(u.z)?u.z:'do '+word(u.z));return u.b?': '+w.join(' '):'';
+ };
  function line(u,depth,first,child){
   used.add(u.id);const pad='  '.repeat(depth),a=first??u.a,b=other(u,a);
   out.push(pad+show(a,child)+(b?' + '+show(b)+about(u):''));
@@ -218,12 +243,12 @@ function ekoFromText(src,title=''){
   const [name,...info]=cut(r.text,':'),t=plain(name);if(!t)fail('Nedostaje naziv.',r.line);
   if(t.length>LIMIT.text.eko)fail('Naziv može imati najviše '+LIMIT.text.eko+' znakova.',r.line);
   s.nodes.push({id:++id,t,c:!i});if(!i){if(info.length)fail('Prvi redak je središte i nema vrstu veze.',r.line);return;}
-  const l={id:0,k:'veza',a:id,b:1,t:'jaka',f:0};
+  const l={id:0,k:'veza',a:id,b:1,t:'jaka',f:0};let none=false;
   for(const w of info.join(':').split(',').map(x=>clean(x).toLowerCase()).filter(Boolean)){
-   if(own(TIE,w))l.t=w;else if(w==='prema središtu')l.f=1;else if(w==='od središta')l.f=2;else if(w==='u oba smjera')l.f=3;
+   if(w==='bez veze')none=true;else if(own(TIE,w))l.t=w;else if(w==='prema središtu')l.f=1;else if(w==='od središta')l.f=2;else if(w==='u oba smjera')l.f=3;
    else fail('Ne razumijem „'+w+'”. Primjer: Škola: napeta, u oba smjera.',r.line);
   }
-  s.links.push(l);
+  if(!none)s.links.push(l);
  });
  for(const l of s.links)l.id=++id;return s;
 }
@@ -231,7 +256,7 @@ function ekoToText(s){
  const c=s.nodes.find(n=>n.c);if(!c)return '';
  return [esc(c.t),...s.nodes.filter(n=>!n.c).map(n=>{
   const l=s.links.find(q=>q.a===n.id&&q.b===c.id||q.b===n.id&&q.a===c.id),f=l&&(l.a===n.id||!l.f||l.f===3?l.f:3-l.f);
-  return esc(n.t)+(l?': '+l.t+(f?', '+['','prema središtu','od središta','u oba smjera'][f]:''):'');
+  return esc(n.t)+': '+(l?l.t+(f?', '+['','prema središtu','od središta','u oba smjera'][f]:''):'bez veze');
  })].join('\n');
 }
 const MARK={'+':'z','-':'p','!':'o'};
@@ -283,7 +308,7 @@ function synFromText(src,title=''){
  return s;
 }
 function synToText(s){
- const e=t=>t.replace(/[\\[\]^]/g,'\\$&'),walk=n=>n.w?e(n.t):'['+e(n.t).replace(/ /g,'_')+(n.y&&!/\s/.test(kids(s,n.id)[0].t)?'^':'')+kids(s,n.id).map(k=>' '+walk(k)).join('')+']';
+ const e=t=>t.replace(/[\\[\]^]/g,'\\$&'),walk=n=>n.w?e(n.t):'['+e(n.t).replace(/ /g,'\\ ')+(n.y&&!/\s/.test(kids(s,n.id)[0].t)?'^':'')+kids(s,n.id).map(k=>' '+walk(k)).join('')+']';
  const root=s.nodes.find(n=>!n.p);return root?walk(root):'';
 }
 const READ={gen:genFromText,eko:ekoFromText,arg:argFromText,syn:synFromText},WRITE={gen:genToText,eko:ekoToText,arg:argToText,syn:synToText};
@@ -407,7 +432,7 @@ const EDIT={
   s.links=s.links.filter(l=>{
    if(l.k!=='par')return !gone.has(l.a)&&!gone.has(l.b);
    l.kids=l.kids.filter(k=>k[0]!==id);l.tw=l.tw.filter(q=>q[0]!==id&&q[1]!==id);
-   if(l.a===id){l.a=l.b;l.b=0;}else if(l.b===id)l.b=0;else return true;
+   if(l.a===id){l.a=l.b;l.b=0;}else if(l.b===id)l.b=0;else return !!(l.b||l.kids.length);
    if(!l.a||!l.kids.length)return false;
    const same=couplesOf(s,l.a).find(q=>q!==l&&!q.b);if(same){same.kids.push(...l.kids);same.tw.push(...l.tw);return false;}
    l.t='veza';l.y=l.z='';return true;
