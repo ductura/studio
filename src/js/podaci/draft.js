@@ -5,15 +5,73 @@ export const Draft=(()=>{
  const figure=id=>fig.replace('data-fig="1"','data-fig="'+id+'"');
  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  const tags=new Set('p div h1 h2 h3 b i u strong em ul ol li blockquote'.split(' '));
+ // P-088: colours and boxes are stored as names from these lists, never as CSS. The hex value is the light (paper) shade
+ // for Word and the clipboard; the app and print take theirs from tokens.css (test/tekst14.test.mjs compares the two).
+ const INKS={red:['Crvena','A8261C'],orange:['Narančasta','8A4600'],green:['Zelena','1A653B'],blue:['Plava','1F4FA8'],purple:['Ljubičasta','6B3AA8']};
+ const MARKERS={yellow:['Žuti','FFE98A'],green:['Zeleni','C3EFCF'],blue:['Plavi','C9E3FF'],pink:['Ružičasti','FFD3E3'],orange:['Narančasti','FFDCB0']};
+ const BOXES={definition:['Definicija','EAF1FB','1F4FA8'],exam:['Važno za ispit','FCEBE9','A8261C'],example:['Primjer','E8F5EC','1A653B'],note:['Napomena','F8F0DC','815B1D'],question:['Pitanje','F1EBFA','6B3AA8']};
+ const own=(list,name)=>typeof name==='string'&&Object.hasOwn(list,name)?name:'';
+ const inkOf=n=>n.localName==='span'?own(INKS,n.dataset.ink):'',markerOf=n=>n.localName==='mark'?own(MARKERS,n.dataset.mark):'',boxOf=n=>n.localName==='div'?own(BOXES,n.dataset.box):'';
+ const any=list=>'(?:'+Object.keys(list).join('|')+')';
+ // Every tag a stored note may contain, exactly as clean() writes it.
+ const TOKEN=new RegExp('<span data-fig="[1-9]\\d{0,5}" contenteditable="false">&#8203;</span>|</?(?:p|div|h[123]|b|i|u|strong|em|ul|ol|li|blockquote|br|table|tbody|tr|t[dh])>'+
+   '|<span data-ink="'+any(INKS)+'">|</span>|<mark data-mark="'+any(MARKERS)+'">|</mark>|<div data-box="'+any(BOXES)+'">','g');
+ // Version of the text vocabulary a note needs. An older app must refuse the record, not open it (docs/MODEL-PODATAKA.md, 4.1).
+ // 13: colours, highlighter and boxes; 14: tables. A table always enters the history as a whole, so its <tbody> is in one change.
+ const VERSION=14,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/;
+ const needs=s=>TABLE.test(s)?14:NEWER.test(s)?13:12;
+ function version(d){
+   const known=Number.isInteger(d.schemaVersion),list=known?[]:(d.edits||[]).map(e=>needs(e.add));
+   return Math.min(VERSION,list.reduce((a,b)=>Math.max(a,b),Math.max(needs(d.body||''),known?d.schemaVersion:12)));
+ }
+ // Rows of equal length with inline cells; only a first row made entirely of headers stays a header. BREAK marks a paragraph
+ // inside a cell until it becomes a line break.
+ const BREAK='\u0001',PART=/^(?:TR|TBODY|THEAD|TFOOT|TD|TH)$/,CELL=/^T[DH]$/;
+ function tableHtml(rows,inside){
+   const grid=rows.map(cells=>cells.map(c=>[c.nodeName,inside(c)])).filter(r=>r.length),cols=grid.reduce((m,r)=>Math.max(m,r.length),0);
+   if(!cols)return '';
+   const head=grid[0].every(([name])=>name==='TH');
+   return '<table><tbody>'+grid.map((r,i)=>{
+     const tag=head&&!i?'th':'td';
+     return '<tr>'+Array.from({length:cols},(_,x)=>'<'+tag+'>'+(r[x]?.[1]||'<br>')+'</'+tag+'>').join('')+'</tr>';
+   }).join('')+'</tbody></table>';
+ }
+ function rowsOf(nodes){
+   const rows=[];let loose=null;
+   for(const n of nodes){
+     if(CELL.test(n.nodeName)){if(!loose)rows.push(loose=[]);loose.push(n);continue;}
+     loose=null;
+     if(n.nodeName==='TR')rows.push([...n.children].filter(c=>CELL.test(c.nodeName)));
+     else if(PART.test(n.nodeName))rows.push(...rowsOf(n.children));
+   }
+   return rows;
+ }
  function clean(root){
+    let flat=false;
+    function inside(cell){
+      const was=flat;flat=true;
+      const html=Array.from(cell.childNodes,visit).join('').replace(/^\u0001+|\u0001+$/g,'').replace(/\u0001+/g,'<br>');flat=was;
+      // Browsers leave a line break after the last line; a double one is an empty line and stays.
+      return html.endsWith('<br>')&&!html.endsWith('<br><br>')&&html!=='<br>'?html.slice(0,-4):html;
+    }
     function visit(n){
-      if(n.nodeType===3)return esc(n.data);
+      if(n.nodeType===3)return esc(flat?n.data.replaceAll(BREAK,''):n.data);
       if(n.nodeType!==1&&n.nodeType!==11)return '';
-      if(n.nodeType===1&&n.hasAttribute('data-fig'))return figure(Papers.valid(+n.dataset.fig)?+n.dataset.fig:1);
+      if(n.nodeType===1&&n.hasAttribute('data-fig'))return flat?'':figure(Papers.valid(+n.dataset.fig)?+n.dataset.fig:1);
       const tag=(n.localName||'').toLowerCase();
       if(tag==='br')return '<br>';
       if(['img','svg','object','audio','video','script','style','iframe','source'].includes(tag))return '';
+      if(tag==='table'){
+        const rows=rowsOf(n.children),up=n.parentNode;
+        if(!flat&&(up===root||up.parentNode===root&&boxOf(up)))return tableHtml(rows,inside);
+        return rows.map(r=>r.map(inside).join(' ')).join(flat?BREAK:'<br>');
+      }
       let html=Array.from(n.childNodes,visit).join('');
+      if(flat&&/^(?:p|div|h[1-6]|ul|ol|li|blockquote)$/.test(tag))return BREAK+html+BREAK;
+      if(tag==='span'){const c=inkOf(n);if(c)return html&&'<span data-ink="'+c+'">'+html+'</span>';}
+      if(tag==='mark'){const c=markerOf(n);return c&&html?'<mark data-mark="'+c+'">'+html+'</mark>':html;}
+      // A box stands only at the top level; anywhere else its paragraphs stay and the frame goes.
+      if(tag==='div'&&boxOf(n))return n.parentNode===root&&html?'<div data-box="'+n.dataset.box+'">'+html+'</div>':html;
       if(!tags.has(tag)){
         if(n.style?.fontWeight==='bold'||+n.style?.fontWeight>=600)html='<b>'+html+'</b>';
         if(n.style?.fontStyle==='italic')html='<i>'+html+'</i>';
@@ -22,12 +80,15 @@ export const Draft=(()=>{
       }
       return '<'+tag+'>'+html+'</'+tag+'>';
     }
-    return Array.from(root.childNodes,visit).join('');
+    // A selection inside a table arrives as bare rows or cells.
+    const out=[];let run=[];
+    const end=()=>{if(run.length)out.push(tableHtml(rowsOf(run),inside));run=[];};
+    for(const n of root.childNodes){if(PART.test(n.nodeName))run.push(n);else{end();out.push(visit(n));}}
+    end();return out.join('');
  }
  function safe(s){
    if(typeof s!=='string'||s.length>2000000)throw Error('text');
-   const remainder=s.replace(/<span data-fig="([1-9]\d{0,5})" contenteditable="false">&#8203;<\/span>/g,'').replace(/<\/?(?:p|div|h[123]|b|i|u|strong|em|ul|ol|li|blockquote|br)>/g,'');
-   if(remainder.includes('<'))throw Error('markup');
+   if(s.replace(TOKEN,'').includes('<'))throw Error('markup');
    return s;
  }
  function delta(prev,next,at=Date.now(),kind='typing'){
@@ -72,33 +133,53 @@ export const Draft=(()=>{
     return {parts,events,ordered,end:offset+(ordered.at(-1)?.s.tool==='text'?160:0)};
  }
  function words(text){return (text.replace(/\u200b/g,'').trim().match(/\S+/gu)||[]).length;}
+ const cellTexts=row=>row.map(c=>c.runs.map(r=>r.text).join('').replace(/\n/g,' ').trim());
+ // Paragraphs for export. A table is one block with rows of cells; its runs hold the same text in one line. Runs carry c (text colour) and h (highlighter), blocks carry box, and boxStart on its first paragraph.
  function blocks(root){
-   const out=[];let current=[],style='p';
+   const out=[];let current=[],style='p',box=null,cell=false;
+   const framed=b=>{if(!box)return b;b.box=box.kind;if(b.style!=='art'&&box.fresh){b.boxStart=true;box.fresh=false;}return b;};
    function end(){
-     if(current.some(r=>r.text.trim()))out.push({style,runs:current});
+     if(current.some(r=>r.text.trim()))out.push(framed({style,runs:current}));
      current=[];
    }
-   function walk(n,b=false,i=false,u=false){
+   function walk(n,f){
      if(n.nodeType===3){
        const text=n.data.replace(/[\u0000-\u0008\u000b-\u001f]/g,' ').replace(/\u200b/g,'');
        const last=current.at(-1);
-       if(last&&last.b===b&&last.i===i&&last.u===u)last.text+=text;else if(text)current.push({text,b,i,u});
+       if(last&&last.b===f.b&&last.i===f.i&&last.u===f.u&&last.c===f.c&&last.h===f.h)last.text+=text;else if(text)current.push({text,...f});
        return;
      }
      if(n.nodeType!==1&&n.nodeType!==11)return;
      const tag=n.localName;
-     if(n.hasAttribute?.('data-fig')){end();out.push({style:'art',runs:[],sheet:+n.dataset.fig||1});return;}
-     if(tag==='br'){end();return;}
-     const isBlock=['p','div','h1','h2','h3','li','blockquote','ul','ol'].includes(tag),prev=style;
+     if(n.hasAttribute?.('data-fig')){end();out.push(framed({style:'art',runs:[],sheet:+n.dataset.fig||1}));return;}
+     if(tag==='br'){if(cell)current.push({text:'\n',...f});else end();return;}
+     if(tag==='table'){
+       end();cell=true;
+       const rows=rowsOf(n.children).map(r=>r.map(c=>{current=[];for(const x of c.childNodes)walk(x,f);return {head:c.localName==='th',runs:current};}));
+       cell=false;current=[];
+       const text=rows.map(cellTexts).filter(r=>r.some(t=>t.trim()));
+       if(text.length)out.push(framed({style:'table',rows,runs:[{text:text.map(r=>r.join(' | ')).join('; '),b:false,i:false,u:false}]}));
+       return;
+     }
+     const isBlock=['p','div','h1','h2','h3','li','blockquote','ul','ol'].includes(tag),prev=style,outer=box;
      if(isBlock){
        end();
        if(tag==='li'||tag==='blockquote'||/^h[1-3]$/.test(tag))style=tag;
+       if(boxOf(n))box={kind:n.dataset.box,fresh:true};
      }
-     for(const c of n.childNodes)walk(c,b||tag==='b'||tag==='strong',i||tag==='i'||tag==='em',u||tag==='u');
-     if(isBlock){end();style=prev;}
+     const g={...f,b:f.b||tag==='b'||tag==='strong',i:f.i||tag==='i'||tag==='em',u:f.u||tag==='u'};
+     if(tag==='span'&&inkOf(n))g.c=n.dataset.ink;
+     if(tag==='mark'&&markerOf(n))g.h=n.dataset.mark;
+     for(const c of n.childNodes)walk(c,g);
+     if(isBlock){end();style=prev;box=outer;}
    }
-   walk(root);end();return out;
+   walk(root,{b:false,i:false,u:false});end();return out;
  }
- const plain=b=>b.runs.map(r=>r.text).join('');
- return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,words,plain};
+ // For targets without boxes and tables (package, IPYNB): the box title and every table row become paragraphs of their own.
+ function titled(list){
+   const p=(text,b=false)=>({style:'p',runs:[{text,b,i:false,u:false}]});
+   return list.flatMap(b=>[...(b.boxStart?[p(BOXES[b.box][0],true)]:[]),...(b.rows?b.rows.map(r=>p(cellTexts(r).join(' | '),r.every(c=>c.head))):[b])]);
+ }
+ const plain=b=>b.rows?b.rows.map(r=>cellTexts(r).join('\t')).join('\n'):b.runs.map(r=>r.text).join('');
+ return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,VERSION,INKS,MARKERS,BOXES};
 })();

@@ -135,6 +135,8 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 | `code` | `files: [{name, body}]` | `kod.ipynb` (Jupyter, nbformat 4) |
 | `image` | `source` ako je prikaz iz studija, inače prazan objekt | `snimka.png`, `platno.png` ili `slika.png` |
 
+Boje teksta, marker i okvir (P-088) ne ulaze u paket: ostaje sam tekst, a naslov okvira (npr. „Definicija”) je zaseban odlomak ispred njega. Redak tablice postaje odlomak s ćelijama odvojenim znakom „|”.
+
 Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrijetlo `ai`. Isto polje ima slika cijelog platna i skica nastala od platna ako sadrže takav crtež. Shema paketa se ne mijenja jer je `data` slobodan JSON. Što primatelj čita i prikazuje piše u odjeljku „Podrijetlo iz AI alata”. Natpisi iz takvog crteža ne nude se kao tekstni blokovi.
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.

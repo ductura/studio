@@ -189,12 +189,12 @@ function findInNote(){
  const blocks=Draft.blocks(container),sections=Papers.sections(blocks);
  const rows=[];
  let heading=0;
- for(const e of root.querySelectorAll('p,h1,h2,h3,blockquote,li,div,[data-fig]')){
+ for(const e of root.querySelectorAll('p,h1,h2,h3,blockquote,li,div,tr,[data-fig]')){
    if(e.matches('.cursor'))continue;
    const sheet=e.dataset.fig?Number(e.dataset.fig):0;
    const h=/^H[1-3]$/.test(e.tagName);
-   const title=sheet?'Skica '+sheet:(e.textContent||'').replace(/\u200b/g,'').trim();
-   if(!title||(!h&&!sheet&&e.querySelector('p,h1,h2,h3,li,blockquote,div')))continue;
+   const title=sheet?'Skica '+sheet:(e.cells?[...e.cells].map(c=>c.textContent).join(' '):e.textContent||'').replace(/\u200b/g,'').trim();
+   if(!title||(!h&&!sheet&&e.querySelector('p,h1,h2,h3,li,blockquote,div,tr')))continue;
    rows.push({e,sheet,title,h,section:h?sections[heading++]:null});
  }
  if(!rows.length&&Versions.bodyText(current.body))rows.push({e:root,title:(root.textContent||'').replace(/\u200b/g,'').trim()});

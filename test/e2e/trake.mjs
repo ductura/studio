@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, PREGLEDNIK } from './preglednik.mjs';
+import { KONTRAST } from './kontrast.mjs';
 import { napraviPdf } from '../pomocno/pdf.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -188,7 +189,7 @@ const workArea = (selector) => {
 const VIEWS = { ink: ['#drawing'], text: ['#scrollText'], both: ['#drawing', '#scrollText'] };
 const SHARED = ['homeKey11', 'library', 'modeText', 'modeInk', 'modeBoth', 'private', 'export', 'new', 'traka13', 'board7', 'studios', 'back', 'play', 'next', 'journeySmall', 'speed', 'loop'];
 const SKETCH = ['undo', 'redo', 'pen', 'marker', 'eraser', 'width', 'settings', 'focus', 'paletteBtn13', 'sketchMenu', 'newSheet', 'insertSheet'];
-const WRITING = ['blockStyle', 'quote', 'embed', 'undoText', 'redoText', 'findHere', 'transfer'];
+const WRITING = ['blockStyle', 'colorMenu', 'quote', 'insertMenu', 'embed', 'undoText', 'redoText', 'findHere', 'transfer'];
 const NEEDED = { ink: [...SHARED, ...SKETCH], text: [...SHARED, ...WRITING], both: [...SHARED, ...SKETCH, ...WRITING] };
 const shares = {};
 
@@ -291,6 +292,28 @@ for (const [width, height] of LANDSCAPE) {
       problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${size} ${view}${drawer}, ${light ? 'svijetli' : 'tamni'} papir: ${x}`));
     }
     await page.tap('#traka13');
+  }
+  // Bogati tekst (P-088): u tablici je i gumb za tablicu, a ploče stupca moraju stati na zaslon u oba prikaza i na oba papira.
+  await page.evaluate(() => {
+    const d = newDoc(false); d.body = '<table><tbody><tr><th>Uzorak</th><th>pH</th></tr><tr><td>kiša</td><td>5,6</td></tr></tbody></table>' + ['definition', 'exam', 'example', 'note', 'question'].map((b) => `<div data-box="${b}"><p>Tekst <span data-ink="red">crveno</span> <mark data-mark="yellow">žuto</mark></p></div>`).join('');
+    d.edits = [Draft.delta('', d.body, Date.now())]; useDoc(d, 'text');
+  });
+  for (const light of [true, false]) for (const view of ['text', 'both']) {
+    await page.evaluate(([l, v]) => { options.light = l; changeView(v); applyTools(); const r = document.createRange(); r.setStart(editor.querySelector('td').firstChild, 1); editor.focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }, [light, view]);
+    await page.waitForFunction(() => !document.getElementById('tableMenu').hidden); await settle(page);
+    const label = `${size} ${view} bogati tekst, ${light ? 'svijetli' : 'tamni'} papir`;
+    await buttons(page, label, '#format', min); await work(page, label, view, '#scrollText', 0.75);
+    for (const [key, panel, n] of [['colorMenu', 'colors14', 12], ['insertMenu', 'insert14', 1], ['tableMenu', 'table14', 8]]) {
+      await page.tap('#' + key); await settle(page);
+      const at = await page.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(), f = document.getElementById('format').getBoundingClientRect(); return r.width > 0 && r.left >= f.right - 1 && r.right <= innerWidth + 1 && r.top >= f.top - 1 && r.bottom <= innerHeight + 1; }, panel);
+      if (!at) problems.push(`${label}: ploča ${panel} ne stane na zaslon`);
+      if ((await buttons(page, `${label} ${panel}`, '#' + panel, min)).length !== n) problems.push(`${label}: ploča ${panel} nema svih ${n} naredbi`);
+      problems.push(...(await page.evaluate(contrast, '#' + panel)).map((x) => `${label} ${panel}: ${x}`));
+      await page.tap('#' + key);
+    }
+    problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${label}: ${x}`), ...(await page.evaluate(KONTRAST)).map((x) => `${label}: kontrast ${x}`));
+    const wide = await page.evaluate(() => { const b = document.getElementById('scrollText'); return b.scrollWidth - b.clientWidth; });
+    if (wide > 1) problems.push(`${label}: tekst je širi od lista za ${wide} px`);
   }
   await page.evaluate(() => { options.light = false; applyTools(); });
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.

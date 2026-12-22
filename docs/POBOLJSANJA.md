@@ -4,7 +4,7 @@ Pregled grane v12/pregled (polazište: Studio 11 razdvojen u module, commit 60bc
 
 ## Sažetak
 
-Ukupno 87 stavki: P0 (prije pilota) 8, P1 (uskoro) 38, P2 (kasnije) 41.
+Ukupno 88 stavki: P0 (prije pilota) 8, P1 (uskoro) 39, P2 (kasnije) 41.
 
 Studio 11 je obrambeno napisan: uvoz se strogo provjerava (Papers.validate, Draft.safe, Ink.validate, granice veličine, ograničeno raspakiravanje DOCX-a), WebRTC koristi samo lokalne kandidate i broj za provjeru iz DTLS otisaka, šifriranje koristi AES-GCM s nasumičnom solju i IV-om, a aplikacija ne šalje ništa na mrežu. Pokušaj XSS-a kroz uvezeni JSON nije uspio, nijedan od 12 studija ni glavnih zaslona nije dao pogrešku u konzoli, a kontrast teksta je dobar.
 
@@ -39,9 +39,9 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 | UX i tekstovi | 1 | 4 | 4 | 9 |
 | Arhitektura koda i testovi | 3 | 5 | 5 | 13 |
 | Studiji | 0 | 1 | 11 | 12 |
-| Funkcije samostalne aplikacije | 0 | 5 | 9 | 14 |
+| Funkcije samostalne aplikacije | 0 | 6 | 9 | 15 |
 | Usklađenost | 1 | 2 | 1 | 4 |
-| Ukupno | 8 | 38 | 41 | 87 |
+| Ukupno | 8 | 39 | 41 | 88 |
 
 ## Sigurnost i privatnost
 
@@ -974,6 +974,22 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 **Prihvat.** Način "škola" uključuje se jednom postavkom i skriva sve vanjsko dijeljenje.
 
 **Veličina.** M
+
+### P-088 · P1 · Bogatiji tekst bilješke
+
+**Problem i dokaz.** Tekst ima samo naslove, podebljano, kurziv, podcrtano, popise i citat. Student ne može istaknuti definiciju ni pojam, složiti tablicu, upisati formulu ni staviti sliku uz tekst.
+
+**Prijedlog.** Mala stalna paleta boja i markera, okviri (Definicija, Važno za ispit, Primjer, Napomena, Pitanje), tablice, formule, popis za označavanje, slika uz tekst i predlošci bilješki. Bilježnica, ne obrada teksta: bez popisa fontova i prijeloma stranice. Rječnik ostaje zatvoren.
+
+**Prihvat.** Nove oznake prolaze uvoz, povijest, reprodukciju, ispis, Word, paket i kopije; stara bilješka otvara se nepromijenjena, a starija inačica novu ne prepisuje; tipkanje u dugoj bilješci nije sporije.
+
+**Veličina.** L
+
+Stanje, dio 1 (boje, marker, okviri): u bilješku se spremaju samo imena s popisa u `Draft`, a boje su u `tokens.css` s izračunatim kontrastom od najmanje 4,5 : 1 na svakoj podlozi, u tamnom i svijetlom prikazu i u ispisu (`test/tekst14.test.mjs`). Bilješka s novim oznakama nosi inačicu rječnika 13, pa je starija aplikacija ostavlja netaknutu ([MODEL-PODATAKA.md](MODEL-PODATAKA.md), 4.1). U paketu .ductura ostaje samo tekst, a naslov okvira je zaseban odlomak; prikaz boja u Ducturi tražio bi promjenu na strani primatelja. Tijek kroz cijelu aplikaciju provjerava `test/e2e/tekst.mjs`.
+
+Stanje, dio 2 (tablice): umetanje iz ploče „Umetni”, redci i stupci, zaglavlje, kretanje tipkom Tab i lijepljenje iz Excela i Worda (najviše 200 redaka i 20 stupaca; spojene ćelije se razdvajaju). Lijepi se samo ono što prođe `Draft.clean`. Inačica rječnika je 14. U Wordu je prava tablica, a u paketu svaki redak jedan odlomak. Formule, popis za označavanje, slika uz tekst i predlošci dolaze u sljedećim dijelovima.
+
+Mobitel na boku: ploče „Boja i marker”, „Umetni” i „Uredi tablicu” otvaraju se uz stupac alata i ne prelaze zaslon (`test/e2e/trake.mjs --lezece`, svijetli i tamni papir). Rad koji uz tablicu i boje ima Statistiku i crtež uz AI alat i dalje izlazi bez podataka i s oznakom podrijetla (`test/e2e/tekst.mjs`, tijek „zajedno”).
 
 ### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
 

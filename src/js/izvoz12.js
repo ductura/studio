@@ -24,7 +24,7 @@ const Izvoz12=(()=>{
  function sections(body){
    const root=document.createElement('section');root.innerHTML=Draft.safe(body||'');
    const out=[];let current=null;
-   for(const b of Draft.blocks(root)){
+   for(const b of Draft.titled(Draft.blocks(root))){
      if(b.style==='art')continue;
      const text=Draft.plain(b).trim();if(!text)continue;
      if(/^h[1-3]$/.test(b.style)||!current){current={title:/^h[1-3]$/.test(b.style)?text:'Tekst',paragraphs:[]};out.push(current);}
