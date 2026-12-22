@@ -76,6 +76,7 @@ function navEnd(e){
    if(e.timeStamp-nav.lastTap<350){nav.lastTap=-1e9;S.sheetView={k:1,x:0,y:0};scheduleView();}
    else nav.lastTap=e.timeStamp;
  }
+ Stranice.kraj();
  return true;
 }
 function scheduleView(){
