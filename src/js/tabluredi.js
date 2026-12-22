@@ -19,8 +19,8 @@ const TablUredi=(()=>{
  const goodRaw=v=>typeof v==='number'?Number.isFinite(v):typeof v==='boolean'||typeof v==='string'&&v!==''&&v.length<=(v[0]==='='?L.formula:L.text);
  function goodSheet(s,styles){
   if(!only(s,['name','cells','w','h','merge','hide','fr'])||!sheetName(s.name)||!plain(s.cells))return false;
-  for(const [a,e] of Object.entries(s.cells)){
-   const p=parseAddr(a);if(!p||p[0]>=L.rows||p[1]>=L.cols)return false;
+  for(const a in s.cells){
+   const e=s.cells[a],p=parseAddr(a);if(!p||p[0]>=L.rows||p[1]>=L.cols)return false;
    if(Array.isArray(e)){if(e.length!==2||!int(e[1],1,styles-1)||e[0]!==null&&!goodRaw(e[0]))return false;}else if(!goodRaw(e))return false;
   }
   for(const [k,n,lo,hi] of [['w',L.cols,24,600],['h',L.rows,16,400]])if(s[k]!==undefined&&(!plain(s[k])||!Object.entries(s[k]).every(([i,v])=>/^\d+$/.test(i)&&int(+i,0,n-1)&&int(v,lo,hi))))return false;
@@ -42,6 +42,8 @@ const TablUredi=(()=>{
   s.styles.every(q=>only(q,['b','i','c','f','e'])&&goodStyle(q))&&!Object.keys(s.styles[0]).length&&s.pic.c.every(q=>q[4]<s.styles.length);
  const blank=()=>({v:1,demo:false,active:0,pic:null,sheets:[{name:'List1',cells:{}}],styles:[{}],names:{}});
  const fromBook=b=>({v:1,demo:false,active:0,pic:null,sheets:b.sheets,styles:b.styles,names:b.names||{}});
+ // A deep copy; the cells are strings, numbers and [value, style], so this is several times faster than structuredClone on a large table.
+ const clone=s=>({...structuredClone({...s,sheets:[]}),sheets:s.sheets.map(q=>{const cells={};for(const a in q.cells){const e=q.cells[a];cells[a]=Array.isArray(e)?[e[0],e[1]]:e;}const o={};for(const k in q)o[k]=k==='cells'?cells:structuredClone(q[k]);return o;})});
  // Cells in the order of rows, so that a saved step differs from the one before in one place only.
  function tidy(s){
   for(const q of s.sheets){
@@ -234,6 +236,6 @@ const TablUredi=(()=>{
   const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
   return {t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)};
  }
- return {TableLimit,valid,validClosed,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
+ return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
 })();
 if(typeof module!=='undefined')module.exports=TablUredi;

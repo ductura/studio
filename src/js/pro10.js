@@ -16,9 +16,10 @@ const Pro10=(()=>{
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
    try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
  }
- function record(key,state,label,sheet,op='change'){
-    if(!valid(key,state))throw Error('state');
-    const copy=structuredClone(state);
+ // `checked`: the caller has just validated this state. A studio may give a faster copy(state) than structuredClone.
+ function record(key,state,label,sheet,op='change',checked=false){
+    if(!checked&&!valid(key,state))throw Error('state');
+    const copy=(modules.get(key).copy||structuredClone)(state);
     if(typeof Compact11!=='undefined')Compact11.snapshot(copy);
     const media={kind:'pro10',mode:key,state:copy,label:String(label||'Izmjena').slice(0,96),op};
     return {...Media.stamp(media,Date.now(),sheet),phase:true};
@@ -185,7 +186,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    const json=JSON.stringify(state);
    if(op==='change'&&json===latestText){repaint();return true;}
-   const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
+   const ok=add(Pro10.record(key,state,label,n,op,true),json);if(!ok)return false;
    sync();repaint();return true;
  }
  function ensure(){

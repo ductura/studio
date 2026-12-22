@@ -498,6 +498,6 @@ Studiji.exporter('calc',s=>{
  const go=()=>download(new Blob([TablXlsx.writeXlsx(s,{at:clock(),active:s.active})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Tablica.xlsx'),list=hiddenRows(s);if(!list)return go();
  const b=modal('Skriveni redci');el('p',hiddenNote(list,false),b);btn('Izvezi svejedno',()=>{close();go();},'primary',b);btn('Odustani',close,'minor',b);
 });
-registerStudio10('calc',{initial:U.blank,valid:s=>s?.closed!==undefined?U.validClosed(s):U.valid(s),mount,paint:(c,s)=>paint(c,s),closed,example:()=>[0,1,2].map(sample),describe});
+registerStudio10('calc',{initial:U.blank,valid:s=>s?.closed!==undefined?U.validClosed(s):U.valid(s),mount,paint:(c,s)=>paint(c,s),closed,copy:s=>s.closed?structuredClone(s):U.clone(s),example:()=>[0,1,2].map(sample),describe});
 if(typeof module!=='undefined')module.exports={closed,hiddenRows,sample,describe,pictureOf,heavy};
 })();

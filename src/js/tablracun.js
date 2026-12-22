@@ -64,7 +64,7 @@ const TablRacun=(()=>{
   }
   // Sends what changed since the last call and resolves when the results are here.
   sync(book){
-   const J=TablJezgra,now=serial(new Date()),next=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join(),cells:new Map(Object.entries(s.cells).map(([a,e])=>[a,J.rawOf(e)]))})),names=JSON.stringify(book.names||{}),prev=this.prev;
+   const J=TablJezgra,raws=cells=>{const m=new Map();for(const a in cells)m.set(a,J.rawOf(cells[a]));return m;},now=serial(new Date()),next=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join(),cells:raws(s.cells)})),names=JSON.stringify(book.names||{}),prev=this.prev;
    this.prev=next;this.book=book;const old=this.names;this.names=names;if(this.stopped)return Promise.resolve();
    if(prev&&this.port&&!this.whole&&old===names&&prev.length===next.length&&prev.every((p,i)=>p.name===next[i].name&&p.hide===next[i].hide)&&this.day===Math.floor(now)){
     const out=[];next.forEach((q,si)=>{const p=prev[si].cells;for(const [a,v] of q.cells)if(p.get(a)!==v)out.push([si,...J.parseAddr(a),v]);for(const a of p.keys())if(!q.cells.has(a))out.push([si,...J.parseAddr(a),null]);});

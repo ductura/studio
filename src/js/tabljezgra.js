@@ -40,7 +40,14 @@ const TablJezgra=(()=>{
  function colName(c){let s='';for(c++;c>0;c=floor((c-1)/26))s=String.fromCharCode(65+(c-1)%26)+s;return s;}
  const colIndex=s=>[...s.toUpperCase()].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)-1;
  const addr=(r,c)=>colName(c)+(r+1);
- function parseAddr(t){const m=/^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(t);if(!m)return null;const r=+m[2]-1,c=colIndex(m[1]);return r<MAXR&&c<MAXC?[r,c]:null;}
+ // Letters A to Z (at most 3), then a row number without leading zeros. Read by character: large sheets ask this for every cell at every step.
+ function parseAddr(t){
+  const n=t.length;let i=0,c=0,r=0,k;
+  while(i<n&&i<4&&(k=t.charCodeAt(i))>64&&k<91){c=c*26+k-64;i++;}
+  if(!i||i>3||i===n||n-i>7||t.charCodeAt(i)===48)return null;
+  for(;i<n;i++){k=t.charCodeAt(i)-48;if(k<0||k>9)return null;r=r*10+k;}
+  return r<=MAXR&&c<=MAXC?[r-1,c-1]:null;
+ }
  const quoteSheet=n=>/^[\p{L}_][\p{L}\p{N}_]*$/u.test(n)&&!/^([A-Z]{1,3}\d+|R\d*C\d*|R|C)$/i.test(n)?n:"'"+n.replaceAll("'","''")+"'";
  // A reference: {s: sheet name or null, k: 'cell' | 'cols' | 'rows', a: [row, col, row fixed, col fixed], b: the same or null}.
  const corner=t=>{const m=/^(\$?)([A-Z]{1,3})(\$?)(\d{1,7})$/i.exec(t);return m&&[+m[4]-1,colIndex(m[2]),!!m[3],!!m[1]];};
