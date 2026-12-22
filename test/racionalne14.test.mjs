@@ -66,9 +66,33 @@ test('nultočke: nesiguran rezultat se navodi kao nesiguran', () => {
   const m = study('e^(-x^2)', [-100, 100]); assert.deepEqual([m.monotone, m.bend].map((l) => [...l].map((p) => p.s)), [[1, -1], [1, -1, 1]]);
 });
 
-test('540 racionalnih funkcija: nultočke, polovi, rupe, ekstremi i infleksije kao u SymPyju', () => {
-  const rows = JSON.parse(readFileSync(new URL('./fixtures/racionalne14.json', import.meta.url), 'utf8')), wrong = [];
-  assert.equal(rows.length, 540);
+test('dokaz razlomka: malo kandidata, i to samo za polinome i racionalne funkcije', () => {
+  const real = { exact: I.exact, compile: I.compile, scale: I.scale }; let proofs = 0, runs = 0;
+  const count = (make) => (...a) => { const f = make(...a); return (v) => { runs++; return f(v); }; };
+  I.exact = (e) => { proofs++; return real.exact(e); }; I.compile = count(real.compile); I.scale = count(real.scale);
+  // broje se dokazi i računanja, ne vrijeme; nabrajanje svih razlomaka oko x tražilo je oko 4 milijuna računanja
+  const cost = (s, w) => { proofs = runs = 0; study(s, [-w, w]); return [proofs, runs]; };
+  try {
+    for (const [s, w, most] of [['max(sin x; cos x; tan x)', 200, 6e5], ['min(sin x; tan x)', 200, 6e5], ['max(sin x; cos x; tan x)', 1000, 2e6]]) {
+      const [p, r] = cost(s, w); assert.ok(r > 1000 && r < most, `${s} na ±${w}: ${r} računanja`); assert.ok(p <= 20, `${s} na ±${w}: ${p} dokaza`);
+    }
+    for (const s of ['31250x^5+844375x^4+9126000x^3+49316850x^2+133253910x+144020511', '279841x^4+5110140x^3+34993350x^2+106501500x+121550625']) {
+      const [p, r] = cost(s, 100); assert.ok(p <= 100 && r < 6e5, `${s}: ${p} dokaza, ${r} računanja`);
+    }
+  } finally { Object.assign(I, real); }
+});
+
+test('bliske nultočke: tri nultočke unutar tisućinke, a jednostavni slučajevi bez upozorenja', () => {
+  const q = study('1000x^3-35999x^2+431976x-1727856', [-100, 100]); // (x-12)^2 (1000x-11999)
+  assert.deepEqual([...q.zeros], [11.999, 12]);
+  for (const s of ['(x-1)^2', '(x-1)^3', 'x^3-12x^2+48x-64', '(x-1)^2(x+2)', '(x^2-1)/(3x-1)', 'x^4-x^2']) assert.equal(study(s).warnings.length, 0, s);
+});
+
+// Zadano se provjerava 120 raznolikih funkcija (dvije od svakih devet). Sve: RACIONALNE=sve node --test test/racionalne14.test.mjs
+const ALL = process.env.RACIONALNE === 'sve';
+test(`${ALL ? 540 : 120} racionalnih funkcija: nultočke, polovi, rupe, ekstremi i infleksije kao u SymPyju`, () => {
+  const rows = JSON.parse(readFileSync(new URL('./fixtures/racionalne14.json', import.meta.url), 'utf8')).filter((_, i) => ALL || i % 9 === 4 || i % 9 === 8), wrong = [];
+  assert.equal(rows.length, ALL ? 540 : 120);
   let warned = 0;
   for (const [s, a, b, ...want] of rows) {
     const q = study(s, [a, b]), at = (k) => [...q.breaks].filter((o) => o.kind === k).map((o) => o.x), pt = (l) => [...l].map((p) => p.x);
@@ -80,5 +104,5 @@ test('540 racionalnih funkcija: nultočke, polovi, rupe, ekstremi i infleksije k
     }
   }
   assert.deepEqual(wrong, []);
-  assert.ok(warned < 90, `${warned} funkcija bez utvrđenog pola`);
+  assert.ok(warned < rows.length / 6, `${warned} funkcija bez utvrđenog pola`);
 });
