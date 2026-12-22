@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+// Ispis bilješke s crtežima svih studija i opis slike za čitač zaslona.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ispis.mjs
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { file, launch, out, PREGLEDNIK, waitStorage } from './podaci-pomocno.mjs';
+
+mkdirSync(out, { recursive: true });
+const browser = await launch(), errors = [];
+let failed = 0;
+async function open() {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page); await page.evaluate(() => { if (dialog.open) close(); });
+  return page;
+}
+async function check(name, fn) {
+  errors.length = 0; const page = await open();
+  try { await fn(page); assert.deepEqual(errors, []); console.log('prošlo ', name); } catch (e) { failed++; console.log('PALO   ', name, '\n', e.stack); }
+  await page.context().close();
+}
+const images = (pdf) => pdf.toString('latin1').split('/Subtype /Image').length - 1;
+
+await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (page) => {
+  const keys = await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const keys = Studiji.list.map((s) => s.id).filter((id) => Pro10.get(id)), d = newDoc(false); d.name = 'Predaja'; let n = 0;
+    for (const id of keys) {
+      const s = Pro10.get(id).initial();
+      if (id === 'stats') s.vars.push({ ...structuredClone(s.vars[4]), name: 'Tajni stupac' });
+      d.strokes.push(Pro10.record(id, s, 'Korak', ++n));
+    }
+    const c = document.createElement('canvas'); c.width = 600; c.height = 360; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 600, 360);
+    d.strokes.push(Media.stamp({ kind: 'image', src: c.toDataURL(), ai: [{ id: 'ai-1', tool: 'Izmišljeni alat', at: 1766400000000, prompt: 'Tajni upit', title: 'Tijek prijave' }] }, Date.now(), ++n));
+    d.strokes.push({ sheet: ++n, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[10, 10, 0], [120, 80, 5], [200, 30, 9]] });
+    d.body = '<p>Uvod.</p>' + Draft.figure(2) + '<p>Kraj.</p>';
+    useDoc(d, 'both'); window.print = () => { dispatchEvent(new Event('beforeprint')); window.shown = document.getElementById('print13').cloneNode(true); window.ready = [...document.querySelectorAll('#print13 img')].every((i) => i.complete && i.naturalWidth); };
+    return keys;
+  });
+  assert.equal(keys.length, 14);
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.shown);
+  const r = await page.evaluate(() => {
+    const px = (img) => { const c = document.createElement('canvas'); c.width = 60; c.height = 36; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 60, 36); const d = g.getImageData(0, 0, 60, 36).data, s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]); return s.size; };
+    const list = [...document.querySelectorAll('#print13 img')];
+    return { ready: window.ready, html: shown.innerHTML.replace(/src="[^"]*"/g, ''), first: document.querySelector('#print13 .printText13 figcaption')?.textContent, pics: list.map((i) => [i.alt, i.naturalWidth, px(i)]), caps: [...document.querySelectorAll('#print13 figcaption')].map((x) => x.textContent) };
+  });
+  assert.equal(r.pics.length, keys.length + 2, 'svaki list ima sliku'); assert.equal(r.ready, true, 'slike su dekodirane prije ispisa');
+  for (const [alt, w, colours] of r.pics.slice(0, -1)) assert.ok(w >= 1800 && colours > (/Tijek prijave/.test(alt) ? 1 : 8), alt + ' ' + w + ' ' + colours);
+  assert.equal(r.caps.length, keys.length + 1); assert.match(r.first, /^Skica 2 · /, 'crtež ostaje na svom mjestu u tekstu');
+  assert.match(r.caps.at(-1), /Tijek prijave · navedeno: iz AI alata · Izmišljeni alat/); assert.equal(r.caps.filter((t) => /AI alata/.test(t)).length, 1);
+  assert.doesNotMatch(r.html, /Tajni upit|Tajni stupac/, 'u ispis ide samo ono što slika pokazuje');
+  // Ispis iz preglednika (beforeprint) i veličina na papiru, uspravno i vodoravno. PDF bez dijaloga daje samo Chromium.
+  if (PREGLEDNIK === 'chromium') for (const landscape of [false, true]) {
+    const pdf = await page.pdf({ format: 'A4', landscape, preferCSSPageSize: false }); writeFileSync(join(out, `ispis_${landscape ? 'vodoravno' : 'uspravno'}.pdf`), pdf);
+    assert.ok(images(pdf) >= keys.length + 2, 'slika u PDF-u: ' + images(pdf));
+  }
+});
+
+await check('ispis: studio koji još nije učitan', async (page) => {
+  await page.evaluate(async () => {
+    window.print = () => { dispatchEvent(new Event('beforeprint')); window.printedN = document.querySelectorAll('#print13 figure img').length; };
+    await Ucitavanje.studio('beams'); const d = newDoc(false); d.strokes.push(Pro10.record('beams', Pro10.get('beams').initial(), 'Korak', 1)); useDoc(d, 'both');
+    // Prije učitavanja: preglednik ne čeka, pa ispis to kaže umjesto da crtež prešuti; naredba pričeka studio.
+    let go; const real = Ucitavanje.neucitan, load = Ucitavanje.studio, wait = new Promise((r) => { go = r; }); let ready = false;
+    Ucitavanje.neucitan = (k) => (k === 'beams' ? !ready : real(k)); Ucitavanje.studio = (k) => (k === 'beams' ? wait.then(() => { ready = true; }) : load(k));
+    dispatchEvent(new Event('beforeprint')); window.told = document.getElementById('print13').textContent; setTimeout(go, 300);
+  });
+  assert.match(await page.evaluate(() => told), /Ispiši ponovno/);
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.printedN !== undefined); assert.equal(await page.evaluate(() => window.printedN), 1);
+});
+
+await check('opis slike za čitač zaslona: svaki studio koji ima describe()', async (page) => {
+  const list = await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji'); const res = [];
+    for (const id of Pro10.keys().filter((k) => Pro10.get(k).describe)) {
+      const api = Pro10.get(id);
+      for (const s of [api.initial(), ...(api.example?.() || [])]) {
+        const d = api.describe(s); if (!d) continue; // null: stari zapis opisuje Pristup13
+        const c = document.createElement('canvas'); document.body.append(c); Pristup13.opisi(c, id, s);
+        const o = document.getElementById(c.getAttribute('aria-describedby')), rows = o.querySelectorAll('tbody tr').length;
+        res.push([id, typeof d === 'string' ? d : d.title, o.textContent, typeof d === 'string' ? 0 : d.rows.length, rows]); c.remove(); o.remove();
+      }
+    }
+    return res;
+  });
+  assert.ok(['stats', 'beams', 'math'].every((id) => list.some((q) => q[0] === id)), JSON.stringify(list.map((q) => q[0])));
+  for (const [id, title, text, want, got] of list) { assert.ok(title.length > 10 && text.includes(title), id + ': „' + text + '”'); assert.equal(got, want, id); }
+  // I u otvorenom studiju, na platnu koje student vidi.
+  for (const id of ['stats', 'beams']) { await page.evaluate((k) => startPro10(k), id); await page.waitForFunction(() => document.querySelector('#dialog canvas[aria-describedby]')); assert.ok((await page.evaluate(() => document.getElementById(document.querySelector('#dialog canvas[aria-describedby]').getAttribute('aria-describedby')).textContent)).length > 20, id); }
+});
+await browser.close();
+console.log(failed ? 'Palo: ' + failed : 'Sve prošlo.'); process.exit(failed ? 1 : 0);

@@ -315,6 +315,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Cijeli tijek "dodaj tekst na platno, pomakni ga, obriši ga" moguć je samo tipkovnicom; čitač zaslona čita sadržaj grafa u ekonomiji kao tablicu.
 
+**Dopuna.** Studio svoj opis slike (`describe`) daje kao rečenicu ili kao tablicu; `ispis.mjs` provjerava svaki studio koji ga ima.
+
 **Veličina.** L
 
 ### P-027 · P2 · Reprodukcija nema tekstualni ekvivalent
@@ -882,6 +884,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 **Prijedlog.** Stil ispisa: tekst bilješke i umetnute skice na bijeloj podlozi, bez alata.
 
 **Prihvat.** Ispis bilješke s dvije skice daje čitljiv dokument bez elemenata sučelja.
+
+**Dopuna.** Crteži studija ispisuju se kao slike (do 1.900 px) na svom mjestu u tekstu ili pod „Skice”, s naslovom i oznakom „navedeno: iz AI alata” gdje vrijedi. Upit i podaci iz kojih je slika nastala ne idu u ispis. Naredba „Ispiši bilješku” prije ispisa učita potrebne studije; ako ih ispis iz preglednika ne dočeka, na mjestu slike to piše. Crteži na platnu nisu dio ispisa bilješke.
 
 **Veličina.** M
 

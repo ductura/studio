@@ -314,9 +314,16 @@ const Ux13=(()=>{
   text.innerHTML=html;
   const used=new Set();
   const sketch=n=>{
-   const strokes=Papers.strokes(doc,n).filter(x=>!x.media||Media.page(x));
+   const strokes=Papers.strokes(doc,n),m=latestItem(doc,n);
    if(!strokes.length)return null;
-   const img=document.createElement('img');img.alt='Skica '+n;img.src=sketchCanvas(strokes,1,1200).toDataURL();return img;
+   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=sketchCanvas(strokes,1,max).toDataURL();return img;};
+   if(!m)return picture('Skica '+n,1200);
+   // Crtež studija: slika, naslov i podrijetlo iz AI alata. Podaci iz kojih je nastao ne idu u ispis.
+   const fig=document.createElement('figure'),title='Skica '+n+' · '+(m.ai?.[0].title||(m.kind==='image'?'Slika':Studiji.get(printKey(m))?.title||'Model'));
+   if(printReady(m))fig.appendChild(picture(title,1900));
+   else{const p=document.createElement('p');p.textContent='Slika se još učitavala pa je nema u ovom ispisu. Ispiši ponovno.';fig.appendChild(p);}
+   const cap=document.createElement('figcaption');cap.textContent=[title,...new Set((m.ai||[]).map(Board.originText))].join(' · ');fig.appendChild(cap);
+   return fig;
   };
   for(const fig of [...text.querySelectorAll('[data-fig]')]){
    const n=Number(fig.dataset.fig),img=sketch(n);used.add(n);
@@ -328,8 +335,17 @@ const Ux13=(()=>{
   if(rest.length){const sec=document.createElement('section');const t=document.createElement('h2');t.textContent='Skice';sec.appendChild(t);for(const img of rest)sec.appendChild(img);host.appendChild(sec);}
   return host;
  }
- function printNote(){buildPrint();window.print();}
- on(window,'beforeprint',buildPrint);
+ const printKey=m=>m.kind==='pro10'?m.mode:m.kind;
+ const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m));
+ // Skripte studija i slike učitavaju se odgođeno, a preglednik na ispis ne čeka: naredba ih najprije učita, pa tek onda ispisuje.
+ let printed=false;
+ async function printNote(){
+  const list=Papers.ids(doc).map(n=>latestItem(doc,n)).filter(m=>m&&!printReady(m));
+  await Promise.allSettled(list.map(m=>m.kind==='image'?Media.prepare(m):Ucitavanje.studio(printKey(m))));
+  await Promise.allSettled([...buildPrint().querySelectorAll('img')].map(img=>img.decode()));
+  printed=true;try{window.print();}finally{printed=false;}
+ }
+ on(window,'beforeprint',()=>{if(!printed)buildPrint();});
  on(window,'afterprint',()=>$('print13')?.replaceChildren());
 
  // ---------- P-080: prečaci na tipkovnici ----------
