@@ -189,7 +189,7 @@ const Kartice13=(()=>{
      if(current!==id)return;
      const ok=await claim(id,true);
      if(ok&&current!==id){await release(id);return;}
-     if(ok){await reloadFresh(id,true);refresh();reopen(true);}
+     if(ok){$('toast').hidden=true;await reloadFresh(id,true);refresh();reopen(true);}
    });
    if(go)go.disabled=false;
    refresh();

@@ -181,7 +181,7 @@ const SLUCAJEVI = {
   'gubitak brave uz podatke o projektu i bilješci': async (ctx) => {
     const [a, b] = await dvije(ctx); await a.evaluate(() => editProject11(doc)); const mapa = a.getByLabel('Mapa'); await mapa.fill('Moja mapa');
     await preuzmi(b); await slobodan(b); await cita(a); assert.equal(await mapa.inputValue(), 'Moja mapa'); await b.evaluate(() => { doc.course11 = 'Kolegij iz B'; storeDoc(doc); }); await mirno(b);
-    await preuzmi(a); await slobodan(a); assert.equal(await mapa.isVisible(), true); assert.equal(await mapa.inputValue(), 'Moja mapa'); await slika(a, 'projekt'); await klik(a, 'Spremi promjene'); await a.waitForTimeout(200); await mirno(a);
+    await preuzmi(a); await slobodan(a); assert.doesNotMatch(await poruka(a), /samo čitati/, 'poruka o čitanju ne ostaje'); assert.equal(await mapa.isVisible(), true); assert.equal(await mapa.inputValue(), 'Moja mapa'); await slika(a, 'projekt'); await klik(a, 'Spremi promjene'); await a.waitForTimeout(200); await mirno(a);
     assert.deepEqual(await a.evaluate(() => [doc.folder11, doc.course11, doc.name]), ['Moja mapa', 'Kolegij iz B', 'Zadaća'], 'obje izmjene ostaju');
     await a.evaluate(() => editItem(doc)); const ime = a.getByLabel('Naziv bilješke'); await ime.fill('Novo ime');
     await cita(b); await preuzmi(b); await slobodan(b); await cita(a); await preuzmi(a); await slobodan(a);
