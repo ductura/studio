@@ -400,8 +400,10 @@ function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
  stopPro10=()=>{
    // The studio is torn down first, so that it can still save what was being typed.
    clearTimeout(tid);detach();disposed=true;flush();report('');bar.remove();
-   if(blocked())toast('Zadnje izmjene u studiju nisu spremljene. Otvori isti studio da ih spremiš ili kopiraš.');window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
+   window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
+   // Last, because redrawing a large work takes long and the message would be gone before it is seen.
+   if(blocked())toast('Zadnje izmjene u studiju nisu spremljene. Otvori isti studio da ih spremiš ili kopiraš.');
  };
  window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);
  mount();
