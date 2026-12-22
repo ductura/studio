@@ -27,7 +27,7 @@ const Media=(()=>{
      else ok=ok&&['gear','vase'].includes(m.shape)&&inRange(m.size,5,200)&&ints(m.teeth,4,48);
    }
    if(m.kind==='image'&&m.page!==undefined)ok=ints(m.page,1,99999)&&inRange(m.w,1,2000)&&inRange(m.h,1,2000)&&inRange(m.u,.001,100)&&typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(m.src);
-   else if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(m.src);
+   else if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&Board.RASTER.test(m.src);
    if(m.kind==='pro10')ok=typeof Pro10!=='undefined'&&Pro10.valid(m.mode,m.state)&&typeof m.label==='string'&&m.label.length<=96&&['start','change','undo','redo'].includes(m.op);
    if(m.ai!==undefined){if(!['image','pro10'].includes(m.kind)||!Array.isArray(m.ai)||!m.ai.length||m.ai.length>40)ok=false;else m.ai.forEach(Board.origin);}
    if(!ok)throw Error('item');
