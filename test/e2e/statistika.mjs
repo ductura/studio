@@ -34,6 +34,21 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640]]) {
     assert.equal(await page.locator('.statDemo').count(), 1, 'ogledni podaci su označeni kao izmišljeni');
     await fits('Analiza');
 
+    // promjena analize bira varijable po razini mjerenja, a povratak vraća prethodni izbor
+    const chosen = (label) => page.locator('#dialog').getByLabel(label, { exact: true }).evaluate((e) => e.selectedOptions[0]?.textContent);
+    await pick('Analiza', 'Hi-kvadrat test nezavisnosti');
+    assert.deepEqual([await chosen('Varijabla u redcima'), await chosen('Varijabla u stupcima')], ['Prolaz', 'Skupina']);
+    await pick('Analiza', 'McNemarov test (upareni podaci)');
+    assert.deepEqual([await chosen('Prvo mjerenje'), await chosen('Drugo mjerenje')], ['Plan učenja prije', 'Plan učenja poslije']);
+    assert.match(await said(), /N = 36; p = 0,039/); await fits('McNemar');
+    await pick('Analiza', 'ANOVA za ponovljena mjerenja');
+    assert.deepEqual((await state()).y, [3, 4, 10]);
+    await page.getByLabel('Sferičnost').uncheck();
+    assert.match(await said(), /Greenhouse-Geisserova korekcija/); await fits('ANOVA za ponovljena mjerenja');
+    await pick('Analiza', 'Friedmanov test');
+    assert.match(await said(), /Friedmanov test/);
+    await pick('Analiza', 'Jednosmjerna ANOVA');
+
     // uvoz
     await name('Podaci').click();
     await name('Uvezi ili zalijepi').click();
