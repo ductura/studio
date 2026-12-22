@@ -32,7 +32,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `coding`, `beams` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
@@ -232,3 +232,11 @@ Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis do
 ## Statistika bez podataka
 
 Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+
+## Analiza teksta
+
+Stanje studija `coding` (provjerava ga `KodJezgra.valid`): `docs` (`id`, `name`, `key`, `n`, `speakers` s `{n, q}`, `memo`, te `text` i `who`), `codes` (`id`, `up`, `name`, `col` od 0 do 7, `def`, `yes`, `no`, `memo`, `quote`), `marks` (`d` prijepis, `c` kod, `a` i `b` položaj u znakovima, `by` koder 0 ili 1, `memo`), `by`, `coders`, `memo`, `next`, `demo`, `light`, `pic`, `roll`, `unit`, `skip`. Odlomci su odvojeni prijelomom retka, a `who` za svaki odlomak kaže redni broj govornika ili -1.
+
+- Korak povijesti ne ponavlja isti prijepis: `text` i `who` stoje samo u prvom koraku u kojem se tekst pojavljuje, a kasniji koraci imaju isti `key` (otisak teksta i govornika). `Pro10.whole` vraća cijelo stanje. Ako ranijeg koraka nema, rad se svejedno otvara: vide se kodovi i brojevi, bez teksta.
+- Pri izmjeni teksta položaji oznaka prate svoje riječi (`KodJezgra.setText`). Oznaka čijih riječi više nema uklanja se, uz poruku.
+- Oblik za druge je `{closed: 1, title, said, demo, light, pic, rows, cols, cells, more}`, bez prijepisa, govornika, naslova prijepisa, definicija i bilješki.
