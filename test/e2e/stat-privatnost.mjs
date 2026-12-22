@@ -174,7 +174,7 @@ const full = async (data) => {
 };
 await route('puna povijest', async () => {
   const f = await full(false); check('Potpuna reprodukcija (.json)', f.bytes, false, 'nakon prihvata primatelja'); closedCopy = f.bytes.toString();
-  if (!LIST) assert.match(f.text, /nisu uključeni/); await shot(page, 'puna_1280');
+  if (!LIST) assert.match(f.text, /nisu uključeni[\s\S]*bez tablice s odgovorima[\s\S]*Točke na slici mogu pokazati pojedine odgovore/); await shot(page, 'puna_1280');
   const g = await full(true); if (g) check('Potpuna reprodukcija uz kvačicu', g.bytes, true);
 });
 await route('pristup nastavnika', async () => {
@@ -237,6 +237,37 @@ await route('rad bez interneta', async () => {
   await page.evaluate(() => { close(); exportNote(); }); const b = box(page).getByRole('button', { name: /^Rad bez interneta/ });
   if (await b.count()) { await b.click(); check('Aplikacija (.html)', (await saves(page, 'Preuzmi aplikaciju (.html)')).bytes, false); } else rows.push(['Aplikacija (.html)', 0, 'nije ponuđeno u samostalnoj verziji', '']);
   const own = await page.evaluate(() => document.documentElement.outerHTML.length); assert.ok(own > 0);
+});
+// Isti rad s još jednim crtežom koji nosi skrivene dijelove: uz „Izostavi…” tablica i Statistika i dalje ne izlaze bez kvačice.
+await route('uz izostavljanje skrivenog', async () => {
+  const TRIM = 'Izostavi ono što se ne vidi na slikama', NAME = 'SkrivenaOznaka-Risnjak2';
+  await page.evaluate(async (name) => {
+    close(); await Ucitavanje.treba('studiji');
+    const s = Pro10.get('anatomy').initial(); s.hide = true; s.points[0].name = name;
+    const d = structuredClone(work); d.id = crypto.randomUUID(); d.name = 'Anketa s crtežom'; d.strokes.push(Pro10.record('anatomy', s, 'Skica', 3)); useDoc(d, 'ink'); storeDoc(d); window.mixed = d;
+  }, NAME);
+  const trim = () => box(page).getByLabel(TRIM), clean = (path, bytes) => { check(path, bytes, false, 'uz izostavljanje'); assert.equal(bytes.includes(NAME), false, path + ': skrivena oznaka'); };
+  await page.evaluate(() => izvoz12(mixed)); await page.waitForSelector('.izList12 input');
+  for (const c of await page.locator('.izList12 input').all()) await c.check();
+  await box(page).getByLabel('Uključi povijest nastanka odabranih blokova').check(); await trim().check();
+  clean('Paket .ductura uz izostavljanje', (await saves(page, 'Spremi paket')).bytes);
+  await page.evaluate(() => { window.shared.length = 0; useDoc(mixed); return deviceMenu(); }); await button(page, 'Podijeli nešifrirani JSON').click(); await trim().check();
+  await box(page).getByRole('checkbox').first().check(); await button(page, 'Izvezi nešifriranu kopiju').click(); await page.waitForFunction(() => window.shared.length === 1);
+  clean('Podijeli nešifrirani JSON uz izostavljanje', Buffer.from(await page.evaluate(() => window.shared[0].text())));
+  const accept = async (ask) => { await box(page).getByLabel(/^Pristajem izvesti/).check(); return (await saves(page, 'Izvezi punu povijest')).bytes; };
+  await page.evaluate(() => { localStorage.removeItem('req7.' + mixed.id); share11(mixed); }); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11');
+  await trim().click(); await page.waitForFunction(() => /Izostavljeno:/.test(document.getElementById('dialog').innerText));
+  assert.match(await box(page).innerText(), /nisu uključeni[\s\S]*bez tablice s odgovorima[\s\S]*Točke na slici/);
+  const ask = JSON.parse((await saves(page, 'Izvezi zahtjev')).bytes);
+  await page.evaluate(() => share11(mixed)); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForFunction(() => /Čeka se prihvat/.test(document.getElementById('dialog').innerText));
+  await box(page).locator('.shFlow11 input[type=file]').setInputFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' })) });
+  clean('Potpuna reprodukcija uz izostavljanje', await accept());
+  await page.evaluate(() => { useDoc(mixed); return consent7(mixed); }); await trim().check();
+  await page.waitForFunction(() => { const b = [...document.querySelectorAll('#dialog button')].find((q) => q.textContent === 'Izvezi zahtjev'); return b && !b.disabled; });
+  const asked = JSON.parse((await saves(page, 'Izvezi zahtjev')).bytes), [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Uvezi prihvat primatelja').click()]);
+  await chooser.setFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...asked, format: 'ductura-accept-1' })) });
+  clean('Pristup nastavnika uz izostavljanje', await accept());
+  await page.evaluate(() => { close(); useDoc(work); });
 });
 await route('rad ostaje cijel', async () => {
   if (LIST) return;

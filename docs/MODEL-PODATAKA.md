@@ -232,7 +232,7 @@ Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis do
 
 ## Statistika i Tablica bez podataka
 
-Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
 
 Za `calc` je to `{closed: 1, demo, late, pic, styles}`: `pic` je slika lista (naziv, širine, visine i tekst svake vidljive ćelije, odrezan ondje gdje ga reže i slika), a `styles` samo izgled tih ćelija. Formula, drugih listova, skrivenih redaka, zapisa brojeva i točnih vrijednosti nema. `late` znači da u trenutku spremanja koraka neki rezultati još nisu bili izračunati.
 
