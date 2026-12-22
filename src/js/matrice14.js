@@ -1,7 +1,7 @@
 'use strict';
 // Matrices with exact fractions (BigInt): sum, product, determinant, inverse, rank, elimination with every step and
 // linear systems. Entries are fractions {n,d}. Pure functions, no DOM.
-const Matrice14=(()=>{
+const Matrice14Core=()=>{
 const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b)[a,b]=[b,a%b];return a;};
 const F=(n,d=1n)=>{n=BigInt(n);d=BigInt(d);if(d<0n){n=-n;d=-d;}const g=gcd(n,d)||1n;return {n:n/g,d:d/g};};
 const ZERO=F(0),ONE=F(1);
@@ -87,5 +87,5 @@ function latex(A,bar=0){
  return bar?'\\left(\\begin{array}{'+'c'.repeat(bar)+'|'+'c'.repeat(n-bar)+'}'+body+'\\end{array}\\right)':'\\begin{pmatrix}'+body+'\\end{pmatrix}';
 }
 return {MatrixError,F,number,parse,text,tex,value,sum,product,transpose,scale,power,eliminate,determinant,inverse,rank,solve,solutionLines,latex};
-})();
+},Matrice14=Matrice14Core();
 if(typeof module!=='undefined')module.exports=Matrice14;

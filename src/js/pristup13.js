@@ -231,7 +231,12 @@ var Tipkovnica13=(()=>{
  const vv=()=>window.visualViewport;
  const polje=e=>!!e&&e.matches&&e.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=color]):not([type=file]),textarea,select,[contenteditable=true],[contenteditable=""]');
  const dijalogOd=e=>e&&e.closest?e.closest('dialog[open]'):null;
- let postavljen=null;
+ let postavljen=null,prst=false,dodir=0;
+ // stranica se ne pomiče pod prstom: odgođeni pomak na polje ne smije doći između dodira i klika na gumb
+ const pomakni=(a,block)=>requestAnimationFrame(()=>{if(!prst)a.scrollIntoView({block,inline:'nearest'});});
+ document.addEventListener('pointerdown',()=>{prst=true;dodir++;},true);
+ for(const t of ['click','pointercancel'])document.addEventListener(t,()=>{prst=false;},true);
+ document.addEventListener('pointerup',()=>setTimeout(()=>{prst=false;},400),true);
  function otvorena(visina,unutarnja,aktivni){return polje(aktivni)&&unutarnja-visina>115;}
  function primijeni(dovedi=false){
   const v=vv(),a=document.activeElement,d=dijalogOd(a);
@@ -242,7 +247,7 @@ var Tipkovnica13=(()=>{
   if(!otvorena(v.height,innerHeight,a)&&!nastaviPomak){
    ocisti();
    // raspored se smanjio sam (resizes-content) ili tipkovnice nema: samo dovedi polje u vidljivi dio
-   if(dovedi)requestAnimationFrame(()=>a.scrollIntoView({block:'nearest',inline:'nearest'}));
+   if(dovedi)pomakni(a,'nearest');
    return;
   }
   if(postavljen&&postavljen!==d)ocisti();
@@ -250,7 +255,7 @@ var Tipkovnica13=(()=>{
   document.documentElement.classList.add('kbd13');
   document.documentElement.style.setProperty('--vvh13',Math.round(v.height)+'px');
   d.style.top=Math.round(v.offsetTop)+'px';d.style.bottom=Math.max(0,Math.round(innerHeight-v.offsetTop-v.height))+'px';
-  requestAnimationFrame(()=>a.scrollIntoView({block:'center',inline:'nearest'}));
+  pomakni(a,'center');
  }
  function ocisti(){
   if(postavljen){postavljen.style.top='';postavljen.style.bottom='';postavljen=null;}
@@ -258,7 +263,7 @@ var Tipkovnica13=(()=>{
   document.documentElement.classList.remove('kbd13');
   document.documentElement.style.removeProperty('--vvh13');
  }
- document.addEventListener('focusin',e=>{if(dijalogOd(e.target)&&polje(e.target))setTimeout(()=>primijeni(true),320);});
+ document.addEventListener('focusin',e=>{if(dijalogOd(e.target)&&polje(e.target)){const n=dodir;setTimeout(()=>primijeni(n===dodir),320);}});
  document.addEventListener('focusout',()=>setTimeout(()=>{if(!polje(document.activeElement))ocisti();},60));
  if(vv()){vv().addEventListener('resize',()=>primijeni(true));vv().addEventListener('scroll',()=>primijeni(false));}
  document.addEventListener('close',ocisti,true);// događaj close ne propagira, pa hvatanje u fazi snimanja

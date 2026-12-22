@@ -15,6 +15,7 @@ Plan i stanje po valovima. Cilj: umjesto ~370 globalnih imena i ovisnosti o redo
 
 | Modul | Izvoz | Napomena |
 | --- | --- | --- |
+| `../biljeznica/oblik.js` | `setupColors`, `syncColors`, `boxOptions` | P-088: traka s bojama i markerom te popis okvira u „Stil odlomka”. Uvozi ga samo `biljeznica.js`; imena boja čita iz `Draft`, a oblikuje kroz `Rich` |
 | `pogreske13.js` | `Pogreske13` | `install()` zove `main.mjs` kao prvu naredbu |
 | `format13.js` | `Format13` | čista logika |
 | `pohrana13.js` | `Pohrana13` | čita `IDBKeyRange` (globalno ime preglednika) |

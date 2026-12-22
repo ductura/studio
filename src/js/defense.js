@@ -194,8 +194,10 @@ async function compose8(d,old=null,demo=false,issue=null){
        if(text){el('p',text.slice(0,100)+(text.length>100?'…':''),preview);btn('Dodaj tekst',()=>addSlide('Tekst','',text),'minor',preview);}
        for(const n of Papers.ids(copy)){
           const ink=Papers.strokes(copy,n);if(!ink.length)continue;
-          const item=btn('',()=>addSlide('Skica '+n,sketchCanvas(ink,0,1450).toDataURL()),'pickFrame8',preview);
-          const thumb=el('img','',item);thumb.src=sketchCanvas(ink,0,320).toDataURL();thumb.alt='';
+          // The picture inside an earlier step may still be loading; without it the slide would show the placeholder.
+          const m=ink.findLast(s=>s.media)?.media,ready=async()=>{if(m?.kind==='pro10')await Pro10.ready(m.mode,m.state);};
+          const item=btn('',async()=>{try{await ready();}catch{status.textContent='Slika u skici nije se učitala.';return;}addSlide('Skica '+n,sketchCanvas(ink,0,1450).toDataURL());},'pickFrame8',preview);
+          const thumb=el('img','',item);thumb.alt='';ready().catch(()=>{}).then(()=>{thumb.src=sketchCanvas(ink,0,320).toDataURL();});
           el('span','Dodaj skicu '+n,item);
        }
     };range.oninput();

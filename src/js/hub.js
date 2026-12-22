@@ -1,5 +1,6 @@
 'use strict';
 $('board7').onclick=()=>boardOpen();
+$('zvuk').onclick=()=>zvuk13();
 function hubNav(root,current){
  const nav=el('nav','',root,'hubNav');
  for(const [name,fn] of [['Projekti',()=>home11()],['Studiji',studios],['Platno',()=>{close();boardOpen();}],['Obrana',()=>defenseMenu8()],['Mentorstvo',()=>mentorIntro9()],['Portfelj',portfolio],['Predlošci',templates],['Connect',connectMenu]]){

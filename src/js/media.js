@@ -72,7 +72,10 @@ const Media=(()=>{
  function stampPage(media,at,sheet){
    return {sheet,tool:'pen',w:1,c:1,input:'import',at,media,p:[[-media.w/2,-media.h/2,0,1],[media.w/2,media.h/2,0,1]]};
  }
- return {fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
+ // The picture inside a drawing that loads late: own photo (anatomy) or the plot of a code run.
+ const picture=m=>m?.kind!=='pro10'?undefined:m.mode==='anatomy'&&m.state.layer===2?m.state.bg:
+   m.mode==='code'?m.state.out?.p?.filter(q=>q?.[0]==='s').at(-1)?.[1]:undefined;
+ return {picture,fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
 })();
 if(typeof module!=='undefined')module.exports=Media;
 // P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).
