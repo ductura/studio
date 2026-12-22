@@ -141,6 +141,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Na radu s 5.000 poteza spremanje jednog poteza traje ispod 16 ms glavne niti; nakon prisilnog zatvaranja kartice usred crtanja izgubljen je najviše zadnji potez.
 
+**Dopuna (utrka pri spremanju).** Potez dodan ili ponovljen dok se prethodno spremanje još upisivalo vrijedio je kao spremljen, a nije bio u bazi. Rad je nakon ponovnog otvaranja završio među nečitljivim zapisima ili je umjesto novog poteza vratio poništeni. Sada se pamti samo ono što je stvarno upisano (`pohrana-utrka.mjs`, `pohrana13.test.mjs`). Već oštećeni zapisi ostaju među nečitljivima i mogu se izvesti.
+
 **Veličina.** L
 
 ### P-010 · P1 · Dvije kartice istog projekta stvaraju neočekivanu varijantu
@@ -150,6 +152,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 **Prijedlog.** BroadcastChannel("ductura-studio") javlja spremanja; kartica bez nespremljenih izmjena tiho učita novu verziju. navigator.locks po projektu: druga kartica otvara projekt samo za čitanje uz gumb "Preuzmi uređivanje".
 
 **Prihvat.** Dvije kartice istog projekta: druga prikazuje stanje "otvoreno drugdje", nakon preuzimanja nema nove varijante; izmjene iz jedne kartice vidljive su u drugoj unutar 1 s.
+
+**Dopuna (brza izmjena radova).** Otvaranje A, B, A u istoj kartici naišlo je na vlastitu bravu, pa je A ostao samo za čitanje. Zauzimanje i oslobađanje istog rada sada idu jedno za drugim (`kartice-utrka.mjs`).
 
 **Veličina.** M
 

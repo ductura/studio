@@ -169,3 +169,15 @@ test('podsjetnik na kopiju: nakon 7 dana, najviše jednom tjedno, nestaje nakon 
   assert.equal(P.reminderDue(now, { ...bez, start: now - 20 * D, last: now - D }), false, 'svježa kopija');
   assert.equal(P.reminderDue(now, { notes: 0, start: now - 30 * D }), false, 'bez radova nema podsjetnika');
 });
+
+test('potez dodan, poništen ili zamijenjen dok se zapis još upisuje ne vrijedi kao spremljen', () => {
+  const [a, b, c] = rad(3, true, 500);
+  for (const [prije, usred] of [[[], [a]], [[a], [a, b]], [[a, b], [a]], [[a, b], [a, c]]]) for (const dopuna of [false, true]) {
+    const tx = lazniTx(), d = { id: 'u', name: 'U', body: '', edits: [], strokes: dopuna ? prije.slice(0, -1) : prije.slice() };
+    if (dopuna) { P.write(tx, d, { ...d }, pack).commit(); d.strokes.push(...prije.slice(-1)); }
+    const plan = P.write(tx, d, { ...d }, pack);
+    d.strokes.splice(0, d.strokes.length, ...usred); // korisnik radi dalje prije kraja transakcije
+    plan.commit(); P.write(tx, d, { ...d }, pack).commit();
+    assert.equal(sha(sastavi(tx, 'u').strokes), sha(usred), JSON.stringify([prije.length, usred.length, dopuna]));
+  }
+});

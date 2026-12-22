@@ -37,6 +37,13 @@ async function tok(naziv, fn, options = DESKTOP, profil = null) {
     failed++;
     console.error('FAIL', naziv + ':', e.message, errors);
     console.error('     stanje:', await page.evaluate(() => JSON.stringify({ povijest: Ux13.povijest(), zapis: history.state, stog: Ux13.stack(), dijalog: dialog.open, stranica: dialog.dataset.page, naslov: dialog.textContent.slice(0, 60), rad: doc.name, studio: doc.studio })).catch(String));
+    // Sirovo stanje pohrane: razlikuje rad koji nije zapisan od rada koji je zapisan, a nije se mogao otvoriti (karantena).
+    console.error('     pohrana:', await page.evaluate(async () => {
+      const q = indexedDB.open(session); await new Promise((r, no) => { q.onsuccess = r; q.onerror = no; });
+      const t = q.result.transaction(['pages', 'strokes13', 'quarantine13']), [p, s, k] = ['pages', 'strokes13', 'quarantine13'].map((n) => t.objectStore(n).getAll());
+      await new Promise((r) => { t.oncomplete = r; }); q.result.close();
+      return JSON.stringify({ storage11, citanje: [...Kartice13.lost], radovi: p.result.map((x) => [x.name, x._log13?.n, s.result.filter((g) => g.id === x.id).map((g) => [g.start, g.count])]), karantena: k.result.map((x) => [x.name, x.reason]), prostor: await navigator.storage?.estimate?.() });
+    }).catch(String));
     await page.screenshot({ path: join(out, `preglednici_${PREGLEDNIK}_${naziv.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => {});
   }
   await ctx.close();
@@ -115,8 +122,8 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   assert.match(prije.text, /Opis čiste skice\./);
   await page.reload();
   await waitStorage(page);
+  assert.equal(await page.evaluate(() => storage11.failed), 0, 'zapis se nije mogao otvoriti');
   assert.deepEqual(await stanje(), prije, 'rad nakon ponovnog otvaranja nije isti');
-  assert.equal(await page.evaluate(() => storage11.failed), 0);
 });
 
 await tok('dijalozi i tipka Natrag', async (page) => {
