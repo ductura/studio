@@ -18,6 +18,8 @@ const Pro10=(()=>{
  }
  // Podrijetlo iz AI alata (P-091): popis zapisa kao media.ai. Slika prikaza nosi oznaku ispod crteža.
  const signed=new WeakMap(),sign=(s,ai)=>{if(ai?.length)signed.set(s,ai);};
+ // Oznaka za tekstne izvoze (komentar u programu, redak u tablici): bez znakova koji bi zatvorili komentar ili ćeliju.
+ const remark=s=>(signed.get(s)||[]).map(Board.originText).join(', ').replace(/[\p{Cc}*/;"\\]+/gu,' ').trim();
  function show(c,key,s,ai=signed.get(s)){
    if(!ai?.length)return paint(c,key,s);
    c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.translate(18,0);c.scale(.94,.94);paint(c,key,s);c.restore();
@@ -51,7 +53,7 @@ const Pro10=(()=>{
    if(d.board)branch.board=d.board.filter(e=>e.at<=step.at);
    return structuredClone(branch);
  }
- return {get:key=>modules.get(key),register,valid,paint,show,sign,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {get:key=>modules.get(key),register,valid,paint,show,sign,remark,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};

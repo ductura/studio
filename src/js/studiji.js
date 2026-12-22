@@ -201,7 +201,7 @@ const Studiji=(()=>{
   exportRecord:m=>{
    const id=m?.kind==='pro10'?m.mode:m?.kind;
    if(!(m?.kind==='pro10'?framed:migrated).has(id))return false;
-   const state=m.kind==='pro10'?m.state:converters[id](m);
+   const state=m.kind==='pro10'?m.state:converters[id](m);if(m.ai)Pro10.sign(state,m.ai);
    return runExport(id,state);
   }
  };

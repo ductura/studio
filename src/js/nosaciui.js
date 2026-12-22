@@ -346,6 +346,6 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  return ()=>{canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
 }
 registerStudio10('beams',{initial,valid,mount,example,describe,build,paint(c,s){NosaciPlatno.paint(c,s,views.get(s)||{});}});
-Studiji.exporter('beams',s=>{const t=csv(s);if(!t){alert(solve(s).message);return;}download(new Blob([t],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
+Studiji.exporter('beams',s=>{const t=csv(s),mark=Pro10.remark(s);if(!t){alert(solve(s).message);return;}download(new Blob([t+(mark?'\r\n'+mark+'\r\n':'')],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
 if(typeof module!=='undefined')module.exports={EXAMPLES,SHAPES,build,initial,valid,example,describe,rescale,weld,ours,dropNode,dropMember,csv};
 })();

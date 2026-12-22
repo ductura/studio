@@ -116,3 +116,18 @@ test('podrijetlo: na svakom koraku studija, upit samo na prvom, a zapis i sažim
   assert.deepEqual(back, plain(Papers.pack(d))); Papers.validate(run(ctx, 'structuredClone')(back));
   assert.deepEqual(plain(Board.fill(d, rows[1].media.ai)), [ai]); assert.equal(Board.prompts(d), 1); assert.equal(Board.fill(d, undefined), null);
 });
+
+test('podrijetlo: tekstni izvozi studija nose oznaku, a naziv alata ne može zatvoriti komentar ni ćeliju', async () => {
+  const Studiji = run(ctx, 'Studiji'), saved = [];
+  ctx.__spremi = (b, name) => saved.push([name, b]); run(ctx, 'globalThis.download=(b,n)=>__spremi(b,n)');
+  const ai = [{ id: 'g', tool: 'Alat */ int x; "=1"', at: 1700000000000 }];
+  const made = await circuit(krugovi.serija), girder = beam(nosaci.prosta);
+  for (const [mode, id, state] of [['circuit', 'circuit', made.state], ['circuit', 'circuit-spice', made.state], ['beams', 'beams', girder.state]]) {
+    const bare = structuredClone(plain(state)), before = saved.length;
+    Studiji.exportState(id, bare); const clean = await saved[before][1].text(); assert.doesNotMatch(clean, /iz AI alata/, id);
+    Pro10.sign(state, ai); Studiji.exportState(id, state); const text = await saved[before + 1][1].text();
+    assert.match(text, /navedeno: iz AI alata/, id); assert.equal(text.replace(/^.*navedeno: iz AI alata.*\r?\n/m, '').trim(), clean.trim(), id + ': ostalo je isto');
+    assert.doesNotMatch(text.match(/^.*navedeno.*$/m)[0].replace(/^\/\* | \*\/$|^\* /g, ''), /[*/;"]/, id);
+    assert.ok(Pro10.valid(mode, state));
+  }
+});
