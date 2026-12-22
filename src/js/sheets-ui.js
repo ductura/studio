@@ -114,19 +114,26 @@ function openSheets(inserting=false){
  if(review)btn('Natrag na bilješku',()=>{close();toEdit();},'minor');
 }
 // A thumbnail is drawn when its card comes near the view, one per frame, so a long note does not freeze the gallery.
+// Cards on screen go first, and one scrolled past waits until it comes back.
 function drawGradually(root){
- const jobs=new Map(),queue=[];let busy=false;
+ const jobs=new Map(),near=new Set();let busy=false,seen=null;
+ const draw=box=>{
+   near.delete(box);seen?.unobserve(box);
+   try{box.appendChild(jobs.get(box)());}catch{box.replaceChildren(iconEl('image'));}// one bad sheet does not stop the others
+ };
  function next(){
-   const box=queue.shift();busy=!!box&&box.isConnected;
-   if(!busy){queue.length=0;return;}
-   box.appendChild(jobs.get(box)());
+   busy=root.isConnected&&near.size>0;if(!busy)return;
+   const view=root.getBoundingClientRect();
+   const shown=box=>{const r=box.getBoundingClientRect();return r.bottom>view.top&&r.top<view.bottom;};
+   draw([...near].find(shown)??near.values().next().value);
    requestAnimationFrame(()=>setTimeout(next));
  }
- const seen=new IntersectionObserver(list=>{
-   for(const e of list)if(e.isIntersecting){seen.unobserve(e.target);queue.push(e.target);}
-   if(!busy&&queue.length){busy=true;requestAnimationFrame(()=>setTimeout(next));}
+ // Without the observer every card is drawn at once, as before.
+ if(typeof IntersectionObserver!=='undefined')seen=new IntersectionObserver(list=>{
+   for(const e of list)if(e.isIntersecting)near.add(e.target);else near.delete(e.target);
+   if(!busy&&near.size){busy=true;requestAnimationFrame(()=>setTimeout(next));}
  },{root,rootMargin:'160px 0px'});
- return (box,draw)=>{jobs.set(box,draw);seen.observe(box);};
+ return (box,job)=>{jobs.set(box,job);if(seen)seen.observe(box);else draw(box);};
 }
 function insertSketch(n){
  if(review||doc===sample)return;
