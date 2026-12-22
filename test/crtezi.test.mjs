@@ -322,13 +322,14 @@ test('podrijetlo: uvezeni naziv alata čisti se kao i upisani', () => {
 
 test('čitač podnosi komentare, „početak” i velika slova, a jednostruke navodnike objasni', () => {
   const flow = valjani['dijagram-toka'], plainFlow = readOk(flow, 'dijagram-toka');
-  const commented = flow.replace('{', '{ // zapis {nije ovdje}\n /* "ductura": "x" */').replace(/,/, ', /* zarez, } */').replace(/\}\s*$/, '} // kraj');
+  assert.equal(flow[0], '{');
+  const commented = ('{ // zapis {nije ovdje}\n /* "ductura": "x" */' + flow.slice(1)).replace(/,/, ', /* zarez, } */').replace(/\}\s*$/, '} // kraj');
   assert.deepEqual(readOk(commented, 'dijagram-toka'), plainFlow);
   assert.deepEqual(readOk(flow.replace('"pocetak"', '"Početak"').replace('"odluka"', '"ODLUKA"'), 'dijagram-toka'), plainFlow);
   assert.match(Zapis.read(flow.replace('"odluka"', '"Oblak"'), 'dijagram-toka').errors[0], /ima oblik „Oblak”/);
   assert.equal(readOk(flow.replace('"Kraj"', '"a // b /* c */"'), 'dijagram-toka').nodes.some((n) => n.text === 'a // b /* c */'), true, 'komentar u tekstu ostaje tekst');
   for (const raw of [flow.replaceAll('"', "'"), 'Evo {zapisa}: ' + flow.replaceAll('"', "'"), flow.replace('"dijagram-toka"', "'dijagram-toka'")]) assert.match(Zapis.read(raw, 'dijagram-toka').errors[0], /jednostrukim navodnicima/);
-  assert.match(Zapis.read(flow.replace('{', '{ /* '), 'dijagram-toka').errors[0], /prekinut/);
+  assert.match(Zapis.read('{ /* ' + flow.slice(1), 'dijagram-toka').errors[0], /prekinut/);
   const start = performance.now();
   for (const bad of ['{/*'.repeat(13000), '{//'.repeat(13000), '{' + '/**/'.repeat(9900), '{ '.repeat(19000), "{'".repeat(19000)]) assert.equal(Zapis.read(bad, 'dijagram-toka').ok, false);
   assert.ok(performance.now() - start < 2000, 'čitanje je linearno');
