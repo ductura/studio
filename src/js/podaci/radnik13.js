@@ -3,6 +3,7 @@
 // Potezi se vraćaju u dijelovima, pa glavna nit nikad ne prima jednu golemu poruku.
 // Provjera poteza (Ink.validate) ide na glavnoj niti po dijelovima uz predah.
 // Gdje Worker nije moguć, isti se posao radi na glavnoj niti, ali provjera ostaje u dijelovima.
+// Isti Worker slaže i kopiju cijele bilježnice (sealer): zapis po zapis, s javljenim napretkom i mogućnošću prekida.
 import { digest } from './jezgra.js';
 export const Radnik13=(()=>{
  // Izvršava se unutar Workera: nema pristupa ničemu izvan ove funkcije.
@@ -10,14 +11,14 @@ export const Radnik13=(()=>{
    const hex=buf=>Array.from(new Uint8Array(buf),n=>n.toString(16).padStart(2,'0')).join('');
    const digest=async s=>crypto?.subtle?hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))):null;
    // Isti postupak kao proof7 u connect.js.
-   async function proof(data){
+   async function proof(data,step=()=>{}){
      const events=[];
      for(const key of ['edits','strokes','board','audit','links','mentoring'])for(const [i,e] of (data[key]||[]).entries())events.push([e.at,key,i,e]);
      for(const [j,r] of (data.retakes||[]).entries())for(const [i,s] of r.steps.entries())events.push([s.at,'retake',j,i,s]);
      events.sort((a,b)=>a[0]-b[0]);
      const sum=await digest(JSON.stringify(data));if(!sum)return null;
      let head='ductura/1';const checkpoints=[];
-     for(let i=0;i<events.length;i+=64){head=await digest(head+'\n'+JSON.stringify(events.slice(i,i+64)));checkpoints.push(head);}
+     for(let i=0;i<events.length;i+=64){head=await digest(head+'\n'+JSON.stringify(events.slice(i,i+64)));checkpoints.push(head);step(i/events.length);}
      return {format:'ductura-chain-1',count:events.length,checkpoints,root:await digest(head+'\n'+sum)};
    }
    async function check(entry){
@@ -31,8 +32,29 @@ export const Radnik13=(()=>{
      }
      return out;
    }
+   // Kopija bilježnice. Retci su isti kao JSON.stringify na glavnoj niti (bilj13.js build).
+   const rows=[];let note=null;
+   async function seal(m){
+     if(m.t==='note'){note=m.data;return;}
+     if(m.t==='strokes'){for(const s of m.list)note.strokes.push(s);return;}
+     if(m.t==='seal'){
+       const data=note;note=null;
+       const sha256=await digest(JSON.stringify(data));let at=0;
+       const chain=await proof(data,p=>{if(p-at>=.05){at=p;postMessage({t:'progress',p});}});
+       const row=JSON.stringify({format:'ductura-note-3',data,sha256,proof:chain,meta:m.meta});
+       if(row.length>m.part)return postMessage({t:'error',message:'limit'});
+       rows.push(row);postMessage({t:'sealed'});return;
+     }
+     const groups=[];let group=[],size=0;
+     for(const r of rows){if(size+r.length>m.part&&group.length){groups.push(group);group=[];size=0;}group.push(r);size+=r.length;}
+     if(group.length)groups.push(group);
+     const files=groups.map((g,i)=>new TextEncoder().encode('{"format":"'+m.format+'","exportedAt":'+JSON.stringify(m.at)+',"part":'+(i+1)+',"parts":'+groups.length+
+       (i===0?',"settings":'+JSON.stringify(m.settings)+',"dirs":'+JSON.stringify(m.dirs):'')+',"notes":['+g.join(',')+']}'));
+     postMessage({t:'files',files,count:rows.length},files.map(f=>f.buffer));
+   }
    onmessage=async e=>{
      try{
+       if(['note','strokes','seal','join'].includes(e.data?.t))return await seal(e.data);
        const text=typeof e.data==='string'?e.data:await e.data.text();
        const imported=JSON.parse(text);
        const entries=Array.isArray(imported?.notes)?imported.notes:[imported];
@@ -77,6 +99,32 @@ export const Radnik13=(()=>{
    }
    return {imported,checks,worker:false};
  }
+ // Slaganje kopije u Workeru. Zapis se šalje u dijelovima, pa glavna nit ne stoji dugo. stop() prekida sve.
+ function sealer(){
+   const worker=make();let waiting=null;
+   const fail=message=>{const w=waiting;waiting=null;w?.reject(Error(message));};
+   worker.onerror=()=>fail('worker');
+   worker.onmessage=e=>{
+     const m=e.data;
+     if(m.t==='progress')return waiting?.progress?.(m.p);
+     if(m.t==='error')return fail(m.message);
+     const w=waiting;waiting=null;w?.resolve(m);
+   };
+   const ask=(message,progress)=>new Promise((resolve,reject)=>{waiting={resolve,reject,progress};worker.postMessage(message);});
+   return {
+     async note(data,meta,part,progress){
+       const strokes=Array.isArray(data.strokes)?data.strokes.slice():null;
+       worker.postMessage({t:'note',data:strokes?{...data,strokes:[]}:data});
+       for(let a=0;strokes&&a<strokes.length;a+=300){
+         worker.postMessage({t:'strokes',list:strokes.slice(a,a+300)});
+         progress(.4*a/strokes.length);await yieldNow();
+       }
+       await ask({t:'seal',meta,part},p=>progress(.4+.6*p));
+     },
+     join:options=>ask({t:'join',...options}),
+     stop(){worker.terminate();fail('stop');}
+   };
+ }
  // source: File, Blob ili string. Vraća {imported, checks:[{sha,proofOk}], worker}.
  // imported ima cijele poteze; za arhivu bilježnice (format notes) po jedan zapis u checks.
  function parse(source,progress=()=>{}){
@@ -112,5 +160,5 @@ export const Radnik13=(()=>{
    }
    return true;
  }
- return {parse,validateInk,inline,yieldNow};
+ return {parse,sealer,validateInk,inline,yieldNow};
 })();

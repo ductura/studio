@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// Izvoz cijele bilježnice: stvarni postotak, prekid i isti sadržaj kao dosadašnji postupak; datoteku otvara objavljena aplikacija.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/izvoz-tijek.mjs
+// OBJAVLJENA=/put/do/ductura-studio.html uvozi u drugu (objavljenu) izgradnju; inače u ovu.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { file, launch, waitStorage } from './podaci-pomocno.mjs';
+
+const browser = await launch();
+const open = async (url) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true })).newPage(), errors = [];
+  page.setDefaultTimeout(60000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url + '?prikaz=plan'); await waitStorage(page); await page.evaluate(() => { if (dialog.open) close(); });
+  return { page, errors };
+};
+const { page, errors } = await open(file);
+await page.evaluate(async () => {
+  const note = (name, n) => {
+    const d = newDoc(false); d.name = name; d.body = '<p>Čćžšđ ' + name + '</p>'; d.edits = [{ at: 1000, pos: 0, del: 0, add: d.body, kind: 'typing' }];
+    for (let i = 0; i < n; i++) d.strokes.push({ sheet: 1 + (i % 3), tool: 'pen', c: i % 3, w: 3.3, at: 2000 + i, input: 'pen', p: [[i % 200, -i % 90, 0, 1], [i % 180, i % 70, 12, 0.8]] });
+    docs.set(d.id, d); storeDoc(d, false); return d;
+  };
+  note('Veliki', 4000); note('Srednji', 900); const t = note('U košu', 5); t.trashed = 123; t.pinned = true; storeDoc(t, false);
+  const b = note('Platno', 2); b.board = [{ id: 'a', op: 'add', at: 5, item: { kind: 'text', x: 0, y: 0, w: 10, h: 10, r: 0, k: 1, text: 'Ćirilo' } }]; storeDoc(b, false);
+  await Ucitavanje.treba('veza');
+});
+const status = () => page.locator('#dialog [role=status]').innerText();
+// Prekid: ništa se ne nudi za spremanje, a sljedeći izvoz radi.
+await page.evaluate(() => { window.percents = []; new MutationObserver(() => { const m = /(\d+) %/.exec(document.querySelector('#dialog [role=status]')?.textContent || ''); if (m) percents.push(+m[1]); }).observe(document.getElementById('dialog'), { subtree: true, childList: true, characterData: true }); Bilj13.exportAll(); });
+await page.locator('#dialog').getByRole('button', { name: 'Prekini izvoz' }).click();
+assert.match(await status(), /prekinut/);
+await page.waitForTimeout(1500);
+assert.match(await status(), /prekinut/); assert.equal(await page.locator('#dialog').getByRole('button', { name: /^Izvezi/ }).count(), 0);
+await page.evaluate(() => { percents.length = 0; Bilj13.exportAll(); });
+const save = page.locator('#dialog').getByRole('button', { name: 'Izvezi šifriranu kopiju' }); await save.waitFor();
+assert.equal(await page.locator('#dialog').getByRole('button', { name: 'Prekini izvoz' }).count(), 0);
+const percents = await page.evaluate(() => window.percents);
+assert.ok(percents.length >= 4 && percents.every((v, i) => v >= 0 && v <= 100 && (!i || v >= percents[i - 1])), 'postotak raste: ' + percents);
+await page.locator('#dialog').getByRole('button', { name: 'Prikaži kod' }).click();
+const pin = (await page.locator('#dialog output.secret8').innerText()).replace(/\W/g, '');
+const [dl] = await Promise.all([page.waitForEvent('download'), save.click()]), bytes = readFileSync(await dl.path());
+// Isti sadržaj kao da ga slaže dosadašnji postupak na glavnoj niti (osim vremena izvoza).
+const [made, expected] = await page.evaluate(async ([b, code]) => {
+  const clear = new TextDecoder().decode(await decrypt7(new Uint8Array(b).buffer, Devices8.normalize(code)));
+  const rows = [];
+  for (const d of [...docs.values()].filter((q) => !q.demo11 && q !== sample)) {
+    if (!d.strokes.length && !d.body && !d.board?.length && !d.edits?.length) continue;
+    const data = payload(d);
+    rows.push(JSON.stringify({ format: 'ductura-note-3', data, sha256: await digest(JSON.stringify(data)), proof: await proof7(data), meta: { id: d.id, trashed: d.trashed || undefined, pinned: d.pinned || undefined, last: d.last } }));
+  }
+  const get = (n) => localStorage.getItem('ductura.skice.v1.' + n), at = JSON.parse(clear).exportedAt;
+  return [clear, '{"format":"ductura-notebook-1","exportedAt":' + JSON.stringify(at) + ',"part":1,"parts":1,"settings":' + JSON.stringify(get('settings')) + ',"dirs":' + JSON.stringify(get('dirs11')) + ',"notes":[' + rows.join(',') + ']}'];
+}, [[...bytes], pin]);
+assert.equal(made.length, expected.length); assert.ok(made === expected, 'sadržaj kopije');
+const other = await open(process.env.OBJAVLJENA ? pathToFileURL(process.env.OBJAVLJENA).href : file);
+// Isti put kojim objavljena aplikacija uvozi kopiju: otključavanje, čitanje i provjera svakog zapisa (otisak i lanac).
+const result = await other.page.evaluate(async ([b, code]) => {
+  const clear = await decrypt7(new Uint8Array(b).buffer, Devices8.normalize(code));
+  const parsed = await Radnik13.parse(new TextDecoder('utf-8', { fatal: true }).decode(clear)), names = [];
+  for (const [i, entry] of parsed.imported.notes.entries()) names.push((await Bilj13.docFrom(entry, parsed.checks[i]), entry.data.name));
+  return names.sort();
+}, [[...bytes], pin]);
+assert.deepEqual(result, ['Platno', 'Srednji', 'U košu', 'Veliki'].sort(), 'svi zapisi prolaze provjeru otiska i lanca');
+assert.deepEqual(errors, []); assert.deepEqual(other.errors, []);
+await browser.close();
+console.log('izvoz-tijek: postotak, prekid i sadržaj provjereni' + (process.env.OBJAVLJENA ? ' (uvoz u objavljenu)' : ''));
