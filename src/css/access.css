@@ -259,6 +259,9 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 /* Najniži zasloni (Safari na boku uz adresnu traku): ciljevi 40 px umjesto 44. */
 @media (orientation:landscape) and (max-height:370px) and (max-width:1050px) and (pointer:coarse){
  body{--hit:40px;--player:48px}
+ /* Uz otvorenu ladicu od stupca ostane tek komad: pomiče se cijeli stupac, inače se alati pera stisnu na 0 px. */
+ body.ladica13 #app[data-view] #paper #toptools{overflow-y:auto;overscroll-behavior:contain}
+ body.ladica13 #app[data-view] #paper #toptools>:is(#history,#tools){flex:none}
 }
 /* ==== ux13 ==== */
 /* Studio 13 (UX): navigacija Više, povratak u dijalogu, prvi koraci, paleta, prečaci, ispis. */
