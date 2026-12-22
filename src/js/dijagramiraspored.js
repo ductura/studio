@@ -87,6 +87,8 @@ function route(a,b,walls,taken,start=0){
 }
 
 // ---- genogram ----
+// The stub beside a single parent is dash and dot, so that it is not taken for an unmarried couple.
+const ALONE=[12,4,2,4];
 function genogram(s,M,T,p,hits){
  const g=D.generations(s),map=D.byId(s),unions=D.couples(s),cell=new Map();
  const yearsOf=n=>n.x?(n.b||n.d?(n.b||'?')+'-'+(n.d||'?'):''):n.b?'r. '+n.b:'';
@@ -176,7 +178,7 @@ function genogram(s,M,T,p,hits){
  s.groups.forEach((m,i)=>{for(const pts of outlineOf(m,walls))p.line(pts,T.house,1.8,{z:true,d:[9,5],id:0,f:T.house+(s.light?'0d':'14')});used.add('house');});
  // Couples.
  for(const q of geo.values()){
-  const {u}=q,ya=Y(u.a),dash=u.t==='veza'?{d:[7,5]}:{};let slash,label;q.from=ya;
+  const {u}=q,ya=Y(u.a),dash=!u.b?{d:ALONE}:u.t==='veza'?{d:[7,5]}:{};let slash,label;q.from=ya;
   if(!u.b){q.pts=[[X(u.a)+R,ya],[q.drop,ya]];p.line(q.pts,T.line,1.7,{id:u.id,...dash});used.add('sam');}
   else{
    const [l,r]=X(u.a)<X(u.b)?[u.a,u.b]:[u.b,u.a],A=cell.get(l),B=cell.get(r);
@@ -256,7 +258,7 @@ function genLegend(used,T){
  add('n','Spol nepoznat ili nije naveden',(p,x,y)=>p.line([[x,y-11],[x+11,y],[x,y+11],[x-11,y]],T.ink,1.6,{z:true,f:T.fill}));
  add('indeks','Indeksna osoba (o njoj je genogram)',(p,x,y)=>{p.circle(x,y,10,T.ink,1.4,T.fill);p.circle(x,y,6.5,T.ink,1.2,'none');});
  add('smrt','Umrla osoba',(p,x,y)=>{p.box(x-9,y-9,18,18,0,T.ink,1.6,T.fill);p.line([[x-9,y-9],[x+9,y+9]],T.ink,1.5);p.line([[x-9,y+9],[x+9,y-9]],T.ink,1.5);});
- add('brak','Brak',(p,x,y)=>ln(p,x,y));add('veza','Izvanbračna zajednica',(p,x,y)=>ln(p,x,y,{d:[7,5]}));add('sam','Upisan je samo jedan roditelj',(p,x,y)=>ln(p,x,y,{d:[7,5]}));
+ add('brak','Brak',(p,x,y)=>ln(p,x,y));add('veza','Izvanbračna zajednica',(p,x,y)=>ln(p,x,y,{d:[7,5]}));add('sam','Upisan je samo jedan roditelj',(p,x,y)=>ln(p,x,y,{d:ALONE}));
  const slash=(p,x,y)=>p.line([[x-5,y+8],[x+5,y-8]],T.ink,1.8);
  add('razdvojeni','Razdvojeni',(p,x,y)=>{ln(p,x,y);slash(p,x,y);});add('razvedeni','Razvedeni',(p,x,y)=>{ln(p,x,y);slash(p,x-4,y);slash(p,x+4,y);});
  add('p','Posvojeno dijete',(p,x,y)=>p.line([[x,y-13],[x,y+13]],T.line,1.7,{d:[7,4]}));add('u','Udomljeno dijete',(p,x,y)=>p.line([[x,y-13],[x,y+13]],T.line,1.8,{d:[1.5,4]}));

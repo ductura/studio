@@ -351,3 +351,13 @@ test('lanac partnera smije biti dug: djeca samohranog partnera ne odbijaju mogu�
   assert.deepEqual([row('Ivo'), row('Marko'), row('Ana')], [1, 2, 2]);
   apart(s, L.layout(s, M), 'lanac');
 });
+
+test('jedan upisani roditelj ima drugačiju crtu od izvanbračne zajednice, i u legendi', () => {
+  const s = read('gen', 'A (ž) + B (m): veza\n  C (m)\nD (ž)\n  E (m)');
+  const l = L.layout(s, M), dash = (link) => String(l.ops.find((o) => o.k === 'p' && o.id === link.id && o.pts.length === 2 && o.pts[0][1] === o.pts[1][1]).d);
+  const pair = s.links.find((q) => q.b), alone = s.links.find((q) => !q.b);
+  assert.notEqual(dash(pair), dash(alone));
+  // Uzorci u legendi su iste duljine (40) kao crte koje ih na dijagramu zovu.
+  const samples = l.ops.filter((o) => o.k === 'p' && !o.id && o.d && o.pts.length === 2 && Math.abs(o.pts[1][0] - o.pts[0][0] - 40) < 0.01).map((o) => String(o.d));
+  assert.ok(samples.includes(dash(pair)) && samples.includes(dash(alone)), samples.join(' | '));
+});
