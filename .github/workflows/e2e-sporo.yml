@@ -28,3 +28,22 @@ jobs:
       - run: PORT=5291 node test/e2e/csp.mjs
       - run: node test/e2e/rasporedi.mjs
       - run: node test/e2e/podaci.mjs
+
+  # Python u WebKitu (python.mjs) znao je izgubiti stranicu, a učenicima se ondje ne nudi (docs/POBOLJSANJA.md, P-065).
+  # Ovdje se pad vidi, a ne blokira PR. scripts/e2e.mjs odlučuje vrti li se ovdje ili u ci.yml.
+  python-webkit:
+    name: Python u WebKitu (noćno)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Kao u ci.yml: bez ovoga se sam WebKit na Linuxu ruši u crtanju platna.
+      WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps webkit
+      - run: npm run build
+      - run: node scripts/e2e.mjs --nocni-webkit

@@ -88,6 +88,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  const v={tool:s.nodes.length?0:1,sel:null,start:null,ghost:null,probe:null};views.set(s,v);
  const TOOLS=['Odaberi','Štap','Oslonac','Zglob','Sila','Moment','Opterećenje','Obriši'];
  const HINTS=['Dodirni čvor, štap ili opterećenje. Povuci čvor da ga pomakneš, praznu ploču da pomakneš prikaz.','Povuci od točke do točke, ili dodiruj točke redom. Isti čvor dvaput završava niz.','Dodirni čvor ili štap. Ponovni dodir mijenja vrstu oslonca.','Dodirni čvor ili štap za unutarnji zglob.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni štap za jednoliko opterećenje, zatim promijeni iznose.','Dodirni ono što želiš ukloniti.'];
+ // As on the main canvas, a finger only moves the view of the scheme once a pen is in use. Diagrams are only read.
+ const fingerPans=()=>Ink.decide({type:'touch',mode:Ink.input.mode,penSeen:Ink.input.penSeen})==='navigate';let penHint=false;
  const button=(parent,name,fn,on)=>{const b=btn(name,fn,'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls);
  const save=label=>{v.ghost=null;const ok=commit(label);refresh();return ok;};
@@ -121,7 +123,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   small('−','Umanji prikaz',()=>zoom(1.25));small('+','Uvećaj prikaz',()=>zoom(.8));small('Uklopi','Uklopi cijelu konstrukciju',()=>{NosaciPlatno.fit(s);paint();});
   if(!s.show)button(z,'Reakcije',()=>{s.blind=!s.blind;save(s.blind?'Shema bez reakcija':'Shema s reakcijama');},!s.blind);
   button(z,'Očisti ploču',()=>{v.sel=null;v.tool=1;s.show=0;rename(EMPTY);change('Prazna ploča',n=>{n.nodes=[];n.members=[];n.loads=[];});});
-  el('small',HINTS[v.tool],tools,'stkHint');
+  penHint=fingerPans();
+  el('small',s.show===5?'':s.show?'Dodirni štap da očitaš vrijednost na tom mjestu. Povuci praznu ploču da pomakneš prikaz.':HINTS[v.tool]+(penHint?' Uz olovku prst samo pomiče prikaz.':''),tools,'stkHint');
  }
  // ---- panel ----
  function drawPanel(){
@@ -325,8 +328,19 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  // change() with a label that is known only after the edit.
  function change2(fn,label){const q=structuredClone({nodes:s.nodes,members:s.members,loads:s.loads});if(fn(q)===false)return false;return change(label(),n=>{assign(n,q);});}
  canvas.onpointerdown=e=>{
-  if(drag||e.button!==0||s.show===6)return;const [x,y]=point(e);report('');
-  if(v.tool>1&&!s.show){e.preventDefault();use(x,y);return;}
+  const role=Ink.input.role(e);if(drag||e.button!==0||s.show===6||role==='ignore')return;const [x,y]=point(e);report('');
+  if(penHint!==fingerPans())drawTools();
+  Ink.input.hold(e,pen=>{
+   const d=drag;drag=null;if(!pen||!d)return;
+   if(d.on&&d.kind==='pan')Object.assign(s.view,{x:d.view.x,y:d.view.y});else if(d.on&&d.before)assign(s,d.before);
+   v.ghost=v.start&&{from:v.start,to:v.start};paint();
+  });
+  if(role==='navigate'&&!s.show){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x,y,kind:'pan',view:{...s.view}};return;}
+  if(v.tool>1&&!s.show){
+   e.preventDefault();if(e.pointerType!=='touch')return use(x,y);
+   // A touch acts when it lifts: until then it may be a palm, which a pen takes over.
+   canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x,y,kind:'tap'};return;
+  }
   canvas.setPointerCapture(e.pointerId);
   if(v.tool===1&&!s.show){const from=spot(x,y);drag={id:e.pointerId,kind:'link',from,moved:false};v.ghost={from:v.start||from,to:from};paint();return;}
   const n=nodeAt(x,y),l=n===null?loadAt(x,y):null,m=n===null&&l===null?memberAt(x,y):null;
@@ -350,6 +364,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   if(drag?.id!==e.pointerId)return;const d=drag,done=e.type==='pointerup';drag=null;
+  if(d.kind==='tap'){if(done)use(d.x,d.y);return;}
   if(d.kind==='link'){
    const [x,y]=done?point(e):[0,0],to=done?spot(x,y):d.from;v.ghost=null;
    if(!done){v.start=null;paint();return;}

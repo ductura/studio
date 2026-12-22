@@ -987,11 +987,11 @@
 #contents .mat14lines .mat14formula{margin-left:30px;width:calc(100% - 30px)}
 #contents .mat14full{margin-left:30px;font-size:15px;line-height:1.5;color:var(--c-b9babc);overflow-wrap:anywhere}
 #contents .mat14no{text-align:right;color:var(--c-b9babc);font-variant-numeric:tabular-nums}
-#contents .mat14verdict{display:grid;gap:6px;margin-left:30px;padding-left:10px;border-left:3px solid var(--c-b9babc);min-width:0}
+#contents .mat14verdict{display:grid;gap:6px;margin-left:30px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;min-width:0}
 #contents .mat14verdict:empty{display:none}
-#contents .mat14verdict[data-state=ok]{border-color:#84d9be}
-#contents .mat14verdict[data-state=bad]{border-color:var(--mat14bad)}
-#contents .mat14verdict[data-after]{border-color:var(--gold);border-left-style:dashed}
+#contents .mat14verdict[data-state=ok] .mat14mark{color:#84d9be}
+#contents .mat14verdict[data-state=bad] .mat14mark{color:var(--mat14bad)}
+#contents .mat14verdict[data-after] .mat14mark{color:var(--gold)}
 #contents .mat14verdict p{margin:0;font-size:15px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
 #contents .mat14verdict p.mat14proof{font-size:13px;color:var(--c-b9babc)}
 #contents .mat14verdict p.mat14warn{color:var(--gold)}

@@ -46,12 +46,14 @@ function register(key,initial,valid,paint,mount,describe){
    f.oninput=()=>{obj[k]=f.value;refresh();fn?.();};
    f.onchange=()=>commit(name);return f;
   }
-  function gestures(start,move=()=>{},end=()=>{}){
+  // `touch`: a finger works here after a pen too, because it does not draw and there is no view to move instead.
+  function gestures(start,move=()=>{},end=()=>{},cancel=()=>{},touch=false){
    canvas.style.touchAction='none';canvas.style.cursor='crosshair';
    const xy=e=>api.point(e).map((v,i)=>cap(Math.round(v*10)/10,0,i?360:600));
    canvas.onpointerdown=e=>{
-    if(active!==null||e.button!==0||!Ink.input.accept(e))return;
+    if(active!==null||e.button!==0||!(touch?Ink.input.role(e)!=='ignore':Ink.input.accept(e,report)))return;
     e.preventDefault();active=e.pointerId;canvas.setPointerCapture(active);start(xy(e));
+    Ink.input.hold(e,pen=>{active=null;if(pen)cancel();});
    };
    canvas.onpointermove=e=>{if(active===e.pointerId)move(xy(e));};
    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
@@ -79,18 +81,19 @@ function renderInk(c,g,items){
 }
 function writer(ui,target,mode=()=>0,before=()=>true){
  const {tools,select,action,report,gestures,commit,refresh}=ui;
- let color=1,mark;
+ let color=1,mark,into;
  select('Tinta',['Bijela','Zlatna','Zelena','Koraljna'],color,i=>color=i,tools);
  gestures(p=>{
   mark=null;if(!before())return;
-  const a=target();if(a.length>=300){report('Na ovoj skici ima 300 poteza. Ukloni neki za nastavak.');return;}
+  const a=into=target();if(a.length>=300){report('Na ovoj skici ima 300 poteza. Ukloni neki za nastavak.');return;}
   a.push(mark={mode:mode(),color,pts:[p]});refresh();
  },p=>{
   if(!mark)return;
   const a=mark.pts,q=a.at(-1);if(Math.hypot(p[0]-q[0],p[1]-q[1])<.7)return;
   if(mark.mode)a[1]=p;else if(a.length<4000)a.push(p);
   refresh();
- },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}});
+ },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}},
+ ()=>{const i=into?.indexOf(mark)??-1;mark=null;if(i>=0){into.splice(i,1);refresh();}});
  action(tools,'Ukloni potez',()=>{if(before()&&target().pop())commit('Uklonjen potez');});
 }
 const curve=(s,x)=>Format13.value(s.fn,s.a,s.b,s.c,x);
@@ -176,7 +179,8 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undef
  writer(ui,()=>s.ink,()=>mode);
  return ()=>later?.();
 },s=>calculator(s)?Racun14.describe(s.racun):null);
-const codeStarter=()=>({i:0,files:[
+// Gdje se Python ne nudi (Safari, iPhone, iPad), novi projekt počinje JavaScript primjerom; postojeći ostaje kakav je.
+const codeStarter=()=>typeof PyDodaci!=='undefined'&&!PyDodaci.pythonOvdje()?{i:0,files:[{name:PySucelje.PRIMJERI[0].f,body:PySucelje.PRIMJERI[0].b,line:0}]}:({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
 ]});
@@ -370,7 +374,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
   const exp=action(tools,'Izvezi WebM',async()=>{
    stop();exp.disabled=true;
    try{
-    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1)+' / '+b+' s';});
+    const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
     download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;
@@ -418,8 +422,18 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
 });
 const textiles=['#B8664C','#4D817D','#6177A1','#A17C99','#BB935A','#393E4E'];
 // Obris modela u jedinicama skice. Za krojni arak vrijedi 1 jedinica = 4 mm.
+// Najveća širina ruba uz koju bočni šav ostaje barem HEM_GAP od donjeg ruba rukava.
+const HEM_GAP=4;
+function hemLimit({d:h,waist:v,sleeve:n}){
+ const cuffY=n+25,cuffX=70+n*.1;
+ if(cuffY<=104)return Infinity;
+ if(h<=cuffY)return Math.floor(58+(cuffX-58)*(h-52)/(cuffY-52)-HEM_GAP);
+ return Math.floor(v+(cuffX-HEM_GAP-v)*(h-104)/(cuffY-104));
+}
+const hemWidth=p=>Math.min(p.hem,hemLimit(p));
+const hemNote=p=>hemWidth(p)<p.hem?'Širina ruba ovdje je ograničena na '+hemWidth(p)+' da bočni šav ne siječe rukav. Za širi rub produlji model ili skrati rukav.':'';
 function garmentOutline(p){
- const {d:h,hem:w,waist:v,sleeve:n}=p;
+ const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
  const outline=[[-32,0],[-78,16],[-100-n*.11,n+16],[-70-n*.1,n+25],[-58,52],[-v,104],[-w,h],[w,h],[v,104],[58,52],[70+n*.1,n+25],[100+n*.11,n+16],[78,16],[32,0]];
  if(p.neck===0)for(let k=0;k<=24;k++)outline.push([32*Math.cos(k*Math.PI/24),22*Math.sin(k*Math.PI/24)]);
  if(p.neck===1)outline.push([0,44]);
@@ -466,7 +480,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
  const {path,dot,rect,label}=draw(c,'#19191d'),start=cap(s.i-1,0,Math.max(0,s.pieces.length-3));
  for(let i=0;i<3;i++){
   const p=s.pieces[start+i],x=100+i*200;if(!p)break;
-  const {d:h,hem:w,waist:v,sleeve:n}=p;
+  const {d:h,waist:v,sleeve:n}=p,w=hemWidth(p);
   if(start+i===s.i){rect(x-94,4,188,352,'#ffffff08');rect(x-80,352,160,2,gold);}
   c.save();c.translate(x,42);c.scale(.75,.95);
   const outline=garmentOutline(p);path(outline,textiles[p.theme],1,true);c.save();c.clip();
@@ -500,7 +514,10 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   });
   for(const [key,name,labels] of [['print','Tkanina',['Jednobojna','Pruge','Karirana','Točkice','Kose linije']],['neck','Ovratnik',['Okrugli','V izrez','Četvrtasti']]])
    select(name,labels,p[key],v=>{p[key]=v;commit(name);});
-  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max);
+  let limited;
+  const tell=()=>{limited.textContent=hemNote(p);};
+  for(const [k,name,min,max] of [['sleeve','Rukav',10,135],['waist','Struk',36,55],['hem','Širina ruba',54,104],['d','Duljina',146,265]])range(name,p,k,min,max,1,tell);
+  limited=el('small','',panel);limited.setAttribute('role','status');tell();
   action(tools,'Krojni arak (SVG, mm)',()=>download(new Blob([patternSvg(pattern(p),p.name)],{type:'image/svg+xml'}),'Kroj-'+(p.name.replace(/[^\wčćžšđČĆŽŠĐ-]+/g,'_')||'model')+'.svg'));
   action(tools,'Ispis na A4 listove',()=>{
    const sheets=patternPages(pattern(p),p.name);
@@ -509,10 +526,11 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   });
   el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
- gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
+ gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);},undefined,undefined,undefined,true);build();
 });
+if(typeof Pro10!=='undefined')Pro10.get('fashion').hemWidth=hemWidth;// opis za čitač zaslona (pristup13.js) čita nacrtani rub
 // Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
-const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim().replace(/\s*\.+$/,'');
 const quizScore=(points,answers)=>points.reduce((n,p,i)=>n+(fold(answers[i])!==''&&fold(answers[i])===fold(p.name)?1:0),0);
 const bgPictures=new Map();
 function backdrop(src){
@@ -521,9 +539,19 @@ function backdrop(src){
  if(!e){
   if(bgPictures.size>=60)bgPictures.delete(bgPictures.keys().next().value);
   const img=new Image();e={img,ok:false};bgPictures.set(src,e);
-  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
+  e.done=new Promise((resolve,reject)=>{
+   img.onload=()=>{e.ok=true;resolve();if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};
+   img.onerror=()=>reject(Error('slika'));
+  });e.done.catch(()=>{});img.src=src;
  }
  return e.ok?e.img:null;
+}
+// Resolves when every picture is loaded, so that a copy of a drawing never shows the "loading" text.
+function pictures(srcs){
+ return Promise.all(srcs.map(src=>{
+  backdrop(src);let timer;
+  return Promise.race([bgPictures.get(src).done,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('slika')),8000);})]).finally(()=>clearTimeout(timer));
+ }));
 }
 const validBg=b=>b===undefined||typeof b==='string'&&b.length<=70000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b);
 const atlas=()=>({i:0,layer:0,hide:false,points:[
@@ -633,12 +661,13 @@ register('anatomy',atlas,s=>list(s,'points',18,p=>txt(p.name,38)&&inRange(p.x,0,
   }
   el('small',s.hide?'Upiši naziv uz svaku oznaku i provjeri. Razlika u velikim slovima i kvačicama se ne računa. Odgovori se ne spremaju.':'Dodirni točku da je odabereš. Povuci je ili dodirni novo mjesto na shemi. Obrazovna shema za vježbu, nije za kliničku uporabu.',panel);
  }build();
- let dirty=false;
+ let dirty=false,back=null;
  function move([x,y]){if(!s.hide){Object.assign(s.points[s.i],{x,y});dirty=true;refresh();}}
  gestures(p=>{
-  const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11);
+  const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11),was=s.i,moved=s.points[i>=0?i:s.i],at={x:moved.x,y:moved.y};
+  dirty=false;back=()=>{Object.assign(moved,at);s.i=was;dirty=false;refresh();};
   if(i>=0){s.i=i;dirty=true;refresh();}else move(p);
- },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}});
+ },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}},()=>back(),true);
  return ()=>window.removeEventListener('studio13-repaint',onRepaint);
 });
 const finance=s=>{
@@ -717,5 +746,10 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   el('small','Cijena i trošak odnose se na komad, stalni troškovi na mjesec. Količina u scenariju zaokružuje se na cijele komade. Stanje je početni iznos uvećan za mjesečne rezultate.',panel);
  }build();
 });
-if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
+// Only the plot of the last run and the student's own picture load late.
+if(typeof Pro10!=='undefined'){
+ const late={code:s=>s.out?PySucelje.slike(s.out).slice(-1):[],anatomy:s=>s.layer===2&&s.bg?[s.bg]:[]};
+ for(const [id,srcs] of Object.entries(late))Object.assign(Pro10.get(id),{ready:s=>pictures(srcs(s)),loaded:s=>srcs(s).map(backdrop).every(Boolean)});
+}
+if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,hemNote,pattern,patternSvg,patternPages};
 })();

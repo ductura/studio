@@ -74,6 +74,33 @@ test('jedna pogreška javlja se jednom, a kasniji reci ocjenjuju se prema svom p
   assert.equal(check('sustav', 'x+y=3; x-y=1', ['2x=2', 'x=1', 'y=2']).first, 0);
 });
 
+test('crta | u matrici: jedna po retku, na istom mjestu i s brojevima s obje strane', () => {
+  const said = (line) => { const l = check('matrica', '1 2 | 5; 3 4 | 6', line).lines[0]; assert.equal(l.state, 'unknown', line); assert.ok(l.unread, line); return l.text; };
+  assert.match(said('1 | 2 | 5; 0 | -2 | -9'), /samo jedna crta/);
+  assert.match(said('1 2 || 5; 0 -2 || -9'), /samo jedna crta/);
+  assert.match(said('1 2 | 5; 0 | -2 | -9'), /samo jedna crta/, 'i kad je višak tek u drugom retku');
+  assert.match(said('1 2 5; 0 -2 | -9'), /na istom mjestu/, 'crta samo u drugom retku');
+  assert.match(said('1 | 2 5; 0 -2 | -9'), /na istom mjestu/);
+  assert.match(said('| 1 2 5; | 0 -2 -9'), /s obje njezine strane/);
+  assert.match(said('1 2 5 |; 0 -2 -9 |'), /s obje njezine strane/);
+  assert.match(check('matrica', '1 | 2 | 5; 3 | 4 | 6', '1 2 5').task.text, /samo jedna crta/, 'isto vrijedi za zadatak');
+  assert.equal(states(check('matrica', '1 2 | 5; 3 4 | 6', ['1 2|5; 0 -2|-9', '[1 0 | -4; 0 1 | 9/2]'])), 'oo');
+});
+
+test('slova kvadratne formule: vrijednost daje student ili jednadžba, a slovo bez vrijednosti nikad nije pogreška', () => {
+  const D = check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25+24']).lines[0];
+  assert.equal(D.state, 'bad');
+  assert.match(D.counter, /je 1, a desno 49/);
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25-24=1']).lines[0].text, /^Diskriminanta .* točno/);
+  // D = 49 odgovara jednadžbi pomnoženoj sa 7, pa bez međukoraka nije dokazano pogrešno; D = 48 ne odgovara nijednoj
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac', 'D=49']).lines[1].text, /pomnožena ili podijeljena/);
+  assert.equal(states(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=48'])), 'b');
+  for (const line of ['x=-p/2±√(p^2/4-q)=5/2±1/2', 'a+b=5=2+3', 'S=b/a=5', 'm=n=3', 'D=m^2-4n=1=2-1']) assert.equal(states(check('jednadzba', 'x^2-5x+6=0', [line])), 'u', line);
+  const t = Date.now(); // definicije koje se međusobno umnažaju ne smiju narasti
+  check('jednadzba', 'x^2-5x+6=0', ['a=b*b+b', 'b=c*c+c', 'c=d*d+d', 'd=f*f+f', 'f=g*g+g', 'g=h*h+h', 'h=2', 'D=a+b', 'x=a']);
+  assert.ok(Date.now() - t < 5000);
+});
+
 test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   const lost = check('jednadzba', 'x^2=2x', 'x=2').lines[0];
   assert.equal(lost.kind, 'lost');
@@ -164,6 +191,15 @@ test('granice unosa: duljina, broj redaka i vrijeme', () => {
   assert.ok(K.check({ kind: 'izraz', task: 'x+1', lines: ['1+x', 'x+1'] }, { now: () => (clock += 900), limit: 2000 }).lines.some((l) => l.late), 'istek vremena je „ne može se provjeriti”');
 });
 
+test('kad drugi, grubi pogled ostane bez vremena, dokazana pogreška ostaje', () => {
+  const states = new Set();
+  for (const [task, line] of [['3^x+ln(x+2)=9', '3^x≈9-2'], ['sin(3x)+cos(2x)=0,3', 'sin(3x)≈0,5+cos(2x)']]) for (let step = 1; step < 300; step = Math.ceil(step * 1.35)) {
+    let clock = 0; const l = K.check({ kind: 'jednadzba', task, lines: [line] }, { now: () => (clock += step), limit: 4000 }).lines[0];
+    if (!l) continue; // već je zadatak predug za ovaj sat
+    assert.ok(l.state === 'bad' || l.late, `${line}, korak ${step}: ${l.text}`); states.add(l.state);
+  }
+  assert.ok(states.has('bad') && states.has('unknown'), 'viđeni su i dovoljan i premalen rok');
+});
 test('tekst govori o koraku, ne o studentu, i ne ocjenjuje', () => {
   const src = readFileSync(new URL('../src/js/koraci14.js', import.meta.url), 'utf8').replace(/\/\/.*/g, '').replace('[−–—]', '');
   assert.doesNotMatch(src, /pogriješio si|tvoja greška|tvoja pogreška|ocjena|bodova|netočno si|—/i);

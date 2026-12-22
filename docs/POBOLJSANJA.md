@@ -4,7 +4,7 @@ Pregled grane v12/pregled (polazište: Studio 11 razdvojen u module, commit 60bc
 
 ## Sažetak
 
-Ukupno 87 stavki: P0 (prije pilota) 8, P1 (uskoro) 38, P2 (kasnije) 41.
+Ukupno 88 stavki: P0 (prije pilota) 8, P1 (uskoro) 39, P2 (kasnije) 41.
 
 Studio 11 je obrambeno napisan: uvoz se strogo provjerava (Papers.validate, Draft.safe, Ink.validate, granice veličine, ograničeno raspakiravanje DOCX-a), WebRTC koristi samo lokalne kandidate i broj za provjeru iz DTLS otisaka, šifriranje koristi AES-GCM s nasumičnom solju i IV-om, a aplikacija ne šalje ništa na mrežu. Pokušaj XSS-a kroz uvezeni JSON nije uspio, nijedan od 12 studija ni glavnih zaslona nije dao pogrešku u konzoli, a kontrast teksta je dobar.
 
@@ -39,9 +39,9 @@ Oznake: P0 prije pilota, P1 uskoro, P2 kasnije. Veličina: S do jednog dana, M n
 | UX i tekstovi | 1 | 4 | 4 | 9 |
 | Arhitektura koda i testovi | 3 | 5 | 5 | 13 |
 | Studiji | 0 | 1 | 11 | 12 |
-| Funkcije samostalne aplikacije | 0 | 5 | 9 | 14 |
+| Funkcije samostalne aplikacije | 0 | 6 | 9 | 15 |
 | Usklađenost | 1 | 2 | 1 | 4 |
-| Ukupno | 8 | 38 | 41 | 87 |
+| Ukupno | 8 | 39 | 41 | 88 |
 
 ## Sigurnost i privatnost
 
@@ -141,6 +141,10 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Na radu s 5.000 poteza spremanje jednog poteza traje ispod 16 ms glavne niti; nakon prisilnog zatvaranja kartice usred crtanja izgubljen je najviše zadnji potez.
 
+**Dopuna (utrka pri spremanju).** Potez dodan ili ponovljen dok se prethodno spremanje još upisivalo vrijedio je kao spremljen, a nije bio u bazi. Rad je nakon ponovnog otvaranja završio među nečitljivim zapisima ili je umjesto novog poteza vratio poništeni. Sada se pamti samo ono što je stvarno upisano (`pohrana-utrka.mjs`, `pohrana13.test.mjs`). Već oštećeni zapisi ostaju među nečitljivima i mogu se izvesti.
+
+**Dopuna (sažimanje segmenata).** Rad koji je nakon ponovnog otvaranja dobio još tridesetak poteza mogao je pri sljedećem otvaranju nestati iz popisa i završiti među nečitljivima: sažimanje je obrisalo samo male segmente, a veliki između njih ostao je unutar sažetoga. Sada se sažima samo niz malih segmenata na kraju i pritom se briše sve od njegova početka. Rad oštećen na taj način otvara se sam i potpun: zaostali segment preskače se samo ako su svi njegovi potezi već pročitani i jednaki, a prvo spremanje zapisuje rad iznova. Svako drugo preklapanje i dalje je oštećenje (`pohrana-segmenti.mjs`, `pohrana13.test.mjs`). Ne vraća se rad koji je korisnik već uklonio iz nečitljivih zapisa; izvezeni sirovi zapis sadrži sve poteze, ali ga Studio ne zna uvesti.
+
 **Veličina.** L
 
 ### P-010 · P1 · Dvije kartice istog projekta stvaraju neočekivanu varijantu
@@ -150,6 +154,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 **Prijedlog.** BroadcastChannel("ductura-studio") javlja spremanja; kartica bez nespremljenih izmjena tiho učita novu verziju. navigator.locks po projektu: druga kartica otvara projekt samo za čitanje uz gumb "Preuzmi uređivanje".
 
 **Prihvat.** Dvije kartice istog projekta: druga prikazuje stanje "otvoreno drugdje", nakon preuzimanja nema nove varijante; izmjene iz jedne kartice vidljive su u drugoj unutar 1 s.
+
+**Dopuna (brza izmjena radova).** Otvaranje A, B, A u istoj kartici naišlo je na vlastitu bravu, pa je A ostao samo za čitanje. Zauzimanje i oslobađanje istog rada sada idu jedno za drugim (`kartice-utrka.mjs`). Rad ne ostaje samo za čitanje ni kad druga kartica preuzme bravu baš dok je ova otpušta.
 
 **Veličina.** M
 
@@ -314,6 +320,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 **Prijedlog.** Platno: Tab kroz objekte, strelice pomiču, Shift i strelice mijenjaju veličinu, R rotira, Delete briše, uz najavu u aria-live. Studiji: svaka radnja na kanvasu ima ekvivalent u obrascu (dio već postoji u matematici i ekonomiji), a pregled ima tekstualni opis ili tablicu.
 
 **Prihvat.** Cijeli tijek "dodaj tekst na platno, pomakni ga, obriši ga" moguć je samo tipkovnicom; čitač zaslona čita sadržaj grafa u ekonomiji kao tablicu.
+
+**Dopuna.** Studio svoj opis slike (`describe`) daje kao rečenicu ili kao tablicu; `ispis.mjs` provjerava svaki studio koji ga ima.
 
 **Veličina.** L
 
@@ -739,7 +747,25 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
-**Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Python (Pyodide, 13,2 MB) i paketi numpy, pandas i matplotlib (17,4 MB) dodaci su na isti način: `input()`, pogreška s retkom i objašnjenjem, grafikoni u bilježnicu, otvaranje IPYNB-a. Preostaje: provjera na stvarnom iPhoneu i iPadu.
+**Stanje (djelomično).** JavaScript se izvršava u Blob radniku iz kojeg se prije koda ukloni sve osim popisa dopuštenog (`src/js/py-pokretac.js`, sučelje `src/js/py-sucelje.js`): Pokreni (Ctrl+Enter) i Zaustavi, ispis i `console.table`, `prompt()`, `readFile()` za datoteke projekta, pogreška s retkom i kratkim objašnjenjem, tri zadatka za vježbu. Ispis zadnjeg pokretanja sprema se skraćen uz kod i crta u okviru; stara stanja vrijede bez promjene. Otvaranje datoteke nikad ne pokreće kod. Odluka, mjerenja i dokaz izolacije: `docs/IZVRSAVANJE.md`. Provjera: `test/py-pokretac.test.mjs`, `test/e2e/pokretanje.mjs`. SQL (SQLite u WebAssemblyju) je dodatak od 0,75 MB koji se preuzima na klik s vlastite adrese, provjerava otiskom, radi bez mreže i može se ukloniti; datoteke `.csv` postaju tablice. Zbog njega CSP dopušta `'wasm-unsafe-eval'`. Python (Pyodide, 13,4 MB) i paketi numpy, pandas i matplotlib (17,1 MB) dodaci su na isti način: `input()`, pogreška s retkom i objašnjenjem, grafikoni u bilježnicu, otvaranje IPYNB-a. Preostaje: provjera na stvarnom iPhoneu i iPadu.
+
+**Python i WebKit (mjereno 22. 12. 2026., uzrok nije utvrđen).** Python se u WebKitu ne nudi. Mjereno u CI-ju (ubuntu-24.04, Playwright WebKit 26.0, izgradnja 2227, `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`), ponavljanjem `test/e2e/python.mjs`. To nije stvarni Safari: na Macu, iPhoneu ni iPadu ništa nije mjereno.
+
+| Postavka (cijeli python.mjs) | Izgubljena stranica / prolazi |
+| --- | --- |
+| bez izmjena, prvi krug | 3 / 28 (uz to jedan prekid Pyodidea, `Unreachable code`) |
+| bez izmjena, drugi krug | 2 / 5 |
+| `JSC_useDFGJIT=false JSC_useFTLJIT=false` | 6 / 13 |
+| `JSC_useOMGJIT=false` | 2 / 10 |
+| `JSC_useBBQJIT=false` | nije mjerljivo: svaki prolaz prešao je 600 s |
+
+- Pad je najčešće u dijelu s unosom na širokom prikazu, a viđen je i na drugim koracima. U svakoj pročitanoj jezgrenoj datoteci pala je nit Web Workera (`WebCore: Worker`) u web procesu: 8 puta SIGABRT, 2 puta SIGSEGV (u `libWPEWebKit`, oba bez DFG i FTL razina). Knjižnica nema simbole, pa se funkcija ne vidi.
+- Samo prvi dio s unosom (mobilni prikaz): 0 padova u oko 290 prolaza, uključujući prolaze bez DFG i FTL razina i bez softverskog iscrtavanja.
+- Isključeno kao nužan uvjet: DFG i FTL razine (pada i bez njih); pad se javlja i uz softversko iscrtavanje, koje je uklonilo raniji grafički pad. Nije isključeno: BBQ i OMG razine, količina memorije (vrh web procesa 0,7 do 1,4 GB; pad je viđen i pri 0,7 GB), greška u JavaScriptCoreu ili u Pyodideu. Nema zapisa jezgre Linuxa o manjku memorije.
+- Raniji pad testa (`0 !== 2` nakon uvoza pandasa) bio je test koji nije provjeravao stanje pokretanja; poruka `null reference` iz Pyodidea pripada mu po pretpostavci, ne po zapisu.
+- Ponavljanje: privremeni tijek i skripte su u povijesti grane `claude/admiring-edison-0sgkqj` (`.github/workflows/istraga.yml`, `test/istraga/py.mjs`; petlja po 22 minute, zapis memorije svakih 200 ms, gdb nad jezgrom).
+- Sigurnost koda kad proces stranice nestane (provjereno samo u Chromiumu, 16 slučajeva, `Page.crash`, datoteka `.js`): kod je ostao u svih 8 slučajeva nakon Pokreni (i usred beskonačne petlje) i u sva 4 slučaja 400 ms ili kasnije nakon tipkanja. Unutar otprilike 350 ms od zadnje izmjene ta se izmjena gubi (spremanje s odgodom). U WebKitu nije izmjereno.
+- Prije nego što se Python vrati u WebKit: prolaz na stvarnom iPhoneu i iPadu.
 
 ### P-066 · P2 · Film i animacija: bez zvuka i izvoza videa
 
@@ -883,6 +909,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Prihvat.** Ispis bilješke s dvije skice daje čitljiv dokument bez elemenata sučelja.
 
+**Dopuna.** Crteži studija ispisuju se kao slike (do 1.900 px) na svom mjestu u tekstu ili pod „Skice”, s naslovom i oznakom „navedeno: iz AI alata” gdje vrijedi. Upit i podaci iz kojih je slika nastala ne idu u ispis. Naredba „Ispiši bilješku” prije ispisa učita potrebne studije; ako ih ispis iz preglednika ne dočeka, na mjestu slike to piše. Crteži na platnu nisu dio ispisa bilješke.
+
 **Veličina.** M
 
 ### P-080 · P2 · Prečaci na tipkovnici
@@ -907,6 +935,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Stanje (riješeno u kodu, čeka probu na iPadu).** Uvezi datoteku, PDF predavanja: svaka stranica postaje list na kojem piše olovka, prst ili miš, najviše 100 stranica po bilješci (raspon se bira). Stranica je podloga: gumica i poništavanje diraju samo rukopis, a PDF rad uvijek ima svijetli papir. Izvoz: PDF s bilješkama, PNG po listu, ispis, paket `.ductura` (blok Slika po stranici) i šifrirana kopija.
 
+- *Pogled.* Uspravna stranica otvara se po širini (na računalu najviše 860 px) od vrha; vodoravni slajd ostaje cijeli ako je i tako dovoljno velik. Pomiču je dva prsta, kotačić, strelice gore i dolje te Page Up i Page Down. Traka na papiru ima prethodnu i sljedeću stranicu te prekidač cijela stranica ili širina, a povlačenje s dva prsta preko ruba okreće list. Zum ostaje na sljedećoj stranici. Obične skice otvaraju se kao i prije.
 - *Biblioteka.* pdf.js 6.5.438 (Apache 2.0, točna inačica u `package.json`, licence u THIRD-PARTY-NOTICES.md, u "O aplikaciji" i na početku `js/pdfjs.js`). Radi pod nepromijenjenim CSP-om: bez evala i bez wasma (JPEG 2000 i JBIG2 rade JS inačicama), Worker iz Blob URL-a, bez dohvata s mreže. Datoteka ima 2,34 MB (742 kB gzip), učitava se tek uz prvi PDF, a service worker je sprema pri instalaciji pa uvoz radi i bez mreže. Samostalni HTML je zato veći za 2,4 MB.
 - *Slike umjesto izvornog PDF-a.* Bilješka čuva sliku stranice (2.200 px po duljoj strani), ne PDF. Izmjereno na izmišljenim predavanjima od 20 stranica: tekst A4 135 kB, slajdovi sa slikama 117 kB po stranici, 100 stranica 18 MB. Izvorni PDF je manji (75 kB i 1,8 MB), ali bi svako otvaranje, sličica, kopija i izvoz tražili biblioteku od 2,3 MB, a paket i starije kopije ne bi se mogli prikazati bez nje. Tekst od 7 točaka čitljiv je na zumu 2x.
 - *Pohrana.* Baza ostaje v3. Svaka stranica je zaseban segment dnevnika poteza, pa novi potez i poništavanje ne prepisuju slike. Kontrolne kopije Oporavka dijele jedan skup slika po radu. Slike jedne bilješke su ograničene na 28 MB da stanu u kopiju bilježnice (40 MB po radu) i u šifriranu kopiju (48 MB); ostatak PDF-a korisnik na upit uvozi kao drugu bilješku.
@@ -975,6 +1004,40 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** M
 
+### P-088 · P1 · Bogatiji tekst bilješke
+
+**Problem i dokaz.** Tekst ima samo naslove, podebljano, kurziv, podcrtano, popise i citat. Student ne može istaknuti definiciju ni pojam, složiti tablicu, upisati formulu ni staviti sliku uz tekst.
+
+**Prijedlog.** Mala stalna paleta boja i markera, okviri (Definicija, Važno za ispit, Primjer, Napomena, Pitanje), tablice, formule, popis za označavanje, slika uz tekst i predlošci bilješki. Bilježnica, ne obrada teksta: bez popisa fontova i prijeloma stranice. Rječnik ostaje zatvoren.
+
+**Prihvat.** Nove oznake prolaze uvoz, povijest, reprodukciju, ispis, Word, paket i kopije; stara bilješka otvara se nepromijenjena, a starija inačica novu ne prepisuje; tipkanje u dugoj bilješci nije sporije.
+
+**Veličina.** L
+
+Stanje, dio 1 (boje, marker, okviri): u bilješku se spremaju samo imena s popisa u `Draft`, a boje su u `tokens.css` s izračunatim kontrastom od najmanje 4,5 : 1 na svakoj podlozi, u tamnom i svijetlom prikazu i u ispisu (`test/tekst14.test.mjs`). Bilješka s novim oznakama nosi inačicu rječnika 13, pa je starija aplikacija ostavlja netaknutu ([MODEL-PODATAKA.md](MODEL-PODATAKA.md), 4.1). U paketu .ductura ostaje samo tekst, a naslov okvira je zaseban odlomak; prikaz boja u Ducturi tražio bi promjenu na strani primatelja. Tijek kroz cijelu aplikaciju provjerava `test/e2e/tekst.mjs`.
+
+Stanje, dio 2 (tablice): umetanje iz ploče „Umetni”, redci i stupci, zaglavlje, kretanje tipkom Tab i lijepljenje iz Excela i Worda (najviše 200 redaka i 20 stupaca; spojene ćelije se razdvajaju). Lijepi se samo ono što prođe `Draft.clean`. Inačica rječnika je 14. U Wordu je prava tablica, a u paketu svaki redak jedan odlomak. Formule, popis za označavanje, slika uz tekst i predlošci dolaze u sljedećim dijelovima.
+
+Mobitel na boku: ploče „Boja i marker”, „Umetni” i „Uredi tablicu” otvaraju se uz stupac alata i ne prelaze zaslon (`test/e2e/trake.mjs --lezece`, svijetli i tamni papir). Rad koji uz tablicu i boje ima Statistiku i crtež uz AI alat i dalje izlazi bez podataka i s oznakom podrijetla (`test/e2e/tekst.mjs`, tijek „zajedno”).
+
+### P-089 · P1 · Zvuk uz bilješke
+
+**Problem i dokaz.** Na predavanju student ne stigne zapisati sve, a poslije ne zna što je predavač govorio dok je nastajala pojedina rečenica ili skica. Potezi i izmjene teksta već imaju vrijeme nastanka, pa ih je moguće povezati sa zvukom.
+
+**Prijedlog.** Snimanje zvuka na uređaju dok student piše ili crta; dodir na rečenicu ili potez pušta zvuk iz tog trenutka, a pri slušanju su istaknute bilješke nastale tada.
+
+**Prihvat.** Snimanje kreće samo na dodir, vidi se cijelo vrijeme i staje jednim dodirom. Pad, zatvorena kartica i puna pohrana ne gube snimljeno. Veza nikad ne pokazuje na krivi trenutak: ako se ne zna, kaže da nema zvuka. Zvuk ne napušta uređaj osim ručnim izvozom.
+
+**Veličina.** L
+
+**Stanje.** Napravljeno: odgođena skupina `zvuk`, vlastita baza (`docs/MODEL-PODATAKA.md`, 9.1), snimanje sa stankom, oporavak nakon pada, rad pri punoj pohrani, slušanje sa skokom, izvoz i brisanje samo zvuka. Zvuk nije u paketu, kopijama ni prijenosu, i dijalozi to kažu. Na mobitelu na boku Zvuk je u ladici s tri točke, a traka snimanja je prvi redak i skraćuje rad umjesto da ga prekrije. Zatvaranje kartice pita kad god je dio zvuka samo u memoriji, i u stanci. Snimanje je automatski provjereno u Chromiumu i Firefoxu, a u WebKitu sve osim snimanja.
+
+Dok se sluša, dodir na riječ ili potez pušta zvuk od dvije sekunde prije nego što je nastao, istaknuto je ono što se tada pisalo i crtalo, a gumbi vode na prethodnu i sljedeću bilješku. Vrijeme riječi čita se iz povijesti izmjena (`zvukkarta.js`): oblikovanje, novi odlomak, izrezivanje i lijepljenje te poništavanje ne mijenjaju vrijeme nastanka. Zapisano prije, u stanci ili poslije, uvezeno i obrisano gumicom nema vezu.
+
+Isto vrijedi za bogati tekst (P-088): boja, marker, okvir te dodavanje i brisanje redaka i stupaca ne sele vrijeme na drugu riječ. Svaka ćelija je zasebna riječ, a pri lijepljenju u više ćelija netaknute ćelije između zadržavaju vrijeme. Riječ ima vrijeme kad je napisana većina njezinih znakova, pa ispravak slova ne mijenja vrijeme, a riječ napisana preko druge ne nasljeđuje ga; kad se ne zna, veze nema. Zalijepljena vrijednost ima vrijeme lijepljenja u cijelosti, i kad dijeli znamenke sa starom (1200 u 1250). Ako su obrisani i ostavljeni redak ili stupac isti, ne zna se koji je ostao, pa ta ćelija nema vezu. Dok se sluša, traka za tekst i poništavanje miruju. Provjera: `test/zvuk-karta.test.mjs` i `test/e2e/zvuk-tekst.mjs`.
+
+Poznate granice: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju; varijanta bilješke ne vidi snimke izvornika; crteži iz studija (`stroke.media`) i objekti platna nisu povezani; dok se sluša, skica se ne može povećati ni pomaknuti; ako je rad pisan na drugom uređaju, veza je točna koliko i satovi oba uređaja. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`).
+
 ### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
 
 **Problem i dokaz.** Računalo pokaže rezultat ili cijeli postupak, ali studentu koji je račun napravio sam ne kaže u kojem je retku skrenuo.
@@ -985,7 +1048,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
-**Stanje (prvi dio: računski stroj).** Dvije čiste skripte u odgođenoj skupini `koraci`, bez DOM-a: `rjesenja14.js` (skup rješenja jednadžbe ili nejednadžbe: za polinome i razlomke točno, Sturmovim nizom i razlomcima `BigInt`, inače brojčano) i `koraci14.js` (čitanje redaka i presude). Vrste: izrazi, jednadžbe i nejednadžbe, sustavi linearnih jednadžbi, derivacije, neodređeni i određeni integrali, limesi, eliminacija na matrici. Uz presudu piše na čemu počiva: točni razlomci, simbolički račun ili brojčana provjera, koja nije dokaz. Posebno se javljaju izgubljena i dodana rješenja, promjena područja definicije, zaokruživanje, nedovršen odgovor i izostavljena konstanta integracije. Redak iza pogreške uspoređuje se sa svojim prethodnim, pa se ista pogreška ne javlja dvaput. Uz prvi pogrešan redak ide protuprimjer koji, kad je moguće, ne otkriva rješenje, a vrsta pogreške samo kad točno jedno poznato krivo pravilo daje upravo taj redak. Unos je ograničen na 40 redaka po 400 znakova i oko 4 sekunde računa; bez `eval`.
+**Stanje (prvi dio: računski stroj).** Dvije čiste skripte u odgođenoj skupini `koraci`, bez DOM-a: `rjesenja14.js` (skup rješenja jednadžbe ili nejednadžbe: za polinome i razlomke točno, Sturmovim nizom i razlomcima `BigInt`, inače brojčano) i `koraci14.js` (čitanje redaka i presude). Vrste: izrazi, jednadžbe i nejednadžbe, sustavi linearnih jednadžbi, derivacije, neodređeni i određeni integrali, limesi, eliminacija na matrici. Uz presudu piše na čemu počiva: točni razlomci, simbolički račun ili brojčana provjera, koja nije dokaz. Posebno se javljaju izgubljena i dodana rješenja, promjena područja definicije, zaokruživanje, nedovršen odgovor i izostavljena konstanta integracije. Redak iza pogreške uspoređuje se sa svojim prethodnim, pa se ista pogreška ne javlja dvaput. Uz prvi pogrešan redak ide protuprimjer koji, kad je moguće, ne otkriva rješenje, a vrsta pogreške samo kad točno jedno poznato krivo pravilo daje upravo taj redak. Slova koja zadatak nema (a, b, c i D u kvadratnoj formuli) dobivaju vrijednost iz studentovih redaka, a ako je nema, iz koeficijenata jednadžbe; slovo bez vrijednosti znači da se redak ne može provjeriti, nikad da je pogrešan. Unos je ograničen na 40 redaka po 400 znakova i oko 4 sekunde računa; bez `eval`.
 
 Granice: sustavi samo linearni s racionalnim koeficijentima; determinanta i nepravi integral se ne provjeravaju; rješenja koja nisu polinomna traže se za |x| do 150 (funkcije bez perioda i dalje), a periodična se uspoređuju kroz cijeli zajednički period; jednakost izraza s funkcijama provjerava se u točkama, i to u svakom intervalu između mjesta na kojima apsolutna vrijednost, korijen ili slučaj mijenja oblik. Kad se ta mjesta ne mogu sva naći, presuda je „ne može se provjeriti”. Provjera: `test/koraci14.test.mjs` s koracima iz SymPyja (`test/pomocno/koraci14.py` ispisuje `test/fixtures/koraci14.json`) i ručno pisanim postupcima (`test/fixtures/koraci14-rucno.json`). Sučelje je u drugom dijelu.
 
@@ -996,6 +1059,8 @@ Granice: sustavi samo linearni s racionalnim koeficijentima; determinanta i nepr
 **Treći dio (statika).** Kartica "Moj postupak" u studiju Statika nosača (`nosacikoraci.js` u skupini `koracistatike`, zajednički popis redaka `retci14.js`, stanje `steps` i `blind`). Student za konstrukciju na slici upisuje jednadžbe ravnoteže, reakcije, N, V i M, moment otpora, naprezanje i progib, a Studio računom pokazuje prvi redak koji nije točan. Kartica prikazuje shemu bez reakcija, pa se rješenje ne vidi; gumb Reakcije ih vraća. Redak koji je dosljedan, ali koristi raniju pogrešnu vrijednost, označen je kao "Ovisi o ranijoj pogrešci" i kaže koja je to vrijednost i koji redak treba ispraviti prvi. Suprotan predznak unutarnje sile ili x mjeren od drugog mjesta daju "ne može se provjeriti". Isto vrijedi za reakciju čiji smjer nije napisan, kad redak objašnjava samo suprotan predznak i nijedan raniji točan redak to ne isključuje; uz napisani smjer (B_y prema gore) takav je redak pogrešan. Zaokružene reakcije (cijeli broj s barem dvije značajne znamenke ili jedna decimala) i međurezultati iz njih nisu pogreška. Redak se potvrđuje samo unutar 2 % svog najvećeg člana, a pogrešnim se proglašava tek preko 4 % (sile u štapovima rešetke 6 %); između je "ne može se provjeriti". Sinus ili kosinus kosog opterećenja na jednu decimalu ne potvrđuje redak i ne čini ga pogrešnim. Zaokruženi umnošci, zbrojevi i količnici u retku također nisu pogreška, usporedba s dopuštenom vrijednošću (σ < σ_dop) ne ulazi u presudu, a provjera sama stane nakon 4 sekunde i neocijenjene retke javi kao "ne može se provjeriti". Presude se ne spremaju; reci idu u rad, u bilježnicu kao popis i u paket za Ducturu. Alat se nalazi i pretragom početne stranice. Granice: samo proračun konstrukcije iz studija, progib za ravnu gredu, bez zamjene za provjeru nosivosti; bez izvoza u Word, koji Studio nema; u ispis bilješke (PDF) idu reci, a nacrt ne, kao ni iz drugih studija. Provjera: `test/koracistatike.test.mjs` (konstrukcije riješene zasebno razlomcima, slučajevi iz udžbenika i ručni postupci) i `test/e2e/postupak-statika.mjs` (pet veličina zaslona).
 
 **Poznate granice statičke provjere.** U rešetkama omjer zapisan s jednom decimalom (0,25 napisano kao 0,3) može točan redak proglasiti netočnim. Na gredi s prepustom A_y kao mala razlika velikih brojeva to čini u oko 0,4 od 1000 točnih redaka. Izostavljeno opterećenje koje zaokruženi krak upravo nadoknadi može proći kao točno.
+
+**Pravilo presude i škola kvadratne jednadžbe.** „Ne slijedi” i „slijedi” pišu samo kad je to dokazano; inače piše da se redak ne može provjeriti. Redak bez nepoznanice, kao D = b² − 4ac = 25 − 24 = 1, √D ≈ 2,24 ili 2m = 10, provjerava se kao račun i nikad ne postaje jednadžba s kojom se uspoređuju sljedeći reci. Slova a, b, c i D čitaju se iz zadnje zapisane kvadratne jednadžbe, u njezinoj nepoznanici, pa vrijede i nakon supstitucije ili dijeljenja. Kad brojevi pokazuju da je student računao s pomnoženom jednadžbom, a nije ju napisao, redak se ne može provjeriti. Zaokružena rješenja smiju biti svako u svom retku. Zarez između dvije znamenke uvijek je decimalni, a rješenja odvaja zarez ispred nepoznanice ili ispred razmaka. Zaokruženim se smatraju zapisane decimale i cijeli broj koji iza ≈ stoji sam ili samo uz period, i u stupnjevima (x ≈ ±46° + k · 360°); brojevi u razlomku i u 2kπ nikad. Cijeli broj radijana uz period, kao x ≈ ±1 + 2kπ, pregrub je za presudu, pa piše da se redak ne može provjeriti. Isto piše kad razliku objašnjavaju cijeli brojevi zaokruženi usred računa, kao √50 · 3 ≈ 7 · 3, ili zaokruženi na desetice i stotice, kao 48 · 52 ≈ 50 · 50, i kad se zarez bez razmaka u sustavu može čitati na dva načina. Poznate granice: sustav se provjerava točnim razlomcima, pa zaokruženo rješenje sustava piše kao pogrešno; u derivaciji se ne vidi zaokruživanje koje nije zapisano (x³/3 → ≈ 0,99x²); račun iza prvog dijela retka koji se ne može provjeriti (√50 · 3 ≈ 7 · 3 = 22) ne provjerava se; uz ≈ i pogreška manja od mogućeg zaokruživanja piše kao „ne može se provjeriti”; cijeli broj zaokružen usred računa koji je slučajno jednak broju iz prethodnog retka smatra se prepisanim, pa ispravna procjena √44 + √7 ≈ 7 + 3 piše kao pogrešna. Oznaka x₁ sama za sebe ostaje neprovjerena dok u sljedećim recima nema ostalih rješenja. Provjera: `test/koraci14-postupci.test.mjs` slaže cijele postupke (formula, rastavljanje, nadopuna do kvadrata, supstitucija, množenje jednadžbe, zaokruživanje, kutovi s periodom te decimalni zapis u svakoj vrsti zadatka osim matrice) i u svaki stavlja po jednu školsku pogrešku; ispravan redak ne smije biti pogrešan ni pogrešan ispravan. `npm test` prolazi petinu tih postupaka, a cijeli skup `KORACI14_POSTUPCI=1 node --test test/koraci14-postupci.test.mjs`.
 
 ## Redoslijed rada u valovima
 
@@ -1150,7 +1215,9 @@ Studio Statistika, drugi dio (studio i sučelje): trinaesti studio `stats`. `src
 
 Studio Statistika, treći dio: ANOVA za ponovljena mjerenja (Mauchly, Greenhouse-Geisser, Huynh-Feldt, parovi s Holmovom prilagodbom), Friedmanov test (Kendallov W, parovi Wilcoxonovim testom) i McNemarov točan test, provjereni prema statsmodelsu, pingouinu i scipyju; vodič sada vodi do njih, pa od navedenog nedostaje samo logistička regresija. Pri promjeni analize varijable se biraju po razini mjerenja (hi-kvadrat više ne nudi brojčanu varijablu dok postoji kategorija), a izbor korisnika ostaje ako odgovara. Ogledni podaci dobili su tri izmišljene varijable: Odgođeni test, Plan učenja prije i Plan učenja poslije.
 
-Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu. Drugi studiji i dalje u paket stavljaju cijelo stanje.
+Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu.
+
+Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, ispis pokretanja, potezi ispod gumice, opterećenja koja prikaz nosača ne crta, rukopis izvan grafa, elementi izvan papira ili potpuno prekriveni, tekst nalaza Statistike, 3D model sa svih strana, upisi na drugoj kartici, i postupak s kartice „Moj postupak”). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
 
 Pitanje „Imaš li radove u samostalnoj datoteci Studija?” stajalo je kao plutajuća traka preko rada (P-014 je tražio samo pitanje pri prvom pokretanju); sada je na početnom zaslonu bez radova, a prijenos ostaje i u „Kopija bilježnice”.
 
@@ -1168,13 +1235,15 @@ Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče p
 
 Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
 
+U CI-ju WebKit povremeno izgubi stranicu ili preglednik usred testa (`python.mjs`, `trake.mjs`, `preglednici.mjs`), a isti kod u drugom pokretanju prođe. Za `trake.mjs` se u mjerenju rušio sam WebKit na Linuxu: test bez izmjena pao je u 7 od 79 prolaza, a uz crtanje platna na procesoru (`WEBKIT_SKIA_ENABLE_CPU_RENDERING` u `ci.yml`) nijednom u 180. Da je uzrok crtanje preko programskog OpenGL-a, zaključak je iz učinka te postavke i niti koje su se rušile. `python.mjs` se srušio i s tom postavkom, pa je njegov uzrok drugi i još nije poznat; za `preglednici.mjs` nije provjereno. Zato `python.mjs` za svaki prolaz otvara novi preglednik, a `python.mjs` i `trake.mjs` pri padu ispišu što je palo i na kojem koraku. Ništa se ne ponavlja: pad i dalje ruši test.
+
 Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
 
 Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zasad uvijek na tamnoj podlozi, i u izvozu.
 
 ### F1: WebKit i Firefox u automatskim testovima
 
-CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, a u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs` i `platno-dodir.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
+CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, `pohrana-utrka.mjs`, `pohrana-segmenti.mjs`, `kartice-utrka.mjs`, `postupak.mjs`, u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs`, `platno-dodir.mjs` i `zvuk-bez-mikrofona.mjs`, a u Firefoxu i `zvuk.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
 
 **Playwrightov WebKit na Linuxu nije Safari na iPadu.** Isti je motor, ali bez Apple Pencila, sustavne tipkovnice, dodavanja na početni zaslon, iOS-ovih granica memorije i brisanja podataka nakon 7 dana. Zeleni testovi ne zamjenjuju ručnu provjeru po [PROVJERA-UREDAJI.md](PROVJERA-UREDAJI.md).
 
@@ -1195,3 +1264,10 @@ Studio Tablica, prvi dio (jezgra): `src/js/tabljezgra.js` čita i računa formul
 Studio Tablica, drugi dio (funkcije): `src/js/tablfunkcije.js` dodaje oko 200 naziva funkcija (računske, uvjetne, pretraživanje, tekst, datumi, statistika, financije). Raspodjele uzima iz `StatJezgra`, pa je `statjezgra.js` sada zasebna lijena skupina o kojoj ovise `statistika` i `tablica`. 413 formula uspoređeno je s LibreOfficeom 24.2.7; gdje se Excel razlikuje (uglavnom vrsta pogreške i logičke vrijednosti u rasponu), razlog je u `slucajevi.json`. `XLOOKUP` i `XMATCH` LibreOffice 24.2 nema, pa ih test uspoređuje s `VLOOKUP` i `MATCH`. `RAND` ovisi o sjemenu, da spremljeni korak uvijek prikazuje iste brojeve. Nema: `OFFSET`, `INDIRECT`, funkcija koje vraćaju više ćelija (`FILTER`, `SORT`, `UNIQUE`, `TRANSPOSE`, `FREQUENCY`) ni funkcija baze podataka. Računanje ima gornju granicu (`WORK` u jezgri): broji pročitane ćelije i korake, ne vrijeme, pa isti dokument svugdje daje isto. Jedna formula smije potrošiti trećinu, a ćelije preko granice pišu `#PREVIŠE!`. Zato ni upisana formula ni otvorena datoteka ne mogu zamrznuti stranicu. Zbroj binomne, Poissonove i hipergeometrijske razdiobe radi do varijance od milijun, a t, F i hi-kvadrat do milijun stupnjeva slobode; preko toga rezultat je `#NUM!`.
 
 Studio Tablica, treći dio (datoteke): `src/js/tablxlsx.js` čita i piše `.xlsx` i CSV, bez nove ovisnosti. Zapis koristi zip iz `paket12.js`, a za čitanje je dodan mali čitač koji raspakirava s `DecompressionStream`. Nepouzdana datoteka ima granice: 15 MB, 3000 dijelova, 45 MB po dijelu i 90 MB ukupno raspakirano, dubina XML-a 100, 20.000 ćelija. XML s `DOCTYPE` se odbija, vanjske se poveznice ne otvaraju, a makronaredbe se ne prenose. Popis onoga što nije preneseno vraća se uz podatke, i svaka se formula usporedi s rezultatom upisanim u datoteci. Vlastiti zapis ponovno je izračunao LibreOffice (`python3 test/fixtures/tablica/knjiga.py zapis.xlsx`). U stvarnom Excelu datoteke nisu otvorene.
+
+Otvoreno, SQL nad CSV datotekom (`src/js/py-pokretac.js`, funkcija `csv`): u datoteci odvojenoj znakom `;` stupac s brojevima poput „1.000,5” uvozi se kao tekst bez napomene, pa zbrajanje i usporedba na njemu daju krive rezultate. Nedovršen prijedlog s testom: grana `claude/trusting-galileo-6cc3g1-sitnice-2` (commit s porukom `fix(sql): ...`). Pregled prijedloga traži prije spajanja:
+
+1. U datoteci odvojenoj zarezom i usamljeno „1.250” mora dobiti istu napomenu kao u datoteci sa `;`; sad se `1.250` i `2.400` čitaju kao 1,25 i 2,4 bez riječi.
+2. Šifre i telefoni (`123.456.789`, `385.981.234.567`, `192.168.100.200`) ne smiju tiho postati brojevi: kad je stupac broj samo zbog više skupina znamenaka, to treba reći, a iznad 15 znamenaka stupac ostaje tekst.
+3. Za `a;b / 1.250;1,5 / 2.400;2,5` SQL kaže 1,25, a Statistika 1250: decimalni zarez u drugom stupcu treba odlučiti i ovdje, uz napomenu.
+4. Bez upozorenja za običan tekst: datumi `1.2.2026`, inačice `1.2.3`, brojevi sa znakom `+`, točke koje ne dijele skupine po tri znamenke, stupci s vodećom nulom.

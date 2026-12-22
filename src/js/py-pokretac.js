@@ -248,8 +248,8 @@ const PyPokretac=(()=>{
  }
  // Python se učitava nekoliko sekundi. Dok program čeka unos, sučelje ovako unaprijed pripremi radnik za ponavljanje.
  function pripremiPython({dodatak,sjeme}){
-  const {'python.js':lib,...paket}=dodatak;
-  const w=radnik('('+PyPython.okolina+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,brava:PyPython.BRAVA,pomoc:PyPython.POMOC,crtanje:PyPython.CRTANJE})+','+zastiti+','+mjera+');\n'+new TextDecoder().decode(lib)),red=[];
+  const {'pyodide.mjs':ucitaj,'pyodide.asm.mjs':jezgra,...paket}=dodatak,procitaj=b=>new TextDecoder().decode(b);
+  const w=radnik('('+PyPython.okolina+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,brava:PyPython.BRAVA,pomoc:PyPython.POMOC,crtanje:PyPython.CRTANJE})+','+zastiti+','+mjera+');\n'+PyPython.skripta(procitaj(ucitaj),procitaj(jezgra))),red=[];
   for(const vrsta of ['onmessage','onerror'])w[vrsta]=e=>{e.preventDefault();red.push([vrsta,e]);};
   w.postMessage({paket},Object.values(paket));
   return {w,red,zaustavi:()=>w.terminate()};

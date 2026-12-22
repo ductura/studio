@@ -8,6 +8,7 @@
 // iste poteze, istim redom ključeva, pa JSON.stringify daje iste bajtove i isti otisak.
 // Zapisi starog oblika (potezi unutar zapisa) i dalje se čitaju; radovi s medijima
 // i dalje se spremaju kao cijeli zapis.
+import { Draft } from './draft.js';
 export const Pohrana13=(()=>{
  const VERSION=1,SEAL=256,MERGE=32,SMALL=16;
  const fail=()=>{throw Error('Oštećen lokalni zapis Studija.');};
@@ -165,12 +166,17 @@ export const Pohrana13=(()=>{
  function write(tx,d,record,pack,opts={}){
    const pages=tx.objectStore('pages'),segs=tx.objectStore('strokes13');
    const id=record.id,st=opts.fresh?null:state.get(d);
+   // A note that needs a newer text vocabulary carries that version in _log13. An older app then fails in assemble and sets the
+   // record aside unread, instead of opening it over the text that is on screen.
+   const mark=record.schemaVersion>12?record.schemaVersion:VERSION;
    if(!eligible(record)){
-     pages.put(pack(record));
+     pages.put(pack(mark===VERSION?record:{...record,_log13:{v:mark,whole:true}}));
      if(opts.hadLog||st)segs.delete(range(id));
      return {mode:'legacy',commit(){state.delete(d);}};
    }
-   const n=record.strokes.length,head={...record,strokes:[],_log13:{v:VERSION,n}};
+   // record.strokes je živi popis rada: dok se transakcija upisuje, korisnik može dodati, poništiti ili ponoviti potez.
+   // Zato se ono što je upisano pamti sada, a ne u commit(). Inače bi potez vrijedio kao spremljen, a ne bi bio u bazi.
+   const n=record.strokes.length,head={...record,strokes:[],_log13:{v:mark,n}};
    if(canAppend({id,strokes:record.strokes},st)&&st.n<=n){
      let starts=st.starts.slice(),small=st.small.slice();
      if(n>st.n){
@@ -178,17 +184,19 @@ export const Pohrana13=(()=>{
        starts.push(st.n);small.push(st.n);
        if(small.length>=MERGE){
          const first=small[0];
-         for(const x of small.slice(1))segs.delete([id,x]);
+         // Briše se sve od first, ne samo mali segmenti: segment koji ostane unutar sažetog preklapa ga i rad se više ne otvara.
+         segs.delete(IDBKeyRange.bound([id,first],[id,Infinity]));
          segs.put({id,start:first,v:2,...encodeRange(record.strokes,first,n),count:n-first});
-         starts=starts.filter(x=>x<first||x===first);small=[];
+         starts=starts.filter(x=>x<=first);small=[];
        }
      }
      pages.put(pack(head));
+     const added=record.strokes.slice(st.n,n),sigs=record.strokes.slice(Math.max(0,n-3)).map(sig);
      return {mode:'append',commit(){
        // Stanje se dopunjuje, ne gradi iznova: kopiranje cijelog popisa poteza bio bi mjerljiv trošak.
-       for(let i=st.n;i<n;i++)st.refs.push(record.strokes[i]);
+       for(const s of added)st.refs.push(s);
        st.n=n;st.starts=starts;st.small=small;
-       st.sigs=record.strokes.slice(Math.max(0,n-3)).map(sig);
+       st.sigs=sigs;
        state.set(d,st);
      }};
    }
@@ -198,28 +206,43 @@ export const Pohrana13=(()=>{
    segs.delete(IDBKeyRange.bound([id,starts.length],[id,Infinity]));
    for(let a=starts.length,b;a<n;a=b){b=a+1;if(!page(record.strokes[a]))while(b<n&&b<a+SEAL&&!page(record.strokes[b]))b++;segs.put({id,start:a,v:2,...encodeRange(record.strokes,a,b),count:b-a});starts.push(a);}
    pages.put(pack(head));
-   return {mode:'full',commit(){state.set(d,snapshotState({id,strokes:record.strokes},starts,[]));}};
+   const stored=snapshotState({id,strokes:record.strokes},starts,[]);
+   return {mode:'full',commit(){state.set(d,stored);}};
  }
  // Sastavlja rad iz glave i segmenata. unpack je Compact11.unpack.
- function assemble(head,segments,unpack){
+ function assemble(head,segments,unpack,known=Draft.VERSION){
    const log=head?._log13;
    if(!log){return unpack(head);}
-   if(log.v!==VERSION||!Number.isSafeInteger(log.n)||log.n<0)fail();
+   if(log.v>known)throw Error('novije');
+   if(log.whole===true&&log.v>VERSION){const all={...head};delete all._log13;return unpack(all);}
+   if(log.v!==VERSION&&!(log.v>12)||!Number.isSafeInteger(log.n)||log.n<0)fail();
    const list=[...segments].sort((a,b)=>a.start-b.start),strokes=[],starts=[];
+   let leftover=false;
    for(const seg of list){
-     if(seg.id!==head.id||seg.start!==strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
-     if(seg.count!==seg.rows.length||!seg.count||seg.count>log.n-strokes.length)fail();
+     if(seg.id!==head.id||!Number.isSafeInteger(seg.start)||seg.start>strokes.length||seg.v!==2||!Array.isArray(seg.rows)||!Array.isArray(seg.k))fail();
+     if(seg.count!==seg.rows.length||!seg.count||seg.count>log.n-seg.start)fail();
      // Stari segmenti nemaju kontrolni zbroj i smiju ostati uz nove.
      if(Object.hasOwn(seg,'checksum')&&seg.checksum!==checksum(seg.k,seg.rows))fail();
+     const rows=decodeRows(seg);
+     // Ranija inačica je pri sažimanju znala ostaviti stari segment unutar sažetoga. Preskače se samo ako su
+     // svi njegovi potezi već pročitani i jednaki; svako drugo preklapanje i dalje je oštećenje.
+     if(seg.start<strokes.length){
+       if(JSON.stringify(strokes.slice(seg.start,seg.start+seg.count))!==JSON.stringify(rows))fail();
+       leftover=true;continue;
+     }
      starts.push(seg.start);
-     for(const e of decodeRows(seg))strokes.push(e);
+     for(const e of rows)strokes.push(e);
    }
    if(strokes.length!==log.n)fail();
    const base={...head};delete base._log13;
    const out=unpack(base);
    out.strokes=strokes;
-   state.set(out,{id:out.id,n:strokes.length,refs:strokes.slice(),sigs:strokes.slice(Math.max(0,strokes.length-3)).map(sig),starts,
-     small:list.filter(x=>x.count<SMALL&&!page(strokes[x.start])).map(x=>x.start)});
+   // Bez stanja je sljedeće spremanje cijeli zapis, a on briše ostatke. Do tada se rad pri svakom otvaranju čita kao gore.
+   if(leftover)return out;
+   // Sažima se samo neprekinut niz malih segmenata na kraju, da se veliki ne prepisuju.
+   const small=[];
+   for(let i=list.length;i--&&list[i].count<SMALL&&!page(strokes[list[i].start]);)small.unshift(list[i].start);
+   state.set(out,{id:out.id,n:strokes.length,refs:strokes.slice(),sigs:strokes.slice(Math.max(0,strokes.length-3)).map(sig),starts,small});
    return out;
  }
  function remove(tx,id){

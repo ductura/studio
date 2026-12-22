@@ -4,8 +4,10 @@
 // zaslon ni iOS-ovih granica memorije. Ti koraci ostaju ručni (docs/PROVJERA-UREDAJI.md).
 // Pokretanje: npm run build && PREGLEDNIK=webkit node test/e2e/preglednici.mjs [dio naziva toka]
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { devices } from 'playwright';
 import { napraviPdf } from '../pomocno/pdf.mjs';
@@ -37,6 +39,13 @@ async function tok(naziv, fn, options = DESKTOP, profil = null) {
     failed++;
     console.error('FAIL', naziv + ':', e.message, errors);
     console.error('     stanje:', await page.evaluate(() => JSON.stringify({ povijest: Ux13.povijest(), zapis: history.state, stog: Ux13.stack(), dijalog: dialog.open, stranica: dialog.dataset.page, naslov: dialog.textContent.slice(0, 60), rad: doc.name, studio: doc.studio })).catch(String));
+    // Sirovo stanje pohrane: razlikuje rad koji nije zapisan od rada koji je zapisan, a nije se mogao otvoriti (karantena).
+    console.error('     pohrana:', await page.evaluate(async () => {
+      const q = indexedDB.open(session); await new Promise((r, no) => { q.onsuccess = r; q.onerror = no; });
+      const t = q.result.transaction(['pages', 'strokes13', 'quarantine13']), [p, s, k] = ['pages', 'strokes13', 'quarantine13'].map((n) => t.objectStore(n).getAll());
+      await new Promise((r) => { t.oncomplete = r; }); q.result.close();
+      return JSON.stringify({ storage11, citanje: [...Kartice13.lost], radovi: p.result.map((x) => [x.name, x._log13?.n, s.result.filter((g) => g.id === x.id).map((g) => [g.start, g.count])]), karantena: k.result.map((x) => [x.name, x.reason]), prostor: await navigator.storage?.estimate?.() });
+    }).catch(String));
     await page.screenshot({ path: join(out, `preglednici_${PREGLEDNIK}_${naziv.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => {});
   }
   await ctx.close();
@@ -115,8 +124,33 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   assert.match(prije.text, /Opis čiste skice\./);
   await page.reload();
   await waitStorage(page);
+  assert.equal(await page.evaluate(() => storage11.failed), 0, 'zapis se nije mogao otvoriti');
   assert.deepEqual(await stanje(), prije, 'rad nakon ponovnog otvaranja nije isti');
-  assert.equal(await page.evaluate(() => storage11.failed), 0);
+});
+
+// P-088: tekst se uređuje kroz Selection i Range, a motori različito dijele odlomak i spajaju oznake.
+await tok('tekst: boja, marker i okvir', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Boje'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Niz teži broju');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
+  for (const name of ['Boja teksta: crvena', 'Marker: žuti']) { await page.locator('#colorMenu').click(); await page.locator('#colors14').getByRole('button', { name }).click(); }
+  await page.locator('#blockStyle').click(); await page.locator('#dialog').getByRole('button', { name: 'Definicija' }).click();
+  await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('van');
+  const r = await page.evaluate(() => { Draft.validate(doc.body, doc.edits); const t = new DOMParser().parseFromString(doc.body, 'text/html').body; return [t.querySelector('[data-box=definition]').textContent, t.querySelector('[data-ink=red]').textContent, t.querySelector('[data-mark=yellow]').textContent, [...t.children].at(-2).textContent, t.children[0].dataset.box]; });
+  assert.deepEqual(r, ['Niz teži broju', 'broju', 'broju', 'van', 'definition']);
+  await saved(page); const prije = await page.evaluate(() => doc.body);
+  await page.reload(); await waitStorage(page);
+  assert.equal(await page.evaluate(() => [...docs.values()].find((d) => d.name === 'Boje').body), prije);
+});
+
+await tok('tekst: tablica, Tab, novi red u ćeliji i brisanje', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Tablica'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Uvod'); await page.keyboard.press('Enter');
+  await page.locator('#insertMenu').click(); await page.locator('#insert14').getByRole('button', { name: 'Tablica' }).click();
+  await page.keyboard.type('a'); await page.keyboard.press('Tab'); await page.keyboard.type('b'); await page.keyboard.press('Enter'); await page.keyboard.type('c'); await page.keyboard.press('Tab'); await page.keyboard.press('Backspace'); await page.keyboard.type('d');
+  assert.equal(await page.evaluate(() => { Draft.validate(doc.body, doc.edits); return doc.body; }), '<p>Uvod</p><table><tbody><tr><th>a</th><th>b<br>c</th><th>d</th></tr>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(2) + '</tbody></table><p><br></p>');
 });
 
 await tok('dijalozi i tipka Natrag', async (page) => {
@@ -313,5 +347,9 @@ await tok('bez mreže: ponovno otvaranje kroz service worker', async (page, erro
 
 await browser.close();
 server.stop();
+// U Chromiumu su ovo zasebni koraci u test:e2e; WebKit i Firefox ih vrte ovdje.
+if (!chromium && !process.argv[2]) for (const f of ['pohrana-segmenti.mjs', 'kartice-utrka.mjs']) {
+  if (spawnSync(process.execPath, [fileURLToPath(new URL(f, import.meta.url))], { stdio: 'inherit' }).status !== 0) { failed++; console.error('FAIL', f); }
+}
 if (failed) { console.error(`${PREGLEDNIK}: palo tokova: ${failed}`); process.exit(1); }
 console.log(`${PREGLEDNIK}: svi tokovi prošli`);

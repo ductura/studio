@@ -158,7 +158,7 @@ function crossings(r){return memo('cross'+JSON.stringify([r.fns,r.par,r.sel,r.wi
  const q=active(r),v=values(r),all=rows(r),g=all[r.with]&&r.with!==r.sel?all[r.with]:all.find(o=>o.i!==r.sel&&o.kind==='fn');
  if(!g||g.kind!=='fn')throw new I.MathError('Za sjecišta trebaju dvije funkcije. Dodaj drugu funkciju.');
  const s=A.study({t:'sub',a:q.raw,b:g.raw},v,r.view[0],r.view[1]),f=A.bind(q.raw,v).f;
- return {q,g,points:s.zeros.map(x=>({x,y:f(x)})),spans:s.zeroSpans,warnings:s.warnings};
+ return {q,g,points:s.zeros.map(x=>({x,y:f(x),rough:s.rough.has(x)})),spans:s.zeroSpans,warnings:s.warnings};
 }));}
 function table(r){return safe(()=>{
  const v=values(r),a=constant(r.from,v,'Početak').v,b=constant(r.to,v,'Kraj').v,h=constant(r.by,v,'Korak').v,list=rows(r).filter(q=>q.kind==='fn'&&q.on).slice(0,4);

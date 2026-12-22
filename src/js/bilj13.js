@@ -13,6 +13,9 @@ const Bilj13=(()=>{
  const today=()=>new Date().toISOString().slice(0,10);
  const local=()=>[...docs.values()].filter(d=>!d.demo11&&d!==sample);
  let hooks={prekid:''};
+ // Zvuk uz bilješke (P-089) je odgođena skupina s vlastitom bazom; ljuska je dira samo ako je na uređaju ikad snimano.
+ const imaZvuka=()=>!!lsGet('zvuk');
+ const bezZvuka=parent=>{if(imaZvuka())el('small','Snimljeni zvuk nije uključen. Ostaje samo na ovom uređaju, a izvozi se zasebno iz prozora Zvuk uz bilješku.',parent);};
 
  // ----- prostor i kvota -----
  async function estimate(){
@@ -38,6 +41,7 @@ const Bilj13=(()=>{
      let ok=0;for(const x of trash)if(await remove(x)==='ok')ok++;
      toast('Izbrisano radova: '+ok+'.');retry();quota2(d);
    },'minor warn',area);
+   if(imaZvuka())btn('Obriši snimljeni zvuk',()=>sviZvuk13(),'minor',area);
    btn('Pokušaj ponovno spremiti',()=>{retry();close();},'minor',area);
    btn('Zatvori',close,'minor',area);
    const e=await estimate();
@@ -65,7 +69,7 @@ const Bilj13=(()=>{
    if(pending.has(d.id))return 'zauzeto';
    try{await Recovery11.mark(d.id);}catch{await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    if(hooks.prekid==='nakon-oznake')return 'prekinuto';
-   if(!db){if(memory.has(d.id)){forget(d);await Recovery11.purge(d.id).catch(()=>{});return 'ok';}await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
+   if(!db){if(memory.has(d.id)){forget(d);if(imaZvuka())await zvukBrisi13(d.id).catch(()=>{});await Recovery11.purge(d.id).catch(()=>{});return 'ok';}await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    const gone=await new Promise(resolve=>{
      try{
        const t=db.transaction(['pages','strokes13'],'readwrite'),get=t.objectStore('pages').get(d.id);
@@ -78,6 +82,7 @@ const Bilj13=(()=>{
    });
    if(!gone){await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    forget(d);
+   if(imaZvuka())await zvukBrisi13(d.id).catch(()=>{});
    if(hooks.prekid==='nakon-brisanja')return 'prekinuto';
    await Recovery11.purge(d.id).catch(()=>{});
    return 'ok';
@@ -86,9 +91,18 @@ const Bilj13=(()=>{
    docs.delete(d.id);pending.delete(d.id);memory.delete(d.id);
    try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
  }
+ // Oznaka u localStorageu zna zaostati za bazom kad preglednik padne odmah nakon početka snimanja (Firefox), pa se tada pita baza.
+ async function zvukNakonPada(){
+   if(!imaZvuka()){
+     if(!(await indexedDB.databases?.())?.some(d=>d.name===session+'.zvuk'))return;
+     try{localStorage.setItem(session+'.zvuk','1');}catch{}
+   }
+   await Ucitavanje.kasnije();await zvukOporavi13();
+ }
  function afterLoad(){
    // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.
    Ucitavanje.kasnije().then(()=>{adaptLimits();return Recovery11.sweep(id=>docs.has(id));}).catch(()=>{});
+   zvukNakonPada().catch(()=>{});
    setTimeout(remind,1500);
  }
 
@@ -110,7 +124,8 @@ const Bilj13=(()=>{
    const area=modal('Nečitljivi zapisi','karantena13');
    el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i upite za AI alat.',area);
    const list=el('div','',area,'rcList11');
-   const rows=await quarantineRows();
+   // Rad koji se u međuvremenu otvorio ne smije se odavde obrisati, ni ako mu je zapis ostao u karanteni.
+   const rows=(await quarantineRows()).filter(q=>!docs.has(q.id));
    if(!list.isConnected)return;
    if(!rows.length)el('p','Nema nečitljivih zapisa.',list);
    for(const q of rows){
@@ -128,36 +143,76 @@ const Bilj13=(()=>{
  }
 
  // ----- izvoz cijele bilježnice (P-070) -----
- async function build(){
-   const parts=[],rows=[];
-   for(const d of local()){
-     if(!d.strokes.length&&!d.body&&!d.board?.length&&!d.edits?.length)continue;
-     const data=payload(d),text=JSON.stringify(data);
-     const entry={format:'ductura-note-3',data,sha256:await digest(text),proof:await proof7(data),meta:{id:d.id,trashed:d.trashed||undefined,pinned:d.pinned||undefined,last:d.last}};
-     rows.push(JSON.stringify(entry));
-     await Radnik13.yieldNow();
+ // progress(0..1) i stop.done služe izvozu s prozorom. Uz Worker (stop.job) otisci i lanac ne zauzimaju glavnu nit;
+ // bez njega se isti retci slažu ovdje. Sadržaj datoteka je u oba slučaja isti.
+ async function build(progress=()=>{},stop={}){
+   const list=local().filter(d=>d.strokes.length||d.body||d.board?.length||d.edits?.length);
+   const weight=d=>50+d.strokes.length+(d.edits?.length||0)/10+(d.board?.length||0)*20;
+   const total=list.reduce((n,d)=>n+weight(d),0)||1,settings=lsGet('settings'),dirs=lsGet('dirs11');
+   let job=null;try{job=Radnik13.sealer();}catch{}
+   stop.job=job;
+   const rows=[];let done=0;
+   const check=()=>{if(stop.done)throw Error('stop');};
+   try{
+     for(const d of list){
+       check();
+       const part=p=>progress((done+weight(d)*p)/total),data=payload(d),meta={id:d.id,trashed:d.trashed||undefined,pinned:d.pinned||undefined,last:d.last};
+       if(job){
+         try{await job.note(data,meta,PART,part);}
+         catch(e){
+           // Worker se ne može pokrenuti ili je pao: sve ispočetka na glavnoj niti.
+           if(e.message!=='worker')throw e;
+           check();job.stop();job=stop.job=null;return await inline(list,settings,dirs,progress,check);
+         }
+       }else rows.push(await row(data,meta));
+       done+=weight(d);progress(done/total);
+       await Radnik13.yieldNow();
+     }
+     check();
+     if(!job)return join(rows,settings,dirs);
+     try{
+       const out=await job.join({format:FORMAT,at:new Date().toISOString(),settings,dirs,part:PART});
+       return {files:out.files,count:out.count};
+     }catch(e){
+       if(e.message!=='worker')throw e;
+       check();job.stop();job=stop.job=null;return await inline(list,settings,dirs,progress,check);
+     }
+   }finally{job?.stop();}
+ }
+ async function row(data,meta){
+   const sha256=await digest(JSON.stringify(data));if(!sha256)throw Error('crypto');
+   const r=JSON.stringify({format:'ductura-note-3',data,sha256,proof:await proof7(data),meta});
+   if(r.length>PART)throw Error('limit');
+   return r;
+ }
+ async function inline(list,settings,dirs,progress,check){
+   const rows=[];
+   for(const d of list){
+     check();rows.push(await row(payload(d),{id:d.id,trashed:d.trashed||undefined,pinned:d.pinned||undefined,last:d.last}));
+     progress(rows.length/list.length);await Radnik13.yieldNow();
    }
-   const settings=lsGet('settings'),dirs=lsGet('dirs11');
-   let group=[],bytes=0;
+   return join(rows,settings,dirs);
+ }
+ function join(rows,settings,dirs){
+   const parts=[];let group=[],bytes=0;
    const flush=()=>{if(group.length)parts.push(group);group=[];bytes=0;};
    for(const r of rows){
-     if(r.length>PART)throw Error('limit');
      if(bytes+r.length>PART)flush();
      group.push(r);bytes+=r.length;
    }
    flush();
    const total=Math.max(1,parts.length);
-   const files=[];
-   for(const [i,g] of parts.entries()){
+   const files=parts.map((g,i)=>{
      const json='{"format":"'+FORMAT+'","exportedAt":'+JSON.stringify(new Date().toISOString())+',"part":'+(i+1)+',"parts":'+total+
        (i===0?',"settings":'+JSON.stringify(settings)+',"dirs":'+JSON.stringify(dirs):'')+',"notes":['+g.join(',')+']}';
-     files.push(new TextEncoder().encode(json));
-   }
+     return new TextEncoder().encode(json);
+   });
    return {files,count:rows.length};
  }
  async function exportAll(){
    const area=modal('Izvoz cijele bilježnice','kopija13');
    el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću, podacima iz Statistike i upitima za AI alat. Kontrolne kopije nisu uključene.',area);
+   bezZvuka(area);
    const step=el('div','',area,'copy8');
    el('strong','1. Spremi datoteku',step);
    const status=el('small','Pripremam kopiju…',step);status.setAttribute('role','status');
@@ -168,23 +223,39 @@ const Bilj13=(()=>{
    let pin='';
    const show=btn('Prikaži kod',()=>{const hidden=show.textContent==='Prikaži kod';digits.textContent=hidden?Devices8.group(pin):'•••••-•••••-•••••-•••••';show.textContent=hidden?'Sakrij kod':'Prikaži kod';},'minor',codeArea);
    show.disabled=true;
-   dialog.addEventListener('close',()=>{pin='';digits.textContent='';},{once:true});
-   btn('Natrag',menu,'minor',area);
+   const stop={done:false};
+   const halt=()=>{if(stop.done)return;stop.done=true;stop.job?.stop();};
+   const cancel=btn('Prekini izvoz',()=>{halt();cancel.remove();status.textContent='Izvoz je prekinut. Ništa nije spremljeno.';},'minor',step);
+   // Zatvaranje prozora ili prelazak na drugi prikaz također prekida posao.
+   const gone=()=>!area.isConnected||!show.isConnected||!dialog.open;
+   dialog.addEventListener('close',()=>{pin='';digits.textContent='';halt();},{once:true});
+   btn('Natrag',()=>{halt();menu();},'minor',area);
+   let shown=0;
+   const progress=p=>{
+     if(stop.done)return;
+     if(gone())return halt();
+     const n=Math.min(99,Math.floor(p*95));
+     if(n>shown){shown=n;status.textContent='Pripremam kopiju… '+n+' %';}
+   };
    try{
      pin=Devices8.passcode();
-     const {files,count}=await build();
-     if(!count){status.textContent='Bilježnica je prazna, nema što izvesti.';return;}
+     const {files,count}=await build(progress,stop);
+     if(stop.done)return;
+     if(!count){cancel.remove();status.textContent='Bilježnica je prazna, nema što izvesti.';return;}
      const blobs=[];
      for(const [i,bytes] of files.entries()){
        const blob=await Devices8.wrap(bytes,pin);
+       if(stop.done)return;
+       progress((95+5*(i+1)/files.length)/95);
        const name='Ductura-biljeznica-'+today()+(files.length>1?'-dio-'+(i+1):'')+'.dkopija';
        blobs.push(new File([blob],name,{type:blob.type}));
      }
-     if(!show.isConnected||!dialog.open)return;
+     if(gone())return;
+     cancel.remove();
      status.textContent='Spremno · '+count+' radova · '+mb(blobs.reduce((n,f)=>n+f.size,0))+(blobs.length>1?' · '+blobs.length+' datoteke':'');
      show.disabled=false;
      for(const f of blobs)btn('Izvezi '+(blobs.length>1?f.name:'šifriranu kopiju'),()=>{download(f,f.name);},'primary',links);
-   }catch(e){status.textContent=e.message==='limit'?'Jedan rad prelazi 40 MB pa se ne može staviti u kopiju bilježnice. Izvezi ga zasebno.':'Ovaj preglednik ne podržava šifriranje. Koristi noviji preglednik.';}
+   }catch(e){if(stop.done)return;cancel.remove();status.textContent=e.message==='limit'?'Jedan rad prelazi 40 MB pa se ne može staviti u kopiju bilježnice. Izvezi ga zasebno.':e.message==='crypto'?'Kopija nije napravljena: ovaj preglednik ne daje otisak SHA-256.':'Ovaj preglednik ne podržava šifriranje. Koristi noviji preglednik.';}
  }
 
  // ----- uvoz cijele bilježnice -----
@@ -356,5 +427,5 @@ const Bilj13=(()=>{
      return original.apply(this,arguments);
    });
  }
- return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry};
+ return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry,bezZvuka};
 })();
