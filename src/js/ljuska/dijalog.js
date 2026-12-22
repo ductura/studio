@@ -8,8 +8,53 @@ import { iconEl } from '../podaci/jezgra.js';
 export const $=id=>document.getElementById(id);
 let toastTimer;
 export function toast(msg){
+ // Modalni dijalog prekriva sve izvan sebe (i čitaču zaslona), pa dok je otvoren obavijest ide u njega.
+ const dialog=$('dialog');
+ if(dialog?.open&&$('toastD')){$('toast').hidden=true;if(!dialog.dataset.toast){dialog.dataset.toast='1';dialog.addEventListener('close',prenesi);}poruka($('toastD'),msg);return;}
  $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);
  toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
+}
+// Dijalog zatvoren dok je obavijest još na zaslonu: ona ostaje vidljiva na stranici.
+function prenesi(){
+ const n=$('toastD');if(!n.textContent||n.classList.contains('prosla')||$('dialog').open)return;
+ const t=n.textContent;poruka(n,'');toast(t);
+}
+// Poruka unutar otvorenog dijaloga (studio ili obavijest): stoji u vidljivom dijelu zaslona, gdje god je sadržaj pomaknut,
+// iznad tipkovnice na zaslonu, na mjestu na kojem najmanje smeta polju, crtežu i gumbima. Dodir prolazi kroz nju.
+// Element ostaje u stablu pristupačnosti (živo područje); nakon nekog vremena samo se prestane vidjeti.
+const vrijeme=new WeakMap(),vidljive=new Set();let prati=false;
+export function poruka(node,text){
+ clearTimeout(vrijeme.get(node));node.classList.remove('prosla');node.textContent=String(text||'');
+ if(!node.textContent){vidljive.delete(node);return;}
+ vidljive.add(node);smjesti(node);
+ // Studio nakon poruke često presloži ploču ili premjesti fokus: mjesto se provjeri još jednom.
+ setTimeout(()=>{if(node.isConnected&&vidljive.has(node))smjesti(node);},60);
+ vrijeme.set(node,setTimeout(()=>{node.classList.add('prosla');vidljive.delete(node);},Math.max(7000,node.textContent.length*90)));
+ if(!prati&&window.visualViewport){prati=true;for(const e of ['resize','scroll'])window.visualViewport.addEventListener(e,()=>{for(const n of vidljive)if(n.isConnected)smjesti(n);});}
+}
+function smjesti(node){
+ const dialog=$('dialog'),vv=window.visualViewport,top=vv?vv.offsetTop:0,left=vv?vv.offsetLeft:0,W=vv?vv.width:window.innerWidth,H=vv?vv.height:window.innerHeight;
+ const d=dialog.getBoundingClientRect(),lo=Math.max(left,d.left)+8,hi=Math.min(left+W,d.right)-8,first=Math.max(top,d.top)+8,end=Math.min(top+H,d.bottom)-8;
+ node.style.maxWidth=Math.min(520,hi-lo)+'px';node.style.left='0px';node.style.top='0px';
+ const w=node.offsetWidth,h=node.offsetHeight,last=Math.max(first,end-h);
+ const active=document.activeElement,typing=active&&dialog.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]')?active:null;
+ const taken=[];
+ for(const e of dialog.querySelectorAll('button,input,select,textarea,summary,canvas,svg[tabindex],[role="application"],.dialogHead h2')){
+  const r=e.getBoundingClientRect();if(r.width&&r.height)taken.push([r,e===typing?1000:e.matches('canvas,[role="application"]')?3:10]);
+ }
+ // Obavijest ne prekriva drugu poruku.
+ for(const n of vidljive)if(n!==node&&n.isConnected)taken.push([n.getBoundingClientRect(),50]);
+ const columns=[...new Set([(lo+hi-w)/2,lo,hi-w].map(x=>Math.round(Math.max(lo,x))))];
+ let best=null;
+ for(let y=last;;y=Math.max(first,y-12)){
+  for(const x of columns){
+   let cost=0;for(const [r,k] of taken){const a=Math.min(x+w,r.right)-Math.max(x,r.left),b=Math.min(y+h,r.bottom)-Math.max(y,r.top);if(a>0&&b>0)cost+=a*b*k;}
+   if(!best||cost<best.cost)best={cost,x,y};
+   if(!cost)break;
+  }
+  if(!best.cost||y<=first)break;
+ }
+ node.style.left=Math.round(best.x)+'px';node.style.top=Math.round(best.y)+'px';
 }
 export function el(tag,text,parent=$('contents'),className=''){
  let n=document.createElement(tag);if(text)n.textContent=text;n.className=className;parent.appendChild(n);return n;

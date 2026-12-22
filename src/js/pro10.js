@@ -101,7 +101,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const fork=btn('Izdvoji korak',()=>branch(),'',info);
  if(typeof replay11==='function')btn('Cijeli tijek',()=>{if(reviewing||ensure()){halt();flush();replay11(d);}},'',info);
  const history=btn('Nastavi uređivanje',()=>live(),'',info);
- const alert=el('small','',left,'proAlert10');alert.setAttribute('role','status');
+ const alert=el('small','',left,'proAlert10 poruka14');alert.setAttribute('role','status');
  const right=el('div','',area,'proRight10'),panel=el('div','',right,'proForm10');
  const editing=el('div','',right,'proRead10');editing.hidden=true;
  el('strong','Raniji korak',editing);el('p','Za nastavak od ovog mjesta napravi varijantu. Izvorni rad zadržava sve korake.',editing);
@@ -109,7 +109,9 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  btn('Natrag na zadnji korak',()=>live(),'',editing);
  let canvas,cleanup,playingNow=false,cursor=frames.length-1,tid=0,dirty=false,delay=0,reviewing=false,disposed=false;
  let size=new Blob([JSON.stringify(payload(d))]).size;
- const report=t=>alert.textContent=String(t||'');
+ // A message stays until the next saved change; one given in the same moment as that change stays.
+ let justSaid=false;
+ const report=t=>{poruka(alert,t);if(t){justSaid=true;setTimeout(()=>{justSaid=false;},0);}};
  const repaint=()=>{
    if(disposed||!canvas)return;
    const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);Pro10.paint(c,key,reviewing?frames[cursor].media.state:state);
@@ -152,6 +154,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    const json=JSON.stringify(state);
    if(op==='change'&&json===latestText){repaint();return true;}
+   if(!justSaid&&alert.textContent)report('');
    const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
    sync();repaint();return true;
  }

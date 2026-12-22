@@ -7,7 +7,7 @@
  --margin:clamp(20px,3.8vw,72px);--hit:44px;--ring:var(--gold);--ring-w:2px;
  /* Bijela i prozirne bijele (broj je alfa kanal u heksadecimalnom zapisu) */
  --white:#ffffff;--white-05:#ffffff05;--white-06:#ffffff06;--white-07:#ffffff07;--white-08:#ffffff08;--white-09:#ffffff09;--white-0b:#ffffff0b;--white-0d:#ffffff0d;
- --white-0e:#ffffff0e;--white-0f:#ffffff0f;--white-10:#ffffff10;--white-11:#ffffff11;--white-12:#ffffff12;--white-14:#ffffff14;--white-15:#ffffff15;--white-16:#ffffff16;
+ --c-2c2d30:#2c2d30;--white-0e:#ffffff0e;--white-0f:#ffffff0f;--white-10:#ffffff10;--white-11:#ffffff11;--white-12:#ffffff12;--white-14:#ffffff14;--white-15:#ffffff15;--white-16:#ffffff16;
  --white-18:#ffffff18;--white-19:#ffffff19;--white-1a:#ffffff1a;--white-1c:#ffffff1c;--white-1f:#ffffff1f;--white-20:#ffffff20;--white-22:#ffffff22;--white-23:#ffffff23;
  --white-25:#ffffff25;--white-26:#ffffff26;--white-30:#ffffff30;--white-33:#ffffff33;
  /* Crna i prozirne crne */

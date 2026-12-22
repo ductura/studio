@@ -733,14 +733,17 @@
 .proForm10 button,.proTools10 button{overflow-wrap:anywhere}
 .proForm10 label>input,.proForm10 label>select,.proForm10 textarea{min-width:0}
 .proTools10{margin:12px 0;justify-content:center}
-#contents :is(.proTools10,.proAlert10):empty{display:none}
+#contents .proTools10:empty{display:none}
 .proReplay10,.revPlay10{margin-top:12px;gap:12px;border-top:1px solid var(--white-11);padding:12px 0 6px}
 #dialog:is([data-page=pro10],[data-page=rev10]) #contents :is(.proReplay10,.revPlay10) button{width:42px;height:42px;border-radius:50%;background:var(--gold);color:var(--c-171717)}
 #contents :is(.proReplay10,.revPlay10) input[type=range]{min-width:34px;flex:1}
 .proCount10,.revPlay10 span{font-variant-numeric:tabular-nums;font-size:14px}
 .proInfo10{color:#c6c6c5;font-size:14px;margin-top:3px}
 .proInfo10>span{margin-right:auto;overflow-wrap:anywhere}
-#contents .proAlert10{color:#e9c78e}
+/* Poruke u dijalogu (ljuska/dijalog.js): uvijek u vidljivom dijelu, ne pomiču raspored i ne hvataju dodir. */
+#dialog .poruka14{position:fixed;left:0;top:0;z-index:30;box-sizing:border-box;width:max-content;margin:0;padding:10px 16px;border:1px solid var(--white-15);border-radius:12px;background:var(--c-2c2d30);color:var(--gold);box-shadow:0 4px 16px var(--black-55);font-size:14px;line-height:1.45;text-align:center;pointer-events:none}
+#dialog .poruka14:is(:empty,.prosla){opacity:0}
+@media (prefers-reduced-motion:no-preference){#dialog .poruka14{transition:opacity .2s}}
 .revTop10 strong{margin-right:auto}
 .revTop10 span{color:#acadaf;font-size:14px}
 .revBar10{justify-content:space-between;margin-bottom:12px;gap:8px}
