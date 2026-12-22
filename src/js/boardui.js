@@ -123,7 +123,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    el('small','Izvezeni prikaz sadrži vidljive objekte bez povijesti.',p);
  }
  function act(e,kind=''){
-   if(!active()||idx!==log.length||raf||filter||held)return false;
+   if(!active()||idx!==log.length||raf||filter||held||Kartice13.refuse(d))return false;
    if(log.length>=50000||(e.item?.points?.length||0)>120000){status.textContent='Za nastavak otvori novo platno.';return false;}
    if(e.item?.src&&new Blob([JSON.stringify(payload(d)),JSON.stringify(e)]).size>43000000){status.textContent='Za ovu sliku nema dovoljno mjesta u kopiji.';return false;}
    held=null;page=Infinity;
@@ -548,5 +548,5 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
 
  await warmBoard(log);
  if(!active())return;
- obs.observe(stage);layout(true);switchMode('select');focus=selectId;page=Infinity;updateLane();layout(true);
+ obs.observe(stage);layout(true);switchMode(Kartice13.frozen(d)?'pan':'select');focus=selectId;page=Infinity;updateLane();layout(true);
 }

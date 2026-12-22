@@ -303,4 +303,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 #kartica13{top:max(8px,env(safe-area-inset-top));bottom:auto}
 .traka13--upozorenje{border-color:#e9c27c}
 .traka13 button{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff40;background:var(--white-14);color:inherit;font:inherit;cursor:pointer}
-body.citanje13 #surface,body.citanje13 [contenteditable]{pointer-events:none;-webkit-user-modify:read-only}
+body.citanje13 #surface{pointer-events:none}
+#dialog>#kartica13{position:static;transform:none;max-width:none;margin:8px 0;box-shadow:none}
+/* Rad je u drugoj kartici: na platnu ostaju pregled i izvoz. */
+body.citanje13 .boardTop>:not(.end7),body.citanje13 .boardStage>.editBar{display:none}
