@@ -250,6 +250,7 @@ function phases7(d){
 }
 async function consent7(d){
  const box=modal('Zahtjev za punu povijest','connect');
+ Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
  const sha=await digest(JSON.stringify(payload(d)));if(!sha){el('p','Zahtjev nije dostupan bez SHA-256.',box);return;}
  const req={format:'ductura-consent-1',nonce:crypto.randomUUID(),sha,expires:Date.now()+604800000};

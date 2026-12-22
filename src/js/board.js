@@ -33,6 +33,14 @@ const Board=(()=>{
  }
  // Zapis podrijetla za sliku, skicu ili paket: svaki uz upit koji je Studio složio.
  const withPrompt=(log,items)=>origins(items).map(({origin:o})=>{const prompt=o.prompt||promptOf(log,o.id);return {...o,...(prompt?{prompt}:{})};});
+ // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
+ function prompts(d){
+   const ids=new Set(),add=o=>{if(o?.prompt)ids.add(o.id);};
+   for(const e of d.board||[])add(e.item?.ai);
+   for(const s of d.strokes||[])for(const o of s.media?.ai||[])add(o);
+   return ids.size;
+ }
+ const tell=(d,parent)=>{const n=prompts(d);if(n)el('p','Kopija sadrži i upite za AI alat (ukupno '+n+'), s nazivom alata i vremenom, i za crteže koje si poslije uklonio.',parent);};
  // Slika nastala od platna s više AI crteža nosi jednu izjavu sa svim alatima i upitima.
  function mergeOrigin(list,id){
    const pick=(k,sep,n)=>[...new Set(list.map(o=>o[k]).filter(Boolean))].join(sep).slice(0,n),prompt=pick('prompt','\n\n---\n\n',12000),title=pick('title',', ',100);
@@ -164,7 +172,7 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,mergeOrigin,withPrompt,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {linked,origin,originText,origins,notes,promptOf,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();

@@ -173,6 +173,26 @@ for (const [width, height] of SIZES) {
   assert.equal(pack.blocks[0].data.ai[0].tool, 'Izmišljeni alat');
   assert.match(pack.blocks[0].data.ai[0].prompt, /crtez-1/);
 
+  // Puna kopija: prije izvoza piše da su upiti u njoj, a nakon uvoza (i šifrirane) podrijetlo je cijelo.
+  for (const open of ['plainCopy8(doc,()=>{})', 'lockedCopy8(doc)', 'peer10()', 'consent7(doc)', 'share11(doc)']) {
+    await page.evaluate((code) => { close(); (0, eval)(code); }, open);
+    if (open.startsWith('share11')) await page.getByText('Potpuna reprodukcija').first().click();
+    await page.waitForFunction(() => /[Uu]pit[ei] za AI alat/.test(dialog.innerText), null, { timeout: 10000 }).catch(() => assert.fail(`${at}: ${open} ne spominje upite`));
+    await fits(page, `${at} ${open}`);
+  }
+  const trip = await page.evaluate(async () => {
+    const origin = (d) => Board.withPrompt(d.board, Board.visible(d.board)), want = JSON.stringify(origin(doc));
+    const plain = await sealedNote(doc), text = await plain.text(), pin = Devices8.passcode();
+    const locked = await Devices8.unwrap(await (await Devices8.wrap(await plain.arrayBuffer(), pin)).arrayBuffer(), pin);
+    const read = (t) => { const d = JSON.parse(t).data; Papers.validate(d); return JSON.stringify(origin(d)); };
+    const clear = locked instanceof Blob ? await locked.text() : typeof locked === 'string' ? locked : new TextDecoder().decode(locked);
+    const seen = await Share11.render(Share11.current(doc).map((r) => ({ ...r, chosen: true })));
+    return { plain: read(text) === want, locked: read(clear) === want, prompt: /crtez-1/.test(want), result: /crtez-1/.test(seen) };
+  });
+  assert.deepEqual(trip, { plain: true, locked: true, prompt: true, result: false });
+  await page.evaluate(() => { close(); boardOpen(); });
+  await page.waitForFunction(() => dialog.dataset.page === 'board', null, { timeout: 5000 });
+
   // Ostale vrste: umetanje pokraj postojećeg crteža, bez preklapanja.
   for (const kind of ['organigram', 'mentalna-mapa', 'vremenska-crta']) {
     await page.evaluate(() => aiCrtez());

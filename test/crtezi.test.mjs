@@ -238,6 +238,9 @@ test('podrijetlo preživljava zapis dokumenta i sažimanje, a skica od platna no
   run(ctx, 'Media').validate(media);
   assert.throws(() => run(ctx, 'Media').validate({ ...media, ai: [] }));
   assert.throws(() => run(ctx, 'Media').validate({ ...media, ai: [{ ...ai, tool: 5 }] }));
+  assert.equal(Board.prompts(d), 1, 'isti crtež na platnu i u skici je jedan upit');
+  assert.equal(Board.prompts({ strokes: [], board: [...inserted(), { id: 'x', op: 'remove', at: 1700 }] }), 1);
+  assert.equal(Board.prompts({ strokes: [] }), 0);
   const merged = plain(Board.mergeOrigin([ai, { ...ai, id: 'b', tool: 'Drugi', prompt: 'P2' }], 'novi'));
   assert.equal(merged.tool, 'Izmišljeni alat, Drugi');
   assert.match(merged.prompt, /Složeni upit[\s\S]*P2/);
