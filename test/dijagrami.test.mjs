@@ -336,3 +336,12 @@ test('predloženi studio: statistika ima prednost pred dijagramima', async () =>
   const suggest = new Function('Versions', `${src}; return suggest7;`)(X.versions);
   assert.deepEqual(['Socijalna psihologija', 'Statistika za socijalni rad', 'Socijalni rad: genogram', 'Socijalni rad', 'Lingvistika', 'Filozofija'].map(suggest), ['stats', 'stats', 'diagrams', 'diagrams', 'diagrams', 'diagrams']);
 });
+
+// ---- second review ----
+test('crtač koji baci pogrešku javlja se u konzoli, jednom po studiju, a paint vraća false', () => {
+  const said = [], real = console.error; const c = { canvas: {}, save() {}, restore() {}, fillText() {}, beginPath() {}, rect() {}, clip() {}, fillRect() {} };
+  pro.register('slomljen2', { initial: () => ({}), valid: () => true, mount: () => {}, paint: () => { throw Error('namjerno'); } });
+  console.error = (...a) => said.push(a.join(' '));
+  try { assert.equal(pro.paint(c, 'slomljen2', {}), false); pro.paint(c, 'slomljen2', {}); } finally { console.error = real; }
+  assert.equal(said.length, 1); assert.match(said[0], /slomljen2/);
+});

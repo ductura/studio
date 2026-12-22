@@ -217,7 +217,7 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['667
         await page.evaluate(() => close()); await page.waitForTimeout(400); await shot('9_biljeznica');
       }
     });
-    assert.deepEqual(errors, []); console.log('ok', name);
+    assert.deepEqual(errors.filter((e) => !/namjerno/.test(e)), []); console.log('ok', name);
   } catch (e) { failed++; console.error('PAD', name, e.message.slice(0, 900), errors); await shot('pad').catch(() => {}); }
   await ctx.close();
 }

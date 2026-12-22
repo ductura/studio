@@ -7,6 +7,8 @@ const Pro10=(()=>{
    if(modules.has(key)||!['initial','valid','mount','paint'].every(p=>typeof api[p]==='function'))throw Error(key);
    modules.set(key,api);
  }
+ // A studio that fails to draw is reported once, so that tests and the error log see it.
+ const logged=new Set(),logDraw=(key,e)=>{if(!logged.has(key)){logged.add(key);console.error('Studio '+key+': prikaz nije nacrtan ('+String(e?.message||e).slice(0,200)+')');}};
  function valid(key,s){try{return !!modules.get(key)?.valid(s);}catch{return false;}}
  function paint(c,key,s){
    // Studio čija skripta još nije učitana (P-017): ne crta, učita je u pozadini; sljedeće crtanje je prikazuje.
@@ -16,8 +18,9 @@ const Pro10=(()=>{
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
    // A record that cannot be drawn shows a card instead: the rest of the screen, opening and export go on.
    const {save,restore}=c;let open=0;c.save=()=>{open++;save.call(c);};c.restore=()=>{open--;restore.call(c);};let failed=false;
-   try{modules.get(key).paint(c,s);}catch{failed=true;}finally{c.save=save;c.restore=restore;while(open-->0)c.restore();if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
+   try{modules.get(key).paint(c,s);}catch(e){failed=true;logDraw(key,e);}finally{c.save=save;c.restore=restore;while(open-->0)c.restore();if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
    if(failed){c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.fillStyle='#e7e5e1';c.font='20px DM, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Ovaj prikaz nije moguće nacrtati.',300,180);c.restore();}
+   return !failed;
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
@@ -200,7 +203,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
    try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});}
-   catch{report('Ovaj prikaz nije moguće nacrtati. Poništi zadnju izmjenu; rad je sačuvan.');}
+   catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. Poništi zadnju izmjenu; rad je sačuvan.');}
    sync();repaint();
  }
  function restore(again){
