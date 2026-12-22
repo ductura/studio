@@ -1,10 +1,10 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 20. 12. 2026. (nakon vala 2 i prvih koraka vala „Platno”, #120 do #129). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 22. 12. 2026. Tablica u nastavku opisuje PR-ove do #129; što je spojeno poslije i što je zaustavljeno piše u [NASTAVAK.md](NASTAVAK.md), odjeljak 1. Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
 
 ## Što je Studio
 
-Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
+Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 17 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
 
 ## Što je gotovo
 
@@ -36,6 +36,8 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 - Uvoz u Ducturu: ručno datotekom i gumb „Pošalji u Ducturu” s AAI prijavom (paket 3b), samo na klik.
 - Praćenje rada u drugim programima samo kroz dodatke unutar programa (Office, Canva, Google) i lokalni MCP za AI alate (zapisi „prijavio alat”). Nikad tipkovnica ni zaslon.
 - Povijest u paketu za Ducturu za sada nosi samo vremena i otiske koraka, bez sadržaja izmjena.
+- Stručni obrasci ostaju kako su izrađeni, a primjeri se zadano ispisuju s oznakom „Izmišljeni primjer” (22. 12. 2026.).
+- Prvo ostatak Ducture, a novi rad na Studiju tek kad cijela aplikacija stoji (22. 12. 2026.).
 - Agenti na Sonnetu ili Haikuu gdje je moguće; Opus za spajanje i provjeru.
 
 ## Otvorene odluke za vlasnika

@@ -2,28 +2,44 @@
 
 Zapisano 22. 12. 2026. Daniel je tog dana odlučio: u Studiju se dovršava započeto, zatim slijedi ostatak Ducture, a novi rad na Studiju nastavlja se kad cijela aplikacija bude gotova. Ovaj dokument je polazište za taj nastavak. Odluke vlasnika ostaju u [HANDOFF.md](HANDOFF.md), a pojedinosti stavki P-001 do P-091 u [POBOLJSANJA.md](POBOLJSANJA.md).
 
-## 1. Dovršava se sada (nije dio nastavka)
+## 1. Stanje nakon dovršavanja
 
-Grane počinju s `claude/trusting-galileo-6cc3g1-`. Što od ovoga na kraju ne bude spojeno, prelazi u odjeljak 2.
+Spojeno u `main`, zadnje s #179: rad u dvije kartice bez gubitka, točni brojevi i decimalni zarez, jasne poruke u traci dijaloga, dlan na zaslonu, bogatiji tekst, „Gdje sam pogriješio”, zvuk uz bilješke, brži izvoz, provjera postupka u Statici te studiji Dijagrami, Stručni obrasci i Tablica i drugi dio AI crteža.
 
-| Red | Što | PR ili grana |
-| --- | --- | --- |
-| 1 | Rad u dvije kartice bez gubitka | #179 `samo-citanje` |
-| 2 | Zadnja upisana vrijednost, sačuvani obrasci, poruka kad se zalijepljeni tekst skrati | `neposredno`, `duljine` |
-| 3 | Točni brojevi: decimale u Statistici, decimalni zarez, nultočke, prijelazne pojave | #178, `zarez`, #182, #180 |
-| 4 | Dlan na zaslonu; poruka koja ne prekriva sadržaj i jasno „Nije spremljeno” | #176, `poruke` |
-| 5 | Sitni popravci u studijima | `sitnice` |
-| 6 | Paket 2: bogatiji tekst, „Gdje sam pogriješio”, zvuk uz bilješke | #174 |
-| 7 | Brzina i izvoz: reprodukcija, skriveni podaci u izvozu, PDF, pregled listova, izvoz bilježnice s tijekom, čitanje JPEG-a | #181, #184, #185, `galerija`, `izvoz-tijek`, `slike` |
-| 8 | Novi studiji: Kemija, Dijagrami, Kodiranje intervjua, Stručni obrasci | `kemija`, `dijagrami`, `kodiranje`, `obrasci` |
-| 9 | Tablica, tekst, AI crteži, lakši rad dodirom, provjera postupka u Statici | `tablica`, `tekst-3`, `ai-crtezi-2`, `dodirom`, `koraci-statika` |
-| 10 | Pravila izgleda sučelja, na kraju | `ui-pravila` |
+Daniel je 22. 12. 2026. zatražio da se ostatak zaustavi. Rad je sačuvan na granama koje počinju s `claude/trusting-galileo-6cc3g1-` i nije spojen ni objavljen. Prije nastavka u svaku granu prvo spojiti `main`. Redom:
 
-Kodiranje i provjera postupka u Statici dobivaju još jedan krug popravaka. Ako pregled ne prođe, grana se ne spaja nego ostaje s popisom onoga što nedostaje.
+| Red | Grana i commit | Što donosi | Što nedostaje |
+| --- | --- | --- | --- |
+| 1 | `neposredno` cb9f9d5 | Zadnja upisana vrijednost ne gubi se pri promjeni kartice | Pregledano i odobreno; spojiti `main`, kratka provjera spajanja |
+| 2 | `duljine` 98273a9 | Poruka kad se predug tekst skrati | Spojiti nakon `neposredno`, pregled |
+| 3 | `kemija` 19ba1f7 | Studio Kemija, osamnaesti | Odobreno na 0025f44; zadnji commit je nedovršen i neprovjeren (spajanje s Tablicom, test spremanja pri zatvaranju), zatim pregled |
+| 4 | `kodiranje` db8bc40 | Studio Kodiranje intervjua | Zadnji commit su neprovjereni popravci: broj studija u `ispis.mjs` i šest sitnica; spojiti nakon Kemije, pregled |
+| 5 | `tekst-3` 5767a0c | Treća dorada uređivača teksta | Neprovjereno; ispitati stare i nove zapise, pregled |
+| 6 | `dodirom` 5360cfc | Lakši rad dodirom | Pregled |
+| 7 | `ui-pravila` 31a7b48 | Pravila izgleda sučelja | Zadnje, nakon svih ostalih |
+
+Grana `sitnice-2` (čitanje CSV-a u SQL-u) je odgođena bez redoslijeda.
+
+Dok `neposredno` nije spojeno, studentima vrijedi savjet: upisani broj potvrditi (Enter ili izlaz iz polja) prije prelaska u drugu karticu.
+
+### Poznati sitni nalazi
+
+Nijedan ne zaustavlja rad. Pri nastavku ih rješavati uz studio kojega se tiču.
+
+- **Dvije kartice:** izmjena studija koja je odbijena jer je rad pun, nakon preuzimanja natrag bez poruke zamijeni noviji zapis iz druge kartice (oko 42 MB; taj zapis ostaje kao korak i vraća ga „Poništi promjenu”). Nakon preuzimanja može ostati netočna poruka da zadnje izmjene nisu spremljene. Uvoz datoteke koji traje dok druga kartica preuzima rad otpada bez poruke. Redak u „Moj postupak” sprema se tek kad polje izgubi fokus; u Chromeu je provjereno da odlazak iz kartice to pokrene, u Firefoxu i Safariju nije.
+- **Tablica:** pravo zatvaranje kartice preglednika usred tipkanja u ćeliju gubi nepotvrđen upis; unos dulji od 40.000 znakova pri zatvaranju otpada bez poruke. U WebKitu uvoz ne radi kad je Studio otvoren kao datoteka s diska, a preko weba radi.
+- **Dijagrami:** povlačenje unutar 400 ms od upisa naziva prekida se zbog odgođenog spremanja.
+- **Matematika:** postupak prihvaća √44 + √7 ≈ 7 + 3 i 2^x = 45 → x ≈ 6; svježe zaokružen cijeli broj iza znaka ≈ može sakriti malu pogrešku. Ponovljen redak koji se sam ne može provjeriti dobiva „Slijedi”.
+- **Brojevi:** „1.500” mm čita se kao 1,5; odbijen tekst u polju nestaje kad se ploča ponovno izgradi; na nosačima kraćim od 0,5 m vrijednost na šest decimala može biti odbijena.
+- **Crteži:** alat odabran pri podizanju olovke primjenjuje se na cijeli potez; na shemi ostaje prekid žice istog čvora; dlan položen dulje od 0,5 s nakon olovke može pomaknuti oznaku u Anatomiji (provjeriti na iPadu).
+- **Fotografije i izvoz:** uz broj 0 fotografija prima se do 43 MB, pa rad ne stane u kopiju; Worker koji stane bez poruke čeka „Prekini”; sličice listova s fotografijom pokazuju čekanje nakon 4 s.
+- **Kemija:** pKa2 i pKa3 te odvaga uz količinu 0 nisu u popisu skrivenog.
+- **Strujni krugovi:** najveći prijelazni proračun traje do 1,2 s na usporenom računalu.
+- **Testovi:** `npm test` je jednom pao dok su istodobno radili preglednici, uzrok nije zabilježen; korak s ffmpegom u `ci.yml` nema vlastito ograničenje; WebKit u CI-ju ne može spremiti `Blob` u IndexedDB, pa `trake.mjs` zatvara upozorenje o kontrolnoj kopiji.
 
 ## 2. Prvi potezi pri nastavku
 
-1. Pročitati HANDOFF.md i ovaj dokument, pregledati otvorene PR-ove i grane iz odjeljka 1.
+1. Pročitati HANDOFF.md i ovaj dokument, pregledati otvorene PR-ove i grane iz odjeljka 1, pa ih redom dovršiti.
 2. Pokrenuti `npm test`, `npm run lint`, `npm run build` i spori workflow `e2e-sporo` na tadašnjem `main`.
 3. Skupiti primjedbe studenata i nastavnika iz pilota. One imaju prednost pred redoslijedom u odjeljku 3.
 4. Napraviti ručnu provjeru uređaja (odjeljak 4) prije većih zahvata u Platnu.
@@ -88,6 +104,8 @@ Uvoz paketa `.ductura` i zajednički pilot, zatim gumb „Pošalji u Ducturu” 
 - Licenca same aplikacije.
 - Pravna provjera teksta o privatnosti i odgovorna osoba (P-084).
 - Nastavnici za pregled stručnih obrazaca.
+- Licence u paketu za Python (PSF, MIT-CMU) i obavijesti uz ugrađene fontove.
+- Postojeća upozorenja CodeQL-a na `main`: pregledati kao zaseban zadatak.
 - Zaštita grane `main` na GitHubu: na dan zapisa nije uključena.
 - Ostale otvorene odluke popisane su u HANDOFF.md.
 
