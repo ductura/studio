@@ -91,12 +91,19 @@ const Bilj13=(()=>{
    docs.delete(d.id);pending.delete(d.id);memory.delete(d.id);
    try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
  }
+ // Oznaka u localStorageu zna zaostati za bazom kad preglednik padne odmah nakon početka snimanja (Firefox), pa se tada pita baza.
+ async function zvukNakonPada(){
+   if(!imaZvuka()){
+     if(!(await indexedDB.databases?.())?.some(d=>d.name===session+'.zvuk'))return;
+     try{localStorage.setItem(session+'.zvuk','1');}catch{}
+   }
+   await Ucitavanje.kasnije();await zvukOporavi13();
+ }
  function afterLoad(){
    // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.
    Ucitavanje.kasnije().then(()=>{adaptLimits();return Recovery11.sweep(id=>docs.has(id));}).catch(()=>{});
-   if(imaZvuka())Ucitavanje.kasnije().then(()=>zvukOporavi13()).catch(()=>{});
+   zvukNakonPada().catch(()=>{});
    setTimeout(remind,1500);
-   setTimeout(askTransfer,1800);
  }
 
  // ----- nečitljivi zapisi (P-013) -----
@@ -349,10 +356,13 @@ const Bilj13=(()=>{
    return Pohrana13.reminderDue(now,{last:Number(lsGet('kopija13'))||0,start:Number(lsGet('start13'))||0,shown:Number(lsGet('podsjetnik13'))||0,notes:local().filter(d=>d.strokes.length||d.body).length});
  }
  function backedUp(){lsSet('kopija13',Date.now());document.getElementById('podsjetnik13')?.remove();}
- function askTransfer(){
+ // Pitanje o prijenosu pripada početnom zaslonu bez radova (home11), nikad preko platna ili teksta. Prijenos je i u „Kopija bilježnice”.
+ function offerTransfer(parent){
    const portable=document.documentElement.hasAttribute('data-portable');
-   if(portable||!/^https?:$/.test(location.protocol)||lsGet('prijenos13')||local().length)return;
-   strip('prijenos13','Imaš li radove u samostalnoj datoteci Studija?',[['Prenesi radove',()=>{lsSet('prijenos13','1');wizard();}],['Ne, hvala',()=>lsSet('prijenos13','1')]]);
+   if(portable||!/^https?:$/.test(location.protocol)||lsGet('prijenos13')||storage11.status==='loading'||local().length)return;
+   const box=el('div','',parent,'transfer13');box.id='prijenos13';el('span','Imaš li radove u samostalnoj datoteci Studija?',box);
+   btn('Prenesi radove',()=>{lsSet('prijenos13','1');wizard();},'subbtn',box);
+   btn('Ne, hvala',()=>{lsSet('prijenos13','1');box.remove();},'minor',box);
  }
  // Svaka izvezena šifrirana ili privatna kopija briše podsjetnik.
  if(typeof Kuke.download==='function'){
@@ -361,5 +371,5 @@ const Bilj13=(()=>{
      return original.apply(this,arguments);
    });
  }
- return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,hooks,adaptLimits,retry,bezZvuka};
+ return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry,bezZvuka};
 })();

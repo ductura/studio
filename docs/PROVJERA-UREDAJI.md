@@ -28,7 +28,7 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 
 ### Zvuk uz bilješku (P-089)
 
-Automatski testovi ovo ne mogu provjeriti: WebKit u CI-ju nema mikrofon ni zaključan zaslon. Prođi oboje: Safari i aplikaciju dodanu na početni zaslon. Zapiši inačicu iOS-a.
+Automatski testovi u WebKitu provjeravaju samo ono za što ne treba mikrofon: spremanje komada, spašavanje nakon pada, slušanje i skok u MP4-u, izvoz i brisanje. Snimanje, MP4 kakav zapisuje sam Safari, zaključan zaslon i poziv ne mogu provjeriti. Prođi oboje: Safari i aplikaciju dodanu na početni zaslon. Zapiši inačicu iOS-a.
 
 1. Zvuk, Počni snimati: prvo se vidi napomena o dopuštenju predavača, tek zatim pitanje iOS-a za mikrofon. Traka snimanja vidi se cijelo vrijeme, i nad dijalogom.
 2. Snimaj 2 minute i piši olovkom ili prstom. Zaustavi jednim dodirom. Poslušaj, skoči na sredinu i na kraj: zvuk svira od tog mjesta, a trajanje je točno.
@@ -88,7 +88,7 @@ Po sustavima:
 
 1. Na iPhoneu i Androidu prođi početnu, uređivač i dijalog Studiji: sve kontrole moraju se dati lako pogoditi palcem (najmanje 44 px). Zapiši sve što je preusko ili se preklapa.
 2. Platno i studiji se otvaraju preko cijelog zaslona: ništa nije ispod ureza ni trake za početni zaslon (iPhone s Dynamic Islandom, Android s izrezom).
-3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, traka reprodukcije se otvara gumbom "Reprodukcija" i zatvara gumbom "Sakrij traku".
+3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, alati su u stupcima uz rubove, a reprodukcija, Platno, Studiji, papir i skice otvaraju se i zatvaraju gumbom s tri točke na kraju zaglavlja. Na iPhoneu provjeri u Safariju (s adresnom trakom i karticama) i s početnog zaslona (bez njih): ništa nije ispod ureza, a redak s kursorom vidi se uz otvorenu tipkovnicu.
 
 ### Čitač zaslona
 

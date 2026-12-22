@@ -93,7 +93,7 @@ const Zvuk13=(()=>{
    const [text,keys]=st.phase==='mir'?[rescued.text,[['Otvori',()=>{const r=rescued;rescued=null;draw();openNote(r.note);}],['U redu',()=>{rescued=null;draw();}]]]
      :st.phase==='trazi'?['Čekam dopuštenje za mikrofon',[['Odustani',finish]]]
      :st.phase==='snima'?[st.full?'Nema mjesta, zvuk je samo u memoriji':'Snimam zvuk'+other,[...(st.full?[['Oslobodi mjesto',all]]:[['Stanka',recorder.pause]]),['Zaustavi',finish]]]
-     :st.phase==='stanka'?['Stanka, mikrofon je isključen',[['Nastavi',again],['Zaustavi',finish]]]
+     :st.phase==='stanka'?st.full?['Stanka. Nema mjesta, dio zvuka je samo u memoriji',[['Oslobodi mjesto',all],['Zaustavi',finish]]]:['Stanka, mikrofon je isključen',[['Nastavi',again],['Zaustavi',finish]]]
      :st.phase==='prekid'?[errorText||'Mikrofon je prekinut. Ne snima se.',[['Nastavi',again],['Zaustavi',finish]]]
      :st.phase==='zavrsava'?['Spremam snimku…',[]]
      :['Kraj snimke nije spremljen',[['Spremi',retry],['Mogućnosti',unsaved]]];
@@ -229,7 +229,8 @@ const Zvuk13=(()=>{
 
  document.addEventListener('visibilitychange',()=>{if(document.hidden)recorder.flush();else{recorder.tick();keepAwake();}});
  addEventListener('pagehide',()=>recorder.flush());
- addEventListener('beforeunload',e=>{if(ACTIVE.includes(phase)&&phase!=='stanka'){e.preventDefault();e.returnValue='';}});
+ // U stanci je obično sve u bazi; dok nije (puna pohrana, zadnji komad u upisu), zatvaranje kartice bi ga izgubilo.
+ addEventListener('beforeunload',e=>{if(ACTIVE.includes(phase)&&(phase!=='stanka'||recorder.status().memory)){e.preventDefault();e.returnValue='';}});
 
  // Nakon pada ili zatvaranja: zvuk je već u bazi, treba samo reći da je tu.
  async function recover(){

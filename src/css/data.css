@@ -399,6 +399,10 @@
 #zvukTraka button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;background:var(--white-14);font-size:14px}
 #zvukTraka .stop{background:var(--c-f79e94);color:var(--c-31100d);font-weight:700}
 dialog>#zvukTraka{position:sticky;top:0;z-index:20;margin:0 0 10px;border-radius:12px}
+/* Početni zaslon je visok točno kao prozor: traka mu skraćuje sadržaj umjesto da mu odreže dno. */
+#dialog[data-page=home11][open]:has(>#zvukTraka){display:flex;flex-direction:column}
+#dialog[data-page=home11]>#zvukTraka{margin:0;border-radius:0}
+#dialog[data-page=home11]:has(>#zvukTraka) #contents{flex:1;min-height:0}
 @keyframes zvukDot{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){#zvukTraka[data-phase=snima] i{animation:none}}
 .zvukPopis{display:grid;gap:10px}

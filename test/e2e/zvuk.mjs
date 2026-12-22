@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 // Zvuk uz bilješke (P-089) s pravim MediaRecorderom: Chromium svoj lažni mikrofon hrani WAV datotekom u kojoj svaka sekunda ima svoj ton
 // (400 Hz + 50 Hz po sekundi), pa se iz onoga što svira može očitati na kojem je mjestu u predavanju. Ništa stvarno snimljeno.
+// PREGLEDNIK=firefox koristi Firefoxov lažni mikrofon (stalni ton): ondje se skok provjerava po vremenu, ne po tonu. WebKit: zvuk-bez-mikrofona.mjs.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/zvuk.mjs
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { out, serve, waitStorage } from './podaci-pomocno.mjs';
-import { pokreni, predavanje, ton, uhvatiZvuk } from './zvuk-pomocno.mjs';
+import { out, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
+import { pokreni, predavanje, srusi, ton, uhvatiZvuk } from './zvuk-pomocno.mjs';
 
 mkdirSync(out, { recursive: true });
-const { chromium } = await import('playwright');
+const chromium = PREGLEDNIK === 'chromium';
 const temp = mkdtempSync(join(tmpdir(), 'zvuk-'));
 const wav = join(temp, 'predavanje.wav'); predavanje(wav, 90);
 
 const server = await serve(), app = server.url + 'index.html?prikaz=plan', profile = join(temp, 'profil');
-const start = (options) => pokreni(chromium, profile, wav, options);
+const start = (options) => pokreni(profile, wav, options);
 const errors = [];
 let ctx = await start(), page;
 async function open() {
@@ -32,6 +32,8 @@ const button = (name, exact = true) => page.getByRole('button', { name, exact })
 const phaseIs = (p) => page.waitForFunction((x) => Zvuk13.recorder.status().phase === x, p, { timeout: 10000 });
 const recordings = () => page.evaluate(() => ZvukSpremnik.list());
 const playing = () => ton(page);
+// Bi li preglednik sada pitao prije zatvaranja kartice.
+const warns = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
 
 try {
   await open();
@@ -76,7 +78,7 @@ try {
     await page.evaluate((x) => Zvuk13.listening.svirac.seek(x), t);
     const p = await playing();
     // izmjereni ton daje mjesto u predavanju, uz početni pomak snimača manji od pola sekunde
-    const second = (p.hz - 400) / 50; assert.ok(Math.abs(second - Math.floor(p.at)) <= 1.01, `skok na ${t}: ton ${p.hz.toFixed(0)} Hz, vrijeme ${p.at}`);
+    const second = (p.hz - 400) / 50; if (chromium) assert.ok(Math.abs(second - Math.floor(p.at)) <= 1.01, `skok na ${t}: ton ${p.hz.toFixed(0)} Hz, vrijeme ${p.at}`);
     assert.ok(p.at * 1000 >= t - 50 && p.at * 1000 < t + 1500, `skok na ${t} završio na ${p.at}`);
   }
   await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
@@ -85,11 +87,11 @@ try {
   assert.ok(await page.locator('#player').isVisible());
   ok('slušanje i skok');
 
-  // izvoz: ffprobe kao neovisna provjera trajanja
+  // izvoz: preglednikov dekoder kao neovisna provjera trajanja
   await page.locator('#zvuk').click();
   const [dl] = await Promise.all([page.waitForEvent('download'), button('Izvezi').click()]);
   assert.match(dl.suggestedFilename(), /^Predavanje iz statistike - zvuk \d{4}-\d\d-\d\d\.webm$/);
-  const seconds = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', await dl.path()]));
+  const seconds = await page.evaluate(async (a) => (await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(new Uint8Array(a).buffer)).duration, [...readFileSync(await dl.path())]);
   const wall = (r.parts[0].end - r.parts[0].start) / 1000;
   assert.ok(Math.abs(seconds - wall) < .6, `trajanje ${seconds} s, po satu ${wall} s`);
   await page.evaluate(() => close());
@@ -98,9 +100,8 @@ try {
   // pad preglednika usred snimanja
   await page.locator('#zvuk').click(); await button('Počni snimati').click(); await phaseIs('snima');
   await page.waitForTimeout(7500);
-  const cdp = await ctx.newCDPSession(page);
-  cdp.send('Page.crash').catch(() => {}); await page.waitForTimeout(500);
-  await ctx.close(); ctx = await start(); await open();
+  assert.ok(await warns(), 'zatvaranje kartice usred snimanja mora pitati');
+  await srusi(profile); await ctx.close().catch(() => {}); ctx = await start(); await open();
   await page.locator('#zvukTraka > [aria-hidden]').getByText('Snimanje je bilo prekinuto. Spašeno je 00:0').waitFor();
   [r] = await recordings();
   assert.equal(r.state, 'prekinuta'); assert.ok(r.parts[0].end - r.parts[0].start >= 5500, 'spašeno ' + (r.parts[0].end - r.parts[0].start));
@@ -113,13 +114,19 @@ try {
 
   // stanka gasi mikrofon, puna pohrana ne prekida snimanje ni ne gubi zvuk
   await page.locator('#zvuk').click(); await button('Počni snimati').click(); await phaseIs('snima'); await page.waitForTimeout(1200);
+  await page.evaluate(() => { window.__est = navigator.storage.estimate; window.__full = async () => ({ usage: 10, quota: 11 }); navigator.storage.estimate = window.__full; });
   await button('Stanka').click(); await phaseIs('stanka');
-  await page.evaluate(() => { window.__est = navigator.storage.estimate; navigator.storage.estimate = async () => ({ usage: 10, quota: 11 }); });
+  // stanka: mikrofon je isključen, ali zadnji komad nije stao u bazu, pa zatvaranje kartice mora pitati dok se ne spremi
+  await page.locator('#zvukTraka > [aria-hidden]').getByText('dio zvuka je samo u memoriji').waitFor();
+  assert.ok(await warns(), 'nespremljen zvuk u stanci: zatvaranje kartice mora pitati');
+  await page.evaluate(() => { navigator.storage.estimate = window.__est; return Zvuk13.recorder.retry(); });
+  await button('Nastavi').waitFor(); assert.equal(await warns(), false, 'stanka sa spremljenim zvukom ne pita');
+  await page.evaluate(() => { navigator.storage.estimate = window.__full; });
   await button('Nastavi').click(); await phaseIs('snima');
   await page.locator('#zvukTraka > [aria-hidden]').getByText('Nema mjesta, zvuk je samo u memoriji').waitFor({ timeout: 45000 });
-  await button('Zaustavi').click(); await phaseIs('nespremljeno');
+  await button('Zaustavi').click(); await phaseIs('nespremljeno'); assert.ok(await warns());
   await page.evaluate(() => { navigator.storage.estimate = window.__est; });
-  await button('Spremi').click(); await phaseIs('mir');
+  await button('Spremi').click(); await phaseIs('mir'); assert.equal(await warns(), false);
   [r] = await recordings();
   assert.equal(r.parts.length, 2); assert.equal(r.state, 'gotova');
   ok('stanka i puna pohrana');
