@@ -427,6 +427,19 @@ function solveTransient(s,{tEnd=.01,steps=400,only}={}){
  }
  out.forEach((o,q)=>{o.peak=peak[q];});
  // Što se događa poslije grafa.
+ const ramps=()=>{
+  // Naponi oko petlje od izvora i zavojnica: svaki čvor dobiva potencijal prema korijenu svoje skupine.
+  const up=new Map(),find=k=>{let v=0;while(up.has(k)){const [next,d]=up.get(k);v+=d;k=next;}return [k,v];};
+  for(const i of [...of('H'),...of('V')]){
+   const [a,b]=pair(i),[x,va]=find(a),[y,vb]=find(b),d=parts[i].type==='V'?-parts[i].n:0;// V(a) - V(b) = d
+   if(x!==y)up.set(x,[y,d+vb-va]);else if(Math.abs(va-vb-d)>1e-9*Math.max(1,Math.abs(d)))return true;
+  }
+  const group=new Map(),root=k=>{while(group.has(k))k=group.get(k);return k;};
+  for(const i of of('RLHV')){const [a,b]=pair(i),x=root(a),y=root(b);if(x!==y)group.set(x,y);}
+  const net=new Map();
+  for(const i of of('A')){const [a,b]=pair(i),x=root(a),y=root(b);if(x!==y){net.set(x,(net.get(x)||0)-parts[i].n);net.set(y,(net.get(y)||0)+parts[i].n);}}
+  return [...net.values()].some(v=>Math.abs(v)>1e-12);
+ };
  const notes=[];
  if(surge[0])notes.push('Kondenzator spojen izravno na izvor puni se trenutno: idealni strujni udar na početku je neograničen i nije u brojevima ni na grafu.');
  if(surge[1])notes.push('Zavojnica koja mora odmah preuzeti struju strujnog izvora daje idealni naponski udar, koji je neograničen i nije u brojevima ni na grafu.');
@@ -437,10 +450,12 @@ function solveTransient(s,{tEnd=.01,steps=400,only}={}){
   const undamped=modes.filter(([re,w])=>w>0&&Math.abs(re)<=1e-9*w).some(([,w])=>{const l=ladder(A,b,Math.PI/w),half=l[l.length-1];return differs(x,advance(half,x))>.02;});
   let far=levels[K],final=advance(far,start);
   const later=[];for(let k=1;k<=30&&h*2**k<=1e7;k++){far=twice(far);final=advance(far,start);later.push([h*2**k,final]);}
-  const last2=later.at(-1)?.[1]||final,growing=!undamped&&later.length>2&&differs(later.at(-3)[1],last2)>.5*Math.max(1,differs(start,later.at(-3)[1]));
+  const last2=later.at(-1)?.[1]||final;
   const range=states.map((_,j)=>Math.max(Math.abs(last2[j]),size[j])||1),off=v=>Math.max(...v.map((a,j)=>Math.abs(a-last2[j])/range[j]));
-  if(undamped)notes.push('Titraj se ne smiruje jer ga u krugu nema što prigušiti.');
-  else if(growing)notes.push('Struja ili napon stalno rastu, pa se krug ne ustali.');
+  // Rast se tvrdi samo kad ustaljenog stanja nema, što odlučuje spoj, a ne račun: petlja od izvora i zavojnica s ukupnim
+  // naponom ili dio kruga koji s ostatkom spajaju samo kondenzatori i strujni izvori, a izvori ga stalno pune.
+  if(ramps())notes.push('Struja ili napon stalno rastu, pa se krug ne ustali.');
+  else if(undamped)notes.push(of('RL').length?'Titraj se praktički ne smiruje: guši se presporo da bi se to vidjelo.':'Titraj se ne smiruje jer ga u krugu nema što prigušiti.');
   else if(off(history[steps])>.05){
    const settled=later.find(([,v])=>off(v)<=.02);
    notes.push('Do kraja grafa pojava još nije završila'+(!settled?'.':settled[0]<=TRAN_MAX?', pa upiši dulje trajanje, oko '+seconds(settled[0])+'.':'. Ustali se tek nakon više od '+seconds(TRAN_MAX)+', što je dulje od najduljeg trajanja.'));

@@ -174,3 +174,31 @@ test('kondenzator izravno na izvoru: struje su točne, a idealni udar se imenuje
   const r = sig.solveTransient(two, { tEnd: 2e-3 });
   assert.ok(maxErr(r, r.readings[2].u.map(Math.abs), (t) => 10 * (1 - Math.exp(-t / 3.2e-4)), 10) < 1e-9);
 });
+
+test('spor RC i RL nisu "stalni rast": rast se tvrdi samo kad ustaljenog stanja nema', () => {
+  const notes = (s, tEnd) => sig.solveTransient(s, { tEnd }).notes.join(' ');
+  for (const [parts, tEnd] of [[[p('R', 1000), p('C', 1)], 1e-3], [[p('R', 1e6), p('C', 1e-3)], 1e-3], [[p('R', 1), p('C', 1)], 1e-6], [[p('R', 1), p('H', 1000)], 1e-4]]) {
+    const t = notes(series(p('V', 5), ...parts), tEnd);
+    assert.doesNotMatch(t, /stalno rast/, t); assert.match(t, /još nije završila/);
+  }
+  assert.match(notes(series(p('V', 5), p('H', 1000)), 1e-4), /stalno rast/, 'zavojnica izravno na izvoru');
+  const fed = { parts: [p('V', 5), p('R', 10), p('C', 1), p('A', 0.001)], selected: 0, wires: [[1, 2], [3, 0], [4, 6], [5, 7], [7, 0]] };
+  assert.match(notes(fed, 1), /stalno rast/, 'kondenzator koji puni strujni izvor');
+});
+
+test('uz otpor se ne tvrdi da titraj nema što prigušiti', () => {
+  const none = /nema što prigušiti/, nearly = /praktički ne smiruje/;
+  const tank = { parts: [p('V', 5), p('H', 1e-9), p('C', 1), p('R', 1e6)], selected: 0, wires: [[1, 2], [3, 4], [3, 6], [5, 7], [7, 0]] };
+  const rungs = { parts: [p('V', 5), p('R', 1)], selected: 0, wires: [] };
+  let node = 3;
+  for (let k = 0; k < 13; k++) {
+    const h = rungs.parts.push(p('H', 1000)) - 1, c = rungs.parts.push(p('C', 1e-9)) - 1;
+    rungs.wires.push([node, 2 * h], [2 * h + 1, 2 * c], [2 * c + 1, 0]); node = 2 * h + 1;
+  }
+  rungs.wires.push([1, 2]);
+  for (const [s, tEnd] of [[tank, 1e-3], [rungs, 1e-2]]) {
+    const t = sig.solveTransient(s, { tEnd }).notes.join(' ');
+    assert.doesNotMatch(t, none, t); assert.match(t, nearly, t);
+  }
+  assert.match(sig.solveTransient(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), { tEnd: 1e-3 }).notes.join(' '), none);
+});
