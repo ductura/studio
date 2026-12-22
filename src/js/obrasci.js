@@ -148,10 +148,12 @@ const Obrasci=(()=>{
   // Pairs of a name and a value; empty pairs are left out.
   pairs:list=>({k:'table',head:null,rows:list.filter(q=>q[1]),w:[3,7]})
  };
- // Removes what the map does not show: the head, and of each entry all but its first text, choices and numbers (studiji.js).
+ // Removes what the map does not show: the head, the entries of parts outside its columns (the parties of a law case)
+ // whole, and of every other entry all but its first text, choices and numbers (studiji.js).
  function trim(s){
   const t=get(s);s.head={};
   for(const [id,list] of Object.entries(s.rows)){
+   if(!t.columns.flat().includes(id)){for(const r of list)r.f={};continue;}
    const fields=part(t,id).fields,mark=k=>['pick','num'].includes(fields.find(f=>f.k===k).kind);
    for(const r of list){
     const shown=fields.find(f=>!['pick','date','num'].includes(f.kind)&&val(r,f.k))?.k;

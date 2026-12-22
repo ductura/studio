@@ -293,7 +293,31 @@ test('skriveno: izbor uklanja polja kojih nema na slici, a slika i zapis ostaju 
   const law = plain(example('law'));
   assert.match(JSON.stringify(law), /00000000000/);
   for (const q of S.hidden('forms', law)) q.cut?.(law);
-  assert.doesNotMatch(JSON.stringify(law), /00000000000|Ogledna ulica|Općinski sud/);
-  assert.match(JSON.stringify(law), /Ana Primjer/);
+  assert.doesNotMatch(JSON.stringify(law), /00000000000|Ogledna ulica|Općinski sud|Ana Primjer/);
+  assert.ok(law.rows.parties.length && law.rows.parties.every((r) => !Object.keys(r.f).length), 'stranke se ne crtaju, pa odlaze cijele');
   assert.deepEqual(plain(S.hidden('forms', plain(O.initial()))), []);
+});
+
+test('skriveno: stranka samo s imenom i stavka samo s datumom broje se kao sadržaj koji se može izostaviti', () => {
+  for (const [id, part, key, value] of [['law', 'parties', 'name', 'Osoba A'], ['law', 'facts', 'date', '2026-05-04'], ['law', 'norms', 'checked', '2026-05-04'], ['care', 'evals', 'date', '2026-05-04'], ['support', 'steps', 'due', '2026-05-04']]) {
+    const s = plain(O.initial(id));
+    O.add(s, part);
+    s.rows[part][0].f[key] = value;
+    assert.equal(pro.valid('forms', s), true, part);
+    const cuts = X.studiji.hidden('forms', s).filter((q) => q.cut);
+    assert.equal(cuts.length, 1, part + ' ' + key);
+    cuts[0].cut(s);
+    assert.deepEqual(plain(s.rows[part][0].f), {}, part);
+    assert.equal(pro.valid('forms', s), true, part);
+  }
+});
+
+test('odgovor na tužbu nosi upisanu vrijednost spora, i kad je započet samo mjestom ili datumom', () => {
+  for (const [k, v] of [['rplace', 'Izmišljeni Grad'], ['rdate', '2026-05-04']]) {
+    const s = plain(O.initial('law'));
+    s.head.value = '420 eura';
+    s.head[k] = v;
+    const got = plain(UI.texts(s)).find((d) => d.title === 'Nacrt odgovora na tužbu');
+    assert.ok(got?.paragraphs.some((p) => p.text.includes('420 eura')), k);
+  }
 });

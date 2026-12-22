@@ -19,7 +19,7 @@ function make(t,headOf,lists){
 }
 
 // ---------- law ----------
-const suing=s=>rows(s,'claims').length>0||filled(s,'place','sdate','annex','cost'),replying=s=>filled(s,'no','stand','formal','rlaw','ask','rcost');
+const suing=s=>rows(s,'claims').length>0||filled(s,'place','sdate','annex','cost'),replying=s=>filled(s,'no','stand','formal','rlaw','ask','rcost','rplace','rdate');
 const disputed=r=>val(r,'status')==='d';
 // Facts behind a conclusion: those of every application of a norm it rests on.
 const factsOf=(s,z)=>{const ids=new Set(linked(s,z,'apps').flatMap(a=>links(a,'facts')));return rows(s,'facts').filter(r=>ids.has(r.id));};
@@ -100,7 +100,7 @@ define({
    return [...out,B.p(DRAFT,'note')];
   }},
   {id:'reply',name:'Nacrt odgovora na tužbu',file:'Nacrt-odgovora-na-tuzbu',ready:s=>replying(s),make(s){
-   const out=[B.p(or(head(s,'court'),'upiši sud'),'strong'),B.pairs([['Broj predmeta',or(head(s,'no'),'upiši broj')],side(s,'p','Tužitelj'),side(s,'d','Tuženik'),['Radi',or(head(s,'about'),'upiši radi čega')]]),B.h(1,'Odgovor na tužbu')];
+   const out=[B.p(or(head(s,'court'),'upiši sud'),'strong'),B.pairs([['Broj predmeta',or(head(s,'no'),'upiši broj')],side(s,'p','Tužitelj'),side(s,'d','Tuženik'),['Radi',or(head(s,'about'),'upiši radi čega')],['Vrijednost predmeta spora',head(s,'value')]]),B.h(1,'Odgovor na tužbu')];
    const part=[],add=(name,...b)=>{part.push(name);out.push(B.h(2,['I','II','III','IV','V','VI'][part.length-1]+'. '+name),...b);};
    add('Stajalište o tužbenom zahtjevu',B.p(or(head(s,'stand'),'osporavaš li zahtjev i u kojem dijelu')));
    if(head(s,'formal'))add('Procesni prigovori',B.p(head(s,'formal')));

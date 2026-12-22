@@ -23,7 +23,7 @@ const Studiji=(()=>{
   {id:'economy',group:'Ostali',title:'Ekonomija',summary:'Tablični izračuni, scenariji i grafikoni.',copy:'Troškovi, prihodi i scenariji',sample:'Plan radionice',task:'Tablica i graf',out:'CSV',fresh:'Ekonomija',legacy:'labs',create:'pro10',texts:['Procjenjujem broj sudionika radionice.','Mijenjam cijenu i trošak po sudioniku.','Uspoređujem tri scenarija prihoda i rashoda.']},
   {id:'stats',group:'Ostali',title:'Statistika',summary:'Statistički testovi, grafikoni i nalaz za rad.',copy:'Podaci, testovi i nalaz za rad',sample:'Učenje i uspjeh',task:'Analiza podataka',out:'CSV',fresh:'Statistika',legacy:null,create:'pro10',data:true,texts:['Prvo opisujem rezultate završnog testa.','Uspoređujem prosjeke triju skupina.','Provjeravam koliko rezultat objašnjavaju učenje i početni test.']},
   {id:'diagrams',group:'Ostali',title:'Dijagrami',summary:'Genogram, ekomapa, mapa argumenata i sintaktičko stablo.',copy:'Crtanje dodirom ili upisom teksta',sample:'Genogram',task:'Izrada dijagrama',out:'SVG',fresh:'Novi dijagram',legacy:null,create:'pro10',texts:['Upisujem prvi naraštaj izmišljene obitelji.','Dodajem djecu redom rođenja.','Označavam odnose i kućanstvo; legenda se slaže sama.']},
-  {id:'forms',group:'Ostali',title:'Stručni obrasci',summary:'Studija slučaja, plan njege, priprema za sat i plan intervencije.',copy:'Obrasci s vezama i provjerom',sample:'Kupnja rabljenog računala',start:'Stručni obrazac',task:'Obrazac struke',out:'DOCX',fresh:'Stručni obrasci',legacy:null,create:'pro10',notice:s=>s?.t?'S radom ide sve što je upisano u stručni obrazac, i imena i opisi osoba, i iz ranijih koraka, a ne samo ono što se vidi na slici. Provjeri da su izmišljeni ili anonimizirani. Izbor „Izostavi ono što se ne vidi na slikama”, gdje se nudi, ne uklanja imena ni tekst stavki.':'',texts:['Izdvajam činjenice i označavam koje su sporne.','Povezujem činjenice s uvjetima iz norme.','Pišem zaključke i provjeravam na čemu se temelje.']},
+  {id:'forms',group:'Ostali',title:'Stručni obrasci',summary:'Studija slučaja, plan njege, priprema za sat i plan intervencije.',copy:'Obrasci s vezama i provjerom',sample:'Kupnja rabljenog računala',start:'Stručni obrazac',task:'Obrazac struke',out:'DOCX',fresh:'Stručni obrasci',legacy:null,create:'pro10',notice:s=>s?.t?'S radom ide sve što je upisano u stručni obrazac, i imena i opisi osoba, i iz ranijih koraka, a ne samo ono što se vidi na slici. Provjeri da su izmišljeni ili anonimizirani. Izbor „Izostavi ono što se ne vidi na slikama”, gdje se nudi, ne uklanja tekst stavki na slici ni imena u njemu.':'',texts:['Izdvajam činjenice i označavam koje su sporne.','Povezujem činjenice s uvjetima iz norme.','Pišem zaključke i provjeravam na čemu se temelje.']},
   {id:'tech',group:'Tehnički',title:'Tehničko crtanje',name:'Strojarstvo',summary:'Pravci, kutovi, kružnice i kote u milimetrima.',copy:'Sklop, presjeci i tolerancije',sample:'Spojna ploča',fresh:'Tehnički nacrt',legacy:null,create:'ink',tools:tools.tech},
   {id:'arch',group:'Tehnički',title:'Arhitektura',summary:'Zidovi, prostorije, vrata i površine u m².',copy:'Etaže, oprema i obilazak prostora',sample:'Stan uz more',fresh:'Novi tlocrt',legacy:null,create:'ink',tools:tools.arch},
   {id:'art',group:'Umjetnički',title:'Likovni atelje',name:'Likovna umjetnost',summary:'Četiri kista, paleta boja i tri sloja slike.',copy:'Pigmenti, teksture i slojevi',sample:'Zadnje svjetlo',fresh:'Nova slika',legacy:null,create:'ink',tools:tools.art},
@@ -231,9 +231,14 @@ const Studiji=(()=>{
   forms:s=>{
    if(!s.t)return [];
    const marks=['role','status','met','min','result','phase','state',...(s.t==='lesson'?[]:['kind'])],lists=Object.values(s.rows);
-   const rest=Object.keys(s.head).length||lists.some(l=>l.some(r=>Object.keys(r.f).filter(k=>!marks.includes(k)).length>1));
-   return [rest&&['Polja obrasca kojih nema na slici (naslov, sud, adrese, opisi, obrazloženja i slično)',c=>Studiji.module('forms').trim(c)],
-    lists.some(l=>l.length)&&['Stavke obrasca, uključujući imena i cijeli tekst, i one koje na sliku ne stanu']];
+   // The parties of a law case are never drawn, and no date is.
+   const parties=(s.t==='law'&&s.rows.parties)||[],drawn=lists.filter(l=>l!==parties);
+   const rest=Object.keys(s.head).length||parties.some(r=>Object.keys(r.f).length)||drawn.some(l=>l.some(r=>{
+    const own=Object.entries(r.f).filter(([k])=>!marks.includes(k));
+    return own.length>1||own.some(([,v])=>/^\d{4}-\d{2}-\d{2}$/.test(v));
+   }));
+   return [rest&&['Polja obrasca kojih nema na slici (naslov, sud, stranke, datumi, adrese, opisi, obrazloženja i slično)',c=>Studiji.module('forms').trim(c)],
+    drawn.some(l=>l.length)&&['Tekst stavki sa slike, i s imenima u njemu, cijeli i kad na sliku ne stane']];
   },
   beams:s=>s.show===6
    ?[s.nodes.length&&['Nosač i opterećenja (na slici je samo presjek)',c=>{c.nodes=[];c.members=[];c.loads=[];}]]
