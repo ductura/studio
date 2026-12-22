@@ -53,7 +53,7 @@ export function cases(seed, count, kinds = KINDS) {
       value('A_y', A, A_, `${t(V)} - ${t(B_)} = `);
       quoting(`A_y = ${t(V)} + ${t(B_)} = ${t(R(V + B_))}`, V + B_, A);
       quoting(`M(${c(L)}) = ${t(A_)}*${c(L)} = ${t(R(A_ * L))}`, A_ * L, e ? -(q * e * e / 2 + F * e) : 0.0001);
-      const x = Math.round(r() * Math.min(a, L) * 2) / 2 || 0.5, M = A * x - q * x * x / 2;
+      const x = Math.min(L, Math.round(r() * Math.min(a, L) * 2) / 2 || 0.5), M = A * x - q * x * x / 2;
       value(`M(${c(x)})`, M, R(R(A_ * x) - R(R(q / 2) * x * x)), `${t(A_)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
       value(`M(${c(x)})`, M, R(A_ * x - R(q / 2) * x * x));
     } else if (kind === 'cantilever') {
@@ -129,7 +129,7 @@ export function cases(seed, count, kinds = KINDS) {
       value('C_y', A, A_);
       quoting(`B_y = ${t(qL)} - ${t(A_)} = ${t(R(qL - A_))}`, qL - A_, B);
       add(`ΣF_y = 0: ${t(A_)} + B_y + ${t(A_)} - ${t(R(2 * qL))} = 0`, `ΣF_y = 0: ${t(A_)} + B_y + ${t(A_)} - ${t(miss(2 * q * L))} = 0`);
-      const x = Math.round(r() * L * 2) / 2 || 0.5;
+      const x = Math.min(L, Math.round(r() * L * 2) / 2 || 0.5);
       value(`M(${c(x)})`, A * x - q * x * x / 2, R(R(A_ * x) - R(R(q / 2) * x * x)), `${t(A_)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
     }
     out.push({ s, kind, mode, lines, loads });

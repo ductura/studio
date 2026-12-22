@@ -389,3 +389,16 @@ test('redak iza retka koji nije ocijenjen ne kaže da ovisi o pogrešci', () => 
   const r = K.check({ s: beam, lines: ['B_y = 4,1', 'M(2) = 50'] });
   assert.equal(states(r), 'uu'); assert.ok(!r.lines[1].waits && !r.lines[1].after);
 });
+
+// A distributed load left out of M(x) near the free end of a cantilever is not confirmed, and a plain angle of the task is degrees.
+test('konzola: izostavljeno kontinuirano opterećenje nije potvrđeno', () => {
+  const con = (L, qq, P) => ({ nodes: [n(0, 0, 1), n(L, 0)], members: [b(0, 1)], loads: [q(0, 0, L, qq), Fn(1, P)] });
+  const cases = [[con(3, 7, 30), 'M(0,5) = -122 + 51*0,5 = -97'], [con(5, 7, 10), 'M(0,5) = -138 + 45*0,5 = -116'], [con(5, 7, 10), 'M(0,5) = -126,5 + 48,84*0,5 = -102,08']];
+  assert.deepEqual(cases.map(([s, line]) => states(K.check({ s, lines: [line] }))).filter((v) => v === 'o'), []);
+});
+
+test('kut bez znaka stupnja koji je kut opterećenja ne čita se u radijanima', () => {
+  const s = { nodes: [n(0, 0, 2), n(6, 0, 3)], members: [b(0, 1)], loads: [F(0, 2, 20, -5)] };
+  const g = states(K.check({ s, lines: ['A_x = -20*cos(5) = -19,92'] }));
+  assert.notEqual(g, 'b', g);
+});

@@ -176,8 +176,11 @@ function judgeAll(s,lines,dirs,res,deadline,clock){
  const listed='Reakcije su: '+U.map(u=>u.name).join(', ')+'.';
  // sin 60 is meant in degrees: a plain number above 2π, without π or a letter, is no angle in radians
  const symbolic=t=>t.t==='sym'||kids(t).some(symbolic);
+ // So is a smaller number that is an angle of a load in this task (cos 5 with a load at 5°).
+ const angles=s.loads.flatMap(l=>{if(!Number.isFinite(l.g))return [];const g=Math.abs(l.g)%180;return [g,180-g,Math.abs(90-g)];}).filter(v=>v>=1);
+ const inDegrees=v=>v>2*Math.PI||angles.some(w=>Math.abs(w-v)<1e-9);
  const degrees=t=>{
-  if(t.t==='fn'&&['sin','cos','tan','cot'].includes(t.n)&&!symbolic(t.a[0])&&Math.abs(I.compile(t.a[0])({}))>2*Math.PI)return {...t,a:[{t:'div',a:{t:'mul',a:t.a[0],b:{t:'sym',n:'π'}},b:{t:'num',s:'180'}}]};
+  if(t.t==='fn'&&['sin','cos','tan','cot'].includes(t.n)&&!symbolic(t.a[0])&&inDegrees(Math.abs(I.compile(t.a[0])({}))))return {...t,a:[{t:'div',a:{t:'mul',a:t.a[0],b:{t:'sym',n:'π'}},b:{t:'num',s:'180'}}]};
   if(t.t==='fn')return {...t,a:t.a.map(degrees)};
   const o={...t};for(const k of ['a','b'])if(o[k])o[k]=degrees(o[k]);return o;
  };
@@ -334,13 +337,14 @@ function judgeAll(s,lines,dirs,res,deadline,clock){
   }));
  }
  // Could a distributed load be left out without the line showing it? Its share of the moment at x = a is within the rounding
- function lostLoad(parts,a,room){
-  if(!chain)return false;
+ // It also counts as left out when a sum has no term the size of that share.
+ function lostLoad(parts,a,room,env){
+  if(!chain)return false;const sums=Math.max(...parts.map(t=>terms(t).length))>1?parts.flatMap(terms):[];
   const squared=t=>t.t==='pow'||kids(t).some(squared);if(parts.some(squared))return false;
   return s.loads.some(l=>{
    const x0=l.k==='q'&&chain.find(q=>q.k===l.i)?.x0;if(x0===undefined||x0===false)return false;
    const from=x0+l.d1,to=Math.min(x0+l.d2,a);if(to<=from+1e-9)return false;
-   const part=Math.abs((l.q1+l.q2)/2*(to-from)*(a-(from+to)/2));return part>eps&&part<=room*(1+1e-6)+eps;
+   const part=Math.abs((l.q1+l.q2)/2*(to-from)*(a-(from+to)/2));return part>eps&&(part<=room*(1+1e-6)+eps||sums.length>1&&!sums.some(q=>Math.abs(Math.abs(I.compile(q)(env))-part)<=Math.max(.02*part,lastHalf(q))+eps));
   });
  }
  function diagram(key,id,arg,parts,range,about){
@@ -372,7 +376,7 @@ function judgeAll(s,lines,dirs,res,deadline,clock){
    for(const p of here)measure(p,[x(p)],lastHalf(parts.at(-1)));
    const hit=here.filter(p=>agree(p,x(p)));
    const room=Math.max(lastHalf(parts.at(-1)),...f.map(g=>g({...env,x:a}).tol));
-   if(hit.length&&(!halfLoads(parts,env,a)||key==='M'&&!id&&lostLoad(parts,a,room)))return unknown(NEAR,{rounding:true});
+   if(hit.length&&(!halfLoads(parts,env,a)||key==='M'&&!id&&lostLoad(parts,a,room,env)))return unknown(NEAR,{rounding:true});
    if(hit.length)return ok('Vrijednost je točna.',{proof:EXACT,warn:here.some(p=>Math.abs(p.at(x(p))-hit[0].at(x(hit[0])))>big)&&sets.length===1?['Na tom mjestu dijagram ima skok. Vrijednost vrijedi s jedne strane.']:[]});
    if(here.some(p=>agree(p,x(p),-1)))return unknown(flipped);
    return later()||bad('field','Vrijednost u tom presjeku nije točna.');
