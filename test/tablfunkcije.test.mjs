@@ -52,3 +52,48 @@ test('rubni slučajevi: hrvatski datumi i brojevi u tekstu, skriveni redci, veli
   assert.ok(Math.abs(new J.Model({ sheets: [{ name: 'L', cells: { A1: -100, A2: 1000, A3: '=IRR(A1:A2)' } }] }).get(0, 2, 0) - 9) < 1e-9);
   for (const f of ['=PMT(0.05,0,100)', '=RATE(10,100,1000)', '=NPER(0.1,-1,1000)', '=DDB(100,10,5,9)', '=FACT(171)', '=EFFECT(0,4)']) assert.equal(calc(f), '#NUM!', f);
 });
+
+const NUMBERS = [0, 1, -1, 0.5, 2, 12, 1e3, 99999, 1e6, 1e9, 1e12, 1e15, 1e100, 1e308, -1e9, -1e308, 1e-9, 1e-300, 2958465];
+const OTHER = ['TRUE', '"x"', '""', 'REPT("a*",16000)', 'REPT(" ",32000)', '"*a*a*a*a*b"', 'D1:D400', 'E1:E400', 'D1:E1', 'Z9', '1/0', ''];
+
+test('nijedna funkcija s krajnjim argumentima ne traje dugo i ne vraća NaN, beskonačno ili predug tekst', () => {
+  const cells = {}; for (let i = 1; i <= 400; i++) { cells['D' + i] = i % 7 ? i * 1.5 : -i; cells['E' + i] = 40000 + i; }
+  const m = new J.Model({ sheets: [{ name: 'L', cells }] }, { now: 46100 }); let seed = 7, slow = [], count = 0; const pick = (list) => list[(seed = (seed * 48271) % 2147483647) % list.length];
+  const run = (n, args) => {
+    const f = '=' + n + '(' + args.join(',') + ')', t = performance.now(); m.set([[0, 0, 0, f]]); const v = m.get(0, 0, 0), ms = performance.now() - t; count++;
+    if (ms > 400) slow.push(f + ' ' + ms.toFixed(0) + ' ms');
+    assert.ok(typeof v !== 'number' || Number.isFinite(v), f + ' = ' + v); assert.ok(typeof v !== 'string' || v.length <= 32767, f); assert.ok(J.isErr(v) || ['number', 'string', 'boolean'].includes(typeof v), f + ' = ' + typeof v);
+  };
+  for (const n of U.names()) {
+    const d = J.FN.get(n), least = d.min, most = Math.min(d.max === 255 || d.max === 254 ? least + 2 : d.max, 7);
+    for (const v of NUMBERS) for (const k of new Set([least, most])) if (k) run(n, Array(k).fill(v));
+    for (let i = 0; i < 80; i++) { const k = least + Math.floor((most - least + 1) * (i % 4) / 4); if (k) run(n, Array.from({ length: k }, () => pick(i % 3 ? NUMBERS : [...NUMBERS, ...OTHER]))); }
+  }
+  assert.ok(count > 15000, String(count)); assert.ok(slow.length <= 2, 'sporo: ' + slow.slice(0, 20).join('\n')); // dva sporija mjerenja dopušta zbog opterećenog računala
+  for (const f of ['=COMBIN(1e15,5e14)', '=PERMUT(1e12,1e11)', '=EDATE(1,1e12)']) assert.equal(calc(f), '#NUM!', f);
+  // Zatvoreni oblik umjesto petlje: zajam kojem se glavnica praktički ne vraća, i otpis kroz milijardu razdoblja.
+  assert.ok(Math.abs(calc('=CUMIPMT(0.01,1e9,1000,1,1e9,0)') + 9999999000) < 1); assert.equal(calc('=CUMPRINC(0.01,1e9,1000,1,1e9,0)'), -1000); assert.equal(calc('=DB(1,1,1e9,1e9)'), 0); assert.ok(calc('=DDB(1,0,1e9,1e9)') < 3e-10);
+  assert.equal(calc('=1E+308*10'), '#NUM!'); assert.equal(calc('=-(1E+308*10)'), '#NUM!'); assert.equal(new J.Model({ sheets: [{ name: 'L', cells: { A1: Infinity, A2: '=1e999' } }] }).get(0, 0, 0).code, '#NUM!');
+});
+
+test('cijela tablica ima gornju granicu izračuna: ćelije preko nje pišu #PREVIŠE!, ostatak se izračuna', () => {
+  const book = (f, n, own = {}) => { const cells = { ...own }; for (let i = 0; i < n; i++) cells[J.addr(i % 9000, 3 + Math.floor(i / 9000))] = f(i % 9000 + 1); return { sheets: [{ name: 'L', cells }], names: {} }; };
+  const column = {}; for (let i = 1; i <= 9000; i++) column['A' + i] = i;
+  for (const [f, n, own] of [[() => '=SUM(A$1:A$9000)', 10900, column], [() => '=MEDIAN(A$1:A$9000)', 10900, column], [() => '=F.INV.RT(0.01,1000000,900000)', 19000], [() => '=BINOM.DIST(1990000,4000000,0.5,TRUE)', 19000], [() => '=RATE(10,100,2000)', 19000], [() => '=LEN(SUBSTITUTE(REPT("a",32767),"a","b"))', 19000], [() => '=TEXT(0.123,"# ???/???")', 19000]]) {
+    const t = performance.now(), m = new J.Model(book(f, n, own)), ms = performance.now() - t, all = [...m.sheets[0].cells.values()].filter((q) => q.ast), over = all.filter((q) => q.v === J.ERR.BUSY).length;
+    assert.ok(ms < 12000, f() + ' ' + ms); assert.ok(over > 0 && over < all.length, f() + ' ' + over); assert.ok(all.every((q) => J.isErr(q.v) || Number.isFinite(q.v) || typeof q.v === 'string'));
+    m.set(all.slice(5).map((q) => [0, q.r, q.c, null])); assert.notEqual(m.get(0, 0, 3), J.ERR.BUSY, 'nakon brisanja viška opet radi');
+  }
+  // Uobičajen zadatak, 2000 redaka s tri skupe formule, ne dolazi ni blizu granice.
+  const c = {}; for (let i = 1; i <= 2000; i++) Object.assign(c, { ['A' + i]: i % 50, ['B' + i]: i, ['C' + i]: `=SUMIF(A$1:A$2000,A${i},B$1:B$2000)`, ['D' + i]: `=SUM(B$1:B${i})`, ['E' + i]: `=VLOOKUP(B${i},B$1:C$2000,1,FALSE)` });
+  const m = new J.Model({ sheets: [{ name: 'L', cells: c }] }); assert.ok([...m.sheets[0].cells.values()].every((q) => typeof q.v === 'number')); assert.equal(m.get(0, 1999, 3), 2001000);
+  // Ovisnost unatrag preko dugih raspona i nazivi koji se granaju ili upućuju sami na sebe
+  const back = { A3000: 1 }; for (let i = 1; i < 3000; i++) back['A' + i] = `=MAX(A${i + 1}:A$3000)`; assert.equal(new J.Model({ sheets: [{ name: 'L', cells: back }] }).get(0, 0, 0), 1);
+  const names = { x: 'x+1' }; for (let i = 0; i < 30; i++) names['naz_' + i] = `naz_${i + 1}+naz_${i + 1}`; const q = new J.Model({ sheets: [{ name: 'L', cells: { A1: '=naz_0', A2: '=x' } }], names }); assert.ok(J.isErr(q.get(0, 0, 0)) && J.isErr(q.get(0, 1, 0)));
+});
+
+test('prazan tekst nije sadržaj, a formula koja daje prazan tekst jest (kao u Excelu); zamjenski znakovi', () => {
+  const m = new J.Model({ sheets: [{ name: 'L', cells: { A1: '', A2: '=""', A3: 'a', B1: '=COUNTA(A1:A3)', B2: '=COUNTBLANK(A1:A3)', B3: '=ISBLANK(A1)' } }] }); assert.deepEqual([m.get(0, 0, 1), m.get(0, 1, 1), m.get(0, 2, 1)], [2, 2, true]);
+  const t = U.criterion, ok = (c, v) => t(c)(v);
+  assert.deepEqual([ok('a*b', 'aXXb'), ok('a*b', 'ab'), ok('a*b', 'aba'), ok('*', ''), ok('a?c', 'abc'), ok('a?c', 'ac'), ok('*?b', 'b'), ok('*?b', 'ab'), ok('a~*', 'a*'), ok('a~*', 'ab'), ok('ŠI*', 'šibenik'), ok('*an*an*', 'banana'), ok('*an*an*an*', 'banana'), ok('a*a', 'a'), ok('<>a*', 'b')], [true, true, false, true, true, false, false, true, true, false, true, true, false, false, true]);
+});
