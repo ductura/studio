@@ -4,8 +4,8 @@
 // Run: npm run build && node test/e2e/fuzz-pohrana.mjs        a short fixed set, under a minute
 //   SEMENA=1,2,3 KORAKA=80 NACIN=jedna|dvije                   longer runs, one tab or two
 //   SEKVENCA=<file.json> replays, SKRATI=1 shrinks a failure, ISPIS=1 prints actions, TRAG=1 prints both tabs
-// Two failures already known are steered around: more than 32 stroke segments in one note between reloads,
-// and actions in a tab that only reads (studios, board, shelf), which are accepted and then dropped.
+// A known failure is steered around: actions in a tab that only reads (studios, board, shelf) are accepted
+// and then dropped.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve, launch, wait, out } from './podaci-pomocno.mjs';
@@ -13,15 +13,15 @@ import { serve, launch, wait, out } from './podaci-pomocno.mjs';
 const STEPS = +(process.env.KORAKA || 40);
 let MODE = process.env.NACIN || 'jedna';
 const SEEDS = process.env.SEMENA?.split(',').map(Number);
-// Plain notes stay under 32 stroke segments: the segment merge has a separate, already known failure.
-const CAP = 28;
+// Bursts take a note well past the 32 small segments at which they are merged.
+const CAP = 400;
 mkdirSync(out, { recursive: true });
 
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const WEIGHTS = {
-  jedna: { draw: 24, erase: 3, undo: 7, redo: 5, type: 10, backspace: 2, sheet: 5, showSheet: 4, studio: 4, image: 2, copy: 3, rename: 4, folder: 3, trash: 3, restore: 3, purge: 2, switch: 10, fresh: 6, board: 5, figure: 3, reload: 8, midsave: 8, closetab: 3, quota: 3, offline: 2 },
-  dvije: { draw: 22, undo: 6, redo: 4, type: 9, sheet: 3, rename: 4, trash: 2, restore: 2, studio: 3, switch: 14, fresh: 5, reload: 5, midsave: 4, closetab: 3, takeover: 8 },
+  jedna: { burst: 6, draw: 24, erase: 3, undo: 7, redo: 5, type: 10, backspace: 2, sheet: 5, showSheet: 4, studio: 4, image: 2, copy: 3, rename: 4, folder: 3, trash: 3, restore: 3, purge: 2, switch: 10, fresh: 6, board: 5, figure: 3, reload: 8, midsave: 8, closetab: 3, quota: 3, offline: 2 },
+  dvije: { burst: 5, draw: 22, undo: 6, redo: 4, type: 9, sheet: 3, rename: 4, trash: 2, restore: 2, studio: 3, switch: 14, fresh: 5, reload: 5, midsave: 4, closetab: 3, takeover: 8 },
 };
 function generate(seed, n) {
   const r = rng(seed), w = Object.entries(WEIGHTS[MODE]), total = w.reduce((a, [, v]) => a + v, 0);
@@ -165,6 +165,11 @@ async function run(browser, url, ops, log = () => {}) {
     }
     if (!(await note(page, o))) return false;
     const c = await current(page);
+    if (op === 'burst') {
+      await page.evaluate(() => { document.getElementById('pen').click(); close(); });
+      for (let n = 8 + Math.floor(o.pick * 24), k = 0; k < n && c.count + k < CAP; k++) await stroke(page, { x: (o.x + k * 0.137) % 1, y: (o.y + k * 0.071) % 1 });
+      return true;
+    }
     if (op === 'draw' || op === 'erase') {
       if (c.count >= CAP) return false;
       await page.evaluate((t) => document.getElementById(t).click(), op === 'erase' ? 'eraser' : 'pen');
@@ -257,7 +262,8 @@ async function run(browser, url, ops, log = () => {}) {
     const keeps = (...k) => { for (const q of Object.keys(a)) if (!k.includes(q) && JSON.stringify(a[q]) !== JSON.stringify(b[q])) fail('unexpected change of ' + q); };
     const prefix = () => { if (JSON.stringify(b.strokes.slice(0, a.strokes.length)) !== JSON.stringify(a.strokes)) fail('earlier strokes changed'); };
     const key = id + ':' + cur.sheet;
-    if (op === 'draw' || op === 'erase') { keeps('strokes', 'pages'); prefix(); if (b.strokes.length !== a.strokes.length + 1) fail('a stroke was not added exactly once'); redo.delete(key); }
+    if (op === 'burst') { keeps('strokes', 'pages'); prefix(); if (b.strokes.length <= a.strokes.length) fail('no stroke was added'); redo.delete(key); }
+    else if (op === 'draw' || op === 'erase') { keeps('strokes', 'pages'); prefix(); if (b.strokes.length !== a.strokes.length + 1) fail('a stroke was not added exactly once'); redo.delete(key); }
     else if (op === 'undo') {
       keeps('strokes', 'audit');
       const i = a.strokes.findLastIndex((s) => +s.split(':')[0] === cur.sheet);
