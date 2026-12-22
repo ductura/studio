@@ -18,6 +18,8 @@ const CASES = [
   ['(x+1)/(5x-3) has one zero', () => zeros('(x+1)/(5x-3)'), [-1]],
   ['(x^2-1)/(3x-1) has two zeros', () => zeros('(x^2-1)/(3x-1)'), [-1, 1]],
   ['(x^2-4)/(x-1) has two zeros', () => zeros('(x^2-4)/(x-1)'), [-2, 2]],
+  ['oblique asymptote y = -x/3 - 10/9 is found', () => A.asymptotes(A.study(I.parse('(x^2+5x-5)/(-3x-5)'), {}, -10, 10)).filter((l) => 'k' in l).length, 2],
+  ['zero next to a pole is not lost', () => zeros('(2x^3-4x^2-5x+4)/(3x^2+5x-4)').length, 3],
   ['RC charging never exceeds the source', () => peak(series(['V', 10], ['R', 100], ['C', 1e-8]), 2, 0.01) <= 10.001, true],
   // Series RLC step: peak = 10 (1 + exp(-pi z / sqrt(1 - z^2))), z = R/2 sqrt(C/L) = 0.0158
   ['RLC step peak with t = 1 s', () => peak(series(['V', 10], ['R', 1], ['H', 1e-3], ['C', 1e-6]), 3, 1), 19.515, 0.2],
