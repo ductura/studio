@@ -210,7 +210,7 @@
      function render(){
        stack.replaceChildren();
        const l=s.layers[s.idx];
-       select('Aktivni sloj',s,'idx',s.layers.map((o,i)=>(i+1)+' · '+(o.name||'Sloj')+(o.visible?'':' (skriven)')),render,stack);
+       select('Aktivni sloj',s,'idx',s.layers.map((o,i)=>(i+1)+', '+(o.name||'Sloj')+(o.visible?'':' (skriven)')),render,stack);
        const a=row(stack);
        const action=(title,fn)=>button(a,title,()=>{fn();render();commit(title);});
        action('Dodaj',()=>{s.layers.splice(++s.idx,0,layer('Sloj '+(s.layers.length+1)));}).disabled=s.layers.length>=24;
@@ -242,7 +242,7 @@
        const l=s.layers[s.idx];
        if(l.lock||!l.visible||!l.alpha){report('Odaberi vidljiv, otključan sloj s neprozirnošću većom od nule.');return false;}
        ink={tool:b.tool,color:mix(),w:b.w,p:[point(p,e)]};l.ink.push(ink);paint();
-     },(p,e,all)=>{if(!ink)guide(p);else{for(const [q,ev] of all||[[p,e]])ink.p.push(point(q,ev));paint();}},()=>{commit(ink?'Potez · '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;});
+     },(p,e,all)=>{if(!ink)guide(p);else{for(const [q,ev] of all||[[p,e]])ink.p.push(point(q,ev));paint();}},()=>{commit(ink?'Potez: '+choices[ink.tool].textContent:'Točka nedogleda');ink=null;});
      return ui.clear;
    }
  };
@@ -309,7 +309,7 @@
        a(4,148,48,222,14,dark,'0 1     /     V I Z U A L N I   I D',2),
        a(2,152,76,229,2,dark),a(4,150,167,241,91,dark,'Ritam',1),
        a(4,150,232,224,16,dark,'BIJENALE GRAFIKE'),
-       a(4,153,314,230,14,dark,'Split    17. – 22. 6.',2)
+       a(4,153,314,230,14,dark,'Split    od 17. do 22. 6.',2)
      ]},
      {bg:dark,items:[
        a(4,142,46,213,15,paper,'0 2   /   Z N A K',2),
@@ -410,7 +410,7 @@
          ['Nova',()=>{s.page=s.pages.push({bg:p.bg,items:[]})-1;}],
          ['Kopija',()=>{s.page=s.pages.push(structuredClone(p))-1;}],
          ['Ukloni stranicu',()=>{s.pages.splice(s.page,1);s.page=Math.min(s.page,s.pages.length-1);}]
-       ])button(b,t,()=>{fn();s.sel=-1;refresh(t+' · stranica');}).disabled=t.startsWith('Ukloni')&&s.pages.length===1;
+       ])button(b,t,()=>{fn();s.sel=-1;refresh(t+', stranica');}).disabled=t.startsWith('Ukloni')&&s.pages.length===1;
        if(s.grid){
          const g=row();input('Stupci','range',s,'cols',g,{min:2,max:12});input('Prored','range',s,'step',g,{min:6,max:36});
          el('small','Pomak se veže uz stupce i linije mreže. Vodilice ostaju izvan izvoza.',control);
@@ -419,11 +419,11 @@
        button(add,'Dodaj',()=>{
          const t=shape.type;
          s.sel=arr.push(object(t,300,180,t===4?210:105,t===4?38:105,p.bg===coral?dark:coral,t===4?'Naslov':''))-1;
-         refresh('Dodaj · '+types[t]);
+         refresh('Dodaj: '+types[t]);
        });
        if(arr.length){
          const which={id:s.sel+1};
-         select('Objekt',which,'id',['Bez odabira',...arr.map((v,i)=>(i+1)+' · '+(v.text||types[v.type]))],()=>{s.sel=which.id-1;render();});
+         select('Objekt',which,'id',['Bez odabira',...arr.map((v,i)=>(i+1)+', '+(v.text||types[v.type]))],()=>{s.sel=which.id-1;render();});
        }
        if(!sel)return;
        if(sel.type===4){

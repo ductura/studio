@@ -16,7 +16,7 @@ function uniqueTitle(label){
 }
 function makeCopy(suggestion,source,fromTime=false){
  const choice=modal(fromTime?'Nastavi odavde':'Nova varijanta','copy');
- if(fromTime)el('div','Do '+displayTime(position)+' · '+noteSummary(source),choice,'momentLabel');
+ if(fromTime)el('div','Do '+displayTime(position)+', '+noteSummary(source),choice,'momentLabel');
  el('p',fromTime?'U varijanti možeš nastaviti pisati i crtati od ovog trenutka. Izvornik sa svim kasnijim promjenama ostaje u bilježnici.':'Varijanta ima vlastiti tekst, skicu i reprodukciju. Izvornik ostaje sačuvan.');
  const title=el('input');title.type='text';title.value=uniqueTitle(suggestion);title.maxLength=60;title.setAttribute('aria-label','Naziv varijante');
  const accept=async()=>{
@@ -38,7 +38,7 @@ function makeCopy(suggestion,source,fromTime=false){
 $('fork').onclick=()=>{
  if(!review||!position||playing||position>=timeline.end)return;
  const time=displayTime(position);
- makeCopy(doc.name.slice(0,45)+' · '+time,visibleNote(),true);
+ makeCopy(doc.name.slice(0,45)+', '+time,visibleNote(),true);
 };
 function editItem(d){
  const cont=modal('Uredi bilješku','manage');
@@ -52,7 +52,7 @@ function editItem(d){
  title.onkeydown=e=>{if(e.key==='Enter')save();};
  btn('Spremi naziv',save);
  opt('pin',d.pinned?'Otkvači':'Prikvači na vrh','',()=>{d.pinned=!d.pinned;storeDoc(d,false);library(true);});
- opt('copy','Napravi kopiju','',()=>makeCopy(d.name.slice(0,49)+' · kopija',d));
+ opt('copy','Nova varijanta','',()=>makeCopy(d.name.slice(0,49)+' (varijanta)',d));
  opt('lock','Šifrirana kopija (.dkopija)','Zadano: datoteka i odvojeni kod za drugi uređaj',()=>lockedCopy8(d),undefined,true);
  opt('wave','Nešifrirana kopija (.json)','Samo uz potvrdu: čitljiva bez koda',()=>plainCopy8(d));
  const remove=opt('trash','Premjesti u koš','Bilješku možeš vratiti iz koša.',()=>{
@@ -165,7 +165,7 @@ function library(keep=false){
     el('span',d.name,heading);
     const summary=Versions.bodyText(d.body);
     el('span',summary||'Rukom pisana skica',info,'hint');
-    el('small',dateFmt.format(new Date(d.trashed||d.last))+' · '+noteSummary(d),info);
+    el('small',dateFmt.format(new Date(d.trashed||d.last))+', '+noteSummary(d),info);
     const action=btn('',()=>d.trashed?inTrash(d):editItem(d),'dots',row);
     action.replaceChildren(iconEl(d.trashed?'restore':'more'));
     action.setAttribute('aria-label',(d.trashed?'Vrati ':'Uredi ')+d.name);

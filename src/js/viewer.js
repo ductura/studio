@@ -226,7 +226,7 @@ function viewDefense(host,story,config={}){
      }
      if(!fresh.length){report('Nema novih komentara.');return;}
      if(marks.length+fresh.length>150)throw Error();
-     const wasDirty=unsaved;marks.push(...fresh);selected=fresh[0].id;commenting=true;comparing=false;go(fresh[0].slide);changed('imported');unsaved=wasDirty;report('Dodani komentari · '+fresh.length);
+     const wasDirty=unsaved;marks.push(...fresh);selected=fresh[0].id;commenting=true;comparing=false;go(fresh[0].slide);changed('imported');unsaved=wasDirty;report('Dodani komentari: '+fresh.length);
    }catch{report('Provjeri datoteku komentara. Uvoz nije uspio.');}
  };
  function setLayer(layer,s){
@@ -276,7 +276,7 @@ function viewDefense(host,story,config={}){
  function render(){
     const s=slides[i];setLayer(current,s);
     meta.textContent='Faza '+(i+1)+' od '+slides.length;heading.textContent=s.label;summary.textContent=s.png?s.text:'';summary.hidden=!s.png||!s.text||commenting;
-    heading.hidden=commenting;meta.textContent+=commenting?' · '+s.label:'';
+    heading.hidden=commenting;meta.textContent+=commenting?', '+s.label:'';
     side.classList.toggle('long',commenting||comparing);scene.classList.toggle('aim',commenting&&!!s.png);
     diff.setAttribute('aria-pressed',String(comparing));note.setAttribute('aria-pressed',String(commenting));
     for(const n of [prior.layer,divider,split,flagA,flagB,pair])n.hidden=!comparing;
@@ -289,7 +289,7 @@ function viewDefense(host,story,config={}){
     }
     notes.hidden=!commenting;noteList.replaceChildren();
     bySlide.hidden=returnFile.hidden=!marks.length;
-    bySlide.querySelector('span').textContent='Komentari · '+marks.length;
+    bySlide.querySelector('span').textContent='Komentari: '+marks.length;
     for(const [j,m] of marks.entries())if(m.slide===i){
       const row=add('div',noteList,'note'+(selected===m.id?' active':''));
       add('p',row,'',(j+1)+'. '+m.text);const line=add('div',row,'row');

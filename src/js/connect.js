@@ -67,14 +67,14 @@ function connectMenu(){
  updateInfo();
  const area=modal('Ductura Connect','connect');hubNav(area,'Connect');
  if(watcher||mirror){
-   el('div',(watcher?'Praćenje datoteke · '+watcher.handle.name:'')+(mirror?'   Kopiranje · '+mirror.handle.name:''),area,'status7');
+   el('div',(watcher?'Praćenje datoteke: '+watcher.handle.name:'')+(mirror?'   Kopiranje: '+mirror.handle.name:''),area,'status7');
    btn('Zaustavi povezivanje',()=>{stopConnect();updateWriting();connectMenu();},'warn');
  }
- if(doc!==sample)el('small','Otvoren rad · '+doc.name,area);
+ if(doc!==sample)el('small','Otvoren rad: '+doc.name,area);
  const list=el('div','',area,'connectList');
  const opt7=(g,n,s,go)=>opt(g,n,s,go,list);
  opt7('link7','Vanjski projekti','Uvezi odabrane verzije i provjeri lanac otisaka',()=>bridge10());
- opt7('open','Uvezi datoteku','Slika, OBJ, tekst ili privatna kopija',fileMenu);
+ opt7('open','Uvezi datoteku','Slika, OBJ, tekst ili kopija rada',fileMenu);
  opt7('file','Verzije iz Worda','Tekst iz DOCX datoteka s usporedbom i reprodukcijom',wordMenu7);
  opt7('link7','Poveži vanjsku datoteku','Odaberi datoteku i prati spremljene verzije',watchMenu);
  opt7('copy','Moji uređaji','Prijenos, lokalna kopija i sinkronizirana mapa',deviceMenu);
@@ -91,11 +91,11 @@ function watchMenu(){
  el('small','Bilježe se opažene verzije do 256 MB. Promjene između dviju provjera i pojedinačne radnje u drugom programu nisu vidljive. Sadržaj vanjske datoteke ne kopira se u bilježnicu.');
  const history=el('div','',box,'log7');
  const sync=()=>{history.replaceChildren();for(const line of [...(d.links||[])].reverse()){
-   const row=el('div','',history);el('strong',line.name,row);el('small',new Date(line.at).toLocaleString('hr-HR')+' · '+line.size+' B',row);el('code',line.sha256,row);
+   const row=el('div','',history);el('strong',line.name,row);el('small',new Date(line.at).toLocaleString('hr-HR')+', '+line.size+' B',row);el('code',line.sha256,row);
  }};
  sync();
  const input=el('input');input.type='file';input.hidden=true;
- const state=el('small',watcher?'Povezano · '+watcher.handle.name:'');
+ const state=el('small',watcher?'Povezano: '+watcher.handle.name:'');
  const save=async f=>{try{state.textContent=await addFingerprint(d,f)?'Spremljen je novi otisak.':'Sadržaj je nepromijenjen.';sync();}catch{state.textContent='Za ovaj preglednik odaberi manju datoteku ili sigurnu vezu.';}};
  input.onchange=async()=>{if(input.files[0])await save(input.files[0]);input.value='';};
  btn('Zabilježi odabranu verziju',()=>input.click());
@@ -146,7 +146,7 @@ function deviceMenu(){
    }catch(e){if(e.name!=='AbortError')el('small','Automatsko spremanje u mapu nije dostupno.',b);}
  },'minor');
  el('small','Automatska kopija u mapi radi jednosmjerno dok je kartica otvorena. Ako odabereš mapu povezanu s oblakom, njezin pružatelj može prenijeti datoteku.');
- el('p','Za prijenos na istoj Wi-Fi mreži pokreni Ductura Connect na računalu. Skeniraj QR kod i preuzmi šifriranu datoteku. Ovdje je otvori uz broj prikazan na računalu.');
+ el('p','Za prijenos na istoj Wi-Fi mreži pokreni Ductura Connect na računalu. Skeniraj QR kod i spremi šifriranu datoteku. Ovdje je otvori uz broj prikazan na računalu.');
  btn('Povratak',connectMenu,'minor');
 }
 function handoff7(loaded=false){
@@ -186,7 +186,7 @@ function handoff7(loaded=false){
      download(blob,'Za-Ducturu.ipynb');
    });
    out.disabled=true;
-   for(const row of flags)row.flag.onchange=()=>{const n=flags.filter(p=>p.flag.checked).length;state.textContent='Odabrano · '+n;out.disabled=!n;};
+   for(const row of flags)row.flag.onchange=()=>{const n=flags.filter(p=>p.flag.checked).length;state.textContent='Odabrano: '+n;out.disabled=!n;};
  }
  if(source.strokes.length||blocks.length)btn('DOCX ili PNG',()=>transfer([],source),'minor');
  if(source.board?.length)btn('Pripremi platno',()=>{close();boardOpen();},'minor');
@@ -213,7 +213,7 @@ async function integrity7(){
  btn('Povratak',connectMenu,'minor');
  if(d===sample){msg.textContent='Odaberi kopiju za provjeru.';return;}
  const proof=await proof7(structuredClone(payload(d)));
- if(proof){msg.textContent=proof.count+' zapisa · '+proof.checkpoints.length+' povezanih skupina';root.textContent=proof.root;}else msg.textContent='SHA-256 nije dostupan u ovom pregledniku.';
+ if(proof){msg.textContent=proof.count+' zapisa, '+proof.checkpoints.length+' povezanih skupina';root.textContent=proof.root;}else msg.textContent='SHA-256 nije dostupan u ovom pregledniku.';
 }
 function privacy7(){
  const d=doc;const box=modal('Pristup nastavnika','connect');
@@ -234,8 +234,8 @@ function phases7(d){
  const line=Draft.timing(d,true),rows=[];
  for(const [i,g] of Moments.ranges(line).entries()){
    const l=el('label'),check=el('input','',l);check.type='checkbox';
-   const copy=Versions.at(d,line,g.end);copy.name=d.name+' · sesija '+(i+1);
-   el('span',copy.name+' · '+noteSummary(copy),l);rows.push([check,copy]);
+   const copy=Versions.at(d,line,g.end);copy.name=d.name+', sesija '+(i+1);
+   el('span',copy.name+', '+noteSummary(copy),l);rows.push([check,copy]);
  }
  for(const m of d.bookmarks||[]){
    const l=el('label'),check=el('input','',l);check.type='checkbox';el('span',m.name,l);
@@ -294,7 +294,7 @@ function receive7(chosen){
  const picker=el('input');picker.type='file';picker.setAttribute('aria-label','Šifrirana datoteka');
  const label=el('small','');
  function refreshFile(){
-   label.textContent=selected?'Odabrana kopija · '+selected.name:'';
+   label.textContent=selected?'Odabrana kopija: '+selected.name:'';
    picker.hidden=!!selected;
    change.hidden=!selected;
  }
@@ -412,11 +412,11 @@ function wordMenu7(){
    try{
      const row=await wordSnapshot7(f);
      if(!done.isConnected)return;
-     if(!draft7){draft7=newDoc(false);draft7.name=uniqueTitle(row.name.replace(/\.docx$/i,'')+' · Word');}
+     if(!draft7){draft7=newDoc(false);draft7.name=uniqueTitle(row.name.replace(/\.docx$/i,'')+', Word');}
      if(appendWord7(draft7,row)){
        const r=el('div','',rows);el('strong',row.name,r);el('small',Versions.bodyText(row.body).slice(0,200),r);
      }
-     handle=selected;status.textContent='Verzije · '+draft7.edits.length;
+     handle=selected;status.textContent='Verzije: '+draft7.edits.length;
      done.textContent=handle?'Pokreni praćenje i otvori bilješku':'Otvori verzije u Studiju';
    }catch{status.textContent='Odaberi čitljiv DOCX do 30 MB s glavnim tekstom. Za veći rad upotrijebi kraći dokument.';}
    finally{select.disabled=false;if(auto)auto.disabled=false;done.disabled=!draft7?.edits.length;}
@@ -435,7 +435,7 @@ function followWord7(d,handle){
      if(file.lastModified===task.stamp&&file.size===task.size)return;
      const snapshot=await wordSnapshot7(file);
      if(task!==watcher||doc!==d||review||playing||draft||dialog.open)return;
-     if(appendWord7(d,snapshot)){loadWriting(d,'text');plan();storeDoc();toast('Spremljena verzija iz Worda · '+d.edits.length);}
+     if(appendWord7(d,snapshot)){loadWriting(d,'text');plan();storeDoc();toast('Spremljena verzija iz Worda, '+d.edits.length);}
      task.stamp=file.lastModified;task.size=file.size;
    }catch{if(task===watcher){stopConnect();updateInfo();toast('Provjeri DOCX. Veza s Wordom je prekinuta.');}}
    finally{task.checking=false;}

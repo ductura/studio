@@ -4,7 +4,7 @@
 // adrese, i sprema u zasebnu predmemoriju koju ažuriranje aplikacije ne dira. Datoteka s krivim otiskom se odbija.
 const PyDodaci=(()=>{
  const POPIS={
-  sql:{naziv:'SQL',opis:'SQLite, baza podataka u pregledniku',inacica:'1.17.0',licenca:'sql.js: MIT · SQLite: javno dobro',datoteke:[
+  sql:{naziv:'SQL',opis:'SQLite, baza podataka u pregledniku',inacica:'1.17.0',licenca:'sql.js: MIT, SQLite: javno dobro',datoteke:[
    {ime:'sql-wasm.js',bajtova:63692,sha256:'d6a9cc234ef1104c49d5c3756bc5c85e312213e9d072fdcdb4523089a51d0fcd',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.js'},
    {ime:'sql-wasm.wasm',bajtova:688280,sha256:'6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.wasm'},
   ]},

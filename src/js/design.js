@@ -34,12 +34,12 @@ const Design=(()=>{
    const dx=b[0]-a[0],dy=b[1]-a[1];
    if(s.g==='room'||s.g==='rect'){
      const w=Math.abs(s.p[1][0]-a[0])/den,h=Math.abs((s.p[2]||a)[1]-a[1])/den;
-     return nice(w)+' × '+nice(h)+suffix+(s.g==='room'?'  ·  '+nice(w*h)+' m²':'');
+     return nice(w)+' × '+nice(h)+suffix+(s.g==='room'?'; '+nice(w*h)+' m²':'');
    }
    if(s.g==='circle')return 'Ø '+nice(Math.hypot(s.p[64][0]-a[0],s.p[64][1]-a[1])/den)+suffix;
    if(s.g==='door')return nice(Math.hypot(s.p[1][0]-a[0],s.p[1][1]-a[1])/den)+suffix;
    const angle=(Math.atan2(-dy,dx)*180/Math.PI+360)%360;
-   return nice(length(s)/den)+suffix+(s.g==='measure'?'':'  ·  '+nice(angle,1)+'°');
+   return nice(length(s)/den)+suffix+(s.g==='measure'?'':'; '+nice(angle,1)+'°');
  }
  function description(s){
    const a=s.p[0],b=s.p.at(-1);

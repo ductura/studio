@@ -32,7 +32,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  }
  const opName=e=>({edit:'Uređeno',undo:'Poništeno',redo:'Ponovljeno',move:'Pomak ili rotacija',drop:'Uklonjeno',add:'Dodano'})[e.history||e.op];
  const summary=p=>p.formula?'Formula':p.pro?(fields[p.pro.mode]?.title||'Model'):title(p.kind);
- const lineName=(e,i)=>opName(e)+' · '+(i+1)+' · '+new Date(e.at).toLocaleString('hr-HR');
+ const lineName=(e,i)=>opName(e)+', '+(i+1)+', '+new Date(e.at).toLocaleString('hr-HR');
  const uid=()=>crypto.randomUUID?.()||String(Math.random());
  function active(){return d===doc&&canvas.isConnected&&dialog.open&&dialog.dataset.page==='board';}
  const title=v=>({text:'Tekst',line:'Rukopis',image:'Slika',studio:'Studio'})[v]||'Objekt';
@@ -84,7 +84,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        p.remove();add(boardItem(cv,cx,cy,Math.min(w*.55,450)/z,'image'));
      }catch{el('small','Odaberi PNG, JPEG ili WebP do 20 MB.',p);}
    };
-   btn('Formula',()=>promptBox('Formula · npr. A = pi r^2','',s=>{
+   btn('Formula',()=>promptBox('Formula, npr. A = pi r^2','',s=>{
       const text=Board.formula(s),lines=text.split('\n');c.save();c.font='italic 24px Georgia';
       const width=15+Math.max(30,...lines.map(line=>c.measureText(line).width));c.restore();
       add({kind:'text',x:cx,y:cy,w:width,h:12+30*lines.length,r:0,k:Math.min(1,w*.8/(z*width)),text,formula:true,color:'#a8dfcd'});
@@ -100,7 +100,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        if(m?.kind==='pro10'&&Pro10.valid(m.mode,m.state))item.pro=structuredClone({mode:m.mode,state:m.state});
        p.remove();add(item);
      },'source7',p);
-     const thumb=el('span','',b,'thumb');thumb.appendChild(sketchCanvas(strokes,0,144));el('span',note.name+' · '+id,b);
+     const thumb=el('span','',b,'thumb');thumb.appendChild(sketchCanvas(strokes,0,144));el('span',note.name+', '+id,b);
    }
  }
  function output(){
@@ -192,7 +192,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(!idx)return;
    stop();if(!docs.has(d.id))storeDoc(d);
    const other=newDoc(false);
-   other.name=uniqueTitle(d.name+' · varijanta');other.board=structuredClone(log.slice(0,idx));other.family=d.family||d.id;setParent11(other,d,log[idx-1]?.at,'Platno · korak '+idx);
+   other.name=uniqueTitle(d.name+' (varijanta)');other.board=structuredClone(log.slice(0,idx));other.family=d.family||d.id;setParent11(other,d,log[idx-1]?.at,'Platno, korak '+idx);
    other.bookmarks=structuredClone((d.bookmarks||[]).filter(m=>m.at<=idx));
    close();useDoc(other,'both');storeDoc();boardOpen();
  }
@@ -236,9 +236,9 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        const z=Math.min(cv.width/(fit.w+32),cv.height/(fit.h+32));
        ctx.resetTransform();ctx.fillStyle='#111314';ctx.fillRect(0,0,cv.width,cv.height);ctx.translate(cv.width/2,cv.height/2);ctx.scale(z,z);ctx.translate(-fit.x,-fit.y);
        drawBoard(ctx,items,null,z);
-       mark.textContent=(j?'B':'A')+'   ·   Korak '+seek.value+' / '+log.length;
+       mark.textContent=(j?'B':'A')+', Korak '+seek.value+' / '+log.length;
        branch.disabled=!+seek.value;
-       time.textContent=items.size?'Objekti · '+items.size+'   /   '+new Date(log[+seek.value-1].at).toLocaleString('hr-HR'):'Nema vidljivih objekata u ovom trenutku.';
+       time.textContent=items.size?'Objekti: '+items.size+'   /   '+new Date(log[+seek.value-1].at).toLocaleString('hr-HR'):'Nema vidljivih objekata u ovom trenutku.';
      });
    }
    refresh();el('small','Oba prikaza koriste isto mjerilo. Varijanta preuzima sve objekte do odabranog koraka.',p);
@@ -255,7 +255,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        const {at,item,id}=deleted[deleted.length-1-count];
        const card=el('div','',list,'cardB10');
        const thumb=el('div','',card,'still7');thumb.appendChild(boardShot([{id,op:'add',item}],360));
-       el('strong',summary(item)+' · '+(at+1),card);
+       el('strong',summary(item)+', '+(at+1),card);
        el('small',new Date(log[at].at).toLocaleString('hr-HR'),card);
        btn('Prije uklanjanja',()=>{shut();filter='';jump(at);updateLane();frame();},'minor',card);
        btn(live.has(id)?'Dodaj kopiju':'Vrati objekt',()=>{
@@ -285,12 +285,12 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const {labels,deleted,live}=Board.history(log);
    let n=0;
    for(const [id,p] of labels){
-     const label=summary(p)+' '+(++n)+(p.kind==='text'?' · '+p.text.slice(0,22):'');
-     const o=el('option',label+(live.has(id)?'':' · uklonjeno'),which);o.value=id;o.selected=id===filter;
+     const label=summary(p)+' '+(++n)+(p.kind==='text'?', '+p.text.slice(0,22):'');
+     const o=el('option',label+(live.has(id)?'':', uklonjeno'),which);o.value=id;o.selected=id===filter;
    }
    which.onchange=()=>follow(which.value);
    button(row,'Usporedi','split',compare).disabled=!log.length;
-   button(row,'Uklonjeno · '+deleted.length,'trash',()=>removed(deleted)).disabled=!deleted.length;
+   button(row,'Uklonjeno: '+deleted.length,'trash',()=>removed(deleted)).disabled=!deleted.length;
    button(row,'Označi','pin',bookmark).disabled=!idx;
    const speed=button(row,String(rate).replace('.',',')+'×','',()=>{
      rate=rate===1?2:rate===2?.5:1;speed.textContent=String(rate).replace('.',',')+'×';
@@ -319,7 +319,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        const track=el('div','',line,'lane7');
        for(const [col,{i,e}] of items.entries())if(labels.get(e.id)?.kind===kind){
          const b=btn('',()=>jump(i+1),'lanePoint '+(e.history||e.op),track);
-         b.title=summary(labels.get(e.id))+' · '+lineName(e,i);
+         b.title=summary(labels.get(e.id))+', '+lineName(e,i);
          b.dataset.step=i+1;b.textContent=(i+1).toString();b.setAttribute('aria-label',b.title);
          b.style.left=(col+.5)*100/items.length+'%';b.style.width=93/items.length+'%';
        }
@@ -337,7 +337,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      if(visibleRange?.n!==n)renderRows(n);
      prev.disabled=!idx;next.disabled=cursor+1>=changes.length;
      row.querySelector('[aria-label="Označi"]').disabled=!idx;
-     detail.textContent=e?summary(labels.get(e.id)||{})+' · '+lineName(e,changes[cursor].i):'Početak';
+     detail.textContent=e?summary(labels.get(e.id)||{})+', '+lineName(e,changes[cursor].i):'Početak';
      detail.title=detail.textContent;
      for(const b of wrapper.querySelectorAll('[data-step]'))b.setAttribute('aria-pressed',String(+b.dataset.step===idx));
      seekTrack=progress=>{
@@ -391,7 +391,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(pts?.length){const line=pred?.length?pts.concat(pred):pts;drawBoard(c,new Map([['draft',Board.pen(line,color)]]),'',z);}
    const total=filter?entries().length:log.length;
    fit.textContent=Math.round(z*100)+' %';seek.max=Math.max(1,total);seek.value=cache.progress;
-   seek.disabled=!total;seek.setAttribute('aria-valuetext',(filter?'Objekt':'Platno')+' · '+cache.progress+' / '+total);
+   seek.disabled=!total;seek.setAttribute('aria-valuetext',(filter?'Objekt':'Platno')+', '+cache.progress+' / '+total);
    const past=!!(idx!==log.length||raf||filter||held);
    if(!deck.hidden){inspect?.();if(held)seekTrack?.(held.progress);}
    editPro.hidden=!items.get(focus)?.pro;
@@ -399,7 +399,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    playButton.disabled=!log.length;end.disabled=!past;fork.disabled=!idx||!!raf;
    undo.disabled=!undos.length||past;redo7.disabled=!redos.length||past;
    const last=cache.last;
-   status.textContent=past?(last?({edit:'Uređeno',undo:'Poništeno',redo:'Ponovljeno',add:'Dodano',drop:'Uklonjeno',move:'Promjena'})[last.history||last.op]+' · '+new Date(last.at).toLocaleTimeString('hr-HR'):'Početak'):!log.length?'Dodaj tekst, sliku ili skicu iz bilježnice.':memory.has(d.id)?'Samo u ovoj kartici':'Objekti · '+items.size;
+   status.textContent=past?(last?({edit:'Uređeno',undo:'Poništeno',redo:'Ponovljeno',add:'Dodano',drop:'Uklonjeno',move:'Promjena'})[last.history||last.op]+', '+new Date(last.at).toLocaleTimeString('hr-HR'):'Početak'):!log.length?'Dodaj tekst, sliku ili skicu iz bilježnice.':memory.has(d.id)?'Samo u ovoj kartici':'Objekti: '+items.size;
    for(const b of top.querySelectorAll('button:not(.end7)'))if(b!==undo&&b!==redo7)b.disabled=past&&b!==modes.pan;
    tone.disabled=past;
  }

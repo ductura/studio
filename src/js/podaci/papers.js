@@ -63,7 +63,7 @@ export const Papers=(()=>{
     const i=upper(parts,t,'start');return i?key(parts[i-1].s):parts.length?key(parts[0].s):1;
  }
  function select(d,id){
-   const part={name:d.name+' · Skica '+id,strokes:strokes(d,id),body:'',edits:[]};
+   const part={name:d.name+', Skica '+id,strokes:strokes(d,id),body:'',edits:[]};
    if(d.studio)part.studio=d.studio;
    if(d.ratio)part.ratio=d.ratio;
    return part;

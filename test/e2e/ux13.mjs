@@ -275,7 +275,7 @@ await check('P-075/P-076: pretraga sadržaja (kod, platno) i oznake uz mape', as
   const search = page.locator('.search11 input');
   await search.fill('def prosjek'); await page.waitForTimeout(300);
   assert.equal(await page.locator('.homeCard11').count(), 1);
-  assert.match(await page.locator('.snippet13').textContent(), /Kod · mjerenja\.py/);
+  assert.match(await page.locator('.snippet13').textContent(), /Kod: mjerenja\.py/);
   assert.equal(await page.locator('.snippet13 mark').textContent(), 'def prosjek');
   await search.fill('zvjezdarnica'); await page.waitForTimeout(300);
   assert.equal(await page.locator('.homeCard11').count(), 1);

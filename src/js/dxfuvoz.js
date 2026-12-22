@@ -133,7 +133,7 @@ const Uvoz=(()=>{
    });
  }
  const report=r=>{
-   const n=v=>Design.nice(v,1),lines=[r.shapes.length.toLocaleString('hr-HR')+' poteza · '+(r.mode==='arch'?Design.nice(r.size[0]/1000)+' × '+Design.nice(r.size[1]/1000)+' m':n(r.size[0])+' × '+n(r.size[1])+' mm')+' · '+(r.unit?'jedinica u datoteci: '+r.unit:'jedinica nije zapisana, čita se kao milimetar')];
+   const n=v=>Design.nice(v,1),lines=[r.shapes.length.toLocaleString('hr-HR')+' poteza, '+(r.mode==='arch'?Design.nice(r.size[0]/1000)+' × '+Design.nice(r.size[1]/1000)+' m':n(r.size[0])+' × '+n(r.size[1])+' mm')+', '+(r.unit?'jedinica u datoteci: '+r.unit:'jedinica nije zapisana, čita se kao milimetar')];
    const total=r.skipped.reduce((s,q)=>s+q[1],0);
    if(total)lines.push('Nije preneseno: '+total.toLocaleString('hr-HR')+' ('+r.skipped.sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>k+' '+v).join(', ')+').');
    if(r.missing)lines.push('Znakova koje Studio ne zna nacrtati: '+r.missing+'. Na njihovu je mjestu okvir.');

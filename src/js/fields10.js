@@ -31,13 +31,13 @@ function register(key,initial,valid,paint,mount,describe){
   const row=parent=>el('div','',parent||panel,'f10row');
   function select(name,options,value,fn,parent=panel){
    const l=el('label',name,parent,'f10field'),sel=el('select','',l);
-   options.forEach((v,i)=>{const o=el('option',v||'—',sel);o.value=i;});
+   options.forEach((v,i)=>{const o=el('option',v||'prazno',sel);o.value=i;});
    sel.value=value;sel.setAttribute('aria-label',name);sel.onchange=()=>fn(+sel.value);return sel;
   }
   function range(name,obj,k,min,max,step=1,fn=null){
    const l=el('label','',panel,'f10field'),t=el('span','',l),r=el('input','',l);
    r.type='range';r.min=min;r.max=max;r.step=step;r.value=obj[k];r.setAttribute('aria-label',name);
-   const update=()=>{t.textContent=name+' · '+num(obj[k]);};
+   const update=()=>{t.textContent=name+', '+num(obj[k]);};
    r.oninput=()=>{obj[k]=+r.value;update();refresh();fn?.();};
    r.onchange=()=>commit(name);update();return r;
   }
@@ -99,13 +99,13 @@ function rootLabel({fn,a,b,c}){
  if(fn===1)[a,b,c]=[0,a,b];
  const fmt=x=>(x===0?0:x).toLocaleString('hr-HR',{maximumSignificantDigits:6}).replace('-','−');
  const none='Nema realnih nultočaka.';
- if(a===0)return b!==0?'Nultočka · '+fmt(-c/b):c===0?'Svaki realan broj je nultočka.':none;
+ if(a===0)return b!==0?'Nultočka: '+fmt(-c/b):c===0?'Svaki realan broj je nultočka.':none;
  const d=b*b-4*a*c;
  // Za decimalne koeficijente dvostruka nultočka može dati malen ostatak.
- if(Math.abs(d)<=4*Number.EPSILON*(b*b+Math.abs(4*a*c)))return 'Dvostruka nultočka · '+fmt(-b/(2*a));
+ if(Math.abs(d)<=4*Number.EPSILON*(b*b+Math.abs(4*a*c)))return 'Dvostruka nultočka: '+fmt(-b/(2*a));
  if(d<0)return none;
  const q=-(b+(b<0?-1:1)*Math.sqrt(d))/2;
- return 'Nultočke · '+[q/a,c/q].sort((x,y)=>x-y).map(fmt).join(' i ');
+ return 'Nultočke: '+[q/a,c/q].sort((x,y)=>x-y).map(fmt).join(' i ');
 }
 // The curve as separate runs of points: a gap where it is undefined (logarithm) or far off the sheet (new function types only).
 function curveRuns(s){
@@ -196,10 +196,10 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
  const first=Math.max(0,rows.findIndex(r=>r.i>=f.line)),start=cap(first-(out?3:6),0,Math.max(0,rows.length-vidi));
  rect(0,0,600,41,'#202732');dot(24,21,5,mint);
  label(f.name||'Bez naziva',41,21,15,fg,'left',340,mono);
- label((s.i+1)+' / '+s.files.length+'   ·   '+a.length+' red.',582,21,13,dim,'right',165);
+ label((s.i+1)+' / '+s.files.length+', '+a.length+' red.',582,21,13,dim,'right',165);
  for(let j=0;j<vidi&&j+start<rows.length;j++){
   const {i,text,cont}=rows[j+start],y=61+j*27;
-  if(i===f.line){rect(0,y-13,600,26,'#242f39');if(!cont)rect(0,y-13,3,26,gold);}
+  if(i===f.line){rect(0,y-13,600,26,'#242f39');}
   label(cont?'↳':i+1,48,y,13,i===f.line?gold:'#778392','right',40,mono);
   let x=66;
   const chunks=text.split(/(#[^\n]*|\/\/.*|"(?:[^"]*)"|'(?:[^']*)'|\b(?:import|def|from|return|for|in|while|if|else|function|const|let|print|var|class|public|int|void)\b|\b\d+\b)/);
@@ -212,7 +212,7 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
  // Pogreška je na kraju ispisa, zato se tada pokazuje kraj.
  const od=s.out.ok?0:Math.max(0,out.length-5),ostalo=out.length-5;
  rect(0,194,600,166,'#0e1217');rect(0,194,600,1,'#3a444f');
- label('Ispis · '+s.out.f,18,211,13,mint,'left',360,mono);
+ label('Ispis: '+s.out.f,18,211,13,mint,'left',360,mono);
  if(ostalo>0)label((od?'zadnjih':'prvih')+' 5 od '+out.length+' redaka',582,211,13,dim,'right',190);
  out.slice(od,od+5).forEach(([v,t],j)=>label(t.replaceAll('\t','    ').slice(0,64)+(t.length>64?'…':''),18,237+j*26,15,v==='e'?red:v==='h'?gold:v==='u'?blue:fg,'left',564,mono));
 },ui=>{
@@ -228,20 +228,20 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
    if(s.files.length+uz.length>=12){report('Za ovaj primjer treba '+(uz.length+1)+' slobodna mjesta od 12.');build();return;}
    for(const [name,body] of uz)s.files.push({name,body,line:0});
    add({name:slobodno(p.f),body:p.b,line:0});},tools).disabled=s.files.length>=12;
-  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>{tabs.options[s.i].textContent=f.name||'—';ploca?.promjena();ploca?.osvjezi();});
+  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>{tabs.options[s.i].textContent=f.name||'bez naziva';ploca?.promjena();ploca?.osvjezi();});
   const area=el('textarea','',panel,'f10code');
   area.value=f.body;area.maxLength=50000;area.wrap='off';area.autocorrect='off';area.autocapitalize='off';area.autocomplete='off';area.spellcheck=false;area.setAttribute('aria-label','Izvorni kod');
   const sync=e=>{
    if(f.body===area.value)return;
    ploca?.promjena();f.body=area.value;f.line=f.body.slice(0,area.selectionStart).split('\n').length-1;
-   commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+' · '+f.name+' · redak '+(f.line+1));
+   commit((e?.inputType==='insertFromPaste'?'Lijepljenje':'Izmjena')+', '+f.name+', redak '+(f.line+1));
   };
   ploca=PySucelje.ploca(ui,()=>f,area);
   const scroll=el('label','',panel,'f10field'),scrollText=el('span','',scroll),r=el('input','',scroll);
   r.type='range';r.step=1;r.setAttribute('aria-label','Pomak pregleda');
-  const syncScroll=()=>{const n=f.body.split('\n').length;r.min=1;r.max=Math.max(1,n);r.value=f.line+1;r.disabled=n<=11;scrollText.textContent='Pomak pregleda · redak '+(f.line+1)+' od '+n;};
+  const syncScroll=()=>{const n=f.body.split('\n').length;r.min=1;r.max=Math.max(1,n);r.value=f.line+1;r.disabled=n<=11;scrollText.textContent='Pomak pregleda, redak '+(f.line+1)+' od '+n;};
   r.oninput=()=>{f.line=+r.value-1;syncScroll();refresh();};
-  r.onchange=()=>commit('Pregled · redak '+r.value);
+  r.onchange=()=>commit('Pregled, redak '+r.value);
   syncScroll();
   area.oninput=e=>{sync(e);syncScroll();};
   area.onkeydown=e=>{
@@ -381,9 +381,9 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
    const b=action(frames,'',()=>{s.i=i;change('Odabir kadra');});
    b.setAttribute('aria-pressed',String(i===s.i));
    const cv=el('canvas','',b);cv.width=300;cv.height=180;const c=cv.getContext('2d');c.scale(.5,.5);filmFrame(c,s,i,.5);
-   el('span',(i+1)+' · '+v.name,b);
+   el('span',(i+1)+', '+v.name,b);
   });
-  const update=()=>{const b=frames.children[s.i];const c=b.firstChild.getContext('2d');filmFrame(c,s,s.i,.5);b.lastChild.textContent=(s.i+1)+' · '+q.name;};
+  const update=()=>{const b=frames.children[s.i];const c=b.firstChild.getContext('2d');filmFrame(c,s,s.i,.5);b.lastChild.textContent=(s.i+1)+', '+q.name;};
   title('Naziv kadra',q,'name',55,update);
   select('Scena',['Zora','Dan','Sumrak','Prazni kadar'],q.blank?3:q.sky,v=>{q.blank=v===3;if(!q.blank)q.sky=v;change('Promjena scene');});
   if(!q.blank)select('Kamera',['Miruje','Približavanje','Panorama'],q.motion,v=>{q.motion=v;change('Pokret kamere');});
@@ -428,7 +428,7 @@ function patternContent(p,name){
  return '<path d="'+d+'" fill="none" stroke="#000" stroke-width="0.5"/>'
   +'<rect x="15" y="'+y+'" width="100" height="100" fill="none" stroke="#000" stroke-width="0.5"/>'
   +'<text x="65" y="'+(y+52)+'" font-family="Arial, sans-serif" font-size="9" text-anchor="middle">kontrola 10 × 10 cm</text>'
-  +'<text x="125" y="'+(y+14)+'" font-family="Arial, sans-serif" font-size="9">'+esc(name)+' · krojni dio u mjerilu 1:1</text>'
+  +'<text x="125" y="'+(y+14)+'" font-family="Arial, sans-serif" font-size="9">'+esc(name)+', krojni dio u mjerilu 1:1</text>'
   +'<text x="125" y="'+(y+28)+'" font-family="Arial, sans-serif" font-size="7">Linija je rub gotovog dijela, šavni dodatak dodaj sam.</text>'
   +'<text x="125" y="'+(y+40)+'" font-family="Arial, sans-serif" font-size="7">Ispis bez prilagodbe veličine (100 %). Kvadrat mora mjeriti 10 cm.</text>';
 }
@@ -441,7 +441,7 @@ function patternPages(p,name){
   const x=c*190,y=r*277,mark=(mx,my)=>'<path d="M'+(mx-6)+' '+my+'H'+(mx+6)+'M'+mx+' '+(my-6)+'V'+(my+6)+'" stroke="#000" stroke-width="0.3"/>';
   pages.push({col:c,row:r,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="'+(x-10)+' '+(y-10)+' 210 297"><rect x="'+(x-10)+'" y="'+(y-10)+'" width="210" height="297" fill="#fff"/>'
    +patternContent(p,name)+mark(x,y)+mark(x+190,y)+mark(x,y+277)+mark(x+190,y+277)
-   +'<text x="'+(x+4)+'" y="'+(y+8)+'" font-family="Arial, sans-serif" font-size="6">List '+(r*cols+c+1)+' / '+cols*rows+' · red '+(r+1)+', stupac '+(c+1)+'</text></svg>'});
+   +'<text x="'+(x+4)+'" y="'+(y+8)+'" font-family="Arial, sans-serif" font-size="6">List '+(r*cols+c+1)+' / '+cols*rows+', red '+(r+1)+', stupac '+(c+1)+'</text></svg>'});
  }
  return {cols,rows,pages};
 }
@@ -478,7 +478,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   const p=s.pieces[s.i],sel=select('Kolekcija',s.pieces.map(q=>q.name),s.i,choose,tools);
   action(tools,'Nova varijanta',()=>{s.pieces.push({...p,name:'Model '+(s.pieces.length+1)});choose(s.pieces.length-1);}).disabled=s.pieces.length>=12;
   action(tools,'Ukloni model',()=>{s.pieces.splice(s.i,1);choose(Math.min(s.i,s.pieces.length-1));}).disabled=s.pieces.length===1;
-  title('Naziv modela',p,'name',28,()=>sel.options[s.i].textContent=p.name||'—');
+  title('Naziv modela',p,'name',28,()=>sel.options[s.i].textContent=p.name||'bez naziva');
   const swatches=row();textiles.forEach((col,i)=>{
    const b=action(swatches,'',()=>{p.theme=i;commit('Boja tkanine');build();});
    b.classList.add('f10swatch');b.style.backgroundColor=col;b.setAttribute('aria-pressed',String(p.theme===i));
@@ -693,7 +693,7 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
   header.forEach(name=>el('span',name,grid));
   s.rows.forEach((r,i)=>{
    el('span',String(i+1),grid);
-   r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec · '+header[k+1],k===0?1:.01));
+   r.forEach((_,k)=>input(grid,r,k,(i+1)+'. mjesec, '+header[k+1],k===0?1:.01));
   });
   const buttons=row();
   action(buttons,'Dodaj mjesec',()=>{s.rows.push([...s.rows.at(-1)]);commit('Dodan mjesec');build();}).disabled=s.rows.length===36;

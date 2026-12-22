@@ -49,7 +49,7 @@ test('vlastiti izvoz vraća iste likove i položaje', () => {
 
 test('jedinica iz zaglavlja, izbočena polilinija, linearna kota i kodna stranica', () => {
   const r = read(file([['0', 'LINE', '10', '0', '20', '0', '11', '5', '21', '0'], ['0', 'LWPOLYLINE', '90', '2', '70', '0', '10', '0', '20', '0', '42', '1', '10', '0', '20', '2']], '9\n$INSUNITS\n70\n6\n'));
-  assert.equal(r.unit, 'metri'); assert.equal(r.mode, 'arch'); assert.equal(D.details(U.strokes(r, 'arch')[0]), '5 m  ·  0°');
+  assert.equal(r.unit, 'metri'); assert.equal(r.mode, 'arch'); assert.equal(D.details(U.strokes(r, 'arch')[0]), '5 m; 0°');
   const half = r.shapes[1].p.map((p) => [...p]);
   near(half[half.length / 2 - .5], [1000, 1000]); // tangens četvrtine kuta 1 = polukružnica; s točke (0,0) na (0,2) prolazi desno
   const dim = read(file([['0', 'DIMENSION', '70', '32', '50', '0', '10', '30', '20', '20', '13', '0', '23', '0', '14', '30', '24', '7']])).shapes[0];

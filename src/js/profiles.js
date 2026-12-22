@@ -25,7 +25,7 @@ function chooseStudy(mode,example=false){
  d.name=uniqueTitle(d.name);
  useDoc(d,mode?'ink':'both');
  if(!example&&Studiji.create(mode)==='pro10')openPro10(mode);
- else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
+ else if(!example)toast(mode?fields[mode].title+', nova bilješka':'Nova bilješka');
 }
 function studios(){
  if(!Ucitavanje.spremno('studiji','primjeri'))return Ucitavanje.treba('studiji','primjeri').then(studios);
@@ -42,15 +42,15 @@ function studios(){
   const f=fields[key];
   const item=el('section','',list,'studioCard');item.dataset.mode=key;
   const panel=btn('',()=>startPro10(key),'showExample',item);
-  panel.setAttribute('aria-label','Otvori studio · '+name10(key));
+  panel.setAttribute('aria-label','Otvori studio: '+name10(key));
   if(Studiji.module(key))panel.appendChild(canvas10(key,Studiji.initial(key),540));
   else {const draft=study({edits:[],strokes:[],body:''},key);panel.appendChild(sketchCanvas(draft.strokes,0,640));}
   const inner=el('div','',item,'studioInner');
   const title=el('h3',name10(key),inner);title.prepend(iconEl(key));
   el('p',Studiji.copy(key)||f.summary,inner);
   const start=btn('',()=>chooseStudy(key),'startStudy',inner);
-  start.replaceChildren(iconEl('plus'),'Nova bilješka');start.setAttribute('aria-label','Nova bilješka · '+f.title);start.title='Nova bilješka';
-  const base=btn('Ogledni rad',()=>chooseStudy(key,true),'baseExample10',inner);base.setAttribute('aria-label','Primjer · '+f.sample);
+  start.replaceChildren(iconEl('plus'),'Nova bilješka');start.setAttribute('aria-label','Nova bilješka: '+f.title);start.title='Nova bilješka';
+  const base=btn('Ogledni rad',()=>chooseStudy(key,true),'baseExample10',inner);base.setAttribute('aria-label','Primjer: '+f.sample);
  }
  const actions=el('div','',box,'studioActions');
  btn('Primjer dorade',()=>example10(),'plainNote',actions);
@@ -163,7 +163,7 @@ function artMenu(){
  for(const color of chips){
   const swatch=btn('',()=>choose(color),'chip',row);swatch.style.backgroundColor=color;swatch.setAttribute('aria-label','Boja '+color);
  }
- el('small','Miješanje boja · RGB',area);
+ el('small','Miješanje boja (RGB)',area);
  const tools=el('div','',area,'mix7');
  const control=(name,type,v)=>{const a=el('input','',tools);a.type=type;a.value=v;a.setAttribute('aria-label',name);return a;};
  const first=control('Prva boja','color',custom.value),mix=control('Udio druge boje','range',50),last=control('Druga boja','color','#d96a46');
@@ -171,7 +171,7 @@ function artMenu(){
  function blend(){
    const rgb=[1,3,5].map(i=>[first,last].map(input=>parseInt(input.value.slice(i,i+2),16)));
    const color='#'+rgb.map(([a,b])=>Math.round(a+(b-a)*mix.value/100).toString(16).padStart(2,'0')).join('');
-   outColor.textContent='Upotrijebi '+color+'  ·  '+mix.value+' %';outColor.style.border='3px solid '+color;return color;
+   outColor.textContent='Upotrijebi '+color+', '+mix.value+' %';outColor.style.border='3px solid '+color;return color;
  }
  first.oninput=last.oninput=mix.oninput=blend;blend();
  const out=el('div','',area,'row');el('span','Neprozirnost',out);const value=el('span',Math.round(opacity*100)+' %',out);

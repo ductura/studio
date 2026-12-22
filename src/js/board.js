@@ -152,7 +152,7 @@ function sampleBoard(){
  put(boardItem(sketchCanvas([Media.stamp(model,t)],0,710),220,165,245),'model');
  d.board.push({op:'move',id:'plan',item:{x:201,y:-81,k:1.04,r:0},at:t+=1200});
  d.board.push({op:'drop',id:'caption',at:t+=1000});
- put(text(-212,156,333,'Zapadna terasa · 18 m²'),'note');
+ put(text(-212,156,333,'Zapadna terasa, 18 m²'),'note');
  d.bookmarks=[{at:3,name:'Prvi tlocrt'},{at:6,name:'Prostorni prikaz'}];
  return d;
 }

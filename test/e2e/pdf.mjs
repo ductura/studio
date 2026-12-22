@@ -122,7 +122,7 @@ await scenario('kopije: šifrirana, oporavak i paket .ductura; izvoz PDF-a s ruk
   });
   assert.equal(r.locked, true); assert.ok(r.lockedSize < 48e6);
   assert.deepEqual([r.shared, r.small, r.restored, r.keys, r.after], [1, true, true, r.rows + 1, 0], JSON.stringify(r));
-  assert.deepEqual(r.labels, [20, 'PDF · stranica 1 s bilješkama', 'PDF · stranica 2', 'image']);
+  assert.deepEqual(r.labels, [20, 'PDF, stranica 1 s bilješkama', 'PDF, stranica 2', 'image']);
   assert.deepEqual(r.pack, [true, 20, true]);
   // Ime se čita iz kuke: preglednik bez hrvatskog locala preuzetu datoteku sa „š” javlja kao „download”.
   await page.evaluate(() => { Kuke.omotaj('download', (o) => function (b, n) { window.imePreuzimanja = n; return o.apply(this, arguments); }); Kuke.exportNote(); });

@@ -120,7 +120,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
     range.max=Math.max(0,frames.length-1);range.value=cursor;range.disabled=play.disabled=frames.length<2;
     symbol(play,playingNow?'Pauziraj korake':'Pokreni korake',playingNow?'pause':'play');
     counter.textContent=(cursor+1)+' / '+frames.length;
-    const f=frames[cursor];event.textContent=f?f.media.label+' · '+new Date(f.at).toLocaleTimeString('hr-HR'):'Početni prikaz';
+    const f=frames[cursor];event.textContent=f?f.media.label+', '+new Date(f.at).toLocaleTimeString('hr-HR'):'Početni prikaz';
     event.title=f?new Date(f.at).toLocaleString('hr-HR'):'';
     history.hidden=!reviewing;fork.hidden=!frames.length;
     controls.hidden=panel.hidden=reviewing;editing.hidden=!reviewing;
@@ -162,7 +162,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
-   canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
+   canvas.setAttribute('aria-label',fields[key].title+', radna površina');
  }
  function mount(){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
@@ -199,7 +199,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  async function branch(){
    if(!frames[cursor])return;
    halt();flush();
-   const copy=Object.assign(newDoc(false),Pro10.fork(d,frames[cursor]),{name:uniqueTitle(d.name.slice(0,39)+' · korak '+(cursor+1))});
+   const copy=Object.assign(newDoc(false),Pro10.fork(d,frames[cursor]),{name:uniqueTitle(d.name.slice(0,39)+', korak '+(cursor+1))});
    if(typeof setParent11==='function')setParent11(copy,d,frames[cursor].at,'Korak '+(cursor+1));
    try{await Media.load(copy);if(copy.board?.length)await warmBoard(copy.board);}catch{report('Nije moguće prikazati sve izvore. Izvornik ostaje sačuvan.');return;}
    if(disposed||!area.isConnected)return;

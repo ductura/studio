@@ -33,7 +33,7 @@ try {
     await history.check();
     await page.getByRole('button',{name:'Pregledaj paket'}).click();
     await page.locator('.izPreview12:not([hidden])').waitFor();
-    assert.match(await page.locator('.izPreview12').innerText(),/Opis projekta · 1 događaj/);
+    assert.match(await page.locator('.izPreview12').innerText(),/Opis projekta: 1 događaj/);
     assert.ok(await page.locator('#dialog').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     await page.screenshot({path:join(out,'izvoz-privatnost-'+width+'.png')});
     for (const on of [true,false]) {

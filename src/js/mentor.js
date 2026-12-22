@@ -97,10 +97,10 @@ function mentorIntro9(d=doc){
  if(d!==sample&&(d.body||d.strokes.length||d.board?.length)&&!d.editions?.length)opt('plus','Pripremi prvu obranu',d.name,()=>compose8(d),list);
  for(const q of notes){
    const all=q.editions.flatMap(v=>v.comments||[]);
-   opt('wave',q.name,'Izdanja · '+q.editions.length+'    /    Otvoreni komentari · '+all.filter(c=>!c.done).length,()=>showMentor9(q),list);
+   opt('wave',q.name,'Izdanja: '+q.editions.length+'    /    Otvoreni komentari: '+all.filter(c=>!c.done).length,()=>showMentor9(q),list);
  }
  opt('pen','Primjer dorade','Crtaj ili piši izravno na odabranoj fazi',()=>example10(),list);
- opt('play','Primjer mentorstva','Kuća na obali · od prve obrane do dorade',()=>demoMentor9(),list);
+ opt('play','Primjer mentorstva','Kuća na obali, od prve obrane do dorade',()=>demoMentor9(),list);
  opt('book','Obrane i komentari','Sastavi prikaz ili otvori primljenu datoteku',()=>defenseMenu8(d),list);
  el('small','Cijeli tijek ostaje u tvojoj privatnoj bilješci. Za razmjenu s mentorom odaberi izdanje i pregledaj sadržaj prije izvoza.');
 }
@@ -123,7 +123,7 @@ function demoMentor9(){
  const one=slide('Prvi raspored','Stol je uz otvor prema terasi. Pogled je dobar, no treba provjeriti ostaje li prolaz slobodan.',first.toDataURL());
  const two=slide('Slobodan prolaz','Radni stol i stolicu pomaknuo sam udesno. Stol je i dalje uz prozor, a prolaz na terasu ostaje slobodan.',after.toDataURL());
  const demoKey=crypto.randomUUID?.()||String(Date.now());
- const v1={id:'obala-prva-'+demoKey,title:'Kuća na obali',slides:[one],comments:[]},v2={id:'obala-druga-'+demoKey,title:'Kuća na obali · dorada',slides:[two],comments:[]};
+ const v1={id:'obala-prva-'+demoKey,title:'Kuća na obali',slides:[one],comments:[]},v2={id:'obala-druga-'+demoKey,title:'Kuća na obali, dorada',slides:[two],comments:[]};
  const t=Date.UTC(2026,10,9,9,0);
  d.editions=[v1];Mentor9.sync(d,v1,'created',t);
  v1.comments.push({id:'stol-9',slide:0,text:'Kad se stolica izvuče, koliko mjesta ostaje za izlaz na terasu? Pokušaj osloboditi prolaz.',x:.515,y:.718,done:false});
@@ -157,7 +157,7 @@ function showMentor9(d,options={}){
     el('span',label,b);b.setAttribute('aria-label',label);b.title=label;return b;
  };
  const top=el('div','',area,'mTop9');
- const name=el('div','',top,'mName9');el('strong',d.name,name);el('span',example||d.demo9?'Ogledni rad · simulirano vrijeme':'Privatna povijest',name);
+ const name=el('div','',top,'mName9');el('strong',d.name,name);el('span',example||d.demo9?'Ogledni rad, simulirano vrijeme':'Privatna povijest',name);
  const tools=el('div','',top,'mTools9');
  const filter=el('select','',tools);filter.setAttribute('aria-label','Prati komentar');
  const tabs=()=>{filter.replaceChildren();el('option','Svi događaji',filter).value='';
@@ -196,7 +196,7 @@ function showMentor9(d,options={}){
        if(j!==lane(e))return;
        const text=e.kind==='edition'?(source(e).slides.length>1?'Faza '+(e.slide+1):'Izdanje '+ver(e)):({feedback:'Komentar',reply:'Odgovor',revision:'Dorada'})[e.kind]||kind[e.kind];
        const b=btn9(cells,text,()=>go(k),'mEvent9');b.style.gridColumn=String(k+1);
-       b.dataset.event=k;b.dataset.step=k+1;b.title=(k+1)+' · '+kind[e.kind];b.setAttribute('aria-label',b.title);
+       b.dataset.event=k;b.dataset.step=k+1;b.title=(k+1)+', '+kind[e.kind];b.setAttribute('aria-label',b.title);
      });
    }
    const head=el('div','',block,'mHead9');head.setAttribute('aria-hidden','true');
@@ -240,7 +240,7 @@ function showMentor9(d,options={}){
      const old=layer(before,'mBefore9');
      const handle=el('b','',layers,'mHandle9');handle.replaceChildren(iconEl('split'));
      const wipe=el('input','',layers,'mWipe9');wipe.type='range';wipe.min=0;wipe.max=100;wipe.value=57;wipe.setAttribute('aria-label','Udio prvog izdanja');
-     const labels=[el('span','Prije · '+ver(q),layers,'mBadge9 mLeft9'),el('span','Poslije · '+ver(change),layers,'mBadge9 mRight9')];
+     const labels=[el('span','Prije: '+ver(q),layers,'mBadge9 mLeft9'),el('span','Poslije: '+ver(change),layers,'mBadge9 mRight9')];
      function set(){old.style.clipPath='inset(0 '+(100-wipe.value)+'% 0 0)';handle.style.left=wipe.value+'%';}
      wipe.oninput=()=>{pause();set();};set();
      const button=btn9(stage,'Samo dorada',()=>{pause();split=!split;toggle();},'mSwitch9');
@@ -284,7 +284,7 @@ function showMentor9(d,options={}){
     }
     const body=e.kind==='edition'?s.text:e.text&&e!==q?e.text:e.kind==='revision'?s.text:'';
     if(body)el('p',body,side,'mBody9');
-    if(e.kind==='edition'&&v.slides.length>1)el('small','Izdanje '+ver(e)+' · Faza '+(e.slide+1)+' od '+v.slides.length,side);
+    if(e.kind==='edition'&&v.slides.length>1)el('small','Izdanje '+ver(e)+', Faza '+(e.slide+1)+' od '+v.slides.length,side);
     const actions=el('div','',side,'mActions9');
     if(q&&anchorState(q)!=='withdraw'){
       const retake=e.kind==='revision'&&Revise10.find(d,q,e.edition);
@@ -329,7 +329,7 @@ function showMentor9(d,options={}){
    btn9(wrap,'Izradi novo izdanje',()=>compose8(d,source(q),example,q),'mSoft9','plus');
    if(!choices.length){el('small','Nema nepovezanih faza u novijim izdanjima. Izradi novo izdanje i odaberi izmijenjenu fazu. Ako želiš prvo izmijeniti skicu, vrati se u rad.',wrap);return;}
    const select=el('select','',wrap);select.setAttribute('aria-label','Dorađena faza');
-   for(const c of choices)el('option','Izdanje '+(d.editions.indexOf(c.v)+1)+' · '+c.s.label,select);
+   for(const c of choices)el('option','Izdanje '+(d.editions.indexOf(c.v)+1)+', '+c.s.label,select);
    const label=el('textarea','',wrap);label.maxLength=2200;label.setAttribute('aria-label','Opis dorade');label.placeholder='Što si promijenio?';
    const test=()=>{const c=choices[select.selectedIndex];draw({edition:c.v.id,slide:c.n,kind:'revision'},q);};select.onchange=test;test();
    btn9(buttons,'Spremi poveznicu',()=>{const c=choices[select.selectedIndex];Mentor9.link(d,q.id,c.v,c.n,label.value);updated('Dorada je povezana s komentarom.');},'mGold9');
@@ -360,6 +360,6 @@ function reviewMentor9(d,q,example){
       close:()=>reviewMentor9(d,q,example),
       download:()=>download(new Blob([Defense8.html(pub,viewDefense,true)],{type:'text/html;charset=utf-8'}),'Sazetak-dorade.html')});
  });
- function sync(){const n=chosen.filter(a=>a.box.checked).length;preview.disabled=!n||n>80;status.textContent=n>80?'Odaberi do 80 faza.':'Odabrano · '+n;}
+ function sync(){const n=chosen.filter(a=>a.box.checked).length;preview.disabled=!n||n>80;status.textContent=n>80?'Odaberi do 80 faza.':'Odabrano: '+n;}
  sync();btn('Natrag na mentorstvo',()=>showMentor9(d,{topic:q.id,example}),'minor');
 }

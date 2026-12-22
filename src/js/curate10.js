@@ -52,9 +52,9 @@ const Curate10=(()=>{
    function extra(m,label){
      if(!m)return;
      if(m.kind==='music'||(m.kind==='pro10'&&m.mode==='music')){
-       if((m.seq??m.state?.notes)?.length)offer('Skladba · '+label,'sound',()=>sound(m));
+       if((m.seq??m.state?.notes)?.length)offer('Skladba: '+label,'sound',()=>sound(m));
      }else if(m.kind==='model'||m.kind==='pro10'&&['arch','tech'].includes(m.mode)&&Pro10.get(m.mode)?.faces){
-       offer('3D model · '+label,'mesh',()=>geometry(m));
+       offer('3D model: '+label,'mesh',()=>geometry(m));
      }
    }
    for(const n of Papers.ids(d)){
@@ -69,9 +69,9 @@ const Curate10=(()=>{
      visible.forEach(({item},i)=>{if(item.pro)extra({kind:'pro10',mode:item.pro.mode,state:item.pro.state},'Objekt '+(i+1));});
    }
    for(const [i,v] of (d.editions||[]).entries())for(const [j,s] of v.slides.entries()){
-     const title='Izdanje '+(i+1)+' · Faza '+(j+1);
-     if(s.png)offer(title+' · slika','image',()=>bitmap(s.png));
-     if(s.text?.trim())offer(title+' · tekst','text',()=>s.text);
+     const title='Izdanje '+(i+1)+', Faza '+(j+1);
+     if(s.png)offer(title+', slika','image',()=>bitmap(s.png));
+     if(s.text?.trim())offer(title+', tekst','text',()=>s.text);
    }
    return rows;
  }
@@ -99,7 +99,7 @@ const Curate10=(()=>{
    function music(box,{bpm,notes}){
      const bar=make('div','',box),play=make('button','Slušaj',bar),status=make('span','',bar);
      const dt=60/bpm,ordered=notes.slice().sort((a,b)=>a[0]-b[0]),end=Math.max(0,...notes.map(([t,p,d])=>(t+d)*dt));
-     const meta='   '+bpm+' BPM · '+Math.ceil(end)+' s';
+     const meta='   '+bpm+' BPM, '+Math.ceil(end)+' s';
      status.textContent=meta;play.disabled=!notes.length;
      let running=false;
      play.onclick=async()=>{
@@ -195,7 +195,7 @@ const Curate10=(()=>{
  }
  function html(output){
    const data=JSON.stringify(output).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
-   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'"><title>Odabrani radovi · Ductura</title><style>*{box-sizing:border-box}body{margin:0 auto;width:min(90%,920px);background:#121416;color:#f2f1e9;font:17px/1.55 system-ui;overflow-wrap:anywhere}header{padding:1.6rem 0;color:#d4be94;font-size:.95rem}section{border-top:1px solid #ffffff27;padding:1.55rem 0 2.6rem}small,span{display:inline-block;color:#afbabf;font-size:.9rem;white-space:pre-wrap}h2{font:normal clamp(1.6rem,4vw,2.4rem) Georgia;margin:.4rem 0 1.2rem}p{white-space:pre-wrap}img,canvas{display:block;width:100%;border-radius:14px;max-height:80vh;object-fit:contain}canvas{touch-action:none;cursor:grab;background:#1a1f25;max-height:none}button{background:#e5c992;font:inherit;border:0;border-radius:22px;padding:8px 18px;margin:10px 6px 6px 0;cursor:pointer}button:active{transform:scale(.97)}@media print{body{background:white;color:black}}</style></head><body><header>Ductura  /  Odabrani radovi</header><main></main><script>('+String(show)+')('+data+');<\/script></body></html>';
+   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'"><title>Odabrani radovi, Ductura</title><style>*{box-sizing:border-box}body{margin:0 auto;width:min(90%,920px);background:#121416;color:#f2f1e9;font:17px/1.55 system-ui;overflow-wrap:anywhere}header{padding:1.6rem 0;color:#d4be94;font-size:.95rem}section{border-top:1px solid #ffffff27;padding:1.55rem 0 2.6rem}small,span{display:inline-block;color:#afbabf;font-size:.9rem;white-space:pre-wrap}h2{font:normal clamp(1.6rem,4vw,2.4rem) Georgia;margin:.4rem 0 1.2rem}p{white-space:pre-wrap}img,canvas{display:block;width:100%;border-radius:14px;max-height:80vh;object-fit:contain}canvas{touch-action:none;cursor:grab;background:#1a1f25;max-height:none}button{background:#e5c992;font:inherit;border:0;border-radius:22px;padding:8px 18px;margin:10px 6px 6px 0;cursor:pointer}button:active{transform:scale(.97)}@media print{body{background:white;color:black}}</style></head><body><header>Ductura  /  Odabrani radovi</header><main></main><script>('+String(show)+')('+data+');<\/script></body></html>';
  }
  return {sound,geometry,choices,selected,html};
 })();
@@ -212,7 +212,7 @@ function curate10(docs){
  const warn=el('small','',box);warn.setAttribute('role','status');
  function sync(){
    const count=rows.filter(r=>r.chosen).length;
-   status.textContent='Odabrano · '+count;
+   status.textContent='Odabrano: '+count;
    preview.disabled=!count;
    for(const r of rows){
       r.card.classList.toggle('chosen',r.chosen);
@@ -230,7 +230,7 @@ function curate10(docs){
    for(const item of items){
      const card=el('div','',area,'curateCard10'),lab=el('label','',card);
      const check=el('input','',lab);check.type='checkbox';el('span',item.name,lab);
-     const title=el('input','',card);title.type='text';title.maxLength=90;title.setAttribute('aria-label','Javni naslov · '+item.name);
+     const title=el('input','',card);title.type='text';title.maxLength=90;title.setAttribute('aria-label','Javni naslov: '+item.name);
      const r={...item,card,chosen:false,featured:false,title:{mesh:'Prostorni prikaz',image:'Prikaz rada',text:'Opis rada',sound:'Skladba'}[item.kind]};
      title.value=r.title;title.oninput=()=>r.title=title.value;
      check.onchange=()=>{r.chosen=check.checked;if(!r.chosen)r.featured=false;sync();};

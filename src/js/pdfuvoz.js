@@ -166,7 +166,7 @@ const Pdf17=(()=>{
    d.strokes=mediji.map((m,i)=>({...Media.stampPage(m,at+i,i+1),sourceHash:hash}));
    d.openSheet=1;
    close();useDoc(d,'ink');storeDoc();
-   toast('Uvezeno · '+broj(mediji.length)+'. Piši po njima, a list biraš na dnu.');
+   toast('Uvezeno: '+broj(mediji.length)+'. Piši po njima, a list biraš na dnu.');
  }
 
  // ----- izvoz -----

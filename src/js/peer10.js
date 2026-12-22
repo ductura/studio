@@ -128,13 +128,13 @@ function peer10(){
    if(stage==='choose'){
      if(!supported){fail('Preglednik ne podržava izravni prijenos. Pokušaj u sigurnom kontekstu na privatnoj stranici Studija.');return;}
      el('p','Otvori Studio na oba svoja uređaja na istoj privatnoj mreži. Odaberi slanje na jednom i primanje na drugom.',root);
-     el('strong','Otvoren rad · '+d.name,root);
+     el('strong','Otvoren rad: '+d.name,root);
      const start=btn('Pošalji s ovog uređaja',()=>startPair('send').catch(error),'primary',root);
      start.disabled=!(d.body||d.strokes?.length||d.board?.length||d.editions?.length||d.links?.length||d.edits?.length);
      if(start.disabled)label('Za slanje prvo otvori svoj rad.');
      btn('Primi na ovom uređaju',()=>startPair('receive').catch(error),'minor',root);
      label('WebRTC bez posredničkog poslužitelja. Kodovi sadrže podatke o mrežnoj vezi. Razmijeni ih privatno samo između svojih uređaja.');
-     label('Prenosi se cijela privatna kopija, uključujući obrisani tekst, skice i komentare. Za nastavnika koristi Obranu.');
+     label('Prenosi se cijela kopija rada, uključujući obrisani tekst, skice i komentare. Za nastavnika koristi Obranu.');
      label(fallback);
    }else if(stage==='offer'){
      label('Na drugom uređaju odaberi Primi i zalijepi ponudu. Ovdje zatim unesi odgovor s tog uređaja.');
@@ -155,7 +155,7 @@ function peer10(){
      if(!own)btn('Brojevi se podudaraju',()=>{try{control('yes');own=true;paired();}catch{error();}},'primary',root);
      else label('Čekam tvoju potvrdu na drugom uređaju.');
    }else if(stage==='idle'){
-     el('strong',copied?'Povezano · potvrđena kopija '+copied:'Povezano · '+key,root);
+     el('strong',copied?'Povezano: potvrđena kopija '+copied:'Povezano: '+key,root);
      if(role==='send'){
        if(copied)label('Drugi uređaj je primio kopiju. Uvoz se potvrđuje zasebno.');
        el('p','Šalješ cijelu privatnu povijest rada „'+d.name+'”, uključujući uklonjene dijelove.',root);
@@ -166,11 +166,11 @@ function peer10(){
      }else label('Čekam da na prvom uređaju ponudiš verziju.');
      if(copied)label('Za sljedeću verziju ponovno otvori Izravnu vezu na oba uređaja. Veza se zatvara nakon pet minuta neaktivnosti. Slanje je uvijek ručno.');
    }else if(stage==='request'){
-     el('strong','Ponuđena je privatna kopija · '+Math.ceil(incoming.size/1000)+' kB',root);
+     el('strong','Ponuđena je kopija rada: '+Math.ceil(incoming.size/1000)+' kB',root);
      label('Primit ćeš i obrisane dijelove, radne verzije i privatne komentare. Nakon prijenosa odlučuješ o uvozu.');
      btn('Prihvati prijenos',()=>{try{incoming.accept();stage='receiving';render();later();control('accept');}catch{error();}},'primary',root);
    }else if(stage==='ready'){
-     el('strong','Kopija je stigla · '+Math.ceil(blob.size/1000)+' kB',root);
+     el('strong','Kopija je stigla, '+Math.ceil(blob.size/1000)+' kB',root);
      label('Otisak prijenosa se podudara. U pregledu provjeri sadržaj i lokalne varijante. Postojeći rad ostaje sačuvan.');
      const l=el('label','',root),keep=el('input','',l);keep.type='checkbox';
      l.append(document.createTextNode('Zadrži vezu još 5 min za sljedeću verziju'));

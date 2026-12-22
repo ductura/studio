@@ -348,7 +348,7 @@ const Ux13=(()=>{
   const small=tool==='pen';
   const lo=small?1:4,hi={pen:12,marker:48,eraser:68}[tool],step=small?.5:2;
   options.widths[tool]=Math.min(hi,Math.max(lo,Math.round((options.widths[tool]+dir*step)*10)/10));
-  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px');
+  applyTools();toast(toolNames[tool]+', '+String(options.widths[tool]).replace('.',',')+' px');
  }
  on(document,'keydown',e=>{
   const mod=e.ctrlKey||e.metaKey;
@@ -436,21 +436,21 @@ const Ux13=(()=>{
   add('Tekst',plain7(d));
   for(const p of d.board||[]){
    if(p.kind==='text')add('Platno',p.text);
-   if(p.pro?.mode==='code'&&Array.isArray(p.pro.state?.files))p.pro.state.files.forEach((f,i)=>add('Platno · Kod · '+f.name,f.name+' '+f.body,()=>{p.pro.state.i=i;}));
-   else if(p.pro){const out=[];walk(p.pro.state,out,{n:0,len:0});add('Platno · '+name10(p.pro.mode),[name10(p.pro.mode),...out].join(' '));}
+   if(p.pro?.mode==='code'&&Array.isArray(p.pro.state?.files))p.pro.state.files.forEach((f,i)=>add('Platno: Kod, '+f.name,f.name+' '+f.body,()=>{p.pro.state.i=i;}));
+   else if(p.pro){const out=[];walk(p.pro.state,out,{n:0,len:0});add('Platno: '+name10(p.pro.mode),[name10(p.pro.mode),...out].join(' '));}
   }
   for(const b of d.bookmarks||[])add('Oznaka na platnu',b.name);
   let ids=[];try{ids=Papers.ids(d);}catch{}
   for(const n of ids){
    const m=latestItem(d,n);if(!m)continue;
    if(m.kind==='code'&&Array.isArray(m.files)){
-    m.files.forEach((f,i)=>add('Kod · '+f.name,f.name+' '+f.body,()=>{m.idx=i;}));
+    m.files.forEach((f,i)=>add('Kod: '+f.name,f.name+' '+f.body,()=>{m.idx=i;}));
    }else if(m.kind==='pro10'&&m.mode==='code'&&Array.isArray(m.state?.files)){
     // Since P-049 the code studio saves {kind:'pro10',mode:'code',state:{i,files}}; keep the per-file label and jump.
-    m.state.files.forEach((f,i)=>add('Kod · '+f.name,f.name+' '+f.body,()=>{m.state.i=i;}));
+    m.state.files.forEach((f,i)=>add('Kod: '+f.name,f.name+' '+f.body,()=>{m.state.i=i;}));
    }else{
     const out=[];walk(m,out,{n:0,len:0});
-    add('Studio'+(d.studio?' · '+name10(d.studio):''),out.join(' '));
+    add('Studio'+(d.studio?', '+name10(d.studio):''),out.join(' '));
    }
   }
   return list;

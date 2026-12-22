@@ -163,7 +163,7 @@ function commit8(d){
        if(Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
          target=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
          record.id=target;record.family=d.family||key;
-         record.name=uniqueTitle(d.name.slice(0,39)+' · druga kartica');
+         record.name=uniqueTitle(d.name.slice(0,39)+' (druga kartica)');
          if(previous?._log13){const q=tx.objectStore('strokes13').getAll(Pohrana13.range(key));q.onsuccess=()=>{previousSegs=q.result;};}
          plan=Pohrana13.write(tx,d,record,Compact11.pack,{fresh:true});
        }else plan=Pohrana13.write(tx,d,record,Compact11.pack,{hadLog:!!previous?._log13});
@@ -196,7 +196,7 @@ function lockedCopy8(d){
      const blob=await Devices8.wrap(await frozen.arrayBuffer(),pin);
      if(!show.isConnected||!dialog.open)return;
      file=new File([blob],'Ductura-'+new Date().toISOString().slice(0,10)+'.dkopija',{type:blob.type});
-     status.textContent='Spremno · '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
+     status.textContent='Spremno: '+Math.ceil(file.size/1000)+' kB';show.disabled=false;dl.disabled=false;
      if(navigator.canShare?.({files:[file]}))btn('Podijeli datoteku',async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')status.textContent='Podijeli preuzetu kopiju s uređaja.';}},'minor',step);
    }catch(e){if(!file)status.textContent=e.message==='limit'?'Kopija prelazi 48 MB.':'Ovaj preglednik ne podržava šifriranje. Koristi privatnu stranicu Studija ili noviji preglednik.';}
  })();
@@ -235,14 +235,14 @@ async function inspectCopy8(file){
    const box=el('div','',area,'copy8');
    el('strong',page.name,box,'name8');el('small',noteSummary(page),box);
    const count=page.editions?.length||0;
-   el('small','Zapisi izmjena · '+(page.edits.length+page.strokes.length+(page.board?.length||0)+(page.audit?.length||0))+'   /   Obrane · '+count,box);
+   el('small','Zapisi izmjena: '+(page.edits.length+page.strokes.length+(page.board?.length||0)+(page.audit?.length||0))+'   /   Obrane: '+count,box);
    if(page.body){const words=plain7(page);el('p',words.slice(0,260)+(words.length>260?'…':''),box);}
    if(page.board?.length||page.strokes.length){await Radnik13.yieldNow();thumb7(box,page);await Radnik13.yieldNow();}
    const matches=allNotes7().map(item=>[item,Devices8.match(page,item)]);
    const same=matches.find(x=>x[1]==='same')?.[0],local=same||matches.find(x=>x[1]==='related')?.[0];
    if(local){
      el('p',same?'Na uređaju već postoji isti sadržaj.':'Pronađena je druga verzija ovog rada. Uvoz će sačuvati obje.',area);
-     el('small','Na ovom uređaju · '+local.name+' · '+noteSummary(local),area);
+     el('small','Na ovom uređaju: '+local.name+', '+noteSummary(local),area);
      if(same)btn('Otvori postojeći rad',()=>{close();useDoc(local);if(local.board?.length&&!local.body&&!local.strokes.length)boardOpen();});
      else{
        const pair=el('details','',area);el('summary','Usporedi s lokalnim radom',pair);
@@ -258,12 +258,12 @@ async function inspectCopy8(file){
    btn(same?'Ipak stvori kopiju':local?'Uvezi kao varijantu':'Uvezi na uređaj',()=>{
      page.name=uniqueTitle(page.name);if(local)page.family=local.family||local.id;
      close();useDoc(page);storeDoc();if(page.board?.length&&!page.strokes.length&&!page.body)boardOpen();
-     else toast('Uvezeno · '+page.name);
+     else toast('Uvezeno: '+page.name);
    },same?'minor':'primary');
    btn('Odustani',close,'minor');
  }catch(e){
    if(!state.isConnected)return;
-   state.textContent=e.message==='hash'?'Otisak ili lanac ne odgovara kopiji. Rad nije uvezen.':e.message==='size'?'Kopija prelazi 48 MB.':'Ova datoteka nije čitljiva privatna kopija Studija.';
+   state.textContent=e.message==='hash'?'Otisak ili lanac ne odgovara kopiji. Rad nije uvezen.':e.message==='size'?'Kopija prelazi 48 MB.':'Ova datoteka nije čitljiva kopija Studija.';
    btn('Natrag na uređaje',deviceMenu);
  }
 }

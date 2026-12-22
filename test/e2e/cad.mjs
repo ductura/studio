@@ -92,7 +92,7 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
   await page.screenshot({ path: join(out, `cad-uvoz-dxf-${width}.png`) });
   await page.getByRole('button', { name: 'Uvezi u novu bilješku' }).click();
   await page.waitForFunction(() => !dialog.open && doc.name === 'nosac');
-  assert.deepEqual(await page.evaluate(() => [doc.studio, ...doc.strokes.filter((s) => s.g).map((s) => s.g + ' ' + Design.details(s))]), ['tech', 'line 50 mm  ·  0°', 'rect 40 × 25 mm', 'circle Ø 20 mm', 'measure 40 mm']);
+  assert.deepEqual(await page.evaluate(() => [doc.studio, ...doc.strokes.filter((s) => s.g).map((s) => s.g + ' ' + Design.details(s))]), ['tech', 'line 50 mm; 0°', 'rect 40 × 25 mm', 'circle Ø 20 mm', 'measure 40 mm']);
   const before = await page.evaluate(() => doc.strokes.length);
   await draw(page, 'line', [-60, -100], [60, -100]);
   assert.equal(await page.evaluate(() => doc.strokes.length), before + 1, 'crtanje se nastavlja');

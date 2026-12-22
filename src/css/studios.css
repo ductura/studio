@@ -556,7 +556,7 @@
 .mSide9 h3{margin:0;font:normal clamp(31px,3.3vw,52px)/1.04 Literata,Georgia,serif;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
 .mTag9{color:var(--gold);font-size:15px}
 .mTag9 span{font-size:14px;color:#a8a9ab}
-.mQuote9{border-left:2px solid var(--gold);padding:3px 4px 3px 15px}
+.mQuote9{border:1px solid var(--border);border-radius:9px;padding:8px 12px}
 #contents .mQuote9 small{margin:0 0 4px;font-size:14px;color:#c5b493}
 #contents .mSide9 p,#contents .mQuote9 p,#contents .mChecklist9 p{font-size:16px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;user-select:text;-webkit-user-select:text}#contents .mSide9 p,#contents .mChecklist9 p{color:#d2d3d5}
 #contents .mQuote9 p{color:#f2eee6}
@@ -758,7 +758,7 @@
 .revSide10{padding:clamp(8px,2.4vw,36px) 4px 0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #contents .revSide10>small:first-child{color:var(--gold);font-size:15px}
 .revSide10 h3{margin:0;font:clamp(26px,2.5vw,39px)/1.08 Literata,Georgia,serif;letter-spacing:-.035em}
-#contents .revSide10 .revQuote10{border-left:2px solid var(--gold);padding-left:14px;color:#e5e4df;font-size:17px;margin:6px 0 10px;overflow-wrap:anywhere}
+#contents .revSide10 .revQuote10{border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:#e5e4df;font-size:17px;margin:6px 0 10px;overflow-wrap:anywhere}
 .revSide10 textarea{width:100%;height:124px;resize:vertical}
 #dialog[data-page=rev10] #contents .revSide10 textarea{line-height:1.45}
 #contents .revSide10 label{padding:2px 0;font-size:15px}
@@ -928,7 +928,8 @@
 #contents .mat14tabs button{flex:1}
 #contents .mat14rows{display:grid;gap:8px;min-width:0}
 #contents .mat14row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
-#contents .mat14row button.mat14name{min-height:44px;color:var(--mat14);font:italic 19px Georgia,serif;padding:0;border-left:4px solid var(--mat14)}
+#contents .mat14row button.mat14name{min-height:44px;color:var(--mat14);font:italic 19px Georgia,serif;padding:0}
+#contents .mat14row button.mat14name::before{content:'';display:inline-block;flex:none;width:9px;height:9px;margin-right:5px;border-radius:2px;background:var(--mat14)}
 #contents .mat14row button.mat14name[aria-pressed=true]{color:var(--mat14);border-color:var(--mat14)}
 #contents .mat14row input[type=text]{width:100%;min-height:44px}
 #contents .mat14 input[aria-invalid=true]{border-color:var(--mat14bad)}
@@ -1032,7 +1033,7 @@
 .statTable :is(th,td):first-child{text-align:left;padding-left:2px}
 .statTable tbody th{white-space:normal;min-width:104px}
 .statNotes{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14px;line-height:1.45}
-.statNote{padding-left:11px;border-left:3px solid var(--white-26)}
+.statNote{padding:8px 11px;border:1px solid var(--border);border-radius:9px}
 .statNote.warn{border-color:var(--gold)}
 .statNote.warn strong{color:var(--gold)}
 .statNote.ok{border-color:#2f9e80}
@@ -1063,7 +1064,7 @@
 .stkTable thead th{color:var(--muted);font-weight:500}
 .stkWork{margin:14px 0 20px}
 .stkWork h3{font-size:17px;margin:0 0 6px}
-.stkStep{margin:10px 0;padding-left:10px;border-left:2px solid var(--border)}
+.stkStep{margin:10px 0;padding:8px 10px;border:1px solid var(--border);border-radius:9px}
 .stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .stkWork .stkResult{color:var(--gold)}
 .stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}

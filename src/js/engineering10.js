@@ -385,7 +385,7 @@
  // Natpisi prikaza (gornji i donji). Male usporedbe ih prikazuju ispod slike, čitljivom veličinom.
  function caption(s,room){
    const walk=room&&s.inside,F=room?null:fit(s);
-   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže · '+s.levels.length):(s.cut?'Presjek A-A':'Sklop')+'   /   Ø '+s.bore+' mm'+(limits(s).cls?' '+limits(s).cls.join('/'):''),
+   return [room?(walk?'Šetnja':s.single?levelName(s.level):s.levels.length===1?'Prizemlje':'Etaže: '+s.levels.length):(s.cut?'Presjek A-A':'Sklop')+'   /   Ø '+s.bore+' mm'+(limits(s).cls?' '+limits(s).cls.join('/'):''),
     room?(walk?'Visina   '+fmt(s.z/1000,2)+' m':'8,20 × 5,80 m    /    '+fmt(8.2*5.8,2)+' m² bruto po etaži'):(F.type+'    /    Δ ⌀ od '+F.min+' do '+F.max+' μm')];
  }
  const levelName=i=>i?i+'. kat':'Prizemlje';
@@ -416,7 +416,7 @@
    }
    function section(title){el('strong',title,panel,'engTitle10');}
    function mech(){
-     section('Sklop · čahura na osovini');
+     section('Sklop, čahura na osovini');
      const parts=row(panel);
      ['Osovina','Čahura','Prsten'].forEach((label,i)=>{
        const bit=1<<i;
@@ -426,7 +426,7 @@
      range(s,'bore','Nazivni promjer',20,50);
      range(s,'outer','Vanjski promjer čahure',60,94);
      range(s,'length','Duljina čahure',30,85);
-     section('Dosjed · ISO 286');
+     section('Dosjed, ISO 286');
      const preset=el('label','Dosjed provrta i osovine',panel,'engLabel10'),pick=el('select','',preset);
      pick.setAttribute('aria-label','Dosjed provrta i osovine');
      ['Ručno',...FITS.map(f=>f.join('/'))].forEach((text,i)=>{const o=el('option',text,pick);o.value=i;o.selected=i===(s.fit>=0?s.fit+1:0);});
@@ -443,7 +443,7 @@
      };
      const fitReport=el('div','',panel,'engFit10');
      function update(){
-       const f=fit(s),d=limits(s),mm=(lo,hi)=>[lo,hi].map(n=>fmt(s.bore+n/1000,3)).join(' – '),dv=(lo,hi)=>sgn(lo)+' / '+sgn(hi)+' μm';
+       const f=fit(s),d=limits(s),mm=(lo,hi)=>[lo,hi].map(n=>fmt(s.bore+n/1000,3)).join(' do '),dv=(lo,hi)=>sgn(lo)+' / '+sgn(hi)+' μm';
        fitReport.replaceChildren();el('strong',f.type,fitReport);
        el('small','Provrt  '+(d.cls?d.cls[0]+'  ':'')+mm(d.hLo,d.hHi)+' mm'+(d.cls?'  ('+dv(d.hLo,d.hHi)+')':''),fitReport);
        el('small','Osovina  '+(d.cls?d.cls[1]+'  ':'')+mm(d.sLo,d.sHi)+' mm'+(d.cls?'  ('+dv(d.sLo,d.sHi)+')':''),fitReport);

@@ -15,7 +15,7 @@ const Defense8=(()=>{
  }
  function html(source,viewer,readOnly=false){
    const data=JSON.stringify(clean(source)).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
-   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>Ductura · Obrana rada</title><style>body{background:#151617;color:#fcfaf6;margin:0}noscript{font:17px system-ui}</style></head><body><main></main><noscript>Otvori prikaz u pregledniku koji podržava JavaScript.</noscript><script>('+String(viewer)+')(document.querySelector("main"),'+data+(readOnly?',{readOnly:true,help:"Sažetak odabranih faza i odgovora."}':'')+');<\/script></body></html>';
+   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>Ductura: Obrana rada</title><style>body{background:#151617;color:#fcfaf6;margin:0}noscript{font:17px system-ui}</style></head><body><main></main><noscript>Otvori prikaz u pregledniku koji podržava JavaScript.</noscript><script>('+String(viewer)+')(document.querySelector("main"),'+data+(readOnly?',{readOnly:true,help:"Sažetak odabranih faza i odgovora."}':'')+');<\/script></body></html>';
  }
  return {clean,html,validate};
 })();
@@ -27,18 +27,18 @@ function defenseMenu8(d=doc){
  const open=(title,desc,fn,ic='wave')=>opt(ic,title,desc,fn,items);
  if(d!==sample&&(d.strokes.length||d.body||d.board?.length||d.editions?.length)){
    el('strong',d.name,items,'name8');
-   if(d.editions?.length)open('Tijek mentorstva','Komentari, odgovori i dorade u jednoj reprodukciji.',()=>showMentor9(d),'wave');
+   if(d.editions?.length)open('Tijek mentorstva','Komentari: odgovori i dorade u jednoj reprodukciji.',()=>showMentor9(d),'wave');
    open('Sastavi prikaz','Odaberi trenutke, skice i tekst koje želiš pokazati.',()=>compose8(d),'plus');
    for(const v of [...(d.editions||[])].reverse()){
      const count=v.comments?.length||0;
-     open(v.title,'Faze · '+v.slides.length+'   /   Komentari · '+count+'   /   '+v.id.slice(0,6),()=>present8(v,d),'book');
+     open(v.title,'Faze: '+v.slides.length+'   /   Komentari: '+count+'   /   '+v.id.slice(0,6),()=>present8(v,d),'book');
    }
  }
- open('Primjer obrane','Kuća na obali · pet faza projekta',sampleDefense8,'play');
+ open('Primjer obrane','Kuća na obali: pet faza projekta',sampleDefense8,'play');
  open('Otvori primljeni prikaz','Odaberi prikaz u obliku JSON datoteke.',()=>readEdition8(),'open');
  if(allNotes7().some(n=>n!==d&&n.editions?.length)){
    el('span','Spremljeni prikazi drugih radova',items,'name8');
-   for(const note of allNotes7())if(note!==d)for(const v of note.editions||[])open(v.title,note.name+' · '+v.id.slice(0,6),()=>present8(v,note),'book');
+   for(const note of allNotes7())if(note!==d)for(const v of note.editions||[])open(v.title,note.name+', '+v.id.slice(0,6),()=>present8(v,note),'book');
  }
  el('small','Prikaz sadrži odabrane slike i tekst. Mentor može vratiti komentare u zasebnoj datoteci. Obje datoteke ostaju kod tebe dok ih samostalno ne pošalješ.',box);
 }
@@ -90,7 +90,7 @@ function present8(v,d,guest=false,demo=false){
      const index=q?1:d.mentoring.findIndex(r=>r.kind==='edition'&&r.edition===v.id);
      showMentor9(d,{topic:q?.id,focus:q?null:v.id,index});
    },
-   comments:v.comments,memo:demo?marks=>v.comments=marks:null,help:demo?'Ogledni rad · preuzmi komentare prije izlaska.':guest?'Komentare preuzmi prije izlaska.':'Komentari ostaju u privatnoj bilješci. Za razmjenu preuzmi datoteku.',
+   comments:v.comments,memo:demo?marks=>v.comments=marks:null,help:demo?'Ogledni rad. Izvezi komentare prije izlaska.':guest?'Komentare izvezi prije izlaska.':'Komentari ostaju u privatnoj bilješci. Za razmjenu preuzmi datoteku.',
    close:exit,edit:guest?null:()=>compose8(d,v,demo),save:guest||demo?null:save,
    download:guest?null:()=>exportEdition8(v,d,demo)
  });
@@ -99,7 +99,7 @@ function exportEdition8(v,d,demo){
  const box=modal('Izvezi prikaz','defense');
  const pub=Defense8.clean(v);
  el('h3',pub.title,box);
- el('small','Izdanje '+pub.id.slice(0,6)+'   /   Faze · '+pub.slides.length,box);
+ el('small','Izdanje '+pub.id.slice(0,6)+'   /   Faze: '+pub.slides.length,box);
  const summary=el('div','',box,'exportFrames8');
  for(const s of pub.slides){
    const x=el('div','',summary);if(s.png){const img=el('img','',x);img.src=s.png;img.alt=s.label;}
@@ -141,7 +141,7 @@ async function compose8(d,old=null,demo=false,issue=null){
  btn('Odustani',()=>issue?showMentor9(d,{topic:issue.id,example:demo}):old?present8(old,d,false,demo):defenseMenu8(d),'minor',result);
  function focusSlide(){
    form.replaceChildren();steps.replaceChildren();
-   status.textContent=slides.length?'Faze · '+slides.length+(old?'  /  Izmjene stvaraju novo izdanje.':''):'Odaberi prvu fazu.';
+   status.textContent=slides.length?'Faze: '+slides.length+(old?'  /  Izmjene stvaraju novo izdanje.':''):'Odaberi prvu fazu.';
    save.disabled=!slides.length;
    if(issue){save.textContent='Spremi i poveži fazu '+(idx+1);status.textContent='Označena faza novog izdanja bit će povezana s komentarom.';}
    if(!slides.length){el('p','Ovdje će se pojaviti sadržaj za mentora. Možeš promijeniti naslove i skratiti tekst prije spremanja.',form);return;}
@@ -156,8 +156,8 @@ async function compose8(d,old=null,demo=false,issue=null){
    const name=el('input','',form);name.type='text';name.value=q.label;name.setAttribute('aria-label','Naslov faze');name.maxLength=80;
    const body=el('textarea','',form);body.rows=4;body.maxLength=20000;body.value=q.text;body.placeholder='Što se promijenilo u ovoj fazi?';body.setAttribute('aria-label','Opis faze');
    body.oninput=()=>{q.text=body.value;};
-   name.oninput=()=>{q.label=name.value;steps.children[idx].textContent=(idx+1)+' · '+name.value;};
-   slides.forEach((s,j)=>{const a=btn((j+1)+' · '+s.label,()=>{idx=j;focusSlide();},'subbtn',steps);a.setAttribute('aria-pressed',String(j===idx));});
+   name.oninput=()=>{q.label=name.value;steps.children[idx].textContent=(idx+1)+', '+name.value;};
+   slides.forEach((s,j)=>{const a=btn((j+1)+', '+s.label,()=>{idx=j;focusSlide();},'subbtn',steps);a.setAttribute('aria-pressed',String(j===idx));});
    steps.scrollLeft=steps.children[idx].offsetLeft-steps.offsetLeft;
  }
  function addSlide(label,png='',text=''){
@@ -175,8 +175,8 @@ async function compose8(d,old=null,demo=false,issue=null){
    const group=el('div','',source,'range8'),cv=el('img','',group);
    cv.alt='Odabrano stanje platna';
    const range=el('input','',group);range.type='range';range.min=1;range.max=d.board.length;range.value=d.board.length;range.setAttribute('aria-label','Korak platna za obranu');
-   const add=btn('Dodaj platno',()=>addSlide('Platno · '+range.value,boardShot(d.board.slice(0,+range.value),1400).toDataURL()),'minor',group);
-   range.oninput=()=>{cv.src=boardShot(d.board.slice(0,+range.value),410).toDataURL();add.textContent='Dodaj platno · korak '+range.value;};range.oninput();
+   const add=btn('Dodaj platno',()=>addSlide('Platno: '+range.value,boardShot(d.board.slice(0,+range.value),1400).toDataURL()),'minor',group);
+   range.oninput=()=>{cv.src=boardShot(d.board.slice(0,+range.value),410).toDataURL();add.textContent='Dodaj platno, korak '+range.value;};range.oninput();
    for(const m of d.bookmarks||[])if(m.at)btn(m.name,()=>{range.value=m.at;range.oninput();},'subbtn',group);
  }
  if(line.end){

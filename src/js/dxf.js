@@ -63,7 +63,7 @@ const Nacrt=(()=>{
  function write(strokes,mode,ratio=50,title=''){
    const arch=mode==='arch',S=arch?ratio:1,list=entities(strokes,mode,ratio),box=bounds(list);
    const suffix=arch?' m':' mm',lfac=arch?'0.001':'1.0',label=len=>Design.nice(len*(arch?.001:1))+suffix;
-   if(clean(title))list.push({type:'text',layer:'NASLOV',color:0,at:[box[0],box[1]-3*TEXT*S],h:TEXT*S,angle:0,text:clean(title)+(arch?' · 1 : '+ratio:' · mm')});
+   if(clean(title))list.push({type:'text',layer:'NASLOV',color:0,at:[box[0],box[1]-3*TEXT*S],h:TEXT*S,angle:0,text:clean(title)+(arch?', 1 : '+ratio:', mm')});
    const full=bounds(list),used=[...new Set(list.map(e=>e.layer))],out=[];
    let handle=256;// manje oznake su stalne (tablice, blokovi, rječnici)
    const next=()=>(++handle).toString(16).toUpperCase();
@@ -126,8 +126,8 @@ const Nacrt=(()=>{
  return {entities,write,clean};
 })();
 function saveDxf(source,n){
- const file=Nacrt.write(Papers.strokes(source,n),source.studio,source.ratio||50,source.name+' · skica '+n);
+ const file=Nacrt.write(Papers.strokes(source,n),source.studio,source.ratio||50,source.name+', skica '+n);
  download(new Blob([file.text],{type:'application/dxf'}),'Nacrt-'+n+'.dxf');
- toast('DXF je izvezen u milimetrima · slojevi: '+file.layers.filter(l=>l!=='NASLOV').join(', '));
+ toast('DXF je izvezen u milimetrima, slojevi: '+file.layers.filter(l=>l!=='NASLOV').join(', '));
 }
 if(typeof module!=='undefined')module.exports=Nacrt;

@@ -106,7 +106,7 @@ const Revise10=(()=>{
    const origin=Mentor9.lookup(d,q.edition),f=frame(origin.slides[q.slide],r);
    if(!f.changed||r.target||r.issue!==q.id||Mentor9.state(d,q.id)==='withdraw')throw Error('change');
    const slides=origin.slides.slice();slides[q.slide]={...slides[q.slide],text:f.text,png:f.strokes.length?png:slides[q.slide].png};
-   return Defense8.clean({id:uuid(),title:origin.title.slice(0,79)+' · Dorada '+(d.editions.length+1),slides});
+   return Defense8.clean({id:uuid(),title:origin.title.slice(0,79)+', Dorada '+(d.editions.length+1),slides});
  }
  function apply(d,q,r,v,resolve){
    // Prepare the linked events on a copy before making the change visible.
@@ -150,7 +150,7 @@ async function openRetake10(d,q,example=false,previous=null){
  const banner=el('div','',area,'revTop10');
  const back=()=>showMentor9(d,{topic:q.id,example});
  btn('Mentorstvo',back,'',banner);el('strong',d.name,banner);
- el('span',example?'Ogledni rad · simulirano vrijeme':'Privatna bilješka',banner);
+ el('span',example?'Ogledni rad, simulirano vrijeme':'Privatna bilješka',banner);
  const work=el('div','',area,'revWork10'),side=el('div','',area,'revSide10');
  el('small',origin.label,side);
  el('h3',q.kind==='feedback'?'Komentar mentora':'Bilješka o radu',side);
@@ -227,7 +227,7 @@ async function openRetake10(d,q,example=false,previous=null){
    counter.textContent=Math.ceil(pos)+' / '+limit();
    const current=r.steps[Math.ceil(pos)-1];
    const action={text:'Tekst',pen:'Olovka',line:'Pravac',ring:'Elipsa',mark:'Marker',arrow:'Strelica',undo:'Poništeno',redo:'Ponovljeno',clear:'Uklonjene oznake'};
-   label.textContent=current?action[current.op]+' · '+new Date(current.at).toLocaleTimeString('hr-HR'):'Izvorni prikaz';
+   label.textContent=current?action[current.op]+', '+new Date(current.at).toLocaleTimeString('hr-HR'):'Izvorni prikaz';
  }
  function stop(){cancelAnimationFrame(raf);playing10=false;time=0;play.replaceChildren(iconEl('play'));play.setAttribute('aria-label',play.title='Pokreni doradu');draw();}
  function end(){pos=limit();stop();}

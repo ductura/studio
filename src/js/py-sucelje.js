@@ -106,7 +106,7 @@ const PySucelje=(()=>{
   function gotovo(ok,poruka){
    clearInterval(sat);posao=null;unos.hidden=true;prikazi();
    stanje.textContent=poruka;gumbi();
-   s.out=sazmi(datoteka().name,ok,p);commit('Pokrenuto · '+datoteka().name);
+   s.out=sazmi(datoteka().name,ok,p);commit('Pokrenuto: '+datoteka().name);
   }
   function zaustavi(poruka){
    if(!radi()&&unos.hidden)return;
@@ -159,7 +159,7 @@ const PySucelje=(()=>{
   ocisti();
   if(s.out&&valjan(s.out)){
    for(const x of dijelovi(s.out)){p.push(x);cekaPrikaz.push(x);}
-   prikazi();stanje.textContent='Zadnje pokretanje · '+s.out.f;
+   prikazi();stanje.textContent='Zadnje pokretanje: '+s.out.f;
   }
   osvjezi();
   return {

@@ -114,7 +114,7 @@ const Izvoz12=(()=>{
    let scoped;
    for(const [index,s] of parts.entries()){
      const n=s.paragraphs.filter(p=>!/^h[1-3]$/.test(p.style)).length;
-     add('Tekst','text','Tekst · „'+s.title+'” ('+plural(n,'odlomak','odlomka','odlomaka')+')',
+     add('Tekst','text','Tekst: „'+s.title+'” ('+plural(n,'odlomak','odlomka','odlomaka')+')',
        async()=>({kind:'text',title:s.title,data:{format:'ductura-tekst-1',paragraphs:s.paragraphs}}),
        ()=>{
          scoped??=textHistory(body,edits,parts);
@@ -128,18 +128,18 @@ const Izvoz12=(()=>{
      const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
      const files=codeFiles(media);
      if(files){
-       add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
-         async()=>{const done=await Promise.all(files.map(async f=>f.lazy?{name:f.name,body:await f.lazy()}:f));return {kind:'code',title:'Kôd · list '+n,data:{files:done},assets:[{name:'kod.ipynb',type:'application/x-ipynb+json',bytes:utf8(Labs.ipynb(done))}]};},events);
+       add('Skice, modeli i kôd','code','Kôd: '+files.map(f=>f.name).join(', '),
+         async()=>{const done=await Promise.all(files.map(async f=>f.lazy?{name:f.name,body:await f.lazy()}:f));return {kind:'code',title:'Kôd: list '+n,data:{files:done},assets:[{name:'kod.ipynb',type:'application/x-ipynb+json',bytes:utf8(Labs.ipynb(done))}]};},events);
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
-       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':''),
+       add('Skice, modeli i kôd',model?'model':'image',(model?'Model, list '+n:'Studio, list '+n)+(label?', „'+label+'”':'')+(model?' (snimka 3D prikaza)':''),
          async()=>{
            const data={source:source(media)};
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:(model?'Model':'Studio')+' · list '+n,data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
+           return {kind:model?'model':'image',title:(model?'Model':'Studio')+', list '+n,data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
          },events);
      }else{
-       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
+       const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF, stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis, list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv,
          async()=>{
            await Media.load({strokes:list});
@@ -160,7 +160,7 @@ const Izvoz12=(()=>{
      for(const [id,p] of live){
        if(p.kind==='text'){
          const title=p.text.split('\n')[0].replace(/\s+/g,' ').trim().slice(0,60)||'Bilješka';
-         add('Platno','text','Bilješka s platna · „'+title+'”',async()=>({kind:'text',title,data:{format:'ductura-tekst-1',paragraphs:p.text.split('\n').filter(t=>t.trim()).map(text=>({style:'p',text}))}}),ops(id));
+         add('Platno','text','Bilješka s platna: „'+title+'”',async()=>({kind:'text',title,data:{format:'ductura-tekst-1',paragraphs:p.text.split('\n').filter(t=>t.trim()).map(text=>({style:'p',text}))}}),ops(id));
        }else if(p.kind==='line'){
          add('Platno','ink','Rukopis s platna',async()=>{
            const one=[{op:'add',id,item:{...p,x:0,y:0,r:0,k:1}}];
@@ -168,9 +168,9 @@ const Izvoz12=(()=>{
          },ops(id));
        }else if(p.pro){
          const m={kind:'pro10',mode:p.pro.mode,state:p.pro.state};
-         add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async()=>{
+         add('Platno','model','Model s platna: '+name10(p.pro.mode)+' (snimka 3D prikaza)',async()=>{
            const data={source:source(m)},g=await geometry(m);if(g)data.geometry=g;
-           return {kind:'model',title:name10(p.pro.mode)+' · model',data,assets:[pngAsset('snimka.png',p.src)]};
+           return {kind:'model',title:name10(p.pro.mode)+', model',data,assets:[pngAsset('snimka.png',p.src)]};
          },ops(id));
        }else if(p.src){
          add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:p.kind==='image'?'Fotografija':'Skica s platna',data:{},assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id));
@@ -190,10 +190,10 @@ const Izvoz12=(()=>{
    for(const row of rows){
      const label=row.textScope?.[0]?.style.startsWith('h')?row.textScope[0].text:row.label;
      const {total}=scope(row),name=label.length>42?label.slice(0,41)+'…':label;
-     if(total>limit)notes.push(name+' · Djelomična povijest. Uključeno je posljednjih 50.000 od '+total.toLocaleString('hr-HR')+' događaja.');
-     else notes.push(name+' · '+(total?plural(total,'događaj','događaja','događaja').replace(/^\d+/,total.toLocaleString('hr-HR')):'bez povijesti'));
+     if(total>limit)notes.push(name+': Djelomična povijest. Uključeno je posljednjih 50.000 od '+total.toLocaleString('hr-HR')+' događaja.');
+     else notes.push(name+': '+(total?plural(total,'događaj','događaja','događaja').replace(/^\d+/,total.toLocaleString('hr-HR')):'bez povijesti'));
    }
-   return notes.join(' • ');
+   return notes.join(' ');
  }
  async function events(d,row){
    const project=await tag('prj_',d.family||d.id),variant=await tag('var_',d.id),key=(await tag('',row.label)).slice(0,8);
@@ -256,7 +256,7 @@ function izvoz12(d=doc){
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
      ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';
    look.disabled=save.disabled=!n;
-   status.textContent=n?(hc.checked?Izvoz12.summary(selected):'Odabrano · '+Izvoz12.plural(n,'blok','bloka','blokova')):'Odaberi blokove koje želiš uvesti u Ducturu.';
+   status.textContent=n?(hc.checked?Izvoz12.summary(selected):'Odabrano: '+Izvoz12.plural(n,'blok','bloka','blokova')):'Odaberi blokove koje želiš uvesti u Ducturu.';
  }
  async function pack(){
    if(packed)return packed;
@@ -282,17 +282,17 @@ function izvoz12(d=doc){
  function show(p){
    preview.replaceChildren();preview.hidden=false;
    const files=DucturaPaket.list(p.bytes);
-   el('strong',p.name+' · '+Izvoz12.size(p.bytes.length),preview);
+   el('strong',p.name+', '+Izvoz12.size(p.bytes.length),preview);
    el('small',hc.checked?Izvoz12.summary(chosen()):'Samo odabrani blokovi bez povijesti.',preview);
    const more=el('details','',preview);el('summary','Datoteke u paketu ('+files.length+')',more);
    const table=el('div','',more,'izFiles12');
    for(const f of files){el('code',f.name,table);el('span',Izvoz12.size(f.size),table);}
 
-   status.textContent='Za izvoz · '+Izvoz12.plural(chosen().length,'blok','bloka','blokova')+importLimitHint(p);
+   status.textContent='Za izvoz: '+Izvoz12.plural(chosen().length,'blok','bloka','blokova')+importLimitHint(p);
  }
  function store(p){
    download(new Blob([p.bytes],{type:'application/zip'}),p.name);
-   status.textContent='Spremljeno · '+p.name+' · '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.'+importLimitHint(p);
+   status.textContent='Spremljeno: '+p.name+', '+Izvoz12.size(p.bytes.length)+'. Uvezi ga u svoj rad u Ducturi.'+importLimitHint(p);
  }
  changed();
 }

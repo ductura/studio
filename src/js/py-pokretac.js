@@ -119,7 +119,7 @@ const PyPokretac=(()=>{
     if(!t.redci.length)continue;
     const st=db.prepare('INSERT INTO '+ime(t.ime)+' VALUES ('+t.stupci.map(()=>'?').join(',')+')');
     db.exec('BEGIN');for(const r of t.redci)st.run(r);db.exec('COMMIT');st.free();
-    salji({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+' · '+t.redci.length+' redaka'});
+    salji({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+', '+t.redci.length+' redaka'});
    }
    return db;
   }
@@ -142,7 +142,7 @@ const PyPokretac=(()=>{
       const n=db.exec('SELECT total_changes()')[0].values[0][0]-prije;
       const m=/^\w+(?:\s+(?:TEMP|TEMPORARY|UNIQUE|TABLE|VIEW|INDEX|TRIGGER)\b)*/i.exec(p.kod.slice(mjesto));
       const rijec=(m?m[0]:'Naredba').toUpperCase().replace(/\s+/g,' ');
-      salji({t:'ispis',v:'o',s:rijec+(/^(INSERT|UPDATE|DELETE|REPLACE|WITH)/.test(rijec)?' · promijenjeno redaka: '+n:' · izvršeno')});
+      salji({t:'ispis',v:'o',s:rijec+(/^(INSERT|UPDATE|DELETE|REPLACE|WITH)/.test(rijec)?', promijenjeno redaka: '+n:', izvršeno')});
      }
     }
     db.close();

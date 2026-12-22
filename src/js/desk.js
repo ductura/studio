@@ -86,7 +86,7 @@ function openDesk(){
  const left=el('div','',box,'previewCol');
  const holder=el('div','',left,'itemView');
  const canvas=el('canvas','',holder);const density=innerWidth<620?1:2;canvas.width=600*density;canvas.height=360*density;
- canvas.setAttribute('aria-label',titleFor[kind]+' · pregled');
+ canvas.setAttribute('aria-label',titleFor[kind]+', pregled');
  const context=canvas.getContext('2d');
  const form=el('div','',box,'deskForm');
  const statement=el('small','',left,'itemCaption');
@@ -173,7 +173,7 @@ function openDesk(){
    doc.strokes.push(...additions);
    if(base){doc.pages=Papers.ids(doc);selectPaper(n);}
    redo.length=0;plan();resize();refreshArt(paperID);storeDoc();
-   toast('Spremljeno u povijest · skica '+n);
+   toast('Spremljeno u povijest, skica '+n);
  },'primary',footer);
  const marked=existing&&Papers.strokes(doc,paperID).some(s=>!s.media);
  el('small',marked?'Izvoz iz alata uključuje izvorni sadržaj bez rukopisa i brisanja. Za završni prikaz koristi PNG.':kind==='model'?'U povijest se sprema potvrđeni prikaz.':'Potvrdom se lokalno spremaju i promjene unutar faze.',footer);

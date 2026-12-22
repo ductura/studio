@@ -235,7 +235,7 @@ try {
     await kod.fill('CREATE TABLE a(x INTEGER PRIMARY KEY);\nINSERT INTO a VALUES (1),(2);\n-- komentar\nSELECT x\n  FORM a;');
     await gumb('Pokreni').click(); await page.locator('.pyGreska strong').waitFor();
     assert.match(await page.locator('.pyGreska').innerText(), /^Redak 5: SQL: near "a"|^Redak 5: SQL: near "FORM"/);
-    assert.match(await ispis.innerText(), /INSERT · promijenjeno redaka: 2/);
+    assert.match(await ispis.innerText(), /INSERT, promijenjeno redaka: 2/);
     await kod.fill('INSERT INTO ispiti VALUES (9,"x",1,2);\nSELECT * FROM nema;');
     await gumb('Pokreni').click(); await page.waitForFunction(() => /^Redak 2/.test(document.querySelector('.pyGreska').textContent));
     assert.match(await page.locator('.pyGreska').innerText(), /^Redak 2: SQL: no such table: nema\s+Tablica nema ne postoji/);

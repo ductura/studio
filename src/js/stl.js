@@ -133,14 +133,14 @@ const Stl=(()=>{
 async function readStl(file){
  if(file.size>Stl.LIMIT.bytes)throw Stl.tooBig();
  const r=Stl.read(await file.arrayBuffer());
- return {mesh:r.mesh,warning:Stl.warning(r),text:r.mesh.faces.length.toLocaleString('hr-HR')+' trokuta · '+Stl.sizeText(r.size)+(r.skipped?' · izostavljeno trokuta bez površine: '+r.skipped:'')+' · STL ne zapisuje jedinicu, mjere se čitaju kao milimetri'};
+ return {mesh:r.mesh,warning:Stl.warning(r),text:r.mesh.faces.length.toLocaleString('hr-HR')+' trokuta, '+Stl.sizeText(r.size)+(r.skipped?', izostavljeno trokuta bez površine: '+r.skipped:'')+', STL ne zapisuje jedinicu, mjere se čitaju kao milimetri'};
 }
 // Izvoz modela iz 3D prikaza (m) ili popisa ploha ({faces}); scale je nazivnik mjerila. Vraća poruku za sučelje.
 async function saveStl(m,{scale=1,name='Model'}={}){
  const mesh=m.faces?null:Mesh.create(m);
  const file=Stl.write(mesh?mesh.faces.map(f=>f.map(i=>mesh.vertices[i])):m.faces,{scale,whole:m.shape==='obj'});
  download(new Blob([file.buffer],{type:'model/stl'}),name+'.stl');
- const text='STL je izvezen · '+Stl.sizeText(file.size)+(scale>1?' u mjerilu 1 : '+scale:'')+'. '+Stl.warning(file);
+ const text='STL je izvezen: '+Stl.sizeText(file.size)+(scale>1?' u mjerilu 1 : '+scale:'')+'. '+Stl.warning(file);
  toast(text.trim());return text.trim();
 }
 if(typeof module!=='undefined')module.exports=Stl;

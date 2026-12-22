@@ -52,10 +52,10 @@ function updateInfo(){
  $('docTitle').textContent=S.doc===sample?'Moji projekti':S.doc.name;
  $('trackTitle').textContent=solo?'Samo skica '+solo:S.doc===sample?'Reprodukcija primjera':S.doc.edits?.length&&S.doc.strokes.length?'Tekst i skica':S.doc.edits?.length?'Reprodukcija teksta':'Reprodukcija';
  const events=solo?S.timeline.parts.length:S.doc.strokes.length;
- $('count').textContent=S.doc===sample?'':S.doc.strokes.some(s=>s.media)?'Promjene · '+events:displayCount(events);
+ $('count').textContent=S.doc===sample?'':S.doc.strokes.some(s=>s.media)?'Promjene: '+events:displayCount(events);
  let msg=S.doc===sample?'':memory.has(S.doc.id)?'Samo u ovoj kartici':pending.has(S.doc.id)?'Spremanje…':docs.has(S.doc.id)?icon('check')+'Spremljeno na uređaju':'Samo na uređaju';
  $('saveState').innerHTML=msg;
- if(watcher||mirror)$('saveState').textContent=watcher?'Connect · praćenje':'Connect · kopiranje';
+ if(watcher||mirror)$('saveState').textContent=watcher?'Connect, praćenje':'Connect, kopiranje';
  $('tip').hidden=S.doc!==sample||(S.review&&S.position<S.timeline.end)||S.playing||document.body.classList.contains('focus');
  $('reviewActions').hidden=!S.review||S.playing||S.doc===sample;
  const past=S.review&&S.position<S.timeline.end;
@@ -86,7 +86,7 @@ function applyTools(){
  }
  document.documentElement.style.setProperty('--selectedInk',pigment||colors()[options.colors.pen]);
  document.documentElement.style.setProperty('--markInk',colors()[options.colors.marker]);
- $('width').title=toolNames[S.tool]+' · '+options.widths[S.tool]+' px';
+ $('width').title=toolNames[S.tool]+', '+options.widths[S.tool]+' px';
  $('speed').firstChild.textContent=speedLabel(S.rate);
  $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(S.rate));
  $('loop').setAttribute('aria-pressed',String(S.repeat));

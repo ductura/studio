@@ -10,10 +10,10 @@ const viewButtons=[...document.querySelectorAll('#modes button')];
 const countWords=n=>n+' '+(n%10===1&&n%100!==11?'riječ':'riječi');
 const textOf=Versions.bodyText;
 function noteSummary(d){
- const parts=[];if(d.board?.length)parts.push('Platno · '+d.board.length);
+ const parts=[];if(d.board?.length)parts.push('Platno: '+d.board.length);
  if(d.body)parts.push(countWords(Draft.words(textOf(d.body))));
  if(d.strokes.length){const num=Papers.ids(d).length;parts.push(num>1?num+' '+(num%10>=2&&num%10<=4&&!([12,13,14].includes(num%100))?'skice':'skica'):d.strokes.some(s=>s.media)?'promjene '+d.strokes.length:displayCount(d.strokes.length));}
- return parts.join(' · ')||'Bez sadržaja';
+ return parts.join(', ')||'Bez sadržaja';
 }
 function changeView(name){
  if(T.view===name)return;
@@ -324,7 +324,7 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
  if(!all.length&&!source.strokes.length){toast('Za prijenos odaberi trenutak s tekstom ili crtežom.');return;}
  const list=subset?selected:all;
  const box=Kuke.modal('Pripremi za Ducturu','transfer');
- if(review&&position<timeline.end)el('div','Prikaz na '+displayTime(position)+' · bez kasnijih izmjena',box,'momentLabel');
+ if(review&&position<timeline.end)el('div','Prikaz na '+displayTime(position)+', bez kasnijih izmjena',box,'momentLabel');
  const flags=[],pictures=[];
  let snapshot=[];
  if(list.length){
@@ -382,7 +382,7 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
     snapshot=list.filter((_,i)=>flags[i].checked);
     if(!subset)toolbar.lastChild.textContent=flags.every(f=>f.checked)?'Odznači sve':'Odaberi sve';
     const marked=pictures.filter(p=>p.include.checked).length;
-    tally.textContent=countWords(Draft.words(snapshot.map(Draft.plain).join(' ')))+(marked?' · odabrane skice '+marked:'')+' · bez povijesti izmjena';
+    tally.textContent=countWords(Draft.words(snapshot.map(Draft.plain).join(' ')))+(marked?', odabrane skice '+marked:'')+', bez povijesti izmjena';
     saveButton.disabled=copy.disabled=snapshot.length===0;
   }
   sync();
@@ -434,7 +434,7 @@ function exportNote(){
    if(Papers.strokes(source,n).some(s=>s.tool==='eraser'))el('small','Nakon uporabe gumice dostupan je samo izvoz crteža kao PNG. SVG i DXF bi zadržali obrisane linije.');
    else{
      opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
-     opt('measureSet','Nacrt za CAD (.dxf)','Stvarne mjere u milimetrima, slojevi i kote'+(doc.studio==='arch'?' · natpisi za 1 : '+(doc.ratio||50):''),()=>{close();saveDxf(source,n);});
+     opt('measureSet','Nacrt za CAD (.dxf)','Stvarne mjere u milimetrima, slojevi i kote'+(doc.studio==='arch'?', natpisi za 1 : '+(doc.ratio||50):''),()=>{close();saveDxf(source,n);});
    }
  }
  if(doc.body||doc.strokes.length||doc.edits?.length||doc.board?.length||doc.links?.length||doc.audit?.length){

@@ -206,7 +206,7 @@ const StatIzvjestaj=(()=>{
  const ANALYSES={
   desc(s,w){
    const y=s.y.map(i=>s.vars[i]),g=s.g===-1?null:s.vars[s.g],rows=[],more=[],parts=[],notes=[];
-   for(const v of y)for(const p of g?split(v,g).groups.map(q=>({name:v.name+' · '+q.name,x:q.x})):[{name:v.name,x:J.column(v).filter(a=>a!==null)}]){
+   for(const v of y)for(const p of g?split(v,g).groups.map(q=>({name:v.name+', '+q.name,x:q.x})):[{name:v.name,x:J.column(v).filter(a=>a!==null)}]){
     if(!p.x.length)continue;
     const d=J.describe(p.x),c=a=>cell(a,w.n(a));parts.push({...p,v});rows.push(statRow(w,p.name,p.x));
     more.push([p.name,c(d.min),c(d.q1),c(d.q3),c(d.max),cell(d.skew,w.z(d.skew)),cell(d.kurt,w.z(d.kurt))]);
@@ -230,7 +230,7 @@ const StatIzvjestaj=(()=>{
    const sentence=['Najčešća je vrijednost „'+label(v,top.value)+'” ('+w.join(I('n')+' = '+top.n,w.n(top.share*100,1)+' %')+'). Broj slučajeva s podatkom: '+x.length+'.'];
    const lost=v.x.length-x.length;if(lost)notes.push(note('info','Bez podatka: '+lost+'. Postoci su računati od slučajeva s podatkom.'));
    if(f.filter(q=>q.n===top.n).length>1)notes.push(note('info','Više vrijednosti ima istu najveću frekvenciju.'));
-   return {tables:[table('Frekvencije · '+v.name,['Vrijednost','n','Postotak','Kumulativno'],f.map(q=>[label(v,q.value),cell(q.n,String(q.n)),pct(q.share),pct(q.cum)]))],sentence,notes,chart:{kind:'bars',bars:f.map(q=>({name:label(v,q.value),v:q.n})),axis:v.name}};
+   return {tables:[table('Frekvencije: '+v.name,['Vrijednost','n','Postotak','Kumulativno'],f.map(q=>[label(v,q.value),cell(q.n,String(q.n)),pct(q.share),pct(q.cum)]))],sentence,notes,chart:{kind:'bars',bars:f.map(q=>({name:label(v,q.value),v:q.n})),axis:v.name}};
   },
   norm(s,w){
    const v=s.vars[s.y[0]],parts=s.g===-1?[{name:v.name,x:J.column(v).filter(a=>a!==null)}]:split(v,s.vars[s.g]).groups,notes=[],rows=[],sentence=[];
@@ -243,7 +243,7 @@ const StatIzvjestaj=(()=>{
    if(!rows.length)stop('Nema skupine s najmanje tri različite vrijednosti.');
    notes.push(note('info','Neznačajan rezultat ne potvrđuje normalnost. S malo podataka test je slab, a s puno podataka značajna postaju i nevažna odstupanja. Uvijek pogledaj Q-Q dijagram.'));
    const f=parts.find(p=>p.x.length>2);
-   return {tables:[table('Shapiro-Wilkov test',['','n','W','p','Asimetrija','Spljoštenost'],rows)],sentence,notes,chart:{kind:s.o.chart?'hist':'qq',x:f.x,axis:parts.length>1?v.name+' · '+f.name:v.name}};
+   return {tables:[table('Shapiro-Wilkov test',['','n','W','p','Asimetrija','Spljoštenost'],rows)],sentence,notes,chart:{kind:s.o.chart?'hist':'qq',x:f.x,axis:parts.length>1?v.name+', '+f.name:v.name}};
   },
   t1(s,w){
    const v=s.vars[s.y[0]],x=J.column(v).filter(a=>a!==null),r=J.tOne(x,s.o.mu),notes=[],lost=v.x.length-x.length;missing(notes,lost);

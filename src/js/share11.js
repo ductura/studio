@@ -35,7 +35,7 @@ const Share11=(()=>{
      else throw Error('not a rendered frame');
      return '<section>'+visible+'</section>';
    });
-   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title+' · Ductura</title><style>*{box-sizing:border-box}body{max-width:880px;padding:0 clamp(16px,4vw,36px) 25px;margin:auto;background:#111314;color:#eeeae2;font:17px/1.6 system-ui,sans-serif;color-scheme:dark}header{font-weight:500;letter-spacing:-.02em;color:#d9bd89;padding:18px 0;font-size:15px}h1{font:normal clamp(27px,4.2vw,41px)/1.12 Georgia,serif;margin:0 0 16px}section{border-top:1px solid #fff2;padding:16px 0}img{display:block;width:100%;margin:auto;border-radius:12px;max-height:85vh;object-fit:contain}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}@media print{body{color:black;background:white}img{break-inside:avoid}}</style></head><body><header>Ductura</header><main><h1>'+title+'</h1>'+sections.join('')+'</main></body></html>';
+   return '<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><title>'+title+', Ductura</title><style>*{box-sizing:border-box}body{max-width:880px;padding:0 clamp(16px,4vw,36px) 25px;margin:auto;background:#111314;color:#eeeae2;font:17px/1.6 system-ui,sans-serif;color-scheme:dark}header{font-weight:500;letter-spacing:-.02em;color:#d9bd89;padding:18px 0;font-size:15px}h1{font:normal clamp(27px,4.2vw,41px)/1.12 Georgia,serif;margin:0 0 16px}section{border-top:1px solid #fff2;padding:16px 0}img{display:block;width:100%;margin:auto;border-radius:12px;max-height:85vh;object-fit:contain}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}@media print{body{color:black;background:white}img{break-inside:avoid}}</style></head><body><header>Ductura</header><main><h1>'+title+'</h1>'+sections.join('')+'</main></body></html>';
  }
  // Build final results exclusively from the present work. An earlier edition
  // and an interactive model can include content not visible on the final sheet.
@@ -48,7 +48,7 @@ const Share11=(()=>{
    const add=(name,items)=>rows.push({name,items});
    for(const [i,v] of (d.editions||[]).entries()){
      for(const [j,s] of v.slides.entries()){
-       const name='Izdanje '+(i+1)+' · Faza '+(j+1);
+       const name='Izdanje '+(i+1)+', Faza '+(j+1);
        const items=Curate10.choices({body:'',strokes:[],editions:[{slides:[s]}]});
        if(items.length)add(name,()=>items);
      }
@@ -57,7 +57,7 @@ const Share11=(()=>{
      add('Sesija '+(i+1),()=>current(Versions.at(d,line,g.end)));
    }
    for(const [i,m] of (d.bookmarks||[]).entries()){
-     add('Platno · '+(m.name||'Oznaka '+(i+1)),()=>current({body:'',strokes:[],board:d.board.slice(0,m.at)}));
+     add('Platno: '+(m.name||'Oznaka '+(i+1)),()=>current({body:'',strokes:[],board:d.board.slice(0,m.at)}));
    }
    return {rows,line};
  }
@@ -159,7 +159,7 @@ function share11(d=doc){
      const review=el('div','',screen,'shReview11');
      el('h3','Zahtjev za uvid',review);
      el('p','Ovo je samo zahtjev. Student će nakon tvoje potvrde još jednom odlučiti želi li ti dati cijelu kopiju.',review);
-     el('small','Vrijedi do '+date(req.expires)+' · SHA-256',review);el('code',req.sha,review);
+     el('small','Vrijedi do '+date(req.expires)+', SHA-256',review);el('code',req.sha,review);
      const lab=el('label','',review,'shCheck11'),yes=el('input','',lab);yes.type='checkbox';
      el('span','Prihvaćam uvid u ovu verziju, uključujući nacrte, privatne komentare i obrisane dijelove.',lab);
      const save=button(review,'Izvezi prihvat',()=>{
@@ -204,9 +204,9 @@ function share11(d=doc){
    function source(label,count,make){
       const wrap=el('div','',controls,'shStep11');controls.insertBefore(wrap,area);
       const badge=el('span',label,wrap),go=button(wrap,'Dodaj',()=>add(label+slider.value,badge.textContent,make(+slider.value)));
-      go.setAttribute('aria-label','Dodaj · '+label);
+      go.setAttribute('aria-label','Dodaj: '+label);
       const slider=el('input','',wrap);slider.type='range';slider.min=1;slider.max=count;slider.value=Math.ceil(count/2);slider.setAttribute('aria-label',label);
-      slider.oninput=()=>{badge.textContent=label+' · '+slider.value+' / '+count;};slider.oninput();
+      slider.oninput=()=>{badge.textContent=label+', '+slider.value+' / '+count;};slider.oninput();
    }
    if(phases){
       const {rows,line}=Share11.phases(copy);
@@ -227,7 +227,7 @@ function share11(d=doc){
    }
    async function show(){
       const id=++renderId,total=choices.filter(q=>q.chosen).length;
-      warn.textContent='';counter.textContent='Odabrano · '+total;
+      warn.textContent='';counter.textContent='Odabrano: '+total;
       get.disabled=true;get.onclick=null;
       if(!total){blank('Ništa nije odabrano',phases?'Dodaj fazu kako bi provjerio što bi nastavnik vidio.':'Označi barem jedan sadržaj za pregled.','file');return;}
       blank('Pripremam prikaz…','', 'file');
@@ -246,7 +246,7 @@ function share11(d=doc){
  }
  async function full(){
    const id=renderId;
-   intro('Puna kopija rada','Najprije preuzmi zahtjev bez sadržaja rada. Nastavnik ga otvara pod „Privatno” i vraća datoteku prihvata.');
+   intro('Puna kopija rada','Najprije izvezi zahtjev bez sadržaja rada. Nastavnik ga otvara pod „Privatno” i vraća datoteku prihvata.');
    el('p','Puna kopija može otkriti obrisani tekst, skrivene slojeve, komentare, privatne odgovore i nacrte, povijest promjena, vremena te nazive povezanih datoteka.',controls,'shCaution11');
    blank('Učitavam sadržaj kopije…','', 'wave');
    note.textContent='Zahtjev vrijedi sedam dana za jednu verziju rada. Datoteke ne provjeravaju identitet sudionika. Otisak sam ne dokazuje autorstvo ni vrijeme nastanka.';
@@ -259,9 +259,9 @@ function share11(d=doc){
      el('p','Nastavnik dobiva nešifrirani JSON tek kada mu ga pošalješ. U Studiju ga može otvoriti kroz „Moji uređaji”, uvesti i reproducirati. Datoteku može pročitati i bez uvoza.',page);
      const list=el('div','',page,'shCounts11');
      for(const [name,n] of archive.counts){el('span',name,list);el('strong',String(n),list);}
-     el('small','Otisak sadržaja · SHA-256',page);el('code',archive.sha,page);
+     el('small','Otisak sadržaja (SHA-256)',page);el('code',archive.sha,page);
      const details=el('details','',page);
-     el('summary','Cijeli JSON izvoza · '+Math.ceil(archive.file.size/1000)+' kB',details);
+     el('summary','Cijeli JSON izvoza, '+Math.ceil(archive.file.size/1000)+' kB',details);
      const raw=el('textarea','',details);raw.readOnly=true;raw.wrap='off';raw.setAttribute('aria-label','Potpuni sadržaj datoteke');
      details.ontoggle=()=>raw.value=details.open?archive.raw:'';
      const actions=el('div','',controls,'shFlow11');
@@ -283,7 +283,7 @@ function share11(d=doc){
            if(d.demo11===true){
              const savedDemo=materialize11(d);if(!savedDemo)throw Error('save');
              d=savedDemo;
-             if(!current()){open(3);note.textContent='Primjer je spremljen. Provjeri novu kopiju pa preuzmi zahtjev.';return;}
+             if(!current()){open(3);note.textContent='Primjer je spremljen. Provjeri novu kopiju pa izvezi zahtjev.';return;}
            }
            const req=Share11.request(archive.sha);
            if(!d.id||d.demo11===true)throw Error('save');
@@ -315,7 +315,7 @@ function share11(d=doc){
            save.disabled=true;yes.onchange=()=>save.disabled=!yes.checked;
            button(actions,'Odustani',()=>open(0));
          });
-         button(actions,'Ponovno preuzmi zahtjev',()=>{
+         button(actions,'Ponovno izvezi zahtjev',()=>{
            if(!live(id)||!current()||!Share11.requested(pending(),archive.sha,saved)){stale();return;}
            send(Share11.message(saved,Share11.requestType),'Zahtjev.json');
          });

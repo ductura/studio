@@ -76,9 +76,9 @@ test('rukopis: sve točke kao polilinija, točkica kao kružnica, medij se presk
 
 test('naslov čuva hrvatska slova i ne može unijeti DXF kod', () => {
   const read = (name) => parse(N.write([shape('line', [0, 0], [4, 0])], 'tech', 50, name).text).of('TEXT')[0].get(1);
-  assert.equal(read('Čahura šipke, đak ŽĆ'), 'Čahura šipke, đak ŽĆ · mm');
-  assert.equal(read('a\r\n0\r\nEOF'), 'a 0 EOF · mm');
-  assert.equal(read('%%c \\U+0041 ^J'), '% %c /U+0041 ^ J · mm');
+  assert.equal(read('Čahura šipke, đak ŽĆ'), 'Čahura šipke, đak ŽĆ, mm');
+  assert.equal(read('a\r\n0\r\nEOF'), 'a 0 EOF, mm');
+  assert.equal(read('%%c \\U+0041 ^J'), '% %c /U+0041 ^ J, mm');
 });
 
 test('oznake su jedinstvene, vlasnici postoje, brisane crte i nepotpun lik ne lažu', () => {

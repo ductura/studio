@@ -40,7 +40,7 @@ function portfolioHtml(rows){
    if(!text&&!images.length)continue;
    sections.push('<section><h2>'+esc7(publicTitle)+'</h2>'+(text?'<p>'+esc7(text)+'</p>':'')+images.map(src=>'<img alt="Prikaz rada" src="'+esc7(src)+'">').join('')+'</section>');
  }
- return exportHtml12('Portfelj · Ductura','body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}@media print{body{color:black;background:white}section{margin-top:0}}','<header>Ductura · Portfelj</header>'+sections.join(''));
+ return exportHtml12('Portfelj, Ductura','body{background:#121314;color:#eee;margin:0 auto;width:min(88%,800px);font:18px/1.6 system-ui;padding:6vh 0}header{color:#dec18a;font-weight:600}h2{font:2em Georgia;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #fff3;margin-top:3em;break-after:page}img{max-width:100%;display:block;margin:20px auto;max-height:70vh}@media print{body{color:black;background:white}section{margin-top:0}}','<header>Ductura: Portfelj</header>'+sections.join(''));
 }
 function allNotes7(){
  const list=[...docs.values()].filter(d=>!d.trashed);
@@ -48,13 +48,13 @@ function allNotes7(){
  return list.sort((a,b)=>b.last-a.last);
 }
 function portfolio(){
- const box=modal('Moji radovi','portfolio');hubNav(box,'Portfelj');
+ const box=modal('Moji projekti','portfolio');hubNav(box,'Portfelj');
  const picked=new Set(),top=el('div','',box,'row');
  const sub=el('small','',top);
  const group=el('div','',top,'proButtons10');
  const pack=btn('Za ispis',()=>curate([...picked]),'minor',group);
  const bundle=btn('Predstavi radove',()=>curate10([...picked]),'primary',group);
- function sync(){sub.textContent='Odabrano · '+picked.size;bundle.disabled=pack.disabled=!picked.size;}sync();
+ function sync(){sub.textContent='Odabrano: '+picked.size;bundle.disabled=pack.disabled=!picked.size;}sync();
  const rows=allNotes7(),list=el('div','',box,'folioList');
  if(!rows.length){
    el('p','Radovi se pojavljuju ovdje nakon prve spremljene izmjene.',list);
@@ -64,7 +64,7 @@ function portfolio(){
    const tile=el('section','',list,'folioCard');
    const b=btn('',()=>{close();if(doc!==d)useDoc(d);if(d.board?.length)boardOpen();},'folioOpen',tile);
    thumb7(b,d);const info=el('span','',b);el('strong',(d.preferred10?'★ ':'')+d.name,info);
-   el('small',[fields[d.studio]?.title||'Bilježnica',d.project?.course,d.family?'Varijanta':'',noteSummary(d)].filter(Boolean).join(' · '),info);
+   el('small',[fields[d.studio]?.title||'Bilježnica',d.project?.course,d.family?'Varijanta':'',noteSummary(d)].filter(Boolean).join(', '),info);
    const actions=el('div','',tile,'row');
    const label=el('label','',actions);const check=el('input','',label);check.type='checkbox';check.setAttribute('aria-label','Uključi '+d.name);
    check.onchange=()=>{if(check.checked)picked.add(d);else picked.delete(d);sync();};el('span','Izvoz',label);
@@ -80,7 +80,7 @@ function portfolio(){
 function branch7(d){
  const b=modal('Nova varijanta','branch');
  el('p','Izvornik ostaje u portfelju. U varijanti možeš mijenjati tekst, skice i platno.',b);
- const title=el('input');title.type='text';title.value=uniqueTitle(d.name+' · varijanta');title.maxLength=60;title.setAttribute('aria-label','Naziv varijante');
+ const title=el('input');title.type='text';title.value=uniqueTitle(d.name+' (varijanta)');title.maxLength=60;title.setAttribute('aria-label','Naziv varijante');
  btn('Otvori varijantu',async()=>{
    if(!title.value.trim())return;
    const copy=Object.assign(newDoc(false),structuredClone(payload(d)),{family:d.family||d.id,name:uniqueTitle(title.value.trim())});
@@ -119,7 +119,7 @@ async function curate(rows){
  const update=()=>{
    const count=choices.filter(c=>c.checked).length;
    save.disabled=!count;
-   status.textContent=choices.length?'Odabrano za izvoz · '+count+' od '+choices.length:'Nema teksta ni slika za ispis.';
+   status.textContent=choices.length?'Odabrano za izvoz: '+count+' od '+choices.length:'Nema teksta ni slika za ispis.';
  };
  function choice(label){
    const line=el('label','',area),c=el('input','',line);c.type='checkbox';
@@ -129,7 +129,7 @@ async function curate(rows){
    for(const [index,d] of rows.entries()){
      const text=plain7(d),canvases=await images7(d,1500);
      if(!active())return;
-     el('h3',d.name,area);el('small','Privatni naziv · vidiš samo ti',area);
+     el('h3',d.name,area);el('small','Privatni naziv, vidiš samo ti',area);
      if(!text&&!canvases.length){el('p','Nema teksta ni slika za ispis.',area);continue;}
      const fallback='Rad '+(index+1);
      const title=el('input','',el('label','Javni naslov',area,'deskLabel'));title.type='text';title.maxLength=90;title.placeholder=fallback;
@@ -201,6 +201,6 @@ function templates(preset=null){
 function assignment7(){
  const p=doc.project;if(!p)return;
  modal(doc.name,'assignment');
- el('small',[classes7[p.area],p.course].filter(Boolean).join(' · '));el('p',p.brief||'Zadatak bez dodatne upute.');
+ el('small',[classes7[p.area],p.course].filter(Boolean).join(', '));el('p',p.brief||'Zadatak bez dodatne upute.');
  btn('Nastavi u studiju',()=>{close();assigned10(doc);});
 }

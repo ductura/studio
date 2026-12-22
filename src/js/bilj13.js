@@ -47,7 +47,7 @@ const Bilj13=(()=>{
    for(const x of local())rows.push([x,await size(x)]);
    rows.sort((a,b)=>b[1]-a[1]);
    if(!list.isConnected)return;
-   for(const [x,n] of rows.slice(0,8)){el('small',x.name+' · '+mb(n)+(x.trashed?' · u košu':''),list);}
+   for(const [x,n] of rows.slice(0,8)){el('small',x.name+', '+mb(n)+(x.trashed?', u košu':''),list);}
  }
  const quota2=d=>{lastQuota=0;quota(d);};
  function retry(){
@@ -116,7 +116,7 @@ const Bilj13=(()=>{
    for(const q of rows){
      const box=el('div','',list,'copy8');
      el('strong',q.name||'Rad bez naziva',box,'name8');
-     el('small',(reasons[q.reason]||'Zapis je oštećen.')+' · '+new Date(q.at).toLocaleString('hr-HR'),box);
+     el('small',(reasons[q.reason]||'Zapis je oštećen.')+', '+new Date(q.at).toLocaleString('hr-HR'),box);
      btn('Izvezi sirovi zapis',()=>download(new Blob([rawJson(q)],{type:'application/json'}),'sirovi-zapis-'+String(q.id).slice(0,8)+'.json'),'minor',box);
      btn('Ukloni zapis',async()=>{
        if(!confirm('Trajno ukloniti ovaj nečitljivi zapis s uređaja? Prvo ga izvezi ako ti treba.'))return;
@@ -181,7 +181,7 @@ const Bilj13=(()=>{
        blobs.push(new File([blob],name,{type:blob.type}));
      }
      if(!show.isConnected||!dialog.open)return;
-     status.textContent='Spremno · '+count+' radova · '+mb(blobs.reduce((n,f)=>n+f.size,0))+(blobs.length>1?' · '+blobs.length+' datoteke':'');
+     status.textContent='Spremno: '+count+' radova, '+mb(blobs.reduce((n,f)=>n+f.size,0))+(blobs.length>1?', '+blobs.length+' datoteke':'');
      show.disabled=false;
      for(const f of blobs)btn('Izvezi '+(blobs.length>1?f.name:'šifriranu kopiju'),()=>{download(f,f.name);},'primary',links);
    }catch(e){status.textContent=e.message==='limit'?'Jedan rad prelazi 40 MB pa se ne može staviti u kopiju bilježnice. Izvezi ga zasebno.':'Ovaj preglednik ne podržava šifriranje. Koristi noviji preglednik.';}
@@ -280,8 +280,8 @@ const Bilj13=(()=>{
        area.replaceChildren();
        el('p','Pregled kopije: '+rows.length+' radova.',area);
        const box=el('div','',area,'copy8');
-       el('small','Novo: '+n('novo')+' · Varijante postojećih: '+n('varijanta')+' · Već na uređaju: '+n('isto')+' · Neispravno: '+n('neispravno'),box);
-       for(const r of rows.slice(0,12))el('small',(r.page?.name||'Neispravan zapis')+' · '+r.state+(r.page?' · '+noteSummary(r.page):''),box);
+       el('small','Novo: '+n('novo')+', varijante postojećih: '+n('varijanta')+', već na uređaju: '+n('isto')+', neispravno: '+n('neispravno'),box);
+       for(const r of rows.slice(0,12))el('small',(r.page?.name||'Neispravan zapis')+', '+r.state+(r.page?', '+noteSummary(r.page):''),box);
        if(rows.length>12)el('small','… i još '+(rows.length-12),box);
        const go=btn('Uvezi',async()=>{
          go.disabled=true;

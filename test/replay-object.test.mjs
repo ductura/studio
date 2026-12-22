@@ -19,8 +19,8 @@ test('izbornik objekata uključuje uklonjene objekte i odvaja istoimene tekstove
   const original = JSON.stringify(rows);
   const index = replay.objectIndex(rows);
   assert.deepEqual(JSON.parse(JSON.stringify(index)), [
-    { key: 'object:a', name: '1. Tekst · Prvi nacrt', steps: 3, removed: true },
-    { key: 'object:b', name: '2. Tekst · Prvi nacrt', steps: 1, removed: false },
+    { key: 'object:a', name: '1. Tekst, Prvi nacrt', steps: 3, removed: true },
+    { key: 'object:b', name: '2. Tekst, Prvi nacrt', steps: 1, removed: false },
   ]);
   assert.equal(JSON.stringify(rows), original);
   assert.equal(replay.timeline(replay.objectHistory(rows, index[0].key)).rows.at(-1).v.op, 'drop');

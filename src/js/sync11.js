@@ -188,12 +188,12 @@ function syncBind11(d,handle,accepted){
    const status=syncStatus11(d);
    if(x.badge){
      x.badge.dataset.state=v.stage;
-     x.badge.title='Sinkronizacija · '+status;
+     x.badge.title='Sinkronizacija: '+status;
      x.badge.setAttribute('aria-label',x.badge.title);
      x.badge.querySelector('span').textContent=status;
    }
    if(syncPane11?.root.isConnected&&dialog.open&&syncPane11.d===d)syncPane11.paint();
-   else if(v.stage!==x.last&&['incoming','conflict','error'].includes(v.stage))toast('Sinkronizacija · '+status+'. Otvori prijenos za pregled.');
+   else if(v.stage!==x.last&&['incoming','conflict','error'].includes(v.stage))toast('Sinkronizacija: '+status+'. Otvori prijenos za pregled.');
    x.last=v.stage;
  }
  x.flow=Sync11.state({handle,snapshot:()=>sealedNote(d),active:alive,update});
@@ -257,7 +257,7 @@ function sync11(d=doc){
      const remote=await x.flow.accept();
      if(!active()||x!==syncLink11)return;
      const p=Object.assign(newDoc(false),Papers.pack(remote.data));
-     p.name=uniqueTitle(p.name.trim().slice(0,40)+' · s uređaja');
+     p.name=uniqueTitle(p.name.trim().slice(0,40)+' (s uređaja)');
      if(hasData()){
        if(typeof setParent11==='function')setParent11(p,d,remote.modified,'Uvoz s uređaja');
        else p.family=d.family||d.id;
@@ -277,7 +277,7 @@ function sync11(d=doc){
  function summary(label,item,stamp,parent){
    const col=el('div','',parent);el('small',label,col);el('strong',item.name,col);
    if(stamp)el('small',time(stamp),col);
-   el('small','Izmjene teksta · '+(item.edits?.length||0)+'\nPotezi i prikazi · '+item.strokes.length+'\nPlatno · '+(item.board?.length||0)+'\nObrane · '+(item.editions?.length||0),col);
+   el('small','Izmjene teksta: '+(item.edits?.length||0)+'\nPotezi i prikazi: '+item.strokes.length+'\nPlatno: '+(item.board?.length||0)+'\nObrane: '+(item.editions?.length||0),col);
    return col;
  }
  function compare(x,v){
@@ -317,7 +317,7 @@ function sync11(d=doc){
    badge.textContent=syncStatus11(d)||'Lokalno';
    if(x&&x.d!==d){
      heading('Povezan je drugi rad');
-     el('p',x.d.name+' · '+x.handle.name,main);
+     el('p',x.d.name+', '+x.handle.name,main);
      offer('Otvori postavke veze',()=>sync11(x.d));
      offer('Zaustavi sinkronizaciju',syncStop11);
      return;
@@ -352,7 +352,7 @@ function sync11(d=doc){
    }else if(v.enabled){
      heading('Sinkronizacija je uključena');
      el('p',v.dirty?'Zadnje izmjene čekaju spremanje. Drži karticu otvorenom.':'Nema izmjena na čekanju.',main);
-     if(v.readAt)el('small','Zadnja provjera · '+time(v.readAt),main);
+     if(v.readAt)el('small','Zadnja provjera: '+time(v.readAt),main);
      el('small','Provjeravam vidljivu karticu svakih devet sekundi. Uređuj na jednom uređaju odjednom. Prije prelaska provjeri je li kopiranje završeno i je li mapa ažurirana.',main);
      offer('Provjeri sada',()=>x.check(true)).disabled=v.busy;
    }else el('p','Provjeravam otiske…',main);
@@ -360,8 +360,8 @@ function sync11(d=doc){
  }
  function qr(){
    const p=modal('Prijenos QR kodom','sync11');
-   el('p','Na računalu preuzmi privatnu JSON kopiju i otvori je u dodatku Ductura Connect. Odaberi prijenos QR kodom i svoju privatnu Wi-Fi mrežu.',p);
-   el('p','Na drugom uređaju skeniraj QR kod i preuzmi datoteku Biljeska.dkopija. Otvori je ovdje uz zaseban kod s računala.',p);
+   el('p','Na računalu izvezi nešifriranu JSON kopiju i otvori je u dodatku Ductura Connect. Odaberi prijenos QR kodom i svoju privatnu Wi-Fi mrežu.',p);
+   el('p','Na drugom uređaju skeniraj QR kod i spremi datoteku Biljeska.dkopija. Otvori je ovdje uz zaseban kod s računala.',p);
    el('small','Početna JSON kopija sadrži punu nešifriranu povijest. Privremena adresa na računalu nudi šifriranu datoteku za jedno preuzimanje unutar pet minuta.',p);
    if(hasData())offer('Izvezi nešifriranu kopiju za Connect',()=>backup(real()),'primary',p);
    offer('Otvori šifriranu kopiju',()=>{real();receive7();},'minor',p);

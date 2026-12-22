@@ -28,7 +28,7 @@ header{position:relative;z-index:3}
 .prose h1,.prose h2,.prose h3{line-height:1.24;letter-spacing:-.035em;margin:.9em 0 .55em}.prose h1,.prose h2{font-weight:normal}
 .prose h1{font-size:2em}.prose h2{font-size:1.45em}.prose h3{font-size:1.15em;font-weight:700}
 .prose :first-child{margin-top:0}
-.prose blockquote{margin-left:0;padding:0 0 0 18px;font-style:italic;border-left:2px solid var(--goldink)}
+.prose blockquote{margin-left:0;padding:8px 18px;font-style:italic;background:var(--gold-14);border-radius:9px}
 .prose ol,.prose ul{padding-left:1.5em}
 .prose li::marker{color:var(--goldink)}
 #editor[data-empty=true]::before{content:attr(data-placeholder);color:var(--sub);position:absolute;pointer-events:none;left:0;top:0;font-size:1em;font-style:italic}

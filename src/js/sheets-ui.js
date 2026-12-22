@@ -98,7 +98,7 @@ function openSheets(inserting=false){
    const desc=el('span','',card,'sketchDesc');
    const b=el('b','Skica '+n,desc);
    if(chosen)b.append(iconEl('check'));
-   el('small',Media.page(drawings[0])?'PDF stranica '+drawings[0].media.page+(drawings.length>1?' · '+displayCount(drawings.length-1):''):drawings.some(s=>s.media)?'Promjene · '+drawings.length:drawings.length?displayCount(drawings.length):'Prazan papir',desc);
+   el('small',Media.page(drawings[0])?'PDF stranica '+drawings[0].media.page+(drawings.length>1?', '+displayCount(drawings.length-1):''):drawings.some(s=>s.media)?'Promjene: '+drawings.length:drawings.length?displayCount(drawings.length):'Prazan papir',desc);
    const actions=el('div','',box,'sheetActions');
    if(!review){
      const preview=btn('',()=>{close();startOne(n);},'miniAct',actions);
@@ -203,7 +203,7 @@ function findInNote(){
    const term=Versions.fold(input.value.trim());
    const structured=rows.some(r=>r.h||r.sheet);
    const matched=rows.filter(r=>term?normalized(r).includes(term):!structured||r.h||r.sheet);
-   sub.textContent=term?'Broj rezultata · '+matched.length:structured?'Naslovi i skice':'Odlomci';
+   sub.textContent=term?'Broj rezultata: '+matched.length:structured?'Naslovi i skice':'Odlomci';
    results.replaceChildren();results.scrollTop=0;
    if(!matched.length)el('p',term?'Nema rezultata za ovaj upit.':'Dodaj tekst ili umetni skicu pa ovdje pronađi taj dio.',results,'noResults');
    for(const r of matched){
@@ -226,7 +226,7 @@ function findInNote(){
      if((r.sheet?current.strokes.some(s=>Papers.key(s)===r.sheet):current.edits?.length)){
        const watch=btn('',()=>replayResult(root,r,current,index),'fromHere',row);
        watch.title='Pokreni reprodukciju odavde';
-       watch.setAttribute('aria-label','Reproduciraj od mjesta · '+r.title);
+       watch.setAttribute('aria-label','Reproduciraj od mjesta: '+r.title);
        watch.replaceChildren(iconEl('play'));
      }
      if(r.section){

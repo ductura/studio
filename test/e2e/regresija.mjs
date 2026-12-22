@@ -127,7 +127,7 @@ await flow('snimanje nota', async ({ page }) => {
   await page.getByRole('button', { name: 'Otvori napredne alate' }).click();
   await page.waitForTimeout(700);
   assert.equal(await dialogTitle(page), 'Glazba');
-  assert.match(await page.locator('.sigRead10').innerText(), /Nota · 2/, 'snimka se nije ponovno otvorila');
+  assert.match(await page.locator('.sigRead10').innerText(), /Nota: 2/, 'snimka se nije ponovno otvorila');
 });
 
 // Stari zapisi (dijalog prije P-049) otvaraju se pretvoreni, kao prvi okvir iste skice; izvorni zapis ostaje u radu.
@@ -216,9 +216,9 @@ await flow('ogledni projekt: reprodukcija, pauza, izdvajanje objekta, usporedba 
   await page.getByRole('button', { name: 'Dijeljenje' }).click(); await page.waitForTimeout(400);
   assert.equal(await dialogTitle(page), 'Što vidi nastavnik?');
   await page.getByRole('button', { name: 'Odabrane faze' }).click(); await page.waitForTimeout(400);
-  assert.match(await contents(page), /Odabrano · 0/);
-  await page.getByRole('button', { name: /^Dodaj · Korak bilješke/ }).click(); await page.waitForTimeout(400);
-  assert.match(await contents(page), /Odabrano · [1-9]/, "korak nije odabran");
+  assert.match(await contents(page), /Odabrano: 0/);
+  await page.getByRole('button', { name: /^Dodaj: Korak bilješke/ }).click(); await page.waitForTimeout(400);
+  assert.match(await contents(page), /Odabrano: [1-9]/, "korak nije odabran");
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi prikaz' }).click()]);
   const path = join(out, 'regresija_pregled.html');
   await dl.saveAs(path);

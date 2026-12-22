@@ -65,7 +65,7 @@ const Bridge10=(()=>{
  function rows(m,indices,labels=false,times=false,hashes=false){
    return indices.map(i=>{
      const e=m.entries[i];
-     return ['Verzija '+(i+1),program(e.name),labels?e.name:'',e.size.toLocaleString('hr-HR')+' B',times?new Date(e.at).toISOString():'',hashes?'SHA-256 '+e.sha256:''].filter(Boolean).join(' · ');
+     return ['Verzija '+(i+1),program(e.name),labels?e.name:'',e.size.toLocaleString('hr-HR')+' B',times?new Date(e.at).toISOString():'',hashes?'SHA-256 '+e.sha256:''].filter(Boolean).join(', ');
    });
  }
  // Naziv nije identifikator datoteke. Veze vrijede samo unutar ovog manifesta.
@@ -90,7 +90,7 @@ function bridge10(){
  const d=chooseWork7(),panel=modal('Vanjski projekti','bridge10'),B=Bridge10;
  const header=el('div','',panel,'b10Header');
  el('strong','Ductura Connect',header);
- el('small','Privatno · '+d.name,header);
+ el('small','Privatno: '+d.name,header);
  el('p','Uvezi zapis iz dodatka za računalo. Svaki je korak opažena verzija datoteke. Potezi iz vanjskog programa ostaju u tom programu.',panel);
  const actions=el('div','',panel,'b10Actions');
  const input=el('input','',panel);input.type='file';input.accept='.json,.dkopija,.ductura';input.hidden=true;
@@ -148,7 +148,7 @@ function bridge10(){
  }
  btn('Primjer',()=>load(example(),null,true),'minor',actions);
  async function example(){
-   const m=B.create('Paviljon · primjer','345e3302-72d1-4572-8894-0dd9983c2084');
+   const m=B.create('Paviljon, primjer','345e3302-72d1-4572-8894-0dd9983c2084');
    for(const [i,name] of ['Ideja.docx','Tlocrt.dwg','Tlocrt.dwg','Paviljon.blend','Plakat.ai'].entries()){
      const bytes='Ductura '+i+' '+name;
      await B.push(m,{name,size:bytes.length,at:Date.UTC(2026,10,9,10,i*17),sha256:await digest(bytes)});
@@ -161,11 +161,11 @@ function bridge10(){
    for(const e of [...(d.links||[])].reverse()){
      const s=e.connect10;if(!s||typeof s.id!=='string'||typeof s.project!=='string'||seen.has(s.id))continue;
      seen.add(s.id);
-     opt('wave',s.project,'Posljednji zapis · '+fmt(e),()=>load(Promise.resolve().then(()=>B.read(B.pull(d,s.id)))),body);
+     opt('wave',s.project,'Posljednji zapis: '+fmt(e),()=>load(Promise.resolve().then(()=>B.read(B.pull(d,s.id)))),body);
    }
    if(!seen.size){
      el('strong','Odabrane datoteke na računalu',body);
-     for(const [app,ext] of [['Word','DOCX'],['AutoCAD i Revit','DWG · DXF · RVT · IFC'],['Blender','BLEND · OBJ · STL'],['Photoshop i Illustrator','PSD · PSB · AI · SVG']]){
+     for(const [app,ext] of [['Word','DOCX'],['AutoCAD i Revit','DWG, DXF, RVT, IFC'],['Blender','BLEND, OBJ, STL'],['Photoshop i Illustrator','PSD, PSB, AI, SVG']]){
        const row=el('div','',body,'b10Pair');el('span',app,row);el('small',ext,row);
      }
    }
@@ -187,7 +187,7 @@ function bridge10(){
    function append(){
      for(const e of m.entries.slice(index,index+50)){
        const i=index++;
-       const row=el('label','',list),c=el('input','',row);c.type='checkbox';el('span',(i+1)+' · '+e.name+' · '+fmt(e),row);
+       const row=el('label','',list),c=el('input','',row);c.type='checkbox';el('span',(i+1)+', '+e.name+', '+fmt(e),row);
        c.onchange=()=>{if(c.checked)picked.add(i);else picked.delete(i);refresh();};
      }
      more.hidden=index===m.entries.length;
@@ -214,7 +214,7 @@ function bridge10(){
    const mode=B.compare(d,m);
    let n=m.entries.length;
    let current=n-1;
-   status.textContent=message||(sample?'Simulirani podaci · ogledni prikaz':({same:'Zapis je već u ovoj bilježnici.',older:'Ova kopija je starija. Lokalni zapisi ostaju nepromijenjeni.',new:'Lanac se podudara. Provjeri zapis prije uvoza.',update:'Nastavak lokalnog zapisa. Uvest će se samo nove verzije.',conflict:'Lanac se razlikuje. Izvornik ostaje sačuvan, a uvoz stvara novu varijantu.'})[mode]);
+   status.textContent=message||(sample?'Simulirani podaci, ogledni prikaz':({same:'Zapis je već u ovoj bilježnici.',older:'Ova kopija je starija. Lokalni zapisi ostaju nepromijenjeni.',new:'Lanac se podudara. Provjeri zapis prije uvoza.',update:'Nastavak lokalnog zapisa. Uvest će se samo nove verzije.',conflict:'Lanac se razlikuje. Izvornik ostaje sačuvan, a uvoz stvara novu varijantu.'})[mode]);
    const line=el('div','',body,'b10Pair');
    el('strong',m.project,line);const count=el('span','',line);
    const frame=el('div','',body,'b10Frame'),app=el('small','',frame),name=el('strong','',frame),details=el('small','',frame);
@@ -256,10 +256,10 @@ function bridge10(){
      back.disabled=!prior;forward.disabled=links.next[current]<0;
      related.hidden=note.hidden=back.disabled&&forward.disabled;
      const delta=prior?e.size-prior.size:0;
-     note.textContent='Isti naziv, različit otisak'+(prior?' · promjena veličine '+(delta>0?'+':'')+delta.toLocaleString('hr-HR')+' B':'');
+     note.textContent='Isti naziv, različit otisak'+(prior?', promjena veličine '+(delta>0?'+':'')+delta.toLocaleString('hr-HR')+' B':'');
      count.textContent=(current+1)+' / '+n;range.value=current;
-     app.textContent=B.program(e.name);name.textContent=e.name;details.textContent=fmt(e)+' · '+e.size.toLocaleString('hr-HR')+' B';
-     hash.textContent='SHA-256 · '+e.sha256;seal.textContent='Lanac · '+e.seal;result.textContent='';drawing.replaceChildren();
+     app.textContent=B.program(e.name);name.textContent=e.name;details.textContent=fmt(e)+', '+e.size.toLocaleString('hr-HR')+' B';
+     hash.textContent='SHA-256: '+e.sha256;seal.textContent='Lanac: '+e.seal;result.textContent='';drawing.replaceChildren();
    }
    show();
    el('small','Uvoz u „'+d.name+'” uključuje naziv projekta, oznaku sesije, nazive datoteka, vremena, veličine i otiske. Vrijeme dolazi s računala. Autorstvo se ne potvrđuje.',body);
@@ -269,12 +269,12 @@ function bridge10(){
        if(!alive()||B.compare(d,m)!==mode)return;
        add.disabled=true;
        try{
-         const target=fork?Object.assign(newDoc(false),structuredClone(payload(d)),{family:d.family||d.id,name:uniqueTitle(d.name.slice(0,39)+' · Connect')}):d;
+         const target=fork?Object.assign(newDoc(false),structuredClone(payload(d)),{family:d.family||d.id,name:uniqueTitle(d.name.slice(0,39)+', Connect')}):d;
          if(fork){await Media.load(target);if(target.board?.length)await warmBoard(target.board);}
          if(!alive()||ticket!==stamp)return;
          const total=mergeInto(target,m,fork);
          if(fork){close();useDoc(target);bridge10();}
-         else review(m,handle,false,'Dodano · '+total+' · '+target.name);
+         else review(m,handle,false,'Dodano: '+total+', '+target.name);
        }catch{add.disabled=false;status.textContent='Uvoz nije uspio. Provjeri veličinu i valjanost zapisa.';}
      },'primary',body);
    }
@@ -297,7 +297,7 @@ function bridge10(){
            if(relation==='conflict'||relation==='older'){review(next,handle,false,'Ažuriranje je zaustavljeno. '+(relation==='conflict'?'Povijesti su se razdvojile. Možeš napraviti varijantu.':'Odabrana je starija kopija.'));return;}
            if(relation!=='update')return;
            const changed=mergeInto(d,next);pause();m=next;links=B.neighbors(m.entries);n=m.entries.length;current=n-1;range.max=n-1;range.disabled=play.disabled=n<2;show();
-           status.textContent='Ažuriranje je uključeno · novih zapisa '+changed;
+           status.textContent='Ažuriranje je uključeno, novih zapisa '+changed;
          }catch{if(ticket===stamp){follow.disabled=true;follow.textContent='Ažuriranje je zaustavljeno';fail();}}
          finally{busy=false;}
        },5000);
@@ -340,5 +340,5 @@ function drawDXF10(text,host){
  const ctx=canvas.getContext('2d'),scale=Math.min(890/Math.max(.0001,x-a),390/Math.max(.0001,y-b));
  ctx.fillStyle='#1f2629';ctx.fillRect(0,0,960,460);ctx.translate(480,230);ctx.scale(scale,-scale);ctx.translate(-(x+a)/2,-(y+b)/2);
  ctx.strokeStyle='#eadaa9';ctx.lineWidth=2.7/scale;ctx.beginPath();for(const mark of marks)mark(ctx);ctx.stroke();
- el('small','Djelomičan pregled DXF · dužine i kružnice u ravnini XY',host);
+ el('small','Djelomičan pregled DXF, dužine i kružnice u ravnini XY',host);
 }

@@ -262,7 +262,7 @@ function recovery11(d=doc,all=false,feedback=''){
  const title=el('div','',box,'rcHead11');
  const heading=el('div','',title);
  el('strong',current?d.name:'Svi radovi',heading);
- el('small',demo?'Ogledni rad · spremi ga za oporavak':'Lokalne kontrolne kopije',heading);
+ el('small',demo?'Ogledni rad. Spremi ga za oporavak':'Lokalne kontrolne kopije',heading);
  const help='Provjeri ima li prostora i dopušta li preglednik lokalnu pohranu. Izvezi svoj rad prije zatvaranja.';
  const status=el('small',feedback||'Čitam popis kopija…',box,'rcStatus11');
  status.setAttribute('role','status');
@@ -316,7 +316,7 @@ function recovery11(d=doc,all=false,feedback=''){
      const {d:source,meta}=await api.read(row.key);
      if(!active())return;
      status.textContent=meta.hash?'Lokalni otisak kopije se podudara.':'Kopija nema otisak za provjeru.';
-     el('strong',source.name,preview);el('small',when(meta.at)+' · '+noteSummary(source),preview);
+     el('strong',source.name,preview);el('small',when(meta.at)+', '+noteSummary(source),preview);
      if(source.body)el('p',plain7(source).slice(0,600),preview);
      if(source.board?.length||source.strokes.length){
        const holder=el('div','',preview,'rcPic11');
@@ -332,7 +332,7 @@ function recovery11(d=doc,all=false,feedback=''){
        restore.disabled=true;actions.hidden=true;
        status.textContent='Pripremam zasebnu varijantu…';
        try{
-         const copy=Object.assign(newDoc(false),payload(source),{name:uniqueTitle(source.name.slice(0,47)+' · oporavak')});
+         const copy=Object.assign(newDoc(false),payload(source),{name:uniqueTitle(source.name.slice(0,47)+' (oporavak)')});
          setParent11(copy,source,meta.at,'Oporavak');
          await Media.load(copy);
          if(!active())return;
@@ -353,13 +353,13 @@ function recovery11(d=doc,all=false,feedback=''){
  api.catalog().then(rows=>{
    if(!active())return;
    const shown=all?rows:rows.filter(r=>r.project===d.id);
-   if(!feedback)status.textContent=shown.length?'Kopije · '+shown.length+'   /   Ukupno na uređaju · '+size(rows.reduce((n,r)=>n+r.size,0)+[...new Map(rows.map(r=>[r.slike,r.slikeSize||0])).values()].reduce((n,x)=>n+x,0)):'Još nema kontrolnih kopija.';
+   if(!feedback)status.textContent=shown.length?'Kopije: '+shown.length+'   /   Ukupno na uređaju: '+size(rows.reduce((n,r)=>n+r.size,0)+[...new Map(rows.map(r=>[r.slike,r.slikeSize||0])).values()].reduce((n,x)=>n+x,0)):'Još nema kontrolnih kopija.';
    if(!shown.length)el('p',current?'Napravi prvu kopiju ovog rada ili pogledaj sve radove.':'Ako ti nedostaje rad, ovdje možeš otvoriti šifrirani prijenos s drugog uređaja.',list);
    for(const row of shown){
      const n=btn('',()=>show(row),'rcRow11',list);
      n.append(iconEl('restore'));
      const label=el('span','',n);el('strong',row.name,label);
-     el('small',when(row.at)+' · '+(row.manual?'Ručna':'Automatska')+' · '+size(row.size),label);
+     el('small',when(row.at)+', '+(row.manual?'Ručna':'Automatska')+', '+size(row.size),label);
      if(!docs.has(row.project))el('small','Izvornik nije u otvorenoj biblioteci',label);
      el('span','Pregled',n);
    }
