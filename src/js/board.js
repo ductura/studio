@@ -109,6 +109,9 @@ const Board=(()=>{
    if(e.op==='drop')return {id:e.id,op:'add',item:old};
    return {id:e.id,op:'move',item:{x:old.x,y:old.y,k:old.k,r:old.r}};
  }
+ // A picture that may be read: PNG as always, or JPEG with its signature (FF D8 FF is "/9j/" in base64).
+ // Nothing writes JPEG yet; readers come first, so that a later release can.
+ const RASTER=/^data:image\/(png;base64,[A-Za-z0-9+/]+=*|jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*)$/;
  function check(list){
    if(!Array.isArray(list)||list.length>50000)throw Error('board');
    for(const e of list){
@@ -127,7 +130,7 @@ const Board=(()=>{
      if(p.link!==undefined&&(p.kind!=='line'||![p.link?.from,p.link?.to].every(t=>typeof t==='string'&&t.length<=120)||![p.link.a,p.link.b].every(q=>Array.isArray(q)&&q.length===6&&q.every(Number.isFinite))))throw Error('link');
      if(p.label!==undefined&&(p.kind!=='line'||typeof p.label!=='string'||p.label.length>60||!Array.isArray(p.at)||p.at.length!==2||!p.at.every(Number.isFinite)))throw Error('label');
      if(p.src!==undefined&&!['image','studio'].includes(p.kind))throw Error('src');
-     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.src))throw Error('png');}
+     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!RASTER.test(p.src))throw Error('png');}
      if(p.kind==='text'&&(typeof p.text!=='string'||p.text.length>2000))throw Error('message');
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
@@ -207,7 +210,7 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();

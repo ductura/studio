@@ -30,7 +30,7 @@ const Share11=(()=>{
    const sections=list.map(({data,kind},i)=>{
      if(typeof data!=='string')throw Error('data');
      let visible;
-     if(kind==='image'&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
+     if(kind==='image'&&Board.RASTER.test(data))visible='<img src="'+data+'" alt="Prikaz '+(i+1)+'">';
      else if(kind==='text')visible='<p>'+esc(data)+'</p>';
      else throw Error('not a rendered frame');
      return '<section>'+visible+'</section>';

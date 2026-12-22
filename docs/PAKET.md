@@ -97,7 +97,7 @@ Studio u paket stavlja samo blokove koje je student označio. Nema imena student
 | `blocks[].kind` | `text`, `sketch`, `ink` (rukopis), `model`, `code`, `image` |
 | `blocks[].title` | Naslov koji student vidi; nije dio otiska bloka |
 | `blocks[].file`, `hash`, `size` | Uvijek `blocks/<id>.json`, njegov SHA-256 i veličina u bajtovima |
-| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta |
+| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta. Slika smije biti i `image/jpeg` (prilog počinje bajtovima FF D8 FF); Studio je zasad ne piše, ali primatelj je treba znati pročitati |
 | `blocks[].fromVariant` | Neprozirna oznaka varijante u Studiju (`var_…`) ili `null` |
 | `blocks[].history`, `historyHash` | `history/<id>.json` i njegov SHA-256, ili oba `null` |
 | `packageHash` | SHA-256 kanonskog manifesta bez ovog polja |
