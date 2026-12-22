@@ -289,7 +289,7 @@ const TablJezgra=(()=>{
  const KEY=MAXC,rawOf=e=>Array.isArray(e)?e[0]:e??null;
  class Model{
   constructor(book,{now=0,seed=1}={}){
-   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),maxR:-1,maxC:-1,ranges:[]}));
+   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),maxR:-1,maxC:-1,ranges:[],hidden:new Set(s.hide||[])}));
    this.byName=new Map(this.sheets.map((s,i)=>[s.name.toLowerCase(),i]));this.names=new Map();
    for(const [n,f] of Object.entries(book.names||{}))try{this.names.set(n.toLowerCase(),parse('='+f));}catch{/* a name that cannot be read stays unknown */}
    this.users=new Map();this.volatile=new Set();const all=[];

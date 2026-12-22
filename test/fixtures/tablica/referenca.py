@@ -38,7 +38,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 
 def plain(v):
-    return v.isoformat() if isinstance(v, (datetime.date, datetime.time)) else v
+    if isinstance(v, (datetime.date, datetime.time)):
+        return openpyxl.utils.datetime.to_excel(v)
+    return '' if v is None else v
 
 
 version = subprocess.run(['soffice', '--version'], capture_output=True, text=True).stdout.split(' ')[1]

@@ -75,6 +75,7 @@ const SHELL = [
   'js/statistika.js',
   'js/tabljezgra.js',
   'js/tablformat.js',
+  'js/tablfunkcije.js',
   'js/bridge10.js',
   'js/revise.js',
   'js/projects10.js',
