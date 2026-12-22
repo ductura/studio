@@ -266,10 +266,11 @@ const KodJezgra=(()=>{
  function move(s,list,to){if(!list.length)stop('Označi barem jedan ulomak.');for(const i of list)s.marks[i].c=to;join(s);}
 
  // ---------- words of respondents outside the transcripts ----------
- const RUN=4,grams=new Map(),lower=t=>t.toLowerCase().replace(/’/g,"'");
+ // The same words written another way (composed letters, soft hyphens from a PDF) are still the same words.
+ const RUN=4,grams=new Map(),lower=t=>t.toLowerCase().replace(/’/g,"'"),clean=t=>t.normalize('NFC').replace(/\u00ad/g,'');
  function runs(d){
   let g=grams.get(d.key);
-  if(!g){g=new Set();const w=(lower(d.text).match(WORD)||[]);for(let i=0;i+RUN<=w.length;i++)g.add(w.slice(i,i+RUN).join(' '));if(grams.size>2*L.docs)grams.clear();grams.set(d.key,g);}
+  if(!g){g=new Set();const w=(lower(clean(d.text)).match(WORD)||[]);for(let i=0;i+RUN<=w.length;i++)g.add(w.slice(i,i+RUN).join(' '));if(grams.size>2*L.docs)grams.clear();grams.set(d.key,g);}
   return g;
  }
  const CUT='[riječi ispitanika izostavljene]';
@@ -278,13 +279,13 @@ const KodJezgra=(()=>{
  // The texts are read once, for many pieces.
  function hider(s,old=[]){const sets=[...kept([s,...old]).values()].map(runs);return t=>cut(sets,t);}
  const hide=(s,t,old)=>hider(s,old)(t);
- function cut(sets,t){
-  if(!t)return t;
-  const w=[...t.matchAll(WORD)],low=w.map(m=>lower(m[0])),hit=w.map(()=>false);
+ function cut(sets,given){
+  if(!given)return given;
+  const t=clean(given),w=[...t.matchAll(WORD)],low=w.map(m=>lower(m[0])),hit=w.map(()=>false);
   for(let i=0;i+RUN<=w.length;i++)if(sets.some(g=>g.has(low.slice(i,i+RUN).join(' '))))hit.fill(true,i,i+RUN);
   let out='',at=0;
   for(let i=0;i<w.length;i++)if(hit[i]){let j=i;while(hit[j+1])j++;out+=t.slice(at,w[i].index)+CUT;at=w[j].index+w[j][0].length;i=j;}
-  return out+t.slice(at);
+  return at?out+t.slice(at):given;
  }
  // Marks the codes whose name is a quotation, so that pictures can leave it out. The mark stays until the code is renamed, also
  // when the quoted words leave the transcripts.

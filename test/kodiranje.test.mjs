@@ -272,3 +272,9 @@ test('raniji koraci dvaju listova ne miješaju nazive', () => {
   const other = structuredClone(two.s); other.codes[0].name = 'Radno mjesto';
   assert.equal(K.settle(K.lean(structuredClone(two.s), []), [one.s, other]).codes[0].name, 'Radno mjesto');
 });
+
+test('citat se prepoznaje i uz drukčiji zapis slova i meke crtice', () => {
+  const { s } = work('Ana: Čuvam đačku knjižicu još uvijek.\nAna: Kraj.');
+  assert.equal(K.hide(s, 'Čuvam đačku knjižicu još uvijek'.normalize('NFD')), K.CUT); assert.equal(K.hide(s, 'Ču\u00advam đač\u00adku knji\u00adžicu još'), K.CUT);
+  assert.equal(K.hide(s, 'Moj kod'.normalize('NFD')), 'Moj kod'.normalize('NFD'));
+});
