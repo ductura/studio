@@ -1,6 +1,7 @@
 // P-091: zatvoreni zapis crteža iz AI alata, raspored, umetanje na platno i podrijetlo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadModules, run } from './pomocno/moduli.mjs';
 import { valjani, omotani, neispravni } from './fixtures/ai/odgovori.mjs';
 
@@ -269,4 +270,97 @@ test('podrijetlo i upit ostaju kad se iz istog rada izostave podaci iz Statistik
   const out = plain(await Pro10.withoutData(d));
   assert.ok(Pro10.hasData(d)); assert.ok(!Pro10.hasData(out)); assert.doesNotMatch(JSON.stringify(out), /"vars"/);
   assert.deepEqual(out.board, plain(d.board)); assert.equal(Board.prompts(out), Board.prompts(d)); assert.equal(Board.prompts(out), 1);
+});
+
+const png = 'data:image/png;base64,AAAA', opened = (o) => plain(run(ctx, 'JSON').parse(JSON.stringify(o)));
+// izvoz12.js se ne izvozi za Node, pa se skripta izvodi u istom kontekstu.
+const exporter = () => { run(ctx, `typeof __izvoz === 'undefined' && (globalThis.__izvoz = (() => { ${readFileSync(new URL('../src/js/izvoz12.js', import.meta.url), 'utf8')}\nreturn Izvoz12; })())`); return run(ctx, '__izvoz'); };
+const sheetImage = (own, at = 10) => ({ sheet: 1, tool: 'pen', w: 1, c: 1, at, media: { kind: 'image', src: png, ...(own ? { ai: own } : {}) }, p: [[-300, -180, 0, 1], [300, 180, 0, 1]] });
+const ink = (tool, at) => ({ sheet: 1, tool, w: 3, c: 1, at, p: [[0, 0, 0, 1], [9, 9, 5, 1]] });
+
+test('podrijetlo lista: potez, gumica ili nova slika povrh AI crteža ne uklanjaju izjavu ni upit iz paketa', async () => {
+  const own = [{ id: 'a', tool: 'Prvi alat', at: 1, prompt: 'Upit A' }], other = [{ id: 'b', tool: 'Drugi alat', at: 2 }];
+  const Izvoz12 = exporter();
+  for (const [name, top, tools] of [['olovka', [ink('pen', 20)], ['Prvi alat']], ['gumica', [ink('eraser', 20)], ['Prvi alat']], ['slika', [sheetImage(null, 20)], ['Prvi alat']],
+    ['drugi AI crtež i potez', [sheetImage(other, 20), ink('pen', 30)], ['Prvi alat', 'Drugi alat']]]) {
+    const strokes = [sheetImage(own), ...top];
+    assert.deepEqual(plain(Board.sheetOrigins(strokes)).map((o) => o.tool), tools, name);
+    const rows = Izvoz12.collect({ name: 'Izmišljeno', body: '', edits: [], strokes });
+    assert.equal(rows.length, 1); assert.match(rows[0].label, /navedeno: iz AI alata/, name);
+    assert.deepEqual(plain(rows[0].ai).map((o) => o.tool), tools, name); assert.equal(rows[0].ai[0].prompt, 'Upit A');
+  }
+  assert.deepEqual(plain(Board.sheetOrigins([ink('pen', 1), sheetImage(null)])), []);
+  const many = Array.from({ length: 55 }, (_, i) => ({ id: 'o' + i, tool: 'T' + i, at: 1, prompt: 'p' + i })), fit = Board.fit(many);
+  assert.equal(fit.length, 40); run(ctx, 'Media').validate({ kind: 'image', src: png, ai: fit });
+  assert.match(fit.at(-1).prompt, /p39[\s\S]*p54/, 'višak se spaja, ne gubi');
+});
+
+test('puna kopija najavljuje i upite u poništenim potezima i preradama', () => {
+  const own = [{ id: 'a', tool: 'T', at: 1, prompt: 'P' }];
+  assert.equal(Board.prompts({ strokes: [], audit: [{ kind: 'undo', at: 1, s: sheetImage(own) }] }), 1);
+  assert.equal(Board.prompts({ strokes: [], retakes: [{ steps: [{ op: 'stroke', media: { kind: 'image', ai: own } }] }] }), 1);
+});
+
+test('podrijetlo: tisuće crteža obrađuju se u jednom prolazu dnevnika', () => {
+  let reads = 0; const n = 1500;
+  const board = Array.from({ length: n }, (_, i) => { const item = { kind: 'text', x: i, y: 0, w: 100, h: 40, r: 0, k: 1, text: 't', color: '#fff', ai: { id: 'o' + i, tool: 'T', at: 1, ...(i % 2 ? { prompt: 'P' + i } : {}) } };
+    return Object.defineProperty({ id: 'i' + i, op: 'add', at: 1 }, 'item', { enumerable: true, get: () => { reads++; return item; } }); });
+  const rows = exporter().collect({ name: 'x', body: '', edits: [], strokes: [], board });
+  assert.equal(rows.length, n + 1); assert.equal(rows[2].ai[0].prompt, 'P1');
+  assert.ok(reads < 30 * n, 'čitanja dnevnika: ' + reads);
+});
+
+test('podrijetlo: uvezeni naziv alata čisti se kao i upisani', () => {
+  const clean = (tool, more = {}) => { const e = opened({ id: 'a', op: 'add', at: 1, item: { kind: 'text', x: 0, y: 0, w: 90, h: 40, r: 0, k: 1, text: 't', ai: { id: 'q', tool, at: 1, ...more } } }); Board.check([e]); return e.item.ai; };
+  for (const bad of ['   ', '\u200b\u200d', '\u202e', '\u2060\ufeff', '\u3164', '\u00ad', '...']) { assert.equal(clean(bad).tool, 'alat bez čitljivog naziva', JSON.stringify(bad)); assert.equal(Zapis.tool(bad), ''); }
+  assert.equal(clean('\u202eChat\u200bGPT\n').tool, 'Chat GPT'); assert.equal(clean('\u202eChat\u200bGPT\n').tool, Zapis.tool('\u202eChat\u200bGPT\n'));
+  assert.equal(clean('Izmišljeni alat 2').tool, 'Izmišljeni alat 2');
+  assert.equal(clean('T', { title: '\u202eNaslov' }).title, 'Naslov'); assert.equal('title' in clean('T', { title: '\u200b' }), false);
+  const media = { kind: 'image', src: png, ai: [{ id: 'q', tool: '\u202e \u2066', at: 1 }] }; run(ctx, 'Media').validate(media);
+  assert.equal(media.ai[0].tool, 'alat bez čitljivog naziva');
+});
+
+test('čitač podnosi komentare, „početak” i velika slova, a jednostruke navodnike objasni', () => {
+  const flow = valjani['dijagram-toka'], plainFlow = readOk(flow, 'dijagram-toka');
+  assert.equal(flow[0], '{');
+  const commented = ('{ // zapis {nije ovdje}\n /* "ductura": "x" */' + flow.slice(1)).replace(/,/, ', /* zarez, } */').replace(/\}\s*$/, '} // kraj');
+  assert.deepEqual(readOk(commented, 'dijagram-toka'), plainFlow);
+  assert.deepEqual(readOk(flow.replace('"pocetak"', '"Početak"').replace('"odluka"', '"ODLUKA"'), 'dijagram-toka'), plainFlow);
+  assert.match(Zapis.read(flow.replace('"odluka"', '"Oblak"'), 'dijagram-toka').errors[0], /ima oblik „Oblak”/);
+  assert.equal(readOk(flow.replace('"Kraj"', '"a // b /* c */"'), 'dijagram-toka').nodes.some((n) => n.text === 'a // b /* c */'), true, 'komentar u tekstu ostaje tekst');
+  for (const raw of [flow.replaceAll('"', "'"), 'Evo {zapisa}: ' + flow.replaceAll('"', "'"), flow.replace('"dijagram-toka"', "'dijagram-toka'")]) assert.match(Zapis.read(raw, 'dijagram-toka').errors[0], /jednostrukim navodnicima/);
+  assert.match(Zapis.read('{ /* ' + flow.slice(1), 'dijagram-toka').errors[0], /prekinut/);
+  const start = performance.now();
+  for (const bad of ['{/*'.repeat(13000), '{//'.repeat(13000), '{' + '/**/'.repeat(9900), '{ '.repeat(19000), "{'".repeat(19000)]) assert.equal(Zapis.read(bad, 'dijagram-toka').ok, false);
+  assert.ok(performance.now() - start < 2000, 'čitanje je linearno');
+});
+
+// Primijeni izmjenu natpisa kako to radi platno.
+const DUGO = 'Prijestolonasljednikovičin najneprilagođeniji postupak ponovne provjere uvjeta za izlazak na izmišljeni ispit prije isteka roka, uz pisano obrazloženje i potvrdu';
+const change = (log, id, next) => { const at = log.at(-1).at + 1; return [...log, ...plain(Raspored.edit(Board.visible(log), id, next, measure)).map((e) => ({ ...e, at, batch: 'i' + at }))]; };
+const shown = (log) => [...Board.visible(log)].map(([id, item]) => ({ id, item }));
+test('izmjena u dug natpis: nijedan okvir ni veza ne prelaze preko susjeda, i nakon ručnog pomaka', () => {
+  for (const kind of Object.keys(valjani)) {
+    const first = plain(Ai.events(layout(readOk(valjani[kind], kind)), ai, 40, -25, 'skup', 1000));
+    for (const { id, item } of shown(first).filter((r) => r.item.box)) {
+      const log = change(first, id, { text: DUGO }), rows = shown(log); Board.check(log);
+      neat(rows, kind + ' „' + item.text + '”'); assert.equal(rows.length, first.length); assert.ok(rows.every((r) => r.item.ai?.id === ai.id));
+      const again = change(log, id, { text: item.text }); neat(shown(again), kind + ' natrag');
+      // Student je pomaknuo element: njegov raspored ostaje, a okviri se i dalje ne preklapaju.
+      const other = shown(first).find((r) => r.item.box && r.id !== id), moved = [...first, { id: other.id, op: 'move', at: 1001, item: { x: other.item.x - 4000, y: other.item.y, k: 1, r: 0 } }];
+      const boxes = shown(change(moved, id, { text: DUGO })).filter((r) => r.item.box);
+      for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!overlap(boxOf(a.item), boxOf(b.item)), `${kind}: „${a.item.text}” i „${b.item.text}”`);
+    }
+  }
+  const flow = plain(Ai.events(layout(readOk(valjani['dijagram-toka'], 'dijagram-toka')), ai, 0, 0, 'skup', 1000)), link = shown(flow).find((r) => r.item.label);
+  const long = change(flow, link.id, { label: 'natpis veze koji je znatno dulji od prvog i treba mjesta' }); neat(shown(long), 'natpis veze');
+  assert.match(Board.visible(long).get(link.id).label, /znatno dulji/);
+});
+
+test('dodir pogađa okvir na kojem je prst, a ne vezu u blizini', () => {
+  const box = (y) => ({ kind: 'text', x: 0, y, w: 60, h: 20, k: 1, r: 0, text: 'a', box: {} });
+  const link = { kind: 'line', x: 0, y: 30, w: 1, h: 40, k: 1, r: 0, link: { from: 'a', to: 'b' }, points: [[0, -20, 1, 0], [0, 20, 1, 0]] };
+  const items = new Map([['a', box(0)], ['b', box(60)], ['veza', link]]);
+  assert.equal(Board.hit(items, 0, 0, 20), 'a'); assert.equal(Board.hit(items, 0, 60, 20), 'b');
+  assert.equal(Board.hit(items, 0, 30, 20), 'veza'); assert.equal(Board.hit(items, 8, 30, 10), 'veza'); assert.equal(Board.hit(items, 200, 30, 10), '');
 });

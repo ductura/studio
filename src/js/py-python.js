@@ -104,7 +104,7 @@ def show(*args, **kwargs):
     Gcf.destroy_all()
 `;
  // Šalje se radniku kao tekst: ne smije koristiti ništa izvan sebe. Iza nje u istoj skripti stoji python.js.
- function okolina(p,zastiti){
+ function okolina(p,zastiti,mjera){
   'use strict';
   const g=globalThis,salji=g.postMessage.bind(g),slusaj=g.addEventListener.bind(g),Adresa=g.URL,odgovor=g.WebAssembly;
   const ostalo=zastiti(p.dopusteno);
@@ -122,11 +122,7 @@ def show(*args, **kwargs):
   const slucajno=()=>{z=z+0x6D2B79F5|0;let t=Math.imul(z^z>>>15,1|z);t=t+Math.imul(t^t>>>7,61|t)^t;return (t^t>>>14)>>>0;};
   Math.random=()=>slucajno()/4294967296;
   Object.defineProperty(g,'crypto',{value:{getRandomValues:a=>{const b=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);for(let i=0;i<b.length;i++)b[i]=slucajno()>>>24;return a;}},configurable:true});
-  let znakova=0,redaka=0,skraceno=false,u=0,unosi=[];
-  function pisi(v,s){
-   if(redaka>=p.max.redaka||znakova>=p.max.znakova){if(!skraceno){skraceno=true;salji({t:'skraceno'});}return;}
-   s=s.slice(0,p.max.znakova-znakova);znakova+=s.length+1;redaka++;salji({t:'ispis',v,s});
-  }
+  const pokazi=mjera(p.max,salji),pisi=(v,s)=>pokazi({t:'ispis',v,s});let u=0,unosi=[];
   // Python šalje bajtove; redak ide stranici kad je cijeli, a ostatak prije unosa, slike i kraja.
   const tok=v=>{
    const cita=new TextDecoder();let ostatak='';
@@ -141,8 +137,8 @@ def show(*args, **kwargs):
    for(;;);// stranica gasi radnik i ponavlja program s novim unosom
   }
   const most={unos,
-   tablica:(s,r,n)=>{isprazni();salji({t:'tablica',s:s.toJs(),r:r.toJs(),n});},
-   slika:(b,s)=>{isprazni();salji({t:'slika',u:'data:image/png;base64,'+b,s});}};
+   tablica:(s,r,n)=>{isprazni();pokazi({t:'tablica',s:s.toJs(),r:r.toJs(),n});},
+   slika:(b,s)=>{isprazni();pokazi({t:'slika',u:'data:image/png;base64,'+b,s});}};
   let spremno=null;
   async function pripremi(){
    const py=await g.pokreniPyodide({indexURL:'https://ductura.invalid/',lockFileContents:p.brava,packageBaseUrl:'https://ductura.invalid/'});
@@ -183,14 +179,19 @@ def show(*args, **kwargs):
 
  // Jupyter bilježnica u jednu datoteku: ćelije dijeli "# %%", tekst postaje komentar, a naredbe okruženja (% i !) se isključe.
  // Spremljeni ispisi iz datoteke se ne preuzimaju: ispis nastaje tek pokretanjem.
+ const NAJVISE=50000;
  function izBiljeznice(tekst,ime){
   let b;try{b=JSON.parse(tekst);}catch{throw Error('Datoteka nije Jupyter bilježnica.');}
   if(!b||b.nbformat!==4||!Array.isArray(b.cells))throw Error('Podržane su Jupyter bilježnice formata 4.');
   const jezik=String(b.metadata?.language_info?.name||b.metadata?.kernelspec?.language||'python').toLowerCase();
-  const nastavak={javascript:'.js',sql:'.sql',r:'.r',c:'.c'}[jezik]||'.py',znak={'.js':'//','.c':'//','.sql':'--'}[nastavak]||'#';
-  const dijelovi=[];
+  const nastavak=new Map([['javascript','.js'],['sql','.sql'],['r','.r'],['c','.c']]).get(jezik)||'.py',znak={'.js':'//','.c':'//','.sql':'--'}[nastavak]||'#';
+  const dijelovi=[];let duljina=0;
   for(const c of b.cells){
-   const t=(Array.isArray(c?.source)?c.source.join(''):String(c?.source??'')).replace(/\r\n?/g,'\n').replace(/\n+$/,'');
+   let t=(Array.isArray(c?.source)?c.source.join(''):String(c?.source??'')).replace(/\r\n?/g,'\n');
+   // Petlja, a ne /\n+$/: taj izraz u WebKitu i Firefoxu za mnogo praznih redaka traje kvadratno i zaustavi karticu.
+   let kraj=t.length;while(kraj&&t[kraj-1]==='\n')kraj--;
+   t=t.slice(0,kraj);duljina+=kraj;
+   if(duljina>NAJVISE)throw Error('Kod bilježnice ima više od 50 000 znakova.');
    if(!t.trim())continue;
    const komentar=s=>s.split('\n').map(r=>(znak+' '+r).trimEnd()).join('\n');
    if(c.cell_type!=='code')dijelovi.push(znak+' %% [markdown]\n'+komentar(t));
@@ -201,6 +202,7 @@ def show(*args, **kwargs):
  }
 
  const OBJASNJENJA=[
+  [/^Python je stao: .*null reference/,()=>'Preglednik je prekinuo Python. To nije pogreška u tvom kodu. Pokreni ponovno.'],
   [/^Python: ModuleNotFoundError: No module named '(numpy|pandas|matplotlib|PIL)/,m=>'Paket '+m[1]+' je u dodatku numpy, pandas i matplotlib. Preuzmi dodatak pa pokreni ponovno.'],
   [/^Python: ModuleNotFoundError: No module named '(?:_?tkinter|turtle)/,()=>'Prozori nisu dostupni. Za crtanje upotrijebi matplotlib.'],
   [/^Python: ModuleNotFoundError: No module named '([^']+)/,m=>'Modul '+m[1]+' nije dostupan. Dostupni su standardna biblioteka, datoteke ovog projekta te numpy, pandas i matplotlib.'],

@@ -1,4 +1,5 @@
 // Testovi u pregledniku podijeljeni na dijelove koje CI vrti istodobno: node scripts/e2e.mjs 2/3 (bez broja: svi).
+// S --preglednik <dio> izvodi jedan dio iz PREGLEDNICI u motoru iz varijable PREGLEDNIK (webkit ili firefox).
 // Popis je i dalje samo naredba test:e2e u package.json, pa novi test ne treba upisivati i ovdje.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -7,8 +8,29 @@ import { pathToFileURL } from 'node:url';
 export const commands = (script) => script.split('&&').map((c) => c.trim()).filter((c) => c && c !== 'npm run build');
 
 // Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026.; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
-const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180 };
+const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
+
+// Testovi koji se u CI-ju vrte i u WebKitu i u Firefoxu. Svaki dio je zaseban posao za svaki motor; novi dio treba upisati i u matricu
+// `dio` posla `preglednici` u .github/workflows/ci.yml. `samo` ograničava naredbu na jedan motor.
+export const PREGLEDNICI = {
+  osnovno: [
+    'node test/e2e/preglednici.mjs',
+    'node test/e2e/smoke.mjs',
+    'node test/e2e/izvoz-privatnost.mjs',
+    'node test/e2e/ucitavanje.mjs',
+    // Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
+    'node test/e2e/povijest.mjs 20',
+    // Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
+    { samo: 'webkit', naredba: 'node test/e2e/trake.mjs --lezece' },
+    { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },
+    // Dodir na Platnu: WebKit je motor iPhonea.
+    { samo: 'webkit', naredba: 'node test/e2e/platno-dodir.mjs' },
+  ],
+  // Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
+  kod: ['node test/e2e/pokretanje.mjs', 'node test/e2e/python.mjs'],
+};
+export const forBrowser = (part, engine) => PREGLEDNICI[part].filter((t) => !t.samo || t.samo === engine).map((t) => t.naredba ?? t);
 
 // Najdulji test ide u trenutačno najkraći dio; unutar dijela ostaje redoslijed iz popisa.
 export function split(list, n) {
@@ -21,10 +43,12 @@ export function split(list, n) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const m = /^(\d+)\/(\d+)$/.exec(process.argv[2] ?? '1/1'), [i, n] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
+  const engine = process.env.PREGLEDNIK, part = process.argv[2] === '--preglednik' ? process.argv[3] : null;
+  if (process.argv[2] === '--preglednik' && (!Object.hasOwn(PREGLEDNICI, part ?? '') || !['webkit', 'firefox', 'chromium'].includes(engine))) { console.error(`Upotreba: PREGLEDNIK=webkit|firefox node scripts/e2e.mjs --preglednik ${Object.keys(PREGLEDNICI).join('|')}`); process.exit(2); }
+  const m = /^(\d+)\/(\d+)$/.exec(part ? '1/1' : process.argv[2] ?? '1/1'), [i, n] = m ? [Number(m[1]), Number(m[2])] : [0, 0];
   if (!(i >= 1 && i <= n)) { console.error('Upotreba: node scripts/e2e.mjs [dio/ukupno], npr. 2/3'); process.exit(2); }
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')), failed = [], times = [];
-  for (const command of split(commands(scripts['test:e2e']), n)[i - 1]) {
+  for (const command of part ? forBrowser(part, engine) : split(commands(scripts['test:e2e']), n)[i - 1]) {
     console.log('\n=== ' + command);
     const [bin, ...args] = command.split(/\s+/), start = Date.now(), { status } = spawnSync(bin, args, { stdio: 'inherit' });
     times.push(`${Math.round((Date.now() - start) / 1000)} s  ${status === 0 ? 'prošlo' : 'PALO  '}  ${command}`);
