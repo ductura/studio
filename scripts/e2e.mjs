@@ -39,13 +39,14 @@ export const PREGLEDNICI = {
     // Dodir na Platnu: WebKit je motor iPhonea.
     { samo: 'webkit', naredba: 'node test/e2e/platno-dodir.mjs' },
     // Provjera postupka (P-090) računa u radniku, pa se vrti u svakom motoru.
-    'node test/e2e/postupak.mjs',
     // Zvuk (P-089): Firefox ima lažni mikrofon pa snima, a WebKit na Linuxu nema snimača pa se provjerava sve osim snimanja.
     { samo: 'firefox', naredba: 'node test/e2e/zvuk.mjs' },
     { samo: 'webkit', naredba: 'node test/e2e/zvuk-bez-mikrofona.mjs' },
   ],
   // Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
   kod: ['node test/e2e/pokretanje.mjs', PYTHON_U_WEBKITU ? PYTHON : { samo: 'firefox', naredba: PYTHON }, 'node test/e2e/python-safari.mjs'],
+  // Provjera postupka radi u Web Workeru i mora davati iste presude u svakom motoru.
+  postupak: ['node test/e2e/postupak.mjs', 'node test/e2e/postupak-statika.mjs'],
 };
 export const forBrowser = (part, engine) => PREGLEDNICI[part].filter((t) => !t.samo || t.samo === engine).map((t) => t.naredba ?? t);
 
