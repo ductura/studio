@@ -517,3 +517,40 @@ test('matematika: žive nultočke, domena i jedan par LaTeX tipki nakon promjena
   assert.deepEqual(actions.filter(x => /LaTeX|\.tex/.test(x)), ['Kopiraj LaTeX', 'Spremi .tex']);
   dispose();
 });
+
+function crosses(P) {
+  const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  for (let i = 0; i + 1 < P.length; i++) for (let j = i + 2; j + 1 < P.length; j++) {
+    const [a, b, c, d] = [P[i], P[i + 1], P[j], P[j + 1]];
+    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+  }
+  return false;
+}
+
+test('modni dizajn: obris kroja ne siječe sam sebe ni uz jednu kombinaciju klizača', () => {
+  const f = load('fields10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const lengths = [146, 265];
+  for (let d = 148; d < 265; d += 3) lengths.push(d);
+  const bad = [];
+  for (const d of lengths) for (const hem of [54, 70, 81, 94, 104]) for (let sleeve = 10; sleeve <= 135; sleeve++) for (const waist of [36, 55]) for (const neck of [0, 1, 2]) {
+    const p = { d, hem, sleeve, waist, neck };
+    if (crosses(f.garmentOutline(p))) bad.push(p);
+  }
+  assert.deepEqual(bad.slice(0, 3), []);
+});
+
+test('modni dizajn: rub se ograničava postupno i studentu se to kaže', () => {
+  const f = load('fields10.js', { registerStudio10() {}, Studiji: { exporter() {} } });
+  const p = { d: 146, hem: 104, sleeve: 129, waist: 36, neck: 0 };
+  const hem = (q) => -Math.min(...[f.garmentOutline(q)[6][0]]);
+  assert.ok(hem(p) < 104);
+  assert.equal(p.hem, 104, 'upisana vrijednost se ne mijenja');
+  assert.match(f.hemNote(p), new RegExp('ograničena na ' + hem(p) + '\\b'));
+  // svaki korak duljine mijenja nacrtani rub najviše malo
+  for (let d = 146; d < 265; d++) assert.ok(Math.abs(hem({ ...p, d: d + 1 }) - hem({ ...p, d })) <= 2);
+  for (const [d, sleeve, w] of [[199, 68, 94], [255, 110, 70], [225, 38, 102]]) {
+    const q = { d, sleeve, hem: w, waist: 47, neck: 0 };
+    assert.equal(hem(q), w);
+    assert.equal(f.hemNote(q), '');
+  }
+});
