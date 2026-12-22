@@ -49,6 +49,21 @@ async function pdf(s){
  if(k*14<7){A=[842,595];const [n,m]=divide(w,h,A[0]-2*M-60,A[1]-2*M-60,.62);for(let j=0;j<m;j++)for(let i=0;i<n;i++)await page(P.piece({part:[i,j,n,m]},l));}
  return {blob:Pdf17.datoteka(pages),pages:pages.length};
 }
+// Scale and offset of the drawing on a surface w by h; the strip at the bottom belongs to the zoom buttons. When opening,
+// a drawing too large to read with its legend is fitted without it; one still too large starts at its top left corner.
+const BUTTONS=56;
+function framing(l,w,h,opening,M){
+ const [x0,y0,x1,y1]=l.box,room=Math.max(h-BUTTONS,40);
+ const whole=(bottom)=>{const k=Math.min(w/(x1-x0),room/(bottom-y0),1.6);return {k,x:w/2-k*(x0+x1)/2,y:room/2-k*(y0+bottom)/2};};
+ const all=whole(y1);if(!opening||all.k>=.8)return all;
+ const bare=whole(l.inner[3]+10);if(bare.k>=.72)return bare;
+ const k=.86,first=l.hits.filter(q=>!q.pts).sort((a,b)=>a.y-b.y||a.x-b.x)[0];
+ const starts=l.ops.filter(o=>o.k==='t'&&o.s===16&&o.b&&o.y<l.inner[1]).map(o=>o.x-M(o.t,16,true)/2),title=starts.length?Math.min(...starts):x0;
+ // The beginning of the title and an element of the first row are on the screen.
+ let left=(title-x0)*k<w*.4?x0:title-16;
+ if(first&&(first.x<left||(first.x+first.w-left)*k>w))left=Math.min(title,first.x)-16;
+ return {k,x:-k*left,y:-k*y0};
+}
 const svg=s=>P.svg(s,P.sheet({...s,part:null}),P.measure);
 
 const kept={id:null};
@@ -63,13 +78,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  let L=null,cost=0,timer=0,frame=0,ghost=null;
  const size=()=>[board.clientWidth||600,board.clientHeight||360];
  const hit=id=>L.hits.find(h=>h.id===id);
- function fit(readable=false){
-  const [w,h]=size(),b=L.box,k=Math.min(w/(b[2]-b[0]),h/(b[3]-b[1]),1.6);v.k=k;v.x=w/2-k*(b[0]+b[2])/2;v.y=h/2-k*(b[1]+b[3])/2;
-  if(readable&&k<.8){// letters of about 12 points on the screen, with the main element in view
-   const n=s.nodes.find(q=>q.i||q.c||q.p===0)||s.nodes[0],q=n&&hit(n.id);v.k=.86;
-   if(q){v.x=w/2-.86*(q.x+q.w/2);v.y=(s.kind==='arg'||s.kind==='syn'?Math.min(h*.3,60+q.h*.43):h/2)-.86*(q.y+q.h/2);}bound();
-  }
- }
+ function fit(opening=false){const [w,h]=size();Object.assign(v,framing(L,w,h,opening,P.measure));}
  function bound(){// the drawing cannot be lost outside the surface
   const [w,h]=size(),b=L.box,m=70;v.x=clamp(v.x,m-b[2]*v.k,w-m-b[0]*v.k);v.y=clamp(v.y,m-b[3]*v.k,h-m-b[1]*v.k);
  }
@@ -323,7 +332,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  return ()=>{if(timer){clearTimeout(timer);}watch?.disconnect();cancelAnimationFrame(frame);board.remove();};
 }
 function example(){const full=D.EXAMPLES.gen(),plain=structuredClone(full);plain.links=plain.links.filter(l=>l.k==='par');plain.groups=[];const first=D.fromText({...D.EMPTY.gen(),title:full.title},'Josip (m, 1938-2009) + Ruža (ž, 1942): brak 1962\n  Branko (m, 1964)\n  Marija (ž, 1967)').state;return [first,plain,full];}
-return {mount,example,svg,pdf,fileName,HELP,SOURCE,divide,pristine};
+return {mount,example,framing,svg,pdf,fileName,HELP,SOURCE,divide,pristine};
 })();
 registerStudio10('diagrams',{initial:Dijagrami.initial,valid:Dijagrami.valid,mount:DijagramiUi.mount,example:DijagramiUi.example,describe:Dijagrami.describe,paint:(c,s)=>DijagramiPlatno.paint(c,s)});
 Studiji.exporter('diagrams',s=>download(new Blob([DijagramiUi.svg(s)],{type:'image/svg+xml;charset=utf-8'}),DijagramiUi.fileName(s,'.svg')));

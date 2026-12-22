@@ -393,3 +393,22 @@ test('Na platno odbija prikaz koji se ne može nacrtati i javlja to', async () =
     assert.equal(added.length, 1);
   } finally { console.error = real; delete ctx.document; delete ctx.addProBoard10; delete ctx.report; }
 });
+
+test('otvaranje: na računalu cijeli dijagram s naslovom, na telefonu od gornjeg lijevog kuta; Uklopi ne ide pod gumbe', () => {
+  for (const kind of Object.keys(D.KINDS)) {
+    const l = L.layout(D.EXAMPLES[kind](), M), [x0, y0, x1, y1] = l.box;
+    const seen = (w, h, opening) => { const f = U.framing(l, w, h, opening, M); return { ...f, left: f.x + f.k * x0, top: f.y + f.k * y0, right: f.x + f.k * x1, bottom: f.y + f.k * y1 }; };
+    for (const [w, h] of [[760, 456], [374, 371]]) {
+      const all = seen(w, h, false);
+      assert.ok(all.left >= -0.5 && all.top >= -0.5 && all.right <= w + 0.5 && all.bottom <= h - 50, `${kind} Uklopi ${w}: ${all.bottom}`);
+    }
+    const desk = seen(760, 456, true);
+    assert.ok(desk.k >= 0.72 && desk.top >= -0.5 && desk.left >= -0.5 && desk.right <= 760.5 && desk.y + desk.k * l.inner[3] <= 456 - 50, kind + ' računalo');
+    const phone = seen(374, 371, true), title = l.ops.find((o) => o.k === 't' && o.s === 16 && o.b), first = l.hits.filter((q) => !q.pts).sort((a, b) => a.y - b.y || a.x - b.x)[0];
+    const at = (x) => phone.x + phone.k * x;
+    assert.ok(phone.k >= 0.72 && phone.top >= -0.5, kind + ' telefon');
+    const start = at(title.x - M(title.t, 16) / 2), row = phone.y + phone.k * first.y;
+    assert.ok(start >= -0.5 && start < 374 * 0.5, `${kind} početak naslova ${start}`);
+    assert.ok(row >= 0 && row < 371 && at(first.x) >= -0.5 && at(first.x) < 374, `${kind} prvi red ${at(first.x)} ${row}`);
+  }
+});
