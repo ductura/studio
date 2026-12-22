@@ -260,6 +260,8 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
+    // Slika drugih studija ostaje na zaslonu dok se alati pomiču; mreža Tablice pomiče se s njima, pa se mjeri na vrhu, gdje se uređivač otvara.
+    if (key === 'calc') await page.evaluate(() => { dialog.scrollTop = 0; });
     await work(page, `${size} ${key} uređivač`, 'uređivač', key === 'calc' ? '.tablGrid' : '.proView10', 0.7); // u Tablici se radi u mreži, a slika je skrivena
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
