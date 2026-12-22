@@ -54,9 +54,7 @@ for (const [width, height] of sizes) {
     await page.goto(file + '?prikaz=plan');
     await waitStorage(page);
     await page.evaluate(() => studios());
-    await hit(dialog.getByText('Stručni obrasci', { exact: true }).first());
-    await page.waitForFunction(() => document.querySelector('.obrPick') || document.querySelector('#dialog .proTools10') || [...document.querySelectorAll('#dialog button')].some((b) => /Otvori|Nov/.test(b.textContent)), null, { timeout: 15000 });
-    if (!await page.locator('.obrPick').count()) await page.evaluate(() => startPro10('forms'));
+    await hit(dialog.getByRole('button', { name: 'Otvori studio · Stručni obrasci', exact: true }));
     await page.waitForSelector('.obrPick'); await fits('odabir'); await shot('odabir');
 
     // Pravo: prazan obrazac od prve činjenice do zaključka.
