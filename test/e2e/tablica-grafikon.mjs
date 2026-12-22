@@ -43,7 +43,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     // grafikon iz jedne ćelije: tablica oko nje, bez zbroja; vrste, naslov, osi
     await go('B8'); await press(button('Grafikon')); await card.waitFor(); let s = await state();
     assert.deepEqual([s.sheets[0].charts.length, s.sheets[0].charts[0].l, s.sheets[0].charts[0].s.map((q) => q.v)], [1, 'A7:A11', ['B7:B11', 'C7:C11', 'D7:D11', 'E7:E11']]);
-    const top = await card.boundingBox(); assert.ok(top.y < height && top.y > -5, 'novi grafikon je na zaslonu');
+    // i ostaje na zaslonu nakon što se fokus smiri (pristup13 polje s fokusom dovodi u vidljivi dio nakon 320 ms)
+    await page.waitForTimeout(700); const top = await card.boundingBox(); assert.ok(top.y < height && top.y > -5, 'novi grafikon je na zaslonu: ' + top.y);
     await press(button('Ukloni niz 1')); await dialog.getByLabel('Naslov', { exact: true }).fill('Prihod, trošak i dobit'); await dialog.getByLabel('Naslov', { exact: true }).press('Enter'); await dialog.getByLabel('Naziv okomite osi').fill('Iznos (€)'); await dialog.getByLabel('Naziv okomite osi').press('Tab');
     s = await state(); assert.deepEqual([s.sheets[0].charts[0].t, s.sheets[0].charts[0].y, s.sheets[0].charts[0].s.length], ['Prihod, trošak i dobit', 'Iznos (€)', 3]);
     await reach('Uređivanje grafikona'); await card.scrollIntoViewIfNeeded(); await card.evaluate((e) => e.scrollIntoView()); await page.waitForTimeout(150); await page.screenshot({ path: join(out, `tablica-grafikon-${width}.png`) });
