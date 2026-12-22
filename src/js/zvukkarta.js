@@ -1,0 +1,174 @@
+'use strict';
+// Zvuk uz bilješke (P-089): veza bilješke i zvuka. Čiste funkcije, bez DOM-a.
+// Načelo: trenutak je poznat samo ako slijedi iz zapisa. Kad nije jednoznačan, rezultat je null i sučelje kaže da veze nema.
+const ZvukKarta=(()=>{
+ const NONE=NaN,TAIL=1500;
+ // Trenutak po satu → mjesto u zvuku {rec, part, t}. Snimke: [{id, parts:[{start, sure, end, bytes, ms?}]}]; ms je stvarno trajanje zvuka.
+ // Iza `sure` komadi su kasnili, pa sat vrijedi samo ako je zvuka doista onoliko koliko je prošlo vremena.
+ // Dva dijela koja pokrivaju isti trenutak (sat vraćen unatrag) ne daju odgovor.
+ const reach=p=>Number.isFinite(p.ms)&&Math.abs(p.ms-(p.end-p.start))<=TAIL?p.end:p.sure;
+ function moment(recs,at){
+   if(!Number.isFinite(at))return null;
+   let hit=null;
+   for(const rec of recs)for(const [part,p] of rec.parts.entries()){
+     if(!p.bytes||at<p.start||at>reach(p))continue;
+     if(hit)return null;
+     hit={rec:rec.id,part,t:Number.isFinite(p.ms)?Math.min(at-p.start,p.ms):at-p.start};
+   }
+   return hit;
+ }
+ // Mjesto u zvuku → trenutak po satu, ili null iza sigurnog dijela.
+ function wall(p,t){const at=p.start+t;return t>=0&&at<=reach(p)?at:null;}
+
+ // Vrijeme nastanka svakog znaka teksta. Izmjene su razlike HTML-a, pa bi oblikovanje, novi odlomak ili „Poništi” naizgled
+ // napisali tekst iznova. Ovdje se vrijeme prenosi kad vidljivi tekst ostaje isti, a „Poništi” i „Ponovi” vraćaju ranije stanje.
+ const LT=60,GT=62;
+ function trace(){
+   let cap=4096,len=0,chars=new Uint16Array(cap),times=new Float64Array(cap);
+   const log=[];// za vraćanje: {pos, add, chars, times} (što je izmjena uklonila)
+   function room(n){
+     if(n<=cap)return;
+     while(cap<n)cap*=2;
+     const c=new Uint16Array(cap),t=new Float64Array(cap);c.set(chars.subarray(0,len));t.set(times.subarray(0,len));chars=c;times=t;
+   }
+   function splice(pos,del,c,t){
+     room(len-del+c.length);
+     chars.copyWithin(pos+c.length,pos+del,len);times.copyWithin(pos+c.length,pos+del,len);
+     chars.set(c,pos);times.set(t,pos);len+=c.length-del;
+   }
+   // Je li mjesto pos usred oznake: vraća početak oznake, inače pos.
+   function tagStart(pos){for(let i=pos-1;i>=0&&i>pos-90;i--){if(chars[i]===GT)return pos;if(chars[i]===LT)return i;}return pos;}
+   function visible(c){const out=[];let tag=false;for(let i=0;i<c.length;i++){if(c[i]===LT)tag=true;else if(c[i]===GT)tag=false;else if(!tag)out.push(i);}return out;}
+   const equal=(a,ai,b,bi)=>a[ai]===b[bi];
+   // Stanje od ranije koje je jednako tekstu nakon izmjene (Poništi/Ponovi): unatrag kroz zapis, na kopiji.
+   function restore(target){
+     const back={c:chars.slice(0,len),t:times.slice(0,len)};
+     for(let i=log.length-1,steps=0;i>=0&&steps<600;i--,steps++){
+       const l=log[i],n=back.c.length-l.add+l.chars.length,c=new Uint16Array(n),t=new Float64Array(n);
+       c.set(back.c.subarray(0,l.pos));c.set(l.chars,l.pos);c.set(back.c.subarray(l.pos+l.add),l.pos+l.chars.length);
+       t.set(back.t.subarray(0,l.pos));t.set(l.times,l.pos);t.set(back.t.subarray(l.pos+l.add),l.pos+l.chars.length);
+       back.c=c;back.t=t;
+       if(n===target.length&&c.every((x,k)=>x===target[k]))return t;
+     }
+     return null;
+   }
+   // Tekst izrezan pa zalijepljen drugdje zadržava vrijeme kad je napisan.
+   function moved(all,c){
+     const text=all.slice();
+     while(text.length&&c[text[0]]===32)text.shift();while(text.length&&c[text.at(-1)]===32)text.pop();
+     if(!text.length)return null;
+     for(let i=log.length-1,steps=0;i>=0&&steps<60;i--,steps++){
+       const l=log[i];if(l.kind!=='deleteByCut')continue;
+       const v=visible(l.chars);
+       for(let from=0;from+text.length<=v.length;from++){
+         let k=0;while(k<text.length&&equal(l.chars,v[from+k],c,text[k]))k++;
+         if(k===text.length)return new Map(text.map((x,j)=>[x,l.times[v[from+j]]]));
+       }
+     }
+     return null;
+   }
+   function push(e){
+     const add=new Uint16Array(e.add.length);for(let i=0;i<add.length;i++)add[i]=e.add.charCodeAt(i);
+     const t=new Float64Array(add.length).fill(NONE);
+     const own=['example','import'].includes(e.kind)?NONE:e.at;
+     const removed={kind:e.kind,pos:e.pos,add:add.length,chars:chars.slice(e.pos,e.pos+e.del),times:times.slice(e.pos,e.pos+e.del)};
+     if(add.length){
+       if(e.kind==='undo'||e.kind==='redo'){
+         const target=new Uint16Array(len-e.del+add.length);
+         target.set(chars.subarray(0,e.pos));target.set(add,e.pos);target.set(chars.subarray(e.pos+e.del,len),e.pos+add.length);
+         const old=restore(target);
+         if(old){// cijelo ranije stanje, i izvan same izmjene
+           splice(e.pos,e.del,add,t);times.set(old,0);log.push(removed);return;
+         }
+       }
+       // Razlika smije početi ili završiti usred oznake (<p> → <h1>), pa se obje strane šire do ruba oznake.
+       const from=tagStart(e.pos),lead=chars.slice(from,e.pos);
+       let to=e.pos+e.del,inside=false;
+       {const s=tagStart(to);inside=s<to&&s>=0&&chars[s]===LT;}
+       const stop=to;if(inside)while(to<len&&chars[to-1]!==GT)to++;
+       const tail=chars.slice(stop,to),oldC=chars.slice(from,to),oldT=times.slice(from,to);
+       const newC=new Uint16Array(lead.length+add.length+tail.length);newC.set(lead);newC.set(add,lead.length);newC.set(tail,lead.length+add.length);
+       const a=visible(oldC),b=visible(newC);
+       let p=0,q=0;const m=Math.min(a.length,b.length);
+       while(p<m&&equal(oldC,a[p],newC,b[p]))p++;
+       while(q<m-p&&equal(oldC,a[a.length-1-q],newC,b[b.length-1-q]))q++;
+       const put=(i,v)=>{const k=i-lead.length;if(k>=0&&k<t.length)t[k]=v;};
+       for(let i=0;i<p;i++)put(b[i],oldT[a[i]]);
+       for(let i=1;i<=q;i++)put(b[b.length-i],oldT[a[a.length-i]]);
+       const fresh=b.slice(p,b.length-q),undo=e.kind==='undo'||e.kind==='redo';
+       const was=fresh.length&&e.kind==='paste'?moved(fresh,newC):null;
+       for(const i of fresh)put(i,was?.has(i)?was.get(i):undo?NONE:own);
+     }
+     splice(e.pos,e.del,add,t);log.push(removed);
+   }
+   // Vidljivi tekst i vrijeme po znaku; &amp; je jedan znak, a znak širine nula se ne broji (isto kao Versions.origin).
+   function read(){
+     let text='';const at=[];
+     for(let i=0;i<len;){
+       if(chars[i]===LT){while(i<len&&chars[i]!==GT)i++;i++;continue;}
+       if(chars[i]===0x200b){i++;continue;}
+       if(chars[i]===38){
+         let j=i;while(j<len&&chars[j]!==59&&j-i<8)j++;
+         const s=String.fromCharCode(...chars.subarray(i,j+1)),v={'&amp;':'&','&lt;':'<','&gt;':'>'}[s];
+         if(s==='&#8203;'){i=j+1;continue;}
+         if(v){text+=v;at.push(times[i]);i=j+1;continue;}
+       }
+       text+=String.fromCharCode(chars[i]);at.push(times[i]);i++;
+     }
+     return {text,at};
+   }
+   return {push,read,get html(){let s='';for(let i=0;i<len;i+=8192)s+=String.fromCharCode(...chars.subarray(i,Math.min(len,i+8192)));return s;}};
+ }
+ // Riječi s vremenom: najraniji poznati znak, ako je poznata barem polovica riječi. Granice odlomaka daje `breaks` (indeksi u tekstu).
+ function words(text,at,breaks=new Set()){
+   const out=[];let from=-1;
+   const end=to=>{
+     if(from<0)return;
+     const known=at.slice(from,to).filter(Number.isFinite);
+     out.push({from,to,at:known.length*2>=to-from?known.reduce((a,b)=>Math.min(a,b)):null});from=-1;
+   };
+   for(let i=0;i<=text.length;i++){
+     if(breaks.has(i))end(i);
+     if(i===text.length||/\s/.test(text[i]))end(i);else if(from<0)from=i;
+   }
+   return out;
+ }
+ // Potez pod dodirom: najbliži, a od podjednakih onaj na vrhu. Točku koju je kasnije prekrila gumica ne nudi.
+ // Vrijeme je vrijeme te točke poteza, ne početka.
+ function stroke(strokes,x,y,tolerance){
+   let best=null;
+   for(let i=strokes.length-1;i>=0;i--){
+     const s=strokes[i];if(s.tool==='eraser'||s.media||!s.p?.length)continue;
+     let d=Infinity,at=0,px=0,py=0;
+     for(let j=0;j<s.p.length;j++){
+       const a=s.p[Math.max(0,j-1)],b=s.p[j],dx=b[0]-a[0],dy=b[1]-a[1],n=dx*dx+dy*dy;
+       const k=n?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/n)):0,qx=a[0]+k*dx,qy=a[1]+k*dy,h=Math.hypot(x-qx,y-qy);
+       if(h<d){d=h;at=s.at+(a[2]||0)+k*((b[2]||0)-(a[2]||0));px=qx;py=qy;}
+     }
+     d=Math.max(0,d-(s.w||1)/2);
+     if(d>tolerance||best&&d>=best.d-.5)continue;
+     const gone=strokes.some((e,j)=>j>i&&e.tool==='eraser'&&(e.layer??1)===(s.layer??1)&&e.p.some((b,k)=>{
+       const a=e.p[Math.max(0,k-1)],dx=b[0]-a[0],dy=b[1]-a[1],n=dx*dx+dy*dy,u=n?Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/n)):0;
+       return Math.hypot(px-a[0]-u*dx,py-a[1]-u*dy)<=(e.w||1)/2;
+     }));
+     if(!gone)best={d,s,at:Math.round(at)};
+   }
+   return best;
+ }
+ // Bilješke redom nastanka: riječi i potezi s razmakom do GAP spajaju se u jednu. Za skok na prethodnu i sljedeću te oznake na traci.
+ const GAP=4000;
+ function notes(list,strokes,recs){
+   const rows=[...list.filter(w=>w.at!==null).map(w=>({kind:'text',at:w.at,end:w.at,from:w.from,to:w.to})),
+     ...strokes.filter(s=>s.tool!=='eraser'&&!s.media).map(s=>({kind:'ink',at:s.at,end:s.at+(s.p.at(-1)?.[2]||0),sheet:s.sheet||1}))].sort((a,b)=>a.at-b.at);
+   const out=[];
+   for(const r of rows){
+     const m=moment(recs,r.at);if(!m)continue;
+     const l=out.at(-1);
+     if(l&&l.kind===r.kind&&l.rec===m.rec&&l.part===m.part&&l.sheet===r.sheet&&r.at-l.end<=GAP&&(r.kind==='ink'||r.from>=l.to&&r.from-l.to<=2)){l.end=Math.max(l.end,r.end);if(r.kind==='text')l.to=r.to;}
+     else out.push({...r,...m});
+   }
+   return out;
+ }
+ return {moment,wall,trace,words,stroke,notes};
+})();
+if(typeof module!=='undefined')module.exports=ZvukKarta;

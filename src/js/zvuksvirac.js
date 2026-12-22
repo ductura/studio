@@ -70,17 +70,18 @@ const ZvukSvirac=(()=>{
      if(at<len.length-1)go(at+1,0);else{want=false;pos=len[at];emit();}
    };
    audio.onpause=()=>{if(want&&!audio.ended&&audio.src.startsWith('blob:')&&!audio.seeking&&audio.readyState>2){want=false;emit();}};// npr. dolazni poziv
-   function play(){
+   function unlock(){
      want=true;
      if(!unlocked){unlocked=true;audio.src=SILENCE;audio.play().catch(()=>{});}
-     const p=position();const [i,t]=place(p>=total()-200?0:p);go(i,t);
    }
+   function play(){unlock();const p=position();const [i,t]=place(p>=total()-200?0:p);go(i,t);}
    function pause(){want=false;turn++;audio.pause();emit();}
    return {
      play,pause,parts,
      seek(ms){const [i,t]=place(ms);return go(i,t);},
      // Mjesto u određenom dijelu (veza s bilješkom), nezavisno od procjene trajanja ostalih dijelova.
-     seekPart(i,t){return go(i,Math.max(0,t));},
+     // Zove se iz dodira, pa odmah i svira.
+     playPart(i,t){unlock();return go(i,Math.max(0,t));},
      prepare(i){return url(i).then(()=>({ms:len[i],known:known[i]}));},
      rate(v){rate=v;audio.playbackRate=audio.defaultPlaybackRate=v;emit();},
      offset,

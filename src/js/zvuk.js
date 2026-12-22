@@ -127,13 +127,13 @@ const Zvuk13=(()=>{
    download(new Blob([f.bytes],{type}),stem+' - zvuk '+new Date(at).toLocaleDateString('sv-SE')+(n===undefined?'':' ('+(n+1)+')')+(type==='audio/mp4'?'.m4a':'.webm'));
  }
  function openNote(id){const d=docs.get(id);if(!d||d.trashed){all();return;}if(d!==doc)useDoc(d);menu();}
- function row(r,parent,named){
+ function row(r,parent,named,rows){
    const box=el('div','',parent,'copy8 zvukRed'),live=recorder.status().id===r.id,note=docs.get(r.note);
    el('strong',named?(note?.name||r.name||'Bilješka bez naziva'):when(r.at),box,'name8');
    el('small',(named?when(r.at)+' · ':'')+clock(length(r))+' · '+mb(r.bytes)+(r.state==='prekinuta'?' · prekinuta, spašena':'')+(named&&!note?' · bilješka nije na uređaju':named&&note.trashed?' · bilješka je u košu':''),box);
    if(live){el('small','Snima se.',box);return;}
    const keys=el('div','',box,'group');
-   if(!named)btn('Slušaj',()=>{close();listen(r);},'',keys);
+   if(!named)btn('Slušaj',()=>{close();listen(r,rows);},'',keys);
    const parts=r.parts.filter(p=>p.bytes);
    for(const [i,p] of parts.entries())btn(parts.length>1?'Izvezi '+(i+1)+'. dio':'Izvezi',async()=>{try{save(await ZvukSpremnik.bytes(r.id,p.n),note?.name||r.name,p.start,parts.length>1?i:undefined);}catch{toast('Izvoz nije uspio.');}},'',keys);
    btn('Obriši zvuk',()=>{
@@ -174,7 +174,7 @@ const Zvuk13=(()=>{
    try{
      const rows=note?await ZvukSpremnik.list(note.id):[];
      if(!list.isConnected)return;
-     for(const r of rows)if(r.bytes||r.id===st.id)row(r,list);
+     for(const r of rows)if(r.bytes||r.id===st.id)row(r,list,false,rows.filter(x=>x.bytes&&x.id!==st.id));
      if(rows.length>1)foot.textContent='Sav zvuk na uređaju (uz ovu bilješku '+mb(rows.reduce((n,r)=>n+r.bytes,0))+')';
    }catch{el('small','Snimke se nisu mogle pročitati. Zatvori ostale kartice Studija pa pokušaj ponovno.',list);}
  }
@@ -190,17 +190,18 @@ const Zvuk13=(()=>{
  }
 
  // ----- slušanje: traka na mjestu povijesti -----
- function listen(rec){
+ // recs: sve snimke bilješke, jer dodir na riječ smije prijeći na drugu. from: {part, t} za skok odmah pri otvaranju.
+ function listen(rec,recs=[rec],from=null){
    stopListening();if(playing)pause();if(review)toEdit();
    const root=document.createElement('div');root.id='zvukPlayer';root.setAttribute('role','region');root.setAttribute('aria-label','Slušanje snimke');
    const svirac=ZvukSvirac.create(rec,update);
-   listening={rec,svirac,root};player=svirac;
+   listening={rec,svirac,root,veza:null};player=svirac;
    const keys=el('div','',root,'zvukTipke');
    const step=(name,ms)=>{const b=btn(name,()=>svirac.seek(svirac.state.position+ms),'',keys);b.setAttribute('aria-label',ms<0?'Natrag 10 sekundi':'Naprijed 10 sekundi');return b;};
    step('−10',-10000);
    const play=btn('',()=>svirac.state.playing?svirac.pause():svirac.play(),'zvukPlay',keys);
    step('+10',10000);
-   const seek=el('input','',root);seek.type='range';seek.min=0;seek.step=1000;seek.setAttribute('aria-label','Položaj u snimci');
+   const track=el('div','',root,'zvukStaza'),seek=el('input','',track);seek.type='range';seek.min=0;seek.step=1000;seek.setAttribute('aria-label','Položaj u snimci');
    seek.oninput=()=>svirac.seek(+seek.value);
    const time=el('span','',root,'zvukVrijeme'),end=el('div','',root,'zvukTipke');
    const speeds=[1,1.25,1.5,2,.75];
@@ -211,6 +212,7 @@ const Zvuk13=(()=>{
    let shown=null;
    function update(){
      const s=svirac.state;
+     listening?.veza?.update();
      if(shown!==s.playing){shown=s.playing;play.replaceChildren(iconEl(s.playing?'pause':'play'));play.setAttribute('aria-label',s.playing?'Pauziraj snimku':'Slušaj snimku');}
      seek.max=Math.round(s.total);seek.value=Math.round(s.position);seek.setAttribute('aria-valuetext',clock(s.position)+' od '+clock(s.total));
      time.textContent=clock(s.position)+' / '+clock(s.total);
@@ -218,11 +220,16 @@ const Zvuk13=(()=>{
      if(s.error)say.textContent=s.error==='gesture'?'Dodirni gumb za slušanje još jednom.':s.error==='seek'?'Preglednik nije mogao skočiti na to mjesto.':'Ovaj preglednik ne može svirati snimku. Izvezi je i otvori drugdje.';
    }
    document.getElementById('player').before(root);document.body.classList.add('zvukSlusa');
-   update();svirac.prepare(0).then(update,()=>{});play.focus({preventScroll:true});
+   const open=listening,jump=(part,t)=>svirac.playPart(svirac.parts.indexOf(rec.parts[part]),t);
+   listening.veza=ZvukVeza.start({recs,rec,svirac,root,close:()=>stopListening(),say:t=>{say.textContent=t;},
+     play:(id,part,t)=>{if(id===rec.id)jump(part,t);else listen(recs.find(r=>r.id===id),recs,{part,t});}});
+   say.textContent='Dodirni riječ ili potez i poslušaj što se tada govorilo. Za pisanje zatvori slušanje.';
+   if(from)jump(from.part,from.t);
+   update();svirac.prepare(0).then(()=>{if(listening===open){open.veza.marks();update();}},()=>{});play.focus({preventScroll:true});
  }
  function stopListening(){
    if(!listening)return;
-   listening.svirac.destroy();listening.root.remove();listening=player=null;document.body.classList.remove('zvukSlusa');
+   listening.veza?.stop();listening.svirac.destroy();listening.root.remove();listening=player=null;document.body.classList.remove('zvukSlusa');
  }
  Dijalog.prijeOtvaranja(()=>{if(player?.state.playing)player.pause();});
  Kuke.omotaj('useDoc',original=>function(d){if(listening&&listening.rec.note!==d?.id)stopListening();const out=original.apply(this,arguments);draw();return out;});

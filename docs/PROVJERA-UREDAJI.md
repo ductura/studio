@@ -36,7 +36,8 @@ Automatski testovi ovo ne mogu provjeriti: WebKit u CI-ju nema mikrofon ni zaklj
 4. Isto s prelaskom u drugu aplikaciju na 1 minutu i s dolaznim pozivom.
 5. Snimaj i zatvori aplikaciju povlačenjem iz popisa. Otvori je: traka javlja koliko je spašeno, a gubi se najviše zadnjih nekoliko sekundi.
 6. Snimaj 60 minuta uz uključen zaslon: zapiši potrošnju baterije, veličinu i ostaje li zaslon uključen sam.
-7. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
+7. Slušaj, pa dodirni riječ i potez: zvuk kreće odmah, bez drugog dodira, i odgovara onome što se tada govorilo. Tipkovnica se ne otvara. Dodirni nešto napisano poslije: piše da se zvuk tada nije snimao.
+8. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
 
 ## Prijenos između uređaja
 
