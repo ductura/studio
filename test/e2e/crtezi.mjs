@@ -24,8 +24,9 @@ async function fits(page, what) {
     if (host.scrollWidth > host.clientWidth + 1) rows.push('dijalog ' + host.scrollWidth + ' > ' + host.clientWidth);
     for (const b of document.querySelectorAll('#contents button, #contents textarea, #contents input[type=text]')) {
       const r = b.getBoundingClientRect(); if (!r.width) continue;
+      if (b.closest('.boardTop,.editBar,.boardPlay')) continue; // trake koje se namjerno pomiču vodoravno
       if (r.left < -1 || r.right > innerWidth + 1) rows.push((b.textContent || b.tagName).trim() + ' izlazi');
-      if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth + 1 && !b.closest('.boardTop,.editBar,.boardPlay')) rows.push(b.textContent.trim() + ' je odrezan');
+      if (b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth + 1) rows.push(b.textContent.trim() + ' je odrezan');
     }
     return rows;
   });
@@ -48,7 +49,9 @@ async function fromBoard(page, tap) {
   await page.locator('.aiView').waitFor({ state: 'attached' });
 }
 
-for (const [width, height] of [[320, 640], [390, 844], [740, 330], [1280, 800]]) {
+// VELICINA=390x844 pokreće samo jednu veličinu zaslona.
+const SIZES = [[320, 640], [390, 844], [740, 330], [1280, 800]].filter(([w, h]) => !process.env.VELICINA || process.env.VELICINA === `${w}x${h}`);
+for (const [width, height] of SIZES) {
   const touch = width < 800, at = `${width}x${height}`;
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, acceptDownloads: true, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
