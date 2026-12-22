@@ -216,3 +216,10 @@ test('Moj postupak u studiju: primjeri imaju točno jednu pogrešku, stari radov
   const old = plain(UI.initial()); assert.ok(!('steps' in old) && !('blind' in old)); assert.equal(pro.valid('beams', old), true);
   for (const more of [{ steps: [] }, { steps: Array(41).fill('') }, { steps: ['x'.repeat(401)] }, { steps: [3] }, { steps: 'x' }, { blind: 1 }]) assert.equal(pro.valid('beams', { ...old, ...more }), false);
 });
+
+// A letter that neither the task nor the check defines never makes a line wrong, also when it looks like a unit or a constant.
+test('nepoznato slovo: redak se ne proglašava netočnim', block([
+  'A_y = -m + 12 = 8', 'A_y = m - 4 = 8', 'A_y = kN - 4', 'A_y = 2*e = 8', 'A_y = e*12/6 = 8', 'B_y = e = 4', 'M(2) = 4*e = 16', 'A_y = 2e', 'e = 4',
+  'D = b^2 - 4ac = 25 - 24 = 1', 'M_max = F*L/4 = 12*6/4 = 18', 'M = q*L^2/8 = 45', 'A_y = F*b/L = 8', 'ΣF_y = 0: A_y + B_y - m - 12 = 0',
+].map((l) => [beam, [l], 'u']).concat([[beam, ['m = 4', 'A_y = 16 - 2 m = 8'], 'uu']])));
+

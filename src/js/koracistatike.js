@@ -36,7 +36,9 @@ const RULES={
 const ok=(text,o={})=>({state:'ok',text,...o}),bad=(kind,text,o={})=>({state:'bad',kind,text,hint:RULES[kind][0],rule:RULES[kind][1],...o}),unknown=(text,o={})=>({state:'unknown',text,...o});
 const EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
 const num=x=>P.fmt(x),kids=t=>t.t==='fn'?t.a:[t.a,t.b].filter(Boolean),count=t=>kids(t).reduce((a,q)=>a+count(q),1);
-const tidy=s=>s.replace(/[−–—]/g,'-').replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/∑/g,'Σ').replace(/(?<![A-Za-z_])(?:kNm|kN\/m|kN|m)(?![A-Za-z_])/g,'').replace(/\s+/g,' ').trim();
+// A unit only after a number, a bracket or x; elsewhere the same letters are a symbol of the student's own.
+const UNIT=/(?<=[\d)\]x²³] ?)(?:kNm|kN\/m|kN(?: ?m)?|m)(?![A-Za-z_])/g;
+const tidy=s=>s.replace(/[−–—]/g,'-').replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/∑/g,'Σ').replace(UNIT,'').replace(/\s+/g,' ').trim();
 
 // ---- numbers as typed: `rounded` says which of them may stand for a longer number ----
 function soften(t,rounded,list){
@@ -109,6 +111,7 @@ function judgeAll(s,lines,dirs,res){
  const encode=t=>{for(const [n,u] of names){if(!u.c)stop('Previše je reakcija za provjeru.');t=t.replace(new RegExp('(?<![A-Za-z_])'+n+'(?![A-Za-z0-9_(])','g'),' '+u.c+' ');}return t;};
  const listed='Reakcije su: '+U.map(u=>u.name).join(', ')+'.';
  const read=(t,free=[])=>{
+  if(/(?<![A-Za-z_])e(?![A-Za-z_])/.test(t))stop('Slovo „e” ne prepoznajem. '+listed);
   if(new RegExp('['+HOLD+']').test(t))stop('Grčka slova ovdje ne prepoznajem. '+listed);
   let q;try{q=I.parse(encode(t));}catch(e){if(e instanceof I.MathError)stop(e.message);throw e;}
   if(count(q)>300)stop('Redak je predug za provjeru.');
@@ -358,7 +361,10 @@ function judgeAll(s,lines,dirs,res){
  }
 
  // ---- one line ----
+ // m or kN that a line of the student's own defines is a letter in every line, not a unit
+ const taken=['m','kN'].filter(x=>(lines||[]).some(l=>new RegExp('^\\s*'+x+'\\s*=').test(l))).map(x=>new RegExp('(?<![A-Za-z_])'+x+'(?![A-Za-z_])'));
  function judge(typedLine){
+  if(taken.some(re=>re.test(typedLine)))return unknown('Slovo koje je i mjerna jedinica ne mogu provjeriti. '+listed);
   const raw=typedLine.replace(/(?<![A-Za-z_])(k?N) ?[·⋅∙] ?(m|mm|cm)(?![A-Za-z])/g,'$1$2'); // 16 kN·m is 16 kNm
   const plain=raw.replace(/[−–—]/g,'-').replace(/≈/g,'=').replace(/\s+/g,' ').trim(),of=re=>re.exec(plain);let g;
   if((g=of(/^(E|A|I(?=[_y ]?y? ?=)|W)(?:_?(?:el|max|min|dolje|gore)|(?<=[IW])_?y(?:,?el)?)? ?= ?(.+)$/)))return property(g[1],g[2]);
