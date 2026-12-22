@@ -41,7 +41,7 @@ jobs:
     name: Preglednik (chromium ${{ matrix.dio }}/3)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35 # apt na GitHubovu računalu zna trajati i 12 minuta
     strategy:
       # Dijelove slaže scripts/e2e.mjs iz naredbe test:e2e; pad jednoga ne smije sakriti ostale.
       fail-fast: false
@@ -67,7 +67,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35 # apt na GitHubovu računalu zna trajati i 12 minuta
     strategy:
       # Pad jednog motora ili dijela ne smije sakriti ostale. Testovi svakog dijela popisani su u scripts/e2e.mjs (PREGLEDNICI).
       fail-fast: false
