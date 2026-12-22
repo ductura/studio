@@ -116,7 +116,7 @@ function drawReactions(p,s,res){
   }
   if(Math.abs(r.y)>small){p.arrow(x,r.y>0?y+56:y+27,x,r.y>0?y+27:y+56,mint,2.4,9);p.wall([x,y+27],[x,y+56]);labels.push([id+'y = '+fmt(Math.abs(r.y))+' kN',x,y+44,mint,[[left,0],[-left,0],[0,1.4]],{must:true}]);}
   if(Math.abs(r.x)>small){const a=x+left*20,b=x+left*50;p.arrow(...((r.x>0)===(left<0)?[b,y,a,y]:[a,y,b,y]),mint,2.4,9);p.wall([a,y],[b,y]);labels.push([id+'x = '+fmt(Math.abs(r.x))+' kN',x+left*42,y,mint,[[left,-.9],[left,0],[left,.9],[0,-1],[0,1]],{must:true}]);}
-  if(Math.abs(r.m)>small){p.turn(x,y,24,r.m>0?1:-1,mint);p.block(x-24,y-24,x+24,y+24);labels.unshift(['M'+id+' = '+fmt(Math.abs(r.m))+' kNm',x,y,mint,[[left,-1],[left,1],[-left,-1],[0,-1],[-left,1],[left,.2]],{gap:22,must:true}]);}
+  if(Math.abs(r.m)>small){p.turn(x,y,24,r.m>0?1:-1,mint);p.block(x-24,y-24,x+24,y+24);labels.unshift(['M'+id+' = '+fmt(Math.abs(r.m))+' kNm',x,y,mint,[[left,-1],[left,1],[-left,-1],[0,-1],[-left,1],[left,.2]],{gap:27,must:true}]);}
  }
  for(const l of labels)p.label(...l);
 }
