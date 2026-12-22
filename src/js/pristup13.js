@@ -44,7 +44,7 @@ var Pristup13=(()=>{
     }
    }else if(typeof Pro10!=='undefined'&&Pro10.get(key)?.describe)o.textContent=Pro10.get(key).describe(s);
    else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
-  }catch{o.textContent='';}
+  }catch{o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+'.';}
  }
  // P-029: tekst na kanvasu studija nikad manji od 12 CSS piksela na zaslonu (kanvas je 600 px širok i skalira se).
  let skala=1;
