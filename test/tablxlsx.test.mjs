@@ -120,3 +120,15 @@ test('zlonamjerne datoteke završavaju brzo i s podacima unutar granica lista', 
   for (const [name, t] of [['novi redci', '\n'.repeat(5e6)], ['redci', 'a\n'.repeat(2e6)], ['stupci', ';'.repeat(5e6)], ['navodnici', '"'.repeat(5e6)], ['razmaci', ' '.repeat(2e6) + ';' + ' '.repeat(2e6) + 'x'], ['formula', '=' + 'a'.repeat(4e6)], ['minusi', ('-'.repeat(70) + ';').repeat(6e4)]]) await go('CSV ' + name, bytes(t));
   const t = performance.now(); T.readText('=' + '1+'.repeat(1e6) + '\t2'); assert.ok(performance.now() - t < 3000);
 });
+
+test('formula koju Studio ne zna izračunati ide u datoteku kao tekst, a ne kao formula', async () => {
+  const typed = ['=WEBSERVICE("https://example.com/")', '=SUM(1,NEPOZNATA(2))', '=-NEPOZNATA()%', "=cmd|'/c calc'!A1", '=1+'];
+  const cells = Object.fromEntries(typed.map((f, i) => ['A' + (i + 1), f]));
+  cells.B1 = '=SUM(1,2)';
+  const made = T.writeXlsx({ sheets: [{ name: 'List1', cells }], styles: [{}], names: { los: 'WEBSERVICE("https://example.com/")', dobar: 'List1!$B$1' } });
+  const text = new TextDecoder().decode(made);
+  assert.deepEqual([...text.matchAll(/<f[^>]*>([^<]*)<\/f>/g)].map((m) => m[1]), ['SUM(1,2)']);
+  assert.doesNotMatch(text, /name="los"/); assert.match(text, /name="dobar"/);
+  const { book } = await T.read(made);
+  typed.forEach((f, i) => assert.equal(book.sheets[0].cells['A' + (i + 1)], "'" + f));
+});

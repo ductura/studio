@@ -224,6 +224,9 @@ const TablXlsx=(()=>{
  // ---------- writing ----------
  const esc=t=>String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const HEAD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',NS='http://schemas.openxmlformats.org/',MAIN=NS+'spreadsheetml/2006/main',REL=NS+'officeDocument/2006/relationships',PKG=NS+'package/2006/';
+ // Only a formula Studio can read and calculate goes into a file as a formula; anything else is written as plain text,
+ // so another program never runs something that was only typed or pasted here.
+ const runnable=f=>{try{return !J.usesUnknown(J.parse(f));}catch{return false;}};
  const fileFormula=f=>esc(J.print(J.lex(f.slice(1)).map(q=>q.t==='fn'&&TablFunkcije.PREFIXED.has(q.v)?{...q,v:'_xlfn.'+q.v}:q)));
  function writeStyles(styles){
   const fonts=['<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>'],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'],formats=[],put=(list,x)=>{let i=list.indexOf(x);if(i<0)i=list.push(x)-1;return i;};
@@ -247,8 +250,9 @@ const TablXlsx=(()=>{
    const text=t=>{let i=strings.get(t);if(i===undefined)strings.set(t,i=strings.size);return open+' t="s"><v>'+i+'</v></c>';};
    if(typeof raw==='number')return open+'><v>'+raw+'</v></c>';if(typeof raw==='boolean')return open+' t="b"><v>'+ +raw+'</v></c>';
    if(raw[0]!=='=')return text(raw[0]==="'"?raw.slice(1):raw);
+   if(!J.CODES.has(raw.slice(1))&&!runnable(raw))return text(raw);
    const n=m.node(si,...J.parseAddr(a)),v=n.v,code=J.CODES.get(raw.slice(1));if(code&&code!==J.ERR.CIRC)return open+' t="e"><v>'+esc(code.code)+'</v></c>';
-   const f=n.bad?esc(raw.slice(1)):fileFormula(raw),tag=n.arr?'<f t="array" ref="'+a+'">'+f+'</f>':'<f>'+f+'</f>';
+   const f=fileFormula(raw),tag=n.arr?'<f t="array" ref="'+a+'">'+f+'</f>':'<f>'+f+'</f>';
    if(v===J.ERR.CIRC||v===J.ERR.BUSY)return open+'>'+tag+'</c>';
    return isErr(v)?open+' t="e">'+tag+'<v>'+esc(v.code)+'</v></c>':typeof v==='boolean'?open+' t="b">'+tag+'<v>'+ +v+'</v></c>':typeof v==='string'?open+' t="str">'+tag+'<v>'+esc(v)+'</v></c>':open+'>'+tag+'<v>'+v+'</v></c>';
   };
@@ -260,7 +264,7 @@ const TablXlsx=(()=>{
  }
  function writeXlsx(book,{at,active=0,model=null}={}){
   const m=model||new J.Model(book),strings=new Map(),parts=[],add=(name,xml)=>parts.push({name,bytes:new TextEncoder().encode(xml)}),n=book.sheets.length,types=PKG+'content-types',app='application/vnd.openxmlformats-officedocument.spreadsheetml.';
-  const sheets=book.sheets.map((s,i)=>writeSheet(s,i,m,strings,i===active)),drawn=book.sheets.map((s,i)=>s.charts?i:-1).filter(i=>i>=0),filtered=book.sheets.map((s,i)=>s.flt?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">'+esc(J.quoteSheet(s.name)+'!'+s.flt.a.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2'))+'</definedName>':'').join(''),names=Object.entries(book.names||{});
+  const sheets=book.sheets.map((s,i)=>writeSheet(s,i,m,strings,i===active)),drawn=book.sheets.map((s,i)=>s.charts?i:-1).filter(i=>i>=0),filtered=book.sheets.map((s,i)=>s.flt?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">'+esc(J.quoteSheet(s.name)+'!'+s.flt.a.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2'))+'</definedName>':'').join(''),names=Object.entries(book.names||{}).filter(([,f])=>runnable('='+f));
   add('[Content_Types].xml',HEAD+'<Types xmlns="'+types+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+app+'sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+app+'worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="'+app+'styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="'+app+'sharedStrings+xml"/>'+drawn.map((_,d)=>'<Override PartName="/xl/drawings/drawing'+(d+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join('')+Array.from({length:drawn.reduce((n,i)=>n+book.sheets[i].charts.length,0)},(_,j)=>'<Override PartName="/xl/charts/chart'+(j+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>').join('')+'</Types>');
   add('_rels/.rels',HEAD+'<Relationships xmlns="'+PKG+'relationships"><Relationship Id="rId1" Type="'+REL+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
   add('xl/workbook.xml',HEAD+'<workbook xmlns="'+MAIN+'" xmlns:r="'+REL+'"><bookViews><workbookView activeTab="'+active+'"/></bookViews><sheets>'+book.sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(names.length||filtered?'<definedNames>'+filtered+names.map(([k,f])=>'<definedName name="'+esc(k)+'">'+fileFormula('='+f)+'</definedName>').join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
