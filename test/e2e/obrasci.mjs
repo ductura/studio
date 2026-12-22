@@ -166,7 +166,7 @@ for (const [width, height] of sizes) {
 
     // Uz blok s obrascem student prije spremanja paketa čita da ide sve upisano.
     await page.evaluate(() => izvoz12());
-    const about = dialog.locator('.izAi12').filter({ hasText: 'stručni obrazac' });
+    const about = dialog.locator('.izNotes12');
     assert.equal(await about.isVisible(), false);
     await hit(dialog.locator('.izRow12[data-kind=image] input'));
     assert.match(await about.innerText(), /sve što je upisano.*izmišljeni ili anonimizirani/); await shot('paket');

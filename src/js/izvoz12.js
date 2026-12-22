@@ -269,7 +269,7 @@ function izvoz12(d=doc){
  Pro10.remind(d,foot);
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
  // Što ide uz odabrani blok, a ne vidi se na njemu (npr. sav sadržaj stručnog obrasca).
- const notes=el('div','',root,'izAi12');notes.hidden=true;notes.setAttribute('role','status');
+ const notes=el('div','',root,'izNotes12');notes.hidden=true;notes.setAttribute('role','status');
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
