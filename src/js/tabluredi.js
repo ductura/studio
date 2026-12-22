@@ -224,7 +224,7 @@ const TablUredi=(()=>{
  // ---------- picture for the note ----------
  const LOOKS={l:'l',c:'c',r:'r'},align=(v,x)=>x.a?LOOKS[x.a]:typeof v==='number'?'r':typeof v==='boolean'||J.isErr(v)?'c':'l';
  // Top left part of a sheet as shown: get(r,c) returns the value.
- function picture(s,si,get,width=560,height=300){
+ function picture(s,si,get,width=800,height=420){
   const q=s.sheets[si],[R,C]=used(q),w=[],h=[],hidden=new Set(q.hide||[]),rows=[];let x=0,y=0;
   for(let c=0;c<=C&&w.length<40;c++){const v=q.w?.[c]??80;if(x+v>width&&w.length)break;w.push(Math.min(v,width));x+=v;}
   for(let r=0;r<=R&&rows.length<40;r++){if(hidden.has(r))continue;const v=Math.max(20,q.h?.[r]??22);if(y+v>height&&rows.length)break;rows.push(r);h.push(Math.min(v,height));y+=v;}

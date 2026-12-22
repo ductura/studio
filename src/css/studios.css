@@ -1033,11 +1033,11 @@
 #dialog[data-page=pro10] #contents button.tablB{font-weight:700}
 #dialog[data-page=pro10] #contents button.tablI{font-style:italic}
 #dialog[data-page=pro10] #contents button.tablU{text-decoration:underline}
-#contents label.tablPick{font-size:0;gap:0}
-#contents label.tablPick select{max-width:170px;min-height:40px;font-size:15px}
+#contents .proTools10 label.tablPick{font-size:0;gap:0}
+#contents .proTools10 label.tablPick select{max-width:170px;min-height:40px;font-size:15px}
 #contents .tablLine{flex-wrap:nowrap}
 #dialog[data-page=pro10] #contents .tablName{flex:0 0 86px;width:86px;min-height:40px;margin:0;padding:4px 8px;font-size:16px;text-align:center}
-#dialog[data-page=pro10] #contents .tablFx{flex:1;min-width:0;height:40px;min-height:40px;max-height:120px;margin:0;padding:8px 10px;font:16px/22px DM,sans-serif;resize:vertical}
+#dialog[data-page=pro10] #contents .tablFx{flex:1;min-width:0;height:40px;min-height:40px;max-height:120px;margin:0;padding:8px 10px;white-space:pre;overflow-x:auto;scrollbar-width:none;font:16px/22px DM,sans-serif;resize:vertical}
 #contents .tablHint{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
 #contents .tablHint:empty{display:none}
 #contents .tablHint small{margin:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}

@@ -23,7 +23,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]])
   const go = async (a) => { await box.fill(a); await box.press('Enter'); };
   // Tekst ćelije kad je izračun gotov.
   const shows = (a, t) => page.waitForFunction(([r, c, text]) => document.getElementById('tabl-' + r + '-' + c)?.textContent === text, [+a.slice(1) - 1, a.charCodeAt(0) - 65, t], { timeout: 8000 }).catch(async () => assert.fail(`${a}: ${JSON.stringify(await page.evaluate(([r, c]) => document.getElementById('tabl-' + r + '-' + c)?.textContent, [+a.slice(1) - 1, a.charCodeAt(0) - 65]))} umjesto ${t}`));
-  const middle = async (a) => { const b = await page.locator(`#tabl-${+a.slice(1) - 1}-${a.charCodeAt(0) - 65}`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const middle = async (a) => { await grid.evaluate((e) => e.scrollIntoView({ block: 'center' })); const b = await page.locator(`#tabl-${+a.slice(1) - 1}-${a.charCodeAt(0) - 65}`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const type = async (a, ...rows) => { await go(a); for (const t of rows) { await page.keyboard.type(t); await page.keyboard.press('Enter'); } };
   const open = async (part) => { const d = page.locator('.tablFold', { has: page.locator('summary', { hasText: new RegExp('^' + part + '$') }) }); if (!await d.evaluate((e) => e.open)) await d.locator('summary').click(); };
   const fits = async (where) => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth - d.clientWidth; }) <= 1, `${where}: sadržaj izlazi iz zaslona na ${width} px`);
@@ -99,8 +99,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]])
     assert.match((await download('Izvezi list kao CSV'))[1].toString('utf8'), /^\ufeff/);
 
     // primjer je označen, raniji korak se vidi na slici, slika je u bilježnici, rad se ponovno otvara jednak
-    await name('Primjer').click(); await shows('B12', '22.225'); assert.equal((await state()).demo, true); await page.screenshot({ path: join(out, `tablica-${width}.png`) });
-    await page.getByLabel('Korak rada').evaluate((e) => { e.value = '1'; e.dispatchEvent(new Event('input')); }); assert.equal(await page.locator('.proView10 canvas').isVisible(), true); assert.equal(await page.locator('.tablGrid').count(), 0); await name('Nastavi uređivanje').click(); await grid.waitFor(); assert.equal(await page.locator('.tablGrid').count(), 1);
+    await name('Primjer').click(); await go('B12'); await shows('B12', '22.225'); assert.equal((await state()).demo, true); await page.screenshot({ path: join(out, `tablica-${width}.png`) });
+    await page.getByLabel('Korak rada').evaluate((e) => { e.value = '1'; e.dispatchEvent(new Event('input')); }); assert.equal(await page.locator('.proView10 canvas').isVisible(), true); assert.equal(await grid.isVisible(), false); await name('Nastavi uređivanje').click(); await grid.waitFor(); assert.equal(await page.locator('.tablGrid').count(), 1);
     await name('U bilježnicu').click(); const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page);
     assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);
     await page.evaluate(() => chooseStudy('calc', true)); await page.waitForFunction(() => doc.studio === 'calc' && doc.strokes.length === 3 && doc.name.includes('sladoled'), null, { timeout: 10000 });

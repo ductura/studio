@@ -145,7 +145,7 @@ function mount(api){
   for(const [r,o] of rows)if(o.pass!==pass){o.d.remove();rows.delete(r);}for(const [c,d] of caps)if(d.pass!==pass){d.remove();caps.delete(c);}
   if(rows.get(sel.r)?.cells.has(sel.c))grid.setAttribute('aria-activedescendant','tabl-'+sel.r+'-'+sel.c);else grid.removeAttribute('aria-activedescendant');
   place(box,[r1,c1,r2,c2]);place(here,spanAt(sel.r,sel.c)||[sel.r,sel.c,sel.r,sel.c]);if(r1===r2&&c1===c2)box.hidden=true;
-  const end=corners([r1,c1,r2,c2]),free=!ed&&end&&end.sure;knob.hidden=!free||kind==='touch';grab.hidden=!free||kind!=='touch';if(end)for(const k of [knob,grab]){k.style.left=end.x2+'px';k.style.top=end.y2+'px';}
+  const end=corners([r1,c1,r2,c2]),free=!ed&&end&&end.sure;knob.hidden=!free||kind==='touch';grab.hidden=!free||kind!=='touch';if(end)for(const k of [knob,grab]){k.style.left=Math.min(end.x2,w-7)+'px';k.style.top=Math.min(end.y2,h-7)+'px';}
   if(clip?.cut&&!ed&&drag?.type!=='fill'){if(clip.cut.sheet===sheet().name)place(goal,clip.cut.box);else goal.hidden=true;}
   if(ed)seat();
  }
