@@ -257,6 +257,7 @@ async function consent7(d){
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne odgovore.',box);
+ Pro10.warn(payload(d),box);
  // The fingerprint is that of the version that will be exported, so the choice comes before the request.
  async function prepare(){
    const mine=++turn;downloadReq.disabled=true;

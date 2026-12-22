@@ -143,8 +143,9 @@ const Izvoz12=(()=>{
            return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),own),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
          },events,own);
        rows.at(-1).data=Pro10.held(media.mode,media.state);
+       const note=media.kind==='pro10'?Pro10.notice(media.mode,media.state):'';if(note)rows.at(-1).note=note;
        // A studio that writes documents (P-092) also gives them as text, so that the receiver can edit them.
-       for(const t of media.kind==='pro10'&&Pro10.get(media.mode)?.texts?.(media.state)||[])add('Skice, modeli i kôd','text','Dokument · „'+t.title+'” · list '+n,async()=>({kind:'text',title:(t.title+' · list '+n).slice(0,200),data:{format:'ductura-tekst-1',paragraphs:t.paragraphs}}),events);
+       for(const t of media.kind==='pro10'&&Pro10.get(media.mode)?.texts?.(media.state)||[])add('Skice, modeli i kôd','text','Dokument · „'+t.title+'” · list '+n,async()=>({kind:'text',title:(t.title+' · list '+n).slice(0,200),data:{format:'ductura-tekst-1',paragraphs:t.paragraphs}}),events),rows.at(-1).note=note;
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv+(own.length?' · navedeno: iz AI alata':''),
@@ -190,6 +191,7 @@ const Izvoz12=(()=>{
            return {kind:'model',title:mark(name10(p.pro.mode)+' · model'+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',cut?await mediaShot(shown):p.src)]};
          },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);
+         const note=Pro10.notice(m.mode,m.state);if(note)rows.at(-1).note=note;
        }else if(p.src){
          add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:mark(p.kind==='image'?'Fotografija':'Skica s platna',ai),data:told(ai),assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id),ai);
        }
@@ -265,6 +267,8 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ // Što ide uz odabrani blok, a ne vidi se na njemu (npr. sav sadržaj stručnog obrasca).
+ const notes=el('div','',root,'izAi12');notes.hidden=true;notes.setAttribute('role','status');
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
@@ -277,6 +281,9 @@ function izvoz12(d=doc){
    packed=null;preview.hidden=true;preview.replaceChildren();
    const selected=chosen(),n=selected.length,answers=selected.some(r=>r.data);
    data.parentElement.hidden=dnote.hidden=!answers;if(!answers)data.checked=false;
+   const said=[...new Set(selected.map(r=>r.note).filter(Boolean))];
+   notes.replaceChildren();notes.hidden=!said.length;
+   for(const t of said)el('p',t,notes);
    const told=[...new Map(selected.flatMap(r=>r.ai||[]).map(o=>[o.id,o])).values()];
    prompts.replaceChildren();prompts.hidden=!told.length;
    if(told.length){

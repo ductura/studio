@@ -69,10 +69,22 @@ const Pro10=(()=>{
    }
    return copy;
  }
- const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);};
+ // Studios whose saved state holds more than the picture shows (`notice` in the registry) say so, once each.
+ const notice=(mode,state)=>Studiji.get(mode)?.notice?.(state)||'';
+ function notices(v,out=new Set()){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)notices(q,out);}
+   else if(v&&typeof v==='object'){
+     const own=v.kind==='pro10'?v:v.pro;
+     if(own){const t=notice(own.mode,own.state);if(t)out.add(t);}
+     else for(const k of Object.keys(v))if(k!=='p')notices(v[k],out);
+   }
+   return [...out];
+ }
+ const warn=(d,parent)=>{for(const t of notices(d))el('p',t,parent);};
+ const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);warn(d,parent);};
  // The one choice, always unticked at first.
  function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,notice,notices,warn,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};

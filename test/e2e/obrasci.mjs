@@ -60,7 +60,9 @@ for (const [width, height] of sizes) {
     await page.waitForSelector('.obrPick'); await fits('odabir'); await shot('odabir');
 
     // Pravo: prazan obrazac od prve činjenice do zaključka.
+    assert.match(await dialog.locator('.obrPrivacy').innerText(), /samo izmišljene ili anonimizirane/);
     await press('Prazan obrazac: Studija slučaja');
+    assert.equal(await dialog.locator('.obrPrivacy').isVisible(), true);
     assert.equal((await state()).t, 'law'); await fits('obrazac');
     await field('title').locator('input').fill('Posuđeni bicikl');
     await part('facts'); assert.equal((await state()).head.title, 'Posuđeni bicikl');
@@ -130,6 +132,13 @@ for (const [width, height] of sizes) {
       for (const r of rows) made.push(await r.build()); return made.map((m) => [m.kind, m.title, m.data.format, m.data.paragraphs[0].style, m.data.paragraphs.length]);
     });
     assert.deepEqual(blocks.map((b) => b.slice(0, 3)), ['Studija slučaja', 'Nacrt tužbe', 'Nacrt odgovora na tužbu'].map((t) => ['text', t + ' · list 1', 'ductura-tekst-1']));
+
+    // Uz blok s obrascem student prije spremanja paketa čita da ide sve upisano.
+    await page.evaluate(() => izvoz12());
+    const about = dialog.locator('.izAi12').filter({ hasText: 'stručni obrazac' });
+    assert.equal(await about.isVisible(), false);
+    await hit(dialog.locator('.izRow12[data-kind=image] input'));
+    assert.match(await about.innerText(), /sve što je upisano.*izmišljeni ili anonimizirani/); await shot('paket');
 
     // Ostala tri predloška: primjer, svaka kartica, dokument.
     for (const [title, id] of [['Proces zdravstvene njege', 'care'], ['Priprema za sat', 'lesson'], ['Procjena i plan intervencije', 'support']]) {

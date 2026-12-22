@@ -262,6 +262,7 @@ function share11(d=doc){
        const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,data.checked);
        el('small',included?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.':'Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.',controls);
      }
+     Pro10.warn(payload(d),controls);
      screen.replaceChildren();
      const page=el('div','',screen,'shReview11');
      el('h3','Sadržaj pune kopije',page);

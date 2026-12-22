@@ -35,11 +35,11 @@ const sign=(place,when,who)=>[B.p(or(place,'mjesto')+', '+(date(when)||gap('datu
 define({
  id:'law',name:'Studija slučaja',field:'Pravo',icon:'book',invented:true,file:'Studija-slucaja',start:'Studija slučaja',
  about:'Činjenice, norma, primjena i zaključak, pa nacrt tužbe i odgovora na tužbu.',
- advice:'Studio slaže strukturu i pokazuje veze. Propis, članak i pravnu ocjenu upisuješ sam.',
+ advice:'Studio slaže strukturu i pokazuje veze. Propis, članak i pravnu ocjenu upisuješ sam. Ne upisuj podatke o stvarnim strankama.',
  parts:[
   {id:'task',name:'Zadatak',fields:[line('title','Naziv slučaja','Nema naziva slučaja.'),line('course','Kolegij'),day('date','Datum'),text('text','Tekst ili sažetak zadatka')]},
   {id:'parties',name:'Stranke',one:'Stranka',code:'S',add:'Dodaj stranku',none:'Nema nijedne stranke.',
-   fields:[line('name','Ime ili naziv','Nema imena.','Izmišljeno ime iz zadatka.'),pick('role','Uloga',[['p','Tužitelj'],['d','Tuženik'],['o','Drugi sudionik']],'Nije odabrana uloga.'),line('address','Adresa'),line('rep','Zastupnik'),text('who','Odnos s drugima')]},
+   fields:[line('name','Ime ili naziv','Nema imena.','Izmišljeno ime iz zadatka.'),pick('role','Uloga',[['p','Tužitelj'],['d','Tuženik'],['o','Drugi sudionik']],'Nije odabrana uloga.'),line('address','Adresa','','Izmišljena adresa iz zadatka.'),line('rep','Zastupnik','','Izmišljeno ime.'),text('who','Odnos s drugima')]},
   {id:'facts',name:'Činjenice',one:'Činjenica',code:'Č',add:'Dodaj činjenicu',none:'Nema nijedne činjenice.',
    fields:[text('text','Činjenica','Nema teksta.','Jedna tvrdnja, bez pravne ocjene.'),day('date','Datum događaja'),pick('status','Je li sporna',[['a','Nesporna'],['d','Sporna']],'Nije označeno je li sporna.'),
     line('proof','Dokaz',r=>disputed(r)?'Sporna činjenica nema dokaz.':'','Isprava, svjedok, vještačenje ili drugo.'),text('reply','Očitovanje tuženika',(r,s)=>disputed(r)&&replying(s)?'Nema očitovanja tuženika za odgovor na tužbu.':'','Za nacrt odgovora na tužbu.')]},
@@ -143,7 +143,7 @@ define({
  about:'Procjena, sestrinske dijagnoze, ciljevi, postupci i vrednovanje, povezani za svaku dijagnozu.',
  advice:'Samo izmišljeni pacijent. Nazive dijagnoza i podjelu područja upisuješ iz izvora koji koristiš na kolegiju. Studio ne daje stručnu ocjenu plana.',
  parts:[
-  {id:'who',name:'Pacijent',fields:[line('title','Naslov rada','Nema naslova.'),line('label','Oznaka izmišljenog pacijenta','Nema oznake pacijenta.','Npr. pacijentica A. Ne upisuj podatke stvarne osobe.'),num('age','Dob (godine)','Nije upisana dob.'),line('place','Odjel ili okruženje'),day('date','Datum procjene'),text('reason','Razlog dolaska','Nije upisan razlog dolaska.'),text('history','Anamneza i propisana terapija')]},
+  {id:'who',name:'Pacijent',fields:[line('title','Naslov rada','Nema naslova.'),line('label','Oznaka izmišljenog pacijenta','Nema oznake pacijenta.','Npr. pacijentica A. Ne upisuj podatke stvarne osobe.'),num('age','Dob (godine)','Nije upisana dob.'),line('place','Odjel ili okruženje'),day('date','Datum procjene'),text('reason','Razlog dolaska','Nije upisan razlog dolaska.'),text('history','Anamneza i propisana terapija','','Samo za izmišljenog pacijenta.')]},
   {id:'data',name:'Procjena',one:'Podatak',code:'PP',add:'Dodaj podatak',none:'Nema podataka iz procjene.',fields:[text('text','Podatak','Nema teksta.','Što je pacijent rekao ili što je opaženo i izmjereno.'),line('area','Područje','Nije upisano područje.','Prema podjeli koju koristi tvoj kolegij.'),pick('kind','Vrsta podatka',[['s','Subjektivni'],['o','Objektivni']],'Nije označena vrsta podatka.')]},
   {id:'dx',name:'Sestrinske dijagnoze',short:'Dijagnoze',one:'Dijagnoza',code:'D',add:'Dodaj dijagnozu',none:'Nema nijedne sestrinske dijagnoze.',
    fields:[line('name','Naziv dijagnoze','Nema naziva.','Naziv prepiši iz izvora koji koristiš.'),pick('kind','Vrsta',[['p','Postojeći problem'],['r','Rizik']],'Nije označena vrsta.'),text('cause','Povezano s','Nije upisano s čime je povezana.'),line('source','Izvor naziva','Nije naveden izvor naziva.')],
@@ -203,7 +203,7 @@ define({
    links:[{to:'outcomes',name:'Ishodi koje pokriva',back:'Aktivnosti',need:'Nije povezana ni s jednim ishodom.',backNeed:'Nema aktivnosti koja ga pokriva.'}]},
   {id:'checks',name:'Vrednovanje',one:'Vrednovanje',code:'V',add:'Dodaj vrednovanje',none:'Nema vrednovanja.',fields:[text('text','Što i kako provjeravaš','Nema opisa.'),line('kind','Vrsta vrednovanja','Nije upisana vrsta vrednovanja.','Prema propisu ili uputi fakulteta.'),text('rules','Kriteriji','Nema kriterija.')],
    links:[{to:'outcomes',name:'Ishodi koje provjerava',back:'Vrednovanje',need:'Nije povezano ni s jednim ishodom.',backNeed:'Nema vrednovanja koje ga pokriva.'}]},
-  {id:'after',name:'Ostatak pripreme',fields:[text('board','Plan ploče ili prikaza'),text('adapt','Prilagodbe i razlikovni pristup'),text('home','Domaća zadaća'),text('sources','Izvori','Nisu navedeni izvori.'),text('look','Osvrt nakon sata')]}
+  {id:'after',name:'Ostatak pripreme',fields:[text('board','Plan ploče ili prikaza'),text('adapt','Prilagodbe i razlikovni pristup','','Bez imena i podataka o stvarnim učenicima.'),text('home','Domaća zadaća'),text('sources','Izvori','Nisu navedeni izvori.'),text('look','Osvrt nakon sata')]}
  ],
  columns:[['acts'],['outcomes'],['checks']],
  mark:(s,p,r)=>p==='acts'&&val(r,'min')?minutes(val(r,'min')):'',

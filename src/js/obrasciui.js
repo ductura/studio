@@ -63,6 +63,8 @@ const hit=(s,x,y)=>{const b=layout(s,size(13)).boxes.find(q=>x>=q.x-5&&x<=q.x+q.
 // ----- screens
 const TABS=[['form','Obrazac'],['map','Veze'],['check','Provjera'],['doc','Dokument']];
 const START='Stručni obrazac';
+// Forms are about people, so every screen where one writes says what may be written.
+const PRIVACY='Upisuj samo izmišljene ili anonimizirane osobe. Sve upisano ide u kopije i izvoze koje napraviš.';
 let host=null,tab='form',at='',open=0,docAt=0;// where the student is; undo mounts the studio again and must keep it
 function named(){
  const base=doc.name.replace(/ \(\d+\)$/,'');
@@ -95,6 +97,7 @@ function mount(api){
 
  // ----- choice of a template
  function choose(){
+  el('p',PRIVACY,tools,'obrPrivacy');
   const grid=el('div','',tools,'obrPick');
   for(const t of O.templates.values()){
    const card=el('section','',grid,'obrCard'),head=el('div','',card,'obrCardHead');head.append(iconEl(t.icon));el('h3',t.name,head);el('small',t.field,card);el('p',t.about,card);
@@ -137,6 +140,7 @@ function mount(api){
   const l=el('label','',nav,'f10field'),pick=el('select','',l);pick.setAttribute('aria-label','Dio obrasca');
   t.parts.forEach((q,j)=>{el('option',j+1+'. '+q.name+(q.code?' ('+rows(s,q.id).length+')':''),pick).value=q.id;});pick.value=at;pick.onchange=()=>{at=pick.value;open=0;build();tools.querySelector('.obrPart select').focus({preventScroll:true});};
   step('Sljedeći',i+1);
+  el('p',PRIVACY,tools,'obrPrivacy');
   if(!p.code){const box=el('div','',tools,'obrFields');for(const f of p.fields)control(f,s.head,box,p.name);}
   else{
    const list=el('div','',tools,'obrList');
@@ -227,6 +231,7 @@ function mount(api){
   const d=t.docs[docAt],list=I.blocks(s,d),n=I.gaps(list);
   const paper=el('div','',tools,'obrPage obrDoc');paper.tabIndex=0;paper.setAttribute('role','region');paper.setAttribute('aria-label','Pregled: '+d.name);I.page(list,paper);
   const out=group('Izvoz',panel);
+  el('p','Prije nego što dokument nekome daš, provjeri da u njemu nema podataka o stvarnim osobama.',out);
   if(n)el('p','U dokumentu '+(n===1?'je 1 mjesto':'su '+n+' mjesta')+' za dopunu. Označena su uglatim zagradama i ostaju u izvozu.',out);
   const act=el('div','',out,'statStack');
   action(act,'Izvezi Word (DOCX)',()=>download(I.word(list),d.file+'.docx'),'statMain');

@@ -166,3 +166,15 @@ test('slika veza: stavke stanu na list i na telefonu, a lanac ide samo naprijed 
   const s = example('law'), z = s.rows.concl[1], on = [...UI.chain(s, z.id)].map((id) => { const p = Object.keys(s.rows).find((k) => s.rows[k].some((r) => r.id === id)); return O.code(s, p, id); }).sort();
   assert.deepEqual(on, ['N2', 'P2', 'PR3', 'TZ1', 'Z2']);
 });
+
+test('prije slanja drugome student saznaje da ide sav sadržaj obrasca, i kad je na platnu ili u starijem koraku', () => {
+  const s = plain(example('care')), blank = plain(O.initial());
+  const media = (state) => ({ kind: 'pro10', mode: 'forms', state });
+  assert.deepEqual(plain(pro.notices({ strokes: [{ media: media(blank) }] })), []);
+  for (const work of [{ strokes: [{ media: media(s) }, { media: media(blank) }] }, { board: [{ item: { pro: { mode: 'forms', state: s } } }] }]) {
+    const said = plain(pro.notices(work));
+    assert.equal(said.length, 1);
+    assert.match(said[0], /sve što je upisano.*izmišljeni ili anonimizirani/);
+  }
+  assert.deepEqual(plain(pro.notices({ strokes: [{ media: { kind: 'pro10', mode: 'stats', state: {} } }] })), []);
+});
