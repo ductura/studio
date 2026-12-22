@@ -203,7 +203,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
    try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});}
-   catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. Poništi zadnju izmjenu; rad je sačuvan.');}
+   catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. '+(stack.kept.length>1?'Poništi zadnju izmjenu':'Raniju verziju rada otvori iz izbornika Oporavak')+'; rad je sačuvan.');}
    sync();repaint();
  }
  function restore(again){
