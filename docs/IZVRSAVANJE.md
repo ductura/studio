@@ -14,7 +14,7 @@ Odluka i dokaz za JavaScript, SQL i Python koji se pokreću na uređaju, bez pos
 | JavaScript | preglednik, Blob radnik | nema ovisnosti | nema | 0 | 0 |
 | SQL | sql.js (SQLite u WebAssemblyju) | 1.17.0 | MIT; SQLite je javno dobro | 2 | 0,75 MB (0,36 MB sažeto) |
 | Python, osnovno | Pyodide, CPython 3.14.2 | 314.0.8 | MPL-2.0 i PSF | 4 | 13,4 MB (oko 6,3 MB sažeto) |
-| Python, paketi | numpy 2.4.6, pandas 3.0.2, matplotlib 3.10.8 i 10 ovisnosti | iz `pyodide-lock.json` inačice 314.0.8 | BSD, MIT, PSF, MIT-CMU, Apache-2.0 | 13 | 17,4 MB (kotači su već sažeti) |
+| Python, paketi | numpy 2.4.6, pandas 3.0.2, matplotlib 3.10.8 i 10 ovisnosti | iz `pyodide-lock.json` inačice 314.0.8 | BSD, MIT, PSF, MIT-CMU, Apache-2.0 | 13 | 17,5 MB (kotači su već sažeti) |
 
 Veličine su stvarni bajtovi datoteka iz paketa npm-a i kotača s adrese izdanja Pyodidea, izmjereni pri preuzimanju. SQL i Python nisu dio ljuske ni samostalnog HTML-a. JavaScript radi svugdje, i u samostalnoj datoteci.
 
@@ -63,8 +63,8 @@ SQLite radi u istom, jednako zaštićenom radniku. Baza se gradi iznova pri svak
 `src/js/py-python.js` priprema Pyodide u istom zaštićenom radniku. Zato nema `micropip`-a, `pyodide.http` ne radi, a `js` iz Pythona vidi samo ono što vidi i JavaScript učenika. `fetch` koji Pyodide traži zamijenjen je čitanjem datoteka dodatka iz memorije.
 
 - **Jedna skripta bez importa.** Pyodide se isporučuje kao ES modul, a `import()` u radniku ne smije postojati. Datoteke Pyodidea (MPL 2.0) objavljuju se i spremaju nepromijenjene, svaka sa svojim SHA-256. Tek pri pokretanju `PyPython.skripta` u tekstu radnika od njih složi jednu skriptu i svaki `import()` pretvori u pogrešku.
-- **Stare inačice.** Kartica koja koristi dodatak drži zajedničku bravu (Web Locks) njegove inačice. Kad ažurirana aplikacija otvori Programiranje, staru inačicu briše samo ako je nitko ne drži.
-- **Dva dodatka.** Osnovni Python (13,4 MB) i paketi numpy, pandas i matplotlib (17,4 MB). U memoriju idu samo paketi koje kod uvozi.
+- **Stare inačice.** Kartica koja koristi dodatak drži zajedničku bravu (Web Locks) njegove inačice. Kad ažurirana aplikacija otvori Programiranje, staru inačicu briše samo ako je nitko ne drži. Preuzimanje i provjera otiska diraju samo vlastitu inačicu, a „Ukloni dodatak” briše sve.
+- **Dva dodatka.** Osnovni Python (13,4 MB) i paketi numpy, pandas i matplotlib (17,5 MB). U memoriju idu samo paketi koje kod uvozi. Iz kotača matplotliba build uklanja font Humor Sans jer nema licencu (`bezDatoteka` u `scripts/dodaci.mjs`): provjeri otisak izvornika, ostale zapise prepiše bajt po bajt i provjeri otisak rezultata.
 - **Unos.** `input()` radi kao `prompt()`: program se ponovi s dosadašnjim odgovorima i istim slučajnim brojevima. Dok student upisuje odgovor, sljedeći radnik se već učitava. Rješenje bez ponavljanja (JSPI) nije dostupno u svim preglednicima.
 - **Grafikoni.** `plt.show()`, ili kraj programa bez njega, daje PNG od najviše 80 kB. U bilježnicu idu najviše tri.
 - **IPYNB.** Bilježnica se otvara kao jedna datoteka `.py` s ćelijama `# %%`, a izvozi natrag u ćelije. Spremljeni ispisi iz datoteke se ne preuzimaju. Naredbe `%` i `!` postaju komentari. Pokreće se cijela datoteka, a ne pojedina ćelija.

@@ -65,7 +65,7 @@ try {
     assert.ok(await gumb('Pokreni').isDisabled()); assert.deepEqual(zahtjevi, []);
     await slika('dodatak');
     await gumb('Preuzmi dodatak Python (13,4 MB)').click();
-    await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
+    await preuzeto('Preuzmi dodatak s paketima (17,5 MB)');
     assert.deepEqual(zahtjevi.splice(0), ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip'].map((f) => '/dodaci/python/314.0.8/' + f));
 
     // Unos: (5 + 4 + 3) / 3 = 4, ručni račun. Program se nakon svakog unosa ponavlja.
@@ -116,7 +116,7 @@ print(json.dumps(v))
     assert.deepEqual(zahtjevi, [], 'Python ne može poslati zahtjev');
 
     // Paketi, zatim sve bez mreže.
-    await gumb('Preuzmi dodatak s paketima (17,4 MB)').click(); await preuzeto('Ukloni dodatak s paketima');
+    await gumb('Preuzmi dodatak s paketima (17,5 MB)').click(); await preuzeto('Ukloni dodatak s paketima');
     zahtjevi.length = 0;
     if (ime !== 'webkit') await ctx.setOffline(true); // vidi pokretanje.mjs
     // Pravac: statistics.linear_regression (Python 3) nad istim podacima daje nagib 1.93143 i odsječak 0.12.
@@ -137,6 +137,19 @@ print(json.dumps(v))
       return { plavih, vrste: s.out.p.map((x) => x[0]), bajtova: JSON.stringify(s.out).length };
     });
     assert.ok(okvir.plavih > 50, 'točke mjerenja se vide'); assert.deepEqual(okvir.vrste, ['o', 's']); assert.ok(okvir.bajtova < 130000);
+
+    // Font Humor Sans se ne objavljuje: kotač je potpun po svom popisu, a xkcd() crta drugim fontom.
+    assert.equal(await pokreni(`import importlib.metadata as m, os
+import matplotlib.pyplot as plt
+from matplotlib import font_manager as fm
+d = m.distribution('matplotlib')
+print([str(f) for f in d.files if not os.path.exists(f.locate())], any('Humor' in f.name for f in fm.fontManager.ttflist), any('Humor' in str(f) for f in d.files), 'Humor-Sans.ttf' in d.read_text('IZMJENE.txt'))
+with plt.xkcd():
+    plt.plot([1, 2, 3], [2, 1, 3])
+    plt.title('Skica')
+    plt.show()
+`), '[] False False True');
+    assert.equal(await img.count(), 1); await slika('xkcd');
 
     // Ćelije i pandas: srednje vrijednosti izračunate su modulom statistics: A 6.3, B 11.15.
     await primjer('Python: tablica iz CSV datoteke'); await pokreni();
@@ -213,7 +226,7 @@ print(json.dumps(v))
     assert.equal(await pokreni('print(sum(range(101)))'), '5050');
     assert.deepEqual(zahtjevi, [], 'nakon preuzimanja nema mreže'); await ctx.setOffline(false);
 
-    await gumb('Ukloni dodatak s paketima').click(); await gumb('Preuzmi dodatak s paketima (17,4 MB)').waitFor();
+    await gumb('Ukloni dodatak s paketima').click(); await gumb('Preuzmi dodatak s paketima (17,5 MB)').waitFor();
     // Dodatak uklonjen dok program čeka unos ili radi: piše zašto nema nastavka, a sat stane.
     const bezNastavka = async () => {
       await kraj(/^(Prekinuto|Pogreška)/); const s = await stanje.innerText(); assert.match(await greska.innerText(), /dodatak uklonjen/);
@@ -222,7 +235,7 @@ print(json.dumps(v))
     const ukloni = async () => { await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,4 MB)').waitFor(); };
     if (oznaka === 'desk') {
     await cekaUnos({}, 0); await ukloni(); await upisi('1'); await bezNastavka();
-    await gumb('Preuzmi dodatak Python (13,4 MB)').click(); await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
+    await gumb('Preuzmi dodatak Python (13,4 MB)').click(); await preuzeto('Preuzmi dodatak s paketima (17,5 MB)');
     await prekidi({ kod: 1, drzi: true }); await kod.fill('while True:\n    pass\n'); await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1, null, { timeout: 60000 });
     await ukloni(); await page.evaluate(() => window.prekini()); await bezNastavka();
     } else await ukloni();
