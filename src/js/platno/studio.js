@@ -100,13 +100,17 @@ function prepare(c){
 function clear(c){
  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
 }
+// Turning the phone or opening a bar changes the size, not the place on the paper: the same sheet keeps its zoom and centre.
+let kept=null;
 function resize(){
  if(S.draft)finish(null);
+ const v=S.sheetView;
+ kept=paintedID&&(v.k!==1||v.x||v.y)?{doc:S.doc,id:paintedID,k:v.k,x:v.x/S.scale,y:v.y/S.scale}:null;
  S.width=surface.clientWidth||Math.max(320,innerWidth);S.height=surface.clientHeight||Math.max(220,innerHeight*.65);
  S.ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((S.doc.studio==='art'?2600000:10000000)/Math.max(1,S.width*S.height)));
  for(const c of [surface,active])resizeCanvas(c,S.width,S.height,S.ratio);
  paintedID=0;resizeCanvas(wave,wave.clientWidth,wave.clientHeight,Math.min(devicePixelRatio||1,2));
- render(true);paintWave();Kuke.updateInfo();
+ render(true);kept=null;paintWave();Kuke.updateInfo();
 }
 function resetActive(){
  if(!S.dirtyOverlay)return;
@@ -136,6 +140,7 @@ function useScale(id){
  if(S.doc.openSheet===2)S.scale=Math.min(S.scale,S.width*.89/600,S.height*.93/315);
  else if(!S.doc.studio&&S.doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(S.doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
  S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
+ if(kept?.doc===S.doc&&kept.id===id)S.sheetView={k:kept.k,x:kept.x*S.scale,y:kept.y*S.scale};
  $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }

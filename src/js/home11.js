@@ -365,6 +365,7 @@ function home11(page=desk11.view,filter=desk11.filter){
      const row=el('div','',none,'empty13Actions');
      hb11(row,'Nova bilješka','plus',()=>chooseStudy(null),'gold11');
      hb11(row,'Odaberi studio','studios',studios,'quiet11');
+     Bilj13.offerTransfer(none);
    }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
