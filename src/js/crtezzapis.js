@@ -25,7 +25,7 @@ const CrtezZapis=(()=>{
    rules:['„vrsta” je jedno od: izvor, strujni-izvor, otpornik, zaruljica, kondenzator, zavojnica, sklopka','„od” i „do” su nazivi čvorova, npr. „A”, „B”, „C”; priključci s istim nazivom čvora međusobno su spojeni','kod izvora je „od” plus, a „do” minus; struja strujnog izvora izlazi u čvor „od”','„iznos” je broj bez jedinice, u osnovnoj jedinici: V, A, Ω, F ili H; decimale se pišu s točkom','sklopka nema „iznos”, nego „stanje”: „zatvorena” ili „otvorena”','krug je zatvoren, ima barem jedan izvor i nema kratkog spoja; vodiče ne navodi kao elemente']},
   'shema-nosaca':{name:'Shema nosača',studio:'beams',list:'cvorovi',min:2,max:20,members:30,loads:30,hint:'npr. prosta greda raspona 6 m s kontinuiranim opterećenjem 10 kN/m i silom 12 kN na 2 m od lijevog ležaja',
    shape:'"cvorovi": [{"id": "A", "x": 0, "y": 0, "oslonac": "nepomicni"}, …],\n  "stapovi": [{"od": "A", "do": "B"}, …],\n  "opterecenja": [{"vrsta": "sila", "cvor": "B", "iznos": …, "smjer": "dolje"}, {"vrsta": "kontinuirano", "od": "A", "do": "B", "iznos": …}, …]',
-   rules:['mjere su u m, sile u kN, kontinuirano opterećenje u kN/m, moment u kNm; „x” raste udesno, a „y” prema gore','brojevi su bez jedinice, a decimale se pišu s točkom','„oslonac” je jedno od: uklijesteno, nepomicni, pomicni; pomicni se pomiče vodoravno; čvor bez oslonca nema to polje','unutarnji zglob ima „zglob”: true','na mjesto svake sile, momenta, oslonca i granice opterećenja stavi čvor, a štap neka spaja samo susjedne čvorove','„sila” ima „cvor”, „iznos” i „smjer” (dolje, gore, lijevo ili desno)','„moment” ima „cvor” i „iznos”, pozitivan suprotno od kazaljke na satu','„kontinuirano” djeluje prema dolje na cijeli štap između „od” i „do”; ako se linearno mijenja, dodaj „iznosKraj”','ako opis navodi presjek, štap ima „presjek”, npr. „IPE 300”; inače to polje izostavi']},
+   rules:['mjere su u m, sile u kN, kontinuirano opterećenje u kN/m, moment u kNm; „x” raste udesno, a „y” prema gore','brojevi su bez jedinice, a decimale se pišu s točkom','„oslonac” je jedno od: uklijesteno, nepomicni, pomicni; pomicni se pomiče vodoravno; čvor bez oslonca nema to polje','unutarnji zglob ima „zglob”: true','na mjesto svake sile, momenta, oslonca i granice opterećenja stavi čvor, a štap neka spaja samo susjedne čvorove','štapovi se ne smiju križati bez čvora','„sila” ima „cvor”, „iznos” i „smjer” (dolje, gore, lijevo ili desno)','„moment” ima „cvor” i „iznos”, pozitivan suprotno od kazaljke na satu','„kontinuirano” djeluje prema dolje na cijeli štap između „od” i „do”; ako se linearno mijenja, dodaj „iznosKraj”','ako opis navodi presjek, štap ima „presjek”, npr. „IPE 300”; inače to polje izostavi']},
  };
  const fail=message=>Object.assign(Error('zapis'),{userMessage:message});
  // Vrijednost iz odgovora u poruci. Objekti iz čitača nemaju prototip, pa ih String() ne smije dobiti.
@@ -150,7 +150,7 @@ const CrtezZapis=(()=>{
  function only(o,keys,where,errors){for(const k of Object.keys(o))if(!keys.includes(k))errors.push(where+' ima polje '+show(k)+' koje nije dio zapisa. Dopušteno: '+keys.join(', ')+'.');}
  // Upućivanje na element mora biti sam „id”. Alati znaju upisati cijeli element, pa poruka to izričito kaže.
  const wrong=(where,key,v)=>where+': "'+key+'" mora biti "id" elementa (tekst ili broj), a ne '+sort(v)+'.';
- const ident=v=>typeof v==='number'&&Number.isSafeInteger(v)?String(v):typeof v==='string'&&/^[\p{L}\p{N}_.-]{1,40}$/u.test(v.trim())?v.trim():null;
+ const ident=v=>typeof v==='number'&&Number.isSafeInteger(v)?String(v):typeof v==='string'&&/^[\p{L}\p{N}_.-]{1,40}$/u.test(v.trim())?v.trim().normalize('NFC'):null;
 
  // Broj iz odgovora. Tekst „10” je broj, a „10 kN” ili „2,5” nije: jedinicu i zarez Studio ne pogađa.
  function num(v,where,key,min,max,errors){
@@ -180,6 +180,11 @@ const CrtezZapis=(()=>{
      const n=!known?0:known[0]==='S'?pick(r.stanje,at,'stanje',{zatvorena:1,otvorena:0},errors):num(r.iznos,at,'iznos',known[1],known[2],errors);
      parts.push({id,type:known?.[0],n,from:ends[0],to:ends[1]});
    });
+   const spelled=new Map();
+   for(const n of parts.flatMap(p=>[p.from,p.to])){
+     if(n===null)continue;const key=n.toLocaleLowerCase('hr'),seen=spelled.get(key);
+     if(seen===undefined)spelled.set(key,n);else if(seen!==n){errors.push('Čvorovi '+show(seen)+' i '+show(n)+' razlikuju se samo velikim slovom. Ako je to isti čvor, piši ga jednako, a ako nije, daj mu drugi naziv.');break;}
+   }
    if(!errors.length&&!parts.some(p=>p.type==='V'))errors.push('Krug nema naponski izvor. Studio Elektrotehnika traži barem jedan element vrste "izvor".');
    return {parts};
  }

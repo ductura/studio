@@ -102,7 +102,8 @@ function solve(s){
  const known=new Map([[ground,0],...nodes.map((id,i)=>[id,M[i][size]])]);
  const volts=pins.map(x=>known.get(x)??null);
  const flow=new Map(live.map((si,k)=>[si,M[n+k][size]]));
- const currents=parts.map((o,i)=>flow.get(i)??(pump[i]?o.n:0));
+ // Kratko spojen strujni izvor i dalje tjera svoju struju, kroz spoj.
+ const currents=parts.map((o,i)=>flow.get(i)??(pump[i]||o.type==='A'&&pins[2*i]===pins[2*i+1]?o.n:0));
  const current=Math.abs(currents[0])<1e-12?0:currents[0];
  const readings=parts.map((o,i)=>{
    const a=volts[i*2],b=volts[i*2+1],u=a===null||b===null?null:Math.abs(a-b);
@@ -174,7 +175,7 @@ function solveAC(s,f){
  const flow=new Map(live.map((si,k)=>[si,M[n+k][size]]));
  const currents=parts.map((o,i)=>{
    if(flow.has(i))return flow.get(i);
-   if(pump[i])return phasor(o.n,o.ph);
+   if(pump[i]||o.type==='A'&&pins[2*i]===pins[2*i+1])return phasor(o.n,o.ph);
    const a=phasors[2*i],b=phasors[2*i+1],y=adm(o);
    return a&&b&&y&&pins[2*i]!==pins[2*i+1]?cmul(y,[a[0]-b[0],a[1]-b[1]]):[0,0];
  });

@@ -70,6 +70,14 @@ const CrtezStudio=(()=>{
      for(let grow=true;grow;){grow=false;for(const p of parts)if(passes(p)&&reach.has(p.from)!==reach.has(p.to)){reach.add(p.from);reach.add(p.to);grow=true;}}
      if(!reach.has(a.to))out.push('Struja strujnog izvora '+say(a.id)+' nema zatvoren put: prekidaju ga otvorena sklopka, kondenzator ili drugi strujni izvor, pa studio ne može izračunati shemu.');
    }
+   if(out.length)return out;
+   // Studio računa samo dio spojen s prvim izvorom, a struju kroz zavojnicu uz zatvorenu sklopku nitko ne može odrediti.
+   const spread=(from,keep)=>{const set=new Set([from]);for(let grow=true;grow;){grow=false;for(const p of parts)if(keep(p)&&set.has(p.from)!==set.has(p.to)){set.add(p.from);set.add(p.to);grow=true;}}return set;};
+   const first=parts.find(p=>p.type==='V'),main=first&&spread(first.to,passes);
+   for(const p of parts){
+     if(main&&['V','A'].includes(p.type)&&!main.has(p.from))out.push('Izvor '+say(p.id)+' je u dijelu kruga koji je kondenzatorom ili otvorenom sklopkom odvojen od prvog izvora '+say(first.id)+', pa ga studio ne može izračunati.');
+     if(p.type==='H'&&spread(p.from,q=>q.type==='S'&&!!q.n).has(p.to))out.push('Zavojnica '+say(p.id)+' premoštena je zatvorenom sklopkom, pa se struja kroz nju ne može odrediti. Otvori sklopku ili ukloni jedan od ta dva elementa.');
+   }
    return out;
  }
  // Početni raspored kakav se crta rukom: najdulja petlja kroz prvi izvor ide uz rub (izvor lijevo, plus gore), ostalo u sredinu.
@@ -157,6 +165,12 @@ const CrtezStudio=(()=>{
      if(m.section&&!PRESETS.some(p=>p.n===m.section))errors.push('Presjek '+say(m.section)+' nije u studiju. Dostupni su: '+PRESETS.map(p=>p.n).join(', ')+'. Ako ga zadatak ne navodi, izostavi polje "presjek".');
    }
    nodes.forEach((n,i)=>{if(!members.some(m=>m.a===i||m.b===i)&&!errors.some(e=>e.startsWith('Čvor '+say(n.id)+' leži')))errors.push('Čvor '+say(n.id)+' nije spojen ni s jednim štapom.');});
+   // Križanje bez čvora može značiti i spoj i mimoilaženje, pa se ne pogađa.
+   const side=(a,b,p)=>(b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x),name=m=>nodes[m.a].id+'-'+nodes[m.b].id;
+   members.forEach((m,i)=>{for(const q of members.slice(0,i)){
+     const [a,b,c,d]=[nodes[m.a],nodes[m.b],nodes[q.a],nodes[q.b]];
+     if(side(a,b,c)*side(a,b,d)<-1e-9&&side(c,d,a)*side(c,d,b)<-1e-9)errors.push('Štapovi '+name(q)+' i '+name(m)+' križaju se, a na tom mjestu nema čvora. Stavi čvor na sjecište i podijeli oba štapa.');
+   }});
    if(errors.length)return {errors:[...new Set(errors)].slice(0,6)};
    // Štap ide slijeva nadesno (okomit odozdo prema gore), pa je donja strana ondje gdje je crtež očekuje.
    const turned=members.map(m=>{const a=nodes[m.a],b=nodes[m.b];return b.x<a.x-1e-9||Math.abs(b.x-a.x)<=1e-9&&b.y<a.y;});
@@ -180,11 +194,16 @@ const CrtezStudio=(()=>{
      state,clean:true,
      list:[...nodes.map((n,i)=>'Čvor '+label(i)+': x '+num(n.x)+' m, y '+num(n.y)+' m, '+SUPPORT[n.support]+(n.hinge?', zglob':'')),
        ...model.members.map(m=>'Štap '+letter(m.a)+letter(m.b)+': '+m.n),
-       ...loads.map((l,i)=>l.kind==='F'?'Sila u '+letter(l.node)+': '+num(l.n)+' kN, '+WAY[l.angle]:l.kind==='M'?'Moment u '+letter(l.node)+': '+num(Math.abs(l.n))+' kNm, '+(l.n<0?'u smjeru kazaljke na satu':'suprotno od kazaljke na satu'):'Kontinuirano na '+letter(model.members[l.member].a)+letter(model.members[l.member].b)+': '+num(model.loads[i].q1)+(l.n===l.end?'':' do '+num(model.loads[i].q2))+' kN/m')],
+       ...loads.map((l,i)=>l.kind==='F'?'Sila u '+letter(l.node)+': '+num(l.n)+' kN, '+WAY[l.angle]:l.kind==='M'?'Moment u '+letter(l.node)+': '+num(Math.abs(l.n))+' kNm, '+(l.n<0?'u smjeru kazaljke na satu':'suprotno od kazaljke na satu'):'Kontinuirano na '+letter(model.members[l.member].a)+letter(model.members[l.member].b)+': '+spreadText(model.loads[i],num))],
      results:[res.degree?'Nosač je '+res.degree+' × statički neodređen.':'Nosač je statički određen.',...reactions(res,letter,num)],
      notes:members.some(m=>!m.section)?['Presjek nije naveden, pa je uzet '+fallback.n+'. O njemu ovise pomaci, a kod statički neodređenog nosača i reakcije.']:[],
    };
  }
+ // Smjer uvijek piše riječima; predznak ostaje samo kad opterećenje mijenja smjer duž štapa.
+ const spreadText=({q1,q2},num)=>{
+   const mixed=q1*q2<0,sign=mixed?1:(q1+q2<0?-1:1),a=num(q1*sign),b=num(q2*sign);
+   return a+(q1===q2?'':' do '+b)+' kN/m '+(mixed?'(pozitivno prema dolje)':sign<0?'prema gore':'prema dolje');
+ };
  const reactions=(res,letter,num)=>res.reactions.map(r=>{const p=[['vodoravno',r.x,'kN'],['okomito',r.y,'kN'],['moment',r.m,'kNm']].filter(([,v])=>Number.isFinite(v)&&Math.abs(v)>1e-7*res.scale);return 'Reakcija u '+letter(r.i)+': '+(p.map(([n,v,u])=>n+' '+num(v)+' '+u).join(', ')||'0');});
  return {pins,at,wiresOf,cost,wrong,circuit,beam,si};
 })();
