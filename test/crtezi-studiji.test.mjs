@@ -198,7 +198,7 @@ test('sheme: oznake, poveznice, polja prototipa, predug unos i krive jedinice od
     refused(change(raw, (v) => { v.naslov = '<script>alert(1)</script>'; }), /HTML oznaku/);
     refused(change(raw, (v) => { v.naslov = 'javascript:alert(1)'; }), /poveznicu/);
     for (const key of ['__proto__', 'constructor', 'prototype', 'toString']) {
-      refused(raw.replace('{', `{"${key}": {"ok": true},`), /nije dio zapisa/);
+      refused(`{"${key}": {"ok": true},` + raw.slice(raw.indexOf('{') + 1), /nije dio zapisa/);
       refused(raw.replace(new RegExp(`("${list}"\\s*:\\s*\\[\\s*\\{)`), `$1"${key}": 1,`), /nije dio zapisa/);
     }
     assert.equal({}.ok, undefined);
