@@ -915,6 +915,7 @@
 #contents .pyRed{margin:0;font:inherit;color:inherit}
 #contents :is(.py-e,.pyGreska strong){color:#f8a595}
 #contents .py-u{color:#a8c8f5}
+#contents .pySlika{display:block;max-width:100%;height:auto;margin:6px 0;border-radius:6px;background:white}
 #contents .pyTablica{overflow-x:auto;margin:4px 0 8px;white-space:normal}
 #contents .pyTablica table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 #contents .pyTablica :is(th,td){padding:4px 10px;border:1px solid var(--white-22);text-align:left;white-space:pre;overflow-wrap:normal}
