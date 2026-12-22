@@ -260,6 +260,14 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
+    // Analiza teksta otvara se na prijepisu, koji se pomiče kao tekst: odlomak mora stati cijel i nepokriven, a ploha je na Matrici.
+    if (key === 'coding') {
+      await page.evaluate(() => document.querySelector('#dialog .kodPara').scrollIntoView({ block: 'center' }));
+      await work(page, `${size} ${key} prijepis`, 'prijepis', '#dialog .kodPara', 0);
+      await page.locator('#dialog .kodTabs').getByRole('button', { name: 'Matrica' }).tap();
+      await buttons(page, `${size} ${key} matrica`, '#dialog', min);
+      await page.evaluate(() => { dialog.scrollTop = 0; });
+    }
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }

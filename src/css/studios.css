@@ -1080,6 +1080,8 @@
 
 /* Analiza teksta (kodiranjeui.js) */
 #contents .kodTabs .f10action{flex:1 1 30%}
+/* Položen mobitel: kartice u jednom redu, da prijepis počne više. */
+@media(max-height:500px) and (orientation:landscape){#contents.kodWide .kodTabs .f10action{flex:1 1 0;min-width:0;padding-inline:4px}}
 #contents.kod .proTools10{justify-content:flex-start;margin-top:0}
 #contents.kod .kodTop{align-items:end}
 #contents.kod :is(.kodTop,.kodNew,.kodForm) label.f10field{display:grid;gap:5px;flex:1 1 190px;font-size:14px}
