@@ -423,7 +423,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  for(const type of ['V','A','R','L','C','H','S'])button(tools,'+ '+names[type],()=>add(type));
  button(tools,'SPICE',()=>Studiji.exportState('circuit-spice',s));
  button(tools,'Primjer u C-u',()=>Studiji.exportState('circuit',s));
- const desc=el('small','Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.',panel);
+ const desc=el('small','',panel),guide=()=>{desc.textContent=v.start!=null?'Odaberi drugi priključak. Ponovni dodir prvoga prekida spajanje.':'Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.';};
  const edit=el('div','',panel,'sigEdit10');
  const meter=el('div','',panel,'sigRead10');
  const NS='http://www.w3.org/2000/svg',bode=document.createElementNS(NS,'svg');
@@ -467,7 +467,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
  function refresh(){
    edit.replaceChildren();
    const i=s.selected,o=s.parts[i],res=s.ac?solveAC(s,s.ac.f):solve(s),r=res.readings[i];
-   desc.textContent=v.start!=null?'Odaberi drugi priključak. Ponovni dodir prvoga prekida spajanje.':'Pomakni element prstom. Za vodič dodirni dva priključka. Dodirni vod za brisanje.';
+   guide();
    meter.textContent=res.short?'Kratki spoj izvora. Ukloni vod ili otvori sklopku.':(o.type!=='V'?'Struja prvog izvora   '+quantity(res.current,'A')+'\n':'')+names[o.type]+'   ·   '+quantity(r.u,'V')+(s.ac&&r.u!==null?' ∠'+fmt(r.phU)+'°':'')+'   '+quantity(r.amp,'A')+(s.ac?' ∠'+fmt(r.phI)+'°':'')+'   '+quantity(r.p,'W')+(r.u===null?'\nPotencijal je neodređen.':'');
    drawBode();drawTran();
    const mode=row(edit);
@@ -491,10 +491,9 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
    });
  }
  canvas.onpointerdown=e=>{
-   if(e.button!==0)return;
-   const claim=Ink.input.claim(e,drag?.type);if(!claim)return;
-   if(claim==='take'){drag.obj.x=drag.X;drag.obj.y=drag.Y;drag=null;}
-   const [x,y]=point(e);
+   // The board has no view to move, so a finger works here after a pen too; only a palm is refused.
+   if(drag||e.button!==0||Ink.input.role(e)==='ignore')return;
+   const [x,y]=point(e),was={...v,selected:s.selected};
    const closest=ports().map(k=>{const [a,b]=pin(s,k);return [Math.hypot(a-x,b-y),k];}).sort((a,b)=>a[0]-b[0])[0];
    if(closest[0]<16){
      const k=closest[1],j=v.start;v.wire=null;
@@ -507,7 +506,7 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
      const index=s.parts.findLastIndex(o=>Math.abs(x-o.x)<=26&&Math.abs(y-o.y)<=26);
      if(index>=0){
        const obj=s.parts[index];s.selected=index;
-       drag={obj,x,y,X:obj.x,Y:obj.y,id:e.pointerId,type:e.pointerType};
+       drag={obj,x,y,X:obj.x,Y:obj.y,id:e.pointerId};
        canvas.setPointerCapture(e.pointerId);
      }else{
        const i=s.wires.findLastIndex(w=>wire(s,w).some(([a,b],k,arr)=>{
@@ -517,6 +516,14 @@ function mountDC({state:s,canvas,panel,tools,point,commit,paint,report}){
        if(i!==-1)v.wire=i;
      }
    }
+   const held=drag;
+   Ink.input.hold(e,pen=>{
+     drag=null;if(!pen)return;
+     if(held)Object.assign(held.obj,{x:held.X,y:held.Y});
+     v.start=was.start;guide();
+     // The panel shows what the hand selected; a pen that presses the panel means exactly that.
+     if(pen.target===canvas){v.wire=was.wire;s.selected=was.selected;refresh();}paint();
+   });
    refresh();paint();
  };
  canvas.onpointermove=e=>{

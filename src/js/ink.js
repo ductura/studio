@@ -168,25 +168,31 @@ const Ink = (() => {
    if(mode==='pen'||penSeen)return 'navigate';
    return 'draw';
  }
- const input={mode:'auto',penSeen:false,lastPen:-Infinity,down:new Set(),
+ const input={mode:'auto',penSeen:false,lastPen:-Infinity,down:new Set(),held:null,told:false,
    note(e){
-     if(e.pointerType!=='pen')return;
+     if(input.held?.id===e.pointerId&&/up|cancel|lost/.test(e.type))input.held=null;
+     if(e.pointerType!=='pen'||e.type==='lostpointercapture')return;
+     if(e.type==='pointerdown')input.drop(e);
      input.penSeen=true;input.lastPen=e.timeStamp;
      if(e.type==='pointerdown')input.down.add(e.pointerId);
      else if(e.type==='pointerup'||e.type==='pointercancel')input.down.delete(e.pointerId);
    },
    role(e){return decide({type:e.pointerType,mode:input.mode,penSeen:input.penSeen,penDown:e.timeStamp-input.lastPen<5000?input.down.size:0,lastPen:input.lastPen,now:e.timeStamp,size:Math.max(e.width||0,e.height||0)});},
-   // May this pointer start a gesture on a studio surface that runs one at a time? `held` is the pointer type of the
-   // running gesture, if any. 'take': a pen replaces a finger or palm that came down first, and the caller drops what
-   // that touch did. `navigates`: the surface has a view a finger may still move after a pen.
-   claim(e,held,navigates){
-     if(held)return e.pointerType==='pen'&&held==='touch'?'take':'';
-     return (navigates?input.role(e)!=='ignore':input.accept(e))?'start':'';
-   },
-   // Surfaces without a view to move: a finger draws unless it is a palm.
-   accept(e){const r=input.role(e);return r==='draw'||(r==='navigate'&&input.mode==='auto'&&!input.penSeen);}
+   // A touch gesture on a studio surface may be a resting palm, so it is held only until a pen goes down anywhere or
+   // something else commits. `cancel(e)` ends the gesture. With the pen event `e` it first takes back what the gesture
+   // itself moved (nothing has been committed since); without it, it takes back nothing. It runs before the pen's own
+   // target sees the event, so it must not rebuild a panel the pen may be pressing.
+   hold(e,cancel){if(e.pointerType==='touch')input.held={id:e.pointerId,cancel};},
+   drop(e){const h=input.held;input.held=null;h?.cancel(e);},
+   // Surfaces where a finger draws only until a pen is seen. A finger that is refused is told why, a palm is not.
+   accept(e,report){
+     const r=input.role(e),ok=r==='draw';
+     if(r==='navigate'){input.told=true;report?.('Ovdje sada radi olovka, a ne prst. Za rad prstom u postavkama "Papir i unos" odaberi "Prst uvijek crta".');}
+     else if(ok&&input.told){input.told=false;report?.('');}
+     return ok;
+   }
  };
- if(typeof window!=='undefined')for(const t of ['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(t,input.note,{capture:true,passive:true});
+ if(typeof window!=='undefined')for(const t of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])window.addEventListener(t,input.note,{capture:true,passive:true});
  // Coalesced samples of a move (all of them, ending with the event itself) and
  // predicted samples for display only.
  function samples(e){const a=e.getCoalescedEvents?.();return a?.length?a:[e];}

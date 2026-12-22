@@ -33,6 +33,11 @@ async function run(name, body) {
       stroke: async (id, kind, from, to) => { await send('pointerdown', id, kind, ...from); await send('pointermove', id, kind, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2); await send('pointermove', id, kind, ...to); await send('pointerup', id, kind, ...to); await page.waitForTimeout(60); },
       // Dlan se spusti i pomakne, olovka povuče potez, dlan se pomakne i digne.
       palmFirst: async (palm, palmTo, from, to) => { await send('pointerdown', 41, 'touch', ...palm); await send('pointermove', 41, 'touch', ...palmTo); await h.stroke(31, 'pen', from, to); await send('pointermove', 41, 'touch', ...palm); await send('pointerup', 41, 'touch', ...palm); await page.waitForTimeout(80); },
+      // Olovka pritisne gumb u ploči; gumb mora preživjeti pritisak (bez toga pravi preglednik ne šalje klik).
+      press: async (name) => { assert.ok(await page.locator('#dialog').getByRole('button', { name, exact: true }).first().evaluate((b) => { b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 31, pointerType: 'pen', button: 0, bubbles: true })); if (!b.isConnected) return false; b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 31, pointerType: 'pen', button: 0, bubbles: true })); b.click(); return true; }), 'gumb je ostao pod olovkom: ' + name); await page.waitForTimeout(60); },
+      // Druga ruka ili tipkovnica: klik bez olovke.
+      click: async (name) => { await page.locator('#dialog').getByRole('button', { name, exact: true }).first().evaluate((b) => b.click()); await page.waitForTimeout(60); },
+      picture: (selector = '.proView10 canvas') => page.locator(selector).first().evaluate((c) => c.toDataURL()),
       forget: () => page.evaluate(() => { Ink.input.penSeen = false; Ink.input.lastPen = -Infinity; Ink.input.down.clear(); }),
       // Olovka je viđena, ali više nije na platnu ni nedavno.
       later: () => page.waitForTimeout(650),
@@ -104,8 +109,80 @@ await run('beams', async (h) => {
   await h.palmFirst(at(...a), at(a[0], a[1] - 70), at(...b), at(b[0], b[1] - 70));
   const after = await nodes();
   assert.deepEqual(after[0], before[0], 'čvor pod dlanom ostaje'); assert.notDeepEqual(after[1], before[1], 'olovka pomiče čvor');
-  await h.later(); const c = await spot(0); await h.stroke(44, 'touch', at(...c), at(c[0], c[1] - 70));
+  await h.later(); assert.match(await h.page.locator('.stkHint').innerText(), /prst samo pomiče prikaz/, 'uputa vrijedi i nakon olovke');
+  const c = await spot(0); await h.stroke(44, 'touch', at(...c), at(c[0], c[1] - 70));
   assert.deepEqual(await nodes(), after, 'prst nakon olovke pomiče prikaz, a ne čvor');
+  // U dijagramu nema crtanja, pa dodir prstom očitava vrijednost kao i prije olovke.
+  await h.press('M'); await h.later(); const p = await spot(0), q = await spot(1), mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], was = await h.picture();
+  assert.match(await h.page.locator('.stkHint').innerText(), /očita/, 'uputa dijagrama');
+  await h.stroke(46, 'touch', at(...mid), at(...mid)); await h.page.waitForTimeout(100);
+  assert.notEqual(await h.picture(), was, 'prst nakon olovke očitava dijagram');
+});
+
+await run('statika-gumb', async (h) => {
+  await h.studio('beams');
+  await h.page.locator('#contents').getByRole('button', { name: 'Shema', exact: true }).first().click(); await h.page.waitForTimeout(200);
+  const spot = (i) => h.page.evaluate((k) => { const s = doc.strokes.filter((q) => q.media?.kind === 'pro10').at(-1).media.state; return NosaciPlatno.toCanvas(s, s.nodes[k].x, s.nodes[k].y); }, i);
+  const size = async () => { const s = await h.state(); return [s.nodes.length, s.members.length, s.loads.length]; };
+  // Alat koji mijenja ploču na dodir: dlan ispod olovke ne smije ništa obrisati ni dodati.
+  const whole = await size(), a = await spot(0);
+  await h.press('Obriši'); await h.later(); await h.forget();
+  await h.down(41, 'touch', at(...a)); await h.press('Odaberi'); await h.up(41, 'touch', at(...a));
+  assert.deepEqual(await size(), whole, 'dlan ne briše');
+  await h.forget(); await h.click('Oslonac'); const support = (await h.state()).nodes[0].s; await h.stroke(42, 'touch', at(...a), at(...a));
+  assert.notEqual((await h.state()).nodes[0].s, support, 'prst bez olovke mijenja oslonac'); await h.click('Odaberi');
+  for (const how of ['press', 'click']) {
+    await h.forget(); const b = await spot(0); assert.deepEqual(await size(), whole);
+    await h.down(41, 'touch', at(...b)); await h.move(41, 'touch', at(b[0], b[1] - 70)); await h[how]('Očisti ploču');
+    assert.deepEqual(await size(), [0, 0, 0], 'ploča je očišćena');
+    await h.move(41, 'touch', at(b[0], b[1] - 40)); await h.down(31, 'pen', at(300, 320)); await h.up(31, 'pen', at(300, 320)); await h.up(41, 'touch', at(b[0], b[1]));
+    await h.press('N'); assert.deepEqual(await size(), [0, 0, 0], 'stari čvorovi se ne vraćaju: ' + how);
+    if (how === 'press') { await h.click('Shema'); while ((await size())[0] === 0) await h.page.evaluate(() => { [...document.querySelectorAll('#dialog button')].find((b) => /^Poništi/.test(b.getAttribute('aria-label') || b.textContent)).click(); }); await h.click('Shema'); await h.click('Odaberi'); }
+  }
+});
+
+await run('film-gumb', async (h) => {
+  await h.studio('cinema');
+  const ink = async () => { const s = await h.state(); return s.shots[s.i].ink.map((q) => q.pts[0]); };
+  const n = (await ink()).length;
+  await h.stroke(1, 'touch', at(100, 100), at(150, 100)); await h.stroke(2, 'touch', at(100, 200), at(150, 200));
+  // Dlan ostavi točku, olovka ukloni zadnji potez pa crta: prvi potez mora ostati.
+  await h.down(41, 'touch', at(450, 300)); await h.press('Ukloni potez');
+  assert.equal((await ink()).length, n + 1, 'uklonjen je potez, a ne točka dlana'); assert.deepEqual((await ink()).at(-1), [100, 100]);
+  await h.stroke(31, 'pen', at(300, 50), at(350, 50)); await h.up(41, 'touch', at(450, 300));
+  assert.deepEqual((await ink()).slice(n), [[100, 100], [300, 50]], 'stvarni potez ostaje');
+  // Isto kad gumb pritisne prst: dodir je uklonjen s ploče, a potez olovke ne briše ništa.
+  await h.forget(); await h.down(42, 'touch', at(450, 300)); await h.click('Ukloni potez'); await h.stroke(31, 'pen', at(320, 80), at(360, 80));
+  assert.deepEqual((await ink()).slice(n), [[100, 100], [300, 50], [320, 80]], 'potezi ostaju');
+  await h.later(); await h.stroke(44, 'touch', at(300, 200), at(350, 220));
+  assert.match(await h.page.locator('.proAlert10').innerText(), /prst/, 'studio kaže zašto prst ne crta');
+  await h.stroke(31, 'pen', at(300, 90), at(350, 90)); assert.equal(await h.page.locator('.proAlert10').innerText(), '', 'poruka nestaje kad olovka crta');
+});
+
+await run('anatomija-gumb', async (h) => {
+  await h.studio('anatomy');
+  const before = await h.state(), last = before.points.at(-1), n = before.points.length;
+  await h.stroke(5, 'touch', at(last.x, last.y), at(last.x + 3, last.y));
+  for (const how of ['press', 'click']) {
+    await h.forget(); const s = await h.state(), p = s.points[s.i], k = s.points.length;
+    await h.down(41, 'touch', at(p.x, p.y)); await h[how]('Ukloni oznaku');
+    assert.equal((await h.state()).points.length, k - 1);
+    await h.stroke(31, 'pen', at(560, 20), at(570, 30)); await h.up(41, 'touch', at(p.x, p.y));
+    const t = await h.state(); assert.equal(t.points.length, k - 1); assert.ok(t.i >= 0 && t.i < t.points.length, 'odabir postoji'); assert.deepEqual([t.points[t.i].x, t.points[t.i].y], [570, 30], 'olovka pomiče odabranu oznaku');
+  }
+  assert.equal((await h.state()).points.length, n - 2);
+  await h.later(); await h.stroke(44, 'touch', at(300, 300), at(310, 300)); const t = await h.state();
+  assert.deepEqual([t.points[t.i].x, t.points[t.i].y], [310, 300], 'uputa kaže dodirni, pa prst radi i nakon olovke');
+});
+
+await run('grafika-klizac', async (h) => {
+  await h.studio('graphic');
+  const item = async () => { const s = await h.state(); return s.pages[0].items.at(-1); };
+  const t = await item();
+  await h.down(41, 'touch', at(t.x, t.y));
+  await h.page.locator('#dialog input[aria-label="Širina"]').first().evaluate((i) => { i.value = 100; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); });
+  await h.stroke(31, 'pen', at(t.x, t.y), at(t.x + 40, t.y)); await h.up(41, 'touch', at(t.x, t.y));
+  assert.equal((await item()).w, 100, 'širina s klizača ostaje'); near((await item()).x, t.x + 40, 'olovka pomiče objekt', 12);
 });
 
 await run('circuit', async (h) => {
@@ -115,8 +192,25 @@ await run('circuit', async (h) => {
   await h.palmFirst(at(a.x, a.y), at(a.x + 40, a.y + 40), at(b.x, b.y), at(b.x - 40, b.y + 40));
   const after = await parts();
   assert.deepEqual([after[0].x, after[0].y], [a.x, a.y], 'element pod dlanom ostaje'); assert.notDeepEqual([after[1].x, after[1].y], [b.x, b.y], 'olovka pomiče element');
+  // Uputa kaže da se element pomiče prstom, a ploča nema prikaz koji bi prst umjesto toga pomicao.
+  await h.stroke(43, 'touch', at(a.x, a.y), at(a.x + 40, a.y + 40));
+  assert.deepEqual(await parts(), after, 'dlan odmah nakon olovke ne pomiče element');
   await h.later(); await h.stroke(44, 'touch', at(a.x, a.y), at(a.x + 40, a.y + 40));
-  assert.deepEqual(await parts(), after, 'prst nakon olovke ne pomiče element');
+  assert.deepEqual([(await parts())[0].x, (await parts())[0].y], [a.x + 40, a.y + 40], 'prst nakon olovke pomiče element');
+});
+
+await run('strujni-gumb', async (h) => {
+  await h.studio('circuit');
+  const before = await h.state(), a = before.parts[0], b = before.parts[1];
+  // Dlan na elementu, olovka na gumbu: pomak dlana se vraća, promjena s gumba ostaje.
+  await h.down(41, 'touch', at(b.x, b.y)); await h.move(41, 'touch', at(b.x + 20, b.y + 20)); await h.press('Zakreni 90°');
+  let s = await h.state(); assert.deepEqual([s.parts[1].x, s.parts[1].y, s.parts[1].r], [b.x, b.y, (b.r + 1) % 4], 'zakretanje bez pomaka dlana');
+  await h.stroke(31, 'pen', at(a.x, a.y), at(a.x + 10, a.y)); await h.up(41, 'touch', at(b.x, b.y));
+  s = await h.state(); assert.equal(s.parts[1].r, (b.r + 1) % 4, 'zakretanje ostaje'); assert.equal(s.parts[1].x, b.x, 'element ostaje');
+  // Dlan na priključku ne započinje vodič olovci.
+  const o = s.parts.find((q) => q.r % 2 === 0), port = [o.x + 36, o.y], hint = () => h.page.locator('.proRight10 small').first().innerText();
+  await h.later(); await h.down(42, 'touch', at(...port)); assert.match(await hint(), /drugi priključak/);
+  await h.down(31, 'pen', at(300, 330)); await h.up(31, 'pen', at(300, 330)); assert.match(await hint(), /Pomakni element/, 'dlan ne ostavlja započet vodič');
 });
 
 await run('matematika', async (h) => {
@@ -126,10 +220,23 @@ await run('matematika', async (h) => {
   await h.palmFirst(at(450, 300), at(400, 270), at(100, 100), at(220, 130));
   const after = await racun();
   assert.equal(after.ink.length, before.ink.length + 1, 'rukopis olovke'); assert.deepEqual(after.view, before.view, 'dlan ne mijenja prikaz');
+  // Dlan koji dodiruje na dva mjesta, a ne miče se, također ustupa mjesto.
+  await h.later(); await h.down(47, 'touch', at(450, 300)); await h.down(48, 'touch', at(480, 320)); await h.stroke(31, 'pen', at(100, 60), at(220, 60)); await h.up(47, 'touch', at(450, 300)); await h.up(48, 'touch', at(480, 320));
+  const two = await racun(); assert.equal(two.ink.length, before.ink.length + 2, 'olovka piše uz dlan s dva dodira'); assert.deepEqual(two.view, before.view);
   await h.later();
   await h.down(51, 'touch', at(250, 180)); await h.down(52, 'touch', at(350, 180)); await h.move(52, 'touch', at(450, 180)); await h.up(51, 'touch', at(250, 180)); await h.up(52, 'touch', at(450, 180));
   await h.page.waitForTimeout(900);
   assert.notDeepEqual((await racun()).view, after.view, 'dva prsta i dalje uvećavaju');
+  // Namjerno uvećavanje ostaje i kad olovka dodirne platno prije nego što se prsti dignu.
+  const zoomed = (await racun()).view;
+  await h.down(51, 'touch', at(250, 180)); await h.down(52, 'touch', at(350, 180)); await h.move(52, 'touch', at(450, 180));
+  await h.down(31, 'pen', at(100, 100)); await h.up(31, 'pen', at(100, 100)); await h.up(51, 'touch', at(250, 180)); await h.up(52, 'touch', at(450, 180));
+  await h.page.waitForTimeout(900); const kept = (await racun()).view;
+  assert.ok(kept[1] - kept[0] < (zoomed[1] - zoomed[0]) * 0.8, 'olovka ne poništava uvećanje');
+  // Dva pomaka jedan za drugim: odgođeno spremanje prvoga ne prekida drugi.
+  await h.forget(); await h.stroke(53, 'touch', at(200, 200), at(240, 200)); await h.down(54, 'touch', at(200, 200)); await h.move(54, 'touch', at(220, 200)); await h.page.waitForTimeout(800); const half = (await racun()).view;
+  await h.move(54, 'touch', at(300, 200)); await h.up(54, 'touch', at(300, 200)); await h.page.waitForTimeout(900);
+  assert.notDeepEqual((await racun()).view, half, 'drugi pomak se nastavlja');
 });
 
 await run('platno', async (h) => {
@@ -173,16 +280,25 @@ await run('stroj', async (h) => {
   await h.studio('tech');
   const yaw = async () => (await h.state()).yaw;
   const before = await yaw();
-  await h.palmFirst([0.7, 0.7], [0.7, 0.7], [0.3, 0.4], [0.45, 0.4]);
-  assert.notEqual(await yaw(), before, 'olovka okreće pogled');
+  // Pomak dlana se vraća, a slika se odmah ponovno crta: ostaje samo okret olovkom.
+  const start = await h.picture();
+  await h.down(41, 'touch', [0.7, 0.7]); await h.move(41, 'touch', [0.9, 0.8]); assert.notEqual(await h.picture(), start, 'dlan je okrenuo pogled');
+  await h.down(31, 'pen', [0.3, 0.4]); assert.equal(await h.picture(), start, 'pogled je vraćen i nacrtan'); await h.up(31, 'pen', [0.3, 0.4]); await h.up(41, 'touch', [0.9, 0.8]);
+  assert.equal(await yaw(), before, 'okret dlanom nije spremljen');
+  await h.stroke(31, 'pen', [0.3, 0.4], [0.45, 0.4]); const alone = await yaw(); assert.notEqual(alone, before, 'olovka okreće pogled');
+  await h.stroke(31, 'pen', [0.45, 0.4], [0.3, 0.4]); near(await yaw(), before, 'natrag', 0.01);
+  await h.later(); await h.palmFirst([0.7, 0.7], [0.9, 0.8], [0.3, 0.4], [0.45, 0.4]);
+  near(await yaw(), alone, 'okret je samo od olovke', 0.01);
 });
 
 await run('model', async (h) => {
   await h.page.evaluate(() => openDesk());
   await h.use(h.page.locator('#dialog canvas.orbit').first());
-  const picture = () => h.page.locator('#dialog canvas.orbit').first().evaluate((c) => c.toDataURL());
+  const picture = () => h.picture('#dialog canvas.orbit');
   const was = await picture();
-  await h.palmFirst([0.7, 0.7], [0.7, 0.7], [0.3, 0.4], [0.5, 0.45]);
+  await h.down(41, 'touch', [0.7, 0.7]); await h.move(41, 'touch', [0.9, 0.8]); assert.notEqual(await picture(), was, 'dlan je okrenuo model');
+  await h.down(31, 'pen', [0.3, 0.4]); assert.equal(await picture(), was, 'model je vraćen i nacrtan');
+  await h.move(31, 'pen', [0.5, 0.45]); await h.up(31, 'pen', [0.5, 0.45]); await h.up(41, 'touch', [0.9, 0.8]);
   assert.notEqual(await picture(), was, 'olovka okreće model');
 });
 

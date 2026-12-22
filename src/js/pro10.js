@@ -152,6 +152,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    const json=JSON.stringify(state);
    if(op==='change'&&json===latestText){repaint();return true;}
+   Ink.input.drop();
    const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
    sync();repaint();return true;
  }
@@ -159,7 +160,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
- function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
+ function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');

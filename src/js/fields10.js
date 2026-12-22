@@ -46,15 +46,14 @@ function register(key,initial,valid,paint,mount,describe){
    f.oninput=()=>{obj[k]=f.value;refresh();fn?.();};
    f.onchange=()=>commit(name);return f;
   }
-  function gestures(start,move=()=>{},end=()=>{},cancel=()=>{}){
-   let held='';
+  // `touch`: a finger works here after a pen too, because it does not draw and there is no view to move instead.
+  function gestures(start,move=()=>{},end=()=>{},cancel=()=>{},touch=false){
    canvas.style.touchAction='none';canvas.style.cursor='crosshair';
    const xy=e=>api.point(e).map((v,i)=>cap(Math.round(v*10)/10,0,i?360:600));
    canvas.onpointerdown=e=>{
-    if(e.button!==0)return;
-    const claim=Ink.input.claim(e,active===null?'':held);if(!claim)return;
-    if(claim==='take'){active=null;cancel();}
-    e.preventDefault();held=e.pointerType;active=e.pointerId;canvas.setPointerCapture(active);start(xy(e));
+    if(active!==null||e.button!==0||!(touch?Ink.input.role(e)!=='ignore':Ink.input.accept(e,report)))return;
+    e.preventDefault();active=e.pointerId;canvas.setPointerCapture(active);start(xy(e));
+    Ink.input.hold(e,pen=>{active=null;if(pen)cancel();});
    };
    canvas.onpointermove=e=>{if(active===e.pointerId)move(xy(e));};
    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
@@ -94,7 +93,7 @@ function writer(ui,target,mode=()=>0,before=()=>true){
   if(mark.mode)a[1]=p;else if(a.length<4000)a.push(p);
   refresh();
  },()=>{if(mark){const m=mark;mark=null;commit(['Rukopis','Dužina','Kružnica','Trokut'][m.mode]);}},
- ()=>{if(mark){into.splice(into.indexOf(mark),1);mark=null;refresh();}});
+ ()=>{const i=into?.indexOf(mark)??-1;mark=null;if(i>=0){into.splice(i,1);refresh();}});
  action(tools,'Ukloni potez',()=>{if(before()&&target().pop())commit('Uklonjen potez');});
 }
 const curve=(s,x)=>Format13.value(s.fn,s.a,s.b,s.c,x);
@@ -499,7 +498,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   });
   el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }
- gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);});build();
+ gestures(([x])=>{const i=Math.floor(x/200)+cap(s.i-1,0,Math.max(0,s.pieces.length-3));if(s.pieces[i])choose(i);},undefined,undefined,undefined,true);build();
 });
 // Provjera znanja: usporedba bez razlike u velikim slovima, kvačicama i razmacima.
 const fold=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
@@ -626,9 +625,9 @@ register('anatomy',atlas,s=>list(s,'points',18,p=>txt(p.name,38)&&inRange(p.x,0,
  function move([x,y]){if(!s.hide){Object.assign(s.points[s.i],{x,y});dirty=true;refresh();}}
  gestures(p=>{
   const i=s.points.findIndex(q=>Math.hypot(q.x-p[0],q.y-p[1])<=11),was=s.i,moved=s.points[i>=0?i:s.i],at={x:moved.x,y:moved.y};
-  back=()=>{Object.assign(moved,at);s.i=was;dirty=false;refresh();};
+  dirty=false;back=()=>{Object.assign(moved,at);s.i=was;dirty=false;refresh();};
   if(i>=0){s.i=i;dirty=true;refresh();}else move(p);
- },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}},()=>back?.());
+ },move,()=>{if(dirty){dirty=false;commit('Položaj oznake');build();}},()=>back(),true);
  return ()=>window.removeEventListener('studio13-repaint',onRepaint);
 });
 const finance=s=>{
