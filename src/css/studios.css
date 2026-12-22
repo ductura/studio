@@ -1078,7 +1078,8 @@
 }
 
 /* Kemija (kemui.js); zajednički su razredi stk iz Statike nosača. */
-#contents .kemModes .sigBtn10{flex:1 1 auto;padding:0 2px;font-size:clamp(13px,3.6vw,14px);white-space:nowrap}
+#contents .kemModes{gap:4px;flex-wrap:nowrap}
+#contents .kemModes .sigBtn10{min-width:0;flex:1 1 auto;padding:0 2px;font-size:clamp(13px,3.6vw,14px);white-space:nowrap}
 #contents:has(.kemModes) :is(button,select,summary,input:not([type=range],[type=checkbox])){min-height:42px}
 #contents .stkRow label.f10field{display:flex;align-items:center;gap:6px;font-size:14px}
 #contents .stkRow label.f10field select{width:auto;min-height:44px}

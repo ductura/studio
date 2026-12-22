@@ -128,7 +128,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   tools.replaceChildren();canvas.style.touchAction=s.show===0||s.show===3?'none':'auto';canvas.style.cursor=s.show%3?'default':'';
   const a=line(tools,'stkRow stkTabs kemModes');SHOWS.forEach((n,i)=>button(a,n,()=>show(i),s.show===i));
   if(s.show)return;
-  const b=line(tools,'stkRow kemTools');TOOLS.forEach((n,i)=>button(b,n,()=>{memo.tool=i;v.sel=i===6?v.sel:null;refresh();repaint();},memo.tool===i));
+  const b=line(tools,'stkRow kemTools');TOOLS.forEach((n,i)=>button(b,n,()=>{memo.tool=i;refresh();repaint();},memo.tool===i));
   const c=line(tools,'stkRow'),pick=(list,key,name=x=>x)=>list.forEach((x,i)=>button(c,name(x),()=>{memo[key]=i;refresh();},memo[key]===i));
   if(memo.tool===0){for(const e of ELEMENTS)button(c,e,()=>{memo.el=e;refresh();},memo.el===e).setAttribute('aria-label','Element '+e);elementPick(c,memo.el,e=>{memo.el=e;refresh();});}
   if(memo.tool===1)pick(BONDS,'bond',x=>x[0]);if(memo.tool===2)pick(S.RINGS,'ring',x=>x[0]);if(memo.tool===3)pick(S.GROUPS,'group',x=>x[0]);

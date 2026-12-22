@@ -140,14 +140,34 @@ for (const [width, height] of sizes) {
       assert.deepEqual(bad, [], t); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'vodoravni pomak ' + t);
     }
 
+    // Svijetla podloga vrijedi za sve prikaze i ostaje u radu.
+    await field('Svijetla podloga (za ispis)').check(); await page.waitForTimeout(80);
+    for (const t of ['Struktura', 'Jednadžba', 'Otopine', 'Titracija']) {
+      await press(t);
+      assert.deepEqual(await canvas.evaluate((c) => [...c.getContext('2d').getImageData(3, Math.round(c.height / 2), 1, 1).data]), [255, 255, 255, 255], t);
+      await canvas.screenshot({ path: join(out, `kemija_${name}_svijetlo_${t}.png`) });
+    }
+
     // 10. Bilježnica: zapis i slika, valjan rad; nakon ponovnog učitavanja studio otvara isto stanje.
     await press('Postupak u bilježnicu');
     const note = await page.evaluate(() => ({ html: document.getElementById('editor').innerHTML, safe: Draft.safe(doc.body) === doc.body, ok: !!Papers.validate(JSON.parse(JSON.stringify(doc))) }));
     assert.match(note.html, /Krivulja titracije/); assert.match(note.html, /data-fig/); assert.ok(note.safe && note.ok);
     const id = await page.evaluate(() => doc.id); await page.waitForTimeout(700);
     await page.reload(); await page.waitForFunction(() => typeof startPro10 === 'function' && !document.body.classList.contains('boot11')); await page.waitForTimeout(700);
-    await page.evaluate(async (i) => { const d = docs.find((x) => x.id === i); useDoc(d, 'ink'); await openPro10('chem', d); }, id);
+    await page.evaluate(async (i) => { const d = docs.get(i); useDoc(d, 'ink'); await openPro10('chem', d); }, id);
     await page.waitForSelector('.kemModes'); assert.equal((await model()).show, 3); assert.match(await area.textContent(), /pH = 5,28/);
+    // 11. Izlaz iz rada: Word (tekst i slika), ispis i paket za Ducturu. Ispis zasad prenosi samo tekst: crteže studija izostavlja za sve studije.
+    await page.evaluate(() => { close(); transfer([], doc); });
+    await page.getByLabel(/^Uključi skicu/).first().check(); await page.getByRole('button', { name: 'Odaberi sve' }).click();
+    const [word] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi DOCX' }).click()]);
+    const docx = readFileSync(await word.path()); assert.equal(word.suggestedFilename(), 'Tekst-i-skice.docx'); assert.equal(docx.subarray(0, 2).toString(), 'PK');
+    const print = await page.evaluate(() => { close(); Ux13.buildPrint(); const h = document.getElementById('print13'); return { text: h.textContent }; });
+    assert.match(print.text, /Krivulja titracije/);
+    await page.evaluate(() => izvoz12(doc)); await page.locator('.izList12').waitFor();
+    for (const c of await page.locator('.izList12 .izRow12 input').all()) await c.check();
+    const [saved] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spremi paket' }).click()]);
+    const pack = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return { ok: r.ok, errors: r.errors, kinds: r.blocks?.map((q) => q.kind + ':' + q.assets.length) }; }, [...readFileSync(await saved.path())]);
+    assert.equal(pack.ok, true, JSON.stringify(pack.errors)); assert.ok(pack.kinds.some((k) => /:[1-9]/.test(k)), 'paket ima sliku ' + pack.kinds);
     assert.deepEqual(errors, []);
     console.log(`kemija ${name}: ok`);
   } catch (e) { failed++; console.error(`kemija ${name}: PAD`, e, errors); await page.screenshot({ path: join(out, `kemija_${name}_pad.png`) }).catch(() => {}); }
