@@ -3,10 +3,32 @@
 // build (scripts/dodaci.mjs, polje izvor) i za provjeru na uređaju. Dodatak se preuzima samo na klik, s vlastite
 // adrese, i sprema u zasebnu predmemoriju koju ažuriranje aplikacije ne dira. Datoteka s krivim otiskom se odbija.
 const PyDodaci=(()=>{
+ const PYODIDE='https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
  const POPIS={
   sql:{naziv:'SQL',opis:'SQLite, baza podataka u pregledniku',inacica:'1.17.0',licenca:'sql.js: MIT · SQLite: javno dobro',datoteke:[
    {ime:'sql-wasm.js',bajtova:63692,sha256:'d6a9cc234ef1104c49d5c3756bc5c85e312213e9d072fdcdb4523089a51d0fcd',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.js'},
    {ime:'sql-wasm.wasm',bajtova:688280,sha256:'6918fd54c1192011b85af0365a819411285bb5579b9ae6a7308778a1750a2765',izvor:'https://cdn.jsdelivr.net/npm/sql.js@1.17.0/dist/sql-wasm.wasm'},
+  ]},
+  // python.js build složi iz dvije izvorne datoteke (scripts/dodaci.mjs), zato nema vlastitu adresu izvora.
+  python:{naziv:'Python',opis:'CPython 3.14 u pregledniku, Pyodide',inacica:'314.0.8',licenca:'Pyodide: MPL 2.0 · Python: PSF',datoteke:[
+   {ime:'python.js',bajtova:1068443,sha256:'9071fa86f569b80e0ca83e525fef76e2044d8bed56df42a698d12964808c70c2',izvor:''},
+   {ime:'pyodide.asm.wasm',bajtova:9597892,sha256:'e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329',izvor:PYODIDE+'pyodide.asm.wasm'},
+   {ime:'python_stdlib.zip',bajtova:2545550,sha256:'2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28',izvor:PYODIDE+'python_stdlib.zip'},
+  ]},
+  paketi:{naziv:'numpy, pandas i matplotlib',opis:'računanje, tablice i grafikoni u Pythonu',inacica:'314.0.8',licenca:'numpy, pandas: BSD · matplotlib: PSF',datoteke:[
+   {ime:'contourpy-1.3.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:118874,sha256:'0ac15ebf9f820d2d1c3526388aa2818b631cb6c4aae1682efd6b4cc12c1f302c',izvor:PYODIDE+'contourpy-1.3.3-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'cycler-0.12.1-py3-none-any.whl',bajtova:8321,sha256:'8ee450085f15b47f78b034d60059af6a3649e98fa5dde073363437742cc0b4ea',izvor:PYODIDE+'cycler-0.12.1-py3-none-any.whl'},
+   {ime:'fonttools-4.62.1-py3-none-any.whl',bajtova:1152647,sha256:'0d1516e073fd0a8d8e6d9af46417b6a26209a42518024a18f7085e72d2599605',izvor:PYODIDE+'fonttools-4.62.1-py3-none-any.whl'},
+   {ime:'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:36616,sha256:'47781998156721147c128a3c74547d5703e0e3cc454d8203e629339368308a93',izvor:PYODIDE+'kiwisolver-1.5.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:6982033,sha256:'722857932f8f62eac64f8439af15c94d427f9fb945f9590cd242805c983d2d54',izvor:PYODIDE+'matplotlib-3.10.8-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:2960568,sha256:'a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf',izvor:PYODIDE+'numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'packaging-26.1-py3-none-any.whl',bajtova:95852,sha256:'565acbbea54da30348b6d68b6a54373e6f777987db9f1db6966b4b3a5060d303',izvor:PYODIDE+'packaging-26.1-py3-none-any.whl'},
+   {ime:'pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:4177749,sha256:'45ff57772cc2f366a8582c7d3097cc4e6676342ecd5a3c08184a43462d5a02ae',izvor:PYODIDE+'pandas-3.0.2-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl',bajtova:1037806,sha256:'e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3',izvor:PYODIDE+'pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl'},
+   {ime:'pyparsing-3.3.2-py3-none-any.whl',bajtova:122781,sha256:'f0dd8225b5f8e945980b400bd465b4b90cb0498a2eede0d9dbea98372f6110c5',izvor:PYODIDE+'pyparsing-3.3.2-py3-none-any.whl'},
+   {ime:'python_dateutil-2.9.0.post0-py2.py3-none-any.whl',bajtova:229892,sha256:'9b13365edf9c188f570baf9c540bbb3029ada2a2dacb9694b3659941693ee9e5',izvor:PYODIDE+'python_dateutil-2.9.0.post0-py2.py3-none-any.whl'},
+   {ime:'pytz-2026.1.post1-py2.py3-none-any.whl',bajtova:510489,sha256:'b8249d6450146e0b61e6d710dc02ebb35a904796c4c2f97fe87d4ac5872db36a',izvor:PYODIDE+'pytz-2026.1.post1-py2.py3-none-any.whl'},
+   {ime:'six-1.17.0-py2.py3-none-any.whl',bajtova:11050,sha256:'228c50f73aa7addf2c2ccf2979c256802a59ab69cad8152b31b9443cc8140f42',izvor:PYODIDE+'six-1.17.0-py2.py3-none-any.whl'},
   ]},
  };
  const PREFIKS='ductura-dodatak-';
@@ -24,10 +46,11 @@ const PyDodaci=(()=>{
   for(const f of POPIS[k].datoteke)if(!await c.match(adresa(k,f)))return false;
   return true;
  }
- // Datoteke iz predmemorije, svaki put provjerene; oštećen dodatak se uklanja i traži novo preuzimanje.
- async function citaj(k){
+ // Datoteke iz predmemorije (one za koje treba() vrati true), svaki put provjerene; oštećen dodatak se uklanja i traži novo preuzimanje.
+ async function citaj(k,treba=()=>true){
   const c=await caches.open(spremnik(k)),izlaz={};
   for(const f of POPIS[k].datoteke){
+   if(!treba(f.ime))continue;
    const r=await c.match(adresa(k,f)),b=r&&await r.arrayBuffer();
    if(!b||await otisak(b)!==f.sha256){await ukloni(k);throw Error('Dodatak je oštećen i uklonjen. Potrebno je novo preuzimanje.');}
    izlaz[f.ime]=b;

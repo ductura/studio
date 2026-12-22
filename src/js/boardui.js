@@ -12,6 +12,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  canvas.setAttribute('aria-label','Radno platno');canvas.tabIndex=0;
  const brush=el('div','',stage,'editBar');
  const zoomer=el('div','',stage,'zoomBar');
+ const aiKey=btn('navedeno: iz AI alata',()=>aiPodrijetlo(panelBox('Podrijetlo crteža'),aiOrigins(),remove),'aiKey',stage);aiKey.hidden=true;
  const status=el('span','',stage,'boardStatus');
  const playbar=el('div','',box,'boardPlay');
  const deck=el('div','',box,'boardDeck');deck.hidden=!showTracks;
@@ -20,7 +21,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  let mode='select',focus='',w=0,h=0,z=1,cx=0,cy=0,drag=null,ghost=null,pts=null,measure=null,idx=log.length,filter='',raf=0,partial=null;
  let color='#e8ca90',fitNext=false,rate=1,held=null,page=0,visibleRange=null;
  let inspect=null,currentStep=-1,seekTrack=null,moveFrame=0,snap=null,pred=null;
- let cache=null,replayFromStart=false;
+ let cache=null,replayFromStart=false,whole=false;
  function visibleNow(){
    if(cache?.idx!==idx||cache?.filter!==filter){
      let pos=idx-1;
@@ -31,8 +32,8 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    return cache.items;
  }
  const opName=e=>({edit:'Uređeno',undo:'Poništeno',redo:'Ponovljeno',move:'Pomak ili rotacija',drop:'Uklonjeno',add:'Dodano'})[e.history||e.op];
- const summary=p=>p.formula?'Formula':p.pro?(fields[p.pro.mode]?.title||'Model'):title(p.kind);
- const lineName=(e,i)=>opName(e)+' · '+(i+1)+' · '+new Date(e.at).toLocaleString('hr-HR');
+ const summary=p=>p.formula?'Formula':p.pro?(fields[p.pro.mode]?.title||'Model'):p.link?'Veza':p.ai&&p.kind==='line'?'Crta':title(p.kind);
+ const lineName=(e,i)=>(e.op==='add'&&!e.history&&e.item.ai?Board.originText(e.item.ai):opName(e))+' · '+(i+1)+' · '+new Date(e.at).toLocaleString('hr-HR');
  const uid=()=>crypto.randomUUID?.()||String(Math.random());
  function active(){return d===doc&&canvas.isConnected&&dialog.open&&dialog.dataset.page==='board';}
  const title=v=>({text:'Tekst',line:'Rukopis',image:'Slika',studio:'Studio'})[v]||'Objekt';
@@ -89,6 +90,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
       const width=15+Math.max(30,...lines.map(line=>c.measureText(line).width));c.restore();
       add({kind:'text',x:cx,y:cy,w:width,h:12+30*lines.length,r:0,k:Math.min(1,w*.8/(z*width)),text,formula:true,color:'#a8dfcd'});
    }),'minor',p);
+   btn('Crtež uz AI alat',()=>aiCrtez(d),'minor',p);
    el('small','Odabrani objekt zakreni ručicom iznad okvira ili dvama prstima. Za zumiranje platna počni izvan objekta.',p);
    const rows=[d,...[...docs.values()].filter(q=>q!==d&&!q.trashed)].filter(q=>q.strokes.length);
    if(!rows.length)el('small','Spremljene skice iz svih studija pojavit će se ovdje.',p);
@@ -97,6 +99,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      const b=btn('',()=>{
        const item=boardItem(sketchCanvas(strokes,0,1100),cx,cy,Math.min(460,w*.55)/z);
        const m=strokes.at(-1)?.media;
+       if(m?.kind==='image'&&m.ai)item.ai=Board.mergeOrigin(m.ai,uid());
        if(m?.kind==='pro10'&&Pro10.valid(m.mode,m.state))item.pro=structuredClone({mode:m.mode,state:m.state});
        p.remove();add(item);
      },'source7',p);
@@ -112,7 +115,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    if(idx===log.length&&!filter)btn('Spremi u portfelj',()=>{storeDoc(d);p.remove();close();portfolio();},'minor',p);
    btn('Izvezi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
    btn('Umetni kao novu skicu',async()=>{
-     const media={kind:'image',src:cv.toDataURL()};await Media.prepare(media);
+     const media={kind:'image',src:cv.toDataURL()},ai=aiOrigins();if(ai.length)media.ai=ai;await Media.prepare(media);
      if(!active())return;
      const n=d.strokes.length?Papers.ids(d).at(-1)+1:1;
      const s=Media.stamp(media,Date.now(),n,'board');s.phase=true;
@@ -122,26 +125,46 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    },'minor',p);
    el('small','Izvezeni prikaz sadrži vidljive objekte bez povijesti.',p);
  }
- function act(e,kind=''){
+ const act=(e,kind='')=>acts([e],kind);
+ // Više događaja jedne radnje (umetanje ili pomak cijelog crteža) nosi isti `batch`, pa se zajedno poništavaju.
+ function acts(list,kind=''){
    if(!active()||idx!==log.length||raf||filter||held)return false;
-   if(log.length>=50000||(e.item?.points?.length||0)>120000){status.textContent='Za nastavak otvori novo platno.';return false;}
+   const e=list[0];
+   if(log.length+list.length>50000||(e.item?.points?.length||0)>120000){status.textContent='Za nastavak otvori novo platno.';return false;}
    if(e.item?.src&&new Blob([JSON.stringify(payload(d)),JSON.stringify(e)]).size>43000000){status.textContent='Za ovu sliku nema dovoljno mjesta u kopiji.';return false;}
    held=null;page=Infinity;
-   const entry={...e,at:Date.now(),...(kind?{history:kind}:{})};
-   if(!kind){undos.push({entry,back:Board.inverse(log,e)});redos.length=0;}
-   d.board=log;log.push(entry);idx=log.length;
+   const at=Date.now();d.board=log;
+   for(const e of list){
+     const entry={...e,at,...(kind?{history:kind}:{})};
+     if(!kind){undos.push({entry,back:Board.inverse(log,e)});redos.length=0;}
+     log.push(entry);
+   }
+   idx=log.length;
    filter='';storeDoc(d);updateLane();redraw();return true;
  }
  function history(again){
    if(idx!==log.length||raf)return;
-   const source=again?redos:undos;const item=source.pop();if(!item)return;
-   (again?undos:redos).push(item);focus='';
-   if(!act(again?item.entry:item.back,again?'redo':'undo')){source.push(item);(again?undos:redos).pop();}
+   const source=again?redos:undos;if(!source.length)return;
+   const rows=[source.pop()],{batch}=rows[0].entry,target=again?undos:redos;focus='';
+   while(batch&&source.at(-1)?.entry.batch===batch)rows.push(source.pop());
+   target.push(...rows);
+   if(!acts(rows.map(q=>again?q.entry:q.back),again?'redo':'undo')){target.length-=rows.length;source.push(...rows.reverse());}
  }
  function add(item){const id=crypto.randomUUID?.()||String(Math.random());if(act({id,op:'add',item})){switchMode('select');focus=id;redraw();const img=imageCache7.get(item.src);if(img&&!img.complete)img.onload=redraw;}}
  function transform(delta){
-   const p=Board.visible(log).get(focus);if(!p)return;
-   act({op:'move',id:focus,item:{x:p.x,y:p.y,r:p.r,k:p.k,...delta}});
+   const live=Board.visible(log),p=live.get(focus);if(!p)return;
+   const to={x:p.x,y:p.y,r:p.r,k:p.k,...delta},dx=to.x-p.x,dy=to.y-p.y;
+   if(whole&&p.ai&&(dx||dy)){const batch=uid();acts(together(live,p.ai.id,dx,dy).map(([id,q])=>({op:'move',id,batch,item:{x:q.x,y:q.y,r:q.r,k:q.k}})));return;}
+   // Pomaknuta veza sprema i svoje trenutačne krajeve, da se pomak ne zbroji s praćenjem elemenata.
+   act(p.link?{op:'add',id:focus,history:'edit',item:{...p,...delta}}:{op:'move',id:focus,item:to});
+ }
+ // Elementi istog AI crteža pomaknuti zajedno. Veze među njima same prate krajeve.
+ const together=(live,id,dx,dy)=>[...live].filter(([,q])=>q.ai?.id===id&&!(q.link&&live.has(q.link.from)&&live.has(q.link.to))).map(([key,q])=>[key,{...q,x:q.x+dx,y:q.y+dy}]);
+ // Podrijetlo vidljivih AI elemenata, s upitom iz dnevnika.
+ const aiOrigins=()=>Board.withPrompt(log,Board.visible(log,idx));
+ function remove(id){
+   const rows=[...Board.visible(log)].filter(([,p])=>p.ai?.id===id),batch=uid();focus='';
+   if(rows.length&&acts(rows.map(([id])=>({op:'drop',id,batch}))))stage.querySelector('.boardPanel')?.remove();
  }
  const editPro=button(brush,'Uredi u studiju','studios',()=>{
    const p=Board.visible(log).get(focus);
@@ -149,7 +172,10 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  },'iconOnly');
  button(brush,'Reproduciraj objekt','wave',()=>follow(focus,true),'iconOnly');
  const editText=button(brush,'Uredi tekst','letters',()=>{
-   const p=Board.visible(log).get(focus),id=focus;if(p?.kind!=='text')return;
+   const p=Board.visible(log).get(focus),id=focus;
+   if(p?.link){promptBox('Natpis veze',p.label||'',s=>act({op:'add',id,history:'edit',item:{...p,label:s.replace(/\s+/g,' ').slice(0,60),at:p.at||[0,0]}}));return;}
+   if(p?.kind!=='text')return;
+   if(p.box){promptBox('Uredi tekst',p.text,s=>Ucitavanje.treba('crtezi').then(()=>act({op:'add',id,history:'edit',item:CrtezRaspored.refit(p,s,aiMjera)})));return;}
    promptBox(p.formula?'Uredi formulu':'Uredi tekst',p.text,s=>{
       if(p.formula)s=Board.formula(s);
       const lines=s.split('\n');c.save();c.font='24px Georgia';
@@ -162,6 +188,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  button(brush,'Smanji objekt','minus7',()=>transform({k:Math.max(.025,Board.visible(log).get(focus).k/1.2)}),'iconOnly');
  button(brush,'Povećaj objekt','plus',()=>transform({k:Math.min(80,Board.visible(log).get(focus).k*1.2)}),'iconOnly');
  button(brush,'Kopiraj objekt','copy',()=>{const p=Board.visible(log).get(focus);add({...p,x:p.x+26/z,y:p.y+26/z});},'iconOnly');
+ const wholeKey=button(brush,'Pomiči cijeli AI crtež','layers',()=>{whole=!whole;redraw();},'iconOnly');
  button(brush,'Ukloni objekt','trash',()=>{const id=focus;focus='';act({op:'drop',id});},'iconOnly');
  function zoom(rel,x=w/2,y=h/2,defer=false){const next=Ink.clamp(z*rel,.025,24);cx+=(x-w/2)*(1/z-1/next);cy+=(y-h/2)*(1/z-1/next);z=next;if(defer)soon();else redraw();}
  button(zoomer,'Umanji','minus7',()=>zoom(.8),'iconOnly');
@@ -179,7 +206,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      }
    }
    const b=Board.bounds(pick);
-   cx=b.x;cy=b.y;z=Ink.clamp(Math.min((w-48)/b.w,(h-100)/b.h),.025,1.8);
+   cx=b.x;cy=b.y;z=Ink.clamp(Math.min((w-48)/b.w,(h-Math.min(100,h*.2))/b.h),.025,1.8);
    redraw();
  }
  const playButton=button(playbar,'Pokreni platno','play',()=>raf?stop(true):playBoard(),'iconOnly');
@@ -380,7 +407,12 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  function redraw(){
    let items=visibleNow();
    if(ghost||partial?.item)items=new Map(items);
-   if(ghost)items.set(focus,ghost);
+   if(ghost){
+     const p=items.get(focus);
+     if(whole&&drag?.type==='object'&&p?.ai)for(const [id,q] of together(items,p.ai.id,ghost.x-p.x,ghost.y-p.y))items.set(id,q);
+     else items.set(focus,ghost);
+     items=Board.linked(items);
+   }
    if(partial?.item)items.set(partial.id,partial.item);
    const size=Math.pow(2,Math.ceil(Math.log2(19/z)))*z;
    canvas.style.backgroundSize=size+'px '+size+'px';canvas.style.backgroundPosition=(w/2-cx*z-size/2)+'px '+(h/2-cy*z-size/2)+'px';
@@ -395,7 +427,9 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const past=!!(idx!==log.length||raf||filter||held);
    if(!deck.hidden){inspect?.();if(held)seekTrack?.(held.progress);}
    editPro.hidden=!items.get(focus)?.pro;
-   editText.hidden=items.get(focus)?.kind!=='text';brush.hidden=!focus||!items.has(focus)||past;no.textContent=cache.progress+' / '+total;
+   const picked=items.get(focus);editText.hidden=picked?.kind!=='text'&&!picked?.link;
+   wholeKey.hidden=!picked?.ai;wholeKey.setAttribute('aria-pressed',String(whole));
+   aiKey.hidden=![...items.values()].some(p=>p.ai);brush.hidden=!focus||!items.has(focus)||past;no.textContent=cache.progress+' / '+total;
    playButton.disabled=!log.length;end.disabled=!past;fork.disabled=!idx||!!raf;
    undo.disabled=!undos.length||past;redo7.disabled=!redos.length||past;
    const last=cache.last;
@@ -501,7 +535,8 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  const live=el('span','',stage,'srOnly13');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
  const say=t=>{live.textContent='';setTimeout(()=>{live.textContent=t;},30);};
  const describe=(p,n,total)=>{
-   const what=p.kind==='text'?'Tekst: '+String(p.text).slice(0,80):summary(p);
+   const end=id=>String(Board.visible(log).get(id)?.text||'uklonjen element').slice(0,60);
+   const what=(p.kind==='text'?'Tekst: '+String(p.text).slice(0,80):p.link?'Veza: '+end(p.link.from)+' prema '+end(p.link.to)+(p.label?', '+p.label:''):summary(p))+(p.ai?', navedeno: iz AI alata':'');
    return what+', objekt '+n+' od '+total+', položaj '+Math.round(p.x)+', '+Math.round(p.y);
  };
  canvas.addEventListener('keydown',e=>{

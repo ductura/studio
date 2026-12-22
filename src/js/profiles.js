@@ -98,7 +98,11 @@ $('colors').addEventListener('click',e=>{
  if(!open&&upright($('tools'))){e.stopPropagation();openColors(true);}
  else if(open)openColors(false);
 },true);
-document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('#colors'))openColors(false);},true);
+// A tap on the paper only closes the row; it must not leave a dot.
+document.addEventListener('pointerdown',e=>{
+ if(!$('colors').classList.contains('open')||e.target.closest?.('#colors'))return;
+ openColors(false);if(e.target.closest?.('#surface'))e.stopPropagation();
+},true);
 window.addEventListener('resize',()=>openColors(false));
 function syncProfile(){
  const m=doc.studio;

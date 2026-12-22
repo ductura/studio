@@ -148,6 +148,18 @@ Predmet: `x`, `y` (|v| < 1e10), `k` mjerilo (veće od 0, najviše 1000), `r` zak
 - `image`: `src`, PNG kao `data:image/png;base64,...`, do 16.000.000 znakova;
 - `studio`: `src` kao slika, uz `pro` `{mode, state}` kojim se model ponovno otvara u studiju.
 
+Dodatna polja za crteže uz AI alat (P-091), sva po izboru. Zapis ostaje v3, stari radovi se otvaraju bez promjene, a starija inačica ta polja zanemaruje i prikazuje tekst i crte bez okvira.
+
+| Polje | Opis |
+| --- | --- |
+| događaj `batch` | niz do 120 znakova; uzastopni događaji s istom vrijednošću poništavaju se i ponavljaju zajedno |
+| `text`: `box`, `lines`, `edge` | oblik okvira (`rect`, `round`, `diamond`, `slant`, `plain`), izračunati redci i boja ruba |
+| `line`: `arrow`, `label`, `at` | strelica na kraju, natpis do 60 znakova i njegov položaj `[x, y]` u crti |
+| `line`: `link` | `{from, to, a, b}`: predmeti koje crta spaja i njihov položaj `[x, y, k, r, w, h]` pri zapisu; ako se predmet pomakne, crta se pri prikazu računa ponovno, a dnevnik se ne mijenja |
+| `ai` | podrijetlo koje je naveo student: `{id, tool (do 60), at, prompt? (do 12.000), title? (do 100)}` |
+
+`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. To je izjava studenta, a ne nalaz Studija.
+
 Primjer (predmet iz studija arhitekture, skraćeno):
 
 ```json
@@ -216,3 +228,7 @@ Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestan
 ## 11. Veza sa shemom v12
 
 Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.
+
+## Statistika bez podataka
+
+Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
