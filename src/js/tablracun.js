@@ -3,7 +3,7 @@
 // The page keeps the results of formulas; everything else it reads from the book. `sync` compares the book with the one sent before and sends
 // only the differences, so undo, paste and a typed number all take the same path. Without a Worker the same code runs in the page.
 const TablRacun=(()=>{
- const FILES=['tabljezgra','tablformat','statjezgra','tablfunkcije','tablxlsx','tablracun'];
+ const FILES=['tabljezgra','tablformat','statjezgra','tablfunkcije','tablgraf','tablxlsx','tablracun'];
  const K=16384;
 
  // ---------- the side that calculates ----------

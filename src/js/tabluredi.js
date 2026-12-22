@@ -1,9 +1,10 @@
 'use strict';
 // Studio Tablica: the saved state and every change of it (entry, fill, copy, move, rows, columns, sheets, look). No DOM, so everything here is tested in Node.
 //  state {v:1, demo, active, pic, sheets, styles, names}; sheets, styles and names are the book of TablXlsx (see there).
+//  A sheet can have charts (see TablGraf) and one filter {a: table, c: column in it, o: operator, v: value}; the rows it leaves out are in hide.
 //  pic is the picture for the note: the values as they were shown when the step was saved, so old steps never have to be calculated again.
 const TablUredi=(()=>{
- const J=TablJezgra,F=TablFormat,L=J.LIMITS,{addr,parseAddr,rawOf}=J;
+ const J=TablJezgra,F=TablFormat,G=TablGraf,L=J.LIMITS,{addr,parseAddr,rawOf}=J;
  class TableLimit extends RangeError{}
  const stop=m=>{throw new TableLimit(m);};
  const key=(r,c)=>addr(r,c),styleOf=e=>Array.isArray(e)?e[1]:0,entry=(raw,x)=>x?[raw,x]:raw;
@@ -17,19 +18,23 @@ const TablUredi=(()=>{
  const VALID={n:v=>typeof v==='string'&&v.length>0&&v.length<=120,b:v=>v===1,i:v=>v===1,u:v=>v===1,w:v=>v===1,a:v=>['l','c','r'].includes(v),c:v=>HEX.test(v),f:v=>HEX.test(v),e:v=>/^t?b?l?r?$/.test(v)&&v!==''};
  const goodStyle=s=>only(s,Object.keys(VALID))&&Object.entries(s).every(([k,v])=>VALID[k](v));
  const goodRaw=v=>typeof v==='number'?Number.isFinite(v):typeof v==='boolean'||typeof v==='string'&&v!==''&&v.length<=(v[0]==='='?L.formula:L.text);
+ const OPS=['=','<>','>','>=','<','<=','*'];// * means: contains
+ const goodFilter=f=>only(f,['a','c','o','v'])&&typeof f.a==='string'&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(f.a)&&(b=>!!b&&b[2]<L.rows&&b[3]<L.cols&&int(f.c,0,b[3]-b[1]))(boxOf(f.a))&&OPS.includes(f.o)&&(typeof f.v==='number'?Number.isFinite(f.v):typeof f.v==='string'&&f.v.length<=200);
  function goodSheet(s,styles){
-  if(!only(s,['name','cells','w','h','merge','hide','fr'])||!sheetName(s.name)||!plain(s.cells))return false;
+  if(!only(s,['name','cells','w','h','merge','hide','fr','charts','flt'])||!sheetName(s.name)||!plain(s.cells))return false;
   for(const a in s.cells){
    const e=s.cells[a],p=parseAddr(a);if(!p||p[0]>=L.rows||p[1]>=L.cols)return false;
    if(Array.isArray(e)){if(e.length!==2||!int(e[1],1,styles-1)||e[0]!==null&&!goodRaw(e[0]))return false;}else if(!goodRaw(e))return false;
   }
   for(const [k,n,lo,hi] of [['w',L.cols,24,600],['h',L.rows,16,400]])if(s[k]!==undefined&&(!plain(s[k])||!Object.entries(s[k]).every(([i,v])=>/^\d+$/.test(i)&&int(+i,0,n-1)&&int(v,lo,hi))))return false;
   if(s.hide!==undefined&&(!Array.isArray(s.hide)||s.hide.length>L.rows||!s.hide.every((r,i)=>int(r,0,L.rows-1)&&(!i||s.hide[i-1]<r))))return false;
+  if(s.charts!==undefined&&(!Array.isArray(s.charts)||!int(s.charts.length,1,G.LIMIT.charts)||!s.charts.every(G.valid)))return false;
+  if(s.flt!==undefined&&!goodFilter(s.flt))return false;
   if(s.fr!==undefined&&(!Array.isArray(s.fr)||s.fr.length!==2||!int(s.fr[0],0,20)||!int(s.fr[1],0,8)))return false;
   return s.merge===undefined||Array.isArray(s.merge)&&s.merge.length<=500&&s.merge.every(m=>typeof m==='string'&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(m)&&(q=>q&&q[2]<L.rows&&q[3]<L.cols)(boxOf(m)));
  }
  function boxOf(ref){const q=J.readRef(ref);return q&&J.box(q);}
- const goodPic=p=>p===null||only(p,['t','w','h','c','m'])&&typeof p.t==='string'&&p.t.length<=60&&[p.w,p.h].every(a=>Array.isArray(a)&&a.length<=40&&a.every(v=>int(v,8,600)))&&int(p.m,0,99999)&&Array.isArray(p.c)&&p.c.length<=600&&
+ const goodPic=p=>p===null||only(p,['t','w','h','c','m','g'])&&(p.g===undefined||G.validPicture(p.g))&&typeof p.t==='string'&&p.t.length<=60&&[p.w,p.h].every(a=>Array.isArray(a)&&a.length<=40&&a.every(v=>int(v,8,600)))&&int(p.m,0,99999)&&Array.isArray(p.c)&&p.c.length<=600&&
   p.c.every(q=>Array.isArray(q)&&q.length===5&&int(q[0],0,39)&&int(q[1],0,39)&&typeof q[2]==='string'&&q[2].length<=120&&['l','c','r','x'].includes(q[3])&&int(q[4],0,L.styles));
  function valid(s){
   if(!only(s,['v','demo','active','pic','sheets','styles','names'])||s.v!==1||typeof s.demo!=='boolean'||!goodPic(s.pic)||!Array.isArray(s.sheets)||!int(s.sheets.length,1,L.sheets)||!int(s.active,0,s.sheets.length-1))return false;
@@ -177,7 +182,55 @@ const TablUredi=(()=>{
   const list=[];rows.forEach((q,i)=>q.forEach((v,j)=>{const own=look(s,si,Math.min(r+i,L.rows-1),Math.min(c+j,L.cols-1));let t=v.raw;if(typeof t==='string'&&t.length>L.text)t=t.slice(0,L.text);list.push([r+i,c+j,t,v.n&&!own.n?styleIndex(s,{...own,n:v.n}):undefined]);}));
   return {changes:putAll(s,si,list),box:[r,c,r+rows.length-1,c+Math.max(1,...rows.map(q=>q.length))-1]};
  }
- const everyFormula=(s,fn)=>{for(const q of s.sheets)for(const [a,e] of Object.entries(q.cells)){const v=rawOf(e);if(isFormula(v)){const f=fn(v,q.name);if(f!==v)q.cells[a]=entry(f.length>L.formula?'=#REF!':f,styleOf(e));}}for(const [n,f] of Object.entries(s.names))s.names[n]=fn('='+f,'').slice(1);};
+ const everyFormula=(s,fn)=>{for(const q of s.sheets)for(const [a,e] of Object.entries(q.cells)){const v=rawOf(e);if(isFormula(v)){const f=fn(v,q.name);if(f!==v)q.cells[a]=entry(f.length>L.formula?'=#REF!':f,styleOf(e));}}for(const [n,f] of Object.entries(s.names))s.names[n]=fn('='+f,'').slice(1);charts(s,fn);};
+ // Charts and the filter read ranges, which follow every change like formulas; a chart without any values left is removed.
+ function charts(s,fn){
+  for(const q of s.sheets){
+   const go=t=>{if(!t)return t;const f=fn('='+t,q.name).slice(1);return G.readOne(f)?f:'';};
+   if(q.flt){const f=go(q.flt.a),b=f&&boxOf(f);if(b&&f.includes(':')&&!f.includes('!')&&b[0]!==b[2]&&q.flt.c<=b[3]-b[1])q.flt.a=f;else delete q.flt;}
+   if(!q.charts)continue;q.charts=q.charts.map(g=>({...g,l:go(g.l),s:g.s.map(v=>({n:go(v.n),v:go(v.v)})).filter(v=>v.v)})).filter(g=>g.s.length);if(!q.charts.length)delete q.charts;
+  }
+ }
+ // The chart that stands for the table in the note: [sheet, index] or null.
+ function face(s){for(const [i,q] of s.sheets.entries()){const k=(q.charts||[]).findIndex(g=>g.f);if(k>=0)return [i,k];}return null;}
+ function setFace(s,si,k){for(const q of s.sheets)for(const g of q.charts||[])delete g.f;if(si!==undefined)s.sheets[si].charts[k].f=1;}
+ function addChart(s,si,g){
+  const list=s.sheets[si].charts||[];if(list.length>=G.LIMIT.charts)stop('Na listu može biti najviše '+G.LIMIT.charts+' grafikona.');if(!G.valid(g))stop('Grafikon se od toga ne može napraviti.');
+  list.push(g);s.sheets[si].charts=list;return list.length-1;
+ }
+ function dropChart(s,si,k){const q=s.sheets[si];q.charts.splice(k,1);if(!q.charts.length)delete q.charts;}
+
+ // ---------- sort and filter ----------
+ // The filled block around one cell, or the selection without its empty end; head: the first row holds names.
+ function table(s,si,[r1,c1,r2,c2],get){
+  const full=(r,c)=>r>=0&&c>=0&&raw(s,si,r,c)!==null,[R,C]=used(s.sheets[si]);
+  if(r1===r2&&c1===c2){for(let go=true;go;){go=false;const any=(n,f)=>{for(let i=0;i<n;i++)if(f(i))return true;return false;},H=r2-r1+1,W=c2-c1+1;if(any(W,i=>full(r1-1,c1+i))){r1--;go=true;}if(any(W,i=>full(r2+1,c1+i))){r2++;go=true;}if(any(H,i=>full(r1+i,c1-1))){c1--;go=true;}if(any(H,i=>full(r1+i,c2+1))){c2++;go=true;}}}
+  r2=Math.min(r2,R);c2=Math.min(c2,C);if(r2<=r1||c2<c1)stop('Odaberi tablicu s više redaka ili ćeliju u njoj.');
+  const row=r=>{const v=[];for(let c=c1;c<=c2;c++)v.push(get(si,r,c)??null);return v;},count=v=>v.filter(q=>q!==null).length;while(r2-r1>1&&c2>c1&&count(row(r1))<2)r1++;// a title above the table stays
+  const a=row(r1),b=row(r1+1),texts=v=>v.every(q=>q===null||typeof q==='string'),head=count(a)>0&&texts(a)&&(!texts(b)||a.some((_,i)=>look(s,si,r1,c1+i).b&&!look(s,si,r1+1,c1+i).b));
+  // A last row of sums is not a record.
+  let sums=0,filled=0;for(let c=c1;c<=c2;c++){const f=raw(s,si,r2,c);if(f===null)continue;filled++;if(typeof f==='string'&&/^=(SUM|SUBTOTAL|AVERAGE|COUNT|COUNTA)\(/.test(f))sums++;}
+  const foot=r2-r1>1&&sums>0&&sums>=filled/2;return {box:[r1,c1,foot?r2-1:r2,c2],head,foot};
+ }
+ const rank=v=>v===null||v===''?4:J.isErr(v)?3:typeof v==='boolean'?2:typeof v==='string'?1:0,compare=new Intl.Collator('hr',{sensitivity:'base'}).compare;
+ // Sorts whole rows of the table by one column. Empty cells stay at the end; equal rows keep their order. Returns the number of formulas that read other rows.
+ function sort(s,si,t,col,down,get){
+  const [r1,c1,r2,c2]=t.box,top=r1+(t.head?1:0),q=s.sheets[si];if(col<c1||col>c2)stop('Stupac za sortiranje mora biti u tablici.');if(r2<=top)stop('Nema se što sortirati.');
+  if((q.merge||[]).some(m=>{const b=boxOf(m);return b[0]<=r2&&b[2]>=top&&b[1]<=c2&&b[3]>=c1;}))stop('Tablica sa spojenim ćelijama ne može se sortirati. Najprije ih razdvoji.');
+  if((q.hide||[]).some(r=>r>=top&&r<=r2))stop('Najprije prikaži sve retke, da se skriveni ne bi izostavili.');
+  const order=Array.from({length:r2-top+1},(_,i)=>{const v=get(si,top+i,col);if(v===undefined)stop('Pričekaj da izračun završi.');return {i,v,k:rank(v)};}).sort((a,b)=>a.k-b.k&&(a.k>2||b.k>2)?a.k-b.k:((a.k-b.k||(a.k===0?a.v-b.v:a.k===1?compare(a.v,b.v):a.k===2?a.v-b.v:0))*(down?-1:1)||a.i-b.i));
+  const list=[];let far=0;order.forEach(({i},j)=>{for(let c=c1;c<=c2;c++){const e=q.cells[key(top+i,c)];let v=rawOf(e);if(isFormula(v)&&i!==j){if(J.lex(v.slice(1)).some(w=>w.t==='ref'&&w.v.s===null&&w.v.k==='cell'&&[w.v.a,w.v.b].some(p=>p&&!p[2]&&p[0]!==top+i)))far++;v=J.shift(v,j-i,0);}list.push([top+j,c,v,styleOf(e)]);}});
+  putAll(s,si,list);return far;
+ }
+ // Leaves only the rows whose cell in the column fits; the others are hidden. Returns how many stay.
+ function filter(s,si,t,col,op,text,get){
+  const [r1,c1,r2,c2]=t.box,q=s.sheets[si];if(!t.head)stop('Za filtar tablica u prvom retku treba nazive stupaca.');if(col<c1||col>c2)stop('Stupac za filtar mora biti u tablici.');text=text.trim();if(!text)stop('Upiši vrijednost za usporedbu.');if(text.length>200)stop('Vrijednost je preduga.');
+  let v=text;if(op!=='*'){const n=F.read(text).raw;if(typeof n==='number')v=n;else if(op!=='='&&op!=='<>')stop('Za usporedbu veće ili manje upiši broj ili datum.');}
+  const low=String(v).toLowerCase(),same=w=>typeof v==='number'?typeof w==='number'&&Math.abs(w-v)<=1e-12*Math.max(1,Math.abs(v)):String(w??'').toLowerCase()===low,fits=(w,r)=>op==='='?same(w):op==='<>'?!same(w):op==='*'?(w===null?'':F.show(w,look(s,si,r,col).n).text).toLowerCase().includes(low):typeof w==='number'&&(op==='>'?w>v:op==='<'?w<v:op==='>='?w>=v:w<=v);
+  const inside=[];let left=0;for(let r=r1+1;r<=r2;r++){const w=get(si,r,col);if(w===undefined)stop('Pričekaj da izračun završi.');if(fits(w,r))left++;else inside.push(r);}
+  if(!left)stop('Nijedan redak ne zadovoljava taj uvjet.');
+  const was=q.flt&&boxOf(q.flt.a),own=r=>r>r1&&r<=r2||was&&r>was[0]&&r<=was[2];q.hide=[...(q.hide||[]).filter(r=>!own(r)),...inside].sort((a,b)=>a-b);if(!q.hide.length)delete q.hide;q.flt={a:key(r1,c1)+':'+key(r2,c2),c:col-c1,o:op,v};return left;
+ }
  // Moves a block; formulas that read it follow, also from other sheets. The whole model has to be calculated again.
  function move(s,from,box,to,r,c){
   const [r1,c1,r2,c2]=box,dr=r-r1,dc=c-c1,a=s.sheets[from],b=s.sheets[to];if(r+r2-r1>=L.rows||c+c2-c1>=L.cols)stop('To ne stane na list.');if(from===to&&!dr&&!dc)return;
@@ -205,7 +258,7 @@ const TablUredi=(()=>{
   if(s.sheets.length>=L.sheets)stop('Radna knjiga ima najviše '+L.sheets+' listova.');
   if(copyOf===undefined){let i=s.sheets.length+1;while(s.sheets.some(q=>q.name.toLowerCase()==='list'+i))i++;s.sheets.push({name:'List'+i,cells:{}});return s.sheets.length-1;}
   const q=structuredClone(s.sheets[copyOf]);if(total(s)+Object.keys(q.cells).length>L.cells)stop('Radna knjiga ima najviše '+L.cells+' popunjenih ćelija.');
-  q.name=freeName(s,q.name);s.sheets.splice(copyOf+1,0,q);return copyOf+1;
+  q.name=freeName(s,q.name);for(const g of q.charts||[])delete g.f;s.sheets.splice(copyOf+1,0,q);return copyOf+1;
  }
  function rename(s,si,name){
   name=name.trim();if(!sheetName(name))stop('Naziv lista ima 1 do '+L.name+' znakova, bez [ ] : * ? / \\ i bez navodnika na početku i kraju.');
@@ -229,13 +282,14 @@ const TablUredi=(()=>{
  // ---------- picture for the note ----------
  const LOOKS={l:'l',c:'c',r:'r'},align=(v,x)=>x.a?LOOKS[x.a]:typeof v==='number'?'r':typeof v==='boolean'||J.isErr(v)?'c':'l';
  // Top left part of a sheet as shown: get(r,c) returns the value.
- function picture(s,si,get,width=800,height=420){
+ // When a chart stands for the table, only the chart is kept. asked(sheet,r,c) reads any sheet.
+ function picture(s,si,get,width=800,height=420,asked=(i,r,c)=>i===si?get(r,c):null){
   const q=s.sheets[si],[R,C]=used(q),w=[],h=[],hidden=new Set(q.hide||[]),rows=[];let x=0,y=0;
   for(let c=0;c<=C&&w.length<40;c++){const v=q.w?.[c]??80;if(x+v>width&&w.length)break;w.push(Math.min(v,width));x+=v;}
   for(let r=0;r<=R&&rows.length<40;r++){if(hidden.has(r))continue;const v=Math.max(20,q.h?.[r]??22);if(y+v>height&&rows.length)break;rows.push(r);h.push(Math.min(v,height));y+=v;}
   const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
-  return {t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)};
+  const out={t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)},f=face(s);if(f){out.g=G.data(s,f[0],s.sheets[f[0]].charts[f[1]],(i,r,c)=>asked(i,r,c)).p;Object.assign(out,{t:s.sheets[f[0]].name,w:[],h:[],c:[],m:0});}return out;
  }
- return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
+ return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,face,setFace,addChart,dropChart,table,sort,filter,boxOf,picture,align,isFormula,sheetName};
 })();
 if(typeof module!=='undefined')module.exports=TablUredi;

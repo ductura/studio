@@ -12,6 +12,7 @@ Jedan naziv za isti pojam kroz cijelo sučelje (P-037). Novi tekstovi koriste sa
 | varijanta | Račvanje rada iz povijesti ili ogledne kuće, vlastita povijest | "Nova varijanta", "Otvori varijantu" | "Nova kopija", "Kopiraj bilješku" |
 | kopija | Datoteka s osobnom kopijom projekta | "Šifrirana kopija" (`.dkopija`), "Nešifrirana kopija (.json)", "Uvezi kopiju" | "Privatna kopija", "Uvezi bilješku", "Otvori kopiju s uređaja" |
 | paket | Datoteka `.ductura` s odabranim blokovima i otiscima za glavnu Ducturu | "Izvezi za Ducturu", "paket" | "kopija" za taj paket |
+| grafikon | Prikaz raspona iz Tablice; niz je jedan stupac ili redak vrijednosti, oznake su nazivi uz njih | "Grafikon", "Niz 1, vrijednosti", "Oznake (raspon)", "Pravac kroz točke" | "chart", "serija", "trendline" |
 | podaci | Tablica s odgovorima u Statistici i cijela radna knjiga u Tablici (svi listovi, formule, skriveni redci) | "Uključi podatke (cijela tablica bit će vidljiva primatelju)", "Podaci nisu uključeni" | "sirovi podaci", "dataset" |
 
 ## Radnje

@@ -139,7 +139,7 @@ Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrije
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
-Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Tablica: isto pravilo, a `source.state` bez izbora je `{closed: 1, demo, late, pic, styles}` (slika lista kao mreža vidljivih tekstova). Format paketa nije promijenjen.
+Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Tablica: isto pravilo, a `source.state` bez izbora je `{closed: 1, demo, late, pic, styles}` (slika lista kao mreža vidljivih tekstova, ili `pic.g` kad je slika grafikon: nacrtani natpisi i zaokružene vrijednosti). Format paketa nije promijenjen.
 
 ## Podrijetlo iz AI alata (`data.ai`)
 

@@ -88,6 +88,7 @@ const SHELL = [
   'js/tabljezgra.js',
   'js/tablformat.js',
   'js/tablfunkcije.js',
+  'js/tablgraf.js',
   'js/tablxlsx.js',
   'js/tabluredi.js',
   'js/tablracun.js',
