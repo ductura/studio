@@ -97,3 +97,26 @@ test('zapis: tran je izboran, validacija i SPICE .tran; stari zapisi bez promjen
   assert.equal(sig.netlist(s).replace(/\.tran.*\n/, ''), before);
   for (const bad of [{ t: 0 }, { t: 1000 }, { t: 'a' }, null]) assert.ok(!sig.validDC({ ...s, tran: bad }));
 });
+
+test('vrh se ne gubi ni kad je trajanje mnogo dulje od pojave, a predugo i prekratko trajanje se javlja', () => {
+  const rlc = series(p('V', 10), p('R', 1), p('H', 1e-3), p('C', 1e-6)), z = 0.5 * Math.sqrt(1e-6 / 1e-3), top = 10 * (1 + Math.exp(-Math.PI * z / Math.sqrt(1 - z * z)));
+  for (const tEnd of [1e-2, 1, 100]) assert.ok(Math.abs(sig.solveTransient(rlc, { tEnd }).readings[3].peak.uMax - top) < 0.05, 'vrh uz trajanje ' + tEnd);
+  assert.match(sig.solveTransient(rlc, { tEnd: 1 }).notes.join(' '), /gotovo završena/);
+  const rc = series(p('V', 10), p('R', 1000), p('C', 1e-6));
+  assert.match(sig.solveTransient(rc, { tEnd: 1e-3 }).notes.join(' '), /još nije završila.*5,1 ms/);
+  assert.equal(sig.solveTransient(rc, { tEnd: 1e-2 }).notes.length, 0);
+});
+
+test('kondenzator u RC krugu nikad ne prelazi izvor, ni u krutom krugu', () => {
+  for (const [R, C, tEnd] of [[100, 1e-8, 0.01], [3, 7.92e-5, 0.541], [1, 1e-9, 100]]) {
+    const c = sig.solveTransient(series(p('V', 10), p('R', R), p('C', C)), { tEnd }).readings[2];
+    assert.ok(c.peak.uMax <= 10 + 1e-9 && c.peak.uMax > 9.999 && Math.max(...c.u) <= 10 + 1e-9, `${R} ${C} ${tEnd}: ${c.peak.uMax}`);
+  }
+});
+
+test('titranje bez otpora ne guši se ni nakon mnogo perioda, a kondenzatori u nizu dijele napon', () => {
+  const lc = sig.solveTransient(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), { tEnd: 100 }).readings[2];
+  assert.ok(Math.abs(lc.peak.uMax - 20) < 0.01 && Math.max(...lc.uHi.slice(-20)) > 19.9, 'vrhovi i na kraju');
+  const div = sig.solveTransient(series(p('V', 12), p('R', 100), p('C', 1e-6), p('C', 2e-6)), { tEnd: 0.01 }).readings;
+  assert.ok(Math.abs(Math.abs(div[2].u.at(-1)) - 8) < 1e-6 && Math.abs(Math.abs(div[3].u.at(-1)) - 4) < 1e-6);
+});
