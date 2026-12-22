@@ -136,6 +136,7 @@ const PyPokretac=(()=>{
     const st=db.prepare('INSERT INTO '+ime(t.ime)+' VALUES ('+t.stupci.map(()=>'?').join(',')+')');
     db.exec('BEGIN');for(const r of t.redci)st.run(r);db.exec('COMMIT');st.free();
     pokazi({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+' · '+t.redci.length+' redaka'});
+    for(const n of t.napomene)pokazi({t:'ispis',v:'e',s:n});
    }
    return db;
   }
@@ -170,8 +171,32 @@ const PyPokretac=(()=>{
   });
  }
  // CSV u tablicu: razdjelnik ; , ili tabulator (onaj kojeg u zaglavlju ima najviše), navodnici po RFC 4180.
- // Decimalni zarez vrijedi samo kad zarez nije razdjelnik. Stupac je broj samo ako su sve neprazne vrijednosti brojevi,
- // a vrijednost s vodećom nulom (šifra, poštanski broj) ostaje tekst. Prazno polje je NULL.
+ // Decimalni zarez i tisućice vrijede samo kad zarez nije razdjelnik. Stupac je broj samo ako su sve neprazne vrijednosti
+ // brojevi, a vrijednost s vodećom nulom (šifra, poštanski broj) ostaje tekst. Prazno polje je NULL.
+ // "1.000" i "1,000" čitaju se kao u Statistici: drugi znak u istom stupcu odlučuje tiho, inače je decimala i to se kaže.
+ function stupac(vrijednosti,zarezDijeli){
+  const DVOJBEN=/^[+-]?[1-9]\d{0,2}([.,])\d{3}$/,CIJELI=/^[+-]?(?:0|[1-9]\d*)$/;
+  const OBICAN=zarezDijeli?/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i:/^[+-]?(?:0|[1-9]\d*)(?:[.,]\d+)?(?:e[+-]?\d+)?$/i;
+  const SKUPINE={',':/^[+-]?[1-9]\d{0,2}(?:(?:\.\d{3})+,\d+|(?:\.\d{3}){2,})$/,'.':/^[+-]?[1-9]\d{0,2}(?:(?:,\d{3})+\.\d+|(?:,\d{3}){2,})$/};
+  const znaci={'.':false,',':false};
+  if(!zarezDijeli)for(const t of vrijednosti){
+   if(DVOJBEN.test(t))continue;
+   for(const z of ['.',','])if(SKUPINE[z].test(t))znaci[z]=true;
+   const m=OBICAN.exec(t)&&/[.,]/.exec(t);if(m)znaci[m[0]]=true;
+  }
+  let prvi=null;
+  const citaj=t=>{
+   const q=!zarezDijeli&&DVOJBEN.exec(t);
+   if(q){
+    const svoj=q[1],drugi=svoj==='.'?',':'.',tisuce=znaci[drugi]&&!znaci[svoj],broj=Number(tisuce?t.replace(svoj,''):t.replace(',','.'));
+    if(!tisuce&&!(znaci[svoj]&&!znaci[drugi]))prvi??={t,broj,znak:svoj};
+    return {broj,cijeli:tisuce};
+   }
+   if(!zarezDijeli)for(const [z,re] of Object.entries(SKUPINE))if(re.test(t))return {broj:Number((z===','?t.replaceAll('.',''):t.replaceAll(',','')).replace(',','.')),cijeli:!t.includes(z)};
+   return OBICAN.test(t)?{broj:Number(t.replace(',','.')),cijeli:CIJELI.test(t)}:null;
+  };
+  return {citaj,dvojba:()=>prvi};
+ }
  function csv(tekst,datoteka){
   const t=tekst.replace(/^\uFEFF/,''),prvi=t.split('\n',1)[0].replace(/"[^"]*"/g,'');
   const znak=[';','\t',','].map(z=>[prvi.split(z).length,z]).sort((a,b)=>b[0]-a[0])[0][1];
@@ -191,13 +216,21 @@ const PyPokretac=(()=>{
   const vidjeno=new Set(),stupci=redci[0].map((s,i)=>{let n=s.trim()||'stupac'+(i+1),k=2;const o=n;while(vidjeno.has(n.toLowerCase()))n=o+'_'+k++;vidjeno.add(n.toLowerCase());return n;});
   const los=redci.findIndex(x=>x.length>stupci.length);
   if(los>0)throw Error('Datoteka '+datoteka+', '+(los+1)+'. zapis ima više polja nego zaglavlje.');
-  const broj=znak===','?/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i:/^[+-]?(?:0|[1-9]\d*)(?:[.,]\d+)?(?:e[+-]?\d+)?$/i;
-  const tijelo=redci.slice(1),vrste=stupci.map((_,i)=>{
-   const a=tijelo.map(x=>x[i]).filter(x=>x!==undefined&&x!=='');
-   return !a.length||!a.every(x=>broj.test(x))?'TEXT':a.every(x=>/^[+-]?\d{1,15}$/.test(x))?'INTEGER':'REAL';
+  const tijelo=redci.slice(1),napomene=[];
+  const stupcevi=stupci.map((naziv,i)=>{
+   const a=tijelo.map(x=>x[i]).filter(x=>x!==undefined&&x!==''),{citaj,dvojba}=stupac(a,znak===','),brojevi=a.map(citaj);
+   if(a.length&&brojevi.every(Boolean)){
+    const d=dvojba();
+    if(d)napomene.push('U stupcu „'+naziv+'” iz datoteke '+datoteka+' vrijednost „'+d.t+'” pročitana je kao '+String(d.broj).replace('.',',')+' ('+(d.znak===','?'decimalni zarez':'decimalna točka')+').');
+    return {vrsta:brojevi.every(q=>q.cijeli&&Math.abs(q.broj)<1e15)?'INTEGER':'REAL',broj:t=>citaj(t).broj};
+   }
+   // Stupac koji većinom izgleda kao brojevi: kaže se da je tekst. Šifre s vodećom nulom nisu brojevi.
+   const slicni=a.filter(x=>/^[+-]?(?!0\d)\d[\d.,\u00a0 ]*$/.test(x));
+   if(a.length&&slicni.length*2>=a.length){const k=brojevi.findIndex(q=>!q);napomene.push('Stupac „'+naziv+'” iz datoteke '+datoteka+' uvezen je kao tekst jer „'+a[k].slice(0,30)+'” nije broj koji se može pročitati. Zbrajanje i usporedba brojeva na njemu neće dati točan rezultat.');}
+   return {vrsta:'TEXT'};
   });
-  return {datoteka,ime:datoteka.replace(/\.[^.]*$/,'').trim().replace(/[^\p{L}\p{N}_]+/gu,'_')||'tablica',stupci,vrste,
-   redci:tijelo.map(x=>stupci.map((_,i)=>x[i]===undefined||x[i]===''?null:vrste[i]==='TEXT'?x[i]:Number(x[i].replace(',','.'))))};
+  return {datoteka,ime:datoteka.replace(/\.[^.]*$/,'').trim().replace(/[^\p{L}\p{N}_]+/gu,'_')||'tablica',stupci,vrste:stupcevi.map(q=>q.vrsta),napomene,
+   redci:tijelo.map(x=>stupci.map((_,i)=>x[i]===undefined||x[i]===''?null:stupcevi[i].broj?stupcevi[i].broj(x[i]):x[i]))};
  }
 
  const radnik=tekst=>{const url=URL.createObjectURL(new Blob([tekst],{type:'text/javascript'}));try{return new Worker(url);}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}};

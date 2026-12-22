@@ -251,3 +251,25 @@ test('mjera: tekst, tablice i slike dijele granicu redaka i znakova, a skraćiva
   const mala = { t: 'tablica', s: ['a'], r: [['1'], ['2']], n: 2 }; assert.deepEqual(plain(run([mala])), [mala], 'mala tablica prolazi nepromijenjena');
   assert.equal(run([{ t: 'skraceno' }, { t: 'skraceno' }]).length, 1);
 });
+
+// Pravilo čitanja kao u Statistici (#178): isti stupac odlučuje tiho, inače se kaže; ništa se ne pogađa bez riječi.
+test('CSV s ";": "1.000,5" je broj, a dvojbeno i tekstualno se kaže', () => {
+  const read = (text) => plain(P.csv(text, 'd.csv'));
+  let t = read('a;b\n1.000,5;1.000\n2,5;2.000');
+  assert.deepEqual([t.vrste, t.redci], [['REAL', 'REAL'], [[1000.5, 1], [2.5, 2]]]);
+  assert.match(t.napomene.join(' '), /„b”.*„1\.000” pročitana je kao 1 \(decimalna točka\)/);
+  assert.doesNotMatch(t.napomene.join(' '), /„a”/);
+  t = read('a\n1.000\n0,5\n1.234.567');
+  assert.deepEqual([t.vrste, t.redci, t.napomene], [['REAL'], [[1000], [0.5], [1234567]], []], 'zarez u istom stupcu: tiho');
+  t = read('a\n1.000\n1.234.567');
+  assert.deepEqual([t.vrste, t.redci, t.napomene], [['INTEGER'], [[1000], [1234567]], []]);
+  t = read('a;b\n1,250;1\n2,400;2');
+  assert.deepEqual(t.redci.map((r) => r[0]), [1.25, 2.4]); assert.match(t.napomene[0], /decimalni zarez/);
+  t = read('a\n1,250\n1,234.5');
+  assert.deepEqual([t.redci, t.napomene], [[[1250], [1234.5]], []]);
+  t = read('a\n1,5\n2,5\nnema');
+  assert.deepEqual(t.vrste, ['TEXT']); assert.match(t.napomene[0], /Stupac „a”.*kao tekst.*„nema”/);
+  assert.deepEqual(read('ime;pbr\nAna;007\nIvo;008').napomene, [], 'šifre i imena bez napomene');
+  t = plain(P.csv('a,b\n"1.000,5",x\n"2,5",y', 'z.csv'));
+  assert.deepEqual(t.vrste, ['TEXT', 'TEXT']); assert.match(t.napomene.join(' '), /„a”.*kao tekst/);
+});
