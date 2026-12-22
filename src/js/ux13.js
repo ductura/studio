@@ -317,12 +317,14 @@ const Ux13=(()=>{
   const sketch=n=>{
    const strokes=Papers.strokes(doc,n),m=latestItem(doc,n);
    if(!strokes.length)return null;
-   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=shots?.get(n)??sketchCanvas(strokes,1,max).toDataURL();return img;};
+   const shot=fresh(shots,n,strokes)?.src;
+   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=shot??sketchCanvas(strokes,1,max).toDataURL();return img;};
    if(!m)return picture('Skica '+n,1200);
    // Crtež studija: slika, naslov i podrijetlo iz AI alata. Podaci iz kojih je nastao ne idu u ispis.
    const fig=document.createElement('figure'),title='Skica '+n+' · '+(m.ai?.[0].title||(m.kind==='image'?'Slika':Studiji.get(printKey(m))?.title||'Model'));
-   if(shots?.has(n)||printReady(painted(n)))fig.appendChild(picture(title,1900));
-   else{const p=document.createElement('p');p.textContent='Slika u crtežu nije se učitala pa crteža nema u ovom ispisu. Ispiši ponovno.';fig.appendChild(p);}
+   if(shot||printReady(painted(n)))fig.appendChild(picture(title,1900));
+   else{const p=document.createElement('p');// The print from the browser menu cannot wait, so repeating it does not help; the command does.
+    p.textContent='Slika u crtežu nije se učitala pa crteža nema u ovom ispisu.'+(shots?'':' Ispiši naredbom „Ispiši bilješku”.');fig.appendChild(p);}
    const cap=document.createElement('figcaption');cap.textContent=[title,...new Set(Board.sheetOrigins(strokes).map(Board.originText))].join(' · ');fig.appendChild(cap);
    return fig;
   };
@@ -342,21 +344,32 @@ const Ux13=(()=>{
  const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m))&&(m.kind!=='pro10'||Pro10.loaded(m.mode,m.state));
  // Skripte studija i slike učitavaju se odgođeno, a preglednik na ispis ne čeka: naredba ih najprije učita, pa tek onda ispisuje.
  let printed=false,preparing=false;
+ // A picture drawn ahead holds only while the strokes of its sheet are the same ones.
+ const fresh=(shots,n,strokes)=>{const q=shots?.get(n);return q&&q.strokes.length===strokes.length&&q.strokes.every((s,i)=>s===strokes[i])?q:null;};
  const sendPrint=()=>{printed=true;try{window.print();}finally{printed=false;}};
  async function printNote(){
   if(preparing)return;preparing=true;
-  const d=doc,started=performance.now(),shots=new Map();
+  const d=doc,started=performance.now(),shots=new Map(),note='Slike se učitavaju…';let keep=0;
   try{
-   if(Papers.ids(d).map(painted).some(m=>m&&!printReady(m)))toast('Slike se učitavaju…');
+   if(Papers.ids(d).map(painted).some(m=>m&&!printReady(m))){
+    // A toast hides itself after a few seconds, the wait can be longer.
+    toast(note);keep=setInterval(()=>toast(note),2000);
+   }
    // Sheet by sheet, and drawn at once: the picture cache is small and would drop the first ones of a long note.
-   for(const n of Papers.ids(d)){
-    const m=painted(n);if(!m)continue;
-    try{
-     if(m.kind==='image')await Media.prepare(m);
-     else{if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);}
+   // A sheet edited while others were waited for is drawn again.
+   for(let pass=0,again=true;again&&pass<3;pass++){
+    again=false;
+    for(const n of Papers.ids(d)){
+     const m=painted(n);if(!m||fresh(shots,n,Papers.strokes(d,n)))continue;
+     again=true;
+     try{
+      if(m.kind==='image')await Media.prepare(m);
+      else{if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);}
+     }catch{}// buildPrint says which drawing is missing.
      if(doc!==d)return;
-     if(printReady(m))shots.set(n,sketchCanvas(Papers.strokes(d,n),1,latestItem(d,n)?1900:1200).toDataURL());
-    }catch{}// buildPrint says which drawing is missing.
+     const strokes=Papers.strokes(d,n),now=painted(n);
+     shots.set(n,{strokes,src:now&&printReady(now)?sketchCanvas(strokes,1,latestItem(d,n)?1900:1200).toDataURL():undefined});
+    }
    }
    if(doc!==d)return;
    await Promise.allSettled([...buildPrint(shots).querySelectorAll('img')].map(img=>img.decode()));
@@ -365,7 +378,7 @@ const Ux13=(()=>{
    const box=modal('Ispis je spreman');el('p','Priprema je potrajala pa ispis pokreni gumbom.',box);
    btn('Ispiši',()=>{close();if(doc!==d)return;if(!$('print13')?.childElementCount)buildPrint(shots);sendPrint();},'primary',box);
    btn('Odustani',close,'minor',box);
-  }finally{preparing=false;}
+  }finally{preparing=false;if(keep){clearInterval(keep);if($('toast').textContent===note)$('toast').hidden=true;}}
  }
  on(window,'beforeprint',()=>{if(!printed)buildPrint();});
  on(window,'afterprint',()=>$('print13')?.replaceChildren());

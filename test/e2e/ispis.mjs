@@ -67,7 +67,7 @@ await check('ispis: studio koji još nije učitan', async (page) => {
     Ucitavanje.neucitan = (k) => (k === 'beams' ? !ready : real(k)); Ucitavanje.studio = (k) => (k === 'beams' ? wait.then(() => { ready = true; }) : load(k));
     dispatchEvent(new Event('beforeprint')); window.told = document.getElementById('print13').textContent; setTimeout(go, 300);
   });
-  assert.match(await page.evaluate(() => told), /Ispiši ponovno/);
+  assert.match(await page.evaluate(() => told), /Ispiši naredbom „Ispiši bilješku”/);
   await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.printedN !== undefined); assert.equal(await page.evaluate(() => window.printedN), 1);
 });
@@ -102,6 +102,7 @@ await check('ispis: slika koja se ne da učitati javlja se porukom', async (page
   await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.shown !== undefined);
   assert.match(await page.evaluate(() => shown), /nije se učitala pa crteža nema u ovom ispisu/);
+  assert.doesNotMatch(await page.evaluate(() => shown), /Ispiši (ponovno|naredbom)/, 'iz same naredbe nema savjeta da se ona ponovi');
 });
 
 await check('ispis: čeka i provjerava samo crtež koji se vidi, list po list', async (page) => {
@@ -142,6 +143,28 @@ await check('ispis: dok se čeka piše da se slike učitavaju, a nakon duljeg č
   assert.equal(await page.evaluate(() => printedN), 0, 'bez dodira se ne ispisuje kasno');
   await button.click(); await page.waitForFunction(() => printedN === 1);
   assert.equal(await page.evaluate(() => document.querySelectorAll('#print13 figure img').length), 1);
+});
+
+await check('ispis: poruka o učitavanju ostaje do kraja, a izmjena za čekanja ulazi u ispis', async (page) => {
+  await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const d = newDoc(false), s = Pro10.get('anatomy').initial(); d.strokes.push(Pro10.record('anatomy', s, 'Korak', 1), Pro10.record('math', Pro10.get('math').initial(), 'Korak', 2)); useDoc(d, 'both');
+    let go; const wait = new Promise((r) => { go = r; }), real = Pro10.ready, loaded = Pro10.loaded; let done = false; window.release = () => { done = true; go(); };
+    Pro10.ready = (m, v) => (m === 'math' ? wait.then(() => real(m, v)) : real(m, v)); Pro10.loaded = (m, v) => (m !== 'math' || done) && loaded(m, v);
+    window.print = () => { window.shown = [...document.querySelectorAll('#print13 figure img')].map((i) => i.src); };
+  });
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.getByText('Slike se učitavaju').waitFor();
+  await page.waitForTimeout(6500);
+  assert.equal(await page.getByText('Slike se učitavaju').isVisible(), true, 'poruka stoji dok se čeka');
+  // List 1 je već nacrtan; sada dobiva novi korak (drugi sloj tijela), pa stara slika više ne vrijedi.
+  await page.evaluate(() => { const s = Pro10.get('anatomy').initial(); s.layer = 1; doc.strokes.push(Pro10.record('anatomy', s, 'Korak', 1)); Kuke.plan(); window.expected = sketchCanvas(Papers.strokes(doc, 1), 1, 1900).toDataURL(); setTimeout(release, 100); });
+  const button = page.locator('#dialog').getByRole('button', { name: 'Ispiši', exact: true });
+  await page.waitForFunction(() => window.shown || [...document.querySelectorAll('#dialog button')].some((b) => b.textContent === 'Ispiši'));
+  if (await button.isVisible()) await button.click();
+  await page.waitForFunction(() => window.shown);
+  assert.equal(await page.evaluate(() => shown[0] === expected), true, 'ispisuje se izmijenjeni list');
+  await page.waitForFunction(() => document.getElementById('toast').hidden || !document.getElementById('toast').textContent.includes('Slike se učitavaju'), null, { timeout: 4000 });
 });
 
 await check('opis slike za čitač zaslona: svaki studio koji ima describe()', async (page) => {
