@@ -153,6 +153,8 @@ const StatIzvjestaj=(()=>{
  const table=(title,head,rows,foot='')=>({title,head,rows,foot});
  // A cell: {v,t}, v is the number for the CSV and t the text on the screen.
  const cell=(v,t)=>({v,t});
+ // Asimetrija i spljoštenost nemaju jedinicu, pa je ostatak računa poput 2,9e-15 nula i u izvozu.
+ const quiet=v=>Math.abs(v)<1e-10?0:v;
  const missing=(notes,n)=>{if(n)notes.push(note('info',cases(n)+' bez potpunih podataka '+(n%10===1&&n%100!==11?'nije ušao':'nisu ušli')+' u izračun.'));};
  const SIDES=note('info','Svi su p dvostrani, a prag značajnosti je 0,05.');
  const size=(v,[a,b,c])=>{const x=Math.abs(v);return x<a?'zanemariv':x<b?'malen':x<c?'srednji':'velik';};
@@ -209,7 +211,7 @@ const StatIzvjestaj=(()=>{
    for(const v of y)for(const p of g?split(v,g).groups.map(q=>({name:v.name+' · '+q.name,x:q.x})):[{name:v.name,x:J.column(v).filter(a=>a!==null)}]){
     if(!p.x.length)continue;
     const d=J.describe(p.x),c=a=>cell(a,w.n(a));parts.push({...p,v});rows.push(statRow(w,p.name,p.x));
-    more.push([p.name,c(d.min),c(d.q1),c(d.q3),c(d.max),cell(d.skew,w.z(d.skew)),cell(d.kurt,w.z(d.kurt))]);
+    more.push([p.name,c(d.min),c(d.q1),c(d.q3),c(d.max),cell(quiet(d.skew),w.z(d.skew)),cell(quiet(d.kurt),w.z(d.kurt))]);
    }
    if(!parts.length)stop('Odabrane varijable nemaju nijednu vrijednost.');
    const blank=y.map(v=>[v.name,J.column(v).filter(a=>a===null).length]).filter(q=>q[1]);
@@ -237,7 +239,7 @@ const StatIzvjestaj=(()=>{
    for(const p of parts){
     if(p.x.length<3){notes.push(note('warn',p.name+': za provjeru trebaju najmanje tri vrijednosti.'));continue;}
     let q;try{q=J.shapiro(p.x);}catch{notes.push(note('warn',p.name+': sve su vrijednosti jednake.'));continue;}
-    const d=J.describe(p.x);rows.push([p.name,cell(q.n,String(q.n)),cell(q.w,w.unit(q.w,3)),cell(q.p,w.pCell(q.p)),cell(d.skew,w.z(d.skew)),cell(d.kurt,w.z(d.kurt))]);
+    const d=J.describe(p.x);rows.push([p.name,cell(q.n,String(q.n)),cell(q.w,w.unit(q.w,3)),cell(q.p,w.pCell(q.p)),cell(quiet(d.skew),w.z(d.skew)),cell(quiet(d.kurt),w.z(d.kurt))]);
     sentence.push((parts.length>1?'Skupina „'+p.name+'”: raspodjela':'Raspodjela varijable '+name(v))+(q.p<.05?' statistički značajno odstupa od normalne, ':' ne odstupa statistički značajno od normalne, ')+w.join(I('W')+' = '+w.unit(q.w,3),w.p(q.p))+'.');
    }
    if(!rows.length)stop('Nema skupine s najmanje tri različite vrijednosti.');

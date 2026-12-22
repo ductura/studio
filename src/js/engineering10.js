@@ -547,9 +547,10 @@
      if(changed)commit('Smjer pogleda');
    }
    canvas.onpointerdown=e=>{
-     if(flight||e.button!==0)return;
-     canvas.focus({preventScroll:true});const [x,y]=point(e);flight={id:e.pointerId,x,y,yaw:s.yaw,pitch:s.pitch};
+     if(flight||e.button!==0||Ink.input.role(e)==='ignore')return;
+     canvas.focus({preventScroll:true});const [x,y]=point(e);const from=flight={id:e.pointerId,x,y,yaw:s.yaw,pitch:s.pitch};
      canvas.setPointerCapture(e.pointerId);
+     Ink.input.hold(e,pen=>{flight=null;if(pen){s.yaw=from.yaw;s.pitch=from.pitch;paint();}});
    };
    canvas.onpointermove=e=>{
      if(!flight||e.pointerId!==flight.id)return;

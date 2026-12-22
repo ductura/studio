@@ -61,6 +61,7 @@ function specialExample(d,mode){
 }
 function saveItem(m){
  if(Studiji.exportLabel(m))return Studiji.exportRecord(m);
+ if(m.kind==='model'&&m.shape==='obj')return saveObj(m);
  if(m.kind==='model')download(new Blob([Mesh.obj(Mesh.create(m))],{type:'text/plain'}),'Model.obj');
 }
 function modelFor(source,n){
@@ -98,7 +99,7 @@ function openDesk(){
    if(typeof Pristup13!=='undefined')Pristup13.opisi(canvas,kind,m,titleFor[kind]);
  }
  function record(){
-   report('');
+   Ink.input.drop();report('');
    if(kind==='model')history.length=0;
    const copy=kind==='model'?{...m}:JSON.parse(JSON.stringify(m));
    history.push({media:copy,at:Date.now()});paint();
@@ -134,7 +135,11 @@ function openDesk(){
    select('Prikaz','wire',[[false,'Plohe'],[true,'Bridovi']]);
    let gesture=null;
    canvas.classList.add('orbit');
-   canvas.onpointerdown=e=>{if(gesture)return;canvas.setPointerCapture(e.pointerId);gesture=[e.pointerId,e.clientX,e.clientY,m.turn,m.tilt];};
+   canvas.onpointerdown=e=>{
+     if(gesture||Ink.input.role(e)==='ignore')return;
+     canvas.setPointerCapture(e.pointerId);const [,,,turn,tilt]=gesture=[e.pointerId,e.clientX,e.clientY,m.turn,m.tilt];
+     Ink.input.hold(e,pen=>{gesture=null;if(pen){m.turn=turn;m.tilt=tilt;a();b();paint();}});
+   };
    canvas.onpointermove=e=>{if(!gesture||gesture[0]!==e.pointerId)return;m.turn=((Math.round(gesture[3]+(e.clientX-gesture[1])*.66)+540)%360+360)%360-180;m.tilt=Ink.clamp(Math.round(gesture[4]+(gesture[2]-e.clientY)*.48),-90,90);a();b();paint();};
    canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(gesture?.[0]===e.pointerId){gesture=null;record();}};
    const desc={plate:'Ogledna spojna ploča s pet provrta.',walls:'Zidovi i prostorije bez namještaja.',gear:'Predložak zupčanika.',parts:'Izvučeni puni pravokutnici i krugovi.',vase:'Rotacijska skulptura.',obj:'Uvezeni model bez materijala i tekstura.'};
