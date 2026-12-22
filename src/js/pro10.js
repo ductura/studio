@@ -208,24 +208,42 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    copy.openSheet=n;close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
    toast('Varijanta je u portfelju. Izvornik je sačuvan.');
  }
- // Leaving without leaving the field first (browser Back, app to background, reload) does what a blur would do: the
- // field being typed in gets its change event, and anything the studio was still waiting to record is recorded now.
- // A value the browser rejects (half-typed number) is left alone, so it never replaces a good one.
- let typing=null,mounted='';
+ // Leaving without leaving the field first (browser Back, reload, closing the page) does what a blur would do: the field
+ // being typed in gets its change event, and anything the studio was still waiting to record is recorded now.
+ // Going to the background is not leaving: the student comes back to the same field, possibly half typed ("3," or "47" on
+ // the way to "4700"), so no field handler runs then, neither ours nor the one the browser fires by itself. Only what the
+ // studio already holds from typing is recorded. A value that only a change event applies therefore waits for the return.
+ let typing=null,mounted='',ours=false;
+ const typed=t=>t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea');
+ const apply=field=>{
+   if(!field?.isConnected||!field.validity.valid||field.type==='number'&&field.value==='')return;
+   ours=true;try{field.dispatchEvent(new Event('change',{bubbles:true}));}finally{ours=false;}
+ };
  for(const part of [left,right]){
-   part.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=file]),textarea'))typing=e.target;});
-   part.addEventListener('change',e=>{if(e.target===typing)typing=null;});
+   part.addEventListener('input',e=>{if(typed(e.target))typing=e.target;});
+   part.addEventListener('change',e=>{
+     if(e.target!==typing&&!typed(e.target))return;
+     if(!ours&&document.activeElement===e.target&&(document.hidden||!document.hasFocus())){e.stopImmediatePropagation();typing=e.target;}
+     else if(e.target===typing)typing=null;
+   },true);
+   // A change held back above is not repeated by the browser if the student leaves the field without typing more.
+   part.addEventListener('focusout',e=>{
+     const field=e.target;if(field!==typing)return;
+     setTimeout(()=>{if(!disposed&&typing===field&&document.hasFocus()&&document.activeElement!==field){typing=null;apply(field);}},0);
+   });
  }
- function settle(){
-   if(!disposed&&!reviewing&&!locked){
-     const field=typing;typing=null;
-     if(field?.isConnected&&field.validity.valid&&!(field.type==='number'&&field.value===''))field.dispatchEvent(new Event('change',{bubbles:true}));
+ function settle(away=false){
+   if(!disposed&&!reviewing){
+     const field=typing;
+     if(!away){typing=null;apply(field);}
+     // In the background a running drag or animation is left alone: only typing is recorded.
      const json=JSON.stringify(state);
-     if(json!==latestText&&(field||json!==mounted)&&Pro10.valid(key,state))commit();
+     if(json!==latestText&&(field||!away&&json!==mounted)&&Pro10.valid(key,state))commit();
    }
    flush();
  }
- function hidden(){if(document.hidden)settle();}
+ function hidden(){if(document.hidden)settle(true);}
+ const gone=()=>settle();
  // A write that only starts at pagehide may never land, so a reload or a closed tab starts it here and, if it is still
  // on its way, asks the student to wait, as the notebook already does for unsaved work.
  function leaving(e){settle();if(pending.has(d.id)){e.preventDefault();e.returnValue='';}}
@@ -233,9 +251,9 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!d.studio&&!locked)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',settle);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);
+   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',gone);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
- window.addEventListener('pagehide',settle);document.addEventListener('visibilitychange',hidden);window.addEventListener('beforeunload',leaving);
+ window.addEventListener('pagehide',gone);document.addEventListener('visibilitychange',hidden);window.addEventListener('beforeunload',leaving);
  if(locked)seek(cursor);else mount();
 }

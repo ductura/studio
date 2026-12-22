@@ -1181,3 +1181,9 @@ Dva rješenja:
 Preporuka: (b). Ne dira put koji čuva od gubitka u dvije kartice i koristi već izvedena pravila čišćenja. (a) razmotriti tek ako mjerenja pokažu da (b) ne stigne upisati.
 
 Nije mjereno. Prije odluke treba u Chromiumu, WebKitu i Firefoxu izmjeriti stiže li upis iz `pagehide` pri ponovnom učitavanju i zatvaranju kartice, za (a) i za (b), uz kritički pregled.
+
+## Upisivanje i odlazak iz studija: što se jamči
+
+- Natrag, X, Escape, drugi studio i zatvaranje stranice (`pagehide`) primjenjuju polje u kojem se tipka, kao da je iz njega izašlo.
+- Odlazak u pozadinu ne dira polje: student se vraća na isto mjesto, i s napola upisanom vrijednošću. Sprema se samo ono što studio već drži iz tipkanja (tekst). Polja koja vrijednost primjenjuju tek pri izlasku (npr. otpor, ćelija u Statistici, koordinata čvora) čekaju povratak; ako sustav dotad ugasi aplikaciju, ta zadnja vrijednost se gubi.
+- Ponovno učitavanje i zatvaranje kartice: dok upis traje, pita se „napustiti stranicu?”. Vrijednost se jamči samo ako student ostane. Ako odmah potvrdi odlazak, može se izgubiti (v. prijedlog o dnevniku).

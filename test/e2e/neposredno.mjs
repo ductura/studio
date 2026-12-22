@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { serve, launch } from './podaci-pomocno.mjs';
 
 const CASES = [
-  { studio: 'circuit', field: 'Otpor u Ω', value: '4700', holds: (s) => s.parts.some((p) => p.n === 4700) },
+  { studio: 'circuit', field: 'Otpor u Ω', value: '4700', onChange: true, holds: (s) => s.parts.some((p) => p.n === 4700) },
   { studio: 'math', field: 'Izraz f', value: 'x^2-7', holds: (s) => JSON.stringify(s).includes('x^2-7') },
   { studio: 'code', field: 'Izvorni kod', value: 'print("kraj")', holds: (s) => JSON.stringify(s).includes('print(\\"kraj\\")') },
   { studio: 'economy', field: '1. mjesec · Cijena', value: '987', holds: (s) => JSON.stringify(s).includes('987') },
@@ -47,8 +47,11 @@ async function studio(key, label) {
   const page = await open(context);
   await page.evaluate(async (key) => {
     close(); await Ucitavanje.studio(key); Kuke.useDoc(newDoc(false), 'both');
-    studios(); await new Promise((r) => setTimeout(r, 300)); await openPro10(key, doc);
+    studios();
   }, key);
+  // The studios list is built lazily; opening a studio before it is there would be replaced by it.
+  await page.waitForFunction(() => dialog.open && dialog.dataset.page === 'studios' && document.getElementById('contents').childElementCount > 0);
+  await page.evaluate((key) => openPro10(key, doc), key);
   await page.waitForTimeout(500);
   const field = page.locator('#contents').getByLabel(label, { exact: true }).first();
   return { context, page, field };
@@ -66,9 +69,20 @@ async function kill(context, page) {
   return open(context);
 }
 
+// Switching to another tab and back, as Chrome does it: the focused field gets its own change event while the window has
+// no focus, then the page is hidden. Focus stays where it was.
+const away = (page) => page.evaluate(() => {
+  Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+  document.hasFocus = () => false;
+  document.activeElement.dispatchEvent(new Event('change', { bubbles: true }));
+  document.dispatchEvent(new Event('visibilitychange'));
+});
+const back = (page) => page.evaluate(() => { delete document.hidden; delete document.hasFocus; document.dispatchEvent(new Event('visibilitychange')); });
+
 const lost = [];
 try {
   for (const c of CASES) for (const [way, leave] of Object.entries(WAYS)) {
+    if (way === 'hidden' && c.onChange) continue;
     const { context, page, field } = await studio(c.studio, c.field);
     await type(page, field, c.value);
     await leave(page);
@@ -78,7 +92,7 @@ try {
     assert.deepEqual(page.errors, [], c.studio + ' · ' + way);
     await context.close();
   }
-  for (const c of CASES) {
+  for (const c of CASES.filter((q) => !q.onChange)) {
     const { context, page, field } = await studio(c.studio, c.field);
     await type(page, field, c.value);
     await WAYS.hidden(page);
@@ -93,7 +107,7 @@ try {
     const { context, page, field } = await studio('circuit', 'Otpor u Ω');
     const before = (await frames(page)).length;
     await type(page, field, '4700');
-    await WAYS.hidden(page); await WAYS.pagehide(page); await field.blur(); await page.locator('#close').click();
+    await away(page); await back(page); await WAYS.pagehide(page); await field.blur(); await page.locator('#close').click();
     await page.waitForTimeout(800);
     assert.equal((await frames(page)).length, before + 1, 'one step for one change');
     await context.close();
@@ -125,6 +139,46 @@ try {
     await WAYS.hidden(page);
     await page.waitForTimeout(800);
     assert.equal(JSON.stringify(await stored(page)).split('SLOG').length, 2, 'composed word stored once');
+    await context.close();
+  }
+  // Half typed, away and back, typed to the end: the result is what was typed, and the field was left alone meanwhile.
+  for (const q of [
+    { key: 'circuit', label: 'Otpor u Ω', first: '47', rest: '00', holds: (s) => s.parts.some((p) => p.n === 4700) },
+    { key: 'stats', label: 'San (sati), redak 1', first: '3,', rest: '5', before: 'Podaci', holds: (s) => /[\[,]3\.5[,\]]/.test(JSON.stringify(s)) },
+    { key: 'economy', label: '1. mjesec · Cijena', first: '9', rest: '87', holds: (s) => s.rows[0][1] === 987 },
+  ]) {
+    const { context, page } = await studio(q.key, 'x');
+    if (q.before) await page.getByRole('button', { name: q.before, exact: true }).click();
+    const field = page.locator('#contents').getByLabel(q.label, { exact: true }).first();
+    await field.focus(); await page.keyboard.press('Control+A'); await page.keyboard.type(q.first);
+    await away(page); await page.waitForTimeout(200); await back(page);
+    assert.equal(await field.evaluate((f) => document.activeElement === f && f.value), q.first, q.key + ' · the field is as it was left');
+    await page.keyboard.type(q.rest); await page.keyboard.press('Tab');
+    await page.waitForTimeout(800);
+    assert.ok(q.holds(await stored(page)), q.key + ' · finished after returning');
+    assert.deepEqual(page.errors, []);
+    await context.close();
+  }
+  { // Away and back, then out of the field or the studio without typing more: the value is still applied.
+    for (const leave of ['tab', 'close']) {
+      const { context, page, field } = await studio('circuit', 'Otpor u Ω');
+      await type(page, field, '4700'); await away(page); await back(page);
+      if (leave === 'tab') await page.keyboard.press('Tab'); else await page.evaluate(() => close());
+      await page.waitForTimeout(800);
+      assert.ok(CASES[0].holds(await stored(page)), 'applied on ' + leave + ' after returning');
+      await context.close();
+    }
+  }
+  { // Going to the background while an animation runs adds no step.
+    const { context, page } = await studio('math', 'x');
+    const run = page.getByRole('button', { name: /^Pokreni klizač/ }).first();
+    await run.scrollIntoViewIfNeeded(); await run.click();
+    await page.waitForTimeout(300);
+    assert.equal(await run.getAttribute('aria-pressed'), 'true', 'the animation is running');
+    const before = (await frames(page)).length;
+    for (let i = 0; i < 3; i++) { await away(page); await page.waitForTimeout(200); await back(page); }
+    await page.waitForTimeout(500);
+    assert.equal((await frames(page)).length, before, 'no step from going to the background');
     await context.close();
   }
   for (const way of ['hidden', 'reload', 'back', 'x']) { // The answer in a revision has its own delayed save.
