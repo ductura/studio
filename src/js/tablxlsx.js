@@ -60,7 +60,7 @@ const TablXlsx=(()=>{
   let i=0,depth=0;
   for(;;){
    const j=xml.indexOf('<',i);if(j<0)return;if(j>i)text(plain(xml.slice(i,j)));
-   if(xml.startsWith('<!--',j)){i=xml.indexOf('-->',j);if(i<0)stop(DAMAGED);i+=3;continue;}
+   if(xml.startsWith('!--',j+1)){i=xml.indexOf('-->',j);if(i<0)stop(DAMAGED);i+=3;continue;}
    if(xml.startsWith('<![CDATA[',j)){i=xml.indexOf(']]>',j);if(i<0)stop(DAMAGED);text(xml.slice(j+9,i));i+=3;continue;}
    if(xml[j+1]==='?'){i=xml.indexOf('?>',j);if(i<0)stop(DAMAGED);i+=2;continue;}
    TAG.lastIndex=j;const m=TAG.exec(xml);if(!m)stop(DAMAGED);i=TAG.lastIndex;
