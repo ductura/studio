@@ -100,7 +100,7 @@ const ProjectReplay11=(()=>{
    };
  }
  function paragraphs(s,at){
-   const re=/<\/(?:h[123]|p|div|li|blockquote)>|<br>/g;
+   const re=/<\/(?:h[123]|p|div|li|blockquote|tr)>|<br>/g;
    const list=[];let pos=0,active=-1;
    function add(end){
      const start=pos;pos=end;

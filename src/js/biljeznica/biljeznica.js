@@ -105,6 +105,7 @@ function renderWriting(reset){
  if(written.includes('data-fig='))decorateArt(textFrame,position);
 }
 import { setupColors, syncColors, boxOptions } from './oblik.js';
+import { setupInsert, syncTable, tableInput, pasteRich } from './umetni.js';
 function keepRange(){
  const s=window.getSelection();
  if(!review&&s?.rangeCount&&editor.contains(s.anchorNode)&&editor.contains(s.focusNode)){
@@ -128,7 +129,7 @@ function syncFormat(){
  $('blockStyle').firstElementChild.textContent=({h1:'Naslov',h2:'Podnaslov',h3:'Naslov 3',blockquote:'Citat'})[style]||'Odlomak';
  for(const b of document.querySelectorAll('#format [data-cmd]'))b.setAttribute('aria-pressed',String(editor.contains(getSelection()?.anchorNode)&&Rich.state(editor,b.dataset.cmd)));
  $('quote').setAttribute('aria-pressed',String(style==='blockquote'));
- syncColors(editor);
+ syncColors(editor);syncTable(editor);
 }
 document.addEventListener('selectionchange',()=>{if(editor.contains(getSelection()?.anchorNode)){keepRange();syncFormat();}});
 function recordText(kind='typing',history=true){
@@ -160,6 +161,7 @@ function historyText(isRedo){
 $('undoText').onclick=()=>historyText(false);$('redoText').onclick=()=>historyText(true);
 editor.onbeforeinput=e=>{
  Platno.changed=true;
+ if(tableInput(editor,e))return;
  if(['insertParagraph','deleteContentBackward'].includes(e.inputType)&&e.cancelable&&Rich.leaveBox(editor,e.inputType)){e.preventDefault();recordText('format');return;}
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
@@ -168,6 +170,7 @@ editor.oncompositionstart=()=>{composing=true;};
 editor.oncompositionend=()=>{composing=false;recordText('composition');};
 editor.onblur=()=>{if(composing){composing=false;recordText('composition');}keepRange();};
 editor.onpaste=e=>{
+ if(pasteRich(editor,e.clipboardData)){e.preventDefault();return;}
  e.preventDefault();const plain=e.clipboardData?.getData('text/plain');if(!plain)return;
  pasting=true;Platno.changed=true;Rich.insertText(editor,plain);recordText('paste');keepRange();pasting=false;
 };
@@ -254,26 +257,30 @@ function selectedParagraphs(){
  }
  return b;
 }
+function runHtml(r){
+ let t=Draft.esc(r.text).replace(/\n/g,'<br>');
+ if(r.c)t='<span data-ink="'+r.c+'" style="color:#'+Draft.INKS[r.c][1]+'">'+t+'</span>';
+ if(r.h)t='<mark data-mark="'+r.h+'" style="background:#'+Draft.MARKERS[r.h][1]+'">'+t+'</mark>';
+ if(r.u)t='<u>'+t+'</u>';
+ if(r.i)t='<em>'+t+'</em>';
+ return r.b?'<strong>'+t+'</strong>':t;
+}
 function htmlOfBlocks(blocks){
  let list=false,box,out='';
  for(const b of blocks){
    const tag=['h1','h2','h3','li','blockquote'].includes(b.style)?b.style:'p';
+   if(list&&(b.rows||b.box!==box||b.boxStart)){out+='</ul>';list=false;}
    if(b.box!==box||b.boxStart){
-     if(list){out+='</ul>';list=false;}
      if(box)out+='</div>';
      box=b.box;if(box){const [name,fill,edge]=Draft.BOXES[box];out+='<div data-box="'+box+'" style="background:#'+fill+';border-left:4px solid #'+edge+';padding:6px 12px"><p><strong>'+name+'</strong></p>';}
    }
+   if(b.rows){
+     out+='<table border="1" style="border-collapse:collapse"><tbody>'+b.rows.map(r=>'<tr>'+r.map(c=>{const t=c.head?'th':'td';return '<'+t+' style="padding:4px 8px">'+c.runs.map(runHtml).join('')+'</'+t+'>';}).join('')+'</tr>').join('')+'</tbody></table>';
+     continue;
+   }
    if((tag==='li')!==list){out+=list?'</ul>':'<ul>';list=!list;}
    out+='<'+tag+'>';
-   for(const r of b.runs){
-      let t=Draft.esc(r.text);
-      if(r.c)t='<span data-ink="'+r.c+'" style="color:#'+Draft.INKS[r.c][1]+'">'+t+'</span>';
-      if(r.h)t='<mark data-mark="'+r.h+'" style="background:#'+Draft.MARKERS[r.h][1]+'">'+t+'</mark>';
-      if(r.u)t='<u>'+t+'</u>';
-      if(r.i)t='<em>'+t+'</em>';
-      if(r.b)t='<strong>'+t+'</strong>';
-      out+=t;
-   }
+   out+=b.runs.map(runHtml).join('');
    out+='</'+tag+'>';
  }
  return out+(list?'</ul>':'')+(box?'</div>':'');
@@ -445,7 +452,7 @@ function exportNote(){
 const requestedView=new URLSearchParams(location.search);
 const startBoth=requestedView.get('prikaz')==='oboje'||document.documentElement.hasAttribute('data-portable');
 function pokreni(){
-startStudio();setupColors(editor,format);
+startStudio();setupColors(editor,format);setupInsert(editor,{record:recordText,focus:focusSaved});
 if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get('primjer')==='studio11'){
  home11(requestedView.get('primjer')==='studio11'?'examples':'all');
 }else if(['kuca','tijek','stablo','privatnost'].includes(requestedView.get('primjer'))){

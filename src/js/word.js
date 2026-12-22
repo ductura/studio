@@ -29,10 +29,19 @@ const WordFile=(()=>{
    return '<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+edge+'"/></w:pBdr>'+shade(fill)+(b.style==='p'?'<w:ind w:left="240"/>':'');
  }
  const boxTitle=box=>paragraph({style:'p',box,runs:[{text:Draft.BOXES[box][0],b:true}]});
+ const run=r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.c?'<w:color w:val="'+Draft.INKS[r.c][1]+'"/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.h?shade(Draft.MARKERS[r.h][1]):'')+'</w:rPr>'+r.text.split('\n').map(t=>'<w:t xml:space="preserve">'+xml(t)+'</w:t>').join('<w:br/>')+'</w:r>';
+ // Full-width table with equal columns and a repeated header row. Word needs a paragraph between two tables and after the last one.
+ function grid(b){
+   const cols=b.rows[0].length,w=Math.floor(9000/cols),edge=['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="0" w:color="8C8C8C"/>').join('');
+   return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+edge+'</w:tblBorders></w:tblPr><w:tblGrid>'+('<w:gridCol w:w="'+w+'"/>').repeat(cols)+'</w:tblGrid>'+
+     b.rows.map(r=>'<w:tr>'+(r[0].head?'<w:trPr><w:tblHeader/></w:trPr>':'')+r.map(c=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(c.head?shade('EFEDE6'):'')+'</w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr>'+c.runs.map(x=>run({...x,b:x.b||c.head})).join('')+'</w:p></w:tc>').join('')+'</w:tr>').join('')+
+     '</w:tbl><w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>';
+ }
  function paragraph(b){
+    if(b.rows)return grid(b);
     const id=style[b.style]||'Normal';
     const pr='<w:pStyle w:val="'+id+'"/>'+(b.style==='li'?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'')+framed(b)+(/^h[1-3]$/.test(b.style)?'<w:outlineLvl w:val="'+(Number(b.style[1])-1)+'"/>':'');
-    return '<w:p><w:pPr>'+pr+'</w:pPr>'+b.runs.map(r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.c?'<w:color w:val="'+Draft.INKS[r.c][1]+'"/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.h?shade(Draft.MARKERS[r.h][1]):'')+'</w:rPr><w:t xml:space="preserve">'+xml(r.text)+'</w:t></w:r>').join('')+'</w:p>';
+    return '<w:p><w:pPr>'+pr+'</w:pPr>'+b.runs.map(run).join('')+'</w:p>';
  }
  function picture({width,height},n){
    const ratio=Math.min(5100000/width,7000000/height,19050);

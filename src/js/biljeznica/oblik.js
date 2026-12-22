@@ -3,9 +3,18 @@
 const LIST = { ink: ['Boja teksta', () => Draft.INKS], mark: ['Marker', () => Draft.MARKERS] };
 let lastMark = 'yellow';
 
-function setOpen(open) {
-  $('colors14').hidden = !open;
-  $('colorMenu').setAttribute('aria-expanded', String(open));
+// Gumb u traci i ploča ispod nje. Dodir izvan ploče i Escape je zatvaraju; pritisak na ploču ne uzima točku umetanja iz teksta.
+export function panel(menuId, panelId, opened = () => {}) {
+  const menu = $(menuId), box = $(panelId);
+  const set = (open) => { box.hidden = !open; menu.setAttribute('aria-expanded', String(open)); };
+  box.onmousedown = (e) => e.preventDefault();
+  menu.onclick = () => { set(box.hidden); if (!box.hidden) opened(); };
+  document.addEventListener('pointerdown', (e) => { if (!box.hidden && !box.contains(e.target) && !menu.contains(e.target)) set(false); });
+  $('writing').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || box.hidden) return;
+    e.preventDefault(); e.stopPropagation(); const inside = box.contains(document.activeElement); set(false); if (inside) menu.focus();
+  });
+  return set;
 }
 export function syncColors(editor) {
   const letter = $('colorMenu').firstElementChild;
@@ -17,10 +26,10 @@ export function syncColors(editor) {
   }
 }
 export function setupColors(editor, format) {
-  const panel = $('colors14'), menu = $('colorMenu');
+  const box = $('colors14'), setOpen = panel('colorMenu', 'colors14', () => syncColors(editor));
   const apply = (key, name) => { if (key === 'mark' && name) lastMark = name; format(key, name); };
   for (const [key, [title, list]] of Object.entries(LIST)) {
-    const row = el('div', '', panel, 'row14'), id = 'colors14' + key;
+    const row = el('div', '', box, 'row14'), id = 'colors14' + key;
     row.setAttribute('role', 'group'); row.setAttribute('aria-labelledby', id);
     el('small', title, row).id = id;
     for (const [name, [label]] of [['', [key === 'ink' ? 'Bez boje' : 'Bez markera']], ...Object.entries(list())]) {
@@ -30,12 +39,8 @@ export function setupColors(editor, format) {
       const a = el('span', 'A', b); a.setAttribute('aria-hidden', 'true'); if (name) a.dataset[key] = name;
     }
   }
-  panel.onmousedown = (e) => e.preventDefault();
-  menu.onclick = () => { setOpen(panel.hidden); syncColors(editor); };
-  document.addEventListener('pointerdown', (e) => { if (!panel.hidden && !panel.contains(e.target) && !menu.contains(e.target)) setOpen(false); });
-  $('writing').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopPropagation(); const inside = panel.contains(document.activeElement); setOpen(false); if (inside) menu.focus(); }
-    if (e.target === editor && (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); apply('mark', Rich.color(editor, 'mark') ? '' : lastMark); }
+  editor.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); apply('mark', Rich.color(editor, 'mark') ? '' : lastMark); }
   });
 }
 // Popis okvira u dijalogu „Stil odlomka”.

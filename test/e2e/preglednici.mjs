@@ -134,6 +134,15 @@ await tok('tekst: boja, marker i okvir', async (page) => {
   assert.equal(await page.evaluate(() => [...docs.values()].find((d) => d.name === 'Boje').body), prije);
 });
 
+await tok('tekst: tablica, Tab, novi red u ćeliji i brisanje', async (page) => {
+  await open(page);
+  await page.evaluate(() => { const d = newDoc(false); d.name = 'Tablica'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Uvod'); await page.keyboard.press('Enter');
+  await page.locator('#insertMenu').click(); await page.locator('#insert14').getByRole('button', { name: 'Tablica' }).click();
+  await page.keyboard.type('a'); await page.keyboard.press('Tab'); await page.keyboard.type('b'); await page.keyboard.press('Enter'); await page.keyboard.type('c'); await page.keyboard.press('Tab'); await page.keyboard.press('Backspace'); await page.keyboard.type('d');
+  assert.equal(await page.evaluate(() => { Draft.validate(doc.body, doc.edits); return doc.body; }), '<p>Uvod</p><table><tbody><tr><th>a</th><th>b<br>c</th><th>d</th></tr>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(2) + '</tbody></table><p><br></p>');
+});
+
 await tok('dijalozi i tipka Natrag', async (page) => {
   await open(page);
   await page.evaluate(() => { if (dialog.open) close(); window.__oznaka = 1; });

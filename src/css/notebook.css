@@ -38,12 +38,19 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 :is(.prose,#print13) [data-box]{margin:.9em 0;padding:.7em 1em .75em;background:var(--fill);border-left:4px solid var(--edge);border-radius:4px 14px 14px 4px}
 :is(.prose,#print13) [data-box]::before{display:block;margin-bottom:.35em;font:600 .72em/1.4 DM,system-ui,sans-serif;letter-spacing:.02em;color:var(--edge)}
 :is(.prose,#print13) [data-box]>:last-child{margin-bottom:0}
+:is(.prose,#print13) table{margin:.9em 0;border-collapse:collapse;font-size:.88em;line-height:1.45}
+.prose table{display:block;overflow-x:auto;max-width:100%}
+:is(.prose,#print13) :is(td,th){min-width:3.4em;padding:.4em .7em;border:1px solid var(--c-88888877);text-align:left;vertical-align:top}
+:is(.prose,#print13) th{background:var(--c-88888822);font-weight:600}
 :is(.prose,#print13) [data-box=definition]::before{content:"Definicija"}:is(.prose,#print13) [data-box=exam]::before{content:"Važno za ispit"}:is(.prose,#print13) [data-box=example]::before{content:"Primjer"}:is(.prose,#print13) [data-box=note]::before{content:"Napomena"}:is(.prose,#print13) [data-box=question]::before{content:"Pitanje"}
 #colorMenu span,.swatch14 span{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;font:18px Literata,Georgia,serif}
-#format #colorMenu[aria-expanded=true]{background:var(--gold-24)}
+#format [aria-expanded=true]{background:var(--gold-24)}
 #colorMenu span::after{content:"";width:17px;height:3px;margin-top:-4px;border-radius:2px;background:var(--gold)}
 #colorMenu span:is([data-ink],[data-mark])::after{background:currentColor}
-#colors14{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;display:grid;gap:4px;padding:9px 12px 10px;background:var(--panel);border:1px solid var(--white-22);border-radius:16px;box-shadow:0 8px 24px var(--black-66)}
+.panel14{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;display:grid;gap:4px;padding:9px 12px 10px;background:var(--panel);border:1px solid var(--white-22);border-radius:16px;box-shadow:0 8px 24px var(--black-66)}
+#table14{grid-template-columns:1fr 1fr}
+.panel14 .item14{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 13px;border-radius:10px;font-size:15px;color:var(--text);white-space:nowrap}
+.panel14 .item14[aria-pressed=true]{background:var(--gold-24)}
 #colors14 .row14{display:grid;grid-template-columns:repeat(6,minmax(40px,max-content));justify-content:center}
 #colors14 small{grid-column:1/-1;font-size:13px;color:var(--muted)}
 #colors14 .swatch14{min-width:0;width:40px;height:40px;padding:0;border-radius:10px;color:var(--text)}

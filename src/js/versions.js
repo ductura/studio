@@ -31,7 +31,7 @@ const Versions=(()=>{
    return String(s).toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
  }
  function bodyText(body){
-   return (body||'').replace(/<\/?(?:p|div|br|h[123]|li|blockquote|ul|ol)>/g,' ')
+   return (body||'').replace(/<\/?(?:p|div|br|h[123]|li|blockquote|ul|ol|table|tbody|tr|t[dh])>/g,' ')
     .replace(/<[^>]*>/g,'').replace(/&#8203;/g,' ').replace(/&gt;/g,'>').replace(/&lt;/g,'<')
     .replace(/&amp;/g,'&').replace(/\s+/gu,' ').trim();
  }

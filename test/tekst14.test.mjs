@@ -26,7 +26,25 @@ test('Draft.version: 13 samo kad tekst ili njegova povijest ima boju, marker ili
   assert.equal(Draft.version({ body: '<p><span data-ink="red">a</span></p>', edits: [], schemaVersion: 12 }), 13);
   assert.equal(Draft.version({ body, edits: [{ add: 'ink="red">' }] }), 13, 'boja je u povijesti novog uvoza');
   assert.equal(Draft.version({ body, edits: [], schemaVersion: 13 }), 13, 'jednom zapisana oznaka ostaje');
-  assert.equal(Draft.version({ body, edits: [], schemaVersion: 99 }), 13, 'uvoz ne može zadati broj koji ova inačica poslije ne bi otvorila');
+  assert.equal(Draft.version({ body, edits: [], schemaVersion: 99 }), Draft.VERSION, 'uvoz ne može zadati broj koji ova inačica poslije ne bi otvorila');
+});
+
+test('tablica: rječnik, inačica 14, tekst za pretragu i Word', async () => {
+  const t = '<table><tbody><tr><th>Uzorak</th><th>pH</th></tr><tr><td>A</td><td><br></td></tr></tbody></table>';
+  assert.equal(Draft.safe(t), t);
+  for (const s of ['<table border="1"><tbody></tbody></table>', '<td colspan="2">a</td>', '<thead></thead>', '<tr style="x">']) assert.throws(() => Draft.safe(s), /markup/, s);
+  assert.equal(Draft.version({ body: t, edits: [], schemaVersion: 13 }), 14);
+  assert.equal(Draft.version({ body: '<p>a</p>', edits: [{ add: 'table><tbody><tr>' }] }), 14, 'obrisana tablica ostaje u povijesti');
+  assert.equal(Draft.version({ body: '<p>a</p>', edits: [], schemaVersion: 13 }), 13);
+  assert.equal(X.versions.bodyText(t), 'Uzorak pH A');
+  const c = (text, head = false) => ({ head, runs: text ? [{ text, b: false, i: false, u: false }] : [] });
+  const b = { style: 'table', rows: [[c('Uzorak', true), c('pH', true)], [c('A\nB'), c('')]], runs: [] };
+  assert.equal(Draft.plain(b), 'Uzorak\tpH\nA B\t');
+  assert.equal(JSON.stringify(Draft.titled([b]).map((x) => [x.style, x.runs[0].text])), '[["p","Uzorak | pH"],["p","A B | "]]');
+  const xml = Buffer.from(await X.word.create([b]).arrayBuffer()).toString();
+  assert.match(xml, /<w:tblGrid><w:gridCol w:w="4500"\/><w:gridCol w:w="4500"\/><\/w:tblGrid><w:tr><w:trPr><w:tblHeader\/>/);
+  assert.match(xml, />A<\/w:t><w:br\/><w:t xml:space="preserve">B</);
+  assert.match(xml, /<\/w:tbl><w:p>/, 'iza tablice mora biti odlomak');
 });
 
 test('Rich.stored: ispražnjena boja i marker ne ostaju u zapisu', () => {

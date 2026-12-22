@@ -54,7 +54,7 @@ test('P-041: oštećena, prekinuta i novija datoteka', async () => {
   const kdf = f.slice(); kdf[9] = 0;
   assert.equal(await reason(D.unwrap(kdf, pin)), 'oštećena');
   // novija verzija zaglavlja ili oznake
-  const ver = f.slice(); ver[8] = 3;
+  const ver = f.slice(); ver[8] = 4;
   assert.equal(await reason(D.unwrap(ver, pin)), 'novija');
   const magic = f.slice(); magic[7] = 0x39;
   assert.equal(D.inspect(magic), 'novija');

@@ -91,6 +91,100 @@ await tok('okvir: promjena vrste, popis, izlaz, povratak i uklanjanje', async (p
   await provjeri(page);
 });
 
+// Lijepljenje kao iz preglednika: događaj s oba oblika sadržaja.
+const zalijepi = (page, html, plain = '') => page.evaluate(([h, p]) => { const d = new DataTransfer(); if (h) d.setData('text/html', h); d.setData('text/plain', p); editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, [html, plain]);
+const tablica = async (page) => { await page.locator('#insertMenu').click(); await page.locator('#insert14').getByRole('button', { name: 'Tablica' }).click(); };
+const uredi = async (page, name) => { if (!await page.locator('#table14').isVisible()) await page.locator('#tableMenu').click(); await page.locator('#table14').getByRole('button', { name, exact: true }).click(); };
+// Tablica kao polje redaka; zaglavlje ima zvjezdicu.
+const mreza = (page, n = 0) => page.evaluate((k) => { const t = new DOMParser().parseFromString(doc.body, 'text/html').querySelectorAll('table')[k]; return t && [...t.rows].map((r) => [...r.cells].map((c) => (c.nodeName === 'TH' ? '*' : '') + c.innerHTML.replace('<br>', '/')).join('|')); }, n);
+
+await tok('tablica: umetanje, Tab, redci, stupci, zaglavlje, novi red, brisanje', async (page) => {
+  await page.locator('#editor').click(); await page.keyboard.type('Mjerenje'); await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#tableMenu').isVisible(), false);
+  await tablica(page); await page.keyboard.type('Uzorak'); await page.keyboard.press('Tab'); await page.keyboard.type('pH');
+  assert.deepEqual(await mreza(page), ['*Uzorak|*pH|*/', '/|/|/', '/|/|/']);
+  assert.match(await body(page), /^<p>Mjerenje<\/p><table>.*<\/table><p><br><\/p>$/);
+  await uredi(page, 'Obriši stupac'); assert.deepEqual(await mreza(page), ['*Uzorak|*/', '/|/', '/|/']);
+  await uredi(page, 'Stupac lijevo'); await uredi(page, 'Redak ispod'); assert.deepEqual(await mreza(page), ['*Uzorak|*/|*/', '/|/|/', '/|/|/', '/|/|/']);
+  await uredi(page, 'Obriši redak'); await uredi(page, 'Redak zaglavlja'); assert.equal((await mreza(page))[0], '*Uzorak|*/|*/'.replaceAll('*', ''));
+  await uredi(page, 'Redak zaglavlja'); await page.keyboard.press('Escape');
+  // Tab u zadnjoj ćeliji dodaje redak, Shift+Tab ide natrag, Enter je novi red u ćeliji
+  await page.locator('#editor td').last().click(); await page.keyboard.type('x'); await page.keyboard.press('Tab'); await page.keyboard.type('y'); await page.keyboard.press('Enter'); await page.keyboard.type('z');
+  assert.deepEqual((await mreza(page)).slice(2), ['/|/|x', 'y/z|/|/']);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.type('1'); assert.equal((await mreza(page))[2], '/|/|x1');
+  // Backspace na početku i Delete na kraju ćelije ne spajaju ćelije
+  await page.keyboard.press('Home'); await page.keyboard.press('Backspace'); await page.keyboard.press('End'); await page.keyboard.press('Delete'); assert.equal((await mreza(page))[2], '/|/|x1');
+  // odabir preko ćelija: brišu se sadržaji, tablica ostaje
+  await page.evaluate(() => { const c = editor.querySelectorAll('th,td'), r = document.createRange(); r.setStart(c[0].firstChild, 2); r.setEnd(c[8].firstChild, 1); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.keyboard.press('Delete'); assert.deepEqual(await mreza(page), ['*/|*/|*/', '/|/|/', '/|/|/', 'y/z|/|/']);
+  await page.locator('#undoText').click(); assert.equal((await mreza(page))[0], '*Uzorak|*/|*/');
+  await page.evaluate(() => { const c = editor.querySelectorAll('td'), r = document.createRange(); r.setStart(editor.firstChild.firstChild, 3); r.setEnd(c[1], 0); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  await page.keyboard.type('k'); assert.match(await body(page), /^<p>Mjek<\/p><table>/); assert.equal((await mreza(page)).length, 4);
+  await provjeri(page);
+  // izlaz iz tablice tipkovnicom i brisanje cijele tablice
+  await page.locator('#editor td').last().click(); await page.keyboard.press('Escape'); await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement === editor), false, 'Escape pa Tab izlazi iz tablice');
+  await page.locator('#editor td').last().click(); await uredi(page, 'Obriši tablicu'); assert.doesNotMatch(await body(page), /table/);
+  assert.equal(await page.locator('#tableMenu').isVisible(), false); await provjeri(page);
+});
+
+await tok('tablica: mjesto iznad i ispod, stil i crtež u ćeliji', async (page) => {
+  await page.locator('#editor').click(); await tablica(page); await page.keyboard.type('a');
+  await page.keyboard.press('Home'); await page.keyboard.press('ArrowUp'); await page.keyboard.type('Iznad');
+  assert.match(await body(page), /^<p>Iznad<\/p><table><tbody><tr><th>a<\/th>/);
+  await page.locator('#editor th').first().click(); await page.locator('#quote').click(); await page.locator('[data-cmd=insertUnorderedList]').click();
+  assert.match(await body(page), /<tr><th>a<\/th>/, 'popis i citat ne razbijaju tablicu');
+  await page.keyboard.press('ControlOrMeta+A'); await page.locator('#editor th').first().click(); await page.keyboard.press('Shift+Home'); await boja(page, 'Boja teksta: crvena');
+  assert.match(await body(page), /<th><span data-ink="red">a<\/span><\/th>/);
+  await okvir(page, 'Primjer'); assert.match(await body(page), /<div data-box="example"><table>.*<\/table><\/div><p>/);
+  await page.evaluate(() => { Rich.insertHTML(editor, Draft.figure(1)); recordText('figure'); });
+  assert.match(await body(page), /<\/table><p><span data-fig="1"/, 'crtež ide ispod tablice');
+  await provjeri(page);
+});
+
+await tok('lijepljenje: Excel, Word, tekst s tabulatorima, boje iz Studija, nepouzdan sadržaj', async (page) => {
+  const novo = () => page.evaluate(() => { useDoc(newDoc(false), 'text'); focusSaved(); });
+  await novo(); await page.keyboard.type('Prije');
+  await zalijepi(page, `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><style>td{mso-number-format:General}</style></head><body><!--StartFragment-->
+    <table border=0 style='border-collapse:collapse'><col width=64><tr height=20><td class=xl65 colspan=2 onclick="x()">Mjera <b>1</b></td><td>3,5</td></tr>
+    <tr><td rowspan=2>a &amp; b</td><td>  1 </td><td><img src=x onerror="document.title='pao'">2</td></tr><tr><td></td><td>4</td></tr></table><!--EndFragment--></body></html>`, 'x');
+  assert.deepEqual(await mreza(page), ['Mjera <b>1</b>|/|3,5', 'a &amp; b|1|2', '/|/|4']);
+  assert.match(await body(page), /^<p>Prije<\/p><table>.*<\/table><p><br><\/p>$/);
+  // u ćeliju: vrijednosti se upisuju od nje nadalje, tablica raste
+  await page.locator('#editor td').last().click(); await zalijepi(page, '', '7\t8\n9\t10\n');
+  assert.deepEqual(await mreza(page), ['Mjera <b>1</b>|/|3,5|/', 'a &amp; b|1|2|/', '/|/|7|8', '/|/|9|10']); await provjeri(page);
+  // Word: odlomci oko tablice, više odlomaka u ćeliji, zaglavlje
+  await novo(); await zalijepi(page, `<div class=WordSection1><h1 style='x'>Naslov</h1><p class=MsoNormal>Uvod <span style='mso-x:1'>tekst</span><o:p></o:p></p><table class=MsoTableGrid><thead><tr><th><p>Tvar</p></th><th><p>M</p></th></tr></thead><tr><td><p>H2O</p><p>voda</p></td><td><p>18<o:p>&nbsp;</o:p></p></td></tr></table><p>Kraj</p></div>`, 'x');
+  assert.equal(await body(page), '<h1>Naslov</h1><p>Uvod tekst</p><table><tbody><tr><th>Tvar</th><th>M</th></tr><tr><td>H2O<br>voda</td><td>18</td></tr></tbody></table><p>Kraj</p>');
+  // boje i okvir iz druge bilješke; nepoznata imena otpadaju
+  await novo(); await zalijepi(page, '<span data-ink="red" style="color:blue">Pojam</span> <mark data-mark="zlo">a</mark>', 'x'); assert.equal(await body(page), '<p><span data-ink="red">Pojam</span> a</p>');
+  await page.keyboard.type('!'); assert.match(await body(page), /a!<\/p>$|!<\/p>$/);
+  await zalijepi(page, '<div data-box="exam"><p>Pitanje</p></div>', 'x'); assert.match(await body(page), /<div data-box="exam"><p>Pitanje<\/p><\/div><p><br><\/p>$/);
+  // običan kôd s uvlakom ostaje tekst, prevelika tablica također
+  await novo(); await zalijepi(page, '', '\tif (a)\n\treturn;'); assert.doesNotMatch(await body(page), /table/);
+  await novo(); await zalijepi(page, '', Array(201).fill('a\tb').join('\n')); assert.doesNotMatch(await body(page), /table/); assert.match(await page.locator('#toast').textContent(), /najviše 200 redaka/);
+  assert.notEqual(await page.title(), 'pao'); await provjeri(page);
+});
+
+await tok('tablica: ponovno otvaranje, reprodukcija, pretraga, ispis, Word, paket', async (page) => {
+  await page.locator('#editor').click(); await zalijepi(page, '<table><tr><th>Uzorak</th><th>pH</th></tr><tr><td>kiša</td><td>5,6</td></tr></table>', 'x');
+  const b = await body(page); await saved(page);
+  assert.equal(await page.evaluate(() => { seekTo(timeline.end); return textFrame.innerHTML.replace(/<span class="cursor".*?<\/span>/, ''); }), b); await page.evaluate(() => toEdit());
+  const id = await page.evaluate(() => doc.id); await page.reload(); await waitStorage(page);
+  assert.deepEqual(await page.evaluate((k) => { if (dialog.open) close(); useDoc(docs.get(k), 'text'); return [doc.body, doc.schemaVersion, Devices8.versionOf(doc), Versions.filterNotes([doc], 'kisa').length]; }, id), [b, 14, 3, 1]);
+  await page.evaluate(() => findInNote()); await page.locator('.findNote input').fill('kiša'); assert.equal((await page.locator('.jumpText').allTextContents()).join(), 'kiša 5,6'); await page.evaluate(() => close());
+  await page.emulateMedia({ media: 'print' });
+  assert.deepEqual(await page.evaluate(() => { dispatchEvent(new Event('beforeprint')); const t = document.querySelector('#print13 table'), s = getComputedStyle(t.querySelector('td')); return [t.rows.length, s.borderTopStyle, getComputedStyle(t).display]; }), [2, 'solid', 'table']);
+  await page.evaluate(() => dispatchEvent(new Event('afterprint'))); await page.emulateMedia({ media: null });
+  await page.locator('#transfer').click(); assert.match(await page.locator('#dialog .para').first().textContent(), /Uzorak \| pH; kiša \| 5,6/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi DOCX' }).click()]);
+  assert.match(readFileSync(await dl.path(), 'utf8'), /<w:tbl>.*kiša.*<\/w:tbl><w:p>/); await page.evaluate(() => close());
+  assert.deepEqual(await page.evaluate(async () => { await Ucitavanje.treba('izvoz'); return Izvoz12.sections(doc.body)[0].paragraphs; }), [{ style: 'p', text: 'Uzorak | pH' }, { style: 'p', text: 'kiša | 5,6' }]);
+  // čitač zaslona vidi tablicu, zaglavlja i ćelije
+  const cdp = await page.context().newCDPSession(page); const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  for (const role of ['table', 'columnheader', 'cell']) assert.ok(nodes.some((n) => !n.ignored && n.role?.value === role), role);
+});
+
 await tok('nepouzdana oznaka: Draft.clean zadržava samo imena s popisa', async (page) => {
   const r = await page.evaluate(() => {
     const t = new DOMParser().parseFromString('<p><span data-ink="red" style="position:fixed" onclick="x()">a</span><span data-ink="evil">b</span><mark>c</mark><mark data-mark="pink"><img src=x onerror=x>d</mark></p>' +
@@ -165,6 +259,15 @@ for (const [naziv, options] of [['320', { viewport: { width: 320, height: 640 },
     const box = await page.locator('#colors14').boundingBox(), { width, height } = options.viewport;
     assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, JSON.stringify(box));
     for (const b of await page.locator('.swatch14').all()) { const r = await b.boundingBox(); assert.ok(Math.min(r.width, r.height) >= (options.hasTouch ? 44 : 40), JSON.stringify(r)); assert.ok(r.x >= box.x && r.x + r.width <= box.x + box.width + .5); }
+    await page.keyboard.press('Escape');
+    // široka tablica pomiče se unutar sebe, a ploče „Umetni” i „Uredi tablicu” stanu na zaslon
+    await page.evaluate(() => { editor.focus(); const r = document.createRange(); r.selectNodeContents(editor); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); });
+    for (const [gumb, ploca] of [['#insertMenu', '#insert14'], ['#tableMenu', '#table14']]) {
+      await page.locator(gumb).scrollIntoViewIfNeeded(); await press(page.locator(gumb)); const p = await page.locator(ploca).boundingBox();
+      assert.ok(p.x >= 0 && p.x + p.width <= width && p.y + p.height <= height, ploca + JSON.stringify(p));
+      if (ploca === '#table14') { for (let i = 0; i < 5; i++) await press(page.locator('#table14').getByRole('button', { name: 'Stupac desno' })); await page.screenshot({ path: join(out, `tekst_tablica_${naziv.replace(' ', '-')}.png`) }); await page.keyboard.press('Escape'); }
+      else await press(page.locator(ploca).getByRole('button', { name: 'Tablica' }));
+    }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && $('scrollText').scrollWidth <= $('scrollText').clientWidth), true, 'vodoravno prelijevanje');
     if (naziv.includes('svijetlo')) assert.equal(await page.locator('#editor [data-box]').first().evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(234, 241, 251)');
     assert.deepEqual(await page.evaluate(KONTRAST), []);

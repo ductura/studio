@@ -107,7 +107,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #print13 h2{font-size:14pt;margin:18pt 0 6pt}
  #print13 img{display:block;max-width:100%;max-height:22cm;margin:8pt 0;break-inside:avoid}
  #print13 :is([data-ink],[data-mark],[data-box]){-webkit-print-color-adjust:exact;print-color-adjust:exact}
- #print13 [data-box]{break-inside:avoid}
+ #print13 :is([data-box],tr){break-inside:avoid}
  #print13 blockquote{margin:8pt 0 8pt 12pt;padding-left:10pt;border-left:2pt solid var(--c-999999)}
  @page{margin:18mm}
 }

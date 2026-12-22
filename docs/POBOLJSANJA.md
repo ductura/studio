@@ -975,7 +975,9 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** L
 
-Stanje, dio 1 (boje, marker, okviri): u bilješku se spremaju samo imena s popisa u `Draft`, a boje su u `tokens.css` s izračunatim kontrastom od najmanje 4,5 : 1 na svakoj podlozi, u tamnom i svijetlom prikazu i u ispisu (`test/tekst14.test.mjs`). Bilješka s novim oznakama nosi inačicu rječnika 13, pa je starija aplikacija ostavlja netaknutu ([MODEL-PODATAKA.md](MODEL-PODATAKA.md), 4.1). U paketu .ductura ostaje samo tekst, a naslov okvira je zaseban odlomak; prikaz boja u Ducturi tražio bi promjenu na strani primatelja. Tijek kroz cijelu aplikaciju provjerava `test/e2e/tekst.mjs`. Tablice, formule, popis za označavanje, slika uz tekst i predlošci dolaze u sljedećim dijelovima.
+Stanje, dio 1 (boje, marker, okviri): u bilješku se spremaju samo imena s popisa u `Draft`, a boje su u `tokens.css` s izračunatim kontrastom od najmanje 4,5 : 1 na svakoj podlozi, u tamnom i svijetlom prikazu i u ispisu (`test/tekst14.test.mjs`). Bilješka s novim oznakama nosi inačicu rječnika 13, pa je starija aplikacija ostavlja netaknutu ([MODEL-PODATAKA.md](MODEL-PODATAKA.md), 4.1). U paketu .ductura ostaje samo tekst, a naslov okvira je zaseban odlomak; prikaz boja u Ducturi tražio bi promjenu na strani primatelja. Tijek kroz cijelu aplikaciju provjerava `test/e2e/tekst.mjs`.
+
+Stanje, dio 2 (tablice): umetanje iz ploče „Umetni”, redci i stupci, zaglavlje, kretanje tipkom Tab i lijepljenje iz Excela i Worda (najviše 200 redaka i 20 stupaca; spojene ćelije se razdvajaju). Lijepi se samo ono što prođe `Draft.clean`. Inačica rječnika je 14. U Wordu je prava tablica, a u paketu svaki redak jedan odlomak. Formule, popis za označavanje, slika uz tekst i predlošci dolaze u sljedećim dijelovima.
 
 ## Redoslijed rada u valovima
 

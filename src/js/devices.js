@@ -4,9 +4,9 @@ const Devices8=(()=>{
  // Kod šifrirane kopije: 20 znakova iz abecede bez sličnih znakova (32 znaka, 5 bita po znaku, 100 bita).
  const ALPHA='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
  const MAGIC7='DUCTURA7',MAGIC8='DUCTURA8',ITER7=310000,ITER8=600000,HEAD8=42;
- // Header version 2 is the same container holding a note with colours or boxes (text vocabulary 13). An older app reads the
+ // Header version 2 is the same container holding a note with colours or boxes (text vocabulary 13), version 3 one with tables (14). An older app reads the
  // version before asking for the code and says that a newer Studio made the copy.
- const TOP8=2,versionOf=d=>Math.max(1,Draft.version(d)-11);
+ const TOP8=3,versionOf=d=>Math.max(1,Draft.version(d)-11);
  function passcode(){
    const bytes=new Uint8Array(20);crypto.getRandomValues(bytes);
    let pass='';for(const n of bytes)pass+=ALPHA[n&31];

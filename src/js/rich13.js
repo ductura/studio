@@ -4,7 +4,8 @@
 // so nothing depends on the browser's native undo stack. The only legacy call left is copy(), which is the
 // last-resort clipboard fallback and has no Range-based equivalent.
 const Rich=(()=>{
- const BLOCK=new Set(['P','DIV','H1','H2','H3','LI','BLOCKQUOTE','UL','OL']);
+ const BLOCK=new Set(['P','DIV','H1','H2','H3','LI','BLOCKQUOTE','UL','OL','TABLE','TBODY','TR','TD','TH']);
+ const isCell=n=>/^T[DH]$/.test(n?.nodeName||'');
  const MARKS={bold:{tags:['B','STRONG'],make:'b'},italic:{tags:['I','EM'],make:'i'},underline:{tags:['U'],make:'u'}};
  const INLINE=new Set(['B','I','U','STRONG','EM','SPAN','MARK']);
  // Colours (P-088): the element and the data attribute that holds a name from Draft.INKS or Draft.MARKERS.
@@ -187,7 +188,7 @@ const Rich=(()=>{
      else if(c.nodeName==='UL'||c.nodeName==='OL'){
        const items=[...c.children].filter(l=>l.nodeName==='LI');
        out.push(...items.filter(l=>r.collapsed?l.contains(r.startContainer):overlaps(r,l)));
-     }else out.push(c);
+     }else if(c.nodeName!=='TABLE')out.push(c);
    }
    return out;
  }
@@ -307,8 +308,8 @@ const Rich=(()=>{
  function settle(r,root){
    if(r.startContainer!==root||!r.collapsed)return;
    const prev=root.childNodes[r.startOffset-1],next=root.childNodes[r.startOffset];
-   if(next&&next.nodeType===1&&BLOCK.has(next.nodeName)&&!/^[UO]L$/.test(next.nodeName))r.setStart(next,0);
-   else if(prev&&prev.nodeType===1&&BLOCK.has(prev.nodeName)&&!/^[UO]L$/.test(prev.nodeName)){
+   if(next&&next.nodeType===1&&BLOCK.has(next.nodeName)&&!/^(?:[UO]L|TABLE)$/.test(next.nodeName))r.setStart(next,0);
+   else if(prev&&prev.nodeType===1&&BLOCK.has(prev.nodeName)&&!/^(?:[UO]L|TABLE)$/.test(prev.nodeName)){
      const k=prev.childNodes.length;r.setStart(prev,k&&prev.lastChild.nodeName==='BR'?k-1:k);
    }
    r.collapse(true);
@@ -316,7 +317,7 @@ const Rich=(()=>{
  // Splits the block at the caret, like Enter; marks are carried over to the new block.
  function splitBlock(r,root){
    const b=blockOf(r.startContainer,root);
-   if(!b){const br=document.createElement('br');r.insertNode(br);r.setStartAfter(br);r.collapse(true);return;}
+   if(!b||isCell(b)){const br=document.createElement('br');r.insertNode(br);r.setStartAfter(br);r.collapse(true);return;}
    const tail=document.createRange();tail.setStart(r.startContainer,r.startOffset);tail.setEnd(b,b.childNodes.length);
    const frag=tail.extractContents();
    const nb=document.createElement(/^H[123]$/.test(b.nodeName)?'p':b.nodeName);
@@ -336,16 +337,24 @@ const Rich=(()=>{
    const frame=blockOf(r.startContainer,root);if(isBox(frame)){moved.clear();const p=points(r);wrapLoose(frame);restore(r,p);}
    String(text).replace(/\r\n?/g,'\n').split('\n').forEach((line,i)=>{
      if(i)splitBlock(r,root);
+     // A line break at the end of a cell shows only when another one follows it.
+     if(i&&isCell(frame)){
+       const rest=document.createRange();rest.selectNodeContents(frame);rest.setStart(r.startContainer,r.startOffset);
+       if(!rest.toString()&&!rest.cloneContents().querySelector('br'))frame.append(document.createElement('br'));
+     }
      if(line){const t=document.createTextNode(line);r.insertNode(t);r.setStartAfter(t);r.collapse(true);}
    });
    const b=blockOf(r.startContainer,root);
-   if(b&&b.lastChild.nodeName==='BR'&&b.lastChild.previousSibling&&b.textContent)b.lastChild.remove();
+   if(b&&!isCell(b)&&b.lastChild.nodeName==='BR'&&b.lastChild.previousSibling&&b.textContent)b.lastChild.remove();
    select(r);reveal(r);return true;
  }
  // Trusted markup only (the app's own figure placeholder); parsed inertly.
  function insertHTML(root,html){
    const r=rangeIn(root);if(!r)return false;
    r.deleteContents();settle(r,root);
+   // A drawing does not fit into a cell: it goes below the table.
+   const table=blockOf(r.startContainer,root)?.closest('table');
+   if(table){after(table);r.setStart(table.nextElementSibling,0);r.collapse(true);}
    const t=document.createElement('template');t.innerHTML=html;
    const last=t.content.lastChild;if(!last)return false;
    r.insertNode(t.content);r.setStartAfter(last);r.collapse(true);
