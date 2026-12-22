@@ -10,8 +10,11 @@ const uniq=(a,t)=>a.sort((x,y)=>x-y).filter((x,i)=>!i||x-a[i-1]>t);
 function bind(raw,values={}){
  for(const [k,v] of Object.entries(values))if(k!=='x')raw=I().substitute(raw,k,I().literal(v));
  const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);
- return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x})};
+ // unsure: the value may as well be undefined (a denominator inside its own rounding error) or both terms have underflowed
+ return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300;}};
 }
+// Sign of g at x: ±1, 0 when the value is inside its rounding error, null when it is undefined or cannot be told from undefined.
+const signOf=(g,x)=>{const v=g.f(x);return Number.isNaN(v)?null:Math.abs(v)>g.noise(x)?Math.sign(v):g.unsure(x)?null:0;};
 // Rational number with a small denominator next to v (continued fraction), or null.
 function rational(v,max=1000,tol=1e-12){
  let a=Math.floor(v),p0=1,q0=0,p=a,q=1,r=v-a;
@@ -24,11 +27,13 @@ function rational(v,max=1000,tol=1e-12){
 }
 // ---------- zeros ----------
 const GRID=1200;
-// Zeros of g on [a,b]: single points and whole intervals where g is 0. extra are points that must be in the grid.
-function roots(g,a,b,extra=[],banned=[]){
- const step=(b-a)/GRID,xs=uniq([...Array.from({length:GRID+1},(_,i)=>a+i*step),b,...extra.filter(x=>x>=a&&x<=b)],0);
- const no=new Set(banned),sign=x=>{if(no.has(x))return null;const v=g.f(x);return Number.isNaN(v)?null:Math.abs(v)<=g.noise(x)?0:Math.sign(v);};
- const points=[],spans=[];let last=null,zero=[],prior=null;
+// Zeros of g on [a,b]: single points and whole intervals where g is 0. extra are points that must be in the grid, stops are
+// breaks {x, kind, defined}: the grid is refined towards them, because a zero may lie between a pole and the next grid point.
+function roots(g,a,b,extra=[],stops=[]){
+ const step=(b-a)/GRID,beside=stops.filter(q=>q.kind!=='smooth').flatMap(q=>Array.from({length:24},(_,i)=>q.x+(i%2?1:-1)*step*4**-(1+(i>>1))));
+ const xs=uniq([...Array.from({length:GRID+1},(_,i)=>a+i*step),b,...[...extra,...beside].filter(x=>x>=a&&x<=b)],0);
+ const no=new Set(banned(stops)),gone=x=>stops.some(q=>q.x===x||!q.defined&&near(q.x,x,1e-12)),sign=x=>no.has(x)?null:signOf(g,x);
+ const points=[],spans=[],unsure=[];let last=null,zero=[],prior=null,broken=false;
  const zeroEnd=(z,o)=>{ // end of an interval of zeros, between a zero z and a point o where g is not 0
   if(o===null||o===undefined)return z;
   for(let i=0;i<60;i++){const m=(z+o)/2;if(m===z||m===o)break;if(sign(m)===0)z=m;else o=m;}
@@ -48,7 +53,7 @@ function roots(g,a,b,extra=[],banned=[]){
  const flush=(x,s)=>{
   if(!zero.length)return false;
   if(zero.length>3&&zero.at(-1)-zero[0]>2.5*step)spans.push([zeroEnd(zero[0],prior),zeroEnd(zero.at(-1),x)]);
-  else{
+  else if(!broken){ // zeros up to a point where g is undefined are its rounding error, not zeros of g
    const cross=last&&s&&last[1]*s<0?bisect(last[0],x,last[1]):null;
    points.push(cross??zero.reduce((p,q)=>Math.abs(g.f(q))<Math.abs(g.f(p))||extra.includes(q)&&g.f(q)===g.f(p)?q:p));
   }
@@ -56,14 +61,22 @@ function roots(g,a,b,extra=[],banned=[]){
  };
  for(const x of xs){
   const s=sign(x);
-  if(s===null){flush(x);last=null;prior=x;continue;}
+  if(s===null){
+   const lost=!Number.isNaN(g.f(x)),stop=lost||gone(x);if(lost&&!no.has(x))unsure.push(x);
+   broken||=stop;flush(x);last=null;prior=x;broken=stop;continue;
+  }
   if(s===0){zero.push(x);continue;}
-  if(!flush(x,s)&&last&&last[1]*s<0){const r=bisect(last[0],x,last[1]);if(r!==null)points.push(r);}
+  const found=flush(x,s);broken=false;
+  if(!found&&last&&last[1]*s<0){const r=bisect(last[0],x,last[1]);if(r!==null)points.push(r);}
   last=[x,s];prior=x;
  }
  flush();
- const snap=x=>{const q=rational(x);if(!q)return x;const r=q[0]/q[1];return Math.abs(g.f(r))<=Math.max(Math.abs(g.f(x)),g.noise(r))?r:x;};
- return {points:uniq(points.map(snap),1e-11*(b-a)),spans};
+ const snap=x=>{
+  // a multiple zero of an expanded polynomial is blurred: take the simple fraction beside x when g cannot be told from 0 all the way there
+  const p=rational(x,60,1e-3),s=p&&p[0]/p[1];if(p&&s>=a&&s<=b&&sign(s)===0&&sign((x+s)/2)===0)return s;
+  const q=rational(x);if(!q)return x;const r=q[0]/q[1];return Math.abs(g.f(r))<=Math.max(Math.abs(g.f(x)),g.noise(r))?r:x;
+ };
+ return {points:uniq(points.map(snap),1e-11*(b-a)),spans,unsure};
 }
 // ---------- limits ----------
 // Drops digits below the error, so that 0,49999999999 with error 1e-10 is stored as 0,5.
@@ -108,12 +121,12 @@ const limit=(raw,values,c,side)=>{const g=bind(raw,values),x=h=>Number.isFinite(
 // {x, kind, y, left, right, defined}; kind: pole, hole, jump, edge, point, wild (limit not established), smooth (only a possible corner)
 function breaks(g,a,b){
  const map=new Map(),seen=new Set();
- for(const {e,open} of I().singular(g.raw)){
+ for(const {e,open} of I().singular(g.raw).reverse()){ // inner expressions first: their breaks refine the search in the outer ones
   if(!I().symbols(e).has('x'))continue;
   const key=I().plain(e)+open;if(seen.has(key))continue;seen.add(key);
   const u=bind(e);let stationary=[];
   try{stationary=roots(bind(I().derivative(e).raw),a,b).points;}catch{/* touching zeros then depend on the grid */}
-  const z=roots(u,a,b,stationary);
+  const z=roots(u,a,b,stationary,[...map.values()].map(q=>({x:q.x,defined:true})));
   for(const x of [...z.points,...z.spans.flat()].slice(0,400)){
    const key=x.toPrecision(12),o=map.get(key)||{x,open:false,exact:false};
    o.open||=open;o.exact||=u.f(x)===0;map.set(key,o);
@@ -135,36 +148,40 @@ function breaks(g,a,b){
 const banned=list=>list.filter(q=>!q.defined).map(q=>q.x);
 // ---------- full study on [a,b] ----------
 function study(raw,values,a,b){
- const g=bind(raw,values),stops=breaks(g,a,b),xs=stops.map(q=>q.x),dead=banned(stops),out={g,a,b,breaks:stops,warnings:[]};
+ const g=bind(raw,values),stops=breaks(g,a,b),xs=stops.map(q=>q.x),out={g,a,b,breaks:stops,warnings:[]};
  let d1=null,d2=null;
  try{d1=bind(I().derivative(g.raw).raw);d2=bind(I().derivative(g.raw,'x',2).raw);}catch(e){if(!(e instanceof I().MathError))throw e;out.warnings.push('Derivacija je preduga, pa ekstremi i točke infleksije nisu izračunati.');}
  // derivatives count only where the function itself is defined
  const only=d=>d&&{...d,f:x=>Number.isNaN(g.f(x))?NaN:d.f(x)};
  d1=only(d1);d2=only(d2);out.d1=d1;out.d2=d2;
- const bends=d2?roots(d2,a,b,xs,dead):{points:[],spans:[]},turns=d1?roots(d1,a,b,[...xs,...bends.points],dead):{points:[],spans:[]};
- const z=roots(g,a,b,[...xs,...turns.points],dead);
- const ends=stops.filter(q=>q.defined&&(q.kind==='edge'||q.kind==='smooth')&&Math.abs(q.y)<1e-9&&!z.points.some(x=>near(x,q.x)));
+ const bends=d2?roots(d2,a,b,xs,stops):{points:[],spans:[]},turns=d1?roots(d1,a,b,[...xs,...bends.points],stops):{points:[],spans:[]};
+ const z=roots(g,a,b,[...xs,...turns.points],stops);
+ const ends=stops.filter(q=>q.defined&&(q.kind==='edge'||q.kind==='smooth')&&q.y===0&&!z.points.some(x=>near(x,q.x)));
  out.zeros=[...z.points,...ends.map(q=>q.x)].filter(x=>!z.spans.some(q=>x>=q[0]-1e-9&&x<=q[1]+1e-9)).sort((p,q)=>p-q);out.zeroSpans=z.spans;
  if(stops.some(q=>q.kind==='wild'))out.warnings.push('Oko x = '+number(stops.find(q=>q.kind==='wild').x)+' ponašanje funkcije ne mogu pouzdano odrediti, pa popisi ondje mogu biti nepotpuni.');
+ const doubt=z.unsure.find(x=>!stops.some(q=>near(x,q.x,1e-4)));
+ if(doubt!==undefined)out.warnings.push('Oko x = '+number(doubt)+' ne mogu razlikovati nultočku od pogreške zaokruživanja, pa popis nultočki ondje može biti nepotpun.');
  const walls=stops.filter(q=>q.kind!=='smooth').map(q=>q.x);
  // sign of d just left and right of x: the closest points where rounding does not hide it, well before the next special point
  const sides=(d,x,list)=>{
   const top=Math.min(.004*(b-a),...list.filter(q=>!near(q,x,1e-12)).map(q=>Math.abs(q-x)/3));let s=[0,0];
-  for(let gap=top/4096;gap<=top&&!(s[0]&&s[1]);gap*=4)s=[x-gap,x+gap].map(q=>{const v=d.f(q);return Number.isNaN(v)||Math.abs(v)<=d.noise(q)?0:Math.sign(v);});
+  for(let gap=top/4096;gap<=top&&!(s[0]&&s[1]);gap*=4)s=[x-gap,x+gap].map(q=>signOf(d,q)||0);
   return s;
  };
+ let hidden=false;
  const corner=stops.filter(q=>q.kind==='smooth').map(q=>q.x),signs=(d,points)=>{
   if(!d)return [];
   const cut=uniq([a,b,...points,...walls,...corner],1e-12*(b-a)),list=[];
   for(let i=1;i<cut.length;i++){
-   const l=cut[i-1],r=cut[i],v=[.31,.5,.73].map(t=>l+(r-l)*t).map(q=>{const y=d.f(q);return Number.isNaN(y)?null:Math.abs(y)<=d.noise(q)?0:Math.sign(y);});
-   if(v.some(q=>q===null))continue;
+   const l=cut[i-1],r=cut[i],v=[.31,.5,.73].map(t=>l+(r-l)*t).map(q=>signOf(d,q));
+   if(v.some(q=>q===null)){hidden||=[.31,.5,.73].filter((t,j)=>v[j]===null&&!Number.isNaN(g.f(l+(r-l)*t))).length>1;continue;}
    const s=v[0]===v[1]&&v[1]===v[2]?v[0]:0,p=list.at(-1);
    if(p&&p.s===s&&p.r===l&&!walls.some(w=>near(w,l,1e-12)))p.r=r;else list.push({l,r,s});
   }
   return list;
  };
  out.monotone=signs(d1,turns.points);out.bend=signs(d2,bends.points);
+ if(hidden)out.warnings.push('Derivacija je na dijelu prikaza prevelika ili premala za račun, pa popisi ondje nisu potpuni. Suzi prikaz po osi x.');
  // a function that turns between two grid points would silently lose some of its extrema: check the signs at other points
  for(let i=0,q=.5;d1&&i<400;i++){
   q=(q+.6180339887498949)%1;const x=a+(b-a)*q,m=out.monotone.find(o=>x>o.l&&x<o.r),v=d1.f(x);
@@ -235,7 +252,7 @@ function integral(raw,values,a,b){
  const cut=uniq([l,r,...stops.map(q=>q.x)],0);
  for(let i=1;i<cut.length;i++)for(let k=1;k<200;k++)if(Number.isNaN(g.f(cut[i-1]+(cut[i]-cut[i-1])*k/200)))return {error:'Funkcija nije definirana na cijelom intervalu od '+fmt(l)+' do '+fmt(r)+'.'};
  const sum=(list,f)=>{let v=0,e=0;for(let i=1;i<list.length;i++){const q=adaptive(f,list[i-1],list[i]);v+=q.v;e+=q.e;}return [v,e];};
- const [v,err]=sum(cut,g.f),z=roots(g,l,r,stops.map(q=>q.x)),s=a>b?-1:1;
+ const [v,err]=sum(cut,g.f),z=roots(g,l,r,stops.map(q=>q.x),stops),s=a>b?-1:1;
  const [area,areaErr]=sum(uniq([...cut,...z.points],0),x=>Math.abs(g.f(x)));
  return {v:s*v,err,area,areaErr};
 }

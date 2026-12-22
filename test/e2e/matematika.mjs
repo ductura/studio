@@ -46,6 +46,22 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   await field('od').fill('0'); await field('do').fill('4'); await field('do').blur();
   assert.match(await result.innerText(), /5,33333333/, '∫ od 0 do 4 iznosi −16/3');
 
+  // pol nije nultočka: popis, oznake na grafu, gumb Nultočka i sjecišta
+  const canvasText = async (f) => { await page.evaluate(() => { const p = CanvasRenderingContext2D.prototype; window.drawn = []; p.plainText ??= p.fillText; p.fillText = function (t, ...a) { window.drawn.push(t); return this.plainText(t, ...a); }; }); await f(); await page.waitForTimeout(300); return page.evaluate(() => { const p = CanvasRenderingContext2D.prototype; p.fillText = p.plainText; return window.drawn; }); };
+  const parabola = (await saved()).fns[0].s;
+  await page.getByLabel('Račun za f').selectOption({ label: 'Ispitivanje funkcije' });
+  const marks = await canvasText(async () => { await field('Izraz f').fill('(x+1)/(5x-3)'); await field('Izraz f').blur(); await page.waitForFunction(() => /x = 3\/5/.test(document.querySelector('.mat14result').innerText)); });
+  assert.match(await result.innerText(), /Nultočke\s+−1\s+Ekstremi/, 'popis nultočki');
+  assert.ok(marks.includes('x = −1') && !marks.includes('x = 0,6'), 'oznake na grafu: ' + marks.join(' | '));
+  await page.getByLabel('Račun za f').selectOption({ label: 'Točka i tangenta' });
+  for (const start of ['-5', '0']) { await field('x').fill(start); await field('x').blur(); await page.getByRole('button', { name: 'Nultočka', exact: true }).click(); await until((r) => r.x === -1, 'gumb Nultočka'); }
+  const second = (await saved()).fns[1].s; await field('Izraz g').fill('2'); await field('Izraz g').blur();
+  await page.getByLabel('Račun za f').selectOption({ label: 'Sjecišta grafova' });
+  await page.waitForFunction(() => /\(7\/9 ≈ 0,777778; 2\)/.test(document.querySelector('.mat14result').innerText));
+  assert.doesNotMatch(await result.innerText(), /3\/5|· 10/, 'pol nije sjecište');
+  await field('Izraz g').fill(second); await field('Izraz g').blur(); await field('Izraz f').fill(parabola); await field('Izraz f').blur();
+  await page.getByLabel('Račun za f').selectOption({ label: 'Određeni integral' });
+
   // povlačenje pomiče graf, kotačić ili dva prsta mijenjaju mjerilo, poništavanje vraća
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 4, before = (await saved()).view;

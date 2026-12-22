@@ -1,0 +1,63 @@
+// Nultočke uz polove, rupe i skokove. Točni odgovori za slučajne racionalne funkcije su iz SymPyja:
+// test/pomocno/racionalne14.py ih ispisuje u test/fixtures/racionalne14.json.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadModules } from './pomocno/moduli.mjs';
+
+const { izraz14: I, analiza14: A } = loadModules().exports;
+const P = Math.PI, HOME = [-10, 10];
+const study = (s, [a, b] = HOME) => A.study(I.parse(s), {}, a, b);
+const near = (got, want, tol) => got.length === want.length && got.every((v, i) => Math.abs(v - want[i]) <= tol * Math.max(1, Math.abs(want[i])));
+
+test('nultočke: pol i rupa nisu nultočke, a prave se ne gube', () => {
+  const cases = [
+    // pol koji u binarnom zapisu nije točan
+    ['1/(3x-1)', []], ['(x+1)/(5x-3)', [-1]], ['(x^2-1)/(3x-1)', [-1, 1]], ['(x^2-4)/(2x-1)', [-2, 2]], ['1/x', []], ['(3x-1)^(-2)', []], ['(3x-1)^(-0,5)', []],
+    ['1/(3x-1) - 1/(5x-3)', [1]], ['sqrt(3x-1)/(3x-1)', []], ['|3x-1|/(3x-1)', []], ['1/ln(3x)', []], ['(x+1)/(5x-3) - 2', [7 / 9]],
+    ['1/cos x', [], [-2 * P, 2 * P]], ['1/sin x', [], [-2 * P, 2 * P]], ['tg(x) - 1', [-7, -3, 1, 5].map((k) => k * P / 4), [-2 * P, 2 * P]], ['tg x', [-2, -1, 0, 1, 2].map((k) => k * P), [-2 * P, 2 * P]],
+    // rupa nije u domeni, ni kad je limes u njoj 0
+    ['(x^2-1)/(x-1)', [-1]], ['(9x^2-1)/(3x-1)', [-1 / 3]], ['(9x^2-6x+1)/(3x-1)', []], ['(3x-1)^2/(3x-1)', []], ['(x-1/3)^4/(x-1/3)^2', []], ['log(3x-1)/(3x-2)', []], ['(9x^3-24x^2-539x-1210)/(15x^4+85x^3+185x^2+425x+550)', [10]],
+    // nultočka između pola i susjedne točke mreže
+    ['(x-0,005)/x', [.005]], ['(x-0,0000001)/x', [1e-7]], ['1/x + 1000', [-.001]], ['(x-0,334)/(3x-1)', [.334]], ['(3x-1,00001)/(3x-1)', [1.00001 / 3]], ['(2x^3-4x^2-5x+4)/(3x^2+5x-4)', [-1.2564880255520656, .5989528218678731, 2.657535203684193]],
+    // višestruke, iracionalne, na rubu domene i u šiljku
+    ['(3x-1)^2', [1 / 3]], ['(3x-1)^3', [1 / 3]], ['27x^3-27x^2+9x-1', [1 / 3]], ['(x^2-2)/(3x-1)', [-Math.SQRT2, Math.SQRT2]], ['10^-20 (x^2-2)', [-Math.SQRT2, Math.SQRT2]],
+    ['sqrt(3x-1)', [1 / 3]], ['cbrt(3x-1)', [1 / 3]], ['|3x-1|', [1 / 3]], ['ln(3x-1)', [2 / 3]], ['ln|3x-1|', [0, 2 / 3]], ['10^-10 + sqrt x', []],
+    ['ako(x<2; x-1/3; 1/(3x-1))', [1 / 3]], ['ako(x<1/3; 1/(3x-1); x-2)', [2]], ['e^x - 2', [Math.LN2], [-1000, 1000]],
+    ['(x-1,2)(x-1,2003)', [1.2, 1.2003]], ['x^3-12x^2+48x-64', [4]], ['(x^3-12x^2+48x-64)/(3x-1)', [4]],
+    // vrlo mala vrijednost nije nula
+    ['e^(1/x)', [], [-.1, .1]], ['e^(-x^2)', [], [-100, 100]], ['x e^(-x)', [0], [-10, 1000]], ['1/(1+e^x)', [], [-1000, 1000]],
+  ];
+  for (const [s, want, view] of cases) {
+    const q = study(s, view);
+    assert.ok(near([...q.zeros], want, 1e-8), `${s}: ${[...q.zeros]} umjesto ${want}`);
+    assert.equal(q.zeroSpans.length, 0, `${s}: interval nultočaka`);
+  }
+  for (const [s, l, r] of [['max(0; 1/(3x-1))', -10, 1 / 3], ['max(0; x)/x', -10, 0], ['ako(x<0; 0; x)', -10, 0]]) assert.ok(near([...study(s).zeroSpans.flat()], [l, r], 1e-8), s);
+});
+
+test('nultočke: nesiguran rezultat se navodi kao nesiguran', () => {
+  const q = study('e^(-x)-e^(-2x)', [-1, 1000]); // iznad x = 745 oba su člana premala za double
+  assert.deepEqual([...q.zeros], [0]); assert.equal(q.zeroSpans.length, 0);
+  assert.match(q.warnings.join(' '), /ne mogu razlikovati nultočku/);
+  assert.match(study('1/(1+e^x)', [-1000, 1000]).warnings.join(' '), /Derivacija je na dijelu prikaza/);
+  for (const s of ['1/(3x-1)', '(9x^2-6x+1)/(3x-1)', 'x^x', 'tg x', 'e^x-2']) assert.equal(study(s).warnings.length, 0, s);
+  const m = study('e^(-x^2)', [-100, 100]); assert.deepEqual([m.monotone, m.bend].map((l) => [...l].map((p) => p.s)), [[1, -1], [1, -1, 1]]);
+});
+
+test('540 racionalnih funkcija: nultočke, polovi, rupe, ekstremi i infleksije kao u SymPyju', () => {
+  const rows = JSON.parse(readFileSync(new URL('./fixtures/racionalne14.json', import.meta.url), 'utf8')), wrong = [];
+  assert.equal(rows.length, 540);
+  let warned = 0;
+  for (const [s, a, b, ...want] of rows) {
+    const q = study(s, [a, b]), at = (k) => [...q.breaks].filter((o) => o.kind === k).map((o) => o.x), pt = (l) => [...l].map((p) => p.x);
+    // a pole that cannot be established is announced; everything else must still hold
+    const wild = q.breaks.some((o) => o.kind === 'wild'); if (wild) { warned++; assert.ok(q.warnings.length, s); }
+    for (const [i, name, got] of [[0, 'nultočke', [...q.zeros]], [1, 'polovi', at('pole')], [2, 'rupe', at('hole')], [3, 'ekstremi', pt(q.extrema)], [4, 'infleksije', pt(q.inflections)]]) {
+      if (wild && i) continue;
+      if (!near(got, want[i], 1e-6)) wrong.push(`${s} na [${a}, ${b}], ${name}: ${got} umjesto ${want[i]}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(warned < 90, `${warned} funkcija bez utvrđenog pola`);
+});
