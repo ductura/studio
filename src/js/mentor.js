@@ -138,7 +138,8 @@ function demoMentor9(){
  showMentor9(d,{index:4,example:true});
 }
 function showMentor9(d,options={}){
- const log=Mentor9.adopt(d);
+ d=Kartice13.view(d,Mentor9.adopt);
+ let log=d.mentoring||[];
  if(!log.length){mentorIntro9(d);return;}
  const example=!!options.example;
  const area=modal('Tijek mentorstva','mentor9');
@@ -266,7 +267,7 @@ function showMentor9(d,options={}){
  }
  const anchorState=q=>q?Mentor9.state(d,q.id):'';
  function updated(message){
-   save();tabs();events=Mentor9.filtered(d,topic);build();go(events.length-1);
+   save();log=d.mentoring;tabs();events=Mentor9.filtered(d,topic);build();go(events.length-1);
    note.textContent=message;
  }
  function render(){
@@ -315,12 +316,14 @@ function showMentor9(d,options={}){
    return [wrap,buttons];
  }
  function answer(q){
+   if(Kartice13.refuse(d))return;
    const [wrap,buttons]=form('Odgovor',q);
    const input=el('textarea','',wrap);input.maxLength=2200;input.setAttribute('aria-label','Odgovor na komentar');input.placeholder='Kako ćeš doraditi rad?';
    const submit=btn9(buttons,'Spremi odgovor',()=>{if(input.value.trim()){Mentor9.reply(d,q.id,input.value);updated('Odgovor je u privatnoj povijesti.');}},'mGold9');
    submit.disabled=true;input.oninput=()=>submit.disabled=!input.value.trim();input.focus();
  }
  function linkRevision(q){
+   if(Kartice13.refuse(d))return;
    const [wrap,buttons]=form('Poveži doradu',q);
    const choices=[];
    for(const v of d.editions.slice(ver(q)))for(const [n,s] of v.slides.entries()){

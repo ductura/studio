@@ -167,7 +167,7 @@ function viewDefense(host,story,config={}){
  const entry=add('textarea',notes);entry.placeholder='Komentar za ovu fazu…';entry.maxLength=1400;entry.setAttribute('aria-label','Tekst komentara');
  const send=add('div',notes,'row');
  const place=button(send,'Dodaj komentar','',()=>{
-   if(!entry.value.trim())return;
+   if(!entry.value.trim()||config.ready&&!config.ready())return;
    if(marks.length>=150){report('Dosegnuto je 150 komentara.');return;}
    marks.push({id:newId(),slide:i,text:entry.value.trim(),x:point?.x??null,y:point?.y??null,done:false});
    selected=marks.at(-1).id;entry.value='';point=null;changed();render();
@@ -214,7 +214,7 @@ function viewDefense(host,story,config={}){
  window.addEventListener('beforeunload',preventLoss);
  selectFile.onchange=async()=>{
    try{
-     const f=selectFile.files[0];selectFile.value='';if(!f)return;if(f.size>1000000)throw Error();
+     const f=selectFile.files[0];selectFile.value='';if(!f||config.ready&&!config.ready())return;if(f.size>1000000)throw Error();
      const obj=JSON.parse(await f.text());
      if(obj.format!=='ductura-feedback-1'||obj.edition!==story.id){report('Komentari ne pripadaju ovom izdanju. Otvori prikaz koji je dobio mentor.');return;}
      if(!Array.isArray(obj.comments)||obj.comments.length>150)throw Error();

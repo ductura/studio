@@ -4,8 +4,9 @@
 // Web Locks po radu; gdje ih nema (ili preglednik ne dopušta, npr. neke file:// stranice),
 // isti dogovor ide preko BroadcastChannela. Spremanje jedne kartice javlja se ostalima,
 // koje bez nespremljenih izmjena tiho učitaju novu verziju.
-// Rad koji je ovdje samo za čitanje je zamrznut (Object.freeze): svaka izmjena, odakle god dolazi, staje prije nego što
-// promijeni memoriju, a pogreška se pretvara u poruku. Ako izmjena ipak stigne do spremanja, commit8 je sprema kao varijantu.
+// Rad koji je ovdje samo za čitanje je zamrznut: svaka izmjena, odakle god dolazi, staje prije nego što
+// promijeni memoriju, a pogreška se pretvara u poruku. Rad je cijelo vrijeme isti objekt i osvježava se na mjestu, pa
+// popis, koš ili pretraga koji su ga dohvatili ranije nikad ne drže zastarjeli, zauvijek zamrznut primjerak. Ako izmjena ipak stigne do spremanja, commit8 je sprema kao varijantu.
 const Kartice13=(()=>{
  const me=crypto.randomUUID?.()||String(Math.random());
  const held=new Map(),lost=new Set(),turns=new Map();
@@ -18,28 +19,42 @@ const Kartice13=(()=>{
  const LISTS=['strokes','edits','board'],waits=[];
  // Dijalozi koji ne prikazuju otvoreni rad: u njima nema trake, a preuzimanje rada ih ne zatvara.
  const GENERAL=['','home11','shelf','studios','examples','templates','keys13','about13','privatnost12','start13','kopija13','karantena13','prostor13','plan10'];
+ // Obrasci koji nakon preuzimanja uvijek ostaju otvoreni; ostali dijalozi samo ako je u njima upisan tekst.
+ const FORMS=['compose8','aicrtez'];
  const page=()=>dialog.open?dialog.dataset.page||'':null;
- let asked=null,late='';
+ let asked=null,late='',typed=null;
 
  // ----- zamrznut rad -----
- const frozen=d=>!!d&&Object.isFrozen(d);
+ // Object.freeze se ne može poništiti, pa se na samom radu koriste neupisiva polja, a za polja kojih nema neupisiva polja prototipa.
+ const GUARD=Object.create(Object.prototype,Object.fromEntries(('id name body strokes edits board bookmarks pages studio ratio view last created family project links audit editions mentoring '+
+   'retakes demo9 lineage11 folder11 course11 tags13 exampleOrigin11 openSheet trashed pinned preferred10 revision8 schemaVersion').split(' ').map(k=>[k,{value:undefined}])));
+ const frozen=d=>!!d&&Object.getPrototypeOf(d)===GUARD;
  const deep=v=>{if(v&&typeof v==='object'&&!ArrayBuffer.isView(v)&&!Object.isFrozen(v)){Object.freeze(v);Object.values(v).forEach(deep);}};
  function freeze(d){
-   for(const [k,v] of Object.entries(d))if(LISTS.includes(k)&&v)Object.freeze(v);else deep(v);
-   Object.freeze(d);
+   for(const [k,v] of Object.entries(d)){if(LISTS.includes(k)&&v)Object.freeze(v);else deep(v);Object.defineProperty(d,k,{writable:false});}
+   return Object.setPrototypeOf(d,GUARD);
  }
- // Zamrznut objekt se ne može odmrznuti, pa ga zamjenjuje kopija. Potezi ostaju isti objekti (slike i stanje pohrane vrijede).
+ // Popisi i ugniježđeni zapisi ostaju zamrznuti, pa ih zamjenjuju kopije. Potezi ostaju isti objekti (slike i stanje pohrane vrijede).
  function thaw(d){
-   const c={};
-   for(const [k,v] of Object.entries(d))c[k]=LISTS.includes(k)&&Array.isArray(v)?[...v]:structuredClone(v);
-   const st=Pohrana13.state.get(d);if(st)Pohrana13.state.set(c,st);
-   if(saved8.has(d))rememberRevision8(c);
-   return c;
+   if(!frozen(d))return;
+   Object.setPrototypeOf(d,Object.prototype);
+   for(const [k,v] of Object.entries(d))Object.defineProperty(d,k,{writable:true,value:LISTS.includes(k)&&Array.isArray(v)?[...v]:structuredClone(v)});
+ }
+ function renew(d,fresh){
+   thaw(d);for(const k of Object.keys(d))delete d[k];
+   Object.assign(d,fresh);rememberRevision8(d);
+   const st=Pohrana13.state.get(fresh);if(st)Pohrana13.state.set(d,st);else Pohrana13.state.delete(d);
+ }
+ // Za prikaz koji iz rada izvodi zapise kojih u starom radu nema: ovdje ih dobiva samo zamrznuta kopija.
+ function view(d,fn){
+   if(!frozen(d)){fn(d);return d;}
+   const c={...d,mentoring:structuredClone(d.mentoring||[])},n=c.mentoring.length;fn(c);
+   return c.mentoring.length===n?d:freeze(c);
  }
  // Obavijest je iza otvorenog dijaloga, pa se premješta u njega. Traka s gumbom za preuzimanje pokaže se i u općem dijalogu.
  function say(d){
    toast('Rad je otvoren u drugoj kartici. Uređuj ovdje.');
-   if(dialog.open){dialog.append($('toast'));if(d===doc){asked=page();refresh();}}
+   if(dialog.open){dialog.append($('toast'));if(d.id===doc.id){asked=page();refresh();}}
  }
  // Za ulaze koji prije izmjene rada mijenjaju prikaz: odbija ako je neki od radova samo za čitanje.
  function refuse(...ds){const d=ds.find(frozen);if(d)say(d);return !!d;}
@@ -113,28 +128,33 @@ const Kartice13=(()=>{
    turns.set(id,run);run.then(()=>{if(turns.get(id)===run)turns.delete(id);});
    return run;
  }
- // Prije predaje: potez u tijeku, riječ i izmjene studija idu u spremanje; done se zove kad je rad zapisan.
- function flush(id,done){
+ // Prije nego što rad postane tuđi: potez u tijeku, riječ koja se sastavlja, objekt na platnu i izmjene studija idu u
+ // spremanje. Uvijek prije oznake lost i zamrzavanja, inače bi ih zaštita odbila, a ostale bi na zaslonu.
+ function collect(){
    finish(null);if(document.activeElement===editor)editor.blur();
+   board('predaja');
    if(['pro10','rev10'].includes(page()))endShow8();
-   waits.push({id,done});settle();
  }
+ // done se zove kad je rad zapisan.
+ function flush(id,done){collect();waits.push({id,done});settle();}
  function settle(){for(const w of waits.slice())if(!pending.has(w.id)){waits.splice(waits.indexOf(w),1);w.done();}}
  // Brava je preuzeta bez dogovora: ono što još nije spremljeno commit8 sprema kao varijantu i ona ostaje otvorena.
  function markLost(id){
    if(current!==id)return;
-   lost.add(id);flush(id,()=>left(id));refresh();
+   collect();lost.add(id);waits.push({id,done:()=>left(id)});settle();refresh();
  }
  function left(id){
    refresh();reopen(false);
    if(current===id){toast('Rad se sada uređuje u drugoj kartici. Ovdje ga možeš samo čitati.');if(dialog.open)dialog.append($('toast'));}
  }
- // Otvoreni dijalog drži stari objekt rada: studio i platno otvaraju se ponovno, ostali se nakon preuzimanja zatvaraju.
+ // Otvoreno platno (boardui.js) pred predaju dovršava potez u tijeku, a nakon nje osvježava prikaz; upisani tekst ostaje.
+ const board=t=>dialog.querySelector('.boardStage')?.dispatchEvent(new CustomEvent('rad13',{detail:t}));
+ // Studio se otvara ponovno. Nakon preuzimanja zatvaraju se pregledi starog stanja, ali ne dijalog s nečim što je student upisao.
  function reopen(taken){
    const p=page();if(p===null)return;
-   if(p==='board')boardOpen();
+   if(p==='board')board('osvjezi');
    else if(p==='pro10')openPro10(dialog.dataset.studij,doc);
-   else if(p==='rev10'||taken&&!GENERAL.includes(p))close();
+   else if(p==='rev10'||taken&&!GENERAL.includes(p)&&!FORMS.includes(p)&&!typed)close();
  }
 
  // Poziva useDoc: rad koji se zatvara oslobađa se, novi se zauzima.
@@ -143,7 +163,7 @@ const Kartice13=(()=>{
    if(id===current)return;
    if(current){
      const old=docs.get(current),freed=release(current);inTurn(current,()=>freed);
-     if(frozen(old))docs.set(current,thaw(old));
+     if(old)thaw(old);
    }
    current=id;refresh();
    if(!id)return;
@@ -173,6 +193,13 @@ const Kartice13=(()=>{
    });
    if(go)go.disabled=false;
    refresh();
+   if(!lost.has(id)&&[document.body,null,go].includes(document.activeElement))focus();
+ }
+ // Gumb u traci je nestao, a s njim i fokus: vraća se na upisani tekst, platno ili list.
+ function focus(){
+   const ink=$('surface'),to=dialog.open?typed?.isConnected&&typed||dialog.querySelector('.boardStage canvas')||$('close'):app.dataset.view==='text'?editor:ink;
+   if(to===ink)ink.tabIndex=-1;
+   to.focus({preventScroll:true});
  }
  // Kartica je bila zaleđena (povratak iz povijesti preglednika, uspavan mobitel): brava možda više ne vrijedi, pa se traži iznova.
  function again(){
@@ -192,31 +219,31 @@ const Kartice13=(()=>{
    if(!d||!d.id)return;
    post({t:'spremljeno',id:d.id,rev:d.revision8});
  }
+ // Rad se osvježava na mjestu (renew). Kasno pročitan zapis ne smije vratiti rad koji je u međuvremenu otišao dalje.
  async function reloadFresh(id,force=false){
    if(typeof db==='undefined'||!db)return;
-   const old=docs.get(id);
-   if(!force&&(!old||pending.has(id)||memory.has(id)))return;
+   const d=docs.get(id),was=Devices8.stamp(d),unsafe=()=>pending.has(id)||memory.has(id);
+   if(!d||!force&&unsafe())return;
    // Pregled u dijalogu (studio, platno, reprodukcija) ne prekida se zbog svakog spremanja druge kartice.
-   if(!force&&frozen(old)&&dialog.open&&!GENERAL.includes(page())){late=id;return;}
+   if(!force&&frozen(d)&&dialog.open&&!GENERAL.includes(page())){late=id;return;}
    let fresh=null;
    try{
      const tx=db.transaction(['pages','strokes13'],'readonly');
      const head=tx.objectStore('pages').get(id),segs=tx.objectStore('strokes13').getAll(Pohrana13.range(id));
      await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error);});
-     if(!force&&(!head.result||Devices8.stamp(old)===head.result.revision8))return;
-     if(!force&&(pending.has(id)||memory.has(id)))return;
-     if(head.result&&Devices8.stamp(old)!==head.result.revision8){
-       fresh=Pohrana13.assemble(head.result,segs.result,Compact11.unpack);rememberRevision8(fresh);
+     if(!force&&!head.result)return;
+     if(head.result&&was!==head.result.revision8){
+       fresh=Pohrana13.assemble(head.result,segs.result,Compact11.unpack);
        await Media.load(fresh).catch(()=>{});
      }
    }catch{}
-   if(!fresh&&force&&old)fresh=thaw(old);
-   if(!fresh||docs.get(id)!==old||!force&&(pending.has(id)||memory.has(id)))return;
+   if(docs.get(id)!==d||doc===d&&draft)return;
+   if(fresh&&doc===d&&document.activeElement===editor)editor.blur();// riječ koja se sastavlja ide u stari zapis, ne u novi
+   if(unsafe())return;
+   if(!fresh||Devices8.stamp(d)!==was){if(force)thaw(d);return;}
    try{
-     docs.set(id,fresh);
-     if(doc===old&&!draft){
-       useDoc(fresh);
-     }
+     renew(d,fresh);
+     if(doc===d){stopConnect();useDoc(d);}
      if(dialog.open&&dialog.dataset.page==='shelf'&&typeof refreshShelf==='function')refreshShelf();
      refresh();
    }catch{}
@@ -244,11 +271,17 @@ const Kartice13=(()=>{
    const span=document.createElement('span');span.textContent=text;node.append(span);
    if(label){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;node.append(b);}
  }
- function refresh(){
+ function lock(){
+   if(current===doc.id&&readOnly(doc)&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
+ }
+ // Unutar tuđe radnje (within: updateInfo) rad se zamrzava tek kad ona završi, da ne stane između izmjene i spremanja.
+ function refresh(within=false){
    ensure();
    settle();
    const ro=!!current&&readOnly(doc)&&current===doc.id,p=page();
-   if(ro&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
+   // Rad koji ova kartica drži nikad ne ostaje zamrznut: bez trake student ne bi imao kako nastaviti.
+   if(!ro&&held.has(current)&&!turns.has(current))thaw(doc);
+   if(within)queueMicrotask(lock);else lock();
    document.body.classList.toggle('citanje13',ro);
    if(typeof editor!=='undefined'&&(editor.contentEditable==='false')!==ro)editor.contentEditable=ro?'false':'true';
    const inside=ro&&p!==null&&(!GENERAL.includes(p)||asked===p);
@@ -264,7 +297,8 @@ const Kartice13=(()=>{
  window.addEventListener('beforeunload',e=>{
    if(unsaved()){e.preventDefault();e.returnValue='';return '';}
  });
- Dijalog.prijeOtvaranja(()=>{asked=null;queueMicrotask(refresh);});
+ Dijalog.prijeOtvaranja(()=>{asked=null;typed=null;queueMicrotask(()=>refresh());});
+ dialog.addEventListener('input',e=>{const n=e.composedPath()[0];if(n.matches('textarea,input[type=text],input:not([type])'))typed=n;});
  dialog.addEventListener('close',()=>{
    if(dialog.open)return;
    document.body.append($('toast'));refresh();
@@ -273,11 +307,11 @@ const Kartice13=(()=>{
  // Čitanje: nikakav unos ni uređivanje teksta.
  for(const type of ['beforeinput','paste','drop','cut'])document.addEventListener(type,e=>{if(readOnly(doc)&&e.target.closest?.('[contenteditable],input,textarea')&&!e.target.closest('dialog'))e.preventDefault();},true);
  if(typeof Kuke.updateInfo==='function'){
-   Kuke.omotaj('updateInfo',original=>function(){const out=original.apply(this,arguments);try{refresh();}catch{}return out;});
+   Kuke.omotaj('updateInfo',original=>function(){const out=original.apply(this,arguments);try{refresh(true);}catch{}return out;});
  }
  if(typeof Kuke.useDoc==='function'){
-   Kuke.omotaj('useDoc',original=>function(d){const out=original.apply(this,arguments);try{open(d);}catch{}return out;});
+   Kuke.omotaj('useDoc',original=>function(d,...rest){d=docs.get(d?.id)||d;const out=original.call(this,d,...rest);try{open(d);}catch{}return out;});
  }
- return {open,readOnly,frozen,refuse,busy,whenFree,saved,takeOver,refresh,unsaved,reloadFresh,quota:d=>{if(typeof Bilj13!=='undefined')Bilj13.quota(d);else toast('Nema dovoljno prostora u pregledniku. Izvezi bilješku.');},
+ return {open,readOnly,frozen,view,refuse,busy,whenFree,saved,takeOver,refresh,unsaved,reloadFresh,quota:d=>{if(typeof Bilj13!=='undefined')Bilj13.quota(d);else toast('Nema dovoljno prostora u pregledniku. Izvezi bilješku.');},
    get mode(){return lockMode;},lost,held};
 })();

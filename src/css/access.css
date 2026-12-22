@@ -85,7 +85,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #app{padding-bottom:var(--dno)}
  body>.traka13{left:0;right:0;bottom:0;transform:none;flex-wrap:nowrap;box-sizing:border-box;max-width:none;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;border-radius:0;box-shadow:none;line-height:1.2}
  body>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- body>#kartica13{top:auto}
+ body>#kartica13{top:auto;bottom:0}
  /* Uputa o Safarijevoj traci stoji iznad jedne druge obavijesti, a uz dvije se ne prikazuje. */
  body:has(>.traka13:not([hidden],#uputa14))>#uputa14{bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
  body:has(>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14))>#uputa14{display:none}

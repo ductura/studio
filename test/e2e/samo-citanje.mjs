@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { launch, PREGLEDNIK, serve, waitStorage } from './podaci-pomocno.mjs';
+import { valjani } from '../fixtures/ai/odgovori.mjs';
 
 const server = await serve(), browser = await launch(), URL13 = server.url + 'index.html?prikaz=plan'; let failed = 0;
 const PORUKA = /otvoren u drugoj kartici/;
@@ -26,13 +27,22 @@ const preuzmi = (p) => p.locator('#kartica13 button').click();
 const studio = (p) => p.evaluate(() => openPro10('circuit', doc)).then(() => p.waitForFunction(() => dialog.open && dialog.dataset.page === 'pro10'));
 const slika = async (p, ime) => { if (process.env.SNIMKE) await p.screenshot({ path: join(process.env.SNIMKE, ime + '.png') }); };
 
+const crta = async (p, dy = 0, sel = '#surface', pusti = true) => {
+  const box = await p.locator(sel).boundingBox(), x = box.x + box.width * .3, y = box.y + box.height * .5 + dy;
+  await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i < 12; i++) await p.mouse.move(x + i * 8, y + i); if (pusti) await p.mouse.up();
+};
+// Nakon svakog preuzimanja: nema trake, a otvoreni rad je baš onaj iz popisa radova i smije se mijenjati.
+const slobodan = async (p) => {
+  await p.waitForFunction(() => !document.body.classList.contains('citanje13') && !document.querySelector('#kartica13:not([hidden])') && !pending.size, null, { timeout: 6000 });
+  assert.deepEqual(await p.evaluate(() => [docs.get(doc.id) === doc, Kartice13.frozen(doc)]), [true, false], 'otvoreni rad je iz popisa i nije zaleđen');
+};
+
 // A: nov rad s jednim potezom (i po želji strujnim krugom); B: isti rad, samo za čitanje.
 async function dvije(ctx, { krug = false } = {}) {
   const a = await otvori(ctx);
   await a.evaluate(() => { const d = newDoc(false); d.name = 'Zadaća'; storeDoc(d); useDoc(d, 'ink'); if (dialog.open) close(); });
   await a.waitForTimeout(300);
-  const box = await a.locator('#surface').boundingBox(), x = box.x + box.width * .3, y = box.y + box.height * .5;
-  await a.mouse.move(x, y); await a.mouse.down(); for (let i = 1; i < 12; i++) await a.mouse.move(x + i * 8, y + i); await a.mouse.up();
+  await crta(a);
   if (krug) { await studio(a); await a.waitForTimeout(400); await a.evaluate(() => close()); }
   await mirno(a);
   const b = await otvori(ctx); await cita(b); return [a, b];
@@ -46,6 +56,15 @@ async function odbijeno(a, b, radnja, prije = null) {
   assert.deepEqual(await ponovno(a), prije, 'rad druge kartice je netaknut');
 }
 
+async function izPopisa(ctx, otvaranje, pogled) {
+  const [a, b] = await dvije(ctx); await b.evaluate((v) => { window.prije13 = doc; home11(v); }, pogled); await b.waitForTimeout(400);
+  await crta(a, 30); await crta(a, 60); await mirno(a); await b.waitForTimeout(600);
+  await otvaranje(b); await b.waitForTimeout(400); assert.equal(await b.evaluate(() => doc.strokes.length), 3, 'vidi se zadnje stanje druge kartice'); await cita(b);
+  await preuzmi(b); await slobodan(b); await crta(b, 90); await mirno(b); assert.doesNotMatch(await poruka(b), PORUKA);
+  assert.equal(await b.evaluate(() => docs.get(prije13.id) === prije13), true, 'rad je i dalje isti objekt, ma tko ga držao');
+  const r = await ponovno(b); assert.deepEqual(Object.keys(r), ['Zadaća']); assert.equal(r['Zadaća'].potezi, 4, 'rad se nakon preuzimanja uređuje');
+}
+const DIJAGRAM = valjani['dijagram-toka'];
 const SLUCAJEVI = {
   'novi studio u radu': async (ctx) => { const [a, b] = await dvije(ctx); await odbijeno(a, b, async () => { await b.evaluate(() => openPro10('circuit', doc)); await b.waitForTimeout(600); await klik(b, '+ Otpornik'); }); },
   'izmjena u studiju': async (ctx) => {
@@ -86,7 +105,7 @@ const SLUCAJEVI = {
   'preuzimanje uz nespremljen studio': async (ctx) => {
     const [a, b] = await dvije(ctx, { krug: true }); await studio(a); const prije = (await radovi(b))['Zadaća'].koraci.length;
     await studio(b); await klik(a, '+ Otpornik'); await preuzmi(b);
-    await b.waitForFunction(() => !document.body.classList.contains('citanje13') && dialog.open && dialog.dataset.page === 'pro10', null, { timeout: 6000 }); await cita(a);
+    await b.waitForFunction(() => !document.body.classList.contains('citanje13') && dialog.open && dialog.dataset.page === 'pro10', null, { timeout: 6000 }); await slobodan(b); await cita(a);
     assert.match(await poruka(a), /drugoj kartici/); assert.equal(await a.evaluate(() => dialog.dataset.page), 'pro10', 'studio ostaje otvoren za pregled'); await slika(a, 'preuzeto');
     const ovdje = await radovi(b); assert.equal(ovdje['Zadaća'].koraci.length, prije + 1, 'preuzeto je zadnje stanje druge kartice');
     await b.waitForTimeout(200); assert.equal(await klik(b, '+ Otpornik'), true, 'studio se sada može uređivati'); await b.waitForTimeout(600); await mirno(b);
@@ -109,7 +128,7 @@ const SLUCAJEVI = {
   'preuzimanje uz vlastiti nespremljen rad': async (ctx) => {
     const [a, b] = await dvije(ctx), prije = await radovi(a);
     await b.evaluate(() => { const d = structuredClone(doc), baza = db; d.body = '<p>Samo u memoriji</p>'; Platno.db = null; storeDoc(d); Platno.doc = d; Platno.db = baza; });
-    await preuzmi(b); await b.waitForFunction(() => doc.name.includes('druga kartica') && !pending.size && !memory.size, null, { timeout: 6000 });
+    await preuzmi(b); await b.waitForFunction(() => doc.name.includes('druga kartica') && !pending.size && !memory.size, null, { timeout: 6000 }); await slobodan(b);
     const r = await ponovno(b); assert.deepEqual(r['Zadaća'], prije['Zadaća']); assert.ok(r['Zadaća · druga kartica'].tekst.includes('Samo u memoriji'));
   },
   'pregled, reprodukcija i izvoz ostaju': async (ctx) => {
@@ -121,6 +140,74 @@ const SLUCAJEVI = {
     await klik(b, 'Otvori varijantu'); await b.waitForTimeout(400); await mirno(b);
     const r = await ponovno(b); assert.deepEqual(r['Zadaća'], prije['Zadaća']); assert.equal(r.Kopija.potezi, prije['Zadaća'].potezi, 'kopija je nov rad i sprema se');
   },
+  // Početni zaslon otvoren je prije tuđe izmjene, pa njegovi gumbi drže rad od prije nje.
+  'Otvori projekt na početnom zaslonu nakon tuđe izmjene': (ctx) => izPopisa(ctx, async (b) => { await b.getByRole('button', { name: 'Otvori projekt', exact: true }).click(); }),
+  'pregled projekta iz popisa nakon tuđe izmjene': (ctx) => izPopisa(ctx, async (b) => {
+    await b.getByRole('button', { name: 'Otvori projekt · Zadaća' }).click(); await b.waitForTimeout(300); await b.locator('#dialog button', { hasText: /^(Nastavi|Otvori)/ }).first().click();
+  }, 'all'),
+  // Mobitel na boku: traka je dolje, gdje je gumb dostupan, a fokus nakon preuzimanja ostaje u bilježnici.
+  'traka i fokus na vodoravnom mobitelu': async () => {
+    for (const [width, height] of [[844, 390], [667, 375]]) {
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, ...(PREGLEDNIK === 'firefox' ? {} : { isMobile: true }) });
+      try {
+        const [, b] = await dvije(ctx), k = await b.locator('#kartica13').boundingBox(), g = await b.locator('#kartica13 button').boundingBox(); await slika(b, 'traka-' + width);
+        assert.ok(k.y >= 0 && k.y + k.height <= height + .5 && g.y >= 0 && g.y + g.height <= height + .5, 'traka je na zaslonu ' + JSON.stringify([k, g]));
+        await b.locator('#kartica13 button').tap(); await slobodan(b); await b.waitForTimeout(100); assert.notEqual(await b.evaluate(() => document.activeElement.tagName), 'BODY', 'fokus nakon preuzimanja');
+      } finally { await ctx.close(); }
+    }
+  },
+  // Izdanje iz ranije verzije nema zapis mentorstva; prikaz ga izvodi, ali ga ovdje ne smije upisati u rad.
+  'starije izdanje bez mentorstva': async (ctx) => {
+    const [a, b] = await dvije(ctx); await b.evaluate(() => useDoc(sample));
+    await a.evaluate(() => { doc.editions = [{ id: 'izdanje-1', title: 'Staro izdanje', slides: [{ label: 'Uvod', text: 'Tekst izdanja', png: '' }], comments: [{ id: 'k1', slide: 0, text: 'Izmišljeni komentar', x: null, y: null, done: false }] }]; storeDoc(doc); }); await mirno(a);
+    await b.waitForTimeout(500); await b.evaluate(() => useDoc([...docs.values()].find((d) => d.name === 'Zadaća'))); await cita(b);
+    await b.evaluate(() => present8(doc.editions[0], doc)); await b.waitForTimeout(400); assert.equal(await b.locator('#dialog .screen8 .written', { hasText: 'Tekst izdanja' }).first().isVisible(), true); await slika(b, 'izdanje');
+    await b.locator('#dialog .screen8').getByRole('button', { name: 'Komentiraj' }).click(); const polje = b.getByLabel('Tekst komentara'); await polje.fill('Moj komentar'); await b.getByRole('button', { name: 'Dodaj komentar' }).click(); await b.waitForTimeout(200);
+    assert.match(await poruka(b), PORUKA); assert.equal(await polje.inputValue(), 'Moj komentar', 'odbijen komentar ostaje u polju');
+    await b.evaluate(() => showMentor9(doc)); await b.waitForTimeout(300); assert.match(await b.locator('#dialog').innerText(), /Izmišljeni komentar/);
+    assert.equal(await b.evaluate(() => doc.mentoring), undefined, 'rad druge kartice nije promijenjen');
+  },
+  // Otvoreni obrasci: upisano ostaje i kad drugi preuzme rad i kad ga ova kartica vrati, a tuđe izmjene ostaju.
+  'gubitak brave uz sastavljanje obrane': async (ctx) => {
+    const [a, b] = await dvije(ctx); await a.evaluate(() => compose8(doc)); const naslov = a.getByLabel('Naslov prikaza'), opis = a.getByLabel('Opis faze');
+    await klik(a, 'Prazna tekstualna faza'); await naslov.fill('Moja obrana'); await opis.fill('Što sam promijenio');
+    await preuzmi(b); await slobodan(b); await cita(a); await klik(a, 'Spremi i pregledaj'); await a.waitForTimeout(200);
+    assert.match(await poruka(a), PORUKA); assert.doesNotMatch(await a.locator('.result8').innerText(), /Dodaj naslov/); await slika(a, 'obrana');
+    await crta(b, 40); await mirno(b); await preuzmi(a); await slobodan(a);
+    assert.equal(await naslov.isVisible(), true, 'obrazac ostaje otvoren'); assert.deepEqual([await naslov.inputValue(), await opis.inputValue()], ['Moja obrana', 'Što sam promijenio']);
+    await klik(a, 'Spremi i pregledaj'); await mirno(a); const r = await ponovno(a); assert.equal(r['Zadaća'].potezi, 2);
+    assert.deepEqual(await a.evaluate(() => [...docs.values()].find((d) => d.name === 'Zadaća').editions.map((v) => [v.title, v.slides[0].text])), [['Moja obrana', 'Što sam promijenio']]);
+  },
+  'gubitak brave uz podatke o projektu i bilješci': async (ctx) => {
+    const [a, b] = await dvije(ctx); await a.evaluate(() => editProject11(doc)); const mapa = a.getByLabel('Mapa'); await mapa.fill('Moja mapa');
+    await preuzmi(b); await slobodan(b); await cita(a); assert.equal(await mapa.inputValue(), 'Moja mapa'); await b.evaluate(() => { doc.course11 = 'Kolegij iz B'; storeDoc(doc); }); await mirno(b);
+    await preuzmi(a); await slobodan(a); assert.equal(await mapa.isVisible(), true); assert.equal(await mapa.inputValue(), 'Moja mapa'); await slika(a, 'projekt'); await klik(a, 'Spremi promjene'); await a.waitForTimeout(200); await mirno(a);
+    assert.deepEqual(await a.evaluate(() => [doc.folder11, doc.course11, doc.name]), ['Moja mapa', 'Kolegij iz B', 'Zadaća'], 'obje izmjene ostaju');
+    await a.evaluate(() => editItem(doc)); const ime = a.getByLabel('Naziv bilješke'); await ime.fill('Novo ime');
+    await cita(b); await preuzmi(b); await slobodan(b); await cita(a); await preuzmi(a); await slobodan(a);
+    assert.equal(await ime.isVisible(), true); assert.equal(await ime.inputValue(), 'Novo ime'); await klik(a, 'Spremi naziv'); await a.waitForTimeout(200); await mirno(a); assert.deepEqual(Object.keys(await ponovno(a)), ['Novo ime']);
+  },
+  // Potez koji je pod prstom ide u spremanje prije predaje, a tekst u ploči ostaje u polju dok ga student ne spremi.
+  'gubitak brave uz potez i tekst na platnu': async (ctx) => {
+    const [a, b] = await dvije(ctx); await a.evaluate(() => boardOpen()); await a.waitForTimeout(500);
+    await klik(a, 'Tekst'); const polje = a.locator('.boardPanel textarea'); await polje.fill('Nedovršena bilješka'); await klik(a, 'Olovka');
+    await crta(a, 60, '.boardStage canvas', false); await preuzmi(b); await slobodan(b); await cita(a); await a.mouse.up();
+    assert.deepEqual((await radovi(b))['Zadaća'].platno, ['add'], 'potez u tijeku je spremljen i predan');
+    assert.equal(await polje.inputValue(), 'Nedovršena bilješka'); await klik(a, 'Spremi'); await a.waitForTimeout(200); assert.match(await poruka(a), PORUKA);
+    assert.equal(await polje.inputValue(), 'Nedovršena bilješka', 'odbijen tekst ostaje u polju'); await slika(a, 'platno-tekst');
+    await preuzmi(a); await slobodan(a); await a.waitForTimeout(200); await klik(a, 'Spremi'); await a.waitForTimeout(200); await mirno(a);
+    assert.deepEqual((await ponovno(a))['Zadaća'].platno, ['add', 'Nedovršena bilješka']);
+  },
+  'umetanje crteža iz AI alata': async (ctx) => {
+    const [a, b] = await dvije(ctx);
+    await odbijeno(a, b, async () => {
+      await b.evaluate(() => boardOpen()); await b.waitForTimeout(400); await klik(b, 'Dodaj'); await klik(b, 'Crtež uz AI alat'); await b.locator('.aiView').waitFor({ state: 'attached' });
+      await b.getByRole('button', { name: 'Dijagram toka', exact: true }).click(); await b.getByLabel('Naziv alata koji si koristio').fill('Izmišljeni alat');
+      await b.getByLabel('Odgovor AI alata').fill(DIJAGRAM); await b.getByRole('button', { name: 'Provjeri i prikaži' }).click();
+      await b.getByRole('button', { name: 'Umetni na platno' }).click(); await b.waitForTimeout(200); await slika(b, 'crtez');
+      assert.equal(await b.getByLabel('Odgovor AI alata').inputValue(), DIJAGRAM, 'odgovor ostaje u polju');
+    });
+  },
   // Jedna kartica nikad ne smije ostati zaključana.
   'zatvorena druga kartica i povratak iz povijesti': async (ctx) => {
     const [a, b] = await dvije(ctx); await a.close(); await ponovno(b); await b.waitForTimeout(400);
@@ -130,9 +217,38 @@ const SLUCAJEVI = {
     assert.equal(await slobodno(), true, 'nakon povratka iz povijesti'); await mirno(b); assert.equal((await ponovno(b))['Zadaća'].tekst, '<p>x</p><p>x</p>');
   },
 };
-const BEZ_BRAVA = ['nova skica', 'premještanje u koš', 'koš iz popisa, rad ovdje nije otvoren', 'mreža pri spremanju', 'preuzimanje uz nespremljen studio', 'zatvorena druga kartica i povratak iz povijesti'];
+// Rad se oduzme usred izmjene, a kartica koja ga uređuje ne sudjeluje u predaji. Sve što joj je na zaslonu mora biti u
+// radu ili u varijanti. Mreža: tri načina gubitka puta četiri izmjene u tijeku, s Web Locksom i bez njega.
+const IZMJENE = {
+  'potez u tijeku': [(a) => crta(a, 40, '#surface', false), (r) => r.some((x) => x.potezi === 2)],
+  'riječ u sastavljanju': [(a) => a.evaluate(() => { changeView('both'); editor.focus(); editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })); editor.innerHTML = '<p>Nedovršena riječ</p>'; }), (r) => r.some((x) => x.tekst.includes('Nedovršena riječ'))],
+  'korak u studiju': [async (a) => { await studio(a); await a.waitForTimeout(500); await klik(a, '+ Otpornik'); }, (r, prije) => r.some((x) => x.koraci.length === prije.koraci.length + 1)],
+  'potez na platnu': [async (a) => { await a.evaluate(() => boardOpen()); await a.waitForTimeout(500); await klik(a, 'Olovka'); await crta(a, 60, '.boardStage canvas', false); }, (r) => r.some((x) => x.platno.length === 1)],
+};
+const GUBITAK = {
+  // Objavljena starija inačica uzima rad odmah, bez pitanja.
+  'starija inačica u drugoj kartici': (a, b) => b.evaluate(() => {
+    if (navigator.locks) navigator.locks.request('ductura-studio:' + doc.id, { steal: true }, () => new Promise(() => {})); else new BroadcastChannel('ductura-studio').postMessage({ t: 'preuzmi', id: doc.id, tab: 'starija' });
+  }),
+  'kartica blokirana 2,5 s': async (a, b) => { const kraj = a.evaluate(() => { const t = performance.now(); while (performance.now() - t < 2500); }); await preuzmi(b); await slobodan(b); await kraj; },
+  // Zaledio ju je preglednik (uspavan mobitel); samo Chromium to može izazvati.
+  'zaleđena kartica': async (a, b) => {
+    const c = await a.context().newCDPSession(a); await c.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await preuzmi(b); await slobodan(b); await c.send('Page.setWebLifecycleState', { state: 'active' });
+  },
+};
+const MREZA = Object.entries(GUBITAK).filter(([n]) => PREGLEDNIK === 'chromium' || n !== 'zaleđena kartica').flatMap(([g, uzmi]) => Object.entries(IZMJENE).map(([n, [radi, ima]]) => [g + ': ' + n, async (ctx) => {
+  const [a, b] = await dvije(ctx, { krug: n === 'korak u studiju' }), prije = (await radovi(b))['Zadaća'];
+  await radi(a); await uzmi(a, b); await a.waitForTimeout(700); await a.mouse.up(); await mirno(a);
+  const ovdje = await radovi(a), stanje = await a.evaluate(() => [docs.get(doc.id) === doc, Kartice13.frozen(doc), document.body.classList.contains('citanje13')]);
+  assert.equal(stanje[0], true); assert.equal(stanje[1], stanje[2], 'zaleđen je samo rad s trakom za preuzimanje');
+  const baza = await ponovno(a); assert.deepEqual(baza, ovdje, 'zaslon je jednak bazi'); assert.ok(baza['Zadaća'], 'izvorni rad postoji');
+  assert.ok(ima(Object.values(baza), prije), 'izmjena u tijeku je u radu ili u varijanti: ' + JSON.stringify(baza).slice(0, 300));
+}]));
+
+const BEZ_BRAVA = ['nova skica', 'premještanje u koš', 'koš iz popisa, rad ovdje nije otvoren', 'mreža pri spremanju', 'preuzimanje uz nespremljen studio', 'Otvori projekt na početnom zaslonu nakon tuđe izmjene', 'pregled projekta iz popisa nakon tuđe izmjene', 'gubitak brave uz sastavljanje obrane', 'gubitak brave uz podatke o projektu i bilješci', 'gubitak brave uz potez i tekst na platnu', 'zatvorena druga kartica i povratak iz povijesti'];
 const [sirina, visina] = (process.env.PROZOR || '1280x800').split('x').map(Number);
-for (const [naziv, fn, brave] of [...Object.entries(SLUCAJEVI).map((x) => [...x, true]), ...BEZ_BRAVA.map((n) => [n, SLUCAJEVI[n], false])]) {
+for (const [naziv, fn, brave] of [...Object.entries(SLUCAJEVI).map((x) => [...x, true]), ...BEZ_BRAVA.map((n) => [n, SLUCAJEVI[n], false]), ...MREZA.flatMap((x) => [[...x, true], [...x, false]])]) {
   if (process.argv[2] && !naziv.includes(process.argv[2])) continue;
   const ctx = await browser.newContext({ viewport: { width: sirina, height: visina } }), opis = naziv + (brave ? '' : ' (bez Web Locksa)');
   if (!brave) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'locks', { value: undefined }));
