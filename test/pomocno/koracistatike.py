@@ -33,7 +33,7 @@ def solve(A, b):
     return [r[-1] for r in M]
 
 
-SEC = dict(E=210, A=28.48, I=1943)
+SEC = dict(n='IPE 200', E=210, A=28.5, I=1943)
 half = lambda a, b: Q(rnd.randint(2 * a, 2 * b), 2)
 
 
@@ -152,6 +152,14 @@ def case():
                     if dec and abs(A - Q(c.replace(',', '.'))) > Q(1, 200): continue
                     put([], chain[0], 0, 'chain start')
                     for q in range(1, 4): out.append([model, chain[:q], chain[q], 2, kind + ' chain ' ])
+                    if not dec:                       # section near the left support, with the student's own A_y
+                        t = Q(1, 4); V, M_ = A, A * t; clear = all(l[0] > t for l in loads)
+                        for i, v in spread:
+                            if i == 0: V -= v * t; M_ -= v * t * t / 2
+                        if clear:
+                            for q_, val in (('V', V), ('M', M_)): out.append([model, chain, f'{q_}({txt(t)}) = {txt(val)}', 2, kind + ' own'])
+                            for z in (V + 1, V - 2):
+                                if z not in (X[ja] + V - A, -(X[ja] + V - A), -V): out.append([model, chain, f'V({txt(t)}) = {txt(z)}', 3, kind + ' own-end'])
                     if A + 1 != X[ja]: out.append([model, chain[:3], f'A_y = {txt(A + 1, dec)}', 3, kind + ' chain-end'])
     if kind == 'frame': return
     # N, V, M from the forces to the left of the section, the student's x from the left end
@@ -161,6 +169,7 @@ def case():
     points = [l for l in loads if not (l[4] == 0 and any(l[5] == i and l[3] == -v * ln[i] and l[0] == nodes[mem[i][0]][0] + ln[i] / 2 for i, v in spread))]
     if len(points) + len(spread) != len(loads): return      # a point load that looks like a resultant: skip the diagrams
     marks = sorted({Q(0), Q(end)} | {Q(n[0]) for n in nodes} | {Q(l[0]) for l in points})
+    polys = []
     for x0, x1 in zip(marks, marks[1:]):
         mid = (x0 + x1) / 2; V = [Q(0)] * 2; M = [Q(0)] * 3
         for (i, _, d), v in zip(U, X):
@@ -175,6 +184,7 @@ def case():
             if not w or s > x0: continue
             if e <= x0: V[0] -= w * (e - s); M[1] -= w * (e - s); M[0] += w * (e - s) * (s + e) / 2
             else: V[0] += w * s; V[1] -= w; M[0] -= Q(w) * s * s / 2; M[1] += w * s; M[2] -= Q(w, 2)
+        polys.append((x0, x1, M[:]))
         poly = lambda c: ''.join((' - ' if v < 0 else ' + ' if i else '') + (txt(abs(v)) if p == 0 else (txt(abs(v)) + '*x' if abs(v) != 1 else 'x') + ('^2' if p == 2 else '')) for i, (p, v) in enumerate((p, v) for p, v in enumerate(c) if v)).strip() or '0'
         at = lambda c, x: sum(v * x ** p for p, v in enumerate(c))
         for key, c in (('V', V), ('M', M)):
@@ -186,6 +196,35 @@ def case():
             if span: put([], f'{key}(x) = {poly(w)}{span}', 0, 'formula')
             put([], f'{key}({txt(mid)}) = {txt(at(c, mid) + rnd.choice([1, -2, 5]))}', 0, 'section')
             if at(c, mid): put([], f'{key}({txt(mid)}) = {txt(at(c, mid) * 2)}', 0, 'section')
+
+
+    # stress |M|max / W with W = I / (h / 2) for IPE 200, and the deflection from EI w'' = M, w(supports) = 0
+    ev = lambda c, t: sum(v * t ** p for p, v in enumerate(c))
+    peak = max(abs(ev(c, t)) for a, b, c in polys for t in [a, b] + ([-c[1] / (2 * c[2])] if c[2] and a <= -c[1] / (2 * c[2]) <= b else []))
+    W = 1943 / 10
+    com = lambda v, n=2: f'{float(v):.{n}f}'.replace('.', ',')
+    if float(peak) > .5:
+        sigma = float(peak) * 1000 / W
+        put([], f'σ_max = {com(sigma)} MPa', 1, 'stress'); put([], f'σ_max = {txt(peak, True)} kNm / 194,3 cm³ = {com(sigma, 1)} MPa', 1, 'stress')
+        for k in (.5, 1.1, 2, 10, .98): put([], f'σ_max = {com(sigma * k)} MPa', 0, 'stress')
+    if kind == 'gerber': return
+    integ = lambda c: [Q(0)] + [v / (p + 1) for p, v in enumerate(c)]
+    th, w0, seg = Q(0), Q(0), []
+    for a, b, c in polys:
+        t = integ(c); t[0] = th - ev(t, a); w_ = integ(t); w_[0] = w0 - ev(w_, a); seg.append((a, b, w_)); th, w0 = ev(t, b), ev(w_, b)
+    raw = lambda t: next(ev(w_, t) for a, b, w_ in seg if a <= t <= b)
+    C = Q(0) if kind == 'cantilever' else -raw(nodes[1][0]) / nodes[1][0]
+    EI = 210 * 1943 * .01
+    grid = [abs(float(raw(Q(end) * i / 400) + C * Q(end) * i / 400)) for i in range(401)]
+    for t in (Q(end) / 4, Q(end) / 2, Q(end)):
+        v = abs(float(raw(t) + C * t)) / EI * 1000
+        if v < .5 or '/' in txt(t): continue
+        put([], f'w({txt(t)}) = {com(v)} mm', 1, 'sag')
+        for k in (.5, 1.1, 1.6, 10, .97): put([], f'w({txt(t)}) = {com(v * k)} mm', 0, 'sag')
+    v = max(grid) / EI * 1000
+    if v > .5:
+        put([], f'w_max = {com(v)} mm', 1, 'sag')
+        for k in (.5, 1.1, 1.6, .97): put([], f'w_max = {com(v * k)} mm', 0, 'sag')
 
 
 for _ in range(COUNT): case()

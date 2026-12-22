@@ -3,9 +3,12 @@
 // The structure comes from the studio, the lines from the student; the correct forces come from nosaci.js. Pure, no DOM, no eval.
 //
 // A line is one of: an equation (ΣM_A = 0: −12·2 + B_y·6 = 0), a reaction (B_y = 4), an internal force at a place or as a
-// formula (M(2) = 8, V_AB(x) = 4 − 2x za 0 ≤ x ≤ 3), M_max = 9, a bar force (S_AB = −5) or a direction (B_y prema dolje).
+// formula (M(2) = 8, V_AB(x) = 4 − 2x za 0 ≤ x ≤ 3), M_max = 9, a bar force (S_AB = −5), a direction (B_y prema dolje),
+// given data or the section modulus (I = 8356 cm⁴, W = 557 cm³), a stress (σ_max = 45 kNm / 557 cm³ = 80,8 MPa) or a
+// deflection (w_max = 9,6 mm, w(3) = …, w_C = …). The last three need a unit.
+// A line that follows from an earlier wrong value has `after` and says which value and which line that is.
 // Reactions are positive to the right, up and counter-clockwise unless a direction says otherwise.
-const KoraciStatike=(()=>{
+const KoraciStatikeCore=()=>{
 const I=Izraz14,N=Nosaci,P=NosaciPostupak;
 const LINES=40,CHARS=400,HOLD='σρκντχψζηξβγδλμω';
 class Unread extends Error{}
@@ -21,6 +24,11 @@ const RULES={
  solve:['Ponovi rješavanje jednadžbe.','Ova vrijednost ne zadovoljava jednadžbu iz prethodnih redaka.'],
  value:['Usporedi vrijednost s jednadžbama ravnoteže.',''],
  arithmetic:['Ponovi račun u ovom retku.',''],
+ data:['Pogledaj zadane podatke presjeka i materijala.',''],
+ units:['Pogledaj jedinice.','Pretvori sve u iste jedinice prije računa: 1 kNm = 10⁶ Nmm, 1 cm³ = 10³ mm³, 1 cm⁴ = 10⁴ mm⁴, 1 GPa = 10³ N/mm².'],
+ modulus:['Pogledaj udaljenost ruba presjeka od težišta.','Moment otpora je W = I / e, gdje je e udaljenost ruba od težišta, a ne cijela visina.'],
+ stress:['Pogledaj moment i moment otpora.','Najveće naprezanje je σ = |M| / W, s najvećim momentom po iznosu.'],
+ deflection:['Pogledaj formulu za ovaj oslonac i ovo opterećenje.','Formula vrijedi samo za svoj slučaj oslanjanja i opterećenja, a za više opterećenja progibi se zbrajaju u istoj točki.'],
  field:['Pogledaj sile lijevo od presjeka.','Presjek uzima sve sile i momente s jedne strane, svaku s krakom do presjeka.'],
  other:['Usporedi jednadžbu sa slikom konstrukcije, silu po silu.',''],
 };
@@ -43,13 +51,21 @@ function measured(tree,rounded){
  return env=>{const e={...env,...base},v=f(e);return {v,tol:list.reduce((a,s,i)=>{const k='#'+(i+1);return a+Math.max(...[1,-1].map(q=>Math.abs(f({...e,[k]:+s+q*half(s)})-v)||0));},0)};};
 }
 
+// Section heights of the table profiles (mm; EN 10365), for W = 2 I / h
+const HEIGHTS={'IPE 100':100,'IPE 160':160,'IPE 200':200,'IPE 240':240,'IPE 300':300,'IPE 400':400,'HEA 160':152,'HEA 200':190,'HEA 300':290,'HEB 200':200,'HEB 300':300,'Čelik, puni krug 20 mm':20,'Drvo C24, 12/20 cm':200,'Beton C30/37, 30/50 cm':500};
 function check({s,lines,dirs={}}){
  const out={lines:[],first:null,error:'',final:''},res=N.solve(s);
  if(!res.ok){out.error=res.message;return out;}
  const M=N.prepare(s),loads=P.resultants(s),size=Math.max(1,...M.members.map(m=>m.L)),scale=Math.max(1e-6,...loads.map(l=>l.size)),mode={...dirs},eps=1e-9*scale*size;
  const U=P.reactions(s,res).values.map((u,j)=>{const r=res.reactions.find(q=>q.i===u.i);return {...u,j,c:HOLD[j],v:u.f?r.x*u.d[0]+r.y*u.d[1]:r.m};});
  const sign=u=>mode[u.name]===-1?-1:1,truth=u=>{const v=u.v*sign(u);return Math.abs(v)<eps?0:v;};
- const own=new Map(),seen=new Set(),off=u=>own.has(u.j)&&Math.abs(own.get(u.j).v-truth(u))>own.get(u.j).tol+eps;
+ const own=new Map(),bent=[],moduli=[],seen=new Set(),off=u=>own.has(u.j)&&Math.abs(own.get(u.j).v-truth(u))>own.get(u.j).tol+eps;
+ // Which earlier value a line rests on. `from` lists [name, line]; the line to correct first is the first wrong one.
+ const listing=l=>l.length>1?l.slice(0,-1).join(', ')+' i '+l.at(-1):l[0];
+ const origin=from=>{const l=[...new Map(from.map(q=>[q[0],q])).values()].sort((a,b)=>a[1]-b[1]),first=Math.min(out.first??Infinity,l[0][1])+1;return {text:listing(l.map(q=>q[0]+' iz '+(q[1]+1)+'. retka')),many:l.length>1,first};};
+ const carry=from=>{if(!from.length)return {state:'ok',after:true,text:'Račun je dosljedan, ali slijedi iz ranijeg retka koji nije točan. Ispravi najprije '+((out.first??0)+1)+'. redak.'};const o=origin(from);return {state:'ok',after:true,text:'Račun je dosljedan, ali koristi '+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak.'};};
+ const waits=from=>{const o=origin(from);return unknown('Redak ovisi o '+(o.many?'vrijednostima ':'vrijednosti ')+o.text+', a '+(o.many?'te vrijednosti nisu točne':'ta vrijednost nije točna')+'. Ispravi najprije '+o.first+'. redak, pa provjeri ponovno.',{waits:true});};
+ const wrongs=(pick=()=>true)=>U.filter((u,j)=>off(u)&&pick(u,j)).map(u=>[u.name,own.get(u.j).i]);
  // a decimal with two digits or more may be rounded, and so may a shorter one that repeats an earlier inexact result
  const rounded=x=>(x.split('.')[1]||'').length>1||seen.has(x);
  // spellings: A_x, Ax, and R_A or F_A for the only reaction force in a node
@@ -94,11 +110,11 @@ function check({s,lines,dirs={}}){
   const left=U.reduce((a,u,j)=>({v:a.v+e.c[j].v*truth(u),tol:a.tol+e.c[j].tol*Math.abs(truth(u))}),e.k),fits=Math.abs(left.v)<=left.tol+eps*Math.max(1e-3,...e.c.map(q=>Math.abs(q.v)));
   if(!e.has.some(Boolean)){
    if(fits)return ok('Zbroj je 0.',{proof:'Provjeren je samo račun u retku.'});
-   return U.some(off)?unknown('Redak ovisi o reakciji koja nije točna. Provjeri ga kad je ispraviš.'):bad('arithmetic','Zbroj u ovom retku nije 0.',{counter:'Lijeva strana iznosi '+num(e.k.v)+'.'});
+   return U.some(off)?waits(wrongs()):bad('arithmetic','Zbroj u ovom retku nije 0.',{counter:'Lijeva strana iznosi '+num(e.k.v)+'.'});
   }
   const hit=pool.map(r=>equals(e,r,real)).find(q=>q?.same);
   if(hit){save('ok');return ok(label?'Jednadžba je točna.':'Ovo je jednadžba ravnoteže.',{proof:hit.round?ROUND:EXACT});}
-  if(pool.some(r=>equals(e,r,mine)?.same)){save('own');return ok('',{carried:true});}
+  if(pool.some(r=>equals(e,r,mine)?.same)){save('own');return carry(wrongs((u,j)=>pool.some(r=>Math.abs(r.a[j])>1e-9)));}
   if(fits){save('ok');return unknown('Točne reakcije zadovoljavaju ovu jednadžbu, ali '+(label?'ona nije '+label+' = 0.':'ne prepoznajem o kojoj je jednadžbi ravnoteže riječ.'));}
   save('bad');
   const found=new Set();
@@ -120,7 +136,7 @@ function check({s,lines,dirs={}}){
   const T=truth(u),env=Object.fromEntries(U.map(q=>[q.c,mine(q).v])),before=new Map(own),wrong=U.some(q=>q!==u&&off(q));let v=null,split=null;
   for(const t of parts){const q=typed(t,env,about);for(const [j,w] of before)if(I.symbols(t).has(U[j].c))q.tol+=Math.abs(typed(t,{...env,[U[j].c]:w.v+1},about).v-q.v)*w.tol;if(v&&Math.abs(q.v-v.v)>q.tol+v.tol+eps)split||=[v.v,q.v];v=q;}
   let last=parts.at(-1);if(last.t==='neg')last=last.a;if(last.t==='num'&&last.s.includes('.')&&Math.abs(v.v-T)>eps)seen.add(last.s);
-  own.set(u.j,v);
+  own.set(u.j,{...v,i:out.lines.length});
   if(split)return bad('arithmetic','Dvije strane ovog retka nisu jednake.',{counter:num(split[0])+' nije jednako '+num(split[1])+'.'});
   if(Math.abs(v.v-T)<=v.tol+eps)return ok('Vrijednost je točna.',{proof:Math.abs(v.v-T)>10*eps?ROUND:EXACT,warn:wrong?['Raniji reci s drugom reakcijom ipak nisu točni.']:[]});
   // does it solve one of the equations above, with the student's other values?
@@ -128,8 +144,12 @@ function check({s,lines,dirs={}}){
    let k=e.k.v,room=e.k.tol+e.c[u.j].tol*Math.abs(v.v);for(const [j,w] of before)if(j!==u.j&&e.has[j]){k+=e.c[j].v*w.v;room+=Math.abs(e.c[j].v)*w.tol+e.c[j].tol*Math.abs(w.v);}
    const a=e.c[u.j].v;return {state,i,same:Math.abs(a*v.v+k)<=Math.abs(a)*v.tol+room+eps};});
   const good=from.filter(q=>q.same);
-  if(good.length)return good.some(q=>q.state==='ok')&&!wrong?ok('Vrijednost je točna do na zaokruživanje iz prethodnih redaka.',{proof:ROUND}):ok('',{carried:true});
-  if(wrong)return unknown('Redak ovisi o reakciji koja nije točna. Provjeri ga kad je ispraviš.');
+  if(good.length)return good.some(q=>q.state==='ok')&&!wrong?ok('Vrijednost je točna do na zaokruživanje iz prethodnih redaka.',{proof:ROUND}):carry(wrongs(q=>q!==u));
+  // no equation above, but in balance with the student's other values
+  if(wrong){
+   const same=!from.length&&rows.some(r=>r.a[u.j]&&r.a.every((k,j)=>!k||own.has(j))&&r.a.some((k,j)=>k&&j!==u.j&&off(U[j]))&&(()=>{let k=r.l.reduce((q,x)=>q+x.v,0),room=eps;r.a.forEach((c,j)=>{if(c){const w=own.get(j);k+=c*sign(U[j])*w.v;room+=Math.abs(c)*w.tol;}});return Math.abs(k)<=room;})());
+   const rest=wrongs(q=>q!==u);return same?carry(rest):waits(rest);
+  }
   if(Math.abs(v.v+T)<=v.tol+eps)return bad('direction','Iznos je dobar, ali predznak odgovara suprotnom smjeru.');
   return from.length?bad('solve','Vrijednost ne zadovoljava jednadžbu iz '+(from.at(-1).i+1)+'. retka.'):bad('value','Vrijednost nije u ravnoteži s opterećenjem.',{counter:'Točna je vrijednost '+(T>v.v?'veća.':'manja.')});
  }
@@ -141,10 +161,27 @@ function check({s,lines,dirs={}}){
   for(const {m,k} of l){const a=M.nodes[m.a];if(Math.abs(a.x-x)>1e-6||Math.abs(a.y-from.y)>1e-6)return null;q.push({k,x0:x-from.x});x+=m.L;}
   return q;
  })();
- const pieces=(key,places)=>places.flatMap(({k,x0,turn})=>{const L=M.members[k].L;return res.members[k].pieces.filter(p=>p.x1-p.x0>1e-9).map(p=>({x0:turn?L-p.x1:x0+p.x0,x1:turn?L-p.x0:x0+p.x1,at:x=>N.value(p[key],(turn?L-x:x-x0)-p.x0)}));});
- const later=()=>U.some(off)?unknown('Redak ovisi o reakciji koja nije točna. Provjeri ga kad je ispraviš.'):null;
+ let shown=res.members;
+ const pieces=(key,places)=>places.flatMap(({k,x0,turn})=>{const L=M.members[k].L;return shown[k].pieces.filter(p=>p.x1-p.x0>1e-9).map(p=>({x0:turn?L-p.x1:x0+p.x0,x1:turn?L-p.x0:x0+p.x1,at:x=>N.value(p[key],(turn?L-x:x-x0)-p.x0)}));});
+ const later=()=>U.some(off)?waits(wrongs()):null;
+ // Diagrams of a straight beam with the student's own reactions instead of the true ones, from the left and from the right
+ const shifted=()=>{
+  if(!chain||!U.some(off))return [];const x0=M.nodes[M.members[chain[0].k].a].x;
+  const d=U.filter(off).map(u=>({x:M.nodes[u.i].x-x0,f:u.f?u.d.map(q=>q*(own.get(u.j).v-truth(u))*sign(u)):[0,0],m:u.f?0:(own.get(u.j).v-truth(u))*sign(u)}));
+  const end=Math.max(...chain.map(q=>q.x0+M.members[q.k].L));
+  return [1,-1].map(side=>{const from=wrongs(u=>{const x=M.nodes[u.i].x-x0;return side>0?x<end-1e-9:x>1e-9;}),members=res.members.slice();for(const {k,x0:from} of chain)members[k]={...members[k],pieces:members[k].pieces.map(p=>{
+   const at=from+p.x0,q={...p,N:[...p.N],V:[...p.V],M:[...p.M]},add=(l,i,v)=>{while(l.length<=i)l.push(0);l[i]+=v;};
+   for(const c of d)if(side>0?c.x<=at+1e-9:c.x>=from+p.x1-1e-9){add(q.N,0,-side*c.f[0]);add(q.V,0,side*c.f[1]);add(q.M,0,side*(c.f[1]*(at-c.x)-c.m));add(q.M,1,side*c.f[1]);}
+   return q;})};return {members,from};}).filter(q=>q.from.length);
+ };
  const flipped='Iznos je dobar, a predznak suprotan od dogovora u studiju: N > 0 je vlak, M > 0 vlak na donjoj strani, a V = dM/dx. Ako tvoj predmet koristi drugi dogovor, redak je u redu.';
- function internal(key,id,arg,parts,range,about){
+ // a line that is not right may still follow from the student's own reactions
+ function internal(...a){
+  const v=diagram(...a);if(v.state==='ok')return v;
+  for(const l of shifted()){shown=l.members;const w=diagram(...a);shown=res.members;if(w.state==='ok')return carry(l.from);}
+  return v;
+ }
+ function diagram(key,id,arg,parts,range,about){
   const sets=[];
   if(id){
    const at=q=>M.members.findIndex(m=>N.letter(m.a)+N.letter(m.b)===q),k=at(id),r=M.members.findIndex(m=>N.letter(m.b)+N.letter(m.a)===id),i=k<0?r:k;if(i<0)return unknown('Štapa '+id+' nema na konstrukciji.');
@@ -170,12 +207,99 @@ function check({s,lines,dirs={}}){
   return later()||bad('field','Izraz nije točan ni u jednom polju'+(range?' iz zadanog raspona.':'.'));
  }
  function peak(parts,about){
-  const e=res.members.map(m=>N.extremes(m,'M')),v=[Math.max(...e.map(q=>q.max.v)),Math.min(...e.map(q=>q.min.v))],env=Object.fromEntries(U.map(u=>[u.c,truth(u)]));
-  return parts.map(p=>typed(p,env,about)).every(p=>v.some(w=>Math.abs(Math.abs(w)-Math.abs(p.v))<=p.tol+eps))?ok('Vrijednost je točna.',{proof:EXACT}):later()||bad('field','To nije najveći moment na konstrukciji.');
+  const env=Object.fromEntries(U.map(u=>[u.c,truth(u)])),q=parts.map(p=>typed(p,env,about));
+  const hits=l=>{const e=l.map(m=>N.extremes(m,'M')),v=[Math.max(...e.map(q=>q.max.v)),Math.min(...e.map(q=>q.min.v))].filter((w,_,a)=>Math.abs(w)>eps||a.every(z=>Math.abs(z)<=eps));return q.every(p=>v.some(w=>Math.abs(Math.abs(w)-Math.abs(p.v))<=p.tol+eps));};
+  const right=hits(res.members);bent.push({v:Math.abs(q.at(-1).v),tol:q.at(-1).tol,i:out.lines.length,right,name:'M_max'});
+  return right?ok('Vrijednost je točna.',{proof:EXACT}):(from=>from?carry(from):later())(shifted().find(l=>hits(l.members))?.from)||bad('field','To nije najveći moment na konstrukciji.');
+ }
+
+ // ---- section, stress and deflection: values with units (N and mm inside) ----
+ const UNITS=[['kNcm',1e4],['kNm',1e6],['Nmm',1],['Nm',1e3],['kN/cm2',10],['kN/m2',1e-3],['N/mm2',1],['N/cm2',.01],['GPa',1e3],['MPa',1],['kPa',1e-3],['mm4',1],['cm4',1e4],['m4',1e12],['mm3',1],['cm3',1e3],['m3',1e9],['mm2',1],['cm2',100],['m2',1e6],['kN',1e3],['mm',1],['cm',10],['N',1],['m',1e3]];
+ const unit=UNITS.map(q=>q[0].replace('/','\\/')).join('|'),size1=Object.fromEntries(UNITS);
+ const GROUPS={stress:['kN/cm2','kN/m2','N/mm2','N/cm2','GPa','MPa','kPa'],W:['mm3','cm3','m3'],I:['mm4','cm4','m4'],A:['mm2','cm2','m2'],w:['mm','cm','m']};
+ // The parts of a chain: numbers in N and mm where every number has its unit, else a number known up to a power of ten
+ function amounts(text,group){
+  const t=text.replace(/([a-z])[²]/g,'$12').replace(/([a-z])[³]/g,'$13').replace(/([a-z])⁴/g,'$14').replace(/([a-z])\^([234])/g,'$1$2'),list=t.split('=').map(q=>q.trim());
+  if(list.some(q=>!q))stop('Redak mora imati izraz s obje strane znaka jednakosti.');
+  const end=new RegExp('^(.*?) ?('+unit+')$').exec(list.at(-1));
+  if(!end||!GROUPS[group].includes(end[2]))stop('Na kraj retka napiši vrijednost s jedinicom, na primjer '+{stress:'80,8 MPa',W:'557 cm³',I:'8356 cm⁴',A:'53,8 cm²',w:'9,6 mm'}[group]+'.');
+  let letters=false;
+  const out=list.flatMap((q,i)=>{
+   const last=i===list.length-1,plain=(last?end[1]:q).replace(new RegExp('(^|[^\\d.,^])(\\d+(?:[.,]\\d+)?) ?('+unit+')(?![A-Za-z0-9])','g'),(m,a,n,u)=>last?m:a+'('+n+'*'+(size1[u]<1?'(1/'+1/size1[u]+')':size1[u])+')');
+   const rest=plain.replace(new RegExp('(^|[^A-Za-z])(?:'+unit+')(?![A-Za-z0-9])','g'),'$1'),clean=last||rest===plain&&plain!==q;
+   if(/[A-Za-zσ]/.test(rest.replace(/sqrt|sin|cos|π/g,''))){letters=true;return [];}
+   const v=typed(read(rest),{},true),k=last?size1[end[2]]:1;return [{v:v.v*k,tol:v.tol*k,clean}];
+  });
+  return {list:out,last:out.at(-1),letters};
+ }
+ const LOOSE=.005,ten=(a,b)=>{const k=Math.round(Math.log10(Math.abs(a/b)));return {k,v:a/10**k};};
+ const alike=(q,t)=>Math.abs(Math.abs(q.v)-Math.abs(t))<=q.tol+LOOSE*Math.abs(t)+1e-9;
+ // `marks` are other right values; `mine` gives [[value,[name,line]]] that follow from the student's own earlier values
+ function amount(text,group,truth,kind,{mine=[],earlier=[],note=''}={}){
+  const {list,last,letters}=amounts(text,group),warn=letters?['Dio s općim slovima nije provjeren, samo brojevi.']:[];
+  for(const q of list.slice(0,-1)){
+   if(!last.v||!q.v){if(Math.abs(last.v)>last.tol||Math.abs(q.v)>q.tol)return bad('arithmetic','Dvije strane ovog retka nisu jednake.');continue;}
+   const near=(v,k=1)=>Math.abs(Math.abs(v)-Math.abs(last.v))<=q.tol*k+last.tol+LOOSE*Math.abs(last.v),t=ten(q.v,last.v);
+   if(q.clean?near(q.v):near(t.v,10**-t.k))continue;
+   return q.clean&&near(t.v,10**-t.k)?bad('units','Dvije strane ovog retka razlikuju se za potenciju broja 10.'):bad('arithmetic','Dvije strane ovog retka nisu jednake.');
+  }
+  const close=Math.abs(Math.abs(last.v)-Math.abs(truth))<=1e-6*Math.abs(truth);
+  if(alike(last,truth))return ok('Vrijednost je točna.'+note,{proof:close?EXACT:'Jednako do na zaokruživanje (do 0,5 %).',warn});
+  const from=mine.find(([v])=>alike(last,v));if(from)return carry(from[1]);
+  if(earlier.length)return waits(earlier);
+  if(last.v&&truth){const t=ten(last.v,truth);if(t.k&&alike({v:t.v,tol:0},truth))return bad('units','Iznos se od točnog razlikuje samo za potenciju broja 10.');}
+  return bad(kind,{data:'Vrijednost nije jednaka podatku zadanom u studiju.',modulus:'Moment otpora nije točan.',stress:'Naprezanje nije točno.',deflection:'Progib nije točan.'}[kind],{counter:truth?'Točan je iznos '+(Math.abs(truth)>Math.abs(last.v)?'veći.':'manji.'):''});
+ }
+ // Distances of the lower and the upper edge from the centroid: from the table profile, or from the section drawn in the studio
+ const drawn=s.section&&P.section(s.section.parts);
+ const edges=k=>{const m=s.members[k],p=P.PRESETS.find(q=>q.n===m.n&&q.A===m.A&&q.I===m.I);if(p)return HEIGHTS[p.n]?{b:m.I*2e4/HEIGHTS[p.n],t:m.I*2e4/HEIGHTS[p.n]}:null;return drawn&&Math.abs(drawn.Iy/1e4/m.I-1)<1e-6&&Math.abs(drawn.A/100/m.A-1)<1e-6?{b:drawn.Wb,t:drawn.Wt}:null;};
+ const alike1=key=>s.members.every(m=>m[key]===s.members[0][key]);
+ const noSection='Visinu presjeka ne znam, pa W i σ ne mogu provjeriti. Odaberi tablični profil ili nacrtaj presjek i prenesi ga na sve štapove.';
+ function property(name,text){
+  if(name==='W'){
+   const e=edges(0);if(!alike1('I')||!alike1('A'))return unknown('Štapovi imaju različite presjeke, pa ne znam na koji se W odnosi.');if(!e)return unknown(noSection);
+   const v=amounts(text,'W').last,t=[e.b,e.t].sort((a,b)=>Math.abs(a-Math.abs(v.v))-Math.abs(b-Math.abs(v.v)))[0],q=amount(text,'W',t,'modulus',Math.abs(e.b/e.t-1)>1e-6?{note:' Presjek ima dva momenta otpora, za donji i za gornji rub.'}:{});
+   moduli.push({v:Math.abs(v.v),i:out.lines.length,right:q.state==='ok'});return q;
+  }
+  const key=name[0];if(!alike1(key))return unknown('Štapovi imaju različite podatke, pa ne znam na koji se redak odnosi.');
+  return amount(text,key==='E'?'stress':key,s.members[0][key]*{E:1e3,I:1e4,A:100}[key],'data');
+ }
+ const spot=t=>{const v=I.compile(read(t.trim()))({});if(!Number.isFinite(v))stop('Mjesto presjeka nije broj.');return v;};
+ const along=(x,k)=>chain.filter(q=>x>=q.x0-1e-6&&x<=q.x0+M.members[q.k].L+1e-6).map(q=>k(q.k,Math.min(M.members[q.k].L,Math.max(0,x-q.x0))));
+ const both=(k,key,x)=>[N.at(res.members[k],key,x,true),N.at(res.members[k],key,x)];
+ function tension(where,arg,text){
+  if(res.truss)return unknown('Naprezanje od savijanja postoji samo u gredi ili okviru.');
+  const e=s.members.map((_,k)=>edges(k)),small=1e-6*Math.max(1,res.scale);
+  if(res.members.some(m=>{const q=N.extremes(m,'N');return Math.max(Math.abs(q.max.v),Math.abs(q.min.v))>small;}))return unknown('Uz uzdužnu silu naprezanje ima i dio N / A. Taj slučaj ovdje još ne provjeravam.');
+  if(e.some(q=>!q))return unknown(noSection);
+  const edge=/^d/.test(where||'')?'b':/^g/.test(where||'')?'t':null,W=k=>edge?e[k][edge]:Math.min(e[k].b,e[k].t);
+  let at;
+  if(arg){if(!chain)return unknown('Mjesto presjeka x postoji samo na ravnoj gredi.');const x=spot(arg);at=along(x,(k,d)=>both(k,'M',d).map(m=>[m,k])).flat();if(!at.length)return unknown('Presjek x = '+num(x)+' nije na gredi.');}
+  else at=res.members.flatMap((m,k)=>{const q=N.extremes(m,'M');return [[q.max.v,k],[q.min.v,k]];}).sort((a,b)=>Math.abs(b[0])/W(b[1])-Math.abs(a[0])/W(a[1])).slice(0,1);
+  const last=amounts(text,'stress').last,T=at.map(([m,k])=>m*1e6/W(k)).sort((a,b)=>Math.abs(Math.abs(a)-Math.abs(last.v))-Math.abs(Math.abs(b)-Math.abs(last.v)))[0];
+  if(edge&&last.v&&alike(last,T)&&Math.sign(last.v)!==Math.sign(T)*(edge==='b'?1:-1))return unknown('Iznos je dobar, a predznak suprotan od dogovora u studiju: vlak je pozitivan, a tlak negativan.');
+  const w=at.map(q=>W(q[1])),badM=bent.filter(q=>!q.right),badW=moduli.filter(q=>!q.right),from=[];
+  for(const q of badM)for(const k of w)from.push([q.v*1e6/k,[[q.name,q.i]]]);
+  for(const q of badW){from.push([T*w[0]/q.v,[['W',q.i]]]);for(const m of badM)from.push([m.v*1e6/q.v,[[m.name,m.i],['W',q.i]]]);}
+  return amount(text,'stress',T,'stress',{mine:from,earlier:[...badM.map(q=>[q.name,q.i]),...badW.map(q=>['W',q.i]),...wrongs()]});
+ }
+ function sag(node,arg,text){
+  if(!chain)return unknown('Progib provjeravam samo na ravnoj gredi.');
+  const total=Math.max(...chain.map(q=>q.x0+M.members[q.k].L)),grid=chain.flatMap(q=>Array.from({length:801},(_,i)=>{const d=M.members[q.k].L*i/800;return [q.x0+d,N.at(res.members[q.k],'w',d)*1e3];}));
+  const top=grid.reduce((a,b)=>Math.abs(b[1])>Math.abs(a[1])?b:a);let x=null;
+  if(arg)x=spot(arg);else if(node){const i=M.nodes.findIndex((n,j)=>n.ends&&N.letter(j)===node);if(i<0)return unknown('Čvora '+node+' nema na konstrukciji.');x=M.nodes[i].x-M.nodes[M.members[chain[0].k].a].x;}
+  const read1=v=>along(v,(k,d)=>N.at(res.members[k],'w',d)*1e3)[0],T=x===null?top[1]:read1(x);if(T===undefined)return unknown('Mjesto x = '+num(x)+' nije na gredi.');
+  const v=amount(text,'w',Math.abs(T)<1e-9*Math.abs(top[1])?0:T,'deflection',{earlier:wrongs(),note:T?' Pomak je prema '+(T<0?'dolje.':'gore.'):''});
+  if(v.state==='bad'&&x===null&&v.kind==='deflection'&&alike(amounts(text,'w').last,read1(total/2)))return bad('deflection','To je progib u sredini, a najveći je na drugom mjestu.');
+  return v;
  }
 
  // ---- one line ----
  function judge(raw){
+  const plain=raw.replace(/[−–—]/g,'-').replace(/≈/g,'=').replace(/\s+/g,' ').trim(),of=re=>re.exec(plain);let g;
+  if((g=of(/^(E|A|I(?=[_y ]?y? ?=)|W)(?:_?(?:el|max|min|dolje|gore)|(?<=[IW])_?y(?:,?el)?)? ?= ?(.+)$/)))return property(g[1],g[2]);
+  if((g=of(/^σ(?:_?(max|dolje|gore|d|g|x))? ?(?:\(([^()=]+)\))? ?= ?(.+)$/)))return tension(g[1],g[2],g[3]);
+  if((g=of(/^[wfδ](?:_?(?:max|([A-Z]\d*)))? ?(?:\(([^()=]+)\))? ?= ?(.+)$/)))return sag(g[1],g[2],g[3]);
   let t=tidy(raw).replace(/^(?:\d{1,2}\) |[⇒→•] ?)/,'').replace(/^Σ ?/,'Σ');const about=t.includes('≈');t=t.replace(/≈/g,'=');
   const word=/^([A-Z][A-Za-z0-9_]*) ?(?:je |djeluje )?(?:prema )?(gore|dolje|desno|lijevo|↑|↓|→|←|↺|↻)$/.exec(t);
   if(word){
@@ -191,7 +315,10 @@ function check({s,lines,dirs={}}){
   }else{
    const za=/[,;]? ?(?:za|\() ?([\d.,]+) ?[≤<] ?x ?[≤<] ?([\d.,]+) ?\)?$/.exec(t);if(za){range=[1,2].map(i=>+za[i].replace(',','.'));t=t.slice(0,za.index).trim();if(!(range[0]<range[1]))return unknown('Raspon piši kao 0 ≤ x ≤ 3.');}
    const m=/^([NVMT])(?:_?([A-Z]\d*[A-Z]\d*))? ?\(([^=]+)\) ?=(.+)$/.exec(t);
-   if(m)return internal(m[1]==='T'?'V':m[1],m[2],m[3].trim(),m[4].split('=').map(q=>read(q,m[3].trim()==='x'?['x']:[])),range,about);
+   if(m){
+    const arg=m[3].trim(),parts=m[4].split('=').map(q=>read(q,arg==='x'?['x']:[])),v=internal(m[1]==='T'?'V':m[1],m[2],arg,parts,range,about);
+    if(m[1]==='M'&&arg!=='x'&&(v.state==='bad'||v.after))bent.push({v:Math.abs(typed(parts.at(-1),Object.fromEntries(U.map(u=>[u.c,truth(u)])),about).v),i:out.lines.length,right:false,name:'M('+arg+')'});return v;
+   }
    const top=/^M_?\(?max\)? ?=(.+)$/i.exec(t);if(top)return peak(top[1].split('=').map(q=>read(q)),about);
    const rod=/^[SN]_?([A-Z]\d*)([A-Z]\d*) ?=(.+)$/.exec(t);
    if(rod){if(!res.truss)return unknown('Sile u štapovima bez mjesta presjeka postoje samo u rešetki. Za gredu i okvir piši N(x), V(x) i M(x).');return internal('N',rod[1]+rod[2],'0',rod[3].split('=').map(q=>read(q.replace(/\((?:vlak|tlak)\)/,''))),null,about);}
@@ -205,7 +332,6 @@ function check({s,lines,dirs={}}){
  for(const raw of (lines||[]).slice(0,LINES).map(q=>String(q??''))){
   const i=out.lines.length;if(!raw.trim()){out.lines.push({state:'empty',text:''});continue;}
   let v;try{v=raw.length>CHARS?unknown('Redak je predug (najviše '+CHARS+' znakova).'):judge(raw);}catch(e){if(e instanceof Unread)v=unknown(e.message,{unread:true});else throw e;}
-  if(v.carried)v={state:'ok',after:true,text:'Korak slijedi iz ranijeg retka, ali taj raniji redak nije točan.'};
   if(v.state==='bad'){if(out.first===null)out.first=i;else v.later=true;}
   out.lines.push(v);
  }
@@ -213,6 +339,6 @@ function check({s,lines,dirs={}}){
  else if(out.lines.some(l=>l.state==='ok')&&out.lines.every(l=>l.state==='ok'||l.state==='empty'))out.final='Svi koraci slijede.'+(U.some(u=>!own.has(u.j)&&Math.abs(truth(u))>eps)?' Još nisu napisane sve reakcije.':'');
  out.names=U.map(u=>u.name);out.indeterminate=res.degree>0;return out;
 }
-return {LINES,CHARS,RULES,check};
-})();
+return {LINES,CHARS,RULES,HEIGHTS,check};
+},KoraciStatike=KoraciStatikeCore();
 if(typeof module!=='undefined')module.exports=KoraciStatike;

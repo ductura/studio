@@ -1,0 +1,61 @@
+'use strict';
+// Statics studio, "Moj postupak": the student's own working for the structure on the board, line by line. The verdicts come from
+// koracistatike.js in the worker and are never saved; the lines are in `s.steps`. While the tab is open the scheme hides the
+// reactions (`s.blind`), so the picture does not give the answers away.
+const NosaciKoraci=(()=>{
+const K=KoraciStatike,P=NosaciPostupak,{fmt}=P;
+const CORES=[['Izraz14',Izraz14Core],['Nosaci',NosaciCore],['NosaciPostupak',NosaciPostupakCore],['KoraciStatike',KoraciStatikeCore]];
+const MARK={ok:['✓','Točno'],bad:['✗','Nije točno'],unknown:['?','Ne može se provjeriti']},AFTER=['↳','Ovisi o ranijoj pogrešci'];
+const KEYS=[['Σ','Σ'],['_','_'],['·','·'],['/','/'],['x²','²'],['xⁿ','^'],['√','√('],['( )','()'],['=',' = '],['≤',' ≤ '],['σ','σ'],['cm³',' cm³'],['cm⁴',' cm⁴'],['kNm',' kNm'],['MPa',' MPa'],['mm',' mm']];
+// Invented tasks and workings with one mistake each
+const bar=(L,i,left,right,loads)=>{const {n,E,A,I}=P.PRESETS[i],node=(x,s)=>({x,y:0,s,g:0,h:false});return {nodes:[node(0,left),node(L,right)],members:[{a:0,b:1,ha:false,hb:false,n,E,A,I}],loads};};
+const even=(L,q)=>({k:'q',i:0,d1:0,d2:L,q1:q,q2:q,dir:0});
+const EXAMPLES=[
+ ['Reakcije proste grede',()=>bar(6,4,2,3,[even(6,10),{k:'F',at:'m',i:0,d:2,v:12,g:-90}]),['ΣF_x = 0: A_x = 0','ΣM_A = 0: 6·B_y − 60·6 − 12·2 = 0','B_y = 384/6 = 64 kN','ΣF_y = 0: A_y + 64 − 60 − 12 = 0','A_y = 8 kN','V(x) = 8 − 10x za 0 ≤ x ≤ 2','M(2) = 8·2 − 10·2·1 = −4 kNm']],
+ ['Naprezanje proste grede',()=>bar(6,4,2,3,[even(6,10)]),['A_y = 10·6/2 = 30 kN','M_max = 10·6²/8 = 45 kNm','W = I/h = 8356/30 = 278,5 cm³','σ_max = M/W = 45 kNm/278,5 cm³ = 161,6 MPa']],
+ ['Progib konzole',()=>bar(3,2,1,0,[{k:'F',at:'n',i:1,d:0,v:5,g:-90}]),['A_y = 5 kN','M_A = 5·3 = 15 kNm','w_max = FL³/(48EI) = 5000·3000³/(48·210000·1943·10⁴) = 0,69 mm']],
+];
+// The data a student needs from the member: the same for all members, or a pointer to where it stands
+function given(s){
+ const m=s.members[0];if(!m)return '';
+ if(s.members.some(q=>q.E!==m.E||q.A!==m.A||q.I!==m.I))return 'Štapovi imaju različite presjeke. Podaci su u kartici Elementi, uz svaki štap.';
+ const h=P.PRESETS.some(p=>p.n===m.n&&p.A===m.A&&p.I===m.I)&&K.HEIGHTS[m.n];
+ return 'Zadano: '+(m.n==='Vlastiti'?'vlastiti presjek':m.n)+', E = '+fmt(m.E)+' GPa, I = '+fmt(m.I)+' cm⁴, A = '+fmt(m.A)+' cm²'+(h?', visina h = '+h+' mm':'')+'.';
+}
+function mount(ui){
+ const {s,panel,button,select,commit,report,load,note}=ui;let field=null;
+ const lines=()=>s.steps||(s.steps=['']);
+ const say=(parent,text,cls='')=>el('p',text,parent,cls),action=(parent,name,fn)=>button(parent,name,fn);
+ function input(parent,name,value,max,change,done){
+  const f=el('input','',parent);f.type='text';f.value=value;f.maxLength=max;f.autocomplete='off';f.spellcheck=false;f.setAttribute('autocapitalize','off');f.setAttribute('aria-label',name);
+  f.oninput=()=>change(f.value,f);f.onchange=()=>commit(done);f.onfocus=()=>{field=f;};return f;
+ }
+ return Retci14.mount({panel,input,say,action,save:commit,report},{
+  lines,max:K.LINES,chars:K.CHARS,cores:CORES,name:'KoraciStatike',check:K.check,beside:true,
+  args:()=>structuredClone({s:{nodes:s.nodes,members:s.members,loads:s.loads,section:s.section},lines:lines()}),
+  problem:out=>out.error&&'Postupak se provjerava tek kad je konstrukcija ispravna. '+out.error,
+  text:l=>l.text,mark:l=>l.after||l.waits?AFTER:MARK[l.state],
+  first:'Prvi redak koji nije točan je ',none:'Nije pronađen redak koji nije točan.',later:n=>'Ni ovaj redak nije točan. Ispravi najprije '+n+'. redak.',
+  before(box){
+   box.classList.add('mat14');
+   say(box,'Upiši svoj račun za nosač na slici, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji nije točan. Ne ocjenjuje i ništa ne šalje. Reakcije su na shemi skrivene.','mat14hint');
+   const names=K.check({s,lines:[]}).names,data=given(s);
+   if(names?.length)say(box,'Reakcije piši kao '+names.join(', ')+'.','mat14hint');
+   if(data)say(box,data,'mat14hint');
+   select(box,'Primjer s pogreškom',['Odaberi',...EXAMPLES.map(q=>q[0])],0,i=>{if(i)load(EXAMPLES[i-1][0],EXAMPLES[i-1][1](),EXAMPLES[i-1][2]);});
+  },
+  middle:box=>Retci14.keys(box,KEYS,v=>{const f=field?.isConnected?field:panel.querySelector('.mat14row input');if(f)Retci14.insert(f,v);}),
+  after(box){
+   action(el('div','',box,'f10row'),'Postupak u bilježnicu',()=>{const l=lines().map(q=>q.trim()).filter(Boolean);if(!l.length)return report('Upiši barem jedan redak postupka.');note(l);});
+   const d=el('details','',box,'mat14set');el('summary','Kako pisati retke',d);
+   for(const t of ['Jednadžbe ravnoteže: ΣF_x = 0: …, ΣF_y = 0: …, ΣM_A = 0: … Pozitivno je desno, gore i suprotno od kazaljke. Drugi smjer reakcije najavi retkom, na primjer: B_y prema dolje.',
+    'Unutarnje sile: V(x) = 30 − 10x za 0 ≤ x ≤ 3, M(2) = 40, M_max = 45. Na štapu BC piši M_BC(x). Udaljenost x mjeri se od lijevog kraja grede. N > 0 je vlak, V = dM/dx, a M > 0 rasteže donju stranu.',
+    'Presjek i naprezanje: W = 557 cm³, σ_max = 45 kNm/557 cm³ = 80,8 MPa, σ_dolje, σ_gore, σ(2). Vlak je pozitivan. Napiši jedinicu.',
+    'Progib ravne grede: w_max = 9,6 mm, w(3) = 9,6 mm ili w_C = 9,6 mm. Napiši jedinicu.',
+    'Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %.'])say(d,t);
+  },
+ });
+}
+return {mount,EXAMPLES,CORES,given};
+})();
+if(typeof module!=='undefined')module.exports=NosaciKoraci;

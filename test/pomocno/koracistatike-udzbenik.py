@@ -51,16 +51,21 @@ def beam(L, supports, loads):
     last = W[-1]; end = (supports.get(L) and R[L]) or 0
     eq += [(last[2].subs(x, L) - R.get((L, 'm'), 0) - sum(l[2] for l in loads if l[0] == 'M' and l[1] == L)), diff(last[2], x).subs(x, L) + end + sum(-l[2] for l in loads if l[0] == 'F' and l[1] == L)]
     sol = solve(eq, un + C, dict=True)[0]
-    return {k: sol[v] for k, v in R.items()}, [(a, b, simplify(m.subs(sol))) for a, b, m, _, _ in W]
+    return {k: sol[v] for k, v in R.items()}, [(a, b, simplify(m.subs(sol)), simplify(w.subs(sol))) for a, b, m, _, w in W]
 
 
 def case(title, L, supports, loads, right, wrong):
     """right: [(text name, value from the formula, check(R, M) from the integration)]"""
     R, M = beam(L, supports, loads)
-    at = lambda v: next(m for a, b, m in M if a <= v <= b).subs(x, v)
+    at = lambda v: next(m for a, b, m, _ in M if a <= v <= b).subs(x, v)
     lines = []
+    sag = lambda v: abs(next(w for a, b, _, w in M if a <= v <= b).subs(x, v))
     for name, value, what in right:
-        if isinstance(what, str): mine = max((abs(at(c)) for a, b, m in M for c in [a, b] + [r for r in solve(diff(m, x), x) if r.is_real and a <= r <= b]), key=float)
+        if what[0] == 'w':                            # deflection: EI w in kNm³, printed in mm for the profile SEC
+            place = what[1] if what[1] is not None else max((r for a, b, _, w in M for r in [a, b] + [r for r in solve(diff(w, x), x) if r.is_real and a <= r <= b]), key=lambda v: float(sag(v)))
+            assert abs(float(sag(place) - value)) < 1e-9, (title, name, sag(place), value)
+            lines.append(f"{name} = {float(value) / (SEC['E'] * SEC['I'] * 1e-2) * 1000:.2f} mm".replace('.', ',')); continue
+        if isinstance(what, str): mine = max((abs(at(c)) for a, b, m, _ in M for c in [a, b] + [r for r in solve(diff(m, x), x) if r.is_real and a <= r <= b]), key=float)
         elif what[0] == 'M' and len(what) == 2: mine = at(what[1])
         else: mine = R[what[0]] if len(what) == 1 else R[(what[0], 'm')]
         assert abs(float(mine - value)) < 1e-9, (title, name, mine, value)
@@ -115,4 +120,16 @@ case('obostrano upeta, jednoliko: wL/2, wL²/12, u sredini wL²/24', L, {0: fix,
 case('obostrano upeta, sila u sredini: P/2, PL/8', L, {0: fix, L: fix}, [('F', L/2, P)], [('A_y', P/2, A), ('M_A', P*L/8, (0, 'm')), ('M(3)', P*L/8, ('M', Q(3)))], ['M_A = 18', 'M(3) = 18'])
 case('obostrano upeta, sila na mjestu a: Pab²/L², Pa²b/L²', L, {0: fix, L: fix}, [('F', a, P)], [('M_A', P*a*b**2/L**2, (0, 'm')), ('A_y', P*b**2*(3*a+b)/L**3, A)], ['M_A = 5,33', 'A_y = 8'])
 case('kontinuirana greda, dva jednaka polja: 3wl/8, 10wl/8, −wl²/8', 2*L, {0: pin, L: pin, 2*L: pin}, [('q', 0, 2*L, w, w)], [('A_y', 3*w*L/8, A), ('B_y', 10*w*L/8, (L,)), ('C_y', 3*w*L/8, (2*L,)), ('M(6)', -w*L**2/8, ('M', L))], ['A_y = 24', 'B_y = 48', 'M(6) = -24'])
+# deflections (Gere, Goodno: beam deflection tables)
+d = lambda v, k=1: f"{float(v) / (SEC['E'] * SEC['I'] * 1e-2) * 1000 * k:.2f} mm".replace('.', ',')
+q = Q(3); F = Q(6)
+case('progib, prosta greda, jednoliko: 5qL⁴/384EI', L, {0: pin, L: pin}, [('q', 0, L, q, q)], [('w_max', 5*q*L**4/384, ('w', None)), ('w(3)', 5*q*L**4/384, ('w', Q(3)))], ['w_max = ' + d(q*L**4/8), 'w_max = ' + d(5*q*L**4/384, 10), 'w_max = ' + d(5*q*L**4/384, 1.05)])
+case('progib, prosta greda, sila u sredini: PL³/48EI', L, {0: pin, L: pin}, [('F', L/2, F)], [('w_max', F*L**3/48, ('w', None))], ['w_max = ' + d(F*L**3/3), 'w_max = ' + d(F*L**3/192)])
+case('progib, prosta greda, sila na mjestu a: Pa²b²/3EIL', L, {0: pin, L: pin}, [('F', a, F)], [('w(2)', F*a*a*b*b/(3*L), ('w', a))], ['w(2) = ' + d(F*L**3/48), 'w(4) = ' + d(F*a*a*b*b/(3*L))])
+case('progib, konzola, sila na kraju: PL³/3EI', L, {0: fix}, [('F', L, F)], [('w_max', F*L**3/3, ('w', None)), ('w_B', F*L**3/3, ('w', L))], ['w_max = ' + d(F*L**3/48), 'w_B = ' + d(F*L**3/8)])
+case('progib, konzola, jednoliko: qL⁴/8EI', L, {0: fix}, [('q', 0, L, q, q)], [('w_max', q*L**4/8, ('w', None))], ['w_max = ' + d(5*q*L**4/384), 'w_max = ' + d(q*L**4/6)])
+case('progib, konzola, moment na kraju: ML²/2EI', L, {0: fix}, [('M', L, m)], [('w_max', m*L**2/2, ('w', None))], ['w_max = ' + d(m*L**2/3)])
+case('progib, obostrano upeta, jednoliko: qL⁴/384EI', L, {0: fix, L: fix}, [('q', 0, L, q, q)], [('w_max', q*L**4/384, ('w', None))], ['w_max = ' + d(5*q*L**4/384)])
+case('progib, obostrano upeta, sila u sredini: PL³/192EI', L, {0: fix, L: fix}, [('F', L/2, F)], [('w_max', F*L**3/192, ('w', None))], ['w_max = ' + d(F*L**3/48)])
+case('progib, greda s prepustom, sila na kraju: Pa²(L+a)/3EI', L+o, {0: pin, L: pin}, [('F', L+o, F)], [('w(8)', F*o*o*(L+o)/3, ('w', L+o)), ('w_C', F*o*o*(L+o)/3, ('w', L+o))], ['w_C = ' + d(F*o**3/3)])
 print('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in out) + '\n]')
