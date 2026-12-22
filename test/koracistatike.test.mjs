@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { loadModules } from './pomocno/moduli.mjs';
+import { cases, measure } from './pomocno/koracistatike-fuzz.mjs';
 
 const { exports } = loadModules();
 const K = exports.koracistatike, N = exports.nosaci;
@@ -223,3 +224,52 @@ test('nepoznato slovo: redak se ne proglašava netočnim', block([
   'D = b^2 - 4ac = 25 - 24 = 1', 'M_max = F*L/4 = 12*6/4 = 18', 'M = q*L^2/8 = 45', 'A_y = F*b/L = 8', 'ΣF_y = 0: A_y + B_y - m - 12 = 0',
 ].map((l) => [beam, [l], 'u']).concat([[beam, ['m = 4', 'A_y = 16 - 2 m = 8'], 'uu']])));
 
+
+const span = (L, loads) => ({ nodes: [n(0, 0, 2), n(L, 0, 3)], members: [b(0, 1)], loads });
+
+test('zaokruženi umnošci i slobodni članovi nisu pogreška', block([
+  [span(7.5, [q(0, 0, 7.5, 4.2)]), ['ΣM_A = 0: 7,5B_y - 118,1 = 0'], 'o'],
+  [span(4.5, [q(0, 0, 4.5, 2.5)]), ['ΣF_y = 0: A_y + B_y - 11,3 = 0', 'ΣM_A = 0: 4,5B_y - 25,3 = 0', '2,5*4,5 = 11,3', '5,63+5,63-11,3 = 0', '20/3 = 6,7', '10/3 = 3,3'], 'oooooo'],
+  [span(5.5, [q(0, 0, 5.5, 12.5)]), ['5,5B_y - 189 = 0', 'A_y + B_y - 68,8 = 0'], 'oo'],
+  [span(5, [F(0, 2, 10, -45)]), ['5B_y - 14,1 = 0'], 'o'],
+  [prop, ['21,3B_y = 256'], 'o'],
+]));
+
+test('usporedba s dopuštenom vrijednošću i jedinica s potencijom ne mijenjaju presudu', () => {
+  for (const line of ['σ_max = 80,8 MPa < σ_dop = 160 MPa', 'σ_max = 80,8 MPa <= 160 MPa', 'w_max = 9,62 mm ≤ L/250 = 24 mm', 'W = 557 cm³ > 300 cm³',
+    'M_max = 10 kN/m · 36 m² / 8 = 45 kNm', 'M_max = 10·36 m^2/8', 'ΣM_A = 0: B_y·6 m - 10 kN/m · 18 m² = 0']) assert.equal(states(K.check({ s: ipe300(), lines: [line] })), 'o', line);
+  assert.equal(states(K.check({ s: ipe300(), lines: ['σ_max = 90 MPa < 160 MPa'] })), 'b');
+});
+
+test('drugi smjer, vlak i tlak, slova iz formule i drugi dogovor o predznaku', block([
+  [span(3, [F(0, 1, 10)]), ['B_y = 3'], 'u'], [span(3, [F(0, 1, 10)]), ['B_y = -3'], 'u'], [span(3, [F(0, 1, 10)]), ['B_y = -7'], 'b'],
+  [tr, ['S_AB = 5 (vlak)', 'S_AC = 7,07 (tlak)', 'S_AC = -7,07 (tlak)'], 'ooo'], [tr, ['S_AB = 5 (tlak)'], 'b'], [tr, ['S_AC = 7,07 (vlak)'], 'b'], [tr, ['S_AB = -5 (vlak)'], 'u'],
+  [beam, ['M_max = F·a·b/L = 12·2·4/6 = 16', 'M(2) = F*a*b/L = 8*2 = 16', 'B_y = F·a/L = 12·2/6 = 4'], 'ooo'],
+  [beam, ['M_max = F·L/4 = 12·6/4 = 18'], 'u'], [beam, ['B_y = F·a/L = 12·2/6 = 5'], 'u'],
+  [beam, ['M(x) = 8x = 16'], 'u'], [beam, ['M(x) = 9x = 16'], 'b'],
+  [seven, ['M(2) = -17,2'], 'u'],
+  [span(6.1, [q(0, 0, 6.1, 3.7)]), ['M(x) = 11,3x - 1,9x² za 0 ≤ x ≤ 6,1'], 'u'],
+  [beam, ['neka je m = 4', 'A_y = 16 - 2 m = 8'], 'uu'],
+]));
+
+// A continuous beam on k supports, 3 m spans under 10 kN/m
+const many = (k) => ({ nodes: Array.from({ length: k }, (_, i) => n(3 * i, 0, i ? 3 : 2)), members: Array.from({ length: k - 1 }, (_, i) => b(i, i + 1)), loads: Array.from({ length: k - 1 }, (_, i) => q(i, 0, 3, 10)) });
+
+test('deveta reakcija suprotnog smjera nije pogreška, a predugu provjeru prekida vlastiti rok', () => {
+  const s = many(11), res = N.solve(s), values = Array.from(res.reactions, (r) => [N.letter(r.i) + '_y', r.y]);
+  const right = values.slice(0, 8).map(([name, v]) => name + ' = ' + v.toFixed(3).replace('.', ',')), [name, v] = values[8];
+  const r = K.check({ s, lines: [...right, name + ' = ' + (-v).toFixed(3).replace('.', ',')] });
+  assert.equal(states(r), 'oooooooou');
+  const wrong = 'ΣM_A = 0: ' + values.map((q) => q[0]).join(' + ') + ' - 999 = 0', t = Date.now();
+  const slow = K.check({ s: many(8), lines: ['2 + 2 = 4', ...Array(39).fill(wrong.replace(/ \+ I_y \+ J_y \+ K_y/, ''))], budget: 500 });
+  assert.ok(Date.now() - t < 8000); assert.equal(slow.lines.length, 40); assert.equal(slow.lines[0].state, 'ok'); assert.ok(slow.lines.every((l) => l.state !== 'bad' || l === slow.lines[0]));
+});
+
+// Correct workings in several ways of rounding (test/pomocno/koracistatike-fuzz.mjs) and each of their lines with one mistake
+test('sjemenom zadani postupci: nijedan točan redak nije pogrešan, a pogrešni se i dalje nalaze', () => {
+  const r = measure(K.check, [...cases(1, 30), ...cases(4, 30)]);
+  assert.ok(r.lines > 400 && r.mistakes > 700);
+  assert.deepEqual(r.bad, []);
+  assert.ok(r.caught / r.mistakes > 0.9, 'uhvaćeno ' + r.caught + ' od ' + r.mistakes);
+  assert.ok(r.accepted.length <= 2, JSON.stringify(r.accepted.map((q) => q.line)));
+});
