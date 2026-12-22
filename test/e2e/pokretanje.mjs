@@ -148,11 +148,15 @@ try {
     const page = await ctx.newPage(), greske = [];
     page.on('pageerror', (e) => greske.push(String(e)));
     await page.goto(cilj['dist/app']); await page.waitForTimeout(1200);
+    // Provjera dodatka je zadržana: pokretanje se ne nudi ni dok se još ne zna je li dodatak na uređaju.
+    await page.evaluate(() => { const ima = caches.has.bind(caches), ceka = new Promise((r) => { window.pusti = r; }); caches.has = async (n) => { window.provjera = true; await ceka; return ima(n); }; });
     await page.evaluate(() => startPro10('code'));
     const gumb = (n) => page.locator('.proForm10').getByRole('button', { name: n, exact: true });
     const kod = page.getByLabel('Izvorni kod'), stanje = page.locator('.pyStanje'), ispis = page.locator('.pyIspis');
     await kod.waitFor();
     const zadnje = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
+    await page.waitForFunction(() => window.provjera); assert.ok(await gumb('Pokreni').isDisabled(), 'dok provjera traje');
+    await page.evaluate(() => { window.pusti(); delete caches.has; }); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
     assert.ok(await gumb('Pokreni').isDisabled(), 'za .py bez dodatka se ne nudi pokretanje');
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(100); };
 
