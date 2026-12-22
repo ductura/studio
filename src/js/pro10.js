@@ -44,7 +44,35 @@ const Pro10=(()=>{
    if(d.board)branch.board=d.board.filter(e=>e.at<=step.at);
    return structuredClone(branch);
  }
- return {get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ // Collected data (P-037 wording in docs/RJECNIK.md). A studio marked `data` in the registry gives `closed(state)`: the same
+ // picture and finding without the table. Copies the student keeps carry everything; whatever goes to someone else is closed.
+ const CHOICE='Uključi podatke (odgovori će biti vidljivi primatelju)';
+ const held=(mode,state)=>!!Studiji.get(mode)?.data&&!!state&&!state.closed;
+ function holders(v,out=[]){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,out);}
+   else if(v&&typeof v==='object'){
+     if(v.kind==='pro10'&&held(v.mode,v.state))out.push([v,v.mode]);
+     else if(v.pro&&held(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
+     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],out);
+   }
+   return out;
+ }
+ const hasData=v=>holders(v).length>0;
+ // A copy without collected data. It throws when a state cannot be closed, so an export never falls back to the open one.
+ async function withoutData(v){
+   const copy=structuredClone(v),list=holders(copy);
+   for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
+   for(const [i,[at,mode]] of list.entries()){
+     const own=at.kind==='pro10'?at:at.pro;own.state=modules.get(mode).closed(own.state);
+     if(own!==at)at.src=canvas10(mode,own.state).toDataURL('image/png');
+     if(i%25===24)await new Promise(r=>setTimeout(r));
+   }
+   return copy;
+ }
+ const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);};
+ // The one choice, always unticked at first.
+ function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
+ return {held,hasData,withoutData,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
