@@ -25,6 +25,8 @@ const cores = () => (existsSync('/tmp/cores') ? readdirSync('/tmp/cores') : []);
 const find = (name) => execSync(`find "$HOME/.cache/ms-playwright" -name ${name} -type f | head -1`, { encoding: 'utf8' }).trim();
 const sh = (c) => { try { return execSync(c, { encoding: 'utf8', maxBuffer: 1e8 }); } catch (e) { return String(e.stdout || '') + String(e.stderr || e.message); } };
 
+console.log('ENV', Object.entries(process.env).filter(([k]) => /^WEBKIT_/.test(k)).map((x) => x.join('=')).join(' ') || '(no WEBKIT_ variables)');
+if (process.env.STRINGS) console.log(sh(`strings "$(find "$HOME/.cache/ms-playwright" -name 'libWPEWebKit-2.0.so.1*' -type f | head -1)" | grep -E '^WEBKIT_[A-Z0-9_]+$' | sort -u | tr '\\n' ' '`));
 const end = Date.now() + minutes * 60000;
 let runs = 0, crashes = 0, other = 0;
 while (runs < maxRuns && Date.now() < end) {
@@ -51,10 +53,9 @@ while (runs < maxRuns && Date.now() < end) {
     console.log('--- free\n' + sh('free -m') + '--- dmesg\n' + sh('sudo dmesg -T | grep -i -E "oom|killed|segfault|trap|WebProc|WPE|general protection" | tail -20'));
   }
   for (const core of cores()) {
-    const exe = core.includes('WPEWeb') ? find('WPEWebProcess') : core.includes('Network') ? find('WPENetworkProcess') : '';
-    console.log('--- core', core, sh(`ls -lh /tmp/cores/${core}`).trim(), exe);
+    const exe = find('WPEWebProcess');
     const libs = sh('find "$HOME/.cache/ms-playwright" -type d \\( -name lib -o -name sys \\) | grep wpe | paste -sd:').trim();
-    console.log(sh(`gdb -batch -nx -ex "set solib-search-path ${libs}" -ex "info signals SIGSEGV" -ex "p $_siginfo" -ex "bt 40" -ex "thread apply all bt 6" -ex "info sharedlibrary" ${exe} /tmp/cores/${core} 2>&1 | head -250`));
+    console.log(sh(`gdb -batch -nx -ex "set solib-search-path ${libs}" -ex "bt 30" -ex "x/6i $pc" -ex "info registers rdi rsi rdx rcx r8" -ex "x/s $rdi" -ex "x/s $rsi" -ex "x/s $rdx" ${exe} /tmp/cores/${core} 2>&1 | grep -v "^\\[New LWP" | head -60`));
     rmSync(`/tmp/cores/${core}`, { force: true });
   }
 }
