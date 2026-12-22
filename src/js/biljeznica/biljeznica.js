@@ -235,7 +235,10 @@ function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
  // Rukopis ili gumica preko AI crteža mogu prekriti natpis u samoj slici, pa ga tada nosi i rub ispod nje. Sličice su premale za tekst.
  const told=max<300?[]:Board.sheetOrigins(frameStrokes),strip=told.length&&(frameStrokes.some(q=>!q.media)||!frameStrokes.findLast(q=>q.media).media.ai)?Math.max(18,Math.round(w*s*.035)):0;
  c.width=Math.ceil(w*s);c.height=Math.ceil(h*s)+strip;
- const context=c.getContext('2d');context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
+ const context=c.getContext('2d');
+ const paint=()=>{
+ context.setTransform(1,0,0,1,0,0);context.globalCompositeOperation='source-over';context.clearRect(0,0,c.width,c.height);
+ context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
  Ink.compose(context,strokes,palette[theme]);
  context.resetTransform();context.globalCompositeOperation='destination-over';context.fillStyle=theme?'#ffffff':'#121314';context.fillRect(0,0,c.width,c.height);
  if(strip){
@@ -243,6 +246,9 @@ function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
   context.font=Math.round(strip*.62)+'px Georgia, serif';context.textAlign='center';context.textBaseline='middle';
   context.fillText(Board.originText(Board.mergeOrigin(told,'')),c.width/2,c.height-strip/2,c.width*.96);
  }
+ };
+ paint();
+ const src=Media.picture(strokes.filter(q=>q.media).at(-1)?.media);if(src)Media.repaintLater(src,c,paint);
  return c;
 }
 function refreshArt(id){

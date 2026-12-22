@@ -521,7 +521,7 @@ function backdrop(src){
  if(!e){
   if(bgPictures.size>=60)bgPictures.delete(bgPictures.keys().next().value);
   const img=new Image();e={img,ok:false};bgPictures.set(src,e);
-  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
+  img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('studio13-repaint',{detail:src}));};img.src=src;
  }
  return e.ok?e.img:null;
 }

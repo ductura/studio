@@ -176,6 +176,7 @@ function render(reset=false,writing=true){
      Snimke13.continueLater(()=>render(false,false));Kuke.timeUI();return;
    }
  }
+ if(S.playing)preload(parts,t);
  const next=parts[S.completed];
  if(next&&t>=next.start&&t>0&&next.s.media){
    resetActive();S.dirtyOverlay=true;surface.style.opacity='0';
@@ -183,6 +184,22 @@ function render(reset=false,writing=true){
  }else if(next&&t>=next.start&&t>0)Kuke.strokePreview(next.s,t-next.start);else resetActive();
  Kuke.timeUI();
 }
+// The picture of the next step is asked for while the replay is still before it.
+let asked='',scratch=null;
+function preload(parts,t){
+ const m=parts.find(p=>p.end>t&&p.s.media)?.s.media,src=Media.picture(m);
+ if(!src||src===asked)return;
+ asked=src;scratch??=document.createElement('canvas').getContext('2d');Media.draw(scratch,m);
+}
+// A picture inside a drawing has arrived: paint again what shows that drawing (the sheet and its copies in the text).
+function pictureArrived(src){
+ if(S.draft){setTimeout(()=>pictureArrived(src),300);return;}
+ if(S.doc.studio==='art')return;
+ const uses=parts=>parts.some(p=>Media.picture(p.s.media)===src);
+ if(uses(bySheet.get(screenSheet())||[]))render(true,false);
+ for(const [n,parts] of bySheet)if(uses(parts)){renderedSheets.delete(n);refreshArt(n);}
+}
+window.addEventListener('studio13-repaint',e=>pictureArrived(e.detail));
 function paintWave(){
  const w=wave.clientWidth,h=wave.clientHeight,end=S.timeline.end;
  if(!w||!h)return;
