@@ -422,8 +422,8 @@ const StatJezgra=(()=>{
   if(comma)s=s.replace(',','.');
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)&&Number.isFinite(+s)&&abs(+s)<=1e12?+s:null;
  }
- // Rows of a CSV text; quotes may hold the separator and line breaks.
- function cells(text,sep){
+ // Rows of a CSV text; quotes may hold the separator and line breaks. Empty rows are dropped unless `keep` is set.
+ function cells(text,sep,keep=false){
   const rows=[];let row=[],cell='',quoted=false;
   const end=()=>{row.push(cell);cell='';};
   for(let i=0;i<text.length;i++){
@@ -435,7 +435,7 @@ const StatJezgra=(()=>{
    else cell+=ch;
   }
   if(cell!==''||row.length){end();rows.push(row);}
-  return rows.filter(r=>r.some(c=>c.trim()!==''));
+  return keep?rows:rows.filter(r=>r.some(c=>c.trim()!==''));
  }
  // Separator: a tab or a semicolon wins when present in the first line. A comma separates only when the first line has one,
  // so a single column of decimal commas under a plain heading stays one column.
@@ -491,6 +491,6 @@ const StatJezgra=(()=>{
  }
  return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,nctCdf,nctLimits,tukeySf,tukeyPpf,
   mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,mannWhitney,wilcoxon,holm,kruskal,
-  chiSquare,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,separator,parseTable,decode};
+  chiSquare,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cells,separator,parseTable,decode};
 })();
 if(typeof module!=='undefined')module.exports=StatJezgra;
