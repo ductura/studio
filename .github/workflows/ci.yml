@@ -94,6 +94,8 @@ jobs:
       # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
         run: node test/e2e/trake.mjs --lezece
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/safari-traka.mjs
 
   ci-ok:
     if: ${{ always() }}
