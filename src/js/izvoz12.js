@@ -111,7 +111,10 @@ const Izvoz12=(()=>{
  }
  // Kandidati za izvoz. build() i events() računaju se tek kad su potrebni.
  function collect(d){
-   const rows=[],add=(group,kind,label,build,events)=>rows.push({group,kind,label,build,events});
+   const rows=[],add=(group,kind,label,build,events,ai)=>rows.push({group,kind,label,build,events,...(ai?.length?{ai}:{})});
+   // Podrijetlo iz AI alata ide u podatke bloka (alat, vrijeme, upit), a naziv i slika nose oznaku i kad je primatelj ne poznaje.
+   const mark=(title,ai)=>ai?.length?(title.slice(0,90)+' · navedeno: iz AI alata ('+[...new Set(ai.map(o=>o.tool))].join(', ')+')').slice(0,200):title;
+   const told=ai=>ai?.length?{ai:ai.map(o=>({tool:o.tool,at:new Date(o.at).toISOString(),...(o.prompt?{prompt:o.prompt}:{})}))}:{};
    const sample=e=>d.demo11||e?.kind==='example';
    const parts=sections(d.body),body=d.body||'',edits=(d.edits||[]).slice();
    let scoped;
@@ -129,7 +132,7 @@ const Izvoz12=(()=>{
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
      const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
-     const files=codeFiles(media);
+     const files=codeFiles(media),own=Board.sheetOrigins(list);
      if(files){
        const bare=media.kind==='pro10'?[files[media.state.i]]:files;
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
@@ -137,33 +140,42 @@ const Izvoz12=(()=>{
        rows.at(-1).hidden=Studiji.hiddenIn(media);
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
-       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':''),
+       add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(own.length?' · navedeno: iz AI alata':''),
          async(included,trim)=>{
-           const cut=!included&&Pro10.held(media.mode,media.state),shown=await leaving(media,cut,trim),data={source:source(shown)};
+           const cut=!included&&Pro10.held(media.mode,media.state),shown=await leaving(media,cut,trim),data={source:source(shown),...told(own)};
            if(model){const g=await geometry(shown);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:(model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
-         },events);
+           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),own),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
+         },events,own);
        rows.at(-1).data=Pro10.held(media.mode,media.state);rows.at(-1).hidden=Studiji.hiddenIn(media);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
-       add('Skice, modeli i kôd',kind,naziv,
+       add('Skice, modeli i kôd',kind,naziv+(own.length?' · navedeno: iz AI alata':''),
          async()=>{
            await Media.load({strokes:list});
            const shot=sketchCanvas(list,1,1900).toDataURL('image/png'),assets=[pngAsset(pdf?'stranica.png':kind==='ink'?'rukopis.png':'skica.png',shot)];
            if(!pdf&&!list.some(s=>s.tool==='eraser')){
              try{assets.push({name:kind==='ink'?'rukopis.svg':'skica.svg',type:'image/svg+xml',bytes:utf8(Design.svg(list,d.studio,d.ratio||50,palette[1]))});}catch{}
            }
-           return {kind,title:naziv,data:{units:d.studio||null,ratio:d.ratio||null},assets};
-         },events);
+           return {kind,title:mark(naziv,own),data:{units:d.studio||null,ratio:d.ratio||null,...told(own)},assets};
+         },events,own);
      }
    }
    if(d.board?.length){
-     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'}));
+     const live=Board.visible(d.board),ops=id=>()=>d.board.filter(e=>id?.has?id.has(e.id):id?e.id===id:live.has(e.id)).map(e=>({at:e.at,raw:e,sample:sample(e),group:'platno'})),prompts=Board.promptMap(d.board);
      if(live.size){
-       const all=Array.from(live,([id,item])=>({op:'add',id,item}));
-       add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:'Platno',data:{},assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''));
+       const all=Array.from(live,([id,item])=>({op:'add',id,item})),ai=Board.withPrompt(prompts,live),parts=new Map();
+       for(const e of d.board){const o=e.item?.ai;if(o){if(!parts.has(o.id))parts.set(o.id,new Set());parts.get(o.id).add(e.id);}}
+       add('Platno','image','Slika cijelog platna',async()=>{await warmBoard(all);return {kind:'image',title:mark('Platno',ai),data:told(ai),assets:[pngAsset('platno.png',boardShot(all,1800).toDataURL('image/png'))]};},ops(''),ai);
+       // AI crtež ide kao jedna slika s oznakom: njegovi se natpisi ne nude kao tekst za rad.
+       for(const {origin,items} of Board.origins(live)){
+         if([...items.values()].every(p=>p.src))continue;
+         const own=Board.withPrompt(prompts,items),part=Array.from(items,([id,item])=>({op:'add',id,item})),title=own[0].title||'Crtež s platna';
+         add('Platno','image','Crtež · „'+title+'” · navedeno: iz AI alata',async()=>{await warmBoard(part);return {kind:'image',title:mark(title,own),data:told(own),assets:[pngAsset('crtez.png',boardShot(part,1800).toDataURL('image/png'))]};},ops(parts.get(origin.id)),own);
+       }
      }
      for(const [id,p] of live){
+       if(p.ai&&!p.src)continue;
+       const ai=p.ai?Board.withPrompt(prompts,new Map([[id,p]])):null;
        if(p.kind==='text'){
          const title=p.text.split('\n')[0].replace(/\s+/g,' ').trim().slice(0,60)||'Bilješka';
          add('Platno','text','Bilješka s platna · „'+title+'”',async()=>({kind:'text',title,data:{format:'ductura-tekst-1',paragraphs:p.text.split('\n').filter(t=>t.trim()).map(text=>({style:'p',text}))}}),ops(id));
@@ -177,12 +189,12 @@ const Izvoz12=(()=>{
          add('Platno',model?'model':'image',what+' s platna · '+name10(p.pro.mode)+(model?' (snimka 3D prikaza)':''),async(included,trim)=>{
            const cut=!included&&Pro10.held(m.mode,m.state),shown=await leaving(m,cut,trim);
            // Drawn as on the board, so the same figure on a sheet and on the board stays two different blocks.
-           const data={source:source(shown)},g=model?await geometry(shown):null;if(g)data.geometry=g;
-           return {kind:model?'model':'image',title:name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),data,assets:[pngAsset('snimka.png',shown!==m?canvas10(m.mode,shown.state).toDataURL('image/png'):p.src)]};
-         },ops(id));
+           const data={source:source(shown),...told(ai)},g=model?await geometry(shown):null;if(g)data.geometry=g;
+           return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m?canvas10(m.mode,shown.state).toDataURL('image/png'):p.src)]};
+         },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);rows.at(-1).hidden=Studiji.hiddenIn(m);
        }else if(p.src){
-         add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:p.kind==='image'?'Fotografija':'Skica s platna',data:{},assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id));
+         add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:mark(p.kind==='image'?'Fotografija':'Skica s platna',ai),data:told(ai),assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id),ai);
        }
      }
    }
@@ -258,6 +270,8 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
+ const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');
@@ -268,6 +282,13 @@ function izvoz12(d=doc){
    packed=null;preview.hidden=true;preview.replaceChildren();
    const selected=chosen(),n=selected.length,answers=selected.some(r=>r.data);
    data.parentElement.hidden=dnote.hidden=!answers;if(!answers)data.checked=false;
+   const told=[...new Map(selected.flatMap(r=>r.ai||[]).map(o=>[o.id,o])).values()];
+   prompts.replaceChildren();prompts.hidden=!told.length;
+   if(told.length){
+     el('strong','Uz crtež ide i upit za AI alat',prompts);
+     el('p','Primatelj, npr. nastavnik, uz crtež dobiva oznaku „navedeno: iz AI alata”, naziv alata, vrijeme i upit koji je složio Studio.',prompts);
+     for(const o of told){const more=el('details','',prompts);el('summary',(o.title||'Crtež')+' · '+o.tool,more);el('pre',o.prompt||'Upit nije sačuvan.',more);}
+   }
    const spare=selected.some(r=>r.hidden?.some(q=>q.cut));trim.parentElement.hidden=!spare;if(!spare)trim.checked=false;
    for(const r of rows)if(r.extra){const t=Pro10.words(r.hidden,trim.checked&&r.check.checked);r.extra.textContent=t?'Ne vidi se na slici, a ide u paket: '+t:'Ono što se ne vidi na slici je izostavljeno.';}
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?

@@ -175,7 +175,7 @@ function commit8(d){
 }
 function lockedCopy8(d){
  const b=modal('Šifrirana kopija','send8');
- el('strong',d.name,b,'name8');el('small',noteSummary(d));
+ el('strong',d.name,b,'name8');el('small',noteSummary(d));Board.tell(d,b);
  el('p','U kopiji su cijeli rad, obrisani dijelovi, ranije faze i privatni tijek mentorstva, uključujući uklonjene komentare. Za mentora odaberi Obranu rada.');
  Pro10.tell(d,b);
  const step=el('div','',b,'copy8');

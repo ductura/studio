@@ -13,9 +13,10 @@ const Sync11=(()=>{
    if(a?.format!=='ductura-note-3'||!a.data||!a.proof||!a.sha256)throw Error('format');
    const d=a.data;
    if(await digest(JSON.stringify(d))!==a.sha256)throw Error('hash');
+   // Lanac se provjerava prije sadržaja: provjera sadržaja čisti naziv AI alata, a otisak vrijedi za zapis kakav je stigao.
+   if(!await verifyProof(d,a.proof))throw Error('hash');
    await Ucitavanje.zaDokument(d);
    Ink.validate(d);Papers.validate(d);Draft.validate(d.body,d.edits);
-   if(!await verifyProof(d,a.proof))throw Error('hash');
    return d;
  }
  async function signature(f){
@@ -342,6 +343,7 @@ function sync11(d=doc){
      heading('Potvrdi sinkronizaciju');
      el('p','Studio će spremati izmjene dok je rad otvoren. Prije uvoza s drugog uređaja uvijek ćeš pregledati kopiju. Prelaskom na drugi rad veza prestaje.',main);
      el('small','Datoteka sadrži punu povijest, obrisani tekst, skice, ranije faze i privatne komentare. Mapa u oblaku može imati vlastita pravila prijenosa i dijeljenja.',main);
+     Board.tell(d,main);
      Pro10.tell(d,main);
      const label=el('label','',main);const box=el('input','',label);box.type='checkbox';
      el('span','Želim spremati nešifriranu kopiju u ovu datoteku.',label);
@@ -361,6 +363,7 @@ function sync11(d=doc){
  }
  function qr(){
    const p=modal('Prijenos QR kodom','sync11');
+   Board.tell(d,p);
    el('p','Na računalu preuzmi privatnu JSON kopiju i otvori je u dodatku Ductura Connect. Odaberi prijenos QR kodom i svoju privatnu Wi-Fi mrežu.',p);
    el('p','Na drugom uređaju skeniraj QR kod i preuzmi datoteku Biljeska.dkopija. Otvori je ovdje uz zaseban kod s računala.',p);
    el('small','Početna JSON kopija sadrži punu nešifriranu povijest. Privremena adresa na računalu nudi šifriranu datoteku za jedno preuzimanje unutar pet minuta.',p);

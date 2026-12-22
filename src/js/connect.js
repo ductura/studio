@@ -128,7 +128,7 @@ function deviceMenu(){
  const d=chooseWork7();const b=modal('Moji uređaji','connect');
  opt('link7','Izravna veza','Poveži dva svoja uređaja na istoj mreži',()=>peer10(),b);
  el('p','Za osobnu kopiju i prijenos na svoj drugi uređaj koristi šifriranu kopiju (.dkopija). Nešifrirana kopija (.json) dostupna je samo uz potvrdu sadržaja.');
- if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length){Pro10.tell(d,b);btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));}
+ if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length){Pro10.tell(d,b);Board.tell(d,b);btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));}
  btn('Otvori šifrirani prijenos',receive7,'minor');
  opt('open','Uvezi kopiju','Najprije pregledaj sadržaj i usporedi kopije',()=>{close();$('upload').click();});
  btn('Nešifrirana kopija (.json)',()=>plainCopy8(d,deviceMenu),'minor');
@@ -211,7 +211,7 @@ async function integrity7(){
  };
  el('small','Lanac povezuje skupine do 64 promjene. Vrijeme dolazi s uređaja. Otisci sami ne potvrđuju autora, stvarno vrijeme ni potpunost povijesti.');
  el('p','Za neovisnu vremensku potvrdu izvezi kopiju i u dodatku Connect pripremi zahtjev za vremenski žig. Vanjskoj usluzi šalje se samo zahtjev koji biraš.');
- if(d!==sample)Pro10.tell(d,box);
+ if(d!==sample){Pro10.tell(d,box);Board.tell(d,box);}
  if(d!==sample)btn('Spremi kopiju za provjeru',()=>backup(d),'minor');
  btn('Povratak',connectMenu,'minor');
  if(d===sample){msg.textContent='Odaberi kopiju za provjeru.';return;}
@@ -253,6 +253,7 @@ function phases7(d){
 }
 async function consent7(d){
  const box=modal('Zahtjev za punu povijest','connect');
+ Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne odgovore.',box);
