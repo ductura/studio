@@ -23,7 +23,7 @@ test('nultočke: pol i rupa nisu nultočke, a prave se ne gube', () => {
     // višestruke, iracionalne, na rubu domene i u šiljku
     ['(3x-1)^2', [1 / 3]], ['(3x-1)^3', [1 / 3]], ['27x^3-27x^2+9x-1', [1 / 3]], ['(x^2-2)/(3x-1)', [-Math.SQRT2, Math.SQRT2]], ['10^-20 (x^2-2)', [-Math.SQRT2, Math.SQRT2]],
     ['sqrt(3x-1)', [1 / 3]], ['cbrt(3x-1)', [1 / 3]], ['|3x-1|', [1 / 3]], ['ln(3x-1)', [2 / 3]], ['ln|3x-1|', [0, 2 / 3]], ['10^-10 + sqrt x', []],
-    ['ako(x<2; x-1/3; 1/(3x-1))', [1 / 3]], ['ako(x<1/3; 1/(3x-1); x-2)', [2]], ['e^x - 2', [Math.LN2], [-1000, 1000]],
+    ['ako(x<2; x-1/3; 1/(3x-1))', [1 / 3]], ['ako(x<1/3; 1/(3x-1); x-2)', [2]], ['ako(x<0; -x; x-1)', [1]], ['e^x - 2', [Math.LN2], [-1000, 1000]],
     ['(x-1,2)(x-1,2003)', [1.2, 1.2003]], ['x^3-12x^2+48x-64', [4]], ['(x^3-12x^2+48x-64)/(3x-1)', [4]],
     // vrlo mala vrijednost nije nula
     ['e^(1/x)', [], [-.1, .1]], ['e^(-x^2)', [], [-100, 100]], ['x e^(-x)', [0], [-10, 1000]], ['1/(1+e^x)', [], [-1000, 1000]],
@@ -34,6 +34,27 @@ test('nultočke: pol i rupa nisu nultočke, a prave se ne gube', () => {
     assert.equal(q.zeroSpans.length, 0, `${s}: interval nultočaka`);
   }
   for (const [s, l, r] of [['max(0; 1/(3x-1))', -10, 1 / 3], ['max(0; x)/x', -10, 0], ['ako(x<0; 0; x)', -10, 0]]) assert.ok(near([...study(s).zeroSpans.flat()], [l, r], 1e-8), s);
+});
+
+test('nultočke uz pol: šum razlike velikih brojeva nije nultočka', () => {
+  for (const [s, view, want] of [['10000 + tg x - tg x', HOME, []], ['1000x + tg x - tg x', [-20, 20], [0]], ['1000x^2 + 1000 + tg x - tg x', [-20, 20], []], ['5 + 1/(3x-1) - 1/(3x-1)', HOME, []]]) assert.ok(near([...study(s, view).zeros], want, 1e-9), `${s}: ${[...study(s, view).zeros]}`);
+});
+
+test('nultočke visoke potencije ne gube se podljevom', () => {
+  for (const [s, view, x] of [...[24, 30, 40, 50].map((n) => [`(x-0,65)^${n}`, HOME, .65]), ['(x-1/3)^24', [-1, 1], 1 / 3], ['(x-10/3)^50', [-100, 100], 10 / 3], ['(100x-751)^2/(100000x-751001)', HOME, 7.51]]) {
+    const q = study(s, view); assert.deepEqual([...q.zeros], [x], s); assert.ok([...q.extrema].some((p) => p.x === x), s); assert.equal(q.warnings.length, 0, s);
+  }
+});
+
+test('razlomak se navodi kao točan samo kad je dokazan', () => {
+  const quartic = '279841x^4+5110140x^3+34993350x^2+106501500x+121550625'; // (23x+105)^4
+  let q = study(quartic); assert.deepEqual([...q.zeros], [-105 / 23]); assert.equal(q.rough.size, 0); assert.equal(q.extrema[0].x, -105 / 23);
+  q = study('31250x^5+844375x^4+9126000x^3+49316850x^2+133253910x+144020511', [-100, 100]); assert.deepEqual([...q.zeros], [-5.42, -5.4]); assert.ok(!q.zeros.some((x) => q.rough.has(x)));
+  // nultočka se od 7/3 razlikuje za 1e-13: decimalni broj, ne razlomak
+  q = study('3x-7,0000000000003'); assert.equal(q.zeros.length, 1); assert.ok(q.rough.has(q.zeros[0]));
+  // (401x+1000)^4: nazivnik je izvan popisa, pa je vrijednost približna
+  q = study('25856961601x^4+257924804000x^3+964806000000x^2+1604000000000x+1000000000000'); assert.equal(q.zeros.length, 1); assert.ok(Math.abs(q.zeros[0] + 1000 / 401) < 1e-3 && q.rough.has(q.zeros[0]));
+  for (const s of ['3x-1', 'x^2-4', 'sin x', 'ln x', 'x e^x', 'sqrt(3x-1)', '|3x-1|', 'cbrt(3x-1)', 'arctg(2x-1)', 'e^(x-1)-1', '(x+1)/(5x-3)', 'x^x-1']) assert.equal(study(s).rough.size, 0, s);
 });
 
 test('nultočke: nesiguran rezultat se navodi kao nesiguran', () => {

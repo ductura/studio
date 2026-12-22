@@ -12,7 +12,7 @@ function bind(raw,values={}){
  for(const [k,v] of Object.entries(values))if(k!=='x')raw=I().substitute(raw,k,I().literal(v));
  const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);let strict=null;
  // unsure: the value may as well be undefined (a denominator inside its own rounding error) or both terms have underflowed
- return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),value:x=>{const v=c({x});return Math.abs(v)>1e9&&(strict||=I().scale(raw,4*EPS))({x})===Infinity?NaN:v;},unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300;}};
+ return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),value:x=>{const v=c({x});return Math.abs(v)>1e9&&(strict||=I().scale(raw,4*EPS))({x})===Infinity?NaN:v;},unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300&&c({x})===0;}};
 }
 // Sign of g at x: ±1, 0 when the value is inside its rounding error, null when it is undefined or cannot be told from undefined.
 const signOf=(g,x)=>{const v=g.f(x);return Number.isNaN(v)?null:Math.abs(v)>g.noise(x)?Math.sign(v):g.unsure(x)?null:0;};
@@ -26,12 +26,16 @@ function rational(v,max=1000,tol=1e-12){
  }
  return null;
 }
+// Exact proof by rational arithmetic that the expression is 0 at p/q.
+function proved(raw,[p,q]){const n=I().literal,e=I().exact(I().substitute(raw,'x',{t:'div',a:n(p),b:n(q)}));return !!e&&e.t==='num'&&+e.s===0;}
 // ---------- zeros ----------
 const GRID=1200;
 // Zeros of g on [a,b]: single points and whole intervals where g is 0. extra are points that must be in the grid, stops are
-// breaks {x, kind, defined}: the grid is refined towards them, because a zero may lie between a pole and the next grid point.
+// breaks {x, kind, defined}: the grid is refined towards them, because a zero may lie between a pole and the next grid point. Such a point
+// only shows a sign: beside a pole the rounding error is large and a value inside it proves nothing.
 function roots(g,a,b,extra=[],stops=[]){
- const step=(b-a)/GRID,beside=stops.filter(q=>q.kind!=='smooth').flatMap(q=>Array.from({length:24},(_,i)=>q.x+(i%2?1:-1)*step*4**-(1+(i>>1))));
+ const step=(b-a)/GRID,steep=stops.filter(q=>q.kind!=='smooth'),deep=Math.max(1,Math.min(12,Math.floor(400/steep.length)));
+ const beside=new Set(steep.flatMap(q=>Array.from({length:2*deep},(_,i)=>q.x+(i%2?1:-1)*step*4**-(1+(i>>1)))));for(const x of extra)beside.delete(x);
  const xs=uniq([...Array.from({length:GRID+1},(_,i)=>a+i*step),b,...[...extra,...beside].filter(x=>x>=a&&x<=b)],0);
  const no=new Set(banned(stops)),gone=x=>stops.some(q=>q.x===x||!q.defined&&near(q.x,x,1e-12)),sign=x=>no.has(x)?null:signOf(g,x);
  const points=[],spans=[],unsure=[];let last=null,zero=[],prior=null,broken=false;
@@ -49,7 +53,7 @@ function roots(g,a,b,extra=[],stops=[]){
    if(Math.sign(v)===sl)l=m;else r=m;
   }
   const x=Math.abs(g.f(l))<Math.abs(g.f(r))?l:r;
-  return Math.abs(g.f(x))<=1e-6*top?x:null; // otherwise a pole or a jump, not a zero
+  return Math.abs(g.f(x))<=1e-6*top||top<1e-290?x:null; // otherwise a pole or a jump, not a zero
  };
  const flush=(x,s)=>{
   if(!zero.length)return false;
@@ -61,7 +65,7 @@ function roots(g,a,b,extra=[],stops=[]){
   zero=[];return true;
  };
  for(const x of xs){
-  const s=sign(x);
+  const s=sign(x);if(!s&&beside.has(x))continue;
   if(s===null){
    const lost=!Number.isNaN(g.f(x)),stop=lost||gone(x);if(lost&&!no.has(x))unsure.push(x);
    broken||=stop;flush(x);last=null;prior=x;broken=stop;continue;
@@ -72,12 +76,18 @@ function roots(g,a,b,extra=[],stops=[]){
   last=[x,s];prior=x;
  }
  flush();
+ // A computed zero becomes a fraction only with a proof. A multiple zero of an expanded polynomial is blurred, and there
+ // every proved fraction counts up to which g cannot be told from 0.
  const snap=x=>{
-  // a multiple zero of an expanded polynomial is blurred: take the simple fraction beside x when g cannot be told from 0 all the way there
-  const p=rational(x,60,1e-3),s=p&&p[0]/p[1];if(p&&s>=a&&s<=b&&sign(s)===0&&sign((x+s)/2)===0)return s;
-  const q=rational(x);if(!q)return x;const r=q[0]/q[1];return Math.abs(g.f(r))<=Math.max(Math.abs(g.f(x)),g.noise(r))?r:x;
+  const q=rational(x,1000,1e-9);if(q&&proved(g.raw,q))return [q[0]/q[1]];
+  if(sign(x)!==0||sign(x*(1+1e-7))!==0)return [x];
+  const w=.03*Math.max(1,Math.abs(x)),hits=[];
+  for(let d=1;d<=100;d++)for(let p=Math.ceil((x-w)*d);p<=(x+w)*d;p++){const y=p/d;if(y>=a&&y<=b&&!hits.includes(y)&&sign(y)===0&&sign((x+y)/2)===0&&proved(g.raw,[p,d]))hits.push(y);}
+  return hits.length?hits:[x];
  };
- return {points:uniq(points.map(snap),1e-11*(b-a)),spans,unsure};
+ // a value that only tends to 0 up to a break is a limit there, not a zero
+ const limitOnly=x=>steep.some(q=>q.x!==x&&Math.abs(q.x-x)<=1e-12*Math.max(1,Math.abs(x)));
+ return {points:uniq(points.flatMap(snap).filter(x=>!limitOnly(x)),1e-11*(b-a)),spans,unsure};
 }
 // ---------- limits ----------
 // Drops digits below the error, so that 0,49999999999 with error 1e-10 is stored as 0,5.
@@ -159,6 +169,9 @@ function study(raw,values,a,b){
  const z=roots(g,a,b,[...xs,...turns.points],stops);
  const ends=stops.filter(q=>q.defined&&(q.kind==='edge'||q.kind==='smooth')&&q.y===0&&!z.points.some(x=>near(x,q.x)));
  out.zeros=[...z.points,...ends.map(q=>q.x)].filter(x=>!z.spans.some(q=>x>=q[0]-1e-9&&x<=q[1]+1e-9)).sort((p,q)=>p-q);out.zeroSpans=z.spans;
+ // rough: points that look like a fraction, or are blurred by rounding, without a proof
+ const rough=(d,l)=>d?l.filter(x=>{const q=rational(x,200);return q?!proved(d.raw,q):signOf(d,x)===0&&signOf(d,x*(1+1e-7))===0;}):[];
+ out.rough=new Set([...rough(g,out.zeros),...rough(d1,turns.points),...rough(d2,bends.points)]);
  if(stops.some(q=>q.kind==='wild'))out.warnings.push('Oko x = '+number(stops.find(q=>q.kind==='wild').x)+' ponašanje funkcije ne mogu pouzdano odrediti, pa popisi ondje mogu biti nepotpuni.');
  const doubt=z.unsure.find(x=>!stops.some(q=>near(x,q.x,1e-4)));
  if(doubt!==undefined)out.warnings.push('Oko x = '+number(doubt)+' ne mogu razlikovati nultočku od pogreške zaokruživanja, pa popis nultočki ondje može biti nepotpun.');

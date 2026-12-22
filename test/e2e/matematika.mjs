@@ -55,6 +55,10 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   assert.ok(marks.includes('x = −1') && !marks.includes('x = 0,6'), 'oznake na grafu: ' + marks.join(' | '));
   await field('Izraz f').fill('(x^2+5x-5)/(-3x-5)'); await field('Izraz f').blur();
   await page.waitForFunction(() => /y = −\(1\/3\)x − 10\/9 \(desno\)[\s\S]*y = −\(1\/3\)x − 10\/9 \(lijevo\)/.test(document.querySelector('.mat14result').innerText));
+  await field('Izraz f').fill('279841x^4+5110140x^3+34993350x^2+106501500x+121550625'); await field('Izraz f').blur(); // (23x+105)^4
+  await page.waitForFunction(() => /Nultočke\s+−105\/23 ≈ −4,56522\s+Ekstremi/.test(document.querySelector('.mat14result').innerText));
+  await field('Izraz f').fill('3x-7,0000000000003'); await field('Izraz f').blur();
+  await page.waitForFunction(() => /Nultočke\s+≈ 2,33333\s+Ekstremi/.test(document.querySelector('.mat14result').innerText));
   await field('Izraz f').fill('(x+1)/(5x-3)'); await field('Izraz f').blur();
   await page.getByLabel('Račun za f').selectOption({ label: 'Točka i tangenta' });
   for (const start of ['-5', '0']) { await field('x').fill(start); await field('x').blur(); await page.getByRole('button', { name: 'Nultočka', exact: true }).click(); await until((r) => r.x === -1, 'gumb Nultočka'); }
