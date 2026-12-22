@@ -119,9 +119,10 @@ test('neprijateljski odgovori: oznake i kôd se odbijaju, a nazivi iz prototipa 
 });
 
 test('krug: dio bez puta za istosmjernu struju ne spominje sklopku koje nema', async () => {
-  const r = await circuit(JSON.stringify({ ductura: 'crtez-1', vrsta: 'elektricna-shema', elementi: [{ id: 'V1', vrsta: 'izvor', iznos: 9, od: 'A', do: '0' }, { id: 'R1', vrsta: 'otpornik', iznos: 10, od: 'A', do: '0' }, { id: 'I1', vrsta: 'strujni-izvor', iznos: 1, od: 'B', do: '0' }, { id: 'C1', vrsta: 'kondenzator', iznos: 1e-6, od: 'B', do: '0' }] }));
+  // Grana iza dva kondenzatora nema put za istosmjernu struju, a sklopke u krugu nema.
+  const r = await circuit(JSON.stringify({ ductura: 'crtez-1', vrsta: 'elektricna-shema', elementi: [{ id: 'V1', vrsta: 'izvor', iznos: 9, od: 'A', do: '0' }, { id: 'R1', vrsta: 'otpornik', iznos: 10, od: 'A', do: '0' }, { id: 'C1', vrsta: 'kondenzator', iznos: 1e-6, od: 'A', do: 'B' }, { id: 'R2', vrsta: 'otpornik', iznos: 20, od: 'B', do: 'C' }, { id: 'C2', vrsta: 'kondenzator', iznos: 1e-6, od: 'C', do: '0' }] }));
   assert.ok(!r.errors, String(r.errors));
-  assert.ok(r.results.some((t) => /^C1: napon se ne može odrediti/.test(t)), r.results.join('; ')); assert.doesNotMatch(r.results.join(), /sklopk/);
+  assert.ok(r.results.some((t) => /^R2: napon se ne može odrediti/.test(t)), r.results.join('; ')); assert.doesNotMatch(r.results.join(), /sklopk/);
 });
 
 test('granice vrijednosti iste su kao u studiju Elektrotehnika', () => {
@@ -150,6 +151,10 @@ test('podrijetlo: na svakom koraku studija, upit samo na prvom, a zapis i sažim
   const back = plain(Compact11.unpack(plain(Compact11.pack(Papers.pack(d)))));
   assert.deepEqual(back, plain(Papers.pack(d))); Papers.validate(run(ctx, 'structuredClone')(back));
   assert.deepEqual(plain(Board.fill(d, rows[1].media.ai)), [ai]); assert.equal(Board.prompts(d), 1); assert.equal(Board.fill(d, undefined), null);
+  // Slika lista (paket, Word, platno) i varijanta od kasnijeg koraka nose isti upit i naslov.
+  assert.deepEqual(plain(Board.sheetOrigins(rows)), [ai]);
+  const branch = Pro10.fork(d, rows[1]);
+  assert.deepEqual(plain(Board.fill(branch, branch.strokes[1].media.ai)), [ai]);
   // Potez ili gumica povrh sheme ne uklanjaju izjavu lista, ni upit zapisan na prvom koraku.
   const drawn = [...rows, { sheet: 1, tool: 'eraser', w: 9, c: 1, p: [[0, 0, 0, 1]] }];
   assert.deepEqual(plain(Board.fill(d, Board.sheetOrigins(drawn))), [ai]);
@@ -168,4 +173,41 @@ test('podrijetlo: tekstni izvozi studija nose oznaku, a naziv alata ne može zat
     assert.doesNotMatch(text.match(/^.*navedeno.*$/m)[0].replace(/^\/\* | \*\/$|^\* /g, ''), /[*/;"]/, id);
     assert.ok(Pro10.valid(mode, state));
   }
+});
+
+test('krug: strujni izvor bez zatvorenog puta vraća poruku, a ne shemu koja ga preskače', async () => {
+  const part = (id, vrsta, od, to, more) => ({ id, vrsta, od, do: to, ...more });
+  const base = [part('V1', 'izvor', 'A', '0', { iznos: 9 }), part('R1', 'otpornik', 'A', '0', { iznos: 100 })];
+  const amp = (id, od, to, iznos) => part(id, 'strujni-izvor', od, to, { iznos });
+  const raw = (rows) => JSON.stringify({ ductura: 'crtez-1', vrsta: 'elektricna-shema', elementi: [...base, ...rows] });
+  for (const rows of [
+    [amp('I1', 'B', '0', 0.01), part('S1', 'sklopka', 'B', 'A', { stanje: 'otvorena' })],
+    [amp('I1', 'B', '0', 0.01), part('C1', 'kondenzator', 'B', 'A', { iznos: 1e-6 })],
+    [amp('I1', 'B', '0', 0.01), amp('I2', 'B', '0', 0.02)],
+  ]) assert.match((await circuit(raw(rows))).errors.join(' '), /„I1” nema zatvoren put/);
+  const closed = await circuit(raw([amp('I1', 'B', '0', 0.01), part('S1', 'sklopka', 'B', 'A', { stanje: 'zatvorena' })]));
+  assert.ok(!closed.errors, String(closed.errors));
+});
+
+test('sheme: oznake, poveznice, polja prototipa, predug unos i krive jedinice odbijaju se porukom', () => {
+  const change = (raw, fn) => { const v = JSON.parse(raw); fn(v); return JSON.stringify(v); };
+  for (const [kind, raw] of [['elektricna-shema', krugovi.serija], ['shema-nosaca', nosaci.prosta]]) {
+    const list = kind === 'elektricna-shema' ? 'elementi' : 'cvorovi';
+    const refused = (text, want) => { const r = Zapis.read(text, kind); assert.equal(r.ok, false, text.slice(0, 80)); assert.match(r.errors.join(' '), want); assert.ok(r.errors.length <= 7); };
+    refused(change(raw, (v) => { v.naslov = '<img src=x onerror=alert(1)>'; }), /HTML oznaku/);
+    refused(change(raw, (v) => { v.naslov = '<script>alert(1)</script>'; }), /HTML oznaku/);
+    refused(change(raw, (v) => { v.naslov = 'javascript:alert(1)'; }), /poveznicu/);
+    for (const key of ['__proto__', 'constructor', 'prototype', 'toString']) {
+      refused(raw.replace('{', `{"${key}": {"ok": true},`), /nije dio zapisa/);
+      refused(raw.replace(new RegExp(`("${list}"\\s*:\\s*\\[\\s*\\{)`), `$1"${key}": 1,`), /nije dio zapisa/);
+    }
+    assert.equal({}.ok, undefined);
+    refused(raw + ' '.repeat(Zapis.MAX.input), /predug/);
+    refused(change(raw, (v) => { v[list] = Array(1000).fill(v[list][0]); }), /predug|treba ih biti/);
+  }
+  const bad = (kind, raw, fn, want) => assert.match(Zapis.read(change(raw, fn), kind).errors.join(' '), want);
+  for (const value of ['10 kΩ', '4,7', '1e3', 'Infinity', 'NaN']) bad('elektricna-shema', krugovi.serija, (v) => { v.elementi[1].iznos = value; }, /broj bez jedinice/);
+  bad('elektricna-shema', krugovi.serija, (v) => { v.elementi[1].jedinica = 'kΩ'; }, /nije dio zapisa/);
+  bad('shema-nosaca', nosaci.prosta, (v) => { v.cvorovi[1].x = '2 m'; }, /broj bez jedinice/);
+  bad('shema-nosaca', nosaci.prosta, (v) => { v.stapovi[0].do = 'nema'; }, /takvog čvora nema/);
 });
