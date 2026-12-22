@@ -23,7 +23,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
     const make = {
       graphic: (s) => { s.pages.push(structuredClone(s.pages[0])); s.pages.at(-1).items.find((v) => v.type === 4).text = mark; },
       anatomy: (s) => { s.hide = true; s.points[0].name = mark; }, art: (s) => { s.layers[1].visible = false; s.layers[1].name = mark; },
-      cinema: (s) => { s.shots[2].name = mark; }, code: (s) => { s.files[1].body = mark; }, math: (s) => { s.racun.mat.A[0][0] = mark; }, arch: (s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; },
+      cinema: (s) => { s.shots[2].name = mark; }, code: (s) => { s.files[1].body = mark; s.out = { f: s.files[0].name, ok: true, p: [['o', 'ispis']] }; }, math: (s) => { s.racun.mat.A[0][0] = mark; }, arch: (s) => { s.levels.push(structuredClone(s.levels[0])); s.single = true; },
     };
     const d = newDoc(false), same = {}; d.name = 'Mapa'; let n = 0;
     for (const [id, change] of Object.entries(make)) {
@@ -45,6 +45,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
   for (const c of await page.locator('.izList12 input').all()) await c.check();
   let text = await box.innerText();
   for (const t of [/Još \d stranic\S+ koj\S+ se ne vid\S+ na slici/, /Nazivi skrivenih oznaka/, /1 skriveni sloj/, /Nazivi slojeva/, /Još 2 kadra/, /Još 1 datoteka koja nije otvorena/, /Matrice i sustavi/, /Još 1 etaža/, /Studio s platna · Grafički dizajn/]) assert.match(text, t);
+  assert.doesNotMatch(text, /Cijeli ispis/, 'blok koda nosi samo datoteke, pa ispis ne spominje');
   assert.doesNotMatch(text, /Grafički dizajn[^\n]*3D/); assert.equal(await trim.isChecked(), false); await fits();
   await page.screenshot({ path: join(out, 'skriveno_paket_' + width + '.png') });
   check('paket', await saves('Spremi paket'), true);
@@ -55,7 +56,7 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
 
   for (const on of [false, true]) {
     await page.evaluate(() => { window.shared.length = 0; useDoc(work); return deviceMenu(); }); await button('Podijeli nešifrirani JSON').click();
-    assert.match(await box.innerText(), /List 1 · Grafički dizajn: Još/); if (on) await trim.check(); await fits();
+    assert.match(await box.innerText(), /List 1 · Grafički dizajn: Još/); assert.match(await box.innerText(), /Programiranje: [^\n]*Cijeli ispis pokretanja/); if (on) await trim.check(); await fits();
     if (on) assert.match(await box.innerText(), /List 1 · Grafički dizajn: izostavljeno/); else await page.screenshot({ path: join(out, 'skriveno_json_' + width + '.png') });
     await box.getByRole('checkbox').first().check(); await button('Izvezi nešifriranu kopiju').click(); await page.waitForFunction(() => window.shared.length === 1);
     check('dijeljeni JSON' + (on ? ' uz izbor' : ''), Buffer.from(await page.evaluate(() => window.shared[0].text())), !on);

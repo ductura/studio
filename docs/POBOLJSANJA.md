@@ -1130,7 +1130,7 @@ Studio Statistika, treći dio: ANOVA za ponovljena mjerenja (Mauchly, Greenhouse
 
 Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu.
 
-Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, upisi na drugoj kartici). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
+Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, ispis pokretanja, potezi ispod gumice, opterećenja koja prikaz nosača ne crta, rukopis izvan grafa, elementi izvan papira ili potpuno prekriveni, tekst nalaza Statistike, 3D model sa svih strana, upisi na drugoj kartici). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
 
 Pitanje „Imaš li radove u samostalnoj datoteci Studija?” stajalo je kao plutajuća traka preko rada (P-014 je tražio samo pitanje pri prvom pokretanju); sada je na početnom zaslonu bez radova, a prijenos ostaje i u „Kopija bilježnice”.
 

@@ -77,7 +77,7 @@ const Pro10=(()=>{
  const withoutHidden=v=>rewritten(v,spare,trimmed);
  // Every figure of the work as it is now: the last one on each sheet and those on the board.
  function figures(d){
-   const out=[],add=(place,m)=>{const items=Studiji.hiddenIn(m);if(items.length)out.push({name:place+' · '+Studiji.name(m.kind==='pro10'?m.mode:m.kind),items});};
+   const out=[],add=(place,m)=>{const items=Studiji.hiddenIn(m);if(items.length)out.push({name:place+' · '+(m.kind==='model'?'3D model':Studiji.name(m.kind==='pro10'?m.mode:m.kind)),items});};
    for(const n of Papers.ids(d))add('List '+n,Papers.strokes(d,n).filter(s=>s.media).at(-1)?.media);
    for(const [,p] of Board.visible(d.board||[]))if(p.pro)add('Platno',{kind:'pro10',...p.pro});
    return out;

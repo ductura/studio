@@ -137,7 +137,8 @@ const Izvoz12=(()=>{
        const bare=media.kind==='pro10'?[files[media.state.i]]:files;
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
          async(_,trim)=>{const done=await Promise.all((trim?bare:files).map(async f=>f.lazy?{name:f.name,body:await f.lazy()}:f));return {kind:'code',title:'Kôd · list '+n,data:{files:done},assets:[{name:'kod.ipynb',type:'application/x-ipynb+json',bytes:utf8(Labs.ipynb(done))}]};},events);
-       rows.at(-1).hidden=Studiji.hiddenIn(media);
+       // This block carries the files only, never the saved output of a run.
+       rows.at(-1).hidden=Studiji.hiddenIn(media).filter(q=>!q.out);
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
        add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(own.length?' · navedeno: iz AI alata':''),
