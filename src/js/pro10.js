@@ -92,6 +92,8 @@ const Pro10=(()=>{
  const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
  // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
  async function ready(mode,state){await modules.get(mode)?.ready?.(state);}
+ // The same question for a caller that cannot wait (print from the browser menu).
+ const loaded=(mode,state)=>modules.get(mode)?.loaded?.(state)??true;
  const TRIM='Izostavi ono što se ne vidi na slikama';
  // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
  function review(d,parent,cls=''){
@@ -118,7 +120,7 @@ const Pro10=(()=>{
  // The one choice, always unticked at first.
  function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
  const choose=(parent,cls)=>pick(CHOICE,parent,cls);
- return {held,hasData,withoutData,withoutHidden,review,words,NOTE,ready,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};

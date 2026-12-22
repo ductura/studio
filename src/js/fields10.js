@@ -729,8 +729,8 @@ s=>arr(s.rows,36,r=>arr(r,4,n=>inRange(n,0,999999))&&r.length===4&&Number.isInte
 });
 // Only the plot of the last run and the student's own picture load late.
 if(typeof Pro10!=='undefined'){
- Pro10.get('code').ready=s=>pictures(s.out?PySucelje.slike(s.out).slice(-1):[]);
- Pro10.get('anatomy').ready=s=>pictures(s.layer===2&&s.bg?[s.bg]:[]);
+ const late={code:s=>s.out?PySucelje.slike(s.out).slice(-1):[],anatomy:s=>s.layer===2&&s.bg?[s.bg]:[]};
+ for(const [id,srcs] of Object.entries(late))Object.assign(Pro10.get(id),{ready:s=>pictures(srcs(s)),loaded:s=>srcs(s).map(backdrop).every(Boolean)});
 }
 if(typeof module!=='undefined')module.exports={quizScore,validBg,codeRows,filmWebm,garmentOutline,pattern,patternSvg,patternPages};
 })();

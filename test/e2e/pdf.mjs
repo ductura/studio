@@ -145,10 +145,11 @@ await scenario('kopije: šifrirana, oporavak i paket .ductura; izvoz PDF-a s ruk
 await scenario('kontrolne kopije: popis koji stigne nakon ostalih zahtjeva', async () => {
   const ctx = await context(), page = await open(ctx);
   await page.evaluate(() => {
-    const getAll = IDBObjectStore.prototype.getAll, add = IDBObjectStore.prototype.add, upisane = new WeakSet();
+    const getAll = IDBObjectStore.prototype.getAll, add = IDBObjectStore.prototype.add, upisane = new WeakSet(), citanja = [];
+    // Blob se upisuje tek kad nijedno čitanje ne čeka; WebKit inače ostavi transakciju otvorenom kad Blob odbije.
     // Nakon upisa Bloba u istoj transakciji nema više čitanja; WebKit je inače ostavi otvorenom kad Blob odbije.
-    for (const ime of ['getAllKeys', 'getKey', 'get']) { const f = IDBObjectStore.prototype[ime]; IDBObjectStore.prototype[ime] = function (...a) { if (upisane.has(this.transaction)) throw Error('čitanje nakon upisa Bloba'); return f.apply(this, a); }; }
-    IDBObjectStore.prototype.add = function (...a) { if (a[0] instanceof Blob) upisane.add(this.transaction); return add.apply(this, a); };
+    for (const ime of ['getAllKeys', 'getKey', 'get']) { const f = IDBObjectStore.prototype[ime]; IDBObjectStore.prototype[ime] = function (...a) { if (upisane.has(this.transaction)) throw Error('čitanje nakon upisa Bloba'); const q = f.apply(this, a); if (this.name === 'data') citanja.push(q); return q; }; }
+    IDBObjectStore.prototype.add = function (...a) { if (a[0] instanceof Blob) { if (citanja.some((q) => q.readyState !== 'done')) throw Error('upis prije kraja čitanja'); upisane.add(this.transaction); } return add.apply(this, a); };
     IDBObjectStore.prototype.getAll = function (...a) {
       if (this.name !== 'list') return getAll.apply(this, a);
       const q = getAll.apply(this, a), late = { onsuccess: null, get result() { if (!late.done) throw new DOMException('The request has not finished.', 'InvalidStateError'); return q.result; } };

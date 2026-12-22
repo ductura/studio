@@ -72,6 +72,38 @@ await check('ispis: studio koji još nije učitan', async (page) => {
   await page.waitForFunction(() => window.printedN !== undefined); assert.equal(await page.evaluate(() => window.printedN), 1);
 });
 
+await check('ispis: slike unutar crteža pričekane su, a porijeklo ranije slike ostaje', async (page) => {
+  await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const pic = (type, colour) => { const c = document.createElement('canvas'); c.width = 600; c.height = 360; const g = c.getContext('2d'); g.fillStyle = colour; g.fillRect(0, 0, 600, 360); return c.toDataURL(type); };
+    const anatomy = Pro10.get('anatomy').initial(); anatomy.layer = 2; anatomy.bg = pic('image/jpeg', '#ff0000');
+    const code = Pro10.get('code').initial(); code.out = { f: 'radionica.py', ok: true, p: [['s', pic('image/png', '#00ff00'), '']] };
+    const d = newDoc(false); d.name = 'Predaja';
+    d.strokes.push(Pro10.record('anatomy', anatomy, 'Korak', 1), Pro10.record('code', code, 'Korak', 2));
+    d.strokes.push(Media.stamp({ kind: 'image', src: pic('image/png', '#3a7'), ai: [{ id: 'ai-1', tool: 'Izmišljeni alat', at: 1766400000000, prompt: 'Upit' }] }, Date.now(), 3));
+    d.strokes.push(Pro10.record('math', Pro10.get('math').initial(), 'Korak', 3));
+    d.strokes.push({ sheet: 4, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[10, 10, 0], [120, 80, 5]] });
+    useDoc(d, 'both'); window.print = () => { window.shown = [...document.querySelectorAll('#print13 figure')].map((f) => { const i = f.querySelector('img'); if (!i) return [null, f.textContent]; const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return [Array.from(g.getImageData(c.width * 0.25, c.height * 0.6, 1, 1).data.slice(0, 3)), f.textContent]; }); };
+  });
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.shown);
+  const shown = await page.evaluate(() => window.shown);
+  assert.deepEqual(shown.slice(0, 2).map((q) => q[0]), [[254, 0, 0], [0, 255, 0]], 'vlastita podloga i grafikon su na slici');
+  assert.match(shown[2][1], /navedeno: iz AI alata · Izmišljeni alat/, 'ranija slika iz AI alata na istom listu');
+});
+
+await check('ispis: slika koja se ne da učitati javlja se porukom', async (page) => {
+  await page.evaluate(async () => {
+    await Ucitavanje.treba('studiji');
+    const anatomy = Pro10.get('anatomy').initial(); anatomy.layer = 2; anatomy.bg = 'data:image/jpeg;base64,AAAA';
+    const d = newDoc(false); d.strokes.push(Pro10.record('anatomy', anatomy, 'Korak', 1), { sheet: 2, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[10, 10, 0], [120, 80, 5]] });
+    useDoc(d, 'both'); window.print = () => { window.shown = document.getElementById('print13').textContent; };
+  });
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.shown !== undefined);
+  assert.match(await page.evaluate(() => shown), /nije se učitala pa crteža nema u ovom ispisu/);
+});
+
 await check('opis slike za čitač zaslona: svaki studio koji ima describe()', async (page) => {
   const list = await page.evaluate(async () => {
     await Ucitavanje.treba('studiji'); const res = [];

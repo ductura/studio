@@ -320,9 +320,9 @@ const Ux13=(()=>{
    if(!m)return picture('Skica '+n,1200);
    // Crtež studija: slika, naslov i podrijetlo iz AI alata. Podaci iz kojih je nastao ne idu u ispis.
    const fig=document.createElement('figure'),title='Skica '+n+' · '+(m.ai?.[0].title||(m.kind==='image'?'Slika':Studiji.get(printKey(m))?.title||'Model'));
-   if(printReady(m))fig.appendChild(picture(title,1900));
-   else{const p=document.createElement('p');p.textContent='Slika se još učitavala pa je nema u ovom ispisu. Ispiši ponovno.';fig.appendChild(p);}
-   const cap=document.createElement('figcaption');cap.textContent=[title,...new Set((m.ai||[]).map(Board.originText))].join(' · ');fig.appendChild(cap);
+   if(drawn(n).every(printReady))fig.appendChild(picture(title,1900));
+   else{const p=document.createElement('p');p.textContent='Slika u crtežu nije se učitala pa crteža nema u ovom ispisu. Ispiši ponovno.';fig.appendChild(p);}
+   const cap=document.createElement('figcaption');cap.textContent=[title,...new Set(Board.sheetOrigins(strokes).map(Board.originText))].join(' · ');fig.appendChild(cap);
    return fig;
   };
   for(const fig of [...text.querySelectorAll('[data-fig]')]){
@@ -336,12 +336,18 @@ const Ux13=(()=>{
   return host;
  }
  const printKey=m=>m.kind==='pro10'?m.mode:m.kind;
- const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m));
+ // Every drawing of the sheet is painted, so each one has to be ready, with the pictures inside it.
+ const drawn=n=>Papers.strokes(doc,n).flatMap(s=>s.media?[s.media]:[]);
+ const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m))&&(m.kind!=='pro10'||Pro10.loaded(m.mode,m.state));
  // Skripte studija i slike učitavaju se odgođeno, a preglednik na ispis ne čeka: naredba ih najprije učita, pa tek onda ispisuje.
  let printed=false;
  async function printNote(){
-  const list=Papers.ids(doc).map(n=>latestItem(doc,n)).filter(m=>m&&!printReady(m));
-  await Promise.allSettled(list.map(m=>m.kind==='image'?Media.prepare(m):Ucitavanje.studio(printKey(m))));
+  const list=Papers.ids(doc).flatMap(drawn);
+  await Promise.allSettled(list.map(async m=>{
+   if(m.kind==='image')return Media.prepare(m);
+   if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));
+   if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);
+  }));
   await Promise.allSettled([...buildPrint().querySelectorAll('img')].map(img=>img.decode()));
   printed=true;try{window.print();}finally{printed=false;}
  }
