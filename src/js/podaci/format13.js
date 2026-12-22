@@ -3,8 +3,9 @@
 export const Format13=(()=>{
  const MINUS='\u2212';
  const round=(n,d=2)=>{const r=Number(Number(n).toFixed(d));return Object.is(r,-0)?0:r;};
- // Broj za CSV: decimalni zarez, bez razdvajanja tisućica.
- const csvNumber=(n,d=2)=>String(round(n,d)).replace('.',',');
+ // Broj za CSV: decimalni zarez, bez razdvajanja tisućica. d: broj decimala; null: puna preciznost (vlastiti podaci);
+ // negativan: toliko značajnih znamenaka (rezultati, da mali p i male veličine ne postanu 0).
+ const csvNumber=(n,d=2)=>String(d===null?n:d<0?Number(n.toPrecision(-d)):round(n,d)).replace('.',',');
  const csvCell=(v,d=2)=>{
   if(typeof v==='number')return Number.isFinite(v)?csvNumber(v,d):'';
   const t=String(v??'');

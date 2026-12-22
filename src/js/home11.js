@@ -238,7 +238,7 @@ function cover11(host,d,wide=false){
    host.appendChild(canvas10(m.mode,m.state,wide?960:600));return;
  }
  if(d.board?.length){
-   warmBoard(d.board).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
+   warmBoard(d.board,true).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
  }
  if(d.strokes.length){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};

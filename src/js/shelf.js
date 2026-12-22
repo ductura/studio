@@ -87,7 +87,7 @@ function makeThumb(d,holder){
  const thumb=el('span','',holder,'thumb');
  thumb.setAttribute('aria-hidden','true');
  if(!d.strokes.length){
-    if(d.board?.length){warmBoard(d.board).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
+    if(d.board?.length){warmBoard(d.board,true).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
     thumb.replaceChildren(iconEl('file'));return;
  }
  const draw=()=>{
