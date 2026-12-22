@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 export const commands = (script) => script.split('&&').map((c) => c.trim()).filter((c) => c && c !== 'npm run build');
 
 // Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026.; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
-const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50 };
+const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50, obrasci: 45 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
 
 // Testovi koji se u CI-ju vrte i u WebKitu i u Firefoxu. Svaki dio je zaseban posao za svaki motor; novi dio treba upisati i u matricu
