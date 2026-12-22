@@ -42,6 +42,12 @@ await part('nespremljeni tekst ostaje kad se promijeni kartica', async () => {
   assert.equal(await field('Tekst prijepisa').inputValue(), 'Ana: Pola ispravka.');
   await hit('Odustani'); await hit('Uredi tekst'); assert.match(await field('Tekst prijepisa').inputValue(), /^Pita: riječ0/);
 });
+await part('Poništi ostavlja stranicu na istom mjestu', async () => {
+  await open(60); await page.waitForSelector('.kodP');
+  await box.getByRole('button', { name: 'Odlomak 30, odaberi cijeli' }).tap(); await box.locator('.kodPick .kodChip').first().tap(); await page.waitForTimeout(200);
+  await box.getByRole('button', { name: 'Poništi', exact: true }).evaluate((e) => { document.getElementById('dialog').scrollTop = 1500; e.click(); }); await page.waitForTimeout(200);
+  assert.equal(await box.locator('.kodSeg').count(), 0); assert.ok(Math.abs(await page.evaluate(() => document.getElementById('dialog').scrollTop) - 1500) < 40);
+});
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(failed ? 'PALO: ' + failed : 'OK'); process.exit(failed ? 1 : 0);

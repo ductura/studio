@@ -229,7 +229,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(j===undefined||reviewing)return;
    state=structuredClone(full(frames[j].media.state));
    if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(full(latest()));
-   mount();
+   const box=view.closest('#dialog'),y=box?.scrollTop;mount();if(box)box.scrollTop=y;
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){
