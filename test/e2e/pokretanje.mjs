@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Studio Programiranje: izolacija pokrenutog koda, Pokreni i Zaustavi, unos, pogreške, spremljeni ispis i poništavanje.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/pokretanje.mjs   (PORT, zadano 5297)
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/pokretanje.mjs   (PORT, inače slobodna vrata)
 // PREGLEDNIK=firefox ili webkit pokreće isto u drugom Playwrightovu pregledniku ako je instaliran.
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,8 +12,10 @@ import assert from 'node:assert/strict';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
 mkdirSync(out, { recursive: true });
+// Stalna vrata bi se sudarila kad test istodobno vrti više sesija.
+const slobodnaVrata = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(String(p))); }); });
 const pw = await import('playwright');
-const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || '5297';
+const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || await slobodnaVrata();
 const server = spawn('node', [join(root, 'scripts', 'serve.mjs'), '--dist'], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
 const browser = await pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Python u studiju Programiranje: preuzimanje dodatka na klik, rad bez mreže, izolacija, unos, grafikon, IPYNB i Zaustavi.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/python.mjs   (PORT, zadano 5298)
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/python.mjs   (PORT, inače slobodna vrata)
 // PREGLEDNIK=firefox ili webkit pokreće isto u drugom pregledniku. Bez dodataka u dist/app (build bez mreže) test pada.
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +12,10 @@ import assert from 'node:assert/strict';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
 mkdirSync(out, { recursive: true });
+// Stalna vrata bi se sudarila kad test istodobno vrti više sesija.
+const slobodnaVrata = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(String(p))); }); });
 const pw = await import('playwright');
-const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || '5298';
+const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || await slobodnaVrata();
 const server = spawn('node', [join(root, 'scripts', 'serve.mjs'), '--dist'], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
 const browser = await pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
@@ -30,7 +33,16 @@ try {
     ctx.on('request', (r) => { if (!/^(blob|data):/.test(r.url())) zahtjevi.push(new URL(r.url()).pathname); });
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
     const kraj = (uzorak = /^(Gotovo|Prekinuto|Pogreška)/) => page.waitForFunction((u) => new RegExp(u).test(document.querySelector('.pyStanje').textContent), uzorak.source, { timeout: 120000 });
-    const pokreni = async (tekst) => { if (tekst !== undefined) await kod.fill(tekst); await gumb('Pokreni').click(); await kraj(); return (await ispis.innerText()).trim(); };
+    // Što učenik vidi nakon pokretanja; ulazi u poruku svakog pada, da se zna pravi razlog.
+    const sadrzaj = () => page.evaluate(() => ['.pyStanje', '.pyGreska', '.pyIspis'].map((q) => q + ': ' + document.querySelector(q).innerText.slice(0, 1500)).join('\n'));
+    // Natpis prethodnog pokretanja ne smije proći kao kraj novoga, a pogreška je kraj samo kad je test očekuje.
+    const pokreni = async (tekst, pogreska = false) => {
+      if (tekst !== undefined) await kod.fill(tekst);
+      await stanje.evaluate((n) => { n.textContent = 'prije pokretanja'; }); await gumb('Pokreni').click();
+      await kraj().catch(async () => assert.fail('pokretanje nije završilo\n' + await sadrzaj()));
+      assert.match(await stanje.innerText(), pogreska ? /^(Prekinuto|Pogreška)/ : /^Gotovo/, await sadrzaj());
+      return (await ispis.innerText()).trim();
+    };
     const slika = async (n) => {
       if (oznaka === 'mob') await page.locator('.pyPokreni').scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(out, `python_${oznaka}_${n}.png`) });
@@ -55,12 +67,12 @@ try {
     await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/);
 
     // Pogreške: redak i objašnjenje; paket kojeg nema na uređaju upućuje na dodatak.
-    await pokreni('x = 1\n\ndef f(a):\n    return a / 0\n\nf(x)\n');
+    await pokreni('x = 1\n\ndef f(a):\n    return a / 0\n\nf(x)\n', true);
     assert.match(await greska.innerText(), /^Redak 4: Python: ZeroDivisionError: division by zero\s+Dijeli se s nulom/);
     await slika('pogreska');
-    await pokreni('for i in range(3)\n    print(i)\n'); assert.match(await greska.innerText(), /^Redak 1: Python: SyntaxError: expected ':'\s+Na kraju retka/);
-    await pokreni('print(1)\nimport numpy\n'); assert.match(await greska.innerText(), /^Redak 2: .*numpy'\s+Paket numpy je u dodatku/);
-    await pokreni('def f(): return f()\nf()\n'); assert.match(await greska.innerText(), /RecursionError/);
+    await pokreni('for i in range(3)\n    print(i)\n', true); assert.match(await greska.innerText(), /^Redak 1: Python: SyntaxError: expected ':'\s+Na kraju retka/);
+    await pokreni('print(1)\nimport numpy\n', true); assert.match(await greska.innerText(), /^Redak 2: .*numpy'\s+Paket numpy je u dodatku/);
+    await pokreni('def f(): return f()\nf()\n', true); assert.match(await greska.innerText(), /RecursionError/);
     assert.equal(await pokreni('import sys\nprint("ž", end="")\nprint("€")\nsys.stderr.write("upozorenje")\nsys.exit()\n'), 'ž€\nupozorenje');
 
     // Izolacija: iz Pythona se ne vide radovi, predmemorija, mreža ni stranica.
@@ -118,7 +130,7 @@ print(json.dumps(v))
     // Ćelije i pandas: srednje vrijednosti izračunate su modulom statistics: A 6.3, B 11.15.
     await primjer('Python: tablica iz CSV datoteke'); await pokreni();
     const tablice = await page.evaluate(() => [...document.querySelectorAll('.pyTablica table')].map((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.textContent).join('|'))));
-    assert.equal(tablice.length, 2); assert.equal(tablice[0].length, 9); assert.equal(tablice[0][1], '0|1|Grad A|1.5');
+    assert.equal(tablice.length, 2, await sadrzaj()); assert.equal(tablice[0].length, 9); assert.equal(tablice[0][1], '0|1|Grad A|1.5');
     assert.deepEqual(tablice[1], ['|mean|min|max', 'Grad A|6.3|1.5|12.4', 'Grad B|11.15|8.9|14.8']); assert.equal(await img.count(), 1);
     await slika('tablica');
 
