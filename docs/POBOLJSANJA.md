@@ -1142,6 +1142,14 @@ Podrijetlo: svaki element nosi `ai` (alat koji je student naveo, vrijeme), prvi 
 
 Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, slučajne strukture bez preklapanja) i `test/e2e/crtezi.mjs`. Upiti nisu isprobani u stvarnim AI alatima. Slijedi dio 2: električna shema i shema grede, koje se otvaraju u postojećim studijima. Tlocrti su ostavljeni za kasnije.
 
+Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče potez, obriše dio ili umetne nova slika. Zalijepljeni odgovor čuva se na uređaju dok se crtež ne umetne. Čitač podnosi komentare, „početak” i velika slova u obliku. Izmjena natpisa ponovno računa raspored; ako je student elemente već ručno slagao, okvir raste, a ostali okviri istog crteža se odmiču. Uklanjanje elementa uklanja i njegove veze, u jednom koraku. Granica: odmiču se samo elementi istog crteža, a ne i drugi objekti na platnu.
+
+Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
+
+Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
+
+Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zasad uvijek na tamnoj podlozi, i u izvozu.
+
 ### P-094: studio Kemija
 
 Dio 1: petnaesti studio `chem` u odgođenoj skupini `kemija`, bez nove ovisnosti i bez mrežnog poziva. Četiri prikaza dijele jedan zapis: Struktura, Jednadžba, Otopine i Titracija. `kemstruktura.js` drži molekulu (najviše 300 atoma), vodikove atome po uobičajenoj valenciji, prstene, uređivanje crteža i MOL V2000; `kemformula.js` čita formule i jednadžbe, izjednačava ih točnim cijelim brojevima (i polureakcijama u kiselom i lužnatom) te računa mjerodavni reaktant i iskorištenje; `kemotopina.js` ima osam računa s postupkom i krivulju titracije; `kemplatno.js` crta kanvas, SVG i PNG; `kemui.js` drži stanje i kontrole. Sve što se radi dodirom može se i poljima, pa je studio upotrebljiv samo tipkovnicom. Studio nema stari oblik zapisa (`legacy:null`); baza ostaje v3.
@@ -1154,7 +1162,7 @@ Granice: nema aromatskih krugova, delokaliziranih naboja, V3000, imena spojeva, 
 
 ### F1: WebKit i Firefox u automatskim testovima
 
-CI posao `preglednici` (matrica `webkit` i `firefox`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) pokreće `test/e2e/preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs` i `povijest.mjs`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
+CI posao `preglednici` (matrica motora `webkit` i `firefox` i dijelova `osnovno` i `kod`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) po dijelovima pokreće testove popisane u `PREGLEDNICI` u `scripts/e2e.mjs`: dio `osnovno` (`preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs`, `povijest.mjs`, a u WebKitu i `trake.mjs --lezece`, `safari-traka.mjs` i `platno-dodir.mjs`) i dio `kod` (`pokretanje.mjs`, `python.mjs`). Novi dio dodaje se u taj popis i u matricu `dio`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
 
 **Playwrightov WebKit na Linuxu nije Safari na iPadu.** Isti je motor, ali bez Apple Pencila, sustavne tipkovnice, dodavanja na početni zaslon, iOS-ovih granica memorije i brisanja podataka nakon 7 dana. Zeleni testovi ne zamjenjuju ručnu provjeru po [PROVJERA-UREDAJI.md](PROVJERA-UREDAJI.md).
 

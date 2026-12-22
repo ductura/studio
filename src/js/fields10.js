@@ -265,11 +265,11 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
     if(biljeznica){
      let b;try{b=PyPython.izBiljeznice(await file.text(),file.name);}catch(e){report(e.message);return;}
      if(b.body.length>50000){report('Kod bilježnice ima više od 50 000 znakova.');return;}
-     if(alive()&&entry.isConnected)add({name:slobodno(b.name),body:b.body,line:0});return;
+     if(alive()&&entry.isConnected){report('');add({name:slobodno(b.name),body:b.body,line:0});}return;
     }
     const body=(await file.text()).replace(/\r\n?/g,'\n');
     if(body.includes('\0')||body.length>50000)throw Error();
-    if(alive()&&entry.isConnected)add({name:file.name.slice(0,55),body,line:0});
+    if(alive()&&entry.isConnected){report('');add({name:file.name.slice(0,55),body,line:0});}
    }catch{report('Odaberi tekstualnu datoteku do 50 000 znakova.');}
   };
   const controls=row();action(controls,'Uvezi kod ili IPYNB',()=>entry.click()).disabled=s.files.length>=12;
