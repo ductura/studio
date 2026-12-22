@@ -266,6 +266,7 @@ function izvoz12(d=doc){
  data.onchange=changed;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
+ Pro10.remind(d,foot);
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
  // Što ide uz odabrani blok, a ne vidi se na njemu (npr. sav sadržaj stručnog obrasca).
  const notes=el('div','',root,'izAi12');notes.hidden=true;notes.setAttribute('role','status');

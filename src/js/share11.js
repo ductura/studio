@@ -182,6 +182,7 @@ function share11(d=doc){
    const choices=[],sets=new Map();
    const area=el('div','',controls,'shList11');
    const counter=el('small','',controls);
+   Pro10.remind(payload(d),controls);
    const get=button(controls,'Izvezi prikaz',()=>{},true);get.disabled=true;
    const warn=el('small','',controls);warn.setAttribute('role','status');
    function row(item,parent,start){

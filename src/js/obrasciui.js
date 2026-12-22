@@ -73,15 +73,17 @@ function named(){
 function mount(api){
  const {state:s,canvas,panel,tools,point,commit,report,save}=api,view=canvas.parentElement,dialog=view.closest('dialog');
  if(host!==view.parentElement){host=view.parentElement;tab='form';at='';open=docAt=chosen=0;}
- live=canvas;let wait=0,after=()=>{};
+ live=canvas;let wait=0,deadline=0,after=()=>{};
  const tabs=document.createElement('div');tabs.className='statTabs obrTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
  const action=(parent,name,fn,cls='')=>btn(name,fn,'f10action '+cls,parent),row=parent=>el('div','',parent,'f10row');
  const group=(title,parent)=>{const b=el('section','',parent,'statBox');el('h3',title,b);return b;};
  const T=()=>O.get(s),part=()=>O.part(T(),at);
  // Typed text is kept in the state at once and saved as a step after a short pause, on leaving the field or before any other press.
- function settle(){if(!wait)return;clearTimeout(wait);wait=0;commit(part()?.name||'Unos');after();}
- function typed(){clearTimeout(wait);wait=setTimeout(settle,800);}
- function saved(label){clearTimeout(wait);wait=0;commit(label);}
+ function still(){clearTimeout(wait);clearTimeout(deadline);wait=deadline=0;}
+ function settle(){if(!wait)return;still();commit(part()?.name||'Unos');after();}
+ // A pause saves the step; typing without one is saved every few seconds anyway.
+ function typed(){clearTimeout(wait);wait=setTimeout(settle,800);if(!deadline)deadline=setTimeout(settle,5000);}
+ function saved(label){still();commit(label);}
  const press=e=>{if(wait&&e.target!==document.activeElement)settle();},leave=()=>{if(document.hidden&&wait){settle();save();}},shut=()=>{if(wait){settle();save();}};
  document.addEventListener('pointerdown',press,true);document.addEventListener('visibilitychange',leave);dialog?.addEventListener('cancel',shut);
 
@@ -123,10 +125,26 @@ function mount(api){
    e.onchange=()=>{O.put(o,f,e.value);saved(label);after();};
   }else{
    e=el(f.kind==='text'?'textarea':'input','',l);if(f.kind!=='text')e.type=f.kind==='date'?'date':'text';
-   if(f.kind==='text')e.rows=3;if(f.kind==='num'){e.inputMode='numeric';e.maxLength=3;}else if(f.kind!=='date')e.maxLength=f.kind==='text'?O.LIMITS.text:O.LIMITS.line;
+   if(f.kind==='text')e.rows=3;if(f.kind==='num')e.inputMode='numeric';
+   // No maxlength: the browser would cut a paste without a word.
    e.value=o[f.k]||'';const fit=()=>{if(f.kind!=='text')return;e.style.height='auto';e.style.height=Math.min(420,e.scrollHeight+2)+'px';};
-   e.oninput=()=>{O.put(o,f,e.value);fit();typed();title();};
-   e.onchange=()=>{const v=O.put(o,f,e.value);if(e.value!==v)e.value=v;typed();settle();};
+   const err=el('small','',l,'obrErr');err.setAttribute('role','alert');err.hidden=true;
+   const complain=t=>{err.textContent=t;err.hidden=!t;};
+   // `shown` is the last accepted text of the field, `before` the number it had when the student entered it.
+   let shown=e.value,before=shown;e.onfocus=()=>{before=o[f.k]||'';};
+   e.oninput=()=>{
+    const why=O.refused(f,e.value,o,s);complain(why);
+    if(!why){O.put(o,f,e.value,s);shown=e.value;}
+    // A number stays as typed until the field is left, so that no character disappears under the fingers.
+    else if(f.kind==='num'){if(before)o[f.k]=before;else delete o[f.k];}
+    else{const at=Math.max(0,e.selectionStart-(e.value.length-shown.length));e.value=shown;e.setSelectionRange(at,at);}
+    fit();typed();title();
+   };
+   e.onchange=()=>{
+    const why=O.refused(f,e.value,o,s);
+    if(why)complain(why+(o[f.k]?' Ostaje '+o[f.k]+'.':' Polje je prazno.'));
+    const v=why?o[f.k]||'':O.put(o,f,e.value,s);if(e.value!==v)e.value=v;shown=v;typed();settle();
+   };
    requestAnimationFrame(fit);
   }
   if(f.hint){const h=el('small',f.hint,l);h.id='obrHint-'+f.k;e.setAttribute('aria-describedby',h.id);}
@@ -146,7 +164,7 @@ function mount(api){
    const list=el('div','',tools,'obrList');
    for(const r of rows(s,p.id))item(p,r,list);
    if(!rows(s,p.id).length)el('p',(typeof p.none==='function'?p.none(s):p.none)||'Ovaj dio je prazan.',list);
-   const more=action(tools,p.add,()=>{const r=O.add(s,p.id);if(!r)return;open=r.id;saved('Dodano: '+p.one.toLowerCase());build();const e=tools.querySelector('.obrItem[data-open] :is(input,textarea)');e?.focus({preventScroll:true});e?.closest('.obrItem').scrollIntoView({block:'start'});},'statMain statWide');
+   const more=action(tools,p.add,()=>{const r=O.add(s,p.id);if(!r){report(O.FULL);return;}open=r.id;saved('Dodano: '+p.one.toLowerCase());build();const e=tools.querySelector('.obrItem[data-open] :is(input,textarea)');e?.focus({preventScroll:true});e?.closest('.obrItem').scrollIntoView({block:'start'});},'statMain statWide');
    more.disabled=rows(s,p.id).length>=O.LIMITS.rows;if(more.disabled)el('small','Najviše '+O.LIMITS.rows+' stavki u jednom dijelu.',tools);
   }
   const side=el('div','',panel,'statStack');
@@ -178,7 +196,7 @@ function mount(api){
   const list=rows(s,to),all=[];
   if(!list.length){const q=O.part(T(),to);action(box,'Otvori: '+q.name,()=>go(to));return;}
   const show=()=>all.forEach(([b,id])=>b.setAttribute('aria-pressed',String(has(id))));
-  for(const q of list)all.push([action(box,code(s,to,q.id)+' '+O.label(s,to,q,44),()=>{set(q.id,!has(q.id));saved('Veza: '+name.toLowerCase());show();after();}),q.id]);
+  for(const q of list)all.push([action(box,code(s,to,q.id)+' '+O.label(s,to,q,44),()=>{if(set(q.id,!has(q.id))===false){report(O.FULL);return;}saved('Veza: '+name.toLowerCase());show();after();}),q.id]);
   show();
  }
  function checks(parent,list,none){
@@ -208,7 +226,7 @@ function mount(api){
   if(!tr.rows.length)el('p','Dio '+O.part(t,tr.part).name+' još je prazan.',wrap);
   else{const tb=el('table','',wrap),h=el('tr','',el('thead','',tb));for(const q of tr.head)el('th',q,h).scope='col';const b=el('tbody','',tb);for(const q of tr.rows){const e=el('tr','',b);q.forEach((c,j)=>{const d=el(j?'td':'th',c,e);if(!j)d.scope='row';});}}
   if(tr.note)el('p',tr.note,wrap);
-  action(row(tools),'Izvezi sliku (PNG)',()=>canvas10('forms',s,2400).toBlob(b=>{if(b)download(b,'Veze.png');}));
+  const png=row(tools);action(png,'Izvezi sliku (PNG)',()=>canvas10('forms',s,2400).toBlob(b=>{if(b)download(b,'Veze.png');}));el('small',Pro10.REMINDER,png);
   show();
  }
  function toggle(name,value,fn,parent){const l=el('label','',parent,'statCheck'),e=el('input','',l);e.type='checkbox';e.checked=value;el('span',name,l);e.onchange=()=>fn(e.checked);return e;}
@@ -261,7 +279,8 @@ function mount(api){
   }
  }
  build();
- return ()=>{clearTimeout(wait);wait=0;document.removeEventListener('pointerdown',press,true);document.removeEventListener('visibilitychange',leave);dialog?.removeEventListener('cancel',shut);tabs.remove();view.hidden=false;tools.className='proTools10';if(live===canvas)live=null;};
+ // Closing, Back and another screen all end here: what was typed is saved before the studio goes.
+ return ()=>{settle();still();document.removeEventListener('pointerdown',press,true);document.removeEventListener('visibilitychange',leave);dialog?.removeEventListener('cancel',shut);tabs.remove();view.hidden=false;tools.className='proTools10';if(live===canvas)live=null;};
 }
 // Text documents of a state for the .ductura package: every document the student has started.
 function texts(s){const t=O.get(s);return !t||O.empty(s)?[]:t.docs.filter(d=>!d.ready||d.ready(s)).map(d=>({title:d.name,paragraphs:I.paragraphs(I.blocks(s,d))}));}
@@ -276,7 +295,6 @@ function describe(s){
  const t=O.get(s);if(!t)return {title:'Odabir obrasca: '+[...O.templates.values()].map(q=>q.name.toLowerCase()).join(', ')+'.',head:[],rows:[]};
  const tr=t.trace(s);return {title:t.name+'. '+tr.title+(tr.rows.length?'':': još nema stavki')+'.',head:tr.head,rows:tr.rows};
 }
-Studiji.exporter('forms',s=>{const t=O.get(s);if(!t)return toast('Najprije odaberi obrazac.');download(I.word(I.blocks(s,t.docs[0])),t.docs[0].file+'.docx');});
 registerStudio10('forms',{initial:()=>O.initial(),valid:O.valid,mount,paint,example,describe,texts});
 return {START,layout,chain,paint,texts,example,describe};
 })();

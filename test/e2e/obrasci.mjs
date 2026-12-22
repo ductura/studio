@@ -96,12 +96,45 @@ for (const [width, height] of sizes) {
     await page.evaluate((id) => { useDoc(docs.get(id)); openPro10('forms', doc); }, id);
     await page.waitForSelector('.obrPart'); assert.deepEqual(await state(), saved);
 
+    // Ništa upisano ne nestaje: Natrag preglednika, Escape i zatvaranje odmah nakon tipkanja, i dugo tipkanje bez stanke.
+    const open = async () => { await page.evaluate((id) => { if (dialog.open) close(); useDoc(docs.get(id)); openPro10('forms', doc); }, id); await page.waitForSelector('.obrPart'); await part('facts'); if (!await field('text').count()) await hit(dialog.locator('.obrHead').first()); };
+    const kept = () => page.evaluate((id) => docs.get(id).strokes.at(-1).media.state.rows.facts[0].f.text, id);
+    const area = () => field('text').locator('textarea');
+    for (const [how, leave] of [['Natrag', () => page.goBack()], ['close', () => page.evaluate(() => close())], ['Escape', () => page.keyboard.press('Escape')]]) {
+      await open(); const text = `Izmišljena rečenica pa ${how} bez stanke. `.repeat(4);
+      await area().fill(''); await area().pressSequentially(text); await leave();
+      await page.waitForFunction(() => !dialog.open || !document.querySelector('.obrPart'));
+      await page.waitForTimeout(200);// događaj close stiže asinkrono
+      assert.equal(await kept(), text, how + ' čuva upisano');
+    }
+    await open(); await area().fill(''); const count = await page.evaluate((id) => docs.get(id).strokes.length, id);
+    await area().pressSequentially('neprekinuto tipkanje '.repeat(4), { delay: 80 });
+    assert.ok(await page.evaluate((id) => docs.get(id).strokes.length, id) > count, 'i bez stanke korak se sprema');
+
+    // Predug tekst i nevaljan broj: poruka, a dosadašnje ostaje.
+    const long = 'Rečenica zadatka. '.repeat(400); await area().fill(''); await area().focus(); await page.keyboard.insertText(long);
+    assert.equal(await area().inputValue(), long);
+    await page.keyboard.insertText('x'.repeat(20000));
+    assert.equal(await area().inputValue(), long); assert.match(await field('text').locator('.obrErr').innerText(), /Nije prihvaćeno.*za [\d]+ znak/); await fits('predug tekst');
+    await area().blur(); assert.equal(await kept(), long);
+    await page.evaluate(() => startPro10('forms')); await page.waitForSelector('.obrPick'); await press('Prazan obrazac: Priprema za sat');
+    const min = field('minutes').locator('input'); await min.fill('45'); await min.blur();
+    for (const bad of ['7,5', '1h30', '10-15']) {
+      await min.fill(''); await min.blur(); await min.fill('45'); await min.blur();
+      await min.focus(); await page.keyboard.press('Control+A'); await page.keyboard.type(bad);
+      assert.equal(await min.inputValue(), bad, 'tipkano ostaje vidljivo'); await min.blur();
+      assert.equal(await min.inputValue(), '45'); assert.equal((await state()).head.minutes, '45');
+      assert.match(await field('minutes').locator('.obrErr').innerText(), new RegExp(bad + '.*nije cijeli broj.*Ostaje 45'));
+    }
+    await open(); await area().fill('Promijenjena činjenica.'); await area().blur();
+
     // Provjera vodi na mjesto; Svijetla podloga i dodir na slici.
     await tab('check'); await fits('provjera'); await shot('provjera');
     await hit(dialog.locator('.obrTools .obrChecks button').filter({ hasText: 'Nije upisan propis i članak.' }));
     assert.equal(await page.evaluate(() => document.activeElement.closest('[data-field]').dataset.field), 'source');
     await page.evaluate(() => startPro10('forms')); await page.waitForSelector('.obrPick'); await press('Primjer: Studija slučaja');
     await tab('map'); await shot('veze');
+    assert.match(await dialog.locator('.obrTools').innerText(), /nema podataka o stvarnim osobama/);
     for (const light of [false, true]) {
       if (light) await hit(dialog.getByText('Svijetla podloga (za ispis)')); assert.equal((await state()).light, light);
       const box = await page.locator('.proView10 canvas').boundingBox(), at = await page.evaluate(() => { const c = canvas10('forms', doc.strokes.at(-1).media.state, 600); return [c.width, ObrasciUI.layout(doc.strokes.at(-1).media.state, Math.max(13, Math.min(24, 12 * Math.max(1, 600 / document.querySelector('.proView10 canvas').clientWidth)))).boxes.find((b) => b.p === 'concl')]; });
@@ -140,6 +173,16 @@ for (const [width, height] of sizes) {
     assert.equal(await about.evaluate((e) => e.previousElementSibling.querySelector('input').checked), true, 'napomena stoji uz odabrani redak');
     // Bez pomicanja se vidi početak napomene, a cijela kad popis ima toliko visine.
     assert.ok(await about.evaluate((e) => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, seen = (y) => e.contains(document.elementFromPoint(x, y)); return seen(r.top + 8) && (r.height > e.parentElement.clientHeight || seen(r.bottom - 8)); }), 'napomena je vidljiva bez pomicanja');
+
+    // Kratki podsjetnik uz gumbe za izvoz i upozorenje na zadnjoj potvrdi.
+    const reminded = async (where) => assert.match(await dialog.locator('#contents').innerText(), /stručni obrazac: prije slanja provjeri/, where);
+    await page.evaluate(() => izvoz12()); await reminded('paket');
+    await page.evaluate(() => share11()); await hit(dialog.getByRole('button', { name: /Završni rezultat/ }));
+    await dialog.getByRole('button', { name: 'Izvezi prikaz' }).waitFor(); await reminded('završni rezultat');
+    await hit(dialog.getByRole('button', { name: /Odabrane faze/ })); await reminded('faze');
+    // Uz podatke iz Statistike na zadnjoj potvrdi nešifrirane kopije i dalje piše i za obrazac.
+    await page.evaluate(async () => { await Ucitavanje.treba('statistika'); const d = structuredClone(doc); d.strokes.push(Pro10.record('stats', StatIzvjestaj.initial(), 'Početni prikaz', 2)); plainCopy8(d, null, () => {}); });
+    assert.match(await dialog.locator('#contents').innerText(), /upisano u stručni obrazac/, 'nešifrirana kopija');
 
     // Ostala tri predloška: primjer, svaka kartica, dokument.
     for (const [title, id] of [['Proces zdravstvene njege', 'care'], ['Priprema za sat', 'lesson'], ['Procjena i plan intervencije', 'support']]) {

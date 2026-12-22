@@ -81,10 +81,13 @@ const Pro10=(()=>{
    return [...out];
  }
  const warn=(d,parent)=>{for(const t of notices(d))el('p',t,parent);};
+ // One short line beside an export button of a screen that does not list what goes along.
+ const REMINDER='Rad sadrži stručni obrazac: prije slanja provjeri da u njemu nema podataka o stvarnim osobama.';
+ const remind=(d,parent)=>{if(notices(d).length)el('small',REMINDER,parent);};
  const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);warn(d,parent);};
  // The one choice, always unticked at first.
  function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,notice,notices,warn,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,notice,notices,warn,remind,REMINDER,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
@@ -251,7 +254,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!d.studio)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
+   // The studio is torn down first, so that it can still save what was being typed.
+   clearTimeout(tid);detach();disposed=true;flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
  window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);

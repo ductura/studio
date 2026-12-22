@@ -19,7 +19,7 @@ function make(t,headOf,lists){
 }
 
 // ---------- law ----------
-const suing=s=>rows(s,'claims').length>0||filled(s,'place','sdate','annex'),replying=s=>filled(s,'no','stand','formal','rlaw','ask');
+const suing=s=>rows(s,'claims').length>0||filled(s,'place','sdate','annex','cost'),replying=s=>filled(s,'no','stand','formal','rlaw','ask','rcost');
 const disputed=r=>val(r,'status')==='d';
 // Facts behind a conclusion: those of every application of a norm it rests on.
 const factsOf=(s,z)=>{const ids=new Set(linked(s,z,'apps').flatMap(a=>links(a,'facts')));return rows(s,'facts').filter(r=>ids.has(r.id));};
@@ -28,7 +28,7 @@ const inTime=list=>[...list].sort((a,b)=>(val(a,'date')||'9')<(val(b,'date')||'9
 const said=r=>(val(r,'date')?'Dana '+date(val(r,'date'))+': ':'')+or(val(r,'text'),'upiši činjenicu');
 const side=(s,role,name)=>{
  const list=rows(s,'parties').filter(r=>val(r,'role')===role);
- return [name,list.map(r=>[or(val(r,'name'),'upiši ime'),or(val(r,'address'),'upiši adresu'),val(r,'rep')&&'zastupa: '+val(r,'rep')].filter(Boolean).join(', ')).join('\n')||gap('dodaj stranku: '+name.toLowerCase())];
+ return [name,list.map(r=>[or(val(r,'name'),'upiši ime'),val(r,'oib')&&'OIB: '+val(r,'oib'),or(val(r,'address'),'upiši adresu'),val(r,'rep')&&'zastupa: '+val(r,'rep')].filter(Boolean).join(', ')).join('\n')||gap('dodaj stranku: '+name.toLowerCase())];
 };
 const DRAFT='Nacrt za vježbu u nastavi, nije pravni savjet. Obvezni sadržaj i oblik podneska provjeri u važećem propisu i uputi nastavnika.';
 const sign=(place,when,who)=>[B.p(or(place,'mjesto')+', '+(date(when)||gap('datum')),''),B.p(who+'\n'+gap('potpis'),'right')];
@@ -39,7 +39,7 @@ define({
  parts:[
   {id:'task',name:'Zadatak',fields:[line('title','Naziv slučaja','Nema naziva slučaja.'),line('course','Kolegij'),day('date','Datum'),text('text','Tekst ili sažetak zadatka')]},
   {id:'parties',name:'Stranke',one:'Stranka',code:'S',add:'Dodaj stranku',none:'Nema nijedne stranke.',
-   fields:[line('name','Ime ili naziv','Nema imena.','Izmišljeno ime iz zadatka.'),pick('role','Uloga',[['p','Tužitelj'],['d','Tuženik'],['o','Drugi sudionik']],'Nije odabrana uloga.'),line('address','Adresa','','Izmišljena adresa iz zadatka.'),line('rep','Zastupnik','','Izmišljeno ime.'),text('who','Odnos s drugima')]},
+   fields:[line('name','Ime ili naziv','Nema imena.','Izmišljeno ime iz zadatka.'),pick('role','Uloga',[['p','Tužitelj'],['d','Tuženik'],['o','Drugi sudionik']],'Nije odabrana uloga.'),line('address','Adresa','','Izmišljena adresa iz zadatka.'),line('rep','Zastupnik','','Izmišljeno ime.'),line('oib','OIB','','Neobavezno. Samo izmišljen i neispravan, npr. 00000000000.'),text('who','Odnos s drugima')]},
   {id:'facts',name:'Činjenice',one:'Činjenica',code:'Č',add:'Dodaj činjenicu',none:'Nema nijedne činjenice.',
    fields:[text('text','Činjenica','Nema teksta.','Jedna tvrdnja, bez pravne ocjene.'),day('date','Datum događaja'),pick('status','Je li sporna',[['a','Nesporna'],['d','Sporna']],'Nije označeno je li sporna.'),
     line('proof','Dokaz',r=>disputed(r)?'Sporna činjenica nema dokaz.':'','Isprava, svjedok, vještačenje ili drugo.'),text('reply','Očitovanje tuženika',(r,s)=>disputed(r)&&replying(s)?'Nema očitovanja tuženika za odgovor na tužbu.':'','Za nacrt odgovora na tužbu.')]},
@@ -55,8 +55,8 @@ define({
   {id:'court',name:'Sud i spor',when:s=>suing(s)||replying(s)||filled(s,'court','about','value'),fields:[line('court','Sud','Nije upisan sud.'),line('about','Radi','Nije upisano radi čega se vodi spor.','Npr. isplate, naknade štete.'),line('value','Vrijednost predmeta spora','Nije upisana vrijednost predmeta spora.')]},
   {id:'claims',name:'Tužbeni zahtjev',short:'Zahtjevi',one:'Zahtjev',code:'TZ',add:'Dodaj zahtjev',none:s=>suing(s)?'Nema tužbenog zahtjeva.':'',fields:[text('text','Zahtjev','Nema teksta.','Kako bi glasila izreka presude.')],
    links:[{to:'concl',name:'Proizlazi iz zaključka',back:'Zahtjevi',need:'Nije povezan ni s jednim zaključkom.'}]},
-  {id:'suit',name:'Završetak tužbe',when:suing,fields:[line('place','Mjesto','Nije upisano mjesto.'),day('sdate','Datum tužbe','Nije upisan datum tužbe.'),text('annex','Prilozi','','Svaki u svoj redak.')]},
-  {id:'reply',name:'Odgovor na tužbu',when:replying,fields:[line('no','Broj predmeta','Nije upisan broj predmeta.'),text('stand','Stajalište o tužbenom zahtjevu','Nema stajališta o zahtjevu.'),text('formal','Procesni prigovori'),text('rlaw','Pravni navodi tuženika','Nema pravnih navoda tuženika.'),text('ask','Prijedlog sudu','Nema prijedloga sudu.'),line('rplace','Mjesto odgovora'),day('rdate','Datum odgovora')]}
+  {id:'suit',name:'Završetak tužbe',when:suing,fields:[line('place','Mjesto','Nije upisano mjesto.'),day('sdate','Datum tužbe','Nije upisan datum tužbe.'),line('cost','Troškovi postupka','','Neobavezno.'),text('annex','Prilozi','','Svaki u svoj redak.')]},
+  {id:'reply',name:'Odgovor na tužbu',when:replying,fields:[line('no','Broj predmeta','Nije upisan broj predmeta.'),text('stand','Stajalište o tužbenom zahtjevu','Nema stajališta o zahtjevu.'),text('formal','Procesni prigovori'),text('rlaw','Pravni navodi tuženika','Nema pravnih navoda tuženika.'),text('ask','Prijedlog sudu','Nema prijedloga sudu.'),line('rcost','Troškovi postupka','','Neobavezno.'),line('rplace','Mjesto odgovora'),day('rdate','Datum odgovora')]}
  ],
  columns:[['facts','norms'],['apps'],['concl'],['questions','claims']],
  mark:(s,p,r)=>p==='facts'&&disputed(r)?'sporna':'',
@@ -76,8 +76,8 @@ define({
   {id:'case',name:'Studija slučaja',file:'Studija-slucaja',make(s,t){
    const out=[B.h(1,or(head(s,'title'),'naziv slučaja')),B.pairs([['Kolegij',head(s,'course')],['Datum',date(head(s,'date'))]])];
    if(head(s,'text'))out.push(B.h(2,'Zadatak'),B.p(head(s,'text')));
-   out.push(B.h(2,'Stranke'),B.table(['Oznaka','Ime ili naziv','Uloga','Odnos'],rows(s,'parties').map(r=>[code(s,'parties',r.id),[or(val(r,'name'),'upiši ime'),val(r,'address')].filter(Boolean).join('\n'),choice(s,'parties',r,'role')||gap('uloga'),val(r,'who')]),[1.2,3.4,2,3.4]));
-   out.push(B.h(2,'Činjenice'),B.table(['Oznaka','Činjenica','Datum','Sporna','Dokaz'],rows(s,'facts').map(r=>[code(s,'facts',r.id),or(val(r,'text'),'upiši činjenicu'),date(val(r,'date')),disputed(r)?'da':val(r,'status')?'ne':gap('označi'),val(r,'proof')||(disputed(r)?gap('dokaz'):'')]),[1.2,4.4,1.6,1.1,2]));
+   out.push(B.h(2,'Stranke'),B.table(['Oznaka','Ime ili naziv','Uloga','Odnos'],rows(s,'parties').map(r=>[code(s,'parties',r.id),[or(val(r,'name'),'upiši ime'),val(r,'oib')&&'OIB: '+val(r,'oib'),val(r,'address'),val(r,'rep')&&'zastupa: '+val(r,'rep')].filter(Boolean).join('\n'),choice(s,'parties',r,'role')||gap('uloga'),val(r,'who')]),[1.2,3.4,2,3.4]));
+   out.push(B.h(2,'Činjenice'),B.table(['Oznaka','Činjenica','Datum','Sporna','Dokaz'],rows(s,'facts').map(r=>[code(s,'facts',r.id),or(val(r,'text'),'upiši činjenicu'),date(val(r,'date')),disputed(r)?'da':val(r,'status')?'ne':gap('označi'),[val(r,'proof')||(disputed(r)?gap('dokaz'):''),val(r,'reply')&&'Očitovanje tuženika: '+val(r,'reply')].filter(Boolean).join('\n')]),[1.2,4.4,1.6,1.1,2]));
    out.push(B.h(2,'Pravna pitanja'),...rows(s,'questions').map(r=>B.p(full(s,'questions',r))));
    out.push(B.h(2,'Mjerodavne norme'),B.table(['Oznaka','Izvor','Sadržaj','Pitanje'],rows(s,'norms').map(r=>[code(s,'norms',r.id),or(val(r,'source'),'upiši propis i članak')+(val(r,'checked')?'\nprovjereno '+date(val(r,'checked')):''),or(val(r,'text'),'upiši sadržaj norme'),refs(s,'questions',linked(s,r,'questions'),gap('poveži'))]),[1.2,3,4.6,1.2]));
    out.push(B.h(2,'Primjena norme na činjenice'));
@@ -94,6 +94,7 @@ define({
    out.push(B.h(2,'II. Pravna osnova'),...grounds(s),B.h(2,'III. Tužbeni zahtjev'),B.p('Tužitelj predlaže da sud nakon provedenog postupka donese presudu:'));
    const claims=rows(s,'claims');if(!claims.length)out.push(B.p(gap('upiši tužbeni zahtjev')));
    claims.forEach((r,i)=>out.push(B.p((claims.length>1?i+1+'. ':'')+or(val(r,'text'),'upiši zahtjev'),'sub')));
+   if(head(s,'cost'))out.push(B.p('Troškovi postupka: '+head(s,'cost')));
    out.push(...sign(head(s,'place'),head(s,'sdate'),'Tužitelj'));
    if(head(s,'annex'))out.push(B.h(3,'Prilozi'),...head(s,'annex').split('\n').filter(q=>q.trim()).map(B.li));
    return [...out,B.p(DRAFT,'note')];
@@ -108,13 +109,14 @@ define({
    add('Navodi koje tuženik osporava',...(denied.length?denied.flatMap(r=>[B.li(said(r)),B.p('Očitovanje: '+or(val(r,'reply'),'upiši očitovanje i dokaz'),'sub')]):[B.p(gap('nijedna činjenica nije označena kao sporna'))]));
    if(open.length)out.push(B.p(gap('odredi jesu li sporne: '+refs(s,'facts',open))));
    add('Pravni navodi',B.p(or(head(s,'rlaw'),'upiši pravne navode')));add('Prijedlog',B.p(or(head(s,'ask'),'upiši što predlažeš sudu')));
+   if(head(s,'rcost'))out.push(B.p('Troškovi postupka: '+head(s,'rcost')));
    return [...out,...sign(head(s,'rplace'),head(s,'rdate'),'Tuženik'),B.p(DRAFT,'note')];
   }}
  ],
  example:()=>make('law',{title:'Kupnja rabljenog računala',course:'Vježba iz građanskog prava',date:'2026-05-04',text:'Kupac tvrdi da mu je trgovina prodala neispravno rabljeno računalo. Trgovina odgovara da je kvar nastao nakon predaje.',
-  court:'Općinski sud u Izmišljenom Gradu',about:'povrata kupovne cijene',value:'420 eura',place:'Izmišljeni Grad',sdate:'2026-05-04',annex:'Račun od 2. 3. 2026.\nPoruka prodavatelju od 12. 3. 2026.',
+  court:'Općinski sud u Izmišljenom Gradu',about:'povrata kupovne cijene',value:'420 eura',place:'Izmišljeni Grad',sdate:'2026-05-04',annex:'Račun od 2. 3. 2026.\nPoruka prodavatelju od 12. 3. 2026.',cost:'100 eura (izmišljen iznos)',
   stand:'Tuženik u cijelosti osporava tužbeni zahtjev.',ask:'Tuženik predlaže da sud odbije tužbeni zahtjev.'},{
-  parties:[[{name:'Ana Primjer',role:'p',address:'Ogledna ulica 1, Izmišljeni Grad',who:'Kupila je računalo.'}],[{name:'Trgovina Ogledna d.o.o.',role:'d',address:'Primjerna ulica 7, Izmišljeni Grad',who:'Prodala je računalo.'}]],
+  parties:[[{name:'Ana Primjer',role:'p',oib:'00000000000 (izmišljen, neispravan)',address:'Ogledna ulica 1, Izmišljeni Grad',who:'Kupila je računalo.'}],[{name:'Trgovina Ogledna d.o.o.',role:'d',oib:'00000000000 (izmišljen, neispravan)',address:'Primjerna ulica 7, Izmišljeni Grad',who:'Prodala je računalo.'}]],
   facts:[[{text:'Ana je u trgovini kupila rabljeno prijenosno računalo za 420 eura.',date:'2026-03-02',status:'a',proof:'Račun od 2. 3. 2026.'}],[{text:'Računalo se prestalo uključivati.',date:'2026-03-10',status:'a'}],
    [{text:'Kvar matične ploče postojao je već pri predaji računala.',status:'d',proof:'Nalaz servisa, vještačenje',reply:'Računalo je pri predaji isprobano i radilo je.'}],[{text:'Ana je pisanom porukom prijavila kvar prodavatelju.',date:'2026-03-12',status:'a',proof:'Poruka od 12. 3. 2026.'}],[{text:'Računalo je nakon kupnje palo na pod.',status:'d',reply:'Tuženik predlaže da se o tome sasluša djelatnik servisa.'}]],
   questions:[[{text:'Odgovara li prodavatelj za kvar koji se pokazao osam dana nakon predaje?'}],[{text:'Može li kupac odmah tražiti povrat cijene?'}]],
@@ -161,16 +163,21 @@ define({
   rows:rows(s,'dx').map(d=>{const g=back(s,'goals','dx',d.id),ids=g.map(r=>r.id);return [code(s,'dx',d.id),refs(s,'data',linked(s,d,'data'),NONE),refs(s,'goals',g,NONE),refs(s,'acts',back(s,'acts','dx',d.id),NONE),refs(s,'evals',rows(s,'evals').filter(e=>links(e,'goals').some(i=>ids.includes(i))),NONE)];}),note:''}),
  docs:[{id:'plan',name:'Plan zdravstvene njege',file:'Plan-zdravstvene-njege',make(s,t){
   const out=[B.h(1,or(head(s,'title'),'naslov rada')),B.pairs([['Pacijent',or(head(s,'label'),'oznaka izmišljenog pacijenta')],['Dob',head(s,'age')?count(+head(s,'age'),'godina','godine','godina'):gap('dob')],['Okruženje',head(s,'place')],['Datum procjene',date(head(s,'date'))],['Razlog dolaska',or(head(s,'reason'),'razlog dolaska')],['Anamneza i terapija',head(s,'history')]])];
+  const goalRow=g=>[full(s,'goals',g),or(val(g,'due'),'rok'),back(s,'evals','goals',g.id).map(e=>[date(val(e,'date')),(choice(s,'evals',e,'result')||gap('ishod'))+'.',or(val(e,'text'),'opiši')].filter(Boolean).join(' ')).join('\n')||gap('vrednuj cilj')];
+  const actRow=a=>[full(s,'acts',a)+(val(a,'why')?'\nObrazloženje: '+val(a,'why'):''),or(val(a,'when'),'kada'),val(a,'who')];
+  const goalTable=list=>B.table(['Cilj','Rok','Vrednovanje'],list,[4.4,1.8,4]),actTable=list=>B.table(['Postupak','Kada','Tko'],list,[5.4,2.6,2.2]);
   out.push(B.h(2,'Procjena'),B.table(['Oznaka','Područje','Podatak','Vrsta'],rows(s,'data').map(r=>[code(s,'data',r.id),or(val(r,'area'),'područje'),or(val(r,'text'),'upiši podatak'),choice(s,'data',r,'kind').toLowerCase()||gap('vrsta')]),[1.2,2.4,5,1.8]));
   for(const d of rows(s,'dx')){
    const goals=back(s,'goals','dx',d.id),acts=back(s,'acts','dx',d.id),data=linked(s,d,'data');
    out.push(B.h(2,code(s,'dx',d.id)+'. '+or(val(d,'name'),'naziv dijagnoze')),B.pairs([['Vrsta',choice(s,'dx',d,'kind')],['Povezano s',or(val(d,'cause'),'upiši')],['Potkrepljuju',data.map(r=>full(s,'data',r)).join('\n')||gap('poveži s podacima iz procjene')],['Izvor naziva',or(val(d,'source'),'izvor')]]));
-   out.push(B.table(['Cilj','Rok','Vrednovanje'],goals.length?goals.map(g=>[full(s,'goals',g),or(val(g,'due'),'rok'),back(s,'evals','goals',g.id).map(e=>[date(val(e,'date')),(choice(s,'evals',e,'result')||gap('ishod'))+'.',or(val(e,'text'),'opiši')].filter(Boolean).join(' ')).join('\n')||gap('vrednuj cilj')]):[[gap('dodaj cilj'),'','']],[4.4,1.8,4]));
-   out.push(B.table(['Postupak','Kada','Tko'],acts.length?acts.map(a=>[full(s,'acts',a)+(val(a,'why')?'\nObrazloženje: '+val(a,'why'):''),or(val(a,'when'),'kada'),val(a,'who')]):[[gap('dodaj postupak'),'','']],[5.4,2.6,2.2]));
+   out.push(goalTable(goals.length?goals.map(goalRow):[[gap('dodaj cilj'),'','']]),actTable(acts.length?acts.map(actRow):[[gap('dodaj postupak'),'','']]));
   }
-  // Entries that belong to no diagnosis are still printed, so that nothing written is lost.
-  const lone=[['goals',rows(s,'goals').filter(r=>!links(r,'dx').length)],['acts',rows(s,'acts').filter(r=>!links(r,'dx').length)],['evals',rows(s,'evals').filter(r=>!linked(s,r,'goals').some(g=>links(g,'dx').length))]].flatMap(([p,l])=>l.map(r=>B.li(full(s,p,r))));
-  if(lone.length)out.push(B.h(2,'Bez veze s dijagnozom'),...lone);
+  // What reaches no diagnosis is printed in the same tables, so that no filled field is lost.
+  const goals=rows(s,'goals').filter(r=>!links(r,'dx').length),acts=rows(s,'acts').filter(r=>!links(r,'dx').length),evals=rows(s,'evals').filter(r=>!linked(s,r,'goals').length);
+  if(goals.length||acts.length||evals.length)out.push(B.h(2,'Bez veze s dijagnozom'));
+  if(goals.length)out.push(goalTable(goals.map(goalRow)));
+  if(acts.length)out.push(actTable(acts.map(actRow)));
+  if(evals.length)out.push(B.table(['Vrednovanje','Datum','Ishod'],evals.map(e=>[full(s,'evals',e),date(val(e,'date'))||gap('datum'),choice(s,'evals',e,'result')||gap('ishod')]),[5.6,2,2.6]));
   return [...out,...traced(t.trace(s))];
  }}],
  example:()=>make('care',{title:'Zdravstvena njega nakon operacije kuka',label:'Pacijentica A (izmišljena)',age:'78',place:'Odjel ortopedije',date:'2026-04-13',reason:'Drugi dan nakon operacije kuka zbog pada kod kuće.',history:'Terapija protiv bolova prema odredbi liječnika.'},{

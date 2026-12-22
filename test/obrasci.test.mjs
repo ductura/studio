@@ -2,6 +2,7 @@
 // Dodir, ispis i bilješku provjerava test/e2e/obrasci.mjs. Svi ljudi i slučajevi su izmišljeni.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { loadModules } from './pomocno/moduli.mjs';
 
 const { exports: X } = loadModules();
@@ -36,7 +37,7 @@ test('oštećeno stanje se odbija', () => {
   assert.equal(bad(() => {}), true);
   for (const fn of [
     (s) => { s.t = 'x'; }, (s) => { s.t = ''; }, (s) => { s.extra = 1; }, (s) => { s.light = 1; }, (s) => { delete s.demo; }, (s) => { s.next = 1; },
-    (s) => { s.head.nepoznato = 'a'; }, (s) => { s.head.title = ''; }, (s) => { s.head.title = 'a\nb'; }, (s) => { s.head.title = 'a'.repeat(201); }, (s) => { s.head.date = '2026-02-30'; }, (s) => { s.head.title = 'a\u0001b'; },
+    (s) => { s.head.nepoznato = 'a'; }, (s) => { s.head.title = ''; }, (s) => { s.head.title = 'a\nb'; }, (s) => { s.head.title = 'a'.repeat(O.LIMITS.line + 1); }, (s) => { s.head.date = '2026-02-30'; }, (s) => { s.head.title = 'a\u0001b'; },
     (s) => { s.rows.task = []; }, (s) => { s.rows.facts[0].f.status = 'x'; }, (s) => { s.rows.facts[1].id = s.rows.facts[0].id; }, (s) => { s.rows.facts.shift(); },
     (s) => { s.rows.apps[0].l.norms = s.rows.norms.map((r) => r.id); }, (s) => { s.rows.apps[0].l.facts = []; }, (s) => { s.rows.apps[0].l.concl = [1]; }, (s) => { s.rows.facts[0].l = null; },
     (s) => { s.rows.facts = Array.from({ length: 41 }, (_, i) => ({ id: i + 100, f: {}, l: {} })); s.next = 999; },
@@ -48,9 +49,88 @@ test('upis se pročisti, a nevaljan broj ili datum ostaje prazan', () => {
   const o = {}, put = (kind, v) => O.put(o, { k: 'x', kind, opts: [['a', 'A']] }, v);
   assert.equal(put('line', 'jedan\r\ndva\u0001'), 'jedan dva ');
   assert.equal(put('text', ' \n '), ''); assert.equal('x' in o, false);
-  assert.equal(put('num', '045 min'), '45'); assert.equal(put('num', 'abc'), '');
+  assert.equal(put('num', '045'), '45'); delete o.x; assert.equal(put('num', 'abc'), '');
   assert.equal(put('date', '2026-02-30'), ''); assert.equal(put('date', '2028-02-29'), '2028-02-29');
-  assert.equal(put('pick', 'b'), ''); assert.equal(put('text', 'a'.repeat(9000)).length, 4000);
+  delete o.x; assert.equal(put('pick', 'b'), '');
+});
+
+test('ništa upisano ne nestaje šutke: predug tekst i nevaljan broj se odbijaju, a staro ostaje', () => {
+  const line = { k: 'x', kind: 'line' }, text = { k: 't', kind: 'text' }, num = { k: 'n', kind: 'num' }, o = {};
+  assert.ok(O.LIMITS.text >= 20000, 'anamneza od nekoliko kartica stane');
+  O.put(o, text, 'a'.repeat(7204)); assert.equal(o.t.length, 7204);
+  O.put(o, text, 'b'.repeat(O.LIMITS.text + 5)); assert.equal(o.t, 'a'.repeat(7204));
+  O.put(o, line, 'kratko'); O.put(o, line, 'c'.repeat(O.LIMITS.line + 1)); assert.equal(o.x, 'kratko');
+  assert.match(O.refused(text, 'b'.repeat(O.LIMITS.text + 5)), /5 znakova/);
+  assert.match(O.refused(line, 'c'.repeat(O.LIMITS.line + 1)), /1 znak\b/);
+  O.put(o, num, '45');
+  for (const v of ['7,5', '1h30', '10-15', '45 min', 'abc', '1000', '-5']) { O.put(o, num, v); assert.equal(o.n, '45', v); assert.ok(O.refused(num, v).includes(v), v); }
+  O.put(o, num, ' 045 '); assert.equal(o.n, '45');
+  for (const [f, v] of [[num, '90'], [text, 'x'], [num, ''], [line, '  ']]) assert.equal(O.refused(f, v), '');
+});
+
+test('granica cijelog obrasca: upis preko nje se odbija s porukom o veličini i obrazac ostaje valjan', () => {
+  const s = O.initial('law'), f = O.part(O.get(s), 'facts').fields[0]; let r, kept = 0;
+  for (;;) { r = O.add(s, 'facts'); if (!r || !O.put(r.f, f, 'a'.repeat(O.LIMITS.text), s)) break; kept++; }
+  assert.ok(kept >= 10); assert.equal(O.valid(plain(s)), true);
+  assert.match(O.refused(f, 'a'.repeat(O.LIMITS.text), r?.f || {}, s), /Obrazac.*najveću veličinu.*nije (dodano|prihvaćeno)/);
+  while (O.add(s, 'questions')); assert.equal(O.valid(plain(s)), true);
+});
+
+test('uvezeni brojač na rubu sigurnih brojeva se odbija', () => {
+  const s = plain(O.initial('law')); s.next = Number.MAX_SAFE_INTEGER;
+  assert.equal(O.valid(s), false);
+});
+
+// Svako polje dobije vlastitu vrijednost, pa se traži u dokumentima; za izbor i broj se gleda mijenja li dokument.
+const printed = (s) => O.get(s).docs.map((d) => I.plain(I.blocks(s, d))).join('\n');
+function filledForm(t, links) {
+  const s = O.initial(t.id), cells = []; let n = 0;
+  const fill = (o, part, f) => {
+    n++;
+    o[f.k] = f.kind === 'date' ? `${2030 + n}-03-07` : f.kind === 'num' ? String(100 + n) : f.kind === 'pick' ? f.opts[n % f.opts.length][0] : `Zz${n}q`;
+    cells.push({ o, k: f.k, kind: f.kind, name: part.id + '.' + f.k });
+  };
+  for (const p of t.parts) {
+    if (!p.code) for (const f of p.fields) fill(s.head, p, f);
+    else for (let i = 0; i < 2; i++) { const r = O.add(s, p.id); for (const f of p.fields) fill(r.f, p, f); }
+  }
+  // none: ništa nije povezano; all: svaki prvi s prvim, drugi s drugim; inače samo veze iz jednog dijela.
+  for (const p of t.parts) for (const l of p.links || []) if (links === 'all' || links === p.id + '>' + l.to) s.rows[p.id].forEach((r, i) => { r.l[l.to] = [s.rows[l.to][i].id]; });
+  return { s, cells };
+}
+test('svako ispunjeno polje svakog predloška ispisuje se u dokumentu, povezano ili ne', () => {
+  for (const t of O.templates.values()) {
+    for (const links of ['none', 'all', ...t.parts.flatMap((p) => (p.links || []).map((l) => p.id + '>' + l.to))]) {
+      const { s, cells } = filledForm(t, links);
+      assert.equal(pro.valid('forms', plain(s)), true, t.id + ' ' + links);
+      const all = printed(s), lost = cells.filter((c) => {
+        // Minute se u tablici zbrajaju (od do), pa se i za broj gleda mijenja li dokument.
+        if (c.kind === 'pick' || c.kind === 'num') { const v = c.o[c.k]; delete c.o[c.k]; const changed = printed(s) !== all; c.o[c.k] = v; return !changed; }
+        return !all.includes(c.kind === 'date' ? O.date(c.o[c.k]) : c.o[c.k]);
+      });
+      assert.deepEqual([...new Set(lost.map((c) => c.name))], [], t.id + ' ' + links);
+    }
+  }
+});
+
+test('nacrti tužbe i odgovora imaju neobavezne retke za OIB i troškove; primjer ne navodi članke', () => {
+  const s = example('law'), [, suit, reply] = O.get(s).docs, out = (d) => I.plain(I.blocks(s, d));
+  assert.match(out(suit), /OIB: 00000000000/); assert.match(out(suit), /Troškovi postupka/i); assert.match(out(suit), /izmišljen/);
+  // ISO 7064, MOD 11,10: OIB iz primjera ne smije proći provjeru.
+  const oib = (v) => { let p = 10; for (const d of v.slice(0, 10)) p = ((((+d + p) % 10) || 10) * 2) % 11; return (11 - p) % 10 === +v[10]; };
+  const used = s.rows.parties.map((r) => r.f.oib).filter(Boolean); assert.ok(used.length);
+  for (const v of used) assert.equal(oib(v.match(/\d{11}/)[0]), false, v);
+  const bare = example('law'); for (const r of bare.rows.parties) delete r.f.oib; delete bare.head.cost;
+  for (const d of [suit, reply]) assert.doesNotMatch(I.plain(I.blocks(bare, d)), /OIB|Troškovi/i);
+  assert.ok(!O.missing(bare).some((m) => /OIB|troš/i.test(m.text)));
+});
+
+test('prijedlog studija uz tekst zadatka: pravo ne hvata pravac, pravokutnik, pravilo ni pravopis', () => {
+  const code = readFileSync(new URL('../src/js/hub.js', import.meta.url), 'utf8');
+  const rx = new RegExp(/forms:\/(.+?)\/,tech:/.exec(code)[1]);
+  const fold = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+  for (const t of ['pravac', 'pravci i kutovi', 'pravokutnik', 'pravilo lijeve ruke', 'pravopis', 'pravilan mnogokut', 'nacrtaj pravokutni trokut', 'uspravno', 'pravi kut']) assert.equal(rx.test(fold(t)), false, t);
+  for (const t of ['pravo', 'iz građanskog prava', 'na Pravnom fakultetu', 'pravni fakultet', 'pravosuđe', 'nacrt tužbe', 'sestrinstvo', 'plan zdravstvene njege', 'priprema za sat', 'socijalni rad']) assert.equal(rx.test(fold(t)), true, t);
 });
 
 test('uklanjanje stavke briše i veze na nju; jednostruka veza se zamjenjuje; oznake prate redoslijed', () => {
@@ -169,6 +249,7 @@ test('slika veza: stavke stanu na list i na telefonu, a lanac ide samo naprijed 
 
 test('prije slanja drugome student saznaje da ide sav sadržaj obrasca, i kad je na platnu ili u starijem koraku', () => {
   const s = plain(example('care')), blank = plain(O.initial());
+  assert.match(plain(pro.notices({ strokes: [{ media: { kind: 'pro10', mode: 'forms', state: s } }] }))[0], /ranijih koraka/);
   const media = (state) => ({ kind: 'pro10', mode: 'forms', state });
   assert.deepEqual(plain(pro.notices({ strokes: [{ media: media(blank) }] })), []);
   for (const work of [{ strokes: [{ media: media(s) }, { media: media(blank) }] }, { board: [{ item: { pro: { mode: 'forms', state: s } } }] }]) {

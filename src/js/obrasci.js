@@ -4,7 +4,7 @@
 // State: {v:1, t:template id or '' (nothing chosen yet), head:{field:text}, rows:{part:[{id,f:{field:text},l:{part:[id]}}]}, next, light, demo}.
 // Only filled fields are stored, so a template may get a new field later and older works stay valid.
 const Obrasci=(()=>{
- const LIMITS={rows:40,line:200,text:4000,total:400000};
+ const LIMITS={rows:40,line:500,text:20000,total:400000};
  const templates=new Map();
  // Part: {id,name,fields} for the single fields, or {id,name,one,code,add,fields,links} for a list of entries.
  // Field: {k,name,kind:'line'|'text'|'date'|'num'|'pick',opts,hint,need}. `need` is the text of the check when it is empty.
@@ -33,7 +33,7 @@ const Obrasci=(()=>{
  }
  const okFields=(list,o)=>plain(o)&&Object.keys(o).every(k=>{const f=list.find(q=>q.k===k);return !!f&&okValue(f,o[k]);});
  function valid(s){
-  if(!plain(s)||s.v!==1||typeof s.t!=='string'||typeof s.light!=='boolean'||typeof s.demo!=='boolean'||!Number.isSafeInteger(s.next)||s.next<1||!plain(s.head)||!plain(s.rows)||Object.keys(s).length!==7)return false;
+  if(!plain(s)||s.v!==1||typeof s.t!=='string'||typeof s.light!=='boolean'||typeof s.demo!=='boolean'||!Number.isSafeInteger(s.next)||s.next<1||s.next>1e12||!plain(s.head)||!plain(s.rows)||Object.keys(s).length!==7)return false;
   if(!s.t)return !Object.keys(s.head).length&&!Object.keys(s.rows).length;
   const t=templates.get(s.t);if(!t||!okFields(t.parts.filter(p=>!p.code).flatMap(p=>p.fields),s.head))return false;
   const seen=new Set();
@@ -53,18 +53,39 @@ const Obrasci=(()=>{
  }
 
  // ----- changes (the open state is changed in place)
- // Text as typed or pasted, made valid: no control characters, one line where one line is expected, cut to the limit.
+ // Text as typed or pasted: no control characters, one line where one line is expected. Nothing is ever cut or dropped
+ // from it; what does not fit is refused as a whole (`refused` says why) and the student keeps what was there.
  function tidy(f,v){
   let t=String(v).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ');
-  if(f.kind==='num')t=t.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,3);
-  else if(f.kind==='text')t=t.slice(0,LIMITS.text);
-  else t=t.replace(/\n/g,' ').slice(0,LIMITS.line);
+  if(f.kind==='num')t=t.trim().replace(/^0+(?=\d)/,'');
+  else if(f.kind!=='text')t=t.replace(/\n/g,' ');
   return t.trim()?t:'';
  }
- function put(o,f,v){const t=tidy(f,v);if(t&&okValue(f,t))o[f.k]=t;else delete o[f.k];return o[f.k]||'';}
+ const size=s=>JSON.stringify(s).length;
+ const FULL='Obrazac je dosegnuo najveću veličinu (400 000 znakova), pa ovo nije dodano. Skrati drugi tekst ili nastavi u novom obrascu.';
+ // Why `v` cannot go into the field `f` of `o`, or ''. With the state `s`, the size of the whole form is checked too.
+ function refused(f,v,o={},s=null){
+  const t=tidy(f,v),limit=f.kind==='text'?LIMITS.text:LIMITS.line;
+  if(!t)return '';
+  if(f.kind==='num')return /^\d{1,3}$/.test(t)?'':'„'+String(v).trim()+'” nije cijeli broj od 0 do 999, pa nije prihvaćeno.';
+  if((f.kind==='line'||f.kind==='text')&&t.length>limit)return 'Nije prihvaćeno: tekst je dulji od granice za '+count(t.length-limit,'znak','znaka','znakova')+'. Polje prima najviše '+limit+' znakova.';
+  if(s&&t.length>(o[f.k]||'').length){
+   const had=Object.hasOwn(o,f.k),old=o[f.k];o[f.k]=t;const full=size(s)>LIMITS.total;if(had)o[f.k]=old;else delete o[f.k];
+   if(full)return FULL;
+  }
+  return '';
+ }
+ // An empty value clears the field; a refused one leaves it as it was.
+ function put(o,f,v,s=null){
+  const t=tidy(f,v);
+  if(!t)delete o[f.k];else if(!refused(f,v,o,s)&&okValue(f,t))o[f.k]=t;
+  return o[f.k]||'';
+ }
  function add(s,p){
   const list=s.rows[p]||(s.rows[p]=[]);if(list.length>=LIMITS.rows)return null;
-  const r={id:s.next++,f:{},l:{}};list.push(r);return r;
+  const r={id:s.next++,f:{},l:{}};list.push(r);
+  if(size(s)>LIMITS.total){list.pop();s.next--;return null;}
+  return r;
  }
  function remove(s,p,id){
   s.rows[p]=rows(s,p).filter(r=>r.id!==id);
@@ -77,8 +98,10 @@ const Obrasci=(()=>{
  // Links the entry `id` of `from` with the entry `target` of `to`, or removes the link. A single link replaces the earlier one.
  function link(s,from,id,to,target,on){
   const r=find(s,from,id),l=part(get(s),from).links.find(q=>q.to===to);
-  let ids=links(r,to).filter(n=>n!==target);if(on)ids=l.max===1?[target]:[...ids,target];
+  const old=r.l[to];let ids=links(r,to).filter(n=>n!==target);if(on)ids=l.max===1?[target]:[...ids,target];
   if(ids.length)r.l[to]=ids;else delete r.l[to];
+  if(on&&size(s)>LIMITS.total){if(old)r.l[to]=old;else delete r.l[to];return false;}
+  return true;
  }
 
  // ----- what is empty or not linked
@@ -124,6 +147,6 @@ const Obrasci=(()=>{
   // Pairs of a name and a value; empty pairs are left out.
   pairs:list=>({k:'table',head:null,rows:list.filter(q=>q[1]),w:[3,7]})
  };
- return {LIMITS,define,templates,get,part,head,val,rows,links,find,code,back,linked,initial,valid,tidy,put,add,remove,move,link,missing,empty,gap,or,unmark,date,option,cut,label,count,B};
+ return {LIMITS,FULL,refused,define,templates,get,part,head,val,rows,links,find,code,back,linked,initial,valid,tidy,put,add,remove,move,link,missing,empty,gap,or,unmark,date,option,cut,label,count,B};
 })();
 if(typeof module!=='undefined')module.exports=Obrasci;
