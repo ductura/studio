@@ -535,6 +535,7 @@
      action(tools,'Pogled odozgo',()=>{if(room)s.inside=false;s.yaw=0;s.pitch=89;s.zoom=1;refresh('Odozgo');});
      action(tools,'Početni pogled',home);
      action(tools,'OBJ',()=>output(room?flat(s,true):machine(s),room?'Stan':'Sklop'));
+     action(tools,room?'Izvezi STL 1 : 100':'Izvezi STL',()=>saveStl({faces:(room?flat(s,true):machine(s)).map(q=>q[0])},{scale:room?100:1,name:room?'Stan':'Sklop'}));
      if(!room)action(tools,'Izvezi DXF',()=>download(new Blob([dxf(s)],{type:'application/dxf'}),'Sklop.dxf'));
      const amount=row(panel);
      for(const [label,mult] of [['Umanji',1/1.18],['Povećaj',1.18]])action(amount,label,()=>{s.zoom=clamp(s.zoom*mult,.55,2.4);commit(label);});
