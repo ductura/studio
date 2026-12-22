@@ -194,10 +194,35 @@ function mount(api){
  }
 
  // ----- data
- function setCell(v,i,text){
+ // Readings of "1.234" that nothing decided, by variable: {point, cells: Map(row -> text)}. Kept only while the studio is open,
+ // as are the texts themselves; `known` remembers what the typed texts of a variable have settled.
+ const reads=new Map(),known=new WeakMap(),dec=a=>String(a).replace('.',',');let notice=null;
+ function note(v,i,text,point){
+  const r=reads.get(v)||{point,cells:new Map()};r.point=point;r.cells.set(i,text);reads.set(v,r);return '„'+text.trim()+'” je pročitano kao '+dec(v.x[i])+'.';
+ }
+ // Each column of texts decides for itself; what is left open is noted for the student.
+ function pointFor(v,texts){
+  const e=StatJezgra.evidence(texts);if(e.sure)known.set(v,e.point);
+  return {point:known.get(v)||e.point||'decimal',sure:known.has(v)};
+ }
+ function drawReads(){
+  if(!notice?.isConnected)return;notice.replaceChildren();
+  for(const [v,r] of reads){
+   const cells=[...r.cells].filter(([i,t])=>v.x[i]===StatJezgra.number(t,true,r.point));
+   if(!vars().includes(v)||!cells.length){reads.delete(v);continue;}
+   const [i,t]=cells[0],other=r.point==='decimal'?'thousands':'decimal',line=row(notice);
+   el('span','„'+v.name+'”: „'+t.trim()+'” pročitano je kao '+dec(v.x[i])+(cells.length>1?' (i još '+(cells.length-1)+')':'')+'.',line);
+   action(line,'Čitaj kao '+dec(StatJezgra.number(t,true,other)),()=>{for(const [k,q] of cells)v.x[k]=StatJezgra.number(q,true,other);r.point=other;known.set(v,other);save('Čitanje brojeva');build();});
+  }
+  notice.hidden=!reads.size;
+ }
+ // A single typed value: say how an ambiguous one was read.
+ const asRead=texts=>texts.filter(t=>StatJezgra.ambiguous(t)).map(t=>'„'+t.trim()+'” je pročitano kao '+dec(StatJezgra.number(t))+'.').join(' ');
+ function setCell(v,i,text,point){
+  reads.get(v)?.cells.delete(i);
   const t=text.trim();let q=null;
   if(t!==''){
-   const hit=v.labels.find(p=>p[1].toLowerCase()===t.toLowerCase());q=hit?hit[0]:StatJezgra.number(t);
+   const hit=v.labels.find(p=>p[1].toLowerCase()===t.toLowerCase());q=hit?hit[0]:StatJezgra.number(t,true,point);
    if(q===null&&v.level===0&&(v.labels.length||v.x.every(a=>a===null))&&v.labels.length<L.labels){q=Math.max(0,...v.labels.map(p=>p[0]),...v.x.map(a=>a??0))+1;v.labels.push([Math.floor(q),t.slice(0,L.label)]);q=Math.floor(q);}
    if(q===null)return false;
   }
@@ -223,6 +248,7 @@ function mount(api){
   check('Prikaži oznake umjesto brojeva',words,v=>{words=v;build();},top);
   // The import takes the place of the table, so on a phone it opens where the button was pressed.
   if(importing)return importForm();
+  notice=el('div','',tools,'statWide statPreview');notice.setAttribute('role','status');drawReads();
   const wrap=el('div','',tools,'statGrid');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tablica podataka');
   const table=el('table','',wrap),head=el('tr','',el('thead','',table)),body=el('tbody','',table);el('th','',head).setAttribute('aria-label','Redak');
   vars().forEach((v,j)=>{const h=el('th','',head);h.scope='col';if(words)h.style.minWidth=Math.min(190,Math.max(92,24+8*Math.max(0,...v.labels.map(p=>p[1].length))))+'px';const b=btn('',()=>{selected=j;importing=false;build();},'statName',h);b.append(el('strong',v.name),el('small',LEVELS[v.level]));b.setAttribute('aria-pressed',String(j===selected));});
@@ -231,19 +257,20 @@ function mount(api){
    const drop=btn(String(i+1),()=>{
     if(!drop.classList.contains('statDrop')){drop.classList.add('statDrop');drop.textContent='Ukloni';drop.setAttribute('aria-label','Potvrdi uklanjanje retka '+(i+1));return;}
     if(n<2)return report('Tablica mora imati barem jedan redak.');
-    for(const v of vars())v.x.splice(i,1);save('Uklonjen redak');build();
+    for(const v of vars())v.x.splice(i,1);reads.clear();save('Uklonjen redak');build();
    },'statRow',th);drop.setAttribute('aria-label','Redak '+(i+1)+', ukloni');
    drop.onblur=()=>{if(drop.isConnected){drop.classList.remove('statDrop');drop.textContent=String(i+1);}};
    vars().forEach((v,j)=>{
     const f=el('input','',el('td','',tr));f.type='text';f.autocomplete='off';f.value=shown(v,v.x[i]);f.dataset.at=i+'/'+j;f.setAttribute('aria-label',v.name+', redak '+(i+1));
     if(v.level)f.inputMode='decimal';if(v.miss.includes(v.x[i]))f.classList.add('statMissing');
-    f.onchange=()=>{if(setCell(v,i,f.value)){report('');save('Podatak');}else report('„'+f.value.slice(0,30)+'” nije broj. Za tekst postavi razinu Nominalna.');f.value=shown(v,v.x[i]);f.classList.toggle('statMissing',v.miss.includes(v.x[i]));};
+    f.onchange=()=>{const how=pointFor(v,[f.value]);if(setCell(v,i,f.value,how.point)){report(!how.sure&&StatJezgra.ambiguous(f.value)?note(v,i,f.value,how.point):'');save('Podatak');drawReads();}else report('„'+f.value.slice(0,30)+'” nije broj. Za tekst postavi razinu Nominalna.');f.value=shown(v,v.x[i]);f.classList.toggle('statMissing',v.miss.includes(v.x[i]));};
     f.onkeydown=e=>{const d={ArrowDown:1,Enter:1,ArrowUp:-1}[e.key];if(!d||e.isComposing)return;const to=table.querySelector('[data-at="'+(i+d)+'/'+j+'"]');if(to){e.preventDefault();to.focus();to.select();}else if(e.key==='Enter')f.blur();};
     f.onpaste=e=>{
      const text=(e.clipboardData?.getData('text/plain')||'').replace(/\r?\n$/,'');if(!/[\t\n]/.test(text))return;
      e.preventDefault();attempt(()=>{
       const rows=text.split(/\r?\n/).map(r=>r.split('\t')),more=i+rows.length-n;let bad=0,out=0;if(more>0)addRows(more);
-      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to)out++;else if(!setCell(to,i+a,q))bad++;}));
+      const how=vars().slice(j).map((to,b)=>pointFor(to,rows.map(r=>r[b]||'')));
+      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to)out++;else if(!setCell(to,i+a,q,how[b].point))bad++;else if(!how[b].sure&&StatJezgra.ambiguous(q))note(to,i+a,q,how[b].point);}));
       save('Zalijepljeni podaci');build();
       const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean);if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.');
      });
@@ -262,7 +289,7 @@ function mount(api){
   input('Vrijednosti koje znače „bez odgovora” (npr. 99; 999)',v.miss.map(a=>String(a).replace('.',',')).join('; '),e=>{
    const q=e.value.split(/[;\s]+/).filter(Boolean).map(t=>StatJezgra.number(t));
    if(q.includes(null)||q.length>L.miss){report('Upiši do '+L.miss+' brojeva odvojenih točkom sa zarezom.');e.value=v.miss.join('; ');return;}
-   v.miss=[...new Set(q)];report('');save('Nedostajuće vrijednosti');build();
+   v.miss=[...new Set(q)];report(asRead(e.value.split(/[;\s]+/)));save('Nedostajuće vrijednosti');build();
   },box,80);
   const values=[...new Set([...v.x.filter(a=>a!==null),...v.labels.map(p=>p[0])])].sort((a,b)=>a-b);
   if(v.level<2&&values.length&&values.length<=L.labels){
@@ -282,7 +309,7 @@ function mount(api){
    if(!several)el('p','Iz varijable „'+V().name+'”.',inner);
    if(kind==='reverse'){const x=StatJezgra.column(V()).filter(a=>a!==null),r=row(inner);[lo,hi]=[['Najniža moguća ocjena',Math.min(...x)],['Najviša moguća ocjena',Math.max(...x)]].map(([t,q])=>input(t,Number.isFinite(q)?q:'',()=>{},r));}
    action(inner,'Izradi varijablu',()=>attempt(()=>{
-    const range=lo?[StatJezgra.number(lo.value),StatJezgra.number(hi.value)]:null;if(range?.includes(null))throw new RangeError('Upiši najnižu i najvišu moguću ocjenu.');
+    const range=lo?[StatJezgra.number(lo.value),StatJezgra.number(hi.value)]:null;if(range?.includes(null))throw new RangeError('Upiši najnižu i najvišu moguću ocjenu.');if(range)report(asRead([lo.value,hi.value]));
     vars().push(A.derive(s,kind,several?[...from].filter(i=>vars()[i].level>0).sort((a,b)=>a-b):[selected],range));selected=vars().length-1;save('Izračunana varijabla');build();
    }),'statMain');
    if(several)el('small','Osoba kojoj nedostaje bilo koji odgovor nema vrijednost ni u novoj varijabli.',inner);return c;
@@ -294,12 +321,12 @@ function mount(api){
  function importForm(){
   const box=group('Uvoz podataka',tools),l=field('Zalijepi ćelije iz Excela ili drugog programa',box),area=el('textarea','',l);area.className='statPaste';area.value=draft;area.spellcheck=false;area.placeholder='Skupina\tRezultat\nA\t12,5';
   const file=el('input','',box);file.type='file';file.accept='.csv,.tsv,.txt,text/csv,text/plain';file.hidden=true;
-  const opts={header:undefined,sep:undefined},pick=row(box);action(pick,'Odaberi datoteku (CSV)',()=>file.click());
+  const opts={header:undefined,sep:undefined,point:{}},pick=row(box);action(pick,'Odaberi datoteku (CSV)',()=>file.click());
   select('Prvi redak',[[undefined,'Prepoznaj sam'],[true,'Nazivi varijabli'],[false,'Već su podaci']],undefined,v=>{opts.header=v;look();},box);
   select('Razdjelnik',[[undefined,'Prepoznaj sam'],['\t','Tabulator'],[';','Točka-zarez'],[',','Zarez']],undefined,v=>{opts.sep=v;look();},box);
   const say=el('div','',box,'statPreview');say.setAttribute('role','status');let got=null,delay=0;
   const act=row(box),use=action(act,'Zamijeni podatke',()=>{
-   if(!got)return;s.vars=got.vars;s.demo=false;s.y=[];s.x=[];s.g=-1;selected=page=0;importing=false;draft='';save('Uvezeni podaci');const notes=got.notes;build();report(notes.join(' '));
+   if(!got)return;s.vars=got.vars;reads.clear();for(const a of got.ambiguous){const v=got.vars[a.index];reads.set(v,{point:a.point,cells:new Map(a.cells)});}s.demo=false;s.y=[];s.x=[];s.g=-1;selected=page=0;importing=false;draft='';save('Uvezeni podaci');const notes=got.notes;build();report(notes.join(' '));
   },'statMain');
   action(act,'Odustani',()=>{importing=false;draft='';build();});
   function look(){
@@ -308,6 +335,11 @@ function mount(api){
    use.disabled=false;el('strong',A.count(got.vars[0].x.length,'redak','retka','redaka')+', '+A.count(got.vars.length,'varijabla','varijable','varijabli'),say);
    const ul=el('ul','',say);for(const v of got.vars.slice(0,12)){const x=v.x.filter(a=>a!==null).slice(0,3).map(a=>A.label(v,a)).join('; ');el('li',v.name+' ('+LEVELS[v.level].toLowerCase()+'): '+x,ul);}
    if(got.vars.length>12)el('li','i još '+(got.vars.length-12),ul);for(const t of got.notes)el('p',t,say);
+   for(const a of got.ambiguous){
+    const [i,t]=a.cells[0],other=a.point==='decimal'?'thousands':'decimal';
+    el('p','„'+a.name+'”: „'+t+'” čita se kao '+dec(got.vars[a.index].x[i])+(a.cells.length>1?' (i još '+(a.cells.length-1)+')':'')+'.',say);
+    action(say,'Čitaj kao '+dec(StatJezgra.number(t,true,other)),()=>{opts.point[a.column]=other;look();});
+   }
    // Usually a typing error in a column of numbers.
    for(const v of got.vars){const bad=v.labels.filter(p=>StatJezgra.number(p[1])===null);if(bad.length&&bad.length<v.labels.length)el('p','„'+v.name+'” ima i brojeve i tekst (npr. „'+bad[0][1]+'”), pa će biti nominalna. Ako je to broj, ispravi te ćelije prije uvoza.',say);}
   }
@@ -344,7 +376,7 @@ function mount(api){
    const g=s.vars[s.g],all=[...new Set(StatJezgra.column(g).filter(a=>a!==null))].sort((a,b)=>a-b);
    if(all.length>2){const p=s.o.pair||all.slice(0,2);['Prva skupina','Druga skupina'].forEach((n,k)=>select(n,all.map(a=>[a,A.label(g,a)]),p[k],a=>{const q=[...p];if(q[1-k]===a)q[1-k]=q[k];q[k]=a;s.o.pair=q;again('Skupine');},area));}
   }
-  if(s.test==='t1')input('Usporedna vrijednost',String(s.o.mu).replace('.',','),e=>{const q=StatJezgra.number(e.value);if(q===null){e.value=String(s.o.mu).replace('.',',');return report('Upiši broj.');}s.o.mu=q;report('');change('Usporedna vrijednost');},area);
+  if(s.test==='t1')input('Usporedna vrijednost',String(s.o.mu).replace('.',','),e=>{const q=StatJezgra.number(e.value);if(q===null){e.value=String(s.o.mu).replace('.',',');return report('Upiši broj.');}s.o.mu=q;report(asRead([e.value]));change('Usporedna vrijednost');},area);
   if(s.test==='corr')select('Koeficijent',[[0,'Pearsonov r'],[1,'Spearmanov ρ']],s.o.method,m=>{s.o.method=m;change('Koeficijent');},area);
   if(t.charts)select('Grafikon',t.charts.map((n,i)=>[i,n]),s.o.chart,i=>{s.o.chart=i;change('Grafikon');},area);
   select('Slika',[[0,'Grafikon i nalaz'],[1,'Tablica']],s.view,v=>{s.view=v;commit('Prikaz');},area);

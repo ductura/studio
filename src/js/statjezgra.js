@@ -463,12 +463,36 @@ const StatJezgra=(()=>{
  }
  const NONE=new Set(['','na','n/a','#n/a','#n/d','nan','null','.','-','–']);
  const blank=t=>NONE.has(t.trim().toLowerCase());
+ const tidyNumber=t=>t.trim().replace(/^[−–]/,'-').replace(/[\s\u00a0\u202f]/g,'').replace(/%$/,'');
+ // "1.234": a point and exactly three digits after 1 to 999. It may group thousands or be a decimal point, so the reading comes
+ // from the other values (`evidence`). When nothing decides it is a DECIMAL POINT, and the screen says so and offers the other one.
+ const AMBIGUOUS=/^[+-]?[1-9]\d{0,2}\.\d{3}$/;
+ const ambiguous=text=>AMBIGUOUS.test(tidyNumber(text));
+ // What the points in these texts are. sure: a value that allows only one reading ("1.5", "0.125" or "1.234,5", "1.234.567");
+ // decimals written with a comma only suggest that points group thousands.
+ function evidence(texts){
+  let decimal=false,thousands=false,comma=false;
+  for(const t of texts){
+   const s=tidyNumber(t);
+   if(/^[+-]?[1-9]\d{0,2}((\.\d{3}){2,}(,\d+)?|\.\d{3},\d+)$/.test(s))thousands=true;
+   else if(/^[+-]?\d*\.\d+(e[+-]?\d+)?$/i.test(s)&&!AMBIGUOUS.test(s))decimal=true;
+   else if(/^[+-]?\d*,\d+$/.test(s))comma=true;
+  }
+  if(decimal&&thousands)return {point:null,sure:false,conflict:true};
+  if(decimal||thousands)return {point:decimal?'decimal':'thousands',sure:true};
+  return {point:comma?'thousands':null,sure:false};
+ }
  // A number written with a decimal point or a decimal comma; thousands may be grouped by the other sign or by spaces.
- function number(text,comma=true){
-  const t=text.trim().replace(/^[−–]/,'-').replace(/[\s\u00a0\u202f]/g,'');let s=t.endsWith('%')?t.slice(0,-1):t;
-  const group=comma?/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/:/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/;
-  if(group.test(s))s=s.replaceAll(comma?'.':',','');
-  if(comma)s=s.replace(',','.');
+ // A group never starts with 0: "0.125" is a decimal. `point` says how to read an ambiguous "1.234".
+ function number(text,comma=true,point='decimal'){
+  let s=tidyNumber(text);
+  if(AMBIGUOUS.test(s)){if(point==='thousands')s=s.replace('.','');}
+  else{
+   if(/^[+-]?[1-9]\d{0,2}(\.\d{3}){2,}$/.test(s))s=s.replaceAll('.','');
+   const group=comma?/^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/:/^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+   if(group.test(s))s=s.replaceAll(comma?'.':',','');
+   if(comma||/^[+-]?0,\d+$/.test(s))s=s.replace(',','.');
+  }
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)&&Number.isFinite(+s)&&abs(+s)<=1e12?+s:null;
  }
  // Rows of a CSV text; quotes may hold the separator and line breaks. Empty rows are dropped unless `keep` is set.
@@ -495,6 +519,8 @@ const StatJezgra=(()=>{
  const unique=(name,used)=>{let n=name,i=2;while(used.has(n)){const tail=' '+i++;n=name.slice(0,LIMITS.name-tail.length)+tail;}used.add(n);return n;};
  // Text of a table -> {vars, notes, header, sep}. Text columns become codes 1..k with labels. A column that looks like a
  // name or a time stamp (nearly every value is different) is left out. A table over the limits throws RangeError.
+ // opt.point {source column: 'decimal'|'thousands'} overrides the reading of "1.234"; `ambiguous` lists the columns where
+ // nothing was sure, with the texts and rows, so that the screen can show the reading and switch it.
  function parseTable(text,opt={}){
   text=text.replace(/^\ufeff/,'');
   const sep=opt.sep||separator(text),raw=cells(text,sep),width=raw.reduce((w,r)=>max(w,r.length),0),notes=[];
@@ -507,14 +533,18 @@ const StatJezgra=(()=>{
   const header=opt.header??guess,body=raw.slice(header?1:0),n=body.length;
   if(!n)throw new RangeError('Ispod naziva varijabli nema redaka s podacima.');
   if(n>LIMITS.rows)throw new RangeError('Tablica ima '+n+' redaka, a granica je '+LIMITS.rows+'.');
-  const used=new Set(),vars=[];
+  const used=new Set(),vars=[],doubt=[],table=evidence(body.flat());
   for(const j of cols){
-   const c=body.map(r=>at(r,j)),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
+   const c=body.map(r=>at(r,j)),own=evidence(c),read=own.point||own.conflict?own:table,point=opt.point?.[j]||read.point||'decimal',num=t=>number(t,comma,point),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
    if(!filled.length){if(title)notes.push('Stupac „'+title+'” je prazan i nije uvezen.');continue;}
    const name=title||'Varijabla '+(j+1),nums=filled.map(num),good=nums.filter(v=>v!==null);
    let x,labels=[],level=2;
    if(good.length>=.8*filled.length){
     x=c.map(v=>blank(v)?null:num(v));
+    // A comma-separated file writes decimals with a point.
+    const cells=sep===','?[]:c.flatMap((t,i)=>ambiguous(t)?[[i,t]]:[]);
+    if(cells.length&&!read.sure)doubt.push({column:j,index:vars.length,name:unique(name,new Set(used)),point,cells});
+    if(own.conflict)notes.push('Stupac „'+name+'” ima i decimalne točke i točke za tisuće. Provjeri pročitane vrijednosti.');
     if(good.length<filled.length){const bad=filled.filter(v=>num(v)===null);notes.push('U stupcu „'+name+'” ćelije koje nisu brojevi ('+bad.length+', npr. „'+bad[0].slice(0,30)+'”) ostavljene su praznima.');}
     const kinds=new Set(good),whole=good.every(Number.isInteger);
     if(whole&&kinds.size<=2)level=0;else if(whole&&kinds.size<=7&&good.length>=2*kinds.size&&min(...good)>=0&&max(...good)<=10)level=1;
@@ -529,7 +559,7 @@ const StatJezgra=(()=>{
   if(!vars.length)throw new RangeError('Nema stupca s podacima koji se mogu analizirati.');
   if(vars.length>LIMITS.vars)throw new RangeError('Tablica ima '+vars.length+' varijabli, a granica je '+LIMITS.vars+'.');
   if(vars.length*n>LIMITS.cells)throw new RangeError('Tablica ima '+vars.length*n+' ćelija, a granica je '+LIMITS.cells+'. Uvezi samo stupce koje trebaš.');
-  return {vars,notes,header,sep,comma};
+  return {vars,notes,header,sep,comma,ambiguous:doubt};
  }
  // Bytes of a file as text: UTF-8, UTF-16 with a mark, otherwise the Central European code page of older Excel files.
  function decode(bytes){
@@ -540,6 +570,6 @@ const StatJezgra=(()=>{
  }
  return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,lgamma,invert,nctCdf,nctLimits,tukeySf,tukeyPpf,
   mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,rmAnova,rmPairs,mannWhitney,wilcoxon,holm,kruskal,friedman,
-  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cells,separator,parseTable,decode};
+  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,ambiguous,evidence,cells,separator,parseTable,decode};
 })();
 if(typeof module!=='undefined')module.exports=StatJezgra;
