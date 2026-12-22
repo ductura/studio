@@ -45,19 +45,20 @@ function aiCrtez(d=doc){
  const copy=btn('Kopiraj upit',()=>{sent=ask.value;keep();aiKopiraj(ask,told,'Upit je kopiran. Zalijepi ga u svoj AI alat, a zatim kopiraj cijeli odgovor.');},'primary',two);
  const told=el('small','',two);told.setAttribute('role','status');
  const tool=field('Naziv alata koji si koristio',three,'input');tool.type='text';tool.maxLength=CrtezZapis.MAX.tool;tool.placeholder='npr. ChatGPT ili Claude';tool.autocomplete='off';tool.value=typeof memo.tool==='string'?memo.tool:'';
- const answer=field('Odgovor AI alata',three);answer.spellcheck=false;answer.placeholder='Zalijepi cijeli odgovor.';
+ const missing=el('small','',tool.parentElement,'aiError');missing.id='aiBezNaziva';missing.setAttribute('role','alert');
+ const answer=field('Odgovor AI alata',three);answer.spellcheck=false;answer.placeholder='Zalijepi cijeli odgovor.';answer.value=typeof memo.answer==='string'?memo.answer:'';
  btn('Provjeri i prikaži',check,'primary',three);
  const view=el('div','',three,'aiView');view.tabIndex=-1;view.setAttribute('aria-live','polite');
 
  const uid=()=>crypto.randomUUID?.()||String(Math.random());
- const keep=()=>AiCrtez.save({kind,text:text.value,tool:tool.value,sent});
+ const keep=()=>AiCrtez.save({kind,text:text.value,tool:tool.value,sent,...(answer.value.length<=CrtezZapis.MAX.input?{answer:answer.value}:{})});
  function refresh(){
    for(const [id,b] of Object.entries(keys))b.setAttribute('aria-pressed',String(id===kind));
    text.placeholder=K[kind].hint;ask.value=CrtezZapis.prompt(kind,text.value);copy.disabled=!text.value.trim();
    told.textContent=copy.disabled?'Najprije upiši opis.':'';clear();keep();
  }
- function clear(){result=null;turn++;view.replaceChildren();}
- text.oninput=refresh;tool.oninput=()=>{clear();keep();};answer.oninput=clear;
+ function clear(){result=null;turn++;view.replaceChildren();missing.textContent='';tool.removeAttribute('aria-invalid');tool.removeAttribute('aria-describedby');}
+ text.oninput=refresh;tool.oninput=()=>{clear();keep();};answer.oninput=()=>{clear();keep();};
  // Neočekivana pogreška ne smije ostati bez odgovora na dodir.
  async function check(){
    try{await review();}
@@ -65,7 +66,7 @@ function aiCrtez(d=doc){
  }
  async function review(){
    clear();const name=CrtezZapis.tool(tool.value);
-   if(!name){el('p','Upiši naziv alata koji si koristio. Naziv je tvoja izjava i ostaje zapisan uz crtež.',view,'aiError');tool.focus();return;}
+   if(!name){missing.textContent='Upiši naziv alata koji si koristio. Naziv je tvoja izjava i ostaje zapisan uz crtež.';tool.setAttribute('aria-invalid','true');tool.setAttribute('aria-describedby',missing.id);tool.focus({preventScroll:true});tool.parentElement.scrollIntoView({block:'center'});return;}
    const r=CrtezZapis.read(answer.value,kind);
    if(!r.ok)return refuse(r.errors);
    if(K[kind].studio)return scheme(r.drawing,name);

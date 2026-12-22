@@ -138,3 +138,27 @@ test('objašnjenja za Python: najčešće pogreške imaju svoje, a poruka progra
     ["ValueError: invalid literal for int() with base 10: 'a'", /pretvoriti/], ['KeyError: 1', /ključa/], ["TypeError: can only concatenate str (not \"int\") to str", /različitih/]]) assert.match(P.objasni('Python: ' + s), r, s);
   assert.equal(P.objasni('Python: MojaGreska: import return string'), '');
 });
+
+test('Jupyter bilježnica: golema ili puna praznih redaka odbija se odmah, a jezik je samo s popisa', () => {
+  const Y = M['py-python'], nb = (source, language = 'python') => JSON.stringify({ nbformat: 4, metadata: { language_info: { name: language } }, cells: [{ cell_type: 'code', source }] });
+  const start = performance.now();
+  assert.throws(() => Y.izBiljeznice(nb('\n'.repeat(3e6) + 'x'), 'a.ipynb'), /više od 50 000/);
+  assert.throws(() => Y.izBiljeznice(nb('x'.repeat(50001)), 'a.ipynb'), /više od 50 000/);
+  assert.equal(Y.izBiljeznice(nb('x' + '\n'.repeat(3e6)), 'a.ipynb').body, '# %%\nx\n', 'prazni redci na kraju se ne broje');
+  assert.ok(performance.now() - start < 3000);
+  for (const l of ['constructor', '__proto__', 'toString', 'nepoznat']) assert.equal(Y.izBiljeznice(nb('x', l), 'a.ipynb').name, 'a.py', l);
+  assert.equal(Y.izBiljeznice(nb('x', 'SQL'), 'a.ipynb').name, 'a.sql');
+});
+
+test('mjera: tekst, tablice i slike dijele granicu redaka i znakova, a skraćivanje se javi jednom', () => {
+  const run = (poruke) => { const d = [], f = P.mjera(P.MAX, (x) => d.push(x)); for (const x of poruke) f(x); return d; };
+  const zbroj = (d) => d.filter((x) => x.t === 'tablica').reduce((n, x) => [n[0] + x.r.length, n[1] + x.r.flat().join('').length], [0, 0]);
+  const siroka = { t: 'tablica', s: Array(32).fill('c'), r: Array(200).fill(Array(32).fill('x'.repeat(50))), n: 200 };
+  let d = run(Array(300).fill(siroka)); const [r, z] = zbroj(d);
+  assert.ok(r <= 5000 && z <= 202000, `${r} redaka, ${z} znakova`); assert.equal(d.filter((x) => x.t === 'skraceno').length, 1); assert.equal(d.at(-1).t, 'skraceno');
+  d = run(Array(300).fill({ t: 'tablica', s: ['a'], r: Array(200).fill(['']), n: 200 })); assert.ok(zbroj(d)[0] <= 5000 && zbroj(d)[0] > 4000, 'prazne ćelije: ' + zbroj(d)[0]);
+  d = run([siroka, ...Array(6000).fill({ t: 'ispis', v: 'o', s: 'red' })]); assert.ok(d.filter((x) => x.t === 'ispis').length < 5000, 'tablica i tekst troše isto');
+  assert.ok(run(Array(500).fill({ t: 'slika', u: 'x', s: '' })).length <= 41);
+  const mala = { t: 'tablica', s: ['a'], r: [['1'], ['2']], n: 2 }; assert.deepEqual(plain(run([mala])), [mala], 'mala tablica prolazi nepromijenjena');
+  assert.equal(run([{ t: 'skraceno' }, { t: 'skraceno' }]).length, 1);
+});
