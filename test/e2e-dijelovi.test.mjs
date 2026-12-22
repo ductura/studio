@@ -32,7 +32,7 @@ test('WebKit i Firefox: svaki dio ima svoj posao, nijedan test nije izostavljen'
   const both = ['preglednici.mjs', 'smoke.mjs', 'izvoz-privatnost.mjs', 'ucitavanje.mjs', 'povijest.mjs 20', 'pokretanje.mjs', 'python.mjs'].map((t) => 'node test/e2e/' + t);
   const run = (engine) => Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, engine));
   assert.deepEqual(both.filter((t) => !run('firefox').includes(t)), []);
-  assert.deepEqual([...both, 'node test/e2e/trake.mjs --lezece', 'node test/e2e/safari-traka.mjs'].filter((t) => !run('webkit').includes(t)), []);
+  assert.deepEqual([...both, 'node test/e2e/trake.mjs --lezece', 'node test/e2e/safari-traka.mjs', 'node test/e2e/platno-dodir.mjs'].filter((t) => !run('webkit').includes(t)), []);
   for (const t of run('webkit')) assert.ok(readFileSync(new URL('../' + t.split(' ')[1], import.meta.url)).length, t);
 });
 

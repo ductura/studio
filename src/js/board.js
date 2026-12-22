@@ -131,19 +131,26 @@ const Board=(()=>{
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
  }
+ // Pogođeni objekt pobjeđuje onaj koji je samo u blizini: na umanjenom platnu kraj veze je nekoliko piksela od sredine okvira.
  function hit(items,x,y,gap=5){
+   let near='';
    for(const [id,p] of [...items].reverse()){
-     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r);
-     if(Math.abs(u*a+v*b)>p.w/2+gap||Math.abs(v*a-u*b)>p.h/2+gap)continue;
+     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r),q=u*a+v*b,z=v*a-u*b;
+     const over=Math.max(Math.abs(q)-p.w/2,Math.abs(z)-p.h/2);
+     if(over>gap)continue;
+     let direct=over<=0;
      // Izlomljena veza zauzima velik pravokutnik: pogađa se samo uz crtu, da ne prekrije ono što je unutar nje.
      if(p.link){
-       const q=u*a+v*b,z=v*a-u*b;
-       if(!p.points.some((n,i)=>{const m=p.points[Math.max(0,i-1)],dx=n[0]-m[0],dy=n[1]-m[1],t=Math.max(0,Math.min(1,((q-m[0])*dx+(z-m[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m[0]+dx*t-q,m[1]+dy*t-z)<=gap+4;}))continue;
+       const far=Math.min(...p.points.map((n,i)=>{const m=p.points[Math.max(0,i-1)],dx=n[0]-m[0],dy=n[1]-m[1],t=Math.max(0,Math.min(1,((q-m[0])*dx+(z-m[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m[0]+dx*t-q,m[1]+dy*t-z);}));
+       if(far>gap+4)continue;
+       direct=far<=gap*.3;
      }
-     return id;
+     if(direct)return id;
+     near||=id;
    }
-   return '';
+   return near;
  }
+
  // Okvir svih elemenata; uz elemente iz AI alata obuhvaća i oznaku ispod njih.
  function bounds(items){
    const b=frame(items);let any=false;

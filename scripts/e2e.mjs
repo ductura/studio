@@ -24,6 +24,8 @@ export const PREGLEDNICI = {
     // Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
     { samo: 'webkit', naredba: 'node test/e2e/trake.mjs --lezece' },
     { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },
+    // Dodir na Platnu: WebKit je motor iPhonea.
+    { samo: 'webkit', naredba: 'node test/e2e/platno-dodir.mjs' },
   ],
   // Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
   kod: ['node test/e2e/pokretanje.mjs', 'node test/e2e/python.mjs'],

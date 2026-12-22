@@ -356,3 +356,11 @@ test('izmjena u dug natpis: nijedan okvir ni veza ne prelaze preko susjeda, i na
   const long = change(flow, link.id, { label: 'natpis veze koji je znatno dulji od prvog i treba mjesta' }); neat(shown(long), 'natpis veze');
   assert.match(Board.visible(long).get(link.id).label, /znatno dulji/);
 });
+
+test('dodir pogađa okvir na kojem je prst, a ne vezu u blizini', () => {
+  const box = (y) => ({ kind: 'text', x: 0, y, w: 60, h: 20, k: 1, r: 0, text: 'a', box: {} });
+  const link = { kind: 'line', x: 0, y: 30, w: 1, h: 40, k: 1, r: 0, link: { from: 'a', to: 'b' }, points: [[0, -20, 1, 0], [0, 20, 1, 0]] };
+  const items = new Map([['a', box(0)], ['b', box(60)], ['veza', link]]);
+  assert.equal(Board.hit(items, 0, 0, 20), 'a'); assert.equal(Board.hit(items, 0, 60, 20), 'b');
+  assert.equal(Board.hit(items, 0, 30, 20), 'veza'); assert.equal(Board.hit(items, 8, 30, 10), 'veza'); assert.equal(Board.hit(items, 200, 30, 10), '');
+});
