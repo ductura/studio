@@ -1,9 +1,9 @@
 // Dijagrami (P-093): model, tekstualni zapis i raspored četiri vrste dijagrama, bez preglednika.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadModules } from './pomocno/moduli.mjs';
+import { loadModules, run } from './pomocno/moduli.mjs';
 
-const { exports: X } = loadModules();
+const { exports: X, ctx } = loadModules();
 const D = X.dijagrami, L = X.dijagramiraspored, P = X.dijagramiplatno, U = X.dijagramiui, pro = X.pro10.Pro10;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 // Širina teksta približno kao u fontu sučelja.
@@ -360,4 +360,36 @@ test('jedan upisani roditelj ima drugačiju crtu od izvanbračne zajednice, i u 
   // Uzorci u legendi su iste duljine (40) kao crte koje ih na dijagramu zovu.
   const samples = l.ops.filter((o) => o.k === 'p' && !o.id && o.d && o.pts.length === 2 && Math.abs(o.pts[1][0] - o.pts[0][0] - 40) < 0.01).map((o) => String(o.d));
   assert.ok(samples.includes(dash(pair)) && samples.includes(dash(alone)), samples.join(' | '));
+});
+
+test('vrlo duga veza dolazi do vrha strelice i bez strelice do elementa', () => {
+  for (const d of [300, 1200, 3000, 4100, 7777, 12000, 20000]) for (const t of Object.keys(D.TIE)) for (const f of [0, 1, 2, 3]) {
+    const s = read('eko', 'O\nA'), a = s.nodes[1], link = s.links[0];
+    link.t = t; link.f = f; s.off[a.id] = [d, Math.round(d / 3)];
+    assert.ok(D.valid(s));
+    const l = L.layout(s, M), own = l.ops.filter((o) => o.k === 'p' && o.id === link.id), line = own.find((o) => !o.z && o.pts.length > 2).pts, full = l.hits.find((q) => q.id === link.id).pts;
+    // Strelica je duga 13, a crta staje unutar nje; bez strelice crta staje na rubu znaka.
+    for (const [end, tip, arrow] of [[line.at(-1), full.at(-1), f & 1], [line[0], full[0], f & 2]]) {
+      const gap = Math.hypot(end[0] - tip[0], end[1] - tip[1]);
+      assert.ok(arrow ? gap <= 9 : gap <= 0.5, `${t} ${f} na ${d}: razmak ${gap}`);
+    }
+  }
+});
+
+test('Na platno odbija prikaz koji se ne može nacrtati i javlja to', async () => {
+  const added = [], said = [], real = console.error;
+  const c = { canvas: {}, scale() {}, save() {}, restore() {}, fillText() {}, beginPath() {}, rect() {}, clip() {}, fillRect() {} };
+  ctx.document = { createElement: () => ({ getContext: () => c }) };
+  ctx.addProBoard10 = async (...a) => { added.push(a); };
+  pro.register('na_platno_slomljen', { initial: () => ({}), valid: () => true, mount: () => {}, paint: () => { throw Error('namjerno'); } });
+  pro.register('na_platno_dobar', { initial: () => ({}), valid: () => true, mount: () => {}, paint: () => {} });
+  ctx.report = (t) => said.push(t);
+  console.error = () => {};
+  try {
+    await run(ctx, "toBoard10({},'na_platno_slomljen',{},'',report)");
+    assert.equal(added.length, 0, 'kartica s pogreškom ne postaje slika na platnu');
+    assert.match(said.join(' '), /nije moguće nacrtati.*ne ide na platno/);
+    await run(ctx, "toBoard10({},'na_platno_dobar',{},'',report)");
+    assert.equal(added.length, 1);
+  } finally { console.error = real; delete ctx.document; delete ctx.addProBoard10; delete ctx.report; }
 });

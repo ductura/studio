@@ -85,7 +85,13 @@ if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
 let stopPro10=null;
 function canvas10(key,s,width=1200){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
- const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
+ const c=cv.getContext('2d');c.scale(width/600,width/600);cv.failed=Pro10.paint(c,key,s)===false;return cv;
+}
+// The card of a picture that cannot be drawn never becomes an image on the board, from where it would go into a package.
+async function toBoard10(d,key,content,boardId,report){
+ const cv=canvas10(key,content);
+ if(cv.failed)return report('Ovaj prikaz nije moguće nacrtati, pa ne ide na platno. Rad je sačuvan.');
+ await addProBoard10(d,cv,key,content,boardId);
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
@@ -123,7 +129,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
-   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId);
+   await toBoard10(d,key,structuredClone(latest()),boardId,report);
  },'',toolsTop);
  const done=btn('U bilježnicu',()=>{if(!ensure())return;close();showSheet(n);},'go10',toolsTop);
  const left=el('div','',area,'proLeft10'),view=el('div','',left,'proView10');

@@ -52,8 +52,10 @@ function arrow(p,x,y,dx,dy,c,id,s=10){p.line([[x,y],[x-dx*s-dy*s*.45,y-dy*s+dx*s
 function tie(p,pts,l,T,id){
  const c=T[LINK[l.t]],L=pathLength(pts);
  // A very long tie (elements pulled far apart) is drawn with longer steps and marks farther apart, not with more of them.
- const step=Math.max(1,L/600),skip=Math.ceil(7/step),fine=along(pts,step);
- const inner=fine.slice(l.f&2?skip:0,l.f&1?-skip:undefined).map(q=>[q[0],q[1]]);
+ // The line stops exactly 7 short of the tip of an arrow, else exactly at the element: the last step is never left out.
+ const step=Math.max(1,L/600),lo=l.f&2?7:0,hi=Math.max(lo,L-(l.f&1?7:0));
+ const inner=along(pts,step,lo).slice(0,Math.ceil((hi-lo)/step)).map(q=>[q[0],q[1]]);
+ inner.push(l.f&1?along(pts,L+1,hi)[0].slice(0,2):pts.at(-1));
  p.line(inner,c,l.t==='jaka'?4.2:2,{id,...(l.t==='slaba'?{d:[1.5,6]}:{})});
  // Hartman: jagged marks across the line.
  if(l.t==='napeta'){
