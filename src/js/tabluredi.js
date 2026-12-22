@@ -342,6 +342,13 @@ const TablUredi=(()=>{
   if(list.length)q.merge=list;else delete q.merge;return putAll(s,si,gone);
  }
 
+ // The sum that „Zbroji” writes, as typed. Over hidden rows it is a SUBTOTAL, so that it matches the sum of the visible cells
+ // in the status bar: 9 leaves out filtered rows, 109 also the ones hidden by hand.
+ function sumFormula(s,si,[r1,c1,r2,c2]){
+  const q=s.sheets[si],ref=key(r1,c1)+(r1===r2&&c1===c2?'':':'+key(r2,c2)),off=(q.hide||[]).filter(r=>r>=r1&&r<=r2);if(!off.length)return '=SUM('+ref+')';
+  const filtered=new Set(J.filteredRows(q)),hand=new Set(q.fm||[]);return '=SUBTOTAL('+(off.some(r=>!filtered.has(r)||hand.has(r))?109:9)+';'+ref+')';
+ }
+
  // ---------- picture for the note ----------
  const LOOKS={l:'l',c:'c',r:'r'},align=(v,x)=>x.a?LOOKS[x.a]:typeof v==='number'?'r':typeof v==='boolean'||J.isErr(v)?'c':'l';
  // Top left part of a sheet as shown: get(r,c) returns the value.
@@ -353,6 +360,6 @@ const TablUredi=(()=>{
   const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
   const out={t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)},f=face(s);if(f){out.g=G.data(s,f[0],s.sheets[f[0]].charts[f[1]],(i,r,c)=>asked(i,r,c)).p;Object.assign(out,{t:s.sheets[f[0]].name,w:[],h:[],c:[],m:0});}return out;
  }
- return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,face,setFace,addChart,dropChart,table,filterArea,sort,filter,unfilter,hideRows,showRows,removeRows,clipText,boxOf,picture,align,isFormula,sheetName};
+ return {TableLimit,valid,validClosed,clone,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,face,setFace,addChart,dropChart,table,filterArea,sort,filter,unfilter,hideRows,showRows,removeRows,sumFormula,clipText,boxOf,picture,align,isFormula,sheetName};
 })();
 if(typeof module!=='undefined')module.exports=TablUredi;

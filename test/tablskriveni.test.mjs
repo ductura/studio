@@ -125,3 +125,12 @@ test('učenik može reći i da je prvi redak podatak, i kad ga Studio prepozna k
   const t = U.table(s, 0, box('A2'), g, false); assert.equal(t.head, false); U.sort(s, 0, t, 1, false, g); assert.deepEqual(col(s, 0, 3), ['Zadar', 'Osijek', 'Grad']);
   assert.throws(() => U.filter(s, 0, U.table(s, 0, box('A2'), reader(s), false), 0, '=', 'Grad', reader(s)), /nazive stupaca/);
 });
+
+test('„Zbroji” preko skrivenih redaka piše SUBTOTAL koji daje isti zbroj kao traka stanja', () => {
+  const s = zagreb(), sum = (ref) => U.sumFormula(s, 0, box(ref)), calc = (f) => { const t = structuredClone(s); U.type(t, 0, 20, 4, f); return reader(t)(0, 20, 4); };
+  assert.equal(sum('B2:B6'), '=SUBTOTAL(9;B2:B6)'); assert.equal(calc(sum('B2:B6')), 9);
+  assert.equal(sum('B2:B2'), '=SUM(B2)'); assert.equal(sum('A1:B1'), '=SUM(A1:B1)');
+  // Uz redak skriven rukom samo 109 daje zbroj vidljivih.
+  U.hideRows(s, 0, 5, 5); assert.equal(sum('B2:B6'), '=SUBTOTAL(109;B2:B6)'); assert.equal(calc(sum('B2:B6')), 4);
+  U.unfilter(s, 0); assert.equal(sum('B2:B6'), '=SUBTOTAL(109;B2:B6)'); U.showRows(s, 0); assert.equal(sum('B2:B6'), '=SUM(B2:B6)');
+});

@@ -159,6 +159,9 @@ if (!only || only === '1280') {
     await start({ A1: 'Grad', B1: 'Iznos', C1: 'Dvostruko', A2: 'Zagreb', B2: 1, C2: '=B2*2', A3: 'Split', B3: 2, C3: '=B3*2', A4: 'Zagreb', B4: 3, C4: '=B4*2' });
     await go('A1'); await sieve('Zagreb'); await says('Vidi se 2 od 3');
     await go('B2:B4'); await info('^Zbroj: 4 .*Samo vidljivi redci');
+    // „Zbroji” preko skrivenog retka: isti broj kao u traci stanja, i za odabir i ispod stupca
+    await go('B2:B4'); await name('Zbroji').click(); await says('samo vidljive retke'); assert.equal((await column('B', 5))[4], '=SUBTOTAL(9,B2:B4)'); await go('B5'); await page.waitForFunction(() => document.getElementById('tabl-4-1')?.textContent === '4');
+    await page.keyboard.press('Delete'); await go('B5'); await name('Zbroji').click(); await says('samo vidljive retke'); assert.equal(await page.locator('.tablEdit').inputValue(), '=SUBTOTAL(9;B2:B4)'); await page.keyboard.press('Escape');
     await go('A1:C4'); assert.equal(await copy(), 'Grad\tIznos\tDvostruko\nZagreb\t1\t2\nZagreb\t3\t6\n'); await says('samo vidljivi redci');
     assert.equal(await copy('cut'), ''); await says('ne može izrezati');
     await go('A2:C4'); await page.keyboard.press('Delete'); await says('Skriveni redci nisu mijenjani'); assert.deepEqual(await column('A'), ['Grad', null, 'Split', null]);

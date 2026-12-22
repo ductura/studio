@@ -390,12 +390,13 @@ function mount(api){
  }
  // Sum of the numbers above (or to the left), or under the selected numbers.
  function sum(){
+  const only=()=>tell('Zbroj računa samo vidljive retke (SUBTOTAL), kao i traka stanja.');
   if(!finish())return;const b=every(),num=(r,c)=>r>=0&&c>=0&&typeof calc.get(s.active,r,c)==='number';
   if(b[0]!==b[2]||b[1]!==b[3]){
    const [R,C]=U.used(sheet()),end=Math.min(b[2],Math.max(R,b[0])),right=Math.min(b[3],Math.max(C,b[1])),empty=end>b[0]&&!Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,end,b[1]+i)).some(v=>v!==null),off=hiddenSet();let line=empty?end:end+1;const last=line-1;while(off.has(line))line++;if(line>=L.rows)return tell('Ispod odabira nema mjesta za zbroj.');
-   if(!change('Zbroj',()=>{if(Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,line,b[1]+i)).some(v=>v!==null))throw new U.TableLimit('Ćelije ispod odabira nisu prazne.');for(let c=b[1];c<=right;c++)U.type(s,s.active,line,c,'=SUM('+name([b[0],c,last,c])+')');}))select(line,b[1]);return;
+   if(!change('Zbroj',()=>{if(Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,line,b[1]+i)).some(v=>v!==null))throw new U.TableLimit('Ćelije ispod odabira nisu prazne.');for(let c=b[1];c<=right;c++)U.type(s,s.active,line,c,U.sumFormula(s,s.active,[b[0],c,last,c]));})){select(line,b[1]);if(skips([b[0],0,last]))only();}return;
   }
-  let r=sel.r-1,c=sel.c-1;while(num(r,sel.c))r--;while(num(sel.r,c))c--;const from=r<sel.r-1?name([r+1,sel.c,sel.r-1,sel.c]):c<sel.c-1?name([sel.r,c+1,sel.r,sel.c-1]):'';begin('=SUM('+from+')','edit');if(!from)cell.setSelectionRange(5,5);suggest();
+  let r=sel.r-1,c=sel.c-1;while(num(r,sel.c))r--;while(num(sel.r,c))c--;const from=r<sel.r-1?[r+1,sel.c,sel.r-1,sel.c]:c<sel.c-1?[sel.r,c+1,sel.r,sel.c-1]:null,f=from?U.sumFormula(s,s.active,from):'=SUM()';begin(f,'edit');if(!from)cell.setSelectionRange(5,5);suggest();if(f.startsWith('=SUBTOTAL'))only();
  }
 
  // ----- clipboard
