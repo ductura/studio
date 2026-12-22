@@ -141,7 +141,7 @@ Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG a
 
 ## Podrijetlo iz AI alata (`data.ai`)
 
-Nastavnik uz crtež vidi i upit koji je složio Studio (odluka vlasnika). Ovo je ugovor za sučelje Ducture: što čita, što prikazuje i što ne smije zaključiti.
+Odluka vlasnika: nastavnik uz crtež vidi i upit koji je složio Studio, a student prije slanja vidi što je uključeno. Ovdje piše što sučelje Ducture čita i prikazuje te što ne smije zaključiti. Točke označene s „prijedlog Studija” nisu dio te odluke i o njima odlučuje repozitorij Ducture.
 
 Putanja je `blocks[].data.ai` u pročitanom paketu (`readPackage`), a pojavljuje se na blokovima vrste `image`, `sketch` i `model`. To je popis zapisa, po jedan za svaki umetnuti crtež:
 
@@ -154,13 +154,15 @@ Putanja je `blocks[].data.ai` u pročitanom paketu (`readPackage`), a pojavljuje
 
 Znakovi se broje kao `String.length` u JavaScriptu. Ostala polja u zapisu primatelj zanemaruje. Skica nastala od platna s više takvih crteža ima jedan zapis: nazivi alata odvojeni su zarezom, a upiti retkom `---`, svaki skraćen na granicu iz tablice. Ako u bloku postoji i `data.source.ai`, to je unutarnji zapis Studija i ne čita se.
 
-Sučelje pri uvozu, na potvrdi predaje i u prikazu za nastavnika:
+U prikazu za nastavnika i u onome što student vidi prije predaje:
 
 1. Uz blok piše „navedeno: iz AI alata”, zatim naziv alata i vrijeme. Oznaka se ne skriva i ne preoblikuje u tvrdnju da je nešto otkriveno, potvrđeno ili provjereno: to je izjava studenta.
-2. Upit je dostupan uz oznaku, npr. u sklopivom dijelu „Upit koji je složio Studio”. Ako `prompt` nedostaje, piše „Upit nije sačuvan.”
-3. Student prije predaje vidi isto što će vidjeti nastavnik, uključujući upit.
+2. Upit je dostupan uz oznaku, npr. u sklopivom dijelu „Upit koji je složio Studio”. Prijedlog Studija: ako `prompt` nedostaje, piše „Upit nije sačuvan.”
+3. Student prije predaje vidi da su naziv alata, vrijeme i upit uključeni i može ih pročitati.
 4. `tool` i `prompt` su nepouzdan tekst. Prikazuju se samo kao običan tekst (`textContent` ili jednakovrijedno), s očuvanim prijelomima retka: bez HTML-a, Markdowna i pretvaranja u poveznice. Ne izvršavaju se i ne šalju AI alatu kao uputa.
-5. Paket ne mora potjecati iz Studija. `readPackage` provjerava otisak i oblik bloka, ali ne i sadržaj `data`, pa primatelj sam provjerava vrste i granice iz tablice. Zapis koji ih ne ispunjava ne prikazuje se kao ispravan; uz blok piše da podatak o AI alatu nije čitljiv, a blok se i dalje može uvesti.
+5. Paket ne mora potjecati iz Studija. `readPackage` provjerava otisak i oblik bloka, ali ne i sadržaj `data`, pa primatelj sam provjerava vrste i granice iz tablice. Zapis koji ih ne ispunjava ne prikazuje se kao ispravan. Prijedlog Studija: uz blok piše da podatak o AI alatu nije čitljiv, a blok se i dalje može uvesti.
+
+Otvoreno pitanje za repozitorij Ducture: treba li podatak iz `data.ai` biti i na potvrdi predaje. Potvrda je ondje potpisan dokaz s vlastitim pravilima. Prijedlog Studija je da se podatak prikaže i ondje, ali Studio to ne traži.
 
 Stariji paketi nemaju `data.ai`. Tada se ne prikazuje ništa: izostanak polja ne znači da AI alat nije korišten. Naziv bloka (`title`, do 200 znakova) i sama slika nose „navedeno: iz AI alata” i naziv alata i kad primatelj polje ne poznaje, ali ne nose upit. Naziv je zato samo pomoć za čitanje; podrijetlo se čita iz `data.ai`, a ne iz naziva.
 
