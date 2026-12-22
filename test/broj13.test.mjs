@@ -31,6 +31,15 @@ test('nude se samo zapisi koje polje prima, granice su čitljive, a primljena vr
   assert.deepEqual(Broj13.check('2,0000001', { step: 1 }), { value: 2 });
   assert.deepEqual(Broj13.check('0,2900000001', { step: 0.01 }), { value: 0.29 });
 });
+test('vrijednost za dlaku preko granice je granica, a sitne granice i dalje vrijede', () => {
+  const L = 2.1999999999999997, kosa = Math.sqrt(37);
+  assert.deepEqual(Broj13.check('2,2', { min: 0, max: L }), { value: L });
+  assert.deepEqual(Broj13.check('6,082763', { min: 0, max: kosa }), { value: kosa });
+  assert.match(Broj13.check('6,0828', { min: 0, max: kosa }).message, /^Dopušteno/);
+  assert.match(Broj13.check('9e-10', { min: 1e-9, max: 1 }).message, /^Dopušteno/);
+  assert.deepEqual(Broj13.check('1e-9', { min: 1e-9, max: 1 }), { value: 1e-9 });
+  assert.match(Broj13.check('-0,0000001', { min: 0, max: 1 }).message, /^Dopušteno/);
+});
 test('granice i korak daju kratku poruku', () => {
   assert.deepEqual(Broj13.check('0,5', { min: 0.1, max: 48 }), { value: 0.5 });
   assert.equal(Broj13.check('-2,5', { min: 0.1, max: 48 }).message, 'Dopušteno je od 0,1 do 48.');

@@ -138,6 +138,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const more=el('details','',panel,'stkMore');el('summary','Unos brojevima i mreža',more);const form=line(more,'sigEdit10');
   let nx=0,ny=0,a=0,b=Math.min(1,s.nodes.length-1);
   const fx=number(form,'x novog čvora (m)',0,-500,500,x=>{nx=x;}),fy=number(form,'y novog čvora (m)',0,-500,500,x=>{ny=x;});
+  fx.dataset.brojLocal=fy.dataset.brojLocal='';// guarded by the button below, not part of the work
   button(form,'Dodaj čvor',()=>{if([fx,fy].some(f=>f.hasAttribute('aria-invalid')))return report('Ispravi koordinate novog čvora.');if(s.nodes.some(n=>Math.hypot(n.x-nx,n.y-ny)<1e-6))return report('Na tom mjestu već je čvor.');v.sel=['node',s.nodes.length];if(change('Dodan čvor',n=>{n.nodes.push(N(nx,ny));}))NosaciPlatno.fit(s);paint();});
   if(s.nodes.length>1){
    const names=s.nodes.map((_,i)=>letter(i));select(form,'Štap od čvora',names,a,i=>{a=i;});select(form,'Štap do čvora',names,b,i=>{b=i;});

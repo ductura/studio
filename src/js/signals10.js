@@ -28,7 +28,7 @@ const button=(parent,name,act)=>btn(name,act,'sigBtn10',parent);
 function number(parent,title,val,min,max,callback){
  const lab=el('label',title,parent,'sigValue10');
  const field=el('input','',lab);field.setAttribute('aria-label',title);
- Broj13.field(field,{value:val,min,max,change:callback});
+ return Broj13.field(field,{value:val,min,max,change:callback});
 }
 const fmt=x=>Number(x.toPrecision(4)).toLocaleString('hr-HR',{maximumSignificantDigits:4});
 function quantity(x,unit){
@@ -775,12 +775,12 @@ function click(delay,accent){
  const pick=row(panel),picks=instruments.map((n,i)=>{
    const b=button(pick,n,()=>{s.instrument=i;commit('Instrument · '+n);refresh();});b.style.setProperty('--tone',inks[i]);return b;
  });
- const tempo=el('div','',panel);number(tempo,'Tempo u BPM',s.bpm,30,240,n=>{s.bpm=n;commit('Tempo');});
+ const tempo=el('div','',panel);number(tempo,'Tempo u BPM',s.bpm,30,240,n=>{s.bpm=n;commit('Tempo');}).addEventListener('broj13-refused',()=>{if(v.play||v.record)stop();});
  const lab=el('label','Snimi novi glas od početka',panel),layer=el('input','',lab);layer.type='checkbox';lab.prepend(layer);
  const metroLab=el('label','Metronom',panel),metro=el('input','',metroLab);metro.type='checkbox';metroLab.prepend(metro);
  const gridLab=el('label','Poravnanje snimljenih nota',panel),gridPick=el('select','',gridLab);
  grids.forEach(([n],i)=>{el('option',n,gridPick).value=i;});gridPick.onchange=()=>{grid=grids[+gridPick.value][1];};
- number(el('div','',panel),'Kašnjenje zvuka u ms',latency,0,400,n=>{latency=n;localStorage.setItem('studio13.latencija',String(n));});
+ number(el('div','',panel),'Kašnjenje zvuka u ms',latency,0,400,n=>{latency=n;localStorage.setItem('studio13.latencija',String(n));}).dataset.brojLocal='';// a setting of this device
  const info=el('div','',panel,'sigRead10');
  const align=button(panel,'Poravnaj sve note',()=>{if(!grid)return report('Odaberi poravnanje (šesnaestinka, osminka ili četvrtina).');s.notes=quantize(s.notes,grid);commit('Poravnanje nota');refresh();});
  const importMidi=button(panel,'Uvezi MIDI',()=>file.click()),file=el('input','',panel);file.type='file';file.accept='.mid,.midi,audio/midi';file.hidden=true;

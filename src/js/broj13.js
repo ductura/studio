@@ -29,7 +29,10 @@ const Broj13=(()=>{
    return ok.length?{message:'Nejasan zapis. Upiši '+ok.join(' ili ')+'.'}:check(ways.at(-1),rule);
   }
   if(r.error)return {message:step===1?'Upiši cijeli broj.':'Upiši broj, na primjer 2,5.'};
-  const v=r.value;
+  // A hair past a limit is the limit: a length of 2.1999999999999997 is shown and typed as 2,2, a slanted one as six
+  // decimals that may round up. The hair shrinks with a limit below 1, so that 1e-9 F stays a limit.
+  const near=x=>Math.abs(r.value-x)<=1e-6*Math.min(1,Math.abs(x));
+  const v=r.value>max&&near(max)?max:r.value<min&&near(min)?min:r.value;
   if(v<min||v>max)return {message:'Dopušteno je od '+limit(min,true)+' do '+limit(max,false)+'.'};
   if(step&&Math.abs(v/step-Math.round(v/step))>1e-6)return {message:step===1?'Upiši cijeli broj.':'Dopuštene su najviše '+places(step)+' decimale.'};
   return {value:step?Number((Math.round(v/step)*step).toFixed(places(step))):v};
@@ -38,7 +41,11 @@ const Broj13=(()=>{
  // would leave is the value before it. Closing the studio does not ask.
  function refused(root,report){
   const a=document.activeElement;if(root.contains(a)&&'broj' in a.dataset)a.blur();
-  const f=root.querySelector('[data-broj][aria-invalid]');if(!f)return false;
+  // A field marked local belongs to the screen, not to the work, and does not hold it back.
+  const f=root.querySelector('[data-broj][aria-invalid]:not([data-broj-local])');if(!f)return false;
+  // Its studio may have to make it reachable first (the tempo is disabled while the music plays).
+  f.dispatchEvent(new Event('broj13-refused'));
+  for(let d=f.closest('details');d;d=d.parentElement.closest('details'))d.open=true;
   f.focus();report('Ispravi označeno polje.');f.addEventListener('input',()=>report(''),{once:true});return true;
  }
  let ids=0;

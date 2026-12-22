@@ -220,6 +220,63 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       assert.equal(midi, 0);
       await music.close();
     },
+    // The end of a slanted member is shown rounded up: typed as shown it is the end, not out of range.
+    async 'Kraj kose grede'() {
+      const h = await open('beams');
+      await h.field('Element').selectOption({ index: 2 });// Čvor B
+      await h.type('y (m)', '1');
+      const load = await h.page.evaluate(() => [...document.querySelectorAll('#contents [aria-label="Element"] option')].map((o) => o.textContent).find((t) => t.startsWith('Opterećenje')));
+      await h.field('Element').selectOption({ label: load });
+      const end = 'Do, mjereno od A (m)', d2 = 's.loads.find((l) => l.k === "q").d2';
+      const full = (await h.saved(d2))[1], shown = await h.field(end).inputValue();
+      assert.ok(Number(shown.replace(',', '.')) > full, `polje pokazuje zaokruženo naviše: ${shown} prema ${full}`);
+      await h.type(end, '3');
+      await h.type(end, shown);
+      assert.equal((await h.saved(d2))[1], full);
+      assert.deepEqual(await h.page.locator('#contents .brojGreska').allTextContents(), []);
+      await h.close();
+    },
+    // What is not part of the work does not hold it back, and a refused field is brought into reach.
+    async 'Lokalna polja i dohvatljivost'() {
+      const leave = async (h) => {
+        await h.page.locator('#dialog').getByRole('button', { name: 'U bilježnicu', exact: true }).click();
+        await h.page.waitForFunction(() => !document.querySelector('#dialog').open);
+      };
+      const beams = await open('beams');
+      await beams.page.locator('.stkMore summary').click();
+      await beams.type('x novog čvora (m)', 'abc');
+      await beams.page.locator('.stkMore summary').click();
+      await leave(beams);
+      await beams.close();
+      const lag = await open('music');
+      await lag.type('Kašnjenje zvuka u ms', '999');
+      await leave(lag);
+      await lag.close();
+      // A field inside a closed section is shown before it is focused.
+      const any = await open('economy');
+      assert.deepEqual(await any.page.evaluate(() => {
+        const box = document.querySelector('#contents .proForm10'), d = document.createElement('details');
+        box.prepend(d); d.append(document.createElement('summary'), document.createElement('input'));
+        const f = d.querySelector('input'); Broj13.field(f, { value: 1, change: () => true });
+        d.open = true; f.focus(); f.value = 'abc'; f.blur(); d.open = false;
+        return [Broj13.refused(box, () => {}), d.open, document.activeElement === f];
+      }), [true, true, true]);
+      await any.close();
+      // The tempo is disabled while the music plays: leaving stops it, so that the field can be put right.
+      const h = await open('music');
+      const button = (name) => h.page.locator('#dialog').getByRole('button', { name, exact: true });
+      await button('Snimi').click();
+      await h.page.keyboard.down('a'); await h.page.waitForTimeout(4000); await h.page.keyboard.up('a');
+      await button('Završi snimanje').click();
+      await h.field('Tempo u BPM').click(); await h.page.keyboard.press('Control+A'); await h.page.keyboard.type('999');
+      await button('Sviraj').click();
+      assert.equal(await h.field('Tempo u BPM').isDisabled(), true, 'reprodukcija traje');
+      await button('U bilježnicu').click();
+      assert.equal(await h.page.locator('.proAlert10').textContent(), 'Ispravi označeno polje.');
+      assert.equal(await h.field('Tempo u BPM').evaluate((e) => e === document.activeElement), true);
+      assert.equal(await button('Sviraj').count(), 1, 'reprodukcija je zaustavljena');
+      await h.close();
+    },
   };
   for (const [name, run] of Object.entries(scenarios)) {
     try { await run(); console.log('ok', locale, name); }
