@@ -48,7 +48,15 @@ const CrtezZapis=(()=>{
  function reader(s,start){
    let i=start;
    const bad=what=>Object.assign(fail(what),{at:i});
-   const space=()=>{while(i<s.length&&/\s/.test(s[i]))i++;};
+   // Razmaci i komentari izvan teksta. Nezatvoren komentar ide do kraja, pa se odgovor javlja kao prekinut.
+   const space=()=>{
+     for(;;){
+       while(i<s.length&&/\s/.test(s[i]))i++;
+       const end=s.startsWith('//',i)?'\n':s.startsWith('/*',i)?'*/':'';if(!end)return;
+       const n=s.indexOf(end,i+2);i=n<0?s.length:n+end.length;
+     }
+   };
+   const single=()=>{if("'‘’‚`".includes(s[i]))throw Object.assign(bad('Zapis je u jednostrukim navodnicima, a JSON traži dvostruke ("). Zatraži od alata isti zapis s dvostrukim navodnicima.'),{single:true});};
    const cut='Odgovor je prekinut prije kraja. Zatraži cijeli zapis.';
    function string(){
      const open=s[i++];let out='';
@@ -63,7 +71,7 @@ const CrtezZapis=(()=>{
        }
        // Tipografski navodnik zatvara tekst samo ako ga je tipografski i otvorio i ako iza njega slijedi kraj polja.
        if(c==='"'&&open==='"')return out;
-       if(open!=='"'&&QUOTES.includes(c)&&/^\s*(?:[,:}\]]|$)/.test(s.slice(i,i+20)))return out;
+       if(open!=='"'&&QUOTES.includes(c)&&/^\s*(?:[,:}\]]|\/[/*]|$)/.test(s.slice(i,i+20)))return out;
        out+=/[\n\r\t]/.test(c)?' ':c;
      }
    }
@@ -73,6 +81,7 @@ const CrtezZapis=(()=>{
      if(i>=s.length)throw bad(cut);
      const c=s[i];
      if(QUOTES.includes(c))return string();
+     single();
      if(c==='{'||c==='['){
        const list=c==='['?[]:null,obj=list?null:Object.create(null),end=list?']':'}';i++;
        for(;;){
@@ -80,6 +89,7 @@ const CrtezZapis=(()=>{
          if(s[i]===end){i++;return list||obj;}
          if(list)list.push(value(depth+1));
          else{
+           single();
            if(!QUOTES.includes(s[i]))throw bad('Naziv polja mora biti u navodnicima, a ovdje piše '+show(s.slice(i,i+20))+'.');
            const key=string();space();
            if(s[i]!==':')throw bad(i>=s.length?cut:'Iza polja '+show(key)+' nedostaje dvotočka.');
@@ -106,7 +116,7 @@ const CrtezZapis=(()=>{
    for(let i=s.indexOf('{');i>=0&&tries<300;tries++){
      let end=i+1;
      try{const r=reader(s,i);if('ductura' in r.value){found.push(r.value);end=r.end;}else if(Object.keys(r.value).length)first??=fail('Zapisu nedostaje polje "ductura": "'+FORMAT+'".');}
-     catch(e){if(!e.userMessage)throw e;first??=e;}
+     catch(e){if(!e.userMessage)throw e;if(e.single&&!first?.single)first=e;else first??=e;}
      i=s.indexOf('{',end);
    }
    if(found.length>1)throw fail('U odgovoru su dva zapisa ili više njih. Zalijepi samo jedan.');
@@ -127,6 +137,8 @@ const CrtezZapis=(()=>{
    else if([...t].length>max)errors.push(where+' predug je ('+[...t].length+' znakova, najviše '+max+'): '+show(t)+'.');
    return t;
  }
+ // Oblik smije biti napisan velikim slovom i s kvačicama („Početak”).
+ const shape=v=>{const t=typeof v==='string'?v.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase():'';return SHAPES.includes(t)?t:v;};
  const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  function only(o,keys,where,errors){for(const k of Object.keys(o))if(!keys.includes(k))errors.push(where+' ima polje '+show(k)+' koje nije dio zapisa. Dopušteno: '+keys.join(', ')+'.');}
  // Upućivanje na element mora biti sam „id”. Alati znaju upisati cijeli element, pa poruka to izričito kaže.
@@ -156,7 +168,7 @@ const CrtezZapis=(()=>{
      if(id===null){errors.push(r.id===undefined||typeof r.id==='string'||typeof r.id==='number'?at+' nema ispravan "id" (slova i brojke, do 40 znakova).':at+': "id" mora biti tekst ili broj, a ne '+sort(r.id)+'.');return;}
      if(byId.has(id)){errors.push('Oznaka "id": '+show(id)+' pojavljuje se više puta. Svaki element treba svoju.');return;}
      const node={id,text};byId.set(id,node);nodes.push(node);
-     if(flow){node.shape=r.oblik===undefined?'korak':r.oblik;if(!SHAPES.includes(node.shape))errors.push((typeof node.shape==='string'?at+' ima oblik '+show(node.shape):at+': "oblik" mora biti tekst, a ne '+sort(node.shape))+'. Dopušteno: '+SHAPES.join(', ')+'.');}
+     if(flow){node.shape=r.oblik===undefined?'korak':shape(r.oblik);if(!SHAPES.includes(node.shape))errors.push((typeof node.shape==='string'?at+' ima oblik '+show(node.shape):at+': "oblik" mora biti tekst, a ne '+sort(node.shape))+'. Dopušteno: '+SHAPES.join(', ')+'.');}
      else if(r.nadredeni&&!['string','number'].includes(typeof r.nadredeni)||r.nadredeni===false)errors.push(wrong(at,'nadredeni',r.nadredeni).replace('(tekst ili broj)','iznad ili null za vrh'));
      else node.parent=r.nadredeni===null||r.nadredeni===undefined||r.nadredeni===''?null:ident(r.nadredeni)??show(r.nadredeni);
    });
@@ -193,7 +205,7 @@ const CrtezZapis=(()=>{
    if(errors.length)return {ok:false,errors:errors.length>MAX.errors?[...errors.slice(0,MAX.errors),'I još '+(errors.length-MAX.errors)+' sličnih mjesta.']:errors};
    return {ok:true,drawing:{kind,title,nodes,edges}};
  }
- const tool=t=>String(t||'').replace(/[\p{Cc}\u200b-\u200f\u2028-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/g,' ').trim().slice(0,MAX.tool);
+ const tool=t=>Board.toolName(t);
  return {FORMAT,MAX,KINDS,SHAPES,prompt,correction,read,tool};
 })();
 if(typeof module!=='undefined')module.exports=CrtezZapis;

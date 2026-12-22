@@ -105,6 +105,8 @@ function clear(c){
 // Turning the phone or opening a bar changes the size, not the place on the paper: the same sheet keeps its zoom and centre.
 let kept=null;
 function resize(){
+ // Safarijeva traka na iPhoneu mijenja prozor, ali ne i platno (pristup13.js, --visina14): potez se nastavlja.
+ if(S.draft&&document.documentElement.classList.contains('pomak14')&&surface.clientWidth===S.width&&surface.clientHeight===S.height)return;
  if(S.draft)finish(null);
  const v=S.sheetView;
  kept=paintedID&&(v.k!==1||v.x||v.y)?{doc:S.doc,id:paintedID,k:v.k,x:v.x/S.scale,y:v.y/S.scale}:null;
