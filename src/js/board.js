@@ -9,8 +9,97 @@ const Board=(()=>{
      else if(e.op==='add')live.set(e.id,{...e.item});
      else if(live.has(e.id))Object.assign(live.get(e.id),e.item);
    }
-   return live;
+   return only?live:linked(live);
  };
+ // Podrijetlo iz AI alata (P-091): studentova izjava uz element. `prompt` nosi samo prvi element umetanja; dnevnik se samo dopunjuje, pa ostaje dostupan.
+ // Naslov se mjeri u znakovima kao u CrtezZapis (emoji je jedan znak, a dvije jedinice UTF-16).
+ function origin(o){
+   if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>120||typeof o.tool!=='string'||!o.tool||o.tool.length>60||!Number.isSafeInteger(o.at)||o.at<0||o.at>8.64e15||
+     o.prompt!==undefined&&(typeof o.prompt!=='string'||o.prompt.length>12000)||o.title!==undefined&&(typeof o.title!=='string'||o.title.length>200||[...o.title].length>100)||
+     Object.keys(o).some(k=>!['id','tool','at','prompt','title'].includes(k)))throw Error('origin');
+   // Uvezeni naziv prolazi isto čišćenje kao upisani: nevidljivi i usmjerivački znakovi ne smiju sakriti ni preokrenuti izjavu.
+   o.tool=toolName(o.tool)||'alat bez čitljivog naziva';
+   if(o.title!==undefined&&!(o.title=plainLine(o.title)))delete o.title;
+   return o;
+ }
+ const plainLine=t=>t.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115f\u1160\u2800\u3164\uffa0]/gu,' ').replace(/\s+/g,' ').trim();
+ // Naziv AI alata kako ga je student upisao; prazan tekst ako u njemu nema nijednog slova ni broja.
+ const toolName=t=>{const s=plainLine(String(t||'')).slice(0,60).trim();return /[\p{L}\p{N}]/u.test(s)?s:'';};
+ const originText=o=>'navedeno: iz AI alata · '+o.tool+' · '+new Date(o.at).toLocaleDateString('hr-HR');
+ // Skupine vidljivih elemenata po umetanju: {origin, items}.
+ function origins(items){
+   const map=new Map();
+   for(const [id,p] of items)if(p.ai){if(!map.has(p.ai.id))map.set(p.ai.id,{origin:p.ai,items:new Map()});map.get(p.ai.id).items.set(id,p);}
+   return [...map.values()];
+ }
+ // Oznaka ispod svake skupine. Računa se iz elemenata, pa se ne može zasebno obrisati i ide u svaku sliku platna.
+ const notes=items=>origins(items).map(g=>{const b=frame(g.items),text=originText(g.origin);return {text,x:b.x,y:b.y+b.h/2+26,w:Math.max(150,text.length*8.2),h:22};});
+ // Upiti iz dnevnika po umetanju, u jednom prolazu.
+ function promptMap(log){
+   const map=new Map();
+   for(const e of log||[]){const o=e.item?.ai;if(o?.prompt&&!map.has(o.id))map.set(o.id,o.prompt);}
+   return map;
+ }
+ const promptOf=(log,id)=>promptMap(log).get(id)||'';
+ // Zapis podrijetla za sliku, skicu ili paket: svaki uz upit koji je Studio složio.
+ // `log` je dnevnik ili već izračunat promptMap (kad se zove za svaki crtež posebno).
+ function withPrompt(log,items){
+   const map=log instanceof Map?log:promptMap(log);
+   return origins(items).map(({origin:o})=>{const prompt=o.prompt||map.get(o.id);return {...o,...(prompt?{prompt}:{})};});
+ }
+ // Podrijetlo svega na listu: potez, gumica ili nova slika povrh AI crteža ne uklanjaju izjavu.
+ function sheetOrigins(strokes){
+   const map=new Map();
+   for(const s of strokes)for(const o of s.media?.ai||[])if(!map.get(o.id)?.prompt)map.set(o.id,o);
+   return [...map.values()];
+ }
+ // Slika smije nositi najviše 40 zapisa (Media.validate); višak se spaja u zadnji.
+ const fit=list=>list.length>40?[...list.slice(0,39),mergeOrigin(list.slice(39),list[39].id)]:list;
+ // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
+ function prompts(d){
+   const ids=new Set(),stack=[d.board,d.strokes,d.audit,d.retakes].filter(Boolean);
+   while(stack.length){
+     const v=stack.pop();
+     if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)if(q&&typeof q==='object')stack.push(q);continue;}
+     for(const k of Object.keys(v)){
+       const q=v[k];if(!q||typeof q!=='object'||k==='p'||k==='points'||k==='state')continue;
+       if(k==='ai'){for(const o of [q].flat())if(o?.prompt)ids.add(o.id);}else stack.push(q);
+     }
+   }
+   return ids.size;
+ }
+ const tell=(d,parent)=>{const n=prompts(d);if(n)el('p','Kopija sadrži i upite za AI alat (ukupno '+n+'), s nazivom alata i vremenom, i za crteže koje si poslije uklonio.',parent);};
+ // Slika nastala od platna s više AI crteža nosi jednu izjavu sa svim alatima i upitima.
+ function mergeOrigin(list,id){
+   const pick=(k,sep,n)=>[...new Set(list.map(o=>o[k]).filter(Boolean))].join(sep).slice(0,n),prompt=pick('prompt','\n\n---\n\n',12000),title=pick('title',', ',100);
+   return {id,tool:pick('tool',', ',60),at:list[0].at,...(prompt?{prompt}:{}),...(title?{title}:{})};
+ }
+ // Točka na rubu okvira prema (x, y).
+ function rim(p,x,y){
+   const a=Math.cos(p.r),b=Math.sin(p.r),dx=x-p.x,dy=y-p.y,u=Math.abs(dx*a+dy*b),v=Math.abs(dy*a-dx*b),hw=p.w*p.k/2,hh=p.h*p.k/2;
+   const t=p.box==='diamond'?1/(u/hw+v/hh):Math.min(hw/u,hh/v);
+   return t<1?[p.x+dx*t,p.y+dy*t]:[p.x,p.y];
+ }
+ // Veza prati svoja dva elementa. Ako su se oba pomaknula jednako, pomiče se s njima; inače postaje ravna crta od ruba do ruba.
+ // Dnevnik se ne mijenja: novi položaj izračuna se pri svakom prikazu. Ulazna mapa ostaje netaknuta.
+ function linked(live){
+   let out=null;
+   for(const [id,p] of live){
+     if(!p.link)continue;
+     const a=live.get(p.link.from),b=live.get(p.link.to);if(!a||!b)continue;
+     const now=q=>[q.x,q.y,q.k,q.r,q.w,q.h],s=now(a),t=now(b),{a:s0,b:t0}=p.link,near=(m,n)=>Math.abs(m-n)<.01;
+     if(s.every((v,i)=>near(v,s0[i]))&&t.every((v,i)=>near(v,t0[i])))continue;
+     const link={...p.link,a:s,b:t},dx=s[0]-s0[0],dy=s[1]-s0[1];let next;
+     if(near(t[0]-t0[0],dx)&&near(t[1]-t0[1],dy)&&[2,3,4,5].every(i=>near(s[i],s0[i])&&near(t[i],t0[i])))next={...p,x:p.x+dx,y:p.y+dy,link};
+     else{
+       const [q,z]=[rim(a,b.x,b.y),rim(b,a.x,a.y)],width=p.points[0][2]||1,line=pen([[...q,width,0],[...z,width,0]],p.color);
+       next={...p,x:line.x,y:line.y,w:line.w,h:line.h,points:line.points,k:1,r:0,link};
+       if(p.label)next.at=[0,0];
+     }
+     (out??=new Map(live)).set(id,next);
+   }
+   return out||live;
+ }
  function inverse(log,e){
    return invert(visible(log).get(e.id),e);
  }
@@ -20,31 +109,62 @@ const Board=(()=>{
    if(e.op==='drop')return {id:e.id,op:'add',item:old};
    return {id:e.id,op:'move',item:{x:old.x,y:old.y,k:old.k,r:old.r}};
  }
+ // A picture that may be read: PNG as always, or JPEG with its signature (FF D8 FF is "/9j/" in base64).
+ // Nothing writes JPEG yet; readers come first, so that a later release can.
+ const RASTER=/^data:image\/(png;base64,[A-Za-z0-9+/]+=*|jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*)$/;
  function check(list){
    if(!Array.isArray(list)||list.length>50000)throw Error('board');
    for(const e of list){
      if(!['add','drop','move'].includes(e?.op)||typeof e.id!=='string'||e.id.length>120||!Number.isSafeInteger(e.at)||e.at<0)throw Error('event');
      if(e.history!==undefined&&!['edit','undo','redo'].includes(e.history))throw Error('history');
+     if(e.batch!==undefined&&(typeof e.batch!=='string'||e.batch.length>120))throw Error('batch');
      const p=e.item;if(e.op==='drop')continue;
      if(!p||![p.x,p.y,p.k,p.r].every(v=>Number.isFinite(v)&&Math.abs(v)<1e10)||p.k<=0||p.k>1000)throw Error('xy');
      if(e.op==='move'){if(Object.keys(p).some(x=>!['x','y','k','r'].includes(x)))throw Error('transform');continue;}
      if(!['text','line','image','studio'].includes(p.kind)||![p.w,p.h].every(x=>Number.isFinite(x)&&x>0&&x<1e8))throw Error('bounds');
      if(p.pro!==undefined&&(p.kind!=='studio'||!p.pro||typeof p.pro.mode!=='string'||!Pro10.valid(p.pro.mode,p.pro.state)))throw Error('studio');
      if(p.formula!==undefined&&(p.kind!=='text'||typeof p.formula!=='boolean'))throw Error('formula');
+     if(p.ai!==undefined)origin(p.ai);
+     if(p.box!==undefined&&(p.kind!=='text'||!['rect','round','diamond','slant','plain'].includes(p.box)))throw Error('box');
+     if(p.lines!==undefined&&(p.box===undefined||!Array.isArray(p.lines)||p.lines.length>400||!p.lines.every(t=>typeof t==='string'&&t.length<=2000)))throw Error('lines');
+     if(p.link!==undefined&&(p.kind!=='line'||![p.link?.from,p.link?.to].every(t=>typeof t==='string'&&t.length<=120)||![p.link.a,p.link.b].every(q=>Array.isArray(q)&&q.length===6&&q.every(Number.isFinite))))throw Error('link');
+     if(p.label!==undefined&&(p.kind!=='line'||typeof p.label!=='string'||p.label.length>60||!Array.isArray(p.at)||p.at.length!==2||!p.at.every(Number.isFinite)))throw Error('label');
      if(p.src!==undefined&&!['image','studio'].includes(p.kind))throw Error('src');
-     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.src))throw Error('png');}
+     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!RASTER.test(p.src))throw Error('png');}
      if(p.kind==='text'&&(typeof p.text!=='string'||p.text.length>2000))throw Error('message');
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
  }
+ // Pogođeni objekt pobjeđuje onaj koji je samo u blizini: na umanjenom platnu kraj veze je nekoliko piksela od sredine okvira.
  function hit(items,x,y,gap=5){
+   let near='';
    for(const [id,p] of [...items].reverse()){
-     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r);
-     if(Math.abs(u*a+v*b)<=p.w/2+gap&&Math.abs(v*a-u*b)<=p.h/2+gap)return id;
+     const u=(x-p.x)/p.k,v=(y-p.y)/p.k,a=Math.cos(p.r),b=Math.sin(p.r),q=u*a+v*b,z=v*a-u*b;
+     const over=Math.max(Math.abs(q)-p.w/2,Math.abs(z)-p.h/2);
+     if(over>gap)continue;
+     let direct=over<=0;
+     // Izlomljena veza zauzima velik pravokutnik: pogađa se samo uz crtu, da ne prekrije ono što je unutar nje.
+     if(p.link){
+       const far=Math.min(...p.points.map((n,i)=>{const m=p.points[Math.max(0,i-1)],dx=n[0]-m[0],dy=n[1]-m[1],t=Math.max(0,Math.min(1,((q-m[0])*dx+(z-m[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(m[0]+dx*t-q,m[1]+dy*t-z);}));
+       if(far>gap+4)continue;
+       direct=far<=gap*.3;
+     }
+     if(direct)return id;
+     near||=id;
    }
-   return '';
+   return near;
  }
+
+ // Okvir svih elemenata; uz elemente iz AI alata obuhvaća i oznaku ispod njih.
  function bounds(items){
+   const b=frame(items);let any=false;
+   for(const [,p] of items)if(p.ai){any=true;break;}
+   if(!any)return b;
+   let [x,y,u,v]=[b.x-b.w/2,b.y-b.h/2,b.x+b.w/2,b.y+b.h/2];
+   for(const n of notes(items)){x=Math.min(x,n.x-n.w/2);u=Math.max(u,n.x+n.w/2);v=Math.max(v,n.y+n.h/2);}
+   return {x:(x+u)/2,y:(y+v)/2,w:u-x,h:v-y};
+ }
+ function frame(items){
    let a=Infinity,b=Infinity,x=-Infinity,y=-Infinity;
    for(const [,p] of items){
      const u=Math.abs(Math.cos(p.r))*p.k/2,v=Math.abs(Math.sin(p.r))*p.k/2;
@@ -90,13 +210,17 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
-async function warmBoard(list){
+// Pictures that could not be decoded; only a view shows their place, everything else is told.
+const brokenPictures=new Set();
+async function warmBoard(list,view=false){
  for(const e of list)if(e.op==='add'&&['image','studio'].includes(e.item?.kind)&&e.item.src&&!imageCache7.has(e.item.src)){
-   const img=new Image();img.src=e.item.src;await img.decode();if(img.width>2400||img.height>2400)throw Error('image');
+   const img=new Image();img.src=e.item.src;
+   try{await img.decode();if(img.width>2400||img.height>2400)throw Error('image');}
+   catch(error){if(!view)throw error;brokenPictures.add(e.item.src);continue;}
    if(imageCache7.size>150){const current=new Set(list.map(e=>e.item?.src));for(const key of imageCache7.keys())if(!current.has(key))imageCache7.delete(key);}
    imageCache7.set(e.item.src,img);
  }
@@ -105,7 +229,8 @@ function drawBoard(c,items,focus,zoom,partial=null){
  for(const [id,p] of items){
    c.save();c.translate(p.x,p.y);c.rotate(p.r);c.scale(p.k,p.k);
    const x=-p.w/2,y=-p.h/2;
-   if(p.kind==='text'){
+   if(p.box)drawBox(c,p,x,y);
+   else if(p.kind==='text'){
      c.fillStyle=p.color||'#f1eee8';c.font=p.formula?'italic 24px Georgia, serif':'24px Georgia, serif';c.textBaseline='top';
      p.text.split('\n').forEach((line,i)=>c.fillText(line,x+5,y+5+i*30,p.w-10));
    }else if(p.kind==='line'){
@@ -115,7 +240,17 @@ function drawBoard(c,items,focus,zoom,partial=null){
        const q=pts[i];if(partial&&partial.id===id&&q[3]>partial.t)break;
        c.beginPath();c.lineWidth=3.4*(q[2]||1);c.moveTo(...pts[i-1].slice(0,2));c.lineTo(q[0],q[1]);c.stroke();
      }
+     if(p.arrow)drawTip(c,pts);
+     if(p.label){
+       c.font='17px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
+       const t=c.measureText(p.label).width;c.fillStyle='#141617';c.fillRect(p.at[0]-t/2-5,p.at[1]-12,t+10,24);
+       c.fillStyle='#f1eee8';c.fillText(p.label,p.at[0],p.at[1]);
+     }
    }else if(imageCache7.has(p.src))c.drawImage(imageCache7.get(p.src),x,y,p.w,p.h);
+   else if(brokenPictures.has(p.src)){
+     c.fillStyle='#2a2d30';c.fillRect(x,y,p.w,p.h);c.fillStyle='#c9c4b8';c.textAlign='center';c.textBaseline='middle';
+     c.font=Math.max(12,Math.min(24,p.w/14))+'px Georgia, serif';c.fillText('Slika se ne može prikazati',0,0,p.w-10);
+   }
    if(focus===id){
      c.lineWidth=1.5/(p.k*zoom);c.strokeStyle='#e3c18b';c.strokeRect(x-4,y-4,p.w+8,p.h+8);
      c.fillStyle='#ffdc99';for(const a of [-1,1])for(const b of [-1,1]){c.beginPath();c.arc(a*(x-4),b*(y-4),4/(p.k*zoom),0,Math.PI*2);c.fill();}
@@ -125,6 +260,30 @@ function drawBoard(c,items,focus,zoom,partial=null){
    }
    c.restore();
  }
+ const notes=items.size?Board.notes(items):[];
+ if(notes.length){
+   c.save();c.font='15px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#c9c4b8';
+   for(const n of notes)c.fillText(n.text,n.x,n.y,n.w);
+   c.restore();
+ }
+}
+// Okvir s tekstom iz AI crteža. Redci su izračunati pri umetanju; maxWidth čuva da tekst ne izađe ako uređaj ima drugi font.
+function drawBox(c,p,x,y){
+ const w=p.w,h=p.h,box=p.box;
+ if(box!=='plain'){
+   c.beginPath();
+   if(box==='diamond'){c.moveTo(0,y);c.lineTo(-x,0);c.lineTo(0,-y);c.lineTo(x,0);c.closePath();}
+   else if(box==='slant'){c.moveTo(x+17,y);c.lineTo(-x,y);c.lineTo(-x-17,-y);c.lineTo(x,-y);c.closePath();}
+   else c.roundRect(x,y,w,h,box==='round'?Math.min(h/2,26):7);
+   c.fillStyle='#1d2023';c.fill();c.lineWidth=2;c.strokeStyle=p.edge||'#8d99a6';c.stroke();
+ }
+ const lines=p.lines||p.text.split('\n');
+ c.fillStyle=p.color||'#f1eee8';c.font=(box==='plain'?'600 ':'')+'20px Georgia, serif';c.textAlign='center';c.textBaseline='middle';
+ lines.forEach((t,i)=>c.fillText(t,0,(i-(lines.length-1)/2)*26+1,box==='diamond'?w*.62:w-(box==='slant'?44:16)));
+}
+function drawTip(c,pts){
+ const z=pts.at(-1),q=pts.findLast(s=>Math.hypot(s[0]-z[0],s[1]-z[1])>1)||pts[0],a=Math.atan2(z[1]-q[1],z[0]-q[0]);
+ c.beginPath();c.moveTo(z[0],z[1]);for(const s of [-1,1])c.lineTo(z[0]-12*Math.cos(a+s*.42),z[1]-12*Math.sin(a+s*.42));c.closePath();c.fill();
 }
 function boardShot(list,limit=1700){
  const items=Board.visible(list),b=Board.bounds(items);
@@ -161,7 +320,7 @@ async function addProBoard10(d,canvas,mode,state,boardId=''){
  const log=d.board||[],live=Board.visible(log),old=live.get(boardId);
  if(!Pro10.valid(mode,state))throw Error('studio');
  const pos=old||Board.place(live);
- const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)}};
+ const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:{})};
  const id=old?boardId:crypto.randomUUID?.()||String(Math.random());
  const entry={id,op:'add',at:Date.now(),item,...(old?{history:'edit'}:{})};
  Board.check([entry]);

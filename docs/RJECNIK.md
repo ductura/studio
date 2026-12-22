@@ -14,6 +14,7 @@ Jedan naziv za isti pojam kroz cijelo sučelje (P-037). Novi tekstovi koriste sa
 | paket | Datoteka `.ductura` s odabranim blokovima i otiscima za glavnu Ducturu | "Izvezi za Ducturu", "paket" | "kopija" za taj paket |
 | formula | Matematički izraz u tekstu bilješke | "Formula", "Zapis formule", "Uredi formulu", "Ukloni formulu" | "jednadžba" u sučelju |
 | popis za označavanje | Popis čije stavke imaju kućicu | "Popis za označavanje", "stavka", "Označi stavku" | "lista zadataka", "checklista" |
+| podaci | Tablica s odgovorima u Statistici | "Uključi podatke (odgovori će biti vidljivi primatelju)", "Podaci nisu uključeni" | "sirovi podaci", "dataset" |
 
 ## Radnje
 

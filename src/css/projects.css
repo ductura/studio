@@ -122,6 +122,10 @@
 #contents .orbitBtns11 button.hBtn11{background:#131619ba;min-height:34px;width:35px;padding:0;border:1px solid var(--white-14);color:#e1e2e4}
 #contents .orbitBtns11 button .ic{width:16px;height:16px}
 #contents .orbitBtns11 button:hover{background:#393d41}
+.alati11{display:grid;gap:10px;margin-top:20px;justify-items:start}
+.alati11 h3{margin:0;font-size:18px}
+#contents .alati11 button.hBtn11{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;align-items:center;text-align:left;white-space:normal;height:auto;padding:11px 16px;line-height:1.35}
+#contents .alati11 .alat11{grid-column:2;font-size:14px;color:var(--c-b9babc)}
 .cardsHead11{margin:32px 0 16px;justify-content:space-between}
 .cardsHead11 h3,#dialog h3.hGroup11{margin:0;font-size:21px;font-weight:600;letter-spacing:-.035em}
 .cardsToggle11{gap:3px}
@@ -158,6 +162,8 @@
 #dialog[data-page=project11] .dialogHead h2{display:none}
 #dialog[data-page=project11] #contents{gap:18px}
 .hPath11{min-height:46px;padding-right:49px}
+/* Natrag i Zatvori stoje iznad retka putanje, pa im redak ostavlja mjesto. */
+#dialog[data-page=project11]:has(.back13:not([hidden])) .hPath11{padding-right:150px}
 .pathOpt11{margin-left:auto}
 .hPath11>.ic{width:14px;color:var(--c-999999)}
 .hPath11>.hBtn11{max-width:25%}
@@ -231,6 +237,10 @@
  #dialog[data-page=project11] .dialogHead{right:15px;top:9px}
  #dialog[data-page=project11] #contents{gap:11px}
  .hPath11{gap:6px}
+ #dialog[data-page=project11] .hPath11{flex-wrap:wrap}
+ #dialog[data-page=project11] .back13{justify-content:center;width:44px;padding:0}
+ #dialog[data-page=project11] .back13 span{display:none}
+ #dialog[data-page=project11]:has(.back13:not([hidden])) .hPath11{padding-right:104px}
  .hPath11>.hBtn11{max-width:none}
  #dialog .hPath11 .pathOpt11 button.hBtn11{padding:0 10px;min-height:37px}
  .hPath11 .pathOpt11 .hBtn11:not(:last-child) span{display:none}

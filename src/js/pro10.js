@@ -44,7 +44,87 @@ const Pro10=(()=>{
    if(d.board)branch.board=d.board.filter(e=>e.at<=step.at);
    return structuredClone(branch);
  }
- return {get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ // Collected data (P-037 wording in docs/RJECNIK.md). A studio marked `data` in the registry gives `closed(state)`: the same
+ // picture and finding without the table. Copies the student keeps carry everything; whatever goes to someone else is closed.
+ const CHOICE='Uključi podatke (odgovori će biti vidljivi primatelju)';
+ const held=(mode,state)=>!!Studiji.get(mode)?.data&&!!state&&!state.closed;
+ function holders(v,test=held,out=[]){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,test,out);}
+   else if(v&&typeof v==='object'){
+     if(v.kind==='pro10'&&test(v.mode,v.state))out.push([v,v.mode]);
+     else if(v.pro&&test(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
+     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],test,out);
+   }
+   return out;
+ }
+ const hasData=v=>holders(v).length>0;
+ // A copy without collected data. It throws when a state cannot be closed, so an export never falls back to the open one.
+ const withoutData=v=>rewritten(v,held,(mode,state)=>modules.get(mode).closed(state));
+ async function rewritten(v,test,change){
+   if(!holders(v,test).length)return v;
+   const copy=structuredClone(v),list=holders(copy,test);
+   for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
+   for(const [i,[at,mode]] of list.entries()){
+     const own=at.kind==='pro10'?at:at.pro;own.state=change(mode,own.state);
+     if(own!==at){await ready(mode,own.state);at.src=canvas10(mode,own.state).toDataURL('image/png');}
+     if(i%25===24)await new Promise(r=>setTimeout(r));
+   }
+   return copy;
+ }
+ // A copy whose figures carry only what they show, as far as the studio allows it (`hidden` in studiji.js). Earlier steps too.
+ const found=(mode,state)=>{try{return Studiji.hidden(mode,state);}catch{return [];}};
+ const spare=(mode,state)=>found(mode,state).some(q=>q.cut);
+ const trimmed=(mode,state)=>{for(const q of Studiji.hidden(mode,state))q.cut?.(state);if(!valid(mode,state))throw Error('hidden');return state;};
+ const withoutHidden=v=>rewritten(v,spare,trimmed);
+ // Every figure of the work as it is now: the last one on each sheet and those on the board.
+ function figures(d){
+   const out=[],add=(place,m)=>{const items=Studiji.hiddenIn(m);if(items.length)out.push({name:place+' · '+(m.kind==='model'?'3D model':Studiji.name(m.kind==='pro10'?m.mode:m.kind)),items});};
+   for(const n of Papers.ids(d))add('List '+n,Papers.strokes(d,n).filter(s=>s.media).at(-1)?.media);
+   for(const [,p] of Board.visible(d.board||[]))if(p.pro)add('Platno',{kind:'pro10',...p.pro});
+   return out;
+ }
+ // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
+ const words=(items,cut)=>{
+   const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
+   if(!gone.length)return list(kept);
+   return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
+ };
+ const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
+ // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
+ async function ready(mode,state){await modules.get(mode)?.ready?.(state);}
+ // The same question for a caller that cannot wait (print from the browser menu).
+ const loaded=(mode,state)=>modules.get(mode)?.loaded?.(state)??true;
+ const TRIM='Izostavi ono što se ne vidi na slikama';
+ // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
+ function review(d,parent,cls=''){
+   const list=figures(d),any=holders(payload(d),spare).length>0;
+   // Earlier steps can carry what the latest figures do not.
+   const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
+   if(!list.length&&!any&&!earlier.length){
+     // Nothing was detected, which is not the same as nothing being there.
+     if(!holders(payload(d),()=>true).length)return null;
+     el('small',NOTE,el('div','',parent,'hid10'));return {box:null,update(){},checked:false};
+   }
+   const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
+   const lines=list.map(f=>[f,el('small','',box)]);let c=null;
+   if(!list.length){
+     const all=new Map();
+     for(const [at,mode] of earlier)for(const q of found(mode,(at.kind==='pro10'?at:at.pro).state))all.set(q.text,Studiji.name(mode));
+     if(all.size)el('small','Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.',box);
+   }
+   if(any)c=pick(TRIM,box,cls);
+   const note=el('small','',box);
+   const update=()=>{
+     for(const [f,line] of lines)line.textContent=f.name+': '+words(f.items,c?.checked);
+     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length?'Isto vrijedi za ranije korake. ':'')+NOTE;
+   };
+   update();return {box:c,update,get checked(){return !!c?.checked;}};
+ }
+ const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);};
+ // The one choice, always unticked at first.
+ function pick(text,parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',text,l);return c;}
+ const choose=(parent,cls)=>pick(CHOICE,parent,cls);
+ return {held,hasData,withoutData,withoutHidden,review,words,NOTE,ready,loaded,pick,TRIM,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
@@ -53,19 +133,21 @@ function canvas10(key,s,width=1200){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
  const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
 }
-function startPro10(key){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
- const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
+// `open` {label, edit}: a new work opened at one part of the studio, for example the student's own working
+function startPro10(key,open=null){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key,open));
+ const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');
+ const seed=open?Pro10.get(key).initial():null;if(open)open.edit(seed);openPro10(key,d,seed,'',open?.label);
 }
-function openPro10(key,d=doc,seedState=null,boardId=''){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
+function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId,label));
  const spec=Pro10.get(key);if(!spec)return;
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
  // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
  // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
- let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ let origin=null,firstLabel=seedState?label:'Početni prikaz';
  if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
    const old=latestItem(d,paperID);
    if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
@@ -152,6 +234,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(!Pro10.valid(key,state)){report('Provjeri unesene vrijednosti prije spremanja.');return false;}
    const json=JSON.stringify(state);
    if(op==='change'&&json===latestText){repaint();return true;}
+   Ink.input.drop();
    const ok=add(Pro10.record(key,state,label,n,op),json);if(!ok)return false;
    sync();repaint();return true;
  }
@@ -159,7 +242,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
- function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
+ function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
    canvas.setAttribute('aria-label',fields[key].title+' · radna površina');
@@ -168,7 +251,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,rename});
    sync();repaint();
  }
  function restore(again){
@@ -177,6 +260,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    state=structuredClone(frames[j].media.state);
    if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(latest());
    mount();
+ }
+ // a name that says what the work holds, only while it still has the name it was created with
+ function rename(label){
+   const start=Studiji.get(key).start;if(!start||d.name.replace(/ \(\d+\)$/,'')!==start)return;
+   d.name=uniqueTitle(label);name.textContent=d.name;
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){

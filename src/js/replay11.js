@@ -141,7 +141,7 @@ const ProjectReplay11=(()=>{
    return selected;
  }
  function objectType(item){
-   return item?.formula?'Formula':objects[item?.kind]||'Objekt';
+   return item?.formula?'Formula':item?.link?'Veza':objects[item?.kind]||'Objekt';
  }
  function objectHistory(rows,key){
    const match=rows.filter(r=>r.key===key);
@@ -166,7 +166,7 @@ const ProjectReplay11=(()=>{
  function label(e){
    const v=e.v,s=v.s||v;
    if(e.kind==='text')return v.wordVersion?'Verzija iz Worda':titles[v.kind]||(v.del&&!v.add?'Brisanje teksta':'Pisanje teksta');
-   if(e.kind==='board')return (titles[v.history||v.op]||'Promjena')+' · '+objectType(e.item);
+   if(e.kind==='board')return (v.op==='add'&&!v.history&&v.item.ai?Board.originText(v.item.ai):titles[v.history||v.op]||'Promjena')+' · '+objectType(e.item);
    if(e.kind==='link')return 'Otisak datoteke';
    if(e.kind==='mentor')return titles[v.kind];
    if(e.kind==='retake')return titles[v.op]||'Dorada faze';

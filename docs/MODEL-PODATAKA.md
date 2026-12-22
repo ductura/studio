@@ -10,10 +10,13 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | --- | --- | --- |
 | IndexedDB `ductura.skice.v1`, verzija 2 | skladište `pages`, ključ `id` | jedan projekt po retku, spremljen kroz `Compact11.pack` |
 | IndexedDB `ductura.skice.v1.recovery.v11` | skladišta `list`, `data`, `removed` | kontrolne kopije projekata (odjeljak 9) |
+| IndexedDB `ductura.skice.v1.zvuk`, verzija 1 | skladišta `snimke`, `dijelovi`, `komadi` | zvuk uz bilješke (odjeljak 9.1); u zapisu projekta nema traga o njemu |
 | localStorage `ductura.skice.v1` | id zadnjeg otvorenog projekta ili `sample` | nastavak rada |
 | localStorage `ductura.skice.v1.settings` | `{grid, light, shorten, input}` | postavke papira i unosa |
 | localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
+| localStorage `ductura.skice.v1.zvuk` | `1` | na uređaju je snimano, pa ljuska provjerava prekinute snimke; ako nedostaje, pri pokretanju se vraća kad baza zvuka postoji |
+| localStorage `ductura.skice.v1.traka14` | `1` | uputa o Safarijevoj traci na iPhoneu već je viđena |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
 | localStorage `ductura.studio.pogreske13` | prsten od 50 zapisa | lokalni zapis pogrešaka (odjeljak 10) |
@@ -152,7 +155,7 @@ Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače grešk
 
 ### 4.1. Inačica rječnika i starija aplikacija
 
-`Draft.version(d)` je 15 ako tekst ili njegova povijest sadrži formulu ili popis za označavanje, 14 ako sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+`Draft.version(d)` je 15 ako tekst ili njegova povijest sadrži formulu ili popis za označavanje, 14 ako sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa i nikad se ne smanjuje. Povijest se čita i kad je broj već zapisan, jer oznaka dodana i maknuta između dva spremanja ostaje samo u njoj. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
 
 | Gdje | Što radi inačica koja ne poznaje oznaku |
 | --- | --- |
@@ -180,6 +183,18 @@ Predmet: `x`, `y` (|v| < 1e10), `k` mjerilo (veće od 0, najviše 1000), `r` zak
 - `line`: `points`, 1 do 120.000 točaka, svaka s barem dva broja;
 - `image`: `src`, PNG kao `data:image/png;base64,...`, do 16.000.000 znakova;
 - `studio`: `src` kao slika, uz `pro` `{mode, state}` kojim se model ponovno otvara u studiju.
+
+Dodatna polja za crteže uz AI alat (P-091), sva po izboru. Zapis ostaje v3, stari radovi se otvaraju bez promjene, a starija inačica ta polja zanemaruje i prikazuje tekst i crte bez okvira.
+
+| Polje | Opis |
+| --- | --- |
+| događaj `batch` | niz do 120 znakova; uzastopni događaji s istom vrijednošću poništavaju se i ponavljaju zajedno |
+| `text`: `box`, `lines`, `edge` | oblik okvira (`rect`, `round`, `diamond`, `slant`, `plain`), izračunati redci i boja ruba |
+| `line`: `arrow`, `label`, `at` | strelica na kraju, natpis do 60 znakova i njegov položaj `[x, y]` u crti |
+| `line`: `link` | `{from, to, a, b}`: predmeti koje crta spaja i njihov položaj `[x, y, k, r, w, h]` pri zapisu; ako se predmet pomakne, crta se pri prikazu računa ponovno, a dnevnik se ne mijenja |
+| `ai` | podrijetlo koje je naveo student: `{id, tool (do 60), at, prompt? (do 12.000), title? (do 100)}` |
+
+`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). To je izjava studenta, a ne nalaz Studija.
 
 Primjer (predmet iz studija arhitekture, skraćeno):
 
@@ -242,6 +257,22 @@ Katalog (`list`) i sadržaj (`data`) su odvojeni, da popis ne dekodira sve verzi
 
 Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestane mjesta uklanjaju se najstarije (`Recovery11.eviction`). Brisanje projekta ostavlja zapis u `removed` samo s id-om, bez naziva i sadržaja. Vraćanje stvara novi projekt s `lineage11.label = 'Oporavak'`; izvornik se ne dira.
 
+### 9.1. Zvuk uz bilješke (`ZvukSpremnik`, P-089)
+
+Zvuk je u zasebnoj bazi iz tri razloga: baza radova ostaje verzija 3 i stari se radovi otvaraju bez promjene; pokretanje aplikacije čita cijelu bazu radova u memoriju, a predavanje od dva sata ima oko 45 MB; kontrolne kopije, paket, šifrirana kopija i prijenos nastaju iz zapisa projekta, pa zvuk ne mogu ni sadržavati ni udvostručiti.
+
+| Skladište | Ključ | Sadržaj |
+| --- | --- | --- |
+| `snimke` (indeks `note`) | `id` | `{id, note, name, at, state}`; `note` je id projekta, `state` je `snima`, `gotova` ili `prekinuta` |
+| `dijelovi` | `[rec, n]` | neprekinut odsječak: `{rec, n, start, sure, end, bytes, count, mime}` |
+| `komadi` | `[rec, part, n]` | `{rec, part, n, data}`, `data` je `ArrayBuffer` |
+
+`start`, `sure` i `end` su po satu uređaja, isto kao `at` poteza i izmjena. `end` je zadnji primljeni komad, a `sure` trenutak do kojeg su komadi stizali na vrijeme, dakle dokle veza sata i mjesta u zvuku sigurno vrijedi. Stanka, prekid mikrofona, skok sata i svakih 20 minuta počinju novi dio.
+
+Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Redak snimke provjerava se u istoj transakciji: ako ga je obrisala druga kartica, komad se ne upisuje, snimanje staje i traka to kaže. Dok jedna kartica snima, druga za tu snimku ne nudi brisanje ni izvoz. Pri pokretanju se brišu dijelovi i komadi bez retka snimke. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
+
+Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri slušanju i izvozu slaže datoteku s trajanjem i kazalom. Trajno brisanje projekta briše i njegov zvuk; snimke bez projekta ne brišu se same.
+
 ## 10. Lokalni zapis pogrešaka
 
 `ductura.studio.pogreske13` je niz od najviše 50 zapisa: `{t (ISO vrijeme), kind ('pogreška' | 'obećanje'), message (do 200), source (naziv datoteke), line, col, stack (do 600), n (broj uzastopnih ponavljanja)}`. Adrese se svode na naziv datoteke, a ne spremaju se tekst ni potezi iz radova. Student izvještaj sam kopira ili sprema u "O aplikaciji".
@@ -249,3 +280,7 @@ Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestan
 ## 11. Veza sa shemom v12
 
 Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.
+
+## Statistika bez podataka
+
+Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.

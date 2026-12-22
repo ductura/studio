@@ -4,8 +4,15 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+    # ready_for_review pokreće preglednike i bez novog pusha; converted_to_draft otkazuje pokret u tijeku i vraća ci-ok u crveno.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 permissions:
   contents: read
+# Novi pokret istog PR-a otkazuje stari. Svaki commit na mainu ima svoju skupinu, pa se ondje ništa ne otkazuje ni ne istiskuje.
+# Stari pokret ne ponavljaj: pamti tadašnje stanje nacrta i otkazuje noviji. Umjesto toga vrati PR u nacrt pa ga opet označi spremnim.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   secret-scan:
     uses: ductura/.github/.github/workflows/secret-scan.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
@@ -28,10 +35,18 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Nacrt PR-a dobiva samo brzu provjeru (secret-scan, dependency-review, test). Preglednici tada ostaju preskočeni,
+  # a ci-ok ih ne dopušta preskočene, pa na nacrtu nije zelen.
   e2e:
-    name: Preglednik (dimni test, olovka, regresija)
+    name: Preglednik (chromium ${{ matrix.dio }}/3)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      # Dijelove slaže scripts/e2e.mjs iz naredbe test:e2e; pad jednoga ne smije sakriti ostale.
+      fail-fast: false
+      matrix:
+        dio: [1, 2, 3]
     env:
       # ubuntu-latest već ima Google Chrome; Playwright ne preuzima vlastiti preglednik.
       CHROME: /usr/bin/google-chrome
@@ -44,20 +59,27 @@ jobs:
       - run: npm ci
       # film.mjs mjeri trajanje WebM-a pomoću ffprobe (dio paketa ffmpeg).
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: npm run test:e2e
+      - run: npm run build
+      - run: node scripts/e2e.mjs ${{ matrix.dio }}/3
 
   preglednici:
-    name: Preglednik (${{ matrix.preglednik }})
+    name: Preglednik (${{ matrix.preglednik }}, ${{ matrix.dio }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
-      # Pad jednog motora ne smije sakriti rezultat drugoga.
+      # Pad jednog motora ili dijela ne smije sakriti ostale. Testovi svakog dijela popisani su u scripts/e2e.mjs (PREGLEDNICI).
       fail-fast: false
       matrix:
         preglednik: [webkit, firefox]
+        dio: [osnovno, kod]
     env:
       PREGLEDNIK: ${{ matrix.preglednik }}
+      # WebKit na Linuxu crta platna Skijom preko programskog OpenGL-a (Mesa llvmpipe) i u toj se putanji nasumično rušio
+      # sam preglednik (trap i segfault u libWPEWebKit, SkiaGPUWorker i llvmpipe nitima), otprilike jednom u 12 prolaza
+      # trake.mjs. Uz crtanje na procesoru toga nema. Safari ne koristi Skiju ni Mesu; Firefox ovu varijablu ne čita.
+      WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -67,19 +89,9 @@ jobs:
       # Samo traženi motor, u inačici koju određuje playwright iz package-lock.json. Playwrightov WebKit na Linuxu nije
       # Safari na iPadu: provjera na uređajima ostaje ručna (docs/PROVJERA-UREDAJI.md).
       - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
-      - id: build
-        run: npm run build
-      # Svaki korak se izvodi i kad je raniji pao, da se u jednom prolazu vide svi padovi; posao i dalje pada.
-      - run: node test/e2e/preglednici.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/smoke.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/izvoz-privatnost.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/ucitavanje.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
-        run: node test/e2e/povijest.mjs 20
+      - run: npm run build
+      # Nastavlja se i nakon pada jednog testa, da se u jednom prolazu vide svi padovi; posao na kraju pada.
+      - run: node scripts/e2e.mjs --preglednik ${{ matrix.dio }}
 
   ci-ok:
     if: ${{ always() }}

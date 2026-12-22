@@ -16,7 +16,10 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 10. Beskonačno platno, način Olovka: širina prati tlak, prst pomiče, dva prsta povećavaju, dlan ne crta.
 11. Dvostruki dodir na Apple Pencilu 2 ili stisak na Pro i lebdenje (iPad s M2): zapiši što se događa.
 12. Tinta u likovnom studiju i dorada preko slike: dlan ne crta, crte su glatke.
-13. Ponovi na Android tabletu s olovkom (Chrome) i provjeri da nema treperenja pri crtanju i pomicanju.
+13. Studiji (likovni, grafički, film, anatomija, statika, strujni krug, matematika): položi dlan na platno, olovkom pritisni gumb ili klizač u ploči, pa crtaj po platnu. Gumb radi iz prve, promjena ostaje, a od dlana ne ostaje ni potez ni pomak. U popisu koraka nema koraka od dlana.
+14. Nakon olovke, prstom: u strujnom krugu pomakni element i spoji dva priključka, u dijagramu N, V ili M dodirni štap i očitaj vrijednost. Na platnu na kojem prst ne crta studio to napiše.
+15. Dlan položen točno na priključak strujnog kruga dok je vodič započet dovršava vodič odmah. Zapiši događa li se to u stvarnom radu.
+16. Ponovi na Android tabletu s olovkom (Chrome) i provjeri da nema treperenja pri crtanju i pomicanju.
 
 ## iPhone
 
@@ -25,6 +28,27 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 3. Uključi način rada u zrakoplovu i otvori aplikaciju: radi, projekti su tu.
 4. Izradi projekt, spremi, zatvori aplikaciju i otvori ponovno: projekt je tu.
 5. "Izvezi za Ducturu": paket se sprema u Datoteke.
+
+### Zvuk uz bilješku (P-089)
+
+Automatski testovi u WebKitu provjeravaju samo ono za što ne treba mikrofon: spremanje komada, spašavanje nakon pada, slušanje i skok u MP4-u, izvoz i brisanje. Snimanje, MP4 kakav zapisuje sam Safari, zaključan zaslon i poziv ne mogu provjeriti. Prođi oboje: Safari i aplikaciju dodanu na početni zaslon. Zapiši inačicu iOS-a.
+
+1. Zvuk, Počni snimati: prvo se vidi napomena o dopuštenju predavača, tek zatim pitanje iOS-a za mikrofon. Traka snimanja vidi se cijelo vrijeme, i nad dijalogom.
+2. Snimaj 2 minute i piši olovkom ili prstom. Zaustavi jednim dodirom. Poslušaj, skoči na sredinu i na kraj: zvuk svira od tog mjesta, a trajanje je točno.
+3. Snimaj i zaključaj zaslon na 1 minutu. Otključaj. Traka mora reći istinu: ako je mikrofon stao, piše „Mikrofon je prekinut” ili se snimanje nastavilo kao novi dio. Zvuk prije zaključavanja mora biti spremljen. Zapiši što se dogodilo.
+4. Isto s prelaskom u drugu aplikaciju na 1 minutu i s dolaznim pozivom.
+5. Snimaj i zatvori aplikaciju povlačenjem iz popisa. Otvori je: traka javlja koliko je spašeno, a gubi se najviše zadnjih nekoliko sekundi.
+6. Snimaj 60 minuta uz uključen zaslon: zapiši potrošnju baterije, veličinu i ostaje li zaslon uključen sam.
+7. Slušaj, pa dodirni riječ i potez: zvuk kreće odmah, bez drugog dodira, i odgovara onome što se tada govorilo. Tipkovnica se ne otvara. Dodirni nešto napisano poslije: piše da se zvuk tada nije snimao.
+8. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
+
+### Safarijeva traka u vodoravnom položaju (iPhone, u pregledniku)
+
+1. U Safariju otvori Studio, otvori bilješku i položi mobitel vodoravno: na dnu piše "Povuci zaglavlje prema gore za cijeli zaslon".
+2. Povuci prstom prema gore po zaglavlju (u Skici može i po stupcu s alatima lijevo; u Tekstu i Oboje samo po zaglavlju): Safarijeva traka nestane, uputa nestane, a papir zauzme cijeli zaslon.
+3. Nacrtaj crtu od ruba do ruba papira: crta je točno pod prstom, a traka se ne vraća.
+4. Otvori Tekst, napiši nekoliko redaka i zatvori tipkovnicu, pa otvori i zatvori Studije: ništa nije odrezano ni pomaknuto. Zapiši vraća li se pritom traka.
+5. Povuci zaglavlje prema dolje: Safarijeva traka se vraća. Okreni mobitel uspravno pa opet vodoravno: raspored je oba puta cijel.
 
 ## Prijenos između uređaja
 
@@ -76,7 +100,7 @@ Po sustavima:
 
 1. Na iPhoneu i Androidu prođi početnu, uređivač i dijalog Studiji: sve kontrole moraju se dati lako pogoditi palcem (najmanje 44 px). Zapiši sve što je preusko ili se preklapa.
 2. Platno i studiji se otvaraju preko cijelog zaslona: ništa nije ispod ureza ni trake za početni zaslon (iPhone s Dynamic Islandom, Android s izrezom).
-3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, traka reprodukcije se otvara gumbom "Reprodukcija" i zatvara gumbom "Sakrij traku".
+3. Vodoravno (mobitel na boku): površina za pisanje zauzima najveći dio visine, alati su u stupcima uz rubove, a reprodukcija, Platno, Studiji, papir i skice otvaraju se i zatvaraju gumbom s tri točke na kraju zaglavlja. Na iPhoneu provjeri u Safariju (s adresnom trakom i karticama) i s početnog zaslona (bez njih): ništa nije ispod ureza, a redak s kursorom vidi se uz otvorenu tipkovnicu.
 
 ### Čitač zaslona
 

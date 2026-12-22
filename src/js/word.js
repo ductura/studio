@@ -21,13 +21,12 @@ const WordFile=(()=>{
  const wp='http://schemas.openxmlformats.org/wordprocessingml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',rels='http://schemas.openxmlformats.org/package/2006/relationships';
  const xml=t=>t.replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  const style={h1:'Heading1',h2:'Heading2',h3:'Heading3',blockquote:'Quote',li:'ListBullet',p:'Normal'};
- // Colours and boxes (P-088): shading and a full border on each paragraph; Word joins neighbours with the same border.
+ // Colours and boxes (P-088): shading and a thin border on each paragraph; Word joins neighbours with the same border.
  const shade=fill=>'<w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/>';
  function framed(b){
    if(!b.box)return '';
-   const [,fill,edge]=Draft.BOXES[b.box];
-   const side=k=>'<w:'+k+' w:val="single" w:sz="8" w:space="6" w:color="'+edge+'"/>';
-   return '<w:pBdr>'+['top','left','bottom','right'].map(side).join('')+'</w:pBdr>'+shade(fill)+(b.style==='p'?'<w:ind w:left="180" w:right="180"/>':'');
+   const sides=['top','left','bottom','right'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="6" w:color="8C8C8C"/>').join('');
+   return '<w:pBdr>'+sides+'</w:pBdr>'+shade(Draft.BOXES[b.box][1])+(b.style==='p'?'<w:ind w:left="240"/>':'');
  }
  const boxTitle=box=>paragraph({style:'p',box,runs:[{text:Draft.BOXES[box][0],b:true}]});
  // A formula becomes a Word equation; when formula14.js is not loaded or cannot read it, the typed text stays.

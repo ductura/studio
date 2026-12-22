@@ -27,8 +27,9 @@ const Media=(()=>{
      else ok=ok&&['gear','vase'].includes(m.shape)&&inRange(m.size,5,200)&&ints(m.teeth,4,48);
    }
    if(m.kind==='image'&&m.page!==undefined)ok=ints(m.page,1,99999)&&inRange(m.w,1,2000)&&inRange(m.h,1,2000)&&inRange(m.u,.001,100)&&typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(m.src);
-   else if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(m.src);
+   else if(m.kind==='image')ok=typeof m.src==='string'&&m.src.length<=16000000&&Board.RASTER.test(m.src);
    if(m.kind==='pro10')ok=typeof Pro10!=='undefined'&&Pro10.valid(m.mode,m.state)&&typeof m.label==='string'&&m.label.length<=96&&['start','change','undo','redo'].includes(m.op);
+   if(m.ai!==undefined){if(!['image','pro10'].includes(m.kind)||!Array.isArray(m.ai)||!m.ai.length||m.ai.length>40)ok=false;else m.ai.forEach(Board.origin);}
    if(!ok)throw Error('item');
    return m;
  }
@@ -71,7 +72,10 @@ const Media=(()=>{
  function stampPage(media,at,sheet){
    return {sheet,tool:'pen',w:1,c:1,input:'import',at,media,p:[[-media.w/2,-media.h/2,0,1],[media.w/2,media.h/2,0,1]]};
  }
- return {fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
+ // The picture inside a drawing that loads late: own photo (anatomy) or the plot of a code run.
+ const picture=m=>m?.kind!=='pro10'?undefined:m.mode==='anatomy'&&m.state.layer===2?m.state.bg:
+   m.mode==='code'?m.state.out?.p?.filter(q=>q?.[0]==='s').at(-1)?.[1]:undefined;
+ return {picture,fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
 })();
 if(typeof module!=='undefined')module.exports=Media;
 // P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).

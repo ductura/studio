@@ -38,7 +38,7 @@ const Curate10=(()=>{
    return {vertices,faces};
  }
  async function bitmap(src){
-   if(typeof src!=='string'||!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src))throw Error('png');
+   if(typeof src!=='string'||!Board.RASTER.test(src))throw Error('png');
    const image=new Image();image.src=src;await image.decode();
    const w=image.naturalWidth,h=image.naturalHeight,ratio=Math.min(1,1800/Math.max(w,h));
    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*ratio));cv.height=Math.max(1,Math.round(h*ratio));
@@ -48,7 +48,7 @@ const Curate10=(()=>{
  function choices(d){
    const rows=[],offer=(name,kind,get)=>rows.push({name,kind,get});
    // Redci, naslovi okvira i kućice ostaju kao u kopiranom tekstu.
-   if(plain7(d))offer('Završni tekst','text',()=>{const root=document.createElement('section');root.innerHTML=Draft.safe(d.body);return Draft.plainText(Draft.blocks(root));});
+   if(plain7(d))offer('Završni tekst','text',()=>Draft.plainText(Draft.blocks(new DOMParser().parseFromString(Draft.safe(d.body),'text/html').body)));
    function extra(m,label){
      if(!m)return;
      if(m.kind==='music'||(m.kind==='pro10'&&m.mode==='music')){
@@ -60,7 +60,8 @@ const Curate10=(()=>{
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const media=list.findLast(a=>a.media)?.media;
-     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});return sketchCanvas(list,0,1600).toDataURL();});
+     // An earlier phase can end in a step whose picture was never loaded here; one that cannot be read keeps its placeholder.
+     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});if(media?.kind==='pro10')await Pro10.ready(media.mode,media.state).catch(()=>{});return sketchCanvas(list,0,1600).toDataURL();});
      extra(media,'Skica '+n);
    }
    if(d.board?.length){
@@ -83,7 +84,7 @@ const Curate10=(()=>{
      const title=item.title.trim().slice(0,90)||'Rad';
      const data=await item.get();
      if(!['image','text','sound','mesh'].includes(kind))throw Error('type');
-     if(kind==='image'&&(typeof data!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data)))throw Error('picture');
+     if(kind==='image'&&(typeof data!=='string'||!Board.RASTER.test(data)))throw Error('picture');
      if(kind==='text'&&typeof data!=='string')throw Error('text');
      const row={title,kind,data};
      if(item.featured)output.unshift(row);else output.push(row);

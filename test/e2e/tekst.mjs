@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, out, serve, waitStorage } from './podaci-pomocno.mjs';
 import { KONTRAST } from './kontrast.mjs';
+import { valjani } from '../fixtures/ai/odgovori.mjs';
 
 mkdirSync(out, { recursive: true });
 const browser = await launch(), server = await serve(), app = server.url + 'index.html?prikaz=plan';
@@ -453,6 +454,7 @@ for (const [naziv, options] of [['320', { viewport: { width: 320, height: 640 },
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && $('scrollText').scrollWidth <= $('scrollText').clientWidth), true, 'vodoravno prelijevanje');
     if (naziv.includes('svijetlo')) assert.equal(await page.locator('#editor [data-box]').first().evaluate((b) => getComputedStyle(b).backgroundColor), 'rgb(234, 241, 251)');
+    assert.deepEqual(await page.locator('#editor [data-box]').evaluateAll((a) => a.map((b) => { const s = getComputedStyle(b); return new Set(['Top', 'Right', 'Bottom', 'Left'].map((k) => s[`border${k}Width`] + s[`border${k}Color`])).size; })), [1, 1, 1, 1, 1], 'rub okvira je jednak sa svih strana');
     assert.deepEqual(await page.evaluate(KONTRAST), []);
     await page.screenshot({ path: join(out, `tekst_${naziv.replace(' ', '-')}.png`) });
     // dijalog sa stilovima: svi okviri dohvatljivi
@@ -477,6 +479,52 @@ await tok('čitač zaslona i tipkovnica: imena, stanje, naslov okvira', async (p
   assert.equal(hit, 'Boja teksta: plava'); await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement === editor), true, 'fokus se vraća u tekst');
   await page.keyboard.type('xy'); assert.match(await body(page), /<span data-ink="blue">xy<\/span>/);
+});
+
+// Isti rad s bogatim tekstom, Statistikom i crtežom uz AI alat: inačica rječnika ne smije ugasiti zaštitu podataka ni oznake.
+await tok('zajedno: tablica i boje uz Statistiku i crtež uz AI alat', async (page) => {
+  const BOGATO = '<h2>Nalaz</h2><div data-box="definition"><p>Skupine se <mark data-mark="yellow">razlikuju</mark></p></div><table><tbody><tr><th>Skupina</th><th>N</th></tr><tr><td><span data-ink="red">A</span></td><td>12</td></tr></tbody></table><p>Kraj</p>';
+  await page.evaluate(async (html) => {
+    await Ucitavanje.treba('statistika', 'veza', 'izvoz', 'pregled');
+    const s = StatIzvjestaj.initial(); s.demo = false;
+    s.vars.push({ name: 'Tajna varijabla', level: 2, labels: [], miss: [], x: Array.from({ length: s.vars[0].x.length }, (_, i) => i ? i : 73219.5) });
+    const d = newDoc(false); d.name = 'Izmišljeni nalaz'; d.studio = 'stats'; d.strokes.push(Pro10.record('stats', s, 'Početni prikaz', 1));
+    d.body = html; d.edits = [Draft.delta('', html, Date.now())]; useDoc(d, 'ink'); storeDoc(d);
+    await addProBoard10(d, canvas10('stats', s), 'stats', s); close(); await aiCrtez();
+  }, BOGATO);
+  await page.getByRole('button', { name: 'Dijagram toka', exact: true }).click();
+  await page.getByLabel('Što crtež treba prikazati').fill('Izmišljeni opis postupka'); await page.getByLabel('Naziv alata koji si koristio').fill('Izmišljeni alat');
+  await page.getByLabel('Odgovor AI alata').fill(valjani['dijagram-toka']); await page.getByRole('button', { name: 'Provjeri i prikaži' }).click();
+  await page.getByRole('button', { name: 'Umetni na platno' }).click(); await page.waitForFunction(() => dialog.dataset.page === 'board' && Board.prompts(doc) === 1);
+  await saved(page); await page.reload(); await waitStorage(page);
+  await page.evaluate(() => { const d = [...docs.values()].find((q) => q.name === 'Izmišljeni nalaz'); if (dialog.open) close(); useDoc(d, 'text'); return Ucitavanje.treba('statistika', 'veza', 'izvoz', 'pregled'); });
+  assert.equal(await body(page), BOGATO); assert.equal(await page.evaluate(() => Draft.version(doc)), 14);
+  // kopije: podaci samo uz izbor, tekst i podrijetlo crteža uvijek cijeli
+  const kopije = await page.evaluate(async () => {
+    const row = async (included) => { const t = await (await sealedNote(doc, included)).text(), d = JSON.parse(t).data; Papers.validate(d); return [t.includes('73219.5'), d.body, Board.prompts(d), Board.origins(Board.visible(d.board)).map((g) => g.origin.tool)]; };
+    return [await row(false), await row(true), JSON.stringify(payload(doc)).includes('73219.5')];
+  });
+  assert.deepEqual(kopije, [[false, BOGATO, 1, ['Izmišljeni alat']], [true, BOGATO, 1, ['Izmišljeni alat']], true]);
+  // prije svake pune kopije piše i za podatke i za upit
+  for (const open of ['plainCopy8(doc,()=>{})', 'lockedCopy8(doc)', 'peer10()']) {
+    await page.evaluate((code) => { close(); (0, eval)(code); }, open);
+    await page.waitForFunction(() => /podatke iz Statistike/.test(dialog.innerText) && /[Uu]pit[ei] za AI alat/.test(dialog.innerText), null, { timeout: 10000 }).catch(() => assert.fail(open + ' ne spominje podatke ili upit'));
+  }
+  // paket sa svime: tekst, prikaz bez podataka i oznaka crteža
+  await page.evaluate(() => { close(); return izvoz12(doc); }); await page.waitForSelector('.izList12 input');
+  for (const c of await page.locator('.izList12 input').all()) await c.check();
+  assert.match(await page.locator('.izAi12').innerText(), /Uz crtež ide i upit za AI alat/);
+  assert.equal(await page.locator('#dialog').getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)').isChecked(), false);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spremi paket' }).click()]), bytes = readFileSync(await dl.path());
+  assert.equal(bytes.includes('73219.5'), false, 'podaci nisu u paketu');
+  const paket = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return { ok: r.ok, errors: r.errors, ai: r.blocks.filter((q) => q.data.ai).map((q) => [q.title.includes('navedeno: iz AI alata'), q.data.ai[0].tool]), text: r.blocks.flatMap((q) => q.data.paragraphs?.map((p) => p.text) || []) }; }, [...bytes]);
+  assert.equal(paket.ok, true, String(paket.errors)); assert.ok(paket.ai.length); for (const a of paket.ai) assert.deepEqual(a, [true, 'Izmišljeni alat']);
+  for (const t of ['Definicija', 'Skupine se razlikuju', 'Skupina | N', 'A | 12']) assert.ok(paket.text.includes(t), t + ' u ' + JSON.stringify(paket.text));
+  // kopija bez podataka otvara se kao novi rad s istim tekstom
+  const json = await page.evaluate(async () => (await sealedNote(doc, false)).text()); await page.evaluate(() => close());
+  await page.evaluate(async (t) => { await inspectCopy8(new File([t], 'Kopija.json', { type: 'application/json' })); }, json);
+  await page.locator('#dialog').getByRole('button', { name: /^Uvezi/ }).first().click();
+  await page.waitForFunction(() => docs.size > 1 && doc.strokes[0]?.media?.state.closed === 1); assert.equal(await body(page), BOGATO); await provjeri(page);
 });
 
 await browser.close(); server.stop();

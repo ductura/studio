@@ -86,7 +86,7 @@ function applyTools(){
  }
  document.documentElement.style.setProperty('--selectedInk',pigment||colors()[options.colors.pen]);
  document.documentElement.style.setProperty('--markInk',colors()[options.colors.marker]);
- $('width').title=toolNames[S.tool]+' · '+options.widths[S.tool]+' px';
+ $('width').title=toolNames[S.tool]+' · '+String(options.widths[S.tool]).replace('.',',')+' px';
  $('speed').firstChild.textContent=speedLabel(S.rate);
  $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(S.rate));
  $('loop').setAttribute('aria-pressed',String(S.repeat));
@@ -102,13 +102,19 @@ function prepare(c){
 function clear(c){
  c.save();c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,c.canvas.width,c.canvas.height);c.restore();
 }
+// Turning the phone or opening a bar changes the size, not the place on the paper: the same sheet keeps its zoom and centre.
+let kept=null;
 function resize(){
+ // Safarijeva traka na iPhoneu mijenja prozor, ali ne i platno (pristup13.js, --visina14): potez se nastavlja.
+ if(S.draft&&document.documentElement.classList.contains('pomak14')&&surface.clientWidth===S.width&&surface.clientHeight===S.height)return;
  if(S.draft)finish(null);
+ const v=S.sheetView;
+ kept=paintedID&&(v.k!==1||v.x||v.y)?{doc:S.doc,id:paintedID,k:v.k,x:v.x/S.scale,y:v.y/S.scale}:null;
  S.width=surface.clientWidth||Math.max(320,innerWidth);S.height=surface.clientHeight||Math.max(220,innerHeight*.65);
  S.ratio=Math.min(3,Math.max(1,devicePixelRatio||1),Math.sqrt((S.doc.studio==='art'?2600000:10000000)/Math.max(1,S.width*S.height)));
  for(const c of [surface,active])resizeCanvas(c,S.width,S.height,S.ratio);
  paintedID=0;resizeCanvas(wave,wave.clientWidth,wave.clientHeight,Math.min(devicePixelRatio||1,2));
- render(true);paintWave();Kuke.updateInfo();
+ render(true);kept=null;paintWave();Kuke.updateInfo();
 }
 function resetActive(){
  if(!S.dirtyOverlay)return;
@@ -138,6 +144,8 @@ function useScale(id){
  if(S.doc.openSheet===2)S.scale=Math.min(S.scale,S.width*.89/600,S.height*.93/315);
  else if(!S.doc.studio&&S.doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(S.doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
  S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
+ if(kept?.doc===S.doc&&kept.id===id)S.sheetView={k:kept.k,x:kept.x*S.scale,y:kept.y*S.scale};
+ Stranice.smjesti(id);// PDF stranica otvara se po širini (P-081)
  $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }
@@ -155,10 +163,15 @@ function render(reset=false,writing=true){
  if(reset||(S.completed>0&&(!parts[S.completed-1]||t<parts[S.completed-1].end))){clear(ctx);S.completed=marks?marks.restore(ctx,parts,t):0;}
  else if(marks)S.completed=marks.ahead(ctx,parts,t,S.completed);
  const began=performance.now();
+ // Ink.compose shows only the last drawing of a sheet, so the ones it replaces by time t need not be painted. A step with a
+ // picture inside it (own photo, plot) is still painted: that is what loads the picture before the replay or an export
+ // of an earlier step asks for it.
+ let last=-1;
+ for(let i=parts.length-1;i>=0;i--)if(parts[i].end<=t&&parts[i].s.media&&!Media.page(parts[i].s)){last=i;break;}
  while(S.completed<parts.length&&parts[S.completed].end<=t){
    const s=parts[S.completed++].s;
    if(Media.page(s))continue;// sliku stranice prikazuje Stranice.podloga() ispod platna
-   if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}
+   if(s.media){if(S.completed>last||Media.picture(s.media)){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}}
    else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,S.completed);}
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
    if(marks&&S.completed%32===0)Snimke13.flush(ctx);

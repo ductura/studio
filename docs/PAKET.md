@@ -33,7 +33,7 @@ history/<id>.json                     neobavezno: povijest bloka, samo ako ju je
 
 ## Što paket nikad ne sadrži
 
-Studio u paket stavlja samo blokove koje je student označio. Nema imena studenta, naziva projekta, putanja ni naziva datoteka s uređaja, komentara mentora ni obrisanih dijelova teksta i skica. Povijest se dodaje samo ako student uključi „Uključi povijest nastanka odabranih blokova”, i to samo za odabrane blokove.
+Studio u paket stavlja samo blokove koje je student označio. Nema imena studenta, naziva projekta, putanja ni naziva datoteka s uređaja, komentara mentora, snimljenog zvuka ni obrisanih dijelova teksta i skica. Povijest se dodaje samo ako student uključi „Uključi povijest nastanka odabranih blokova”, i to samo za odabrane blokove.
 
 `createPackage` ne čita ništa iz projekta: sprema točno ono što primi. Nazivi priloga moraju odgovarati `^[a-z0-9][a-z0-9._-]{0,63}$`, pa se u njih ne može provući putanja.
 
@@ -97,10 +97,17 @@ Studio u paket stavlja samo blokove koje je student označio. Nema imena student
 | `blocks[].kind` | `text`, `sketch`, `ink` (rukopis), `model`, `code`, `image` |
 | `blocks[].title` | Naslov koji student vidi; nije dio otiska bloka |
 | `blocks[].file`, `hash`, `size` | Uvijek `blocks/<id>.json`, njegov SHA-256 i veličina u bajtovima |
-| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta |
+| `blocks[].assets` | Prilozi (najviše 16): putanja `blocks/<id>/<naziv>`, SHA-256, veličina, MIME vrsta. Slika smije biti i `image/jpeg` (prilog počinje bajtovima FF D8 FF); Studio je zasad ne piše, ali primatelj je treba znati pročitati |
 | `blocks[].fromVariant` | Neprozirna oznaka varijante u Studiju (`var_…`) ili `null` |
 | `blocks[].history`, `historyHash` | `history/<id>.json` i njegov SHA-256, ili oba `null` |
 | `packageHash` | SHA-256 kanonskog manifesta bez ovog polja |
+
+Studio smije početi pisati JPEG tek kad vrijedi sve od sljedećeg:
+
+1. EXIF (i mjesto snimanja) uklanja se pri zapisu i pri izvozu.
+2. Pri učitavanju postoji provjera novije inačice. Danas je nema, pa starija aplikacija rad s JPEG-om stavlja u karantenu umjesto da kaže da treba noviju inačicu.
+3. Čitač u Ducturi prihvaća `image/jpeg`.
+4. Postoje testovi s CMYK, progresivnim i vrlo velikim slikama.
 
 Svi otisci su SHA-256, zapisani malim heksadecimalnim slovima.
 
@@ -137,7 +144,40 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 
 Boje teksta, marker i okvir (P-088) ne ulaze u paket: ostaje sam tekst, a naslov okvira (npr. „Definicija”) je zaseban odlomak ispred njega. Redak tablice postaje odlomak s ćelijama odvojenim znakom „|”. Formula ostaje upisani zapis (npr. „v = v_0 + a t”), a stavka popisa za označavanje počinje znakom ☐ ili ☑.
 
+Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrijetlo `ai`. Isto polje ima slika cijelog platna i skica nastala od platna ako sadrže takav crtež. Shema paketa se ne mijenja jer je `data` slobodan JSON. Što primatelj čita i prikazuje piše u odjeljku „Podrijetlo iz AI alata”. Natpisi iz takvog crteža ne nude se kao tekstni blokovi.
+
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
+
+Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
+
+Ostali studiji: `source.state` je cijelo stanje. Uz izbor „Izostavi ono što se ne vidi na slikama” iz njega su uklonjeni dijelovi koje slika ne pokazuje i koje Studio zna ukloniti (nije zajamčeno da su to svi), a stanje i dalje prolazi provjeru studija. Slika s platna iz studija koji nije 3D sada je blok vrste `image`, a ne `model`.
+
+## Podrijetlo iz AI alata (`data.ai`)
+
+Odluka vlasnika: nastavnik uz crtež vidi i upit koji je složio Studio, a student prije slanja vidi što je uključeno. Ovdje piše što sučelje Ducture čita i prikazuje te što ne smije zaključiti. Točke označene s „prijedlog Studija” nisu dio te odluke i o njima odlučuje repozitorij Ducture.
+
+Putanja je `blocks[].data.ai` u pročitanom paketu (`readPackage`), a pojavljuje se na blokovima vrste `image`, `sketch` i `model`. To je popis zapisa, po jedan za svaki umetnuti crtež:
+
+| Polje | Vrsta | Granica | Značenje |
+| --- | --- | --- | --- |
+| `ai` | popis, po izboru | najmanje 1 zapis; slika cijelog platna može ih imati više, bez zajamčene gornje granice | nema ga ako blok nema takav crtež |
+| `ai[].tool` | tekst, obavezno | 1 do 60 znakova | naziv alata koji je student upisao |
+| `ai[].at` | tekst, obavezno | ISO 8601 u UTC-u, npr. `2026-12-22T10:15:00.000Z` | vrijeme umetanja prema satu studentova uređaja |
+| `ai[].prompt` | tekst, po izboru | do 12.000 znakova, s prijelomima retka | upit koji je složio Studio, s opisom koji je napisao student; ako je kopiran i upit za ispravak, slijedi iza retka `---` |
+
+Znakovi se broje kao `String.length` u JavaScriptu. Ostala polja u zapisu primatelj zanemaruje. Skica nastala od platna s više takvih crteža ima jedan zapis: nazivi alata odvojeni su zarezom, a upiti retkom `---`, svaki skraćen na granicu iz tablice. Ako u bloku postoji i `data.source.ai`, to je unutarnji zapis Studija i ne čita se.
+
+U prikazu za nastavnika i u onome što student vidi prije predaje:
+
+1. Uz blok piše „navedeno: iz AI alata”, zatim naziv alata i vrijeme. Oznaka se ne skriva i ne preoblikuje u tvrdnju da je nešto otkriveno, potvrđeno ili provjereno: to je izjava studenta.
+2. Upit je dostupan uz oznaku, npr. u sklopivom dijelu „Upit koji je složio Studio”. Prijedlog Studija: ako `prompt` nedostaje, piše „Upit nije sačuvan.”
+3. Student prije predaje vidi da su naziv alata, vrijeme i upit uključeni i može ih pročitati.
+4. `tool` i `prompt` su nepouzdan tekst. Prikazuju se samo kao običan tekst (`textContent` ili jednakovrijedno), s očuvanim prijelomima retka: bez HTML-a, Markdowna i pretvaranja u poveznice. Ne izvršavaju se i ne šalju AI alatu kao uputa.
+5. Paket ne mora potjecati iz Studija. `readPackage` provjerava otisak i oblik bloka, ali ne i sadržaj `data`, pa primatelj sam provjerava vrste i granice iz tablice. Zapis koji ih ne ispunjava ne prikazuje se kao ispravan. Prijedlog Studija: uz blok piše da podatak o AI alatu nije čitljiv, a blok se i dalje može uvesti.
+
+Otvoreno pitanje za repozitorij Ducture: treba li podatak iz `data.ai` biti i na potvrdi predaje. Potvrda je ondje potpisan dokaz s vlastitim pravilima. Prijedlog Studija je da se podatak prikaže i ondje, ali Studio to ne traži.
+
+Stariji paketi nemaju `data.ai`. Tada se ne prikazuje ništa: izostanak polja ne znači da AI alat nije korišten. Naziv bloka (`title`, do 200 znakova) i sama slika nose „navedeno: iz AI alata” i naziv alata i kad primatelj polje ne poznaje, ali ne nose upit. Naziv je zato samo pomoć za čitanje; podrijetlo se čita iz `data.ai`, a ne iz naziva.
 
 ## Oznaka bloka i duplikati
 
