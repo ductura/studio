@@ -36,6 +36,7 @@ const SHELL = [
   'js/mesh.js',
   'js/media.js',
   'js/design.js',
+  'js/dxf.js',
   'js/ink.js',
   'js/example.js',
   'js/word.js',

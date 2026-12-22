@@ -395,8 +395,11 @@ function exportNote(){
  }
  if(!item&&['tech','arch'].includes(doc.studio)&&Papers.strokes(source,screenSheet()).length){
    const n=screenSheet();
-   if(Papers.strokes(source,n).some(s=>s.tool==='eraser'))el('small','Nakon uporabe gumice dostupan je samo izvoz crteža kao PNG. SVG bi zadržao obrisane linije.');
-   else opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
+   if(Papers.strokes(source,n).some(s=>s.tool==='eraser'))el('small','Nakon uporabe gumice dostupan je samo izvoz crteža kao PNG. SVG i DXF bi zadržali obrisane linije.');
+   else{
+     opt('measureSet','Vektorski nacrt (.svg)',doc.studio==='arch'?'Mjerilo 1 : '+(doc.ratio||50):'Veličina u milimetrima',()=>{close();saveVector(source,n);});
+     opt('measureSet','Nacrt za CAD (.dxf)','Stvarne mjere u milimetrima, slojevi i kote'+(doc.studio==='arch'?' · natpisi za 1 : '+(doc.ratio||50):''),()=>{close();saveDxf(source,n);});
+   }
  }
  if(doc.body||doc.strokes.length||doc.edits?.length||doc.board?.length||doc.links?.length||doc.audit?.length){
    opt('lock','Šifrirana kopija (.dkopija)','Zadano: cijeli rad s privatnim komentarima i odvojenim kodom',()=>lockedCopy8(doc),undefined,true);
