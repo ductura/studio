@@ -87,6 +87,18 @@ test('crta | u matrici: jedna po retku, na istom mjestu i s brojevima s obje str
   assert.equal(states(check('matrica', '1 2 | 5; 3 4 | 6', ['1 2|5; 0 -2|-9', '[1 0 | -4; 0 1 | 9/2]'])), 'oo');
 });
 
+test('slova kvadratne formule: vrijednost daje student ili jednadžba, a slovo bez vrijednosti nikad nije pogreška', () => {
+  const D = check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25+24']).lines[0];
+  assert.equal(D.state, 'bad');
+  assert.match(D.counter, /je 1, a desno 49/);
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac=25-24=1']).lines[0].text, /Račun u retku je točan/);
+  assert.match(check('jednadzba', 'x^2-5x+6=0', ['D=b^2-4ac', 'D=49']).lines[1].text, /^D nema tu vrijednost/);
+  for (const line of ['x=-p/2±√(p^2/4-q)=5/2±1/2', 'a+b=5=2+3', 'S=b/a=5', 'm=n=3', 'D=m^2-4n=1=2-1']) assert.equal(states(check('jednadzba', 'x^2-5x+6=0', [line])), 'u', line);
+  const t = Date.now(); // definicije koje se međusobno umnažaju ne smiju narasti
+  check('jednadzba', 'x^2-5x+6=0', ['a=b*b+b', 'b=c*c+c', 'c=d*d+d', 'd=f*f+f', 'f=g*g+g', 'g=h*h+h', 'h=2', 'D=a+b', 'x=a']);
+  assert.ok(Date.now() - t < 5000);
+});
+
 test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   const lost = check('jednadzba', 'x^2=2x', 'x=2').lines[0];
   assert.equal(lost.kind, 'lost');
