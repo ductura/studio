@@ -145,6 +145,8 @@ try {
 
   for (const [oznaka, viewport] of [['mob', { width: 390, height: 844 }], ['desk', { width: 1280, height: 800 }]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    // U WebKitu se Python učeniku ne nudi (test/e2e/python-safari.mjs); ovdje se sklopka podiže da se i dalje provjerava.
+    await ctx.addInitScript(() => { globalThis.ducturaPythonUWebKitu = true; });
     const page = await ctx.newPage(), greske = [];
     page.on('pageerror', (e) => greske.push(String(e)));
     await page.goto(cilj['dist/app']); await page.waitForTimeout(1200);
