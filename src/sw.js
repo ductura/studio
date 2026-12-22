@@ -47,6 +47,9 @@ const SHELL = [
   'js/shelf.js',
   'js/rich13.js',
   'js/sheets-ui.js',
+  'js/stranice.js',
+  'js/pdfuvoz.js',
+  'js/pdfjs.js',
   'js/studies.js',
   'js/desk.js',
   'js/imports.js',
@@ -64,6 +67,8 @@ const SHELL = [
   'js/signals10.js',
   'js/nosaci.js',
   'js/nosacipostupak.js',
+  'js/nosaciplatno.js',
+  'js/nosaciui.js',
   'js/izraz14.js',
   'js/analiza14.js',
   'js/matrice14.js',
@@ -78,6 +83,8 @@ const SHELL = [
   'js/statistika.js',
   'js/tabljezgra.js',
   'js/tablformat.js',
+  'js/tablfunkcije.js',
+  'js/tablxlsx.js',
   'js/bridge10.js',
   'js/revise.js',
   'js/projects10.js',
@@ -174,7 +181,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
         const form = await req.formData();
         let i = 0;
         for (const f of form.getAll('datoteke')) {
-          if (typeof f === 'string' || i >= 5 || f.size > 20000000) continue;
+          if (typeof f === 'string' || i >= 5 || f.size > 50000000) continue;
           await cache.put(new URL('dijeljeno/' + i++, scope).href, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'datoteka') } }));
         }
         const text = ['title', 'text', 'url'].map((k) => form.get(k)).filter((v) => typeof v === 'string' && v).join('\n');
