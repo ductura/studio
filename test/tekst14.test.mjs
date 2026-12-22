@@ -37,6 +37,8 @@ test('tablica: rječnik, inačica 14, tekst za pretragu i Word', async () => {
   assert.equal(Draft.version({ body: '<p>a</p>', edits: [{ add: 'table><tbody><tr>' }] }), 14, 'obrisana tablica ostaje u povijesti');
   assert.equal(Draft.version({ body: '<p>a</p>', edits: [], schemaVersion: 13 }), 13);
   assert.equal(X.versions.bodyText(t), 'Uzorak pH A');
+  // jedan prolaz: ukloniti jednu oznaku ne smije složiti drugu, a zapisani &lt; ostaje tekst
+  for (const [html, plain] of [['<p>a</p><p>b</p>', 'a b'], ['a<b>b</b>c', 'abc'], ['&lt;b&gt; &amp;lt; 1 &lt; 2', '<b> &lt; 1 < 2'], ['<table><tbody><tr><td>x</td><td>y</td></tr></tbody></table>', 'x y'], ['a&#8203;b', 'a b'], ['1 < 2', '1 < 2'], ['', ''], ['<b<p>>x', '>x']]) assert.equal(X.versions.bodyText(html), plain, html);
   const c = (text, head = false) => ({ head, runs: text ? [{ text, b: false, i: false, u: false }] : [] });
   const b = { style: 'table', rows: [[c('Uzorak', true), c('pH', true)], [c('A\nB'), c('')]], runs: [] };
   assert.equal(Draft.plain(b), 'Uzorak\tpH\nA B\t');

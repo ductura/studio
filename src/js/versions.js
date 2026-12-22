@@ -30,9 +30,12 @@ const Versions=(()=>{
  function fold(s){
    return String(s).toLocaleLowerCase('hr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
  }
+ const BLOCK=/^<\/?(?:p|div|br|h[123]|li|blockquote|ul|ol|table|tbody|tr|t[dh])>$/;
  function bodyText(body){
-   return (body||'').replace(/<\/?(?:p|div|br|h[123]|li|blockquote|ul|ol|table|tbody|tr|t[dh])>/g,' ')
-    .replace(/<[^>]*>/g,'').replace(/&#8203;/g,' ').replace(/&gt;/g,'>').replace(/&lt;/g,'<')
+   // Text between the tags is collected in one pass. Removing tags could leave a new one made of the pieces.
+   let out='';
+   for(const [part,text] of (body||'').matchAll(/<[^>]*>|([^<]+|<)/g))out+=text??(BLOCK.test(part)?' ':'');
+   return out.replace(/&#8203;/g,' ').replace(/&gt;/g,'>').replace(/&lt;/g,'<')
     .replace(/&amp;/g,'&').replace(/\s+/gu,' ').trim();
  }
  // Recover a character's position in the canonical markup, then walk edit
