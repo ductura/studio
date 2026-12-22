@@ -41,7 +41,7 @@ jobs:
     name: Preglednik (chromium ${{ matrix.dio }}/3)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35 # apt na GitHubovu računalu zna trajati i 12 minuta
+    timeout-minutes: 35 # uz spore pakete, scripts/paketi.sh
     strategy:
       # Dijelove slaže scripts/e2e.mjs iz naredbe test:e2e; pad jednoga ne smije sakriti ostale.
       fail-fast: false
@@ -58,7 +58,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       # film.mjs mjeri trajanje WebM-a pomoću ffprobe (dio paketa ffmpeg).
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: scripts/paketi.sh sh -c 'apt-get update && apt-get install -y --no-install-recommends ffmpeg'
       - run: npm run build
       - run: node scripts/e2e.mjs ${{ matrix.dio }}/3
 
@@ -67,7 +67,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
     runs-on: ubuntu-24.04
-    timeout-minutes: 35 # apt na GitHubovu računalu zna trajati i 12 minuta
+    timeout-minutes: 35 # uz spore pakete, scripts/paketi.sh
     strategy:
       # Pad jednog motora ili dijela ne smije sakriti ostale. Testovi svakog dijela popisani su u scripts/e2e.mjs (PREGLEDNICI).
       fail-fast: false
@@ -88,7 +88,8 @@ jobs:
       - run: npm ci
       # Samo traženi motor, u inačici koju određuje playwright iz package-lock.json. Playwrightov WebKit na Linuxu nije
       # Safari na iPadu: provjera na uređajima ostaje ručna (docs/PROVJERA-UREDAJI.md).
-      - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
+      - run: scripts/paketi.sh npx --no-install playwright install-deps "$PREGLEDNIK"
+      - run: npx --no-install playwright install "$PREGLEDNIK"
       - run: npm run build
       # Nastavlja se i nakon pada jednog testa, da se u jednom prolazu vide svi padovi; posao na kraju pada.
       - run: node scripts/e2e.mjs --preglednik ${{ matrix.dio }}
