@@ -4,8 +4,14 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+    # ready_for_review pokreće preglednike i bez novog pusha; converted_to_draft otkazuje pokret u tijeku i vraća ci-ok u crveno.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 permissions:
   contents: read
+# Novi pokret istog PR-a otkazuje stari. Svaki commit na mainu ima svoju skupinu, pa se ondje ništa ne otkazuje ni ne istiskuje.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   secret-scan:
     uses: ductura/.github/.github/workflows/secret-scan.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
@@ -28,8 +34,11 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Nacrt PR-a dobiva samo brzu provjeru (secret-scan, dependency-review, test). Preglednici tada ostaju preskočeni,
+  # a ci-ok ih ne dopušta preskočene, pa na nacrtu nije zelen.
   e2e:
     name: Preglednik (chromium ${{ matrix.dio }}/3)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -54,6 +63,7 @@ jobs:
 
   preglednici:
     name: Preglednik (${{ matrix.preglednik }}, ${{ matrix.dio }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
