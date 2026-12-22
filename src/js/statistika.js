@@ -234,9 +234,14 @@ function mountClosed(s,panel){
 function mount(api){
  const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement;if(s.closed)return mountClosed(s,panel);
 const slot=v=>[typeof paperID==='undefined'?'':paperID,s.tab||0,v.name,hash(v.x)].join('\u0000');
-const memo=v=>{const m=memory.get(slot(v));return {choice:null,proven:null,hint:null,mixed:false,...m,cells:new Map(m?.cells),miss:[...m?.miss||[]]};};
+const memo=v=>{
+ const m=memory.get(slot(v)),cells=new Map(m?.cells),noted={};
+ for(const [i,t] of cells){const r=readings(t),how=v.x[i]===r.thousands?'thousands':v.x[i]===r.decimal?'decimal':null,sign=t.includes('.')?'.':',';if(how&&noted[sign]!=='decimal')noted[sign]=how;}
+ return {choice:null,proven:null,hint:null,mixed:false,...m,cells,noted,miss:[...m?.miss||[]]};
+};
 // Nothing is remembered for an empty column.
-const keep=(v,m)=>{const k=slot(v);memory.delete(k);if(v.x.every(a=>a===null))return;memory.set(k,m);if(memory.size>REMEMBERED)memory.delete(memory.keys().next().value);};
+// The columns now in the table are never forgotten.
+const keep=(v,m)=>{const k=slot(v);memory.delete(k);if(v.x.every(a=>a===null))return;memory.set(k,m);if(memory.size<=REMEMBERED)return;const live=new Set(s.vars.map(slot));for(const old of memory.keys()){if(memory.size<=REMEMBERED)break;if(!live.has(old))memory.delete(old);}};
  const tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
  const action=(parent,name,fn,cls='')=>btn(name,fn,'f10action '+cls,parent),row=parent=>el('div','',parent,'f10row');
  const group=(title,parent)=>{const b=el('section','',parent,'statBox');el('h3',title,b);return b;};
@@ -282,12 +287,10 @@ const keep=(v,m)=>{const k=slot(v);memory.delete(k);if(v.x.every(a=>a===null))re
  }
  // The whole column is read the other way: values, declared missing codes and value labels alike.
  function switchTo(v,m,cells,other){
-  const good=()=>v.x.filter(a=>a!==null),automatic=v.level===StatJezgra.levelOf(good());
   const from=other==='thousands'?'decimal':'thousands',map=new Map([...cells.map(q=>q[1]),...m.miss].map(t=>[readings(t)[from],readings(t)[other]])),next=a=>map.has(a)?map.get(a):a;
   for(const [i,t] of cells)v.x[i]=readings(t)[other];
   v.miss=[...new Set(v.miss.map(next))];
   v.labels=v.labels.map(([c,t])=>[next(c),t]).filter(([c],i,all)=>all.findIndex(q=>q[0]===c)===i).sort((p,q)=>p[0]-q[0]);
-  if(automatic&&!v.labels.length)v.level=StatJezgra.levelOf(good());
   keep(v,{...m,choice:other});save('Čitanje brojeva');build();drawReads(v);
  }
  // A single typed value: say how an ambiguous one was read.
@@ -358,8 +361,8 @@ const shown=(v,a,m=memo(v))=>{if(a===null)return '';const label=words&&v.labels.
      e.preventDefault();attempt(()=>{
       const rows=text.split(/\r?\n/).map(r=>r.split('\t')),more=i+rows.length-n;let bad=0,out=0;if(more>0)addRows(more);
       // The pasted column is evidence as a whole, then its cells are read; each column is remembered once.
-      const read=vars().slice(j).map((to,b)=>{const m=memo(to);return Object.assign(m,StatJezgra.cellProve(m,rows.map(r=>r[b]||'')));}),said=new Set();
-      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to){out++;return;}const note=setCell(to,read[b],i+a,q);if(note===false)bad++;else if(note.includes('ne slaže'))said.add(to.name);}));
+      const said=new Set(),read=vars().slice(j).map((to,b)=>{const m=memo(to),was=m.mixed;Object.assign(m,StatJezgra.cellProve(m,rows.map(r=>r[b]||'')));if(m.mixed&&!was)said.add(to.name);return m;});
+      rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to){out++;return;}const note=setCell(to,read[b],i+a,q);if(note===false)bad++;}));
       read.forEach((m,b)=>keep(vars()[j+b],m));
       save('Zalijepljeni podaci');build();
       const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean),clash=said.size?' Provjeri decimalni znak u: '+[...said].join(', ')+'.':'';if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.'+clash);else if(clash)report('Zalijepljeno.'+clash);

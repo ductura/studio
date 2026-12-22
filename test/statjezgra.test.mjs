@@ -343,3 +343,22 @@ test('#178: hrvatska tablica s "3,361" i točkom u drugom stupcu čita zarez kao
   assert.deepEqual(tableOf('a\tb\n3,361\t0.5\n2,100\t12.5'), { x: [[3.361, 2.1], [0.5, 12.5]], doubt: ['a'] });
   assert.deepEqual(tableOf('a;b\n3,361;20.578\n3,5;1.000'), { x: [[3.361, 3.5], [20578, 1000]], doubt: ['b'] });
 });
+
+// #178, četvrti krug: jedan upisani "2,7" je samo naznaka, a dok u stupcu stoji javljeno čitanje istog znaka, novo ga slijedi.
+test('#178: upisani decimalni zarez nije dokaz, a javljeno čitanje vrijedi i za sljedeći upis', () => {
+  const hinted = S.cellRead('2,7', {}).state;
+  assert.deepEqual([hinted.proven ?? null, hinted.hint], [null, 'comma']);
+  assert.equal(S.cellRead('1.850', hinted).open, true, 'naznaka se javlja');
+  const standing = { ...hinted, noted: { '.': 'decimal' } };
+  assert.deepEqual([S.cellRead('1.850', standing).value, S.cellRead('1.850', standing).open], [1.85, true]);
+  // Javljeno čitanje ima prednost i pred kasnijim dokazom, a izbor studenta pred svime.
+  assert.equal(S.cellRead('1.850', { proven: 'comma', noted: { '.': 'decimal' } }).value, 1.85);
+  assert.deepEqual([S.cellRead('1,300', { noted: { ',': 'thousands' } }).value, S.cellRead('1,300', { noted: { ',': 'thousands' } }).open], [1300, true]);
+  assert.equal(S.cellRead('1.850', { choice: 'thousands', noted: { '.': 'decimal' } }).value, 1850);
+  // Uvezeni ili zalijepljeni stupac i "1.234,5" i dalje su dokaz.
+  assert.equal(S.cellProve({}, ['2,7', '3,5']).proven, 'comma');
+  assert.equal(S.cellRead('1.234,5', {}).state.proven, 'comma');
+  for (const m of states) for (const noted of [{ '.': 'decimal' }, { '.': 'thousands', ',': 'thousands' }, { ',': 'decimal' }]) for (const v of [1.234, 1234, -20.578, 0.5]) {
+    assert.equal(S.cellRead(S.cellShow(v, { ...m, noted }), { ...m, noted }).value, v, JSON.stringify([m, noted, v]));
+  }
+});

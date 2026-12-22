@@ -501,21 +501,24 @@ const StatJezgra=(()=>{
  // One typed or pasted cell. State of its column: choice ('decimal'|'thousands', the student's switch), proven ('point'|
  // 'comma', a decimal sign the column itself showed), hint ('comma' from another column), mixed (both signs were seen).
  // A comma before three digits is a decimal unless the student chose thousands, since that is how the app shows numbers.
- // Proof is only ever added: one value never replaces a proven sign or a choice.
- function cellProve(state,texts){
+ // Proof is only ever added: one value never replaces a proven sign or a choice. A single typed decimal comma (typed) is
+ // only a hint. noted {'.'|',': 'decimal'|'thousands'} is how the listed cells of the column stand; a new cell follows them.
+ function cellProve(state,texts,typed=false){
   const next={choice:null,proven:null,hint:null,mixed:false,...state},e=evidence(texts),{point,comma}=e.strong;
   if(!point&&!comma)return next;
+  if(typed&&!point&&!texts.some(t=>/\.\d{3},\d/.test(t))){if(!next.proven)next.hint='comma';return next;}
   if(!next.proven&&!next.mixed){if(point&&comma)next.mixed=true;else next.proven=point?'point':'comma';}
   // A plain decimal comma in a point column is how the app itself writes it; only "1.234,5" contradicts the point.
   else if(next.proven==='comma'?point:next.proven==='point'&&texts.some(t=>/\.\d{3},\d/.test(t)))next.mixed=true;
   return next;
  }
  function cellRead(text,state){
-  const next=cellProve(state,[text]),conflict=next.mixed&&!state?.mixed,q=AMBIGUOUS.exec(tidyNumber(text));
+  const next=cellProve(state,[text],true),conflict=next.mixed&&!state?.mixed,q=AMBIGUOUS.exec(tidyNumber(text));
   if(!q)return {value:number(text),open:false,conflict,state:next};
   const before={choice:null,proven:null,hint:null,mixed:false,...state},point=q[1]==='.';
-  const how=before.choice||(point&&(before.proven||before.hint)==='comma'?'thousands':'decimal');
-  const quiet=!before.choice&&!before.mixed&&(point?!!before.proven:before.proven==='comma');
+  const standing=before.noted?.[q[1]];
+  const how=before.choice||standing||(point&&(before.proven||before.hint)==='comma'?'thousands':'decimal');
+  const quiet=!before.choice&&!standing&&!before.mixed&&(point?!!before.proven:before.proven==='comma');
   return {value:number(text,how),open:!quiet,conflict,state:next};
  }
  // What the app shows: the decimal comma, with one more zero where the column would read it back differently.

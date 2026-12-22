@@ -45,7 +45,7 @@ await paste('x\n1.250'); await press('Čitaj cijeli stupac kao tisuće (1250)');
 await paste('a\tb\n1,250\t0,125\n2,400\t0,5\n1,250\t1,5'); await press('Zamijeni podatke'); assert.deepEqual(await values(0), [1.25, 2.4, 1.25]);
 const miss = box.getByLabel(/bez odgovora/); await miss.fill('2,400'); await miss.press('Tab');
 const first = () => page.evaluate(() => doc.strokes.filter((s) => s.media?.mode === 'stats').at(-1).media.state.vars[0]);
-await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual([(await first()).x, (await first()).miss, (await first()).level], [[1250, 2400, 1250], [2400], 0]);
+await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual([(await first()).x, (await first()).miss, (await first()).level], [[1250, 2400, 1250], [2400], 2], 'prebacivanje u tablici ne spušta omjernu razinu');
 assert.match(await page.evaluate(() => document.activeElement.textContent), /Čitaj cijeli stupac kao decimalne/, 'fokus ostaje na gumbu');
 // Poništavanje vraća i čitanje i gumb.
 await press('Poništi promjenu'); assert.deepEqual((await first()).x, [1.25, 2.4, 1.25]); await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual((await first()).x, [1250, 2400, 1250]);
@@ -89,35 +89,50 @@ const codes = box.getByLabel(/bez odgovora/);
 await codes.fill('9999'); await codes.press('Tab'); await codes.fill((await codes.inputValue()) + '; 99'); await codes.press('Tab');
 assert.deepEqual((await first()).miss, [9999, 99]);
 
+// Četvrti krug: ispravak u "2,7" ne pretvara sljedeći "1.850" tiho u tisuće, ni uvozom ni rukom.
+await blank(); await paste('rt\n1.250\n2.718\n1.900'); await press('Zamijeni podatke');
+const rt = async (row, text) => { const f = box.getByLabel('rt, redak ' + row, { exact: true }); await f.fill(text); await f.press('Tab'); };
+await rt(2, '2,7'); await rt(3, '1.850'); assert.deepEqual(await values(0), [1.25, 2.7, 1.85]);
+assert.match(await box.innerText(), /„1\.850” je pročitano kao 1,85/);
+assert.deepEqual(await one(['1.250', '0,5', '1.850']), [1.25, 0.5, 1.85]);
+
 // Nasumični nizovi upisa, lijepljenja, brisanja, izbora i poništavanja prema jednostavnom modelu.
 const ambiguous = /^[1-9]\d{0,2}([.,])\d{3}$/, as = (t, how) => Number(how === 'thousands' ? t.replace(/[.,]/, '') : t.replace(',', '.'));
 const plainNumber = (t) => Number(/^\d{1,3}(\.\d{3})+,\d+$/.test(t) ? t.replaceAll('.', '').replace(',', '.') : t.replace(',', '.'));
-const prove = (m, texts) => {
+const prove = (m, texts, typed = false) => {
   const point = texts.some((t) => /^\d*\.\d+$/.test(t) && !ambiguous.test(t)), grouped = texts.some((t) => /\.\d{3},\d/.test(t));
   const comma = grouped || texts.some((t) => /^\d*,\d+$/.test(t) && !ambiguous.test(t));
   if (!point && !comma) return;
+  if (typed && !point && !grouped) { if (!m.proven) m.hint = 'comma'; return; }
   if (!m.proven && !m.mixed) { if (point && comma) m.mixed = true; else m.proven = point ? 'point' : 'comma'; }
   else if (m.proven === 'comma' ? point : m.proven === 'point' && grouped) m.mixed = true;
 };
-const put1 = (m, i, t) => {
+// Kako stoje javljena čitanja istog znaka.
+const standing = (m, sign) => {
+  const read = [...m.cells].filter(([, t]) => ambiguous.exec(t)[1] === sign).map(([i, t]) => m.x[i] === as(t, 'thousands') ? 'thousands' : m.x[i] === as(t, 'decimal') ? 'decimal' : null).filter(Boolean);
+  return read.includes('decimal') ? 'decimal' : read[0];
+};
+const put1 = (m, i, t, note) => {
+  const q = ambiguous.exec(t), held = q && (note || standing(m, q[1]));
   m.cells.delete(i);
   if (t === '') { m.x[i] = null; return; }
-  const q = ambiguous.exec(t);
-  if (!q) { m.x[i] = plainNumber(t); prove(m, [t]); return; }
-  const point = q[1] === '.', how = m.choice || (point && m.proven === 'comma' ? 'thousands' : 'decimal');
-  if (m.choice || m.mixed || (point ? !m.proven : m.proven !== 'comma')) m.cells.set(i, t);
+  if (!q) { m.x[i] = plainNumber(t); prove(m, [t], true); return; }
+  const point = q[1] === '.', how = m.choice || held || (point && (m.proven || m.hint) === 'comma' ? 'thousands' : 'decimal');
+  // Nijedno tiho čitanje suprotno javljenom koje još stoji.
+  if (held && !m.choice) assert.equal(how, held);
+  if (m.choice || held || m.mixed || (point ? !m.proven : m.proven !== 'comma')) m.cells.set(i, t);
   m.x[i] = as(t, how);
 };
-const fresh = () => ({ x: Array(10).fill(null), choice: null, proven: null, mixed: false, cells: new Map() });
+const fresh = () => ({ x: Array(10).fill(null), choice: null, proven: null, hint: null, mixed: false, cells: new Map() });
 const copy = (m) => ({ ...m, x: [...m.x], cells: new Map(m.cells) });
 const tokens = ['', '7', '0.5', '0,5', '1.234', '1,234', '2.500', '1,235', '1.234,5', '12,50'];
 const now = async () => (await first()).x;
 let seed = +process.env.SEED || 7; const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
 for (let run = 0; run < 6; run++) {
-  await blank(); let m = fresh(); const memory = new Map(), log = [];
+  await blank(); let m = fresh(); const memory = new Map(), log = [], table = () => page.evaluate(() => doc.strokes.filter((s) => s.media?.mode === 'stats').at(-1).media.state.tab), tab = await table();
   const remember = () => { if (m.x.every((v) => v === null)) m = fresh(); else memory.set(JSON.stringify(m.x), copy(m)); };
   for (let step = 0; step < 14; step++) {
-    const op = pick(10);
+    const op = pick(11);
     if (op < 6) {
       const i = pick(4), t = tokens[pick(tokens.length)], shown = await cell(1, i + 1).inputValue();
       log.push(`upis ${i + 1} „${t}”`); await type1cell(i + 1, t); if (t !== shown) put1(m, i, t);
@@ -125,7 +140,8 @@ for (let run = 0; run < 6; run++) {
       const block = [tokens[1 + pick(tokens.length - 1)], tokens[1 + pick(tokens.length - 1)]];
       log.push('lijepljenje ' + block.join(' | '));
       await cell(1, 1).evaluate((e, text) => { const t = new DataTransfer(); t.setData('text/plain', text); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); }, block.join('\n') + '\n');
-      prove(m, block); block.forEach((t, i) => put1(m, i, t));
+      const notes = { '.': standing(m, '.'), ',': standing(m, ',') };
+      prove(m, block); block.forEach((t, i) => put1(m, i, t, ambiguous.test(t) ? notes[ambiguous.exec(t)[1]] : undefined));
     } else if (op === 7 || op === 8) {
       const b = box.getByRole('button', { name: /^Čitaj cijeli stupac/ });
       const listed = [...m.cells].filter(([i, t]) => [as(t, 'decimal'), as(t, 'thousands')].includes(m.x[i])).sort((a, c) => a[0] - c[0]);
@@ -137,9 +153,11 @@ for (let run = 0; run < 6; run++) {
       for (const [k, text] of listed) m.x[k] = as(text, other);
       m.choice = other;
     } else {
-      const undo = box.getByRole('button', { name: 'Poništi promjenu', exact: true });
+      const undo = box.getByRole('button', { name: op === 9 ? 'Poništi promjenu' : 'Ponovi promjenu', exact: true });
       if (await undo.isDisabled()) continue;
-      const before = JSON.stringify(m.x); log.push('poništi'); await undo.click();
+      const before = JSON.stringify(m.x); log.push(op === 9 ? 'poništi' : 'ponovi'); await undo.click();
+      // Koraci ostaju unutar ove tablice.
+      if (await table() !== tab) { log.pop(); await box.getByRole('button', { name: op === 9 ? 'Ponovi promjenu' : 'Poništi promjenu', exact: true }).click(); continue; }
       const x = await now(), key = JSON.stringify(x);
       if (key !== before) m = x.every((v) => v === null) ? fresh() : copy(memory.get(key) || { ...fresh(), x });
     }
