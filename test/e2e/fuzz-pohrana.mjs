@@ -292,7 +292,12 @@ async function run(browser, url, ops, log = () => {}) {
     else {
       // page.reload() can miss the navigation when the app asks "unsaved work, leave?", so reload from inside the page.
       await page.evaluate(() => { window.__stale = true; setTimeout(() => location.reload(), 0); });
-      await page.waitForFunction(() => !window.__stale && typeof storage11 !== 'undefined' && storage11.status !== 'loading' && typeof __view === 'function');
+      await page.waitForFunction(() => !window.__stale && typeof storage11 !== 'undefined' && storage11.status !== 'loading' && typeof __view === 'function').catch(async () => {
+        // Seen rarely with two tabs in headless Chromium: the old page stays and no navigation commits. Said out loud, then retried.
+        console.log(`step ${step}: reload did not happen, opening the address again`);
+        await page.goto(url);
+        await ready(page);
+      });
       await page.evaluate(() => navigator.serviceWorker.ready.then(() => null));
     }
     await page.evaluate((q) => { window.__quota = q; }, quota);
