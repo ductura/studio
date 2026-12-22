@@ -17,7 +17,7 @@ const server = await serve();
 const app = server.url + 'index.html';
 const chromium = PREGLEDNIK === 'chromium';
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
-const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'stats'];
+const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'stats', 'diagrams'];
 let failed = 0;
 console.log(PREGLEDNIK, browser.version());
 

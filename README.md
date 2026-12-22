@@ -1,6 +1,6 @@
 # Ductura Studio
 
-Lokalna bilježnica za skice: crtanje olovkom i rukopis na tabletu, tekst, modeli i četrnaest specijaliziranih studija na mobitelu, tabletu i računalu. Sve ostaje na studentovu uređaju. Bez prijave, bez poslužitelja.
+Lokalna bilježnica za skice: crtanje olovkom i rukopis na tabletu, tekst, modeli i petnaest specijaliziranih studija na mobitelu, tabletu i računalu. Sve ostaje na studentovu uređaju. Bez prijave, bez poslužitelja.
 
 S glavnom Ducturom spaja se samo kad student sam izveze paket `.ductura` i uveze ga u svoj rad. Zadatak i arhitektura: [STUDIO-V12-CONNECT.md](https://github.com/ductura/.github/blob/main/docs/plan/STUDIO-V12-CONNECT.md).
 
