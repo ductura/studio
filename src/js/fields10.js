@@ -224,8 +224,11 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
   ploca?.ugasi();panel.replaceChildren();tools.replaceChildren();
   const tabs=select('Datoteka',s.files.map(f=>f.name),s.i,i=>{s.i=i;commit('Odabir datoteke');build();},tools);
   action(tools,'Nova datoteka',()=>add({name:slobodno('kod'+(s.files.length+1)+(/\.\w{1,8}$/.exec(s.files[s.i].name)?.[0]||'.py')),body:'',line:0})).disabled=s.files.length>=12;
-  select('Primjer',['Odaberi…',...PySucelje.PRIMJERI.map(p=>p.n)],0,i=>{if(!i)return;const p=PySucelje.PRIMJERI[i-1];add({name:slobodno(p.f),body:p.b,line:0});},tools).disabled=s.files.length>=12;
-  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>{tabs.options[s.i].textContent=f.name||'—';ploca?.promjena();ploca?.gumbi();});
+  select('Primjer',['Odaberi…',...PySucelje.PRIMJERI.map(p=>p.n)],0,i=>{if(!i)return;const p=PySucelje.PRIMJERI[i-1],uz=(p.d||[]).filter(([n])=>!s.files.some(f=>f.name===n));
+   if(s.files.length+uz.length>=12){report('Za ovaj primjer treba '+(uz.length+1)+' slobodna mjesta od 12.');build();return;}
+   for(const [name,body] of uz)s.files.push({name,body,line:0});
+   add({name:slobodno(p.f),body:p.b,line:0});},tools).disabled=s.files.length>=12;
+  const f=s.files[s.i];title('Naziv datoteke',f,'name',55,()=>{tabs.options[s.i].textContent=f.name||'—';ploca?.promjena();ploca?.osvjezi();});
   const area=el('textarea','',panel,'f10code');
   area.value=f.body;area.maxLength=50000;area.wrap='off';area.autocorrect='off';area.autocapitalize='off';area.autocomplete='off';area.spellcheck=false;area.setAttribute('aria-label','Izvorni kod');
   const sync=e=>{
@@ -248,7 +251,7 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
     area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();syncScroll();
    }
   };
-  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
+  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.mjs,.csv,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
   entry.onchange=async()=>{
    try{const file=entry.files[0];if(!file)return;if(file.size>200000)throw Error();
     const body=(await file.text()).replace(/\r\n?/g,'\n');

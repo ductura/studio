@@ -52,6 +52,12 @@ Kako je provedeno (`src/js/py-pokretac.js`):
 
 Kod je tekst Blob radnika, a ne niz predan `eval`-u. Beskonačna petlja ne blokira stranicu, a Zaustavi gasi radnik (`terminate`). `prompt()` u radniku ne postoji, a čekanje unosa traži zajedničku memoriju i zaglavlja koja GitHub Pages ne šalje. Zato se na unos radnik ugasi, a program ponovi od početka s dosadašnjim odgovorima i istim slučajnim brojevima. Program koji ovisi o točnom vremenu pri ponavljanju se može ponašati drukčije.
 
+## SQL
+
+`src/js/py-dodaci.js` je jedini popis dodataka (inačica, veličina, SHA-256, izvor). `scripts/dodaci.mjs` po njemu preuzima datoteke pri buildu, a aplikacija po njemu provjerava preuzeto. Ako build nema mrežu, dodataka nema i aplikacija to javlja; u CI-ju je to pogreška.
+
+SQLite radi u istom, jednako zaštićenom radniku. Baza se gradi iznova pri svakom pokretanju: svaka datoteka `.csv` projekta postaje tablica istog imena, zatim se izvršavaju naredbe skripte. Tako je rezultat uvijek posljedica datoteka koje se vide i ništa se ne sprema sa strane. Vanjski ključevi se provjeravaju (`PRAGMA foreign_keys=ON`; SQLite ih inače ne provjerava). Uz tablicu se prikazuje najviše 200 redaka i stvarni ukupni broj. Razdjelnik CSV-a prepoznaje se iz zaglavlja, a decimalni zarez vrijedi kad zarez nije razdjelnik.
+
 ## iPhone i iPad
 
 Safari ne objavljuje granicu memorije po kartici i gasi karticu koja je prijeđe. JavaScript i SQL nemaju osjetan trošak. Python s paketima treba stotine megabajta, pa je na starijim uređajima rizičan i mora ostati neobavezan. Provjera na stvarnom iPhoneu i iPadu nije napravljena.

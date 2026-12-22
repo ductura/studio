@@ -65,3 +65,35 @@ test('sazmi: ograničen ispis, pogreška ostaje, tablica skraćena uz pravi broj
   assert.deepEqual(plain(S.redci(t)[0]), ['h', '#']);
   assert.deepEqual(plain(S.dijelovi({ p: [['o', 1], 'x', ['t', ['a'], [[1]]], ['g', 'x'], ['e', 'da']] })), [['e', 'da']]);
 });
+
+// Očekivano iz Pythonova modula csv (Python 3) nad istim tekstom; vrste i pretvorba brojeva su pravilo ovog uvoza.
+test('CSV u tablicu: navodnici, razdjelnici, decimalni zarez, vodeća nula i prazno polje', () => {
+  const t = plain(P.csv('\uFEFFa;b;c\r\n"x;1";"re""k";3,5\r\n"dva\nreda";007;4\r\n;;\r\n', 'moja tablica 1.csv'));
+  assert.equal(t.ime, 'moja_tablica_1');
+  assert.deepEqual(t.stupci, ['a', 'b', 'c']); assert.deepEqual(t.vrste, ['TEXT', 'TEXT', 'REAL']);
+  assert.deepEqual(t.redci, [['x;1', 're"k', 3.5], ['dva\nreda', '007', 4], [null, null, null]]);
+  const z = plain(P.csv('n,m,M\n1,"2,5",0.5\n-3,x,1e3', 'z.csv'));
+  assert.deepEqual(z.stupci, ['n', 'm', 'M_2']); assert.deepEqual(z.vrste, ['INTEGER', 'TEXT', 'REAL']);
+  assert.deepEqual(z.redci, [[1, '2,5', 0.5], [-3, 'x', 1000]]);
+  assert.deepEqual(plain(P.csv('oib\n12345678901234567890', 'o.csv')).vrste, ['REAL'], 'preko 15 znamenki nije cijeli broj');
+  assert.throws(() => P.csv('a,b\n1,2,3', 'k.csv'), /k\.csv, 2\. zapis ima više polja/);
+  assert.throws(() => P.csv('a\n"x', 'k.csv'), /završni navodnik/);
+});
+
+test('dodaci: svaki ima otisak, veličinu i izvor s inačicom; veličina na gumbu je zbroj', () => {
+  const D = M['py-dodaci'];
+  for (const [k, d] of Object.entries(D.POPIS)) {
+    assert.match(k, /^[a-z]+$/, 'bez crtice: predmemorije dodataka brišu se po prefiksu');
+    for (const f of d.datoteke) {
+      assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(Number.isInteger(f.bajtova) && f.bajtova > 0);
+      assert.ok(f.izvor.startsWith('https://cdn.jsdelivr.net/') && f.izvor.includes(d.inacica), f.izvor);
+    }
+  }
+  assert.equal(D.bajtova('sql'), 63692 + 688280); assert.equal(D.velicina('sql'), '0,75 MB');
+});
+
+test('dodaci u buildu: datoteka s krivim otiskom ili veličinom ruši preuzimanje', async () => {
+  const { preuzmi, spremne } = await import('../scripts/dodaci.mjs');
+  if (spremne().length) return; // već preuzeto i provjereno; otisak provjerava spremne()
+  await assert.rejects(preuzmi(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })), /ne podudara/);
+});

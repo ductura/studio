@@ -21,7 +21,7 @@ const cilj = { 'dist/app': `http://127.0.0.1:${port}/index.html`, samostalni: pa
 // Pokreni tekst kroz isti PyPokretac kao sučelje i vrati događaje.
 const izvrsi = (page, kod, opcije = {}) => page.evaluate(([kod, opcije]) => new Promise((gotovo) => {
   const d = [];
-  const r = PyPokretac.pokreni({ kod, ...opcije, na: (x) => { d.push(x); if (!['ispis', 'tablica', 'skraceno'].includes(x.t)) gotovo(d); } });
+  const r = PyPokretac.pokreni({ kod, ...opcije, na: (x) => { d.push(x); if (!['ispis', 'tablica', 'slika', 'skraceno', 'spremno'].includes(x.t)) gotovo(d); } });
   setTimeout(() => { r.zaustavi(); d.push({ t: 'istek' }); gotovo(d); }, opcije.istek || 8000);
 }), [kod, opcije]);
 const tekst = (d) => d.filter((x) => x.t === 'ispis').map((x) => x.s).join('\n');
@@ -148,7 +148,7 @@ try {
     const kod = page.getByLabel('Izvorni kod'), stanje = page.locator('.pyStanje'), ispis = page.locator('.pyIspis');
     await kod.waitFor();
     const zadnje = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
-    assert.ok(await gumb('Pokreni').isDisabled(), 'za .py se ne nudi pokretanje');
+    assert.ok(await gumb('Pokreni').isDisabled(), 'za .py bez dodatka se ne nudi pokretanje');
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(100); };
 
     // Otvaranje tuđeg ili spremljenog koda nikad ne pokreće ništa.
@@ -204,6 +204,50 @@ try {
     await page.screenshot({ path: join(out, `pokretanje_${oznaka}_pogreska.png`) });
     await gumb('Prikaži redak 3').click();
     assert.equal(await page.evaluate(() => { const a = document.activeElement; return a.value.slice(a.selectionStart, a.selectionEnd); }), 'console.log(a.lenght.toFixed(1));');
+
+    // SQL: dodatak se preuzima samo na klik, s vlastite adrese; zatim radi bez mreže.
+    // Očekivani redci izračunati su Pythonovim modulom sqlite3 (SQLite 3.53.1) nad istim podacima.
+    const zahtjevi = []; page.on('request', (r) => { if (!r.url().startsWith('blob:')) zahtjevi.push(new URL(r.url()).pathname); });
+    await primjer('SQL: upiti nad CSV datotekama');
+    const preuzmi = page.getByRole('button', { name: 'Preuzmi dodatak SQL (0,75 MB)' });
+    await preuzmi.waitFor(); assert.ok(await gumb('Pokreni').isDisabled());
+    assert.deepEqual(zahtjevi, [], 'bez klika nema zahtjeva');
+    await page.screenshot({ path: join(out, `pokretanje_${oznaka}_dodatak.png`) });
+    // Izmijenjena datoteka se odbija i ništa se ne sprema. (WebKit ne presreće zahtjeve uz service worker.)
+    if (ime !== 'webkit') {
+      await page.route('**/dodaci/**/*.js', (r) => r.fulfill({ body: 'x'.repeat(63692) }));
+      await preuzmi.click(); await page.waitForFunction(() => /nije očekivana/.test(document.querySelector('.pyStanje').textContent));
+      assert.equal(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ductura-dodatak-')).length), 0);
+      await page.unroute('**/dodaci/**/*.js');
+    }
+    zahtjevi.length = 0;
+    await preuzmi.click(); await gumb('Ukloni dodatak').waitFor();
+    assert.deepEqual(zahtjevi, ['/dodaci/sql/1.17.0/sql-wasm.js', '/dodaci/sql/1.17.0/sql-wasm.wasm']);
+    // Playwrightov WebKit bez mreže ne učitava ni Blob radnik; tamo je dokaz prazan popis zahtjeva na kraju.
+    if (ime !== 'webkit') await ctx.setOffline(true);
+    zahtjevi.length = 0;
+    await gumb('Pokreni').click(); await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent));
+    const tablice = await page.evaluate(() => [...document.querySelectorAll('.pyTablica table')].map((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.textContent).join('|'))));
+    assert.deepEqual(tablice, [
+      ['id|ime|smjer', '1|Ana|Informatika', '2|Borna|Informatika', '3|Cvita|Matematika', '4|Dino|Matematika', '5|Ema|Fizika'],
+      ['smjer|ispita|prosjek', 'Informatika|3|4', 'Matematika|3|3.67'], ['ime', 'Ema']]);
+    await page.screenshot({ path: join(out, `pokretanje_${oznaka}_sql.png`) });
+    await kod.fill('CREATE TABLE a(x INTEGER PRIMARY KEY);\nINSERT INTO a VALUES (1),(2);\n-- komentar\nSELECT x\n  FORM a;');
+    await gumb('Pokreni').click(); await page.locator('.pyGreska strong').waitFor();
+    assert.match(await page.locator('.pyGreska').innerText(), /^Redak 5: SQL: near "a"|^Redak 5: SQL: near "FORM"/);
+    assert.match(await ispis.innerText(), /INSERT · promijenjeno redaka: 2/);
+    await kod.fill('INSERT INTO ispiti VALUES (9,"x",1,2);\nSELECT * FROM nema;');
+    await gumb('Pokreni').click(); await page.waitForFunction(() => /^Redak 2/.test(document.querySelector('.pyGreska').textContent));
+    assert.match(await page.locator('.pyGreska').innerText(), /^Redak 2: SQL: no such table: nema\s+Tablica nema ne postoji/);
+    // Beskonačan upit se može zaustaviti.
+    await kod.fill('WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n) SELECT COUNT(*) FROM n;');
+    await gumb('Pokreni').click(); await page.waitForTimeout(800); assert.match(await stanje.innerText(), /^Radi/); await gumb('Zaustavi').click();
+    assert.equal(await stanje.innerText(), 'Zaustavljeno');
+    assert.deepEqual(zahtjevi, [], 'nakon preuzimanja nema zahtjeva');
+    await ctx.setOffline(false);
+    await gumb('Ukloni dodatak').click(); await preuzmi.waitFor();
+    assert.equal(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ductura-dodatak-')).length), 0);
+    await primjer('Prosjek i najveća vrijednost'); await page.waitForFunction(() => !document.querySelector('.pyPokreni').disabled);
 
     // Zatvaranje studija gasi program; spremljeni rad se otvara s ispisom, bez novog radnika.
     await kod.fill('console.log("ostaje");'); await gumb('Pokreni').click();

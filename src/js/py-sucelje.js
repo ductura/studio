@@ -8,6 +8,8 @@ const PySucelje=(()=>{
   {n:'Prosjek i najveća vrijednost',f:'prosjek.js',b:'// Primjer s izmišljenim mjerenjima temperature (°C).\nconst mjerenja = [18.2, 19.5, 21.1, 20.4, 17.8];\n\nlet zbroj = 0;\nfor (const t of mjerenja) {\n  zbroj += t;\n}\nconst prosjek = zbroj / mjerenja.length;\n\nconsole.log("Broj mjerenja:", mjerenja.length);\nconsole.log("Prosjek:", prosjek.toFixed(2));\nconsole.log("Najveća:", Math.max(...mjerenja));\n\n// Zadatak: ispiši i koliko je mjerenja iznad prosjeka.\n'},
   {n:'Pogodi broj (unos)',f:'pogodi.js',b:'// prompt() traži unos ispod koda.\nconst tajni = 1 + Math.floor(Math.random() * 20);\nlet pokusaj = 0, broj;\n\ndo {\n  broj = Number(prompt("Pogodi broj od 1 do 20:"));\n  pokusaj++;\n  if (broj < tajni) console.log("Veći je.");\n  if (broj > tajni) console.log("Manji je.");\n} while (broj !== tajni && pokusaj < 6);\n\nconsole.log(broj === tajni ? "Točno!" : "Bio je " + tajni);\n\n// Zadatak: ispiši i broj pokušaja.\n'},
   {n:'Sortiranje i tablica',f:'sortiranje.js',b:'// Sortiranje umetanjem i prikaz koraka u tablici.\nconst niz = [7, 3, 9, 1, 5];\nconst koraci = [];\n\nfor (let i = 1; i < niz.length; i++) {\n  const x = niz[i];\n  let j = i - 1;\n  while (j >= 0 && niz[j] > x) {\n    niz[j + 1] = niz[j];\n    j--;\n  }\n  niz[j + 1] = x;\n  koraci.push({ korak: i, umetnuto: x, niz: niz.join(" ") });\n}\n\nconsole.table(koraci);\n\n// Zadatak: prebroji usporedbe i dodaj ih u tablicu.\n'},
+  {n:'SQL: upiti nad CSV datotekama',f:'upiti.sql',b:"-- Primjer s izmišljenim podacima. Tablice nastaju iz datoteka studenti.csv i ispiti.csv.\nSELECT * FROM studenti;\n\n-- Prosjek po smjeru\nSELECT s.smjer, COUNT(*) AS ispita, ROUND(AVG(i.ocjena), 2) AS prosjek\nFROM studenti s\nJOIN ispiti i ON i.student_id = s.id\nGROUP BY s.smjer\nORDER BY prosjek DESC;\n\n-- Tko još nema nijedan ispit?\nSELECT s.ime\nFROM studenti s\nLEFT JOIN ispiti i ON i.student_id = s.id\nWHERE i.student_id IS NULL;\n\n-- Zadatak: ispiši studente koji su učili više od 30 sati za neki predmet.\n",d:[['studenti.csv',"id;ime;smjer\n1;Ana;Informatika\n2;Borna;Informatika\n3;Cvita;Matematika\n4;Dino;Matematika\n5;Ema;Fizika\n"],['ispiti.csv',"student_id;predmet;ocjena;sati\n1;Baze podataka;5;42,5\n1;Statistika;4;30\n2;Baze podataka;3;25,5\n3;Statistika;5;38\n3;Baze podataka;4;33\n4;Statistika;2;12\n"]]},
+  {n:'SQL: vlastita baza',f:'baza.sql',b:"-- Primjer s izmišljenim podacima. Baza se gradi iznova pri svakom pokretanju.\nCREATE TABLE autori (\n  id INTEGER PRIMARY KEY,\n  ime TEXT NOT NULL\n);\nCREATE TABLE knjige (\n  id INTEGER PRIMARY KEY,\n  naslov TEXT NOT NULL,\n  godina INTEGER,\n  autor_id INTEGER REFERENCES autori(id)\n);\n\nINSERT INTO autori VALUES (1, 'Iva Primjer'), (2, 'Marko Uzorak');\nINSERT INTO knjige (naslov, godina, autor_id) VALUES\n  ('Prva zbirka', 2011, 1),\n  ('Druga zbirka', 2016, 1),\n  ('Vodič', 2020, 2);\n\nSELECT a.ime, COUNT(*) AS knjiga, MAX(k.godina) AS zadnja\nFROM autori a\nJOIN knjige k ON k.autor_id = a.id\nGROUP BY a.id\nORDER BY knjiga DESC;\n\n-- Zadatak: dodaj knjigu autora koji ne postoji i objasni poruku.\n"},
  ];
  // Spremljeno (moguće tuđe ili novije) u poznat oblik; nepoznati dijelovi se preskaču.
  const valjan=o=>o===undefined||!!o&&typeof o==='object'&&typeof o.f==='string'&&o.f.length<=55&&Array.isArray(o.p)&&JSON.stringify(o).length<=GRANICA.sve;
@@ -49,15 +51,45 @@ const PySucelje=(()=>{
   const natpis=el('label','',unos),pitanje=el('span','',natpis),upis=el('input','',natpis);
   upis.type='text';upis.autocomplete='off';upis.autocapitalize='off';upis.spellcheck=false;upis.maxLength=2000;
   const potvrdi=btn('Unesi',()=>{},'f10action',unos);potvrdi.type='submit';
+  const dodatak=el('div','',panel,'pyDodatak');dodatak.hidden=true;
   const ispis=el('div','',panel,'pyIspis');ispis.tabIndex=0;ispis.setAttribute('role','region');ispis.setAttribute('aria-label','Ispis programa');
   const greska=el('div','',panel,'pyGreska');greska.hidden=true;greska.setAttribute('role','alert');
-  let posao=null,p=[],cekaPrikaz=[],okvir=0,sat=0,pocetak=0,ulaz=null;
+  let posao=null,p=[],cekaPrikaz=[],okvir=0,sat=0,pocetak=0,ulaz=null,ima=true,prijenos=null,ugasen=false;
   const radi=()=>!!posao;
   function gumbi(){
    const moze=!!PyPokretac.jezik(datoteka().name);
-   pokreni.disabled=!moze||radi();stani.disabled=!radi()&&unos.hidden;
-   if(!radi()&&unos.hidden&&!moze)stanje.textContent='Pokretanje radi za datoteke .js. Ostale možeš uređivati.';
+   pokreni.disabled=!moze||radi()||!ima;stani.disabled=!radi()&&unos.hidden;
+   if(!radi()&&unos.hidden&&!moze)stanje.textContent='Pokretanje radi za datoteke .js i .sql. Ostale možeš uređivati.';
    else if(!radi()&&unos.hidden&&/^Pokretanje/.test(stanje.textContent))stanje.textContent='';
+  }
+  // Jezik koji traži dodatak: ponudi preuzimanje s veličinom, a kad je na uređaju, uklanjanje.
+  async function osvjezi(){
+   const k=PyPokretac.jezik(datoteka().name);
+   if(k!=='sql'){ima=true;dodatak.hidden=true;dodatak.replaceChildren();gumbi();return;}
+   let na=false;try{na=await PyDodaci.preuzeto(k);}catch{}
+   if(ugasen||prijenos||PyPokretac.jezik(datoteka().name)!==k)return;
+   ima=na;dodatak.hidden=false;dodatak.replaceChildren();
+   const x=PyDodaci.POPIS[k];
+   if(na){
+    el('small','Dodatak '+x.naziv+' '+x.inacica+' je na uređaju ('+PyDodaci.velicina(k)+').',dodatak);
+    btn('Ukloni dodatak',async()=>{await PyDodaci.ukloni(k);osvjezi();},'f10action',dodatak);
+   }else if(!PyDodaci.dostupno())el('p',x.naziv+' se ne može pokrenuti iz samostalne datoteke. Otvori Studio na njegovoj adresi.',dodatak);
+   else{
+    el('p','Za '+x.naziv+' treba dodatak ('+x.opis+'). Preuzima se jednom, provjeri i zatim radi bez interneta. Tvoji podaci se ne šalju.',dodatak);
+    btn('Preuzmi dodatak '+x.naziv+' ('+PyDodaci.velicina(k)+')',()=>preuzmi(k),'f10action go10',dodatak);
+    el('small',x.licenca,dodatak);
+   }
+   gumbi();
+  }
+  async function preuzmi(k){
+   prijenos=new AbortController();const p0=prijenos;dodatak.replaceChildren();
+   const l=el('label','Preuzimanje dodatka '+PyDodaci.POPIS[k].naziv,dodatak),traka=el('progress','',l);traka.max=1;traka.value=0;
+   btn('Odustani',()=>p0.abort(),'f10action',dodatak);
+   let poruka='Dodatak je spreman';
+   try{await PyDodaci.preuzmi(k,{signal:p0.signal,napredak:x=>{traka.value=x;}});}
+   catch(e){poruka=p0.signal.aborted?'Preuzimanje je prekinuto':e instanceof TypeError?'Preuzimanje nije uspjelo. Provjeri vezu pa pokušaj ponovno.':e.message;}
+   prijenos=null;if(ugasen)return;
+   await osvjezi();stanje.textContent=poruka;
   }
   function ocisti(){cancelAnimationFrame(okvir);okvir=0;cekaPrikaz=[];p=[];ispis.replaceChildren();ispis.hidden=true;greska.hidden=true;greska.replaceChildren();}
   function dodaj(x){
@@ -93,12 +125,12 @@ const PySucelje=(()=>{
    gotovo(false,z?'Prekinuto zbog pogreške':'Pogreška');
   }
   function kreni(unosi,sjeme){
-   const f=datoteka();if(radi()||!PyPokretac.jezik(f.name))return;
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||!ima)return;
    save?.();// spremi prije pokretanja: program može potrošiti memoriju kartice
    unos.hidden=true;pocetak=performance.now();stanje.textContent='Radi…';
    let prvo=true;const novo=()=>{if(prvo){prvo=false;ocisti();}};
    clearInterval(sat);sat=setInterval(()=>{stanje.textContent='Radi '+Math.round((performance.now()-pocetak)/1000)+' s…';},1000);
-   posao=PyPokretac.pokreni({kod:f.body,datoteke:s.files.map(x=>[x.name,x.body]),unosi,sjeme,na:d=>{
+   const start=dodatak=>PyPokretac.pokreni({kod:f.body,jezik:k,dodatak,datoteke:s.files.map(x=>[x.name,x.body]),unosi,sjeme,na:d=>{
     if(!alive())return;
     novo();
     if(d.t==='ispis')dodaj([d.v,d.s]);
@@ -112,6 +144,11 @@ const PySucelje=(()=>{
     else if(d.t==='izolacija')pogreska({s:'Pokretanje nije dostupno u ovom pregledniku jer se kod ne može odvojiti od tvojih radova.',l:0});
     else{if(!p.length)dodaj(['o','Program je završio bez ispisa.']);gotovo(true,'Gotovo za '+((performance.now()-pocetak)/1000).toFixed(2).replace('.',',')+' s');}
    }});
+   if(k==='js')posao=start();
+   else{
+    const ceka=posao={zaustavi(){}};
+    PyDodaci.citaj(k).then(d=>{if(posao===ceka)posao=start(d);},e=>{if(posao===ceka){novo();pogreska({s:e.message,l:0});osvjezi();}});
+   }
    gumbi();
   }
   unos.onsubmit=e=>{
@@ -124,7 +161,7 @@ const PySucelje=(()=>{
    for(const x of dijelovi(s.out)){p.push(x);cekaPrikaz.push(x);}
    prikazi();stanje.textContent='Zadnje pokretanje · '+s.out.f;
   }
-  gumbi();
+  osvjezi();
   return {
    tipka:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();kreni([],1+Math.floor(Math.random()*4e9));}},
    // Kod je promijenjen: spremljeni ispis više ne vrijedi, na zaslonu ostaje označen.
@@ -132,8 +169,8 @@ const PySucelje=(()=>{
     if(radi()||!unos.hidden){posao?.zaustavi();posao=null;clearInterval(sat);unos.hidden=true;prikazi();stanje.textContent='Zaustavljeno jer je kod promijenjen';gumbi();}
     if(s.out){delete s.out;stanje.textContent='Ispis je od prethodne inačice koda';}
    },
-   gumbi,
-   ugasi(){posao?.zaustavi();posao=null;clearInterval(sat);cancelAnimationFrame(okvir);},
+   osvjezi,
+   ugasi(){ugasen=true;prijenos?.abort();posao?.zaustavi();posao=null;clearInterval(sat);cancelAnimationFrame(okvir);},
   };
  }
  return {GRANICA,PRIMJERI,valjan,dijelovi,sazmi,redci,ploca};

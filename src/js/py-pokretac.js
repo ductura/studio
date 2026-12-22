@@ -100,6 +100,90 @@ const PyPokretac=(()=>{
   slusaj('message',()=>{glavni=true;kasnije(provjeri,0);});
  }
 
+ // SQL: ista zaštita, zatim SQLite (sql-wasm.js iz dodatka). Kod učenika ovdje nije JavaScript, nego podatak.
+ function okolinaSQL(p,zastiti){
+  'use strict';
+  const g=globalThis,salji=g.postMessage.bind(g),slusaj=g.addEventListener.bind(g);
+  const ostalo=zastiti(p.dopusteno);
+  if(ostalo.length){salji({t:'izolacija',s:ostalo.slice(0,20).join(', ')});throw Error('izolacija');}
+  const ime=s=>'"'+s.replaceAll('"','""')+'"';
+  const prikaz=v=>v===null?'NULL':v instanceof Uint8Array?'[blob, '+v.length+' B]':String(v);
+  // Redak prve naredbe u ostatku skripte: preskače praznine i komentare na početku.
+  const pocetak=s=>/^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/|;)*/.exec(s)[0].length;
+  const redak=n=>p.kod.slice(0,n).split('\n').length;
+  function baza(SQL){
+   const db=new SQL.Database();
+   db.exec('PRAGMA foreign_keys=ON');
+   for(const t of p.tablice){
+    db.run('CREATE TABLE '+ime(t.ime)+' ('+t.stupci.map((s,i)=>ime(s)+' '+t.vrste[i]).join(', ')+')');
+    if(!t.redci.length)continue;
+    const st=db.prepare('INSERT INTO '+ime(t.ime)+' VALUES ('+t.stupci.map(()=>'?').join(',')+')');
+    db.exec('BEGIN');for(const r of t.redci)st.run(r);db.exec('COMMIT');st.free();
+    salji({t:'ispis',v:'u',s:'Tablica '+t.ime+' iz datoteke '+t.datoteka+' · '+t.redci.length+' redaka'});
+   }
+   return db;
+  }
+  slusaj('message',async e=>{
+   let od=0,mjesto=0;
+   try{
+    const db=baza(await g.initSqlJs({wasmBinary:e.data['sql-wasm.wasm']}));
+    const it=db.iterateStatements(p.kod);
+    for(;;){
+     od=p.kod.length-it.getRemainingSQL().length;mjesto=od+pocetak(p.kod.slice(od));
+     const {value:st,done}=it.next();
+     if(done)break;
+     const stupci=st.getColumnNames(),prije=db.exec('SELECT total_changes()')[0].values[0][0];
+     if(stupci.length){
+      const r=[];let n=0;
+      while(st.step()){if(n<200)r.push(st.get().map(prikaz));n++;}
+      salji({t:'tablica',s:stupci,r,n});
+     }else{
+      st.step();
+      const n=db.exec('SELECT total_changes()')[0].values[0][0]-prije;
+      const m=/^\w+(?:\s+(?:TEMP|TEMPORARY|UNIQUE|TABLE|VIEW|INDEX|TRIGGER)\b)*/i.exec(p.kod.slice(mjesto));
+      const rijec=(m?m[0]:'Naredba').toUpperCase().replace(/\s+/g,' ');
+      salji({t:'ispis',v:'o',s:rijec+(/^(INSERT|UPDATE|DELETE|REPLACE|WITH)/.test(rijec)?' · promijenjeno redaka: '+n:' · izvršeno')});
+     }
+    }
+    db.close();
+    salji({t:'gotovo'});
+   }catch(x){
+    const s=String(x?.message||x),m=/near "([^"]+)"/.exec(s),i=m?p.kod.indexOf(m[1],mjesto):-1;
+    salji({t:'greska',s:'SQL: '+s,l:redak(i<0?mjesto:i)});
+   }
+  });
+ }
+ // CSV u tablicu: razdjelnik ; , ili tabulator (onaj kojeg u zaglavlju ima najviše), navodnici po RFC 4180.
+ // Decimalni zarez vrijedi samo kad zarez nije razdjelnik. Stupac je broj samo ako su sve neprazne vrijednosti brojevi,
+ // a vrijednost s vodećom nulom (šifra, poštanski broj) ostaje tekst. Prazno polje je NULL.
+ function csv(tekst,datoteka){
+  const t=tekst.replace(/^\uFEFF/,''),prvi=t.split('\n',1)[0].replace(/"[^"]*"/g,'');
+  const znak=[';','\t',','].map(z=>[prvi.split(z).length,z]).sort((a,b)=>b[0]-a[0])[0][1];
+  const redci=[];let r=[],v='',nav=false,bio=false;
+  const polje=()=>{r.push(bio?v:v.trim());v='';bio=false;},red=()=>{polje();if(r.length>1||r[0]!=='')redci.push(r);r=[];};
+  for(let i=0;i<t.length;i++){
+   const c=t[i];
+   if(nav){if(c!=='"')v+=c;else if(t[i+1]==='"'){v+='"';i++;}else nav=false;}
+   else if(c==='"'&&!v.trim()){nav=true;bio=true;v='';}
+   else if(c===znak)polje();
+   else if(c==='\n')red();
+   else if(c!=='\r')v+=c;
+  }
+  if(nav)throw Error('U datoteci '+datoteka+' nedostaje završni navodnik.');
+  if(v||r.length)red();
+  if(!redci.length)throw Error('Datoteka '+datoteka+' je prazna.');
+  const vidjeno=new Set(),stupci=redci[0].map((s,i)=>{let n=s.trim()||'stupac'+(i+1),k=2;const o=n;while(vidjeno.has(n.toLowerCase()))n=o+'_'+k++;vidjeno.add(n.toLowerCase());return n;});
+  const los=redci.findIndex(x=>x.length>stupci.length);
+  if(los>0)throw Error('Datoteka '+datoteka+', '+(los+1)+'. zapis ima više polja nego zaglavlje.');
+  const broj=znak===','?/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/i:/^[+-]?(?:0|[1-9]\d*)(?:[.,]\d+)?(?:e[+-]?\d+)?$/i;
+  const tijelo=redci.slice(1),vrste=stupci.map((_,i)=>{
+   const a=tijelo.map(x=>x[i]).filter(x=>x!==undefined&&x!=='');
+   return !a.length||!a.every(x=>broj.test(x))?'TEXT':a.every(x=>/^[+-]?\d{1,15}$/.test(x))?'INTEGER':'REAL';
+  });
+  return {datoteka,ime:datoteka.replace(/\.[^.]*$/,'').trim().replace(/[^\p{L}\p{N}_]+/gu,'_')||'tablica',stupci,vrste,
+   redci:tijelo.map(x=>stupci.map((_,i)=>x[i]===undefined||x[i]===''?null:vrste[i]==='TEXT'?x[i]:Number(x[i].replace(',','.'))))};
+ }
+
  const radnik=tekst=>{const url=URL.createObjectURL(new Blob([tekst],{type:'text/javascript'}));try{return new Worker(url);}finally{setTimeout(()=>URL.revokeObjectURL(url),10000);}};
  // import() je sintaksa i ne može se ukloniti iz radnika, a CSP bi dopustio vlastitu adresu. eval ne radi,
  // pa je sav kod koji se može izvršiti u ovom tekstu i dovoljno je odbiti ga prije pokretanja.
@@ -141,19 +225,13 @@ const PyPokretac=(()=>{
  }
  // na(dogadaj): ispis, tablica, skraceno, unos, greska, izolacija, gotovo. Nakon unos, greska, izolacija i gotovo radnik je ugašen.
  // Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
- function pokreni({kod,datoteke=[],unosi=[],sjeme=1,na}){
-  let w=null,ziv=true,n=0;
+ // dodatak: {ime datoteke: ArrayBuffer} iz PyDodaci.citaj, samo za jezike koji ga traže.
+ function pokreni({kod,jezik='js',dodatak,datoteke=[],unosi=[],sjeme=1,na}){
+  let w=null,ziv=true,n=0,pomak=0;
   const ugasi=()=>{ziv=false;w?.terminate();w=null;};
   const javi=d=>{if(!ziv)return;if(!['ispis','tablica','skraceno'].includes(d.t))ugasi();na(d);};
   const zadnji=kod.split('\n').length;
-  const l=zabranjeno(kod);
-  if(l)queueMicrotask(()=>javi({t:'greska',s:'SyntaxError: import() nije dostupan',l}));
-  else w=sintaksa(kod,x=>{
-   if(!ziv)return;
-   if(x.length)return javi({t:'greska',s:x[0],l:Math.min(x[1]||0,zadnji)});
-   const uvod='('+okolinaJS+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,unosi,datoteke})+','+zastiti+');(function(){\n';
-   const pomak=uvod.split('\n').length-1;
-   w=radnik(uvod+kod+'\n}).call(globalThis);');
+  function slusaj(){
    w.onmessage=e=>{
     const d=poruka(e.data);
     if(!ziv||!d)return;
@@ -162,13 +240,43 @@ const PyPokretac=(()=>{
     javi(d);
    };
    w.onerror=e=>{e.preventDefault();javi({t:'greska',s:String(e.message||'Radnik se nije pokrenuo').slice(0,2000),l:0});};
-   w.postMessage(0);
+  }
+  if(jezik==='sql'){
+   let tablice;
+   try{tablice=datoteke.filter(([ime,t])=>/\.csv$/i.test(ime)&&t.trim()).map(([ime,t])=>csv(t,ime));}
+   catch(x){queueMicrotask(()=>javi({t:'greska',s:x.message,l:0}));return {zaustavi:ugasi};}
+   // Imena knjižnice podižu se prije zaštite, pa su izričito dopuštena.
+   w=radnik('('+okolinaSQL+')('+JSON.stringify({dopusteno:[...DOPUSTENO,'initSqlJs','initSqlJsPromise'],kod,tablice})+','+zastiti+');\n'+new TextDecoder().decode(dodatak['sql-wasm.js']));
+   slusaj();w.postMessage(dodatak);
+   return {zaustavi:ugasi};
+  }
+  const l=zabranjeno(kod);
+  if(l)queueMicrotask(()=>javi({t:'greska',s:'SyntaxError: import() nije dostupan',l}));
+  else w=sintaksa(kod,x=>{
+   if(!ziv)return;
+   if(x.length)return javi({t:'greska',s:x[0],l:Math.min(x[1]||0,zadnji)});
+   const uvod='('+okolinaJS+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,unosi,datoteke})+','+zastiti+');(function(){\n';
+   pomak=uvod.split('\n').length-1;
+   w=radnik(uvod+kod+'\n}).call(globalThis);');
+   slusaj();w.postMessage(0);
   });
   return {zaustavi:ugasi};
  }
 
  // Kratko objašnjenje česte pogreške. Poruke preglednika se razlikuju, pa svaki uzorak pokriva Chrome, Safari i Firefox.
  const OBJASNJENJA=[
+  [/^SQL: no such table: (\S+)/,m=>'Tablica '+m[1]+' ne postoji. Napravi je naredbom CREATE TABLE ili dodaj datoteku '+m[1]+'.csv.'],
+  [/^SQL: no such column: (\S+)/,m=>'Stupac '+m[1]+' ne postoji. Provjeri naziv i tablicu. Tekst se piše u jednostrukim navodnicima.'],
+  [/^SQL: ambiguous column/,()=>'Isti stupac imaju dvije tablice. Napiši i naziv tablice, npr. studenti.id.'],
+  [/^SQL: table \S+ already exists/,()=>'Tablica s tim imenom već postoji. Tablice iz datoteka .csv nastaju same.'],
+  [/^SQL: (?:UNIQUE|PRIMARY KEY)/,()=>'Vrijednost koja mora biti jedinstvena već postoji u tablici.'],
+  [/^SQL: FOREIGN KEY/,()=>'Vanjski ključ pokazuje na redak koji ne postoji.'],
+  [/^SQL: NOT NULL/,()=>'Obavezan stupac ostao je bez vrijednosti.'],
+  [/^SQL: misuse of aggregate/,()=>'COUNT, SUM i slične funkcije ne idu u WHERE. Uvjet nad skupinom piše se u HAVING.'],
+  [/^SQL: incomplete input/,()=>'Naredba nije dovršena. Provjeri zagrade i točku sa zarezom.'],
+  [/^SQL: .*syntax error/,()=>'Provjeri naredbu uz označeni redak: redoslijed je SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY.'],
+  [/^SQL: \d+ values for|^SQL: table \S+ has \d+ columns/,()=>'Broj vrijednosti nije jednak broju stupaca.'],
+  [/^(?:SQL|U datoteci|Datoteka)/,()=>''],
   [/import\(\) nije/,()=>'Kod radi bez mreže i ne može učitavati druge skripte.'],
   [/^Samostalna datoteka$/,()=>'Ovaj preglednik ne pokreće kod iz samostalne datoteke. Otvori Studio na njegovoj adresi.'],
   [/Previše ispisa/,()=>'Program ispisuje previše redaka. Provjeri uvjet petlje.'],
@@ -191,7 +299,7 @@ const PyPokretac=(()=>{
  ];
  function objasni(s){for(const [r,f] of OBJASNJENJA){const m=r.exec(s);if(m)return f(m);}return '';}
 
- const jezik=ime=>/\.m?js$/i.test(ime)?'js':'';
- return {DOPUSTENO,MAX,zastiti,zabranjeno,poruka,pokreni,objasni,jezik};
+ const jezik=ime=>/\.m?js$/i.test(ime)?'js':/\.sql$/i.test(ime)?'sql':'';
+ return {DOPUSTENO,MAX,zastiti,zabranjeno,csv,poruka,pokreni,objasni,jezik};
 })();
 if(typeof module!=='undefined')module.exports=PyPokretac;

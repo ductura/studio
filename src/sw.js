@@ -69,6 +69,7 @@ const SHELL = [
   'js/matrice14.js',
   'js/racun14.js',
   'js/matematika14.js',
+  'js/py-dodaci.js',
   'js/py-pokretac.js',
   'js/py-sucelje.js',
   'js/fields10.js',
