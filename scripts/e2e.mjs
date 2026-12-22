@@ -38,7 +38,6 @@ export const PREGLEDNICI = {
     { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },
     // Dodir na Platnu: WebKit je motor iPhonea.
     { samo: 'webkit', naredba: 'node test/e2e/platno-dodir.mjs' },
-    // Provjera postupka (P-090) računa u radniku, pa se vrti u svakom motoru.
     // Zvuk (P-089): Firefox ima lažni mikrofon pa snima, a WebKit na Linuxu nema snimača pa se provjerava sve osim snimanja.
     { samo: 'firefox', naredba: 'node test/e2e/zvuk.mjs' },
     { samo: 'webkit', naredba: 'node test/e2e/zvuk-bez-mikrofona.mjs' },
