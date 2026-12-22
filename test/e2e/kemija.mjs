@@ -6,23 +6,26 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { launch, PREGLEDNIK, obavijestMotora } from './preglednik.mjs';
+import { serve, waitStorage } from './podaci-pomocno.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
 mkdirSync(out, { recursive: true });
-const { chromium } = await import('playwright');
-const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+const browser = await launch();
 const sizes = [[320, 640], [390, 844], [667, 280], [844, 390], [1280, 800]].filter(([w]) => !process.argv[2] || String(w) === process.argv[2]);
+// WebKit u privremenom profilu ne čuva bazu stranice s file://, pa izvan Chromiuma stranicu daje poslužitelj.
+const server = PREGLEDNIK === 'chromium' ? null : await serve();
 let failed = 0;
 for (const [width, height] of sizes) {
   const touch = width < 1000, name = `${width}x${height}`;
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(PREGLEDNIK === 'firefox' ? {} : { isMobile: touch }), acceptDownloads: true });
   const page = await ctx.newPage();
-  const errors = [];
+  const errors = [], taps = [0, 0];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
   try {
-    const url = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
+    const url = server ? server.url + 'index.html' : pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
     await page.goto(url);
     await page.waitForFunction(() => typeof startPro10 === 'function');
     await page.waitForTimeout(800);
@@ -44,9 +47,14 @@ for (const [width, height] of sizes) {
     const tap = async (x, y) => { const p = await spot(x, y); if (touch) await page.touchscreen.tap(...p); else await page.mouse.click(...p); await page.waitForTimeout(50); };
     const drag = async (from, to) => {
       const a = await spot(...from), b = await spot(...to);
-      if (touch) {
+      if (touch && PREGLEDNIK !== 'chromium') {
+        // Izvan CDP-a Playwright nudi samo dodir, pa je povlačenje niz PointerEventa.
+        await canvas.evaluate((c, [f, g]) => { const send = (t, p) => c.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'touch', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: p[0], clientY: p[1], bubbles: true, cancelable: true })); send('pointerdown', f); for (let i = 1; i <= 6; i++) send('pointermove', [f[0] + (g[0] - f[0]) * i / 6, f[1] + (g[1] - f[1]) * i / 6]); send('pointerup', g); }, [a, b]);
+      } else if (touch) {
         const cdp = await ctx.newCDPSession(page), send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
         await send('touchStart', a); for (let i = 1; i <= 6; i++) await send('touchMove', [a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6]); await send('touchEnd');
+        // Chromium dodir oko 90 ms nakon brzog povlačenja uzima kao zaustavljanje zamaha i ne šalje click; čovjek toliko brz nije.
+        await page.waitForTimeout(400);
       } else { await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 6 }); await page.mouse.up(); }
       await page.waitForTimeout(60);
     };
@@ -86,6 +94,28 @@ for (const [width, height] of sizes) {
     assert.match(await area.textContent(), /a može najviše 4/);
     await press('Uredi crtež');
     await page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click();
+
+    // Jedan dodir, jedna radnja: dodir na ploču smije dati najviše jedan korak i nijedan pritisak na kontrolu koja se pojavi pod prstom.
+    if (touch) {
+      await field('Primjer').selectOption({ label: 'Paracetamol' });
+      await page.evaluate(() => { window.pressed = []; for (const t of ['pointerdown', 'mousedown', 'click', 'change']) document.addEventListener(t, (e) => { if (!e.target.closest('.proView10 canvas')) window.pressed.push(t + ' ' + e.target.tagName + ' ' + (e.target.getAttribute('aria-label') || e.target.textContent).slice(0, 30)); }, true); });
+      const steps = () => page.evaluate(() => doc.strokes.filter((x) => x.media?.kind === 'pro10').length);
+      const tools = () => area.locator('.kemTools button[aria-pressed=true]').textContent();
+      for (const tool of ['Odaberi', 'Naboj +', 'Atom', 'Prsten', 'Obriši']) for (const scrolled of [false, true]) {
+        await press(tool);
+        for (const [i, at] of [await atomAt(0), await mid(3), [590, 318], await atomAt(1)].entries()) {
+          await page.evaluate((down) => { for (const e of [document.querySelector('#dialog'), document.querySelector('#contents')]) e.scrollTop = down ? 1e5 : 0; window.pressed.length = 0; }, scrolled);
+          await page.waitForTimeout(30);
+          const b = await canvas.boundingBox(), p = [b.x + at[0] * b.width / 600, b.y + at[1] * b.height / 360];
+          // Uz pomaknutu ploču kanvas može biti izvan zaslona ili ispod zaglavlja; tada ga prst ne može ni dodirnuti.
+          if (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, p) !== 'CANVAS') { assert.ok(scrolled, 'kanvas je prekriven'); continue; }
+          const before = await steps();
+          taps[+scrolled]++; await page.touchscreen.tap(...p); await page.waitForTimeout(350);
+          assert.deepEqual(await page.evaluate(() => window.pressed), [], `${tool}, točka ${i}, pomaknuto ${scrolled}`);
+          assert.ok(await steps() - before <= 1, 'više koraka od jednog dodira'); assert.equal(await tools(), tool);
+        }
+      }
+    }
 
     // 4. Primjer s prostornim vezama, izvoz i uvoz MOL-a, SVG i PNG.
     await field('Primjer').selectOption({ label: 'L-alanin' });
@@ -127,6 +157,13 @@ for (const [width, height] of sizes) {
     await field('Račun').selectOption({ label: 'pH slabe kiseline ili baze' });
     assert.match(await area.textContent(), /pH = 2,88/); assert.match(await area.textContent(), /aktivnosti/);
 
+    // Izmijenjeno polje i jedan pritisak na drugi gumb: vrijednost je spremljena, a gumb radi iz prve.
+    const c = field('Koncentracija c (mol/L)'); if (touch) await c.tap(); else await c.click(); await c.fill('0.01'); await press('Titracija');
+    assert.equal((await model()).show, 3, 'gumb iz prve'); await press('Otopine'); assert.match(await area.textContent(), /pH = 3,39/);
+    // Znak upisan samo gumbom ostaje i kad se odmah izjednačava.
+    await press('Jednadžba'); await eq.fill('Fe'); await press('Umetni naboj 2+'); await eq.evaluate((f) => f.setSelectionRange(9, 9)); await press('Umetni strelicu'); await press('Izjednači');
+    assert.equal(await eq.inputValue(), 'Fe^2+ -> ');
+
     // 8. Titracija: 25,00 mL, pH 8,73; amonijak ima točku ekvivalencije pri 5,28. Dodir na graf očitava pH.
     await press('Titracija'); assert.match(await area.textContent(), /Ve = 25 mL, {2}pH = 8,73/);
     await field('Vrsta titracije').selectOption({ label: 'Slaba baza s jakom kiselinom' }); assert.match(await area.textContent(), /pH = 5,28/);
@@ -153,7 +190,8 @@ for (const [width, height] of sizes) {
     const note = await page.evaluate(() => ({ html: document.getElementById('editor').innerHTML, safe: Draft.safe(doc.body) === doc.body, ok: !!Papers.validate(JSON.parse(JSON.stringify(doc))) }));
     assert.match(note.html, /Krivulja titracije/); assert.match(note.html, /data-fig/); assert.ok(note.safe && note.ok);
     const id = await page.evaluate(() => doc.id); await page.waitForTimeout(700);
-    await page.reload(); await page.waitForFunction(() => typeof startPro10 === 'function' && !document.body.classList.contains('boot11')); await page.waitForTimeout(700);
+    await page.waitForFunction(() => !pending.size && !memory.size, null, { timeout: 15000 });
+    await page.reload(); await waitStorage(page);
     await page.evaluate(async (i) => { const d = docs.get(i); useDoc(d, 'ink'); await openPro10('chem', d); }, id);
     await page.waitForSelector('.kemModes'); assert.equal((await model()).show, 3); assert.match(await area.textContent(), /pH = 5,28/);
     // 11. Izlaz iz rada: Word (tekst i slika), ispis i paket za Ducturu. Ispis zasad prenosi samo tekst: crteže studija izostavlja za sve studije.
@@ -169,7 +207,7 @@ for (const [width, height] of sizes) {
     const pack = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return { ok: r.ok, errors: r.errors, kinds: r.blocks?.map((q) => q.kind + ':' + q.assets.length) }; }, [...readFileSync(await saved.path())]);
     assert.equal(pack.ok, true, JSON.stringify(pack.errors)); assert.ok(pack.kinds.some((k) => /:[1-9]/.test(k)), 'paket ima sliku ' + pack.kinds);
     assert.deepEqual(errors, []);
-    console.log(`kemija ${name}: ok`);
+    console.log(`kemija ${name}: ok` + (touch ? `, dodira ${taps[0]}, uz pomaknutu ploču ${taps[1]}` : ''));
   } catch (e) { failed++; console.error(`kemija ${name}: PAD`, e, errors); await page.screenshot({ path: join(out, `kemija_${name}_pad.png`) }).catch(() => {}); }
   await ctx.close();
 }

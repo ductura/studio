@@ -88,7 +88,9 @@ const HINTS=['Dodirni praznu ploču ili atom. Povuci iz atoma za novu vezu s tim
 const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true};
 function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  const v={sel:null,ghost:null};views.set(s,v);
- const button=(parent,name,fn,on)=>{const b=btn(name,fn,'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
+ // A field that is being edited is saved before the button acts; Safari leaves the focus in it. `keep` is for keys that write into the field.
+ const settle=()=>{const f=document.activeElement;if(f?.matches?.('input:not([type=file],[type=checkbox],[type=range])')&&panel.contains(f))f.blur();};
+ const button=(parent,name,fn,on,keep)=>{const b=btn(name,()=>{if(!keep)settle();fn();},'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls),rich=(t,parent)=>{for(const r of F.runs(t))r.k?el(r.k<0?'sub':'sup',r.t,parent):parent.append(r.t);return parent;};
  const say=(t,parent,tag='p',cls='')=>rich(t,el(tag,'',parent,cls));
  const save=label=>{v.ghost=null;const ok=commit(label);refresh();return ok;};
@@ -109,7 +111,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  let caret=null;
  function field(parent,title,val,fn){
   const l=el('label',title,parent,'f10field'),f=el('input','',l);f.type='text';f.value=val;f.maxLength=600;f.autocapitalize='off';f.autocomplete='off';f.spellcheck=false;f.setAttribute('autocorrect','off');f.setAttribute('aria-label',title);
-  f.onfocus=()=>{caret=f;};f.onchange=()=>fn(f.value);f.onkeydown=e=>{if(e.key==='Enter')f.blur();};return f;
+  f.onfocus=()=>{caret=f;};f.onchange=f.onblur=()=>{if(f.value===val)return;val=f.value;fn(val);};f.onkeydown=e=>{if(e.key==='Enter')f.blur();};return f;
  }
  function check(parent,title,val,fn){const l=el('label','',parent,'kemCheck'),f=el('input','',l);f.type='checkbox';f.checked=val;f.setAttribute('aria-label',title);el('span',title,l);f.onchange=()=>fn(f.checked);}
  const more=(title,open=false)=>{const d=el('details','',panel,'stkMore');el('summary',title,d);d.open=open||opened.has(title);d.ontoggle=()=>{d.open?opened.add(title):opened.delete(title);};return d;};
@@ -191,7 +193,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(q.mode){field(panel,'Prva polureakcija',q.a,x=>set('a',x.slice(0,300)));field(panel,'Druga polureakcija',q.b,x=>set('b',x.slice(0,300)));select(panel,'Sredina',['Kisela (H⁺)','Lužnata (OH⁻)'],+q.base,i=>set('base',!!i));}
   else field(panel,'Jednadžba',q.text,x=>set('text',x));
   const keys=line(panel,'kemKeys');for(const [n,ins,label] of [['→',' -> ','Umetni strelicu'],['+',' + ','Umetni plus između tvari'],['^+','^+','Umetni pozitivan naboj'],['^−','^-','Umetni negativan naboj'],['^2+','^2+','Umetni naboj 2+'],['^2−','^2-','Umetni naboj 2−'],['·','·','Umetni točku hidrata']]){
-   const b=button(keys,'',()=>{const f=caret?.isConnected?caret:panel.querySelector('input[type=text]');f.focus();f.setRangeText(ins,f.selectionStart,f.selectionEnd,'end');});rich(n.startsWith('^')?'X^{'+n.slice(1)+'}':n,b);b.setAttribute('aria-label',label);b.onpointerdown=e=>e.preventDefault();}
+   const b=button(keys,'',()=>{clearTimeout(later);later=0;const f=caret?.isConnected?caret:panel.querySelector('input[type=text]');f.focus();f.setRangeText(ins,f.selectionStart,f.selectionEnd,'end');},undefined,true);rich(n.startsWith('^')?'X^{'+n.slice(1)+'}':n,b);b.setAttribute('aria-label',label);b.onpointerdown=e=>e.preventDefault();}
   button(line(panel),'Izjednači',()=>{document.activeElement?.blur?.();refresh();repaint();});
   el('small',q.mode?'Upiši samo tvari kojima se mijenja oksidacijski broj. H₂O, H⁺ ili OH⁻ i elektrone dodaje Studio.':'Naboj piši iza znaka ^, npr. SO4^2-. Agregacijsko stanje, npr. (aq), nije obvezno.',panel);
   const e=solved(s);if(!e.ok){trouble('Jednadžba nije izjednačena',e.error);if(e.many)button(line(panel),'Prijeđi na polureakcije',()=>{q.mode=1;q.a=q.a||EQUATIONS[4][1].a;q.b=q.b||EQUATIONS[4][1].b;q.given=[];save('Dvije polureakcije');});return;}
@@ -275,7 +277,15 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(!has){const f=document.createElement('span'),q=document.createElement('p');f.dataset.fig=n;f.setAttribute('contenteditable','false');f.textContent='\u200b';q.append(document.createElement('br'));editor.append(f,q);}
   recordText('figure');refreshArt(n);refresh();repaint();report('Zapis'+(has?'':' i slika')+' su na kraju teksta u bilježnici.');
  }
- function refresh(){drawTools();drawPanel();}
+ // A press that takes the focus from a field changes the state between its start and its click. The controls are rebuilt only after
+ // that click, so the press reaches the button it was aimed at and never one that has moved under the finger.
+ let pressed=false,later=0;
+ const area=panel.closest('#contents')||panel.parentElement;
+ const rebuild=()=>{clearTimeout(later);later=0;pressed=false;drawTools();drawPanel();};
+ function refresh(){if(pressed&&!inClick){clearTimeout(later);later=setTimeout(rebuild,400);}else rebuild();}
+ let inClick=false;
+ const press=()=>{pressed=true;inClick=false;},release=()=>{inClick=true;setTimeout(()=>{inClick=pressed=false;if(later)rebuild();});},abort=()=>{pressed=false;if(later)rebuild();};
+ area.addEventListener('pointerdown',press,true);area.addEventListener('click',release,true);area.addEventListener('pointercancel',abort,true);
 
  // ---- pointer ----
  const down=new Map();let drag=null,pinch=null;
@@ -333,14 +343,14 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   down.delete(e.pointerId);if(pinch){if(!down.size)pinch=null;return;}
   const d=drag;if(d?.id!==e.pointerId)return;if(s.show===3){drag=null;return;}
   const p=point(e);if(e.type!=='pointerup'){cancel();repaint();return;}
-  if(!d.on){drag=null;tap(...p);return;}
+  if(!d.on){drag=null;tap(...p);return;}pressed=false; // no click follows a drag
   if(d.kind==='pan'){drag=null;return;}
   if(d.kind==='move'){const next=s.mol;s.mol=d.before;drag=null;v.sel=['atom',d.i];change('Pomaknut atom',m=>{Object.assign(m,next);});return;}
   const q=target(d,...p),type=memo.tool?BONDS[memo.bond]:BONDS[0],e2=memo.tool?'C':memo.el;cancel();
   change('Veza',m=>{let a=d.i;if(a<0){m.atoms.push(S.atom(d.x0,d.y0,e2));a=m.atoms.length-1;}let b=q.i;if(b<0){m.atoms.push(S.atom(q.x,q.y,e2));b=m.atoms.length-1;}S.connect(m,a,b,type[1],type[2]);});
  };
  refresh();repaint();
- return ()=>{canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ return ()=>{clearTimeout(later);area.removeEventListener('pointerdown',press,true);area.removeEventListener('click',release,true);area.removeEventListener('pointercancel',abort,true);canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
 }
 const opened=new Set(),NOTHING='Ploča je prazna. Prvo nacrtaj molekulu.';
 const fileName=(s,ext)=>(['Struktura','Jednadzba','Otopina','Titracija'][s.show])+'.'+ext;
