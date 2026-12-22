@@ -76,6 +76,16 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #traka13{display:inline-flex;position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));z-index:6;background:#1d1e20e6;border:1px solid var(--border);border-radius:22px;padding:0 14px;font-size:14px}
  body.ladica13 #traka13{bottom:calc(var(--t13f,90px) + var(--t13s,44px) + var(--t13k,0px) + 8px)}
 }
+/* Dodirni zaslon na boku širi od 1050 px: obavijest je jedan redak visine --traka, a gumb i otvorena ladica stoje iznad nje. */
+@media (orientation:landscape) and (max-height:500px) and (min-width:1051px) and (pointer:coarse){
+ body:has(>.traka13:not([hidden],#kartica13)){--traka:var(--hit)}
+ body>.traka13:not(#kartica13){flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding-top:0;padding-bottom:env(safe-area-inset-bottom)}
+ #traka13{bottom:calc(var(--traka,0px) + 8px + env(safe-area-inset-bottom))}
+ body.ladica13 footer#player{bottom:var(--traka,0px)}
+ body.ladica13 #statusLine{bottom:calc(var(--traka,0px) + var(--t13f,90px))}
+ body.ladica13 #sketchBar:not([hidden]){bottom:calc(var(--traka,0px) + var(--t13f,90px) + var(--t13s,44px))}
+ body.ladica13 #traka13{bottom:calc(var(--traka,0px) + var(--t13f,90px) + var(--t13s,44px) + var(--t13k,0px) + 8px)}
+}
 /* Mobitel na boku: rad (platno ili tekst) zauzima cijelu visinu ispod jednog tankog retka zaglavlja.
    Alati su u uskim stupcima uz lijevi i desni rub, a sve rjeđe (skice, papir, naredbe, Platno, Studiji, reprodukcija)
    u ladici koju otvara gumb #traka13 na kraju zaglavlja. Vrijedi do 1050 px širine (docs/PRIJELOMI.md).
@@ -83,13 +93,8 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 @media (orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse){
  body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
- body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
  #app{padding-bottom:var(--dno)}
  body>.traka13{position:fixed;z-index:60;left:0;right:0;bottom:0;flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;line-height:1.2}
- body>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- /* Uputa o Safarijevoj traci stoji iznad jedne druge obavijesti, a uz dvije se ne prikazuje. */
- body:has(>.traka13:not([hidden],#uputa14))>#uputa14{bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- body:has(>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14))>#uputa14{display:none}
  body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
  #toast{bottom:calc(var(--dno) + 12px)}
 
@@ -316,7 +321,21 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body:has(>.traka13:not([hidden])){display:flex;flex-direction:column;height:100dvh}
  body:has(>.traka13:not([hidden]))>#app{flex:1;min-height:0;padding-bottom:0}
  #kartica13{order:-1;padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px;border-width:0 0 1px}
+ /* iPhone i iPad uz tipkovnicu ne smanjuju raspored: biljeznica.js tada daje #app visinu vidljivog dijela, koju flex ne
+    smije nadjačati. Gornja obavijest za to vrijeme ide dolje, da ne gurne rad pod tipkovnicu. */
+ body.keyboard:has(>.traka13:not([hidden]))>#app{flex:none}
+ body.keyboard>#kartica13{order:0}
 }
+/* Uz obavijest na niskom uspravnom zaslonu platno i alati trebaju mjesto trake reprodukcije. */
+@media (orientation:portrait) and (max-height:800px){
+ body:has(>.traka13:not([hidden])) #player{display:none}
+}
+/* Vidi se jedna po jedna obavijest, redom važnosti; sljedeća dolazi na red kad se prethodna zatvori ili se stanje riješi.
+   Prva je „otvoreno drugdje”: rješava se jednim dodirom, a bez nje se ne zna zašto se ne može pisati. */
+body:has(>#kartica13:not([hidden]))>:is(#nespremljeno13,#podsjetnik13,#update13,#uputa14){display:none}
+body:has(>#nespremljeno13:not([hidden]))>:is(#podsjetnik13,#update13,#uputa14){display:none}
+body:has(>#podsjetnik13)>:is(#update13,#uputa14){display:none}
+body:has(>#update13)>#uputa14{display:none}
 .traka13{flex:none;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;padding:6px calc(14px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));background:#26292e;color:#f2efe8;border:solid #ffffff2e;border-width:1px 0 0;font:14px/1.4 system-ui,sans-serif}
 .traka13[hidden]{display:none}
 .traka13--upozorenje{border-color:#e9c27c}

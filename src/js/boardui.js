@@ -482,7 +482,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      items=Board.linked(items);
    }
    if(partial?.item)items.set(partial.id,partial.item);
-   arrange(items);
+   arrange(items);cover();
    const size=Math.pow(2,Math.ceil(Math.log2(19/z)))*z;
    canvas.style.backgroundSize=size+'px '+size+'px';canvas.style.backgroundPosition=(w/2-cx*z-size/2)+'px '+(h/2-cy*z-size/2)+'px';
    c.resetTransform();c.clearRect(0,0,canvas.width,canvas.height);c.scale(canvas.width/w,canvas.height/h);c.translate(w/2,h/2);c.scale(z,z);c.translate(-cx,-cy);
@@ -636,6 +636,14 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  });
  canvas.setAttribute('aria-describedby','boardHelp13');
  el('span','Tab bira objekt, strelice ga pomiču, Shift i strelica gore ili dolje mijenjaju veličinu, R zakreće, Delete uklanja.',stage,'srOnly13').id='boardHelp13';
+ // Traka objekta skriva se samo dok je otvorena ploča alata stvarno prekriva.
+ function cover(){
+   const p=stage.querySelector('.boardPanel');let on=false;
+   if(p&&!brush.hidden){const a=p.getBoundingClientRect(),b=brush.getBoundingClientRect();on=a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}
+   brush.classList.toggle('covered',on);
+ }
+ const sized=new ResizeObserver(cover);
+ new MutationObserver(()=>{const p=stage.querySelector('.boardPanel');if(p)sized.observe(p);cover();}).observe(stage,{childList:true});
  const obs=new ResizeObserver(()=>layout(false));
  function layout(first){
    if(!active())return;

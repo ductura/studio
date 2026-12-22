@@ -312,6 +312,126 @@ for (const system of ['iPhone', 'Android']) {
   await ctx.close();
 }
 
+// ---- obavijesti: jedna po jedna ----
+// Obavijesti koje mogu stajati istodobno, redom važnosti. Prve dvije nemaju gumb za odgodu: nestaju kad se stanje riješi.
+const NOTICES = ['kartica13', 'nespremljeno13', 'podsjetnik13', 'update13'];
+const addNotices = (page) => page.evaluate(() => {
+  const fill = (id, text, ...keys) => {
+    // Vlastiti element istog imena: aplikacija svoje trake sama skriva i prikazuje prema stanju, a ovdje se provjerava raspored.
+    document.getElementById(id)?.remove();
+    const n = Object.assign(document.createElement('div'), { id, className: 'traka13' }); document.body.append(n);
+    n.innerHTML = `<span>${text}</span>` + keys.map((k) => `<button type="button">${k}</button>`).join('');
+    if (id === 'update13' || id === 'podsjetnik13') for (const b of n.querySelectorAll('button')) b.onclick = () => n.remove();
+  };
+  fill('kartica13', 'Ovaj je rad otvoren u drugoj kartici. Ovdje ga možeš samo čitati.', 'Uređuj ovdje');
+  fill('nespremljeno13', 'Nespremljeno na uređaju: 1 rad. Izvezi kopiju prije zatvaranja kartice.', 'Izvezi kopiju');
+  fill('podsjetnik13', 'Rad nije kopiran izvan uređaja već tjedan dana. Šifrirana kopija bilježnice čuva te od gubitka uređaja.', 'Izvezi kopiju', 'Kasnije');
+  fill('update13', 'Dostupna je nova verzija, osvježi.', 'Osvježi', 'Kasnije');
+});
+const shown = (page) => page.evaluate(() => [...document.querySelectorAll('body>.traka13')].filter((e) => e.checkVisibility()).map((e) => e.id));
+const height = (page, selector) => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().height), selector);
+const dismiss = async (page, id) => {
+  if (id === 'kartica13' || id === 'nespremljeno13') return page.evaluate((i) => { document.getElementById(i).hidden = true; }, id);
+  await page.tap(`#${id} button:last-of-type`, { timeout: 4000 }).catch(() => { problems.push(`${id}: obavijest se ne može zatvoriti dodirom`); return page.evaluate((i) => document.getElementById(i)?.remove(), id); });
+};
+
+// Uspravno: uz obavijest platno i tekst ostaju upotrebljivi, a svaka obavijest dođe na red.
+for (const [width, height_] of [[320, 568], [390, 664], [390, 844], [768, 1024]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} obavijesti`;
+  await page.evaluate(() => { if (dialog.open) close(); });
+  // „Oboje” na 320x568 ni bez obavijesti nema puno mjesta (119 px platna), pa mu je donja granica niža.
+  const views_ = [['ink', '#drawing', 200], ['text', '#scrollText', 100], ['both', '#drawing', 80]], before = {};
+  for (const [view, part] of views_) { await page.evaluate((v) => changeView(v), view); await settle(page); before[view] = await height(page, part); }
+  await addNotices(page);
+  for (const id of NOTICES) {
+    await settle(page);
+    const now = await shown(page);
+    if (now.join() !== id) problems.push(`${size}: vidljive su obavijesti „${now.join(', ')}”, a na redu je samo ${id}`);
+    for (const [view, part, least] of views_) {
+      await page.evaluate((v) => changeView(v), view); await settle(page);
+      const left = await height(page, part);
+      if (left < Math.min(before[view], least)) problems.push(`${size} ${id}: ${part} u prikazu ${view} ima ${left} px (bez obavijesti ${before[view]} px)`);
+      await buttons(page, `${size} ${id} ${view}`, '#app', 40);
+    }
+    await dismiss(page, id);
+  }
+  await settle(page);
+  for (const [view, part] of views_) {
+    await page.evaluate((v) => changeView(v), view); await settle(page);
+    if (await height(page, part) !== before[view]) problems.push(`${size}: nakon obavijesti ${part} nije iste visine`);
+  }
+  if (!await page.evaluate(() => document.getElementById('player').checkVisibility())) problems.push(`${size}: traka reprodukcije se ne vraća`);
+  await ctx.close();
+}
+
+// Uspravno uz tipkovnicu (iPhone i iPad javljaju samo manji visualViewport): obavijest ne smije gurnuti rad pod tipkovnicu.
+for (const [width, height_, visible] of [[320, 640, 310], [390, 664, 364], [390, 844, 514], [768, 1024, 664], [1024, 1366, 960]]) {
+  const { ctx, page } = await phone(width, height_, () => { const v = Object.assign(new EventTarget(), { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, scale: 1 }); Object.defineProperty(window, 'visualViewport', { value: v }); window.__vv = v; }), size = `${width}x${height_} tipkovnica uz obavijest`;
+  await page.evaluate(() => { if (dialog.open) close(); changeView('text'); for (let i = 0; i < 40; i++) editor.append(Object.assign(document.createElement('p'), { textContent: 'Redak ' + i })); });
+  await addNotices(page);
+  for (const view of ['text', 'both']) {
+    await page.evaluate(([v, h]) => { changeView(v); editor.focus(); getSelection().setPosition(editor.lastChild.firstChild, 3); __vv.height = h; __vv.dispatchEvent(new Event('resize')); }, [view, visible]);
+    await page.waitForTimeout(200); await settle(page);
+    const r = await page.evaluate(() => { const q = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }; return { app: q(app), caret: q(editor.lastChild), text: q(document.getElementById('scrollText')), foot: q(document.getElementById('writingFoot')) }; });
+    if (r.app[1] > visible + 1 || r.foot[1] > visible + 1 || r.caret[1] > Math.min(visible, r.text[1]) + 1 || r.caret[0] < r.text[0] - 1) problems.push(`${size} ${view}: vidljivo je ${visible} px, a ${JSON.stringify(r)}`);
+    await page.evaluate((h) => { editor.blur(); __vv.height = h; __vv.dispatchEvent(new Event('resize')); }, height_);
+    await page.waitForTimeout(100);
+  }
+  await ctx.close();
+}
+
+// Dodirni zaslon na boku širi od 1050 px: otvorena ladica ne smije prekriti obavijest, ni obavijest ladicu.
+for (const [width, height_] of [[1100, 480], [1366, 500]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} ladica uz obavijest`;
+  await page.evaluate(() => { if (dialog.open) close(); });
+  await addNotices(page);
+  for (const id of NOTICES) {
+    for (const view of ['ink', 'both']) {
+      await page.evaluate((v) => changeView(v), view);
+      await page.tap('#traka13'); await settle(page);
+      const covered = await page.evaluate((id) => [`#${id}`, '#player', '#statusLine', '#sketchBar'].flatMap((scope) => [...document.querySelectorAll(scope + ' button')].filter((b) => b.checkVisibility()).map((b) => {
+        const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return b.contains(e) ? '' : `${scope} „${b.getAttribute('aria-label') || b.textContent}” prekriva #${e?.closest('[id]')?.id}`;
+      }).filter(Boolean)), id);
+      for (const c of covered) problems.push(`${size} ${id} ${view}: ${c}`);
+      await page.tap('#traka13');
+    }
+    await dismiss(page, id);
+  }
+  await ctx.close();
+}
+
+// Platno: traka odabranog objekta skriva se samo kad je otvorena ploča alata stvarno prekriva.
+for (const [width, height_, overlapping] of [[320, 640, true], [390, 844, false], [768, 1024, false], [1440, 900, false]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} platno`;
+  await page.evaluate(() => { if (dialog.open) close(); return boardOpen(); });
+  const key = (name) => page.locator('#dialog').getByRole('button', { name, exact: true });
+  await key('Tekst').tap(); await page.locator('.boardPanel textarea').fill('Ravnoteža momenata'); await key('Spremi').tap();
+  const state = () => page.evaluate(() => {
+    const a = document.querySelector('.boardPanel')?.getBoundingClientRect(), e = document.querySelector('.editBar'), b = e.getBoundingClientRect();
+    return { over: !!a && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, seen: e.checkVisibility({ visibilityProperty: true }) };
+  });
+  await settle(page);
+  if (!(await state()).seen) problems.push(`${size}: nema trake odabranog objekta`);
+  await key('Izvezi').tap(); await settle(page);
+  const open = await state();
+  if (open.over !== overlapping || open.seen === open.over) problems.push(`${size}: uz otvorenu ploču preklapanje ${open.over}, traka objekta vidljiva ${open.seen}`);
+  await key('Zatvori alat').tap(); await settle(page);
+  if (!(await state()).seen) problems.push(`${size}: traka objekta se ne vraća nakon zatvaranja ploče`);
+  await ctx.close();
+}
+
+// Stranica projekta: Natrag ima svoj redak, pa redak putanje ne ostavlja mjesto pokraj njega.
+for (const [width, height_] of [[390, 844], [1280, 800]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} stranica projekta`;
+  await page.locator('#dialog button', { hasText: 'Pregled projekta' }).first().click();
+  await page.waitForSelector('#dialog[data-page=project11] .hPath11'); await settle(page);
+  const r = await page.evaluate(() => ({ back: document.querySelector('#dialog .back13').checkVisibility(), pad: getComputedStyle(document.querySelector('.hPath11')).paddingRight }));
+  if (!r.back || r.pad !== '49px') problems.push(`${size}: Natrag ${r.back}, desni razmak retka putanje ${r.pad}`);
+  await buttons(page, size, '#dialog', 37);
+  await ctx.close();
+}
+
 // Okomita traka: prstom do dna i natrag, uz oznaku ima li još alata.
 async function reachDown(page, label, id) {
   const state = () => page.evaluate((id) => {

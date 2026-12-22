@@ -225,7 +225,11 @@ const Ux13=(()=>{
  function maybeFirstSteps(tries=0,osnovica){
   if(get('start',false))return;
   const korak=dialog.__korak||0;
-  if(osnovica===undefined)osnovica=korak;
+  if(osnovica===undefined){
+   // Dodir prije učitavanja ove skripte već je otvorio drugi zaslon (ili zatvorio početni): uvod ga ne smije prekriti.
+   if(!dialog.open||dialog.dataset.page!=='home11')return;
+   osnovica=korak;
+  }
   if(korak!==osnovica)return;
   if(typeof storage11!=='undefined'&&storage11.status==='loading'&&tries<40){setTimeout(()=>maybeFirstSteps(tries+1,osnovica),250);return;}
   if(location.search||typeof files11!=='function')return;

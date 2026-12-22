@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { serve } from './podaci-pomocno.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out'); mkdirSync(out, { recursive: true });
 const { chromium } = await import('playwright');
@@ -54,6 +55,20 @@ await check('P-040: gumb Natrag i tipka Natrag preglednika vraćaju korak, Escap
   assert.equal(await page.evaluate(() => dialog.open), false);
   assert.equal(await page.evaluate(() => Ux13.depth()), 0);
   await ctx.close();
+});
+
+// Skripta s uvodom učitava se nakon početnog zaslona: dodir u tom razmaku ne smije završiti pod uvodom.
+await check('P-039: dodir prije učitavanja ux13.js: uvod ne prekriva otvoreni zaslon', async () => {
+  const server = await serve();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  try {
+    const page = await ctx.newPage(); let release; const held = new Promise((r) => { release = r; });
+    await page.route(/\/js\/ux13\.js/, async (route) => { await held; await route.continue(); });
+    const loaded = page.goto(server.url);
+    await page.locator('#dialog button', { hasText: 'Pregled projekta' }).first().click();
+    release(); await loaded; await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => dialog.dataset.page), 'project11', 'uvod je prekrio otvoreni zaslon');
+  } finally { await ctx.close(); server.stop(); }
 });
 
 await check('P-039/P-042: prvi koraci u 3 dodira do crtanja, ne otvaraju se drugi put, prazno stanje', async () => {

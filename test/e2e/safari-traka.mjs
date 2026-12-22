@@ -163,14 +163,21 @@ for (const [from, to] of [[60, 0], [0, 60]]) {
   ok(studio.same && studio.free, `studio ${390 - from} -> ${390 - to}: površina ${studio.sizes}, otpuštena ${studio.free}`);
   await page.context().close();
 }
-// Uputa uz druge obavijesti: iznad jedne, a uz dvije se ne prikazuje; ništa se ne preklapa.
+// Uputa uz druge obavijesti: vidi se jedna po jedna, uputa zadnja, i nijedna ne prekriva rad.
 {
   const page = await open(844, 330); await bar(page, 60);
-  for (const count of [1, 2]) {
-    await page.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { className: 'traka13', textContent: 'Obavijest' }))); await page.waitForTimeout(100);
-    const rows = await page.evaluate(() => [...document.querySelectorAll('body>.traka13:not([hidden])')].filter((e) => e.offsetHeight).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }).sort((a, b) => a[0] - b[0])), work = await page.evaluate(() => Math.round(document.getElementById('workspace').getBoundingClientRect().bottom));
-    ok(rows.length === 2 && rows[0][1] <= rows[1][0] && work <= rows[0][0], `uputa uz obavijesti (${count}): ${JSON.stringify(rows)}, rad do ${work}`);
-  }
+  const add = (id) => page.evaluate((id) => document.body.append(Object.assign(document.createElement('div'), { id, className: 'traka13', textContent: 'Obavijest' })), id);
+  const drop = (id) => page.evaluate((id) => document.getElementById(id).remove(), id);
+  const one = async (want, step) => {
+    await page.waitForTimeout(100);
+    const rows = await page.evaluate(() => [...document.querySelectorAll('body>.traka13:not([hidden])')].filter((e) => e.offsetHeight).map((e) => ({ id: e.id, top: Math.round(e.getBoundingClientRect().top), bottom: Math.round(e.getBoundingClientRect().bottom) }))), work = await page.evaluate(() => Math.round(document.getElementById('workspace').getBoundingClientRect().bottom));
+    ok(rows.length === 1 && rows[0].id === want && work <= rows[0].top && rows[0].bottom <= 330, `uputa uz obavijesti (${step}): ${JSON.stringify(rows)}, rad do ${work}`);
+  };
+  await one('uputa14', 'sama');
+  await add('update13'); await one('update13', 'uz novu verziju');
+  await add('podsjetnik13'); await one('podsjetnik13', 'uz dvije');
+  await drop('podsjetnik13'); await one('update13', 'nakon podsjetnika');
+  await drop('update13'); await one('uputa14', 'nakon svih');
   await page.context().close();
 }
 // Tipkovnica uz pomaknut dokument: iPhone smanji samo visualViewport.
