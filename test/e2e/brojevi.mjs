@@ -19,7 +19,8 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
   const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
   try {
     const probe = await ctx.newPage();
-    await probe.setContent('<input type="number" step="any">');
+    // With the language of the app's own page, as the replaced fields had it.
+    await probe.setContent('<!doctype html><html lang="hr"><body><input type="number" step="any">');
     assert.equal(await probe.evaluate(() => navigator.language), locale);
     // The browser really speaks that language: its own number field reads the comma only in Croatian.
     if (chromium) {
