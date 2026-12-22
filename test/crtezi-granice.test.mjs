@@ -48,7 +48,7 @@ test('granica studija nije pogreška zapisa: uz nju nema ispravka', async () => 
     const r = await answer(raw, kind);
     assert.equal(r.limit, true, raw); assert.deepEqual([...r.fix], []); assert.match(r.errors.join(' '), want); assert.doesNotMatch(r.errors.join(' '), /Stavi čvor|Premjesti|podijeli oba/);
   }
-  assert.equal((await answer(limits[0][1], E)).value, true);
+  assert.deepEqual([...(await answer(limits[0][1], E)).value], ['Element 1']);
   assert.equal((await answer(limits[2][1], E)).value, undefined);
   // Studio se za ručno crtanje nudi samo kad takvu shemu može složiti.
   assert.deepEqual(await Promise.all(limits.map(async ([kind, raw]) => !!(await answer(raw, kind)).studio)), [false, false, false, true]);
@@ -78,10 +78,37 @@ test('pogrešno napisan naziv nije granica: poznat se čita, nepoznat dobiva isp
   assert.ok(!(await answer(krug(source, ['R1', 'otpornik', 100, 'A', 'B'], ['I1', 'strujni izvor', 0.01, 'B', '0']), E)).errors);
   const beam = (presjek, smjer) => nosac([{ id: 'A', x: 0, y: 0, oslonac: 'Nepomični' }, { id: 'B', x: 4, y: 0, oslonac: 'pomični' }], [{ od: 'A', do: 'B', presjek }], [{ vrsta: 'Sila', cvor: 'B', iznos: 5, smjer }]);
   assert.ok(!(await answer(beam('IPE300', 'Dolje '), B)).errors);
-  for (const [kind, raw] of [[E, krug(source, ['X1', 'resistor', 100, 'A', '0'])], [E, krug(source, ['D1', 'dioda', 1, 'A', '0'])], [B, beam('IPE 300', 'prema dolje')], [B, beam('IPE 300', 'down')], [B, beam('IPE 300', 270)], [B, beam('IPE 999', 'dolje')]]) {
+  for (const [kind, raw] of [[E, krug(source, ['X1', 'resistor', 100, 'A', '0'])], [E, krug(source, ['D1', 'dioda', 1, 'A', '0'])], [B, beam('IPE 300', '-dolje')], [B, beam('IPE 300', 'down')], [B, beam('IPE 300', 270)], [B, beam('IPE 999', 'dolje')]]) {
     const r = await answer(raw, kind);
     assert.equal(r.limit, undefined, raw); assert.equal(r.outside, undefined, raw); assert.equal(r.unknown, true, raw); assert.equal(r.fix.length, r.errors.length);
   }
+});
+
+test('drugi nedvosmisleni nazivi čitaju se, a vodeća ili završna crtica se ne ispušta', async () => {
+  for (const [given, key, list] of [['naponski izvor', 'izvor', ['izvor']], ['Žarulja', 'zaruljica', ['zaruljica']], ['otpor', 'otpornik', ['otpornik']], ['prema dolje', 'dolje', ['dolje']],
+    ['Prema gore', 'gore', ['gore']], ['prema lijevo', 'lijevo', ['lijevo']], ['prema desno', 'desno', ['desno']], ['strujni - izvor', 'strujni-izvor', ['strujni-izvor']]]) assert.equal(Zapis.match(given, list), key, given);
+  for (const given of ['-gore', 'gore-', '_gore', '- gore', 'constructor', '__proto__']) assert.equal(Zapis.match(given, ['dolje', 'gore']), undefined, given);
+  const r = await answer(krug(['V1', 'naponski izvor', 9, 'A', '0'], ['R1', 'otpor', 100, 'A', 'B'], ['L1', 'žarulja', 100, 'B', '0']), E);
+  assert.ok(!r.errors, String(r.errors));
+});
+
+test('negativan izvor: poruka traži zamjenu priključaka, a zamijenjeni priključci daju isti smjer', async () => {
+  for (const [kind, value] of [['izvor', -9], ['strujni-izvor', '-0.01']]) {
+    const r = await answer(krug(['V1', 'izvor', 9, 'A', '0'], ['X1', kind, value, 'A', '0'], ['R1', 'otpornik', 100, 'A', '0']), E);
+    assert.match(r.errors[0], /Zamijeni „od” i „do” i upiši pozitivan iznos\./); assert.equal(r.limit, undefined);
+  }
+  assert.doesNotMatch((await answer(krug(['V1', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', -5, 'A', '0']), E)).errors[0], /Zamijeni/);
+  // „od” je plus (i za strujni izvor struja izlazi u „od”), pa zamjena priključaka mijenja samo predznak iznosa.
+  assert.match(Zapis.prompt(E, 'x'), /„od” plus, a „do” minus; struja strujnog izvora izlazi u čvor „od”/);
+});
+
+test('uz miješane pogreške rečenica o rasponu imenuje redak, a upit ne piše „ne dodaji”', async () => {
+  const mixed = await answer(krug(['V1', 'izvor', 9, 'A', '0'], ['R1', 'otpornik', 0.5, 'A', '0'], ['R2', 'otpornik', '1 k', 'A', '0']), E);
+  assert.deepEqual([...mixed.value], ['Element 2']);
+  const ui = readFileSync(new URL('../src/js/crtezai.js', import.meta.url), 'utf8');
+  assert.match(ui, /value&&!limit\?value\.join\(', '\)\+': ako':'Ako'/);
+  assert.match(ui, /Ako u popisu dopuštenih nema onoga što zadatak traži/);
+  for (const kind of [E, B]) assert.doesNotMatch(Zapis.prompt(kind, 'x'), /dodaji/);
 });
 
 test('petlju zatvorenu sklopkom Studio ne zove kratkim spojem i imenuje izvor ili zavojnicu', async () => {

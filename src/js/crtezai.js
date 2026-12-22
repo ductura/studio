@@ -85,8 +85,9 @@ function aiCrtez(d=doc){
    const list=el('ul','',view);for(const e of errors)el('li',e,list);
    // Studio se spominje za ručno crtanje samo kad takvu shemu doista može složiti; inače preostaje platno.
    if(outside)el('p',studio?'Shemu možeš nacrtati ručno, u studiju Statika nosača ili na platnu.':
-     'Ako je tako u zadatku, Studio to ne podržava. Ako nije, alat je krivo pročitao '+(value?'vrijednost':'zadatak')+'. Shemu možeš nacrtati ručno na platnu.',view);
-   else if(unknown&&K[kind].studio)el('p','Ako je u zadatku upravo tako, Studio to ne podržava, a shemu možeš nacrtati ručno na platnu.',view);
+     // Uz pogreške zapisa rečenica o rasponu mora reći na koji se redak odnosi.
+     (value&&!limit?value.join(', ')+': ako':'Ako')+' je tako u zadatku, Studio to ne podržava. Ako nije, alat je krivo pročitao '+(value?'vrijednost':'zadatak')+'. Shemu možeš nacrtati ručno na platnu.',view);
+   else if(unknown&&K[kind].studio)el('p','Ako u popisu dopuštenih nema onoga što zadatak traži, Studio to ne podržava, a shemu možeš nacrtati ručno na platnu.',view);
    if(wrong.length&&answer.value.trim()){
      const fix=field('Ispravak koji možeš poslati istom alatu',view);fix.readOnly=true;fix.value=CrtezZapis.correction(kind,wrong);
      const note=el('small','');note.remove();
