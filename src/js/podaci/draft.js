@@ -20,9 +20,17 @@ export const Draft=(()=>{
  // 13: colours, highlighter and boxes; 14: tables. A table always enters the history as a whole, so its <tbody> is in one change.
  const VERSION=14,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/;
  const needs=s=>TABLE.test(s)?14:NEWER.test(s)?13:12;
+ // The history counts too: a colour that was added and removed between two saves is only there. It is append-only, so every
+ // change is read once; a shortened or replaced history is read again from the start.
+ const read=new WeakMap();
+ function historyNeeds(edits){
+   if(!Array.isArray(edits)||!edits.length)return 12;
+   let was=read.get(edits);if(!was||edits[was.n-1]!==was.last)was={n:0,v:12};
+   let v=was.v;for(let i=was.n;i<edits.length&&v<VERSION;i++)v=Math.max(v,needs(edits[i].add));
+   read.set(edits,{n:edits.length,last:edits.at(-1),v});return v;
+ }
  function version(d){
-   const known=Number.isInteger(d.schemaVersion),list=known?[]:(d.edits||[]).map(e=>needs(e.add));
-   return Math.min(VERSION,list.reduce((a,b)=>Math.max(a,b),Math.max(needs(d.body||''),known?d.schemaVersion:12)));
+   return Math.min(VERSION,Math.max(needs(d.body||''),historyNeeds(d.edits),Number.isInteger(d.schemaVersion)?d.schemaVersion:12));
  }
  // Rows of equal length with inline cells; only a first row made entirely of headers stays a header. BREAK marks a paragraph
  // inside a cell until it becomes a line break.

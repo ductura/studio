@@ -145,7 +145,7 @@ Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače grešk
 
 ### 4.1. Inačica rječnika i starija aplikacija
 
-`Draft.version(d)` je 14 ako tekst ili njegova povijest sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+`Draft.version(d)` je 14 ako tekst ili njegova povijest sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa i nikad se ne smanjuje. Povijest se čita i kad je broj već zapisan, jer oznaka dodana i maknuta između dva spremanja ostaje samo u njoj. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
 
 | Gdje | Što radi inačica koja ne poznaje oznaku |
 | --- | --- |
@@ -259,7 +259,7 @@ Zvuk je u zasebnoj bazi iz tri razloga: baza radova ostaje verzija 3 i stari se 
 
 `start`, `sure` i `end` su po satu uređaja, isto kao `at` poteza i izmjena. `end` je zadnji primljeni komad, a `sure` trenutak do kojeg su komadi stizali na vrijeme, dakle dokle veza sata i mjesta u zvuku sigurno vrijedi. Stanka, prekid mikrofona, skok sata i svakih 20 minuta počinju novi dio.
 
-Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
+Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Redak snimke provjerava se u istoj transakciji: ako ga je obrisala druga kartica, komad se ne upisuje, snimanje staje i traka to kaže. Dok jedna kartica snima, druga za tu snimku ne nudi brisanje ni izvoz. Pri pokretanju se brišu dijelovi i komadi bez retka snimke. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
 
 Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri slušanju i izvozu slaže datoteku s trajanjem i kazalom. Trajno brisanje projekta briše i njegov zvuk; snimke bez projekta ne brišu se same.
 

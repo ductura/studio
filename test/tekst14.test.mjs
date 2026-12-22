@@ -123,3 +123,15 @@ test('Word: boja, sjenčanje, okvir s naslovom i mjesto crteža', async () => {
   assert.deepEqual(['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)), ['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)).sort((a, b) => a - b));
   assert.doesNotMatch(Buffer.from(await X.word.create([{ style: 'p', runs: [r('a')] }]).arrayBuffer()).toString(), /w:shd|w:pBdr|w:color/);
 });
+
+test('inačica raste i kad je oznaka samo u povijesti: dodana i maknuta između dva spremanja', () => {
+  const obojeno = '<p><span data-ink="red">a</span></p>', s = '<table><tbody><tr><td>1</td></tr></tbody></table>';
+  const d = { body: '<p>a</p>', edits: [Draft.delta('', '<p>a</p>', 1)], schemaVersion: 12 };
+  assert.equal(Draft.version(d), 12);
+  d.edits.push(Draft.delta('<p>a</p>', obojeno, 2, 'format'), Draft.delta(obojeno, '<p>a</p>', 3, 'undo'));
+  assert.equal(Draft.version(d), 13);
+  d.edits.length = 1; assert.equal(Draft.version(d), 12, 'skraćena povijest čita se ponovno');
+  d.edits.push(Draft.delta('<p>a</p>', '<p>a</p>' + s, 4, 'format'), Draft.delta('<p>a</p>' + s, '<p>a</p>', 5, 'undo'));
+  assert.equal(Draft.version(d), 14);
+  assert.equal(Draft.version(structuredClone(d)), 14);
+});
