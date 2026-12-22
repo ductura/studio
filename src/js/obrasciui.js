@@ -104,7 +104,9 @@ function mount(api){
   for(const t of O.templates.values()){
    const card=el('section','',grid,'obrCard'),head=el('div','',card,'obrCardHead');head.append(iconEl(t.icon));el('h3',t.name,head);el('small',t.field,card);el('p',t.about,card);
    const act=row(card);
-   const start=(from,label)=>{Object.assign(s,from);if(named()&&typeof uniqueTitle==='function'){doc.name=uniqueTitle(t.start);const n=dialog?.querySelector('.proName10 strong');if(n)n.textContent=doc.name;}tab='form';at='';open=0;saved(label+': '+t.name);build('form');};
+   const start=(from,label)=>{Object.assign(s,from);if(named()&&typeof uniqueTitle==='function'){doc.name=uniqueTitle(t.start);const n=dialog?.querySelector('.proName10 strong');if(n)n.textContent=doc.name;}tab='form';at='';open=0;saved(label+': '+t.name);build('form');
+    // The template list may be scrolled down: the form still opens at its top, not under the fixed header.
+    if(dialog)dialog.scrollTop=0;};
    action(act,'Prazan obrazac',()=>start(O.initial(t.id),'Prazan obrazac'),'statMain').setAttribute('aria-label','Prazan obrazac: '+t.name);
    action(act,'Primjer',()=>start(t.example(),'Primjer')).setAttribute('aria-label','Primjer: '+t.name);
   }

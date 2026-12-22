@@ -85,7 +85,8 @@ const problems = [];
 let views = 0;
 const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 // Privremeni WebKit ne sprema Blob u IndexedDB, pa studio jednom po stranici opravdano upozori da nema kontrolne kopije.
-// Zatvara se samo to upozorenje, i to gumbom kao kod studenta; svaka druga poruka ostaje i ulazi u mjerenje.
+// Zatvara se samo to upozorenje, i to gumbom kao kod studenta; svaka druga poruka ostaje i ulazi u mjerenje
+// (gumb usput zatvara i kratku potvrdu ako je u istom trenutku otvorena).
 const settle = async (page) => {
   await frames(page);
   if (PREGLEDNIK === 'webkit' && await page.evaluate(() => {

@@ -136,6 +136,7 @@ for (const [width, height] of sizes) {
     await hit(dialog.locator('.obrTools .obrChecks button').filter({ hasText: 'Nije upisan propis i članak.' }));
     assert.equal(await page.evaluate(() => document.activeElement.closest('[data-field]').dataset.field), 'source');
     await page.evaluate(() => startPro10('forms')); await page.waitForSelector('.obrPick'); await press('Primjer: Studija slučaja');
+    assert.equal(await page.evaluate(() => dialog.scrollTop), 0, 'obrazac se otvara na vrhu');
     await tab('map'); await shot('veze');
     assert.match(await dialog.locator('.obrTools').innerText(), /nema podataka o stvarnim osobama/);
     for (const light of [false, true]) {
