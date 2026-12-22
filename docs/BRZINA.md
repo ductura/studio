@@ -54,6 +54,31 @@ Kvadratnog rasta u jednoj radnji nisam našao: sve mjereno raste linearno, osim 
 - Galerija skica (30 listova x 200 poteza): minijature se crtaju postupno, one na zaslonu najprije. Prva slika za 1,5 s umjesto čekanja od 9,1 s, najdulji zadatak 0,33 s umjesto 1,9 s (isti postupak mjerenja, 6x).
 - Fotografije kao JPEG: nije napravljeno. Objavljena aplikacija na Platnu prihvaća samo PNG (`board.js`, `check`), pa bi bilješku s JPEG-om starija inačica stavila u karantenu. Izmjereno za sliku 12 MP smanjenu na 1400x1050: PNG 2,56 MB, JPEG 0,92 = 0,22 MB, JPEG 0,85 = 0,13 MB. Čeka odluku.
 
+## Prijedlog: povijest teksta u segmentima (prihvaćen u načelu, još bez koda)
+
+Problem: `Pohrana13.write` segmentira samo poteze; `edits` se cijeli upisuje pri svakom spremanju (80.000 promjena: 1,1 s po spremanju).
+
+**Format:**
+- glava u `pages`: `edits: []`, `_log13: {v: 2, n, t: <broj promjena>}`; `body` ostaje cijel.
+- segmenti u postojećem spremištu `strokes13`, s `id = <id rada> + '\u0001t'`, `start` = redni broj, `rows`, `count`, `checksum` (isti postupak kao za poteze; MERGE i SEAL isti).
+- samo kad rad ima više od 500 promjena teksta. Manji radovi ostaju točno kao danas (v1).
+
+**Bez nove verzije baze.** Podizanje s 3 na 4 srušilo bi starijoj aplikaciji cijelu pohranu (`VersionError`), pa se ne radi.
+
+**Migracija:** lijena, pri prvom spremanju nakon praga. Glava i segmenti idu u istoj transakciji, pa postoji ili staro ili novo stanje. Povratak ispod praga (ne događa se, povijest samo raste) pisao bi opet v1 i brisao segmente.
+
+**Starija aplikacija:** za `v: 2` javlja "Oštećen lokalni zapis", stavlja rad u karantenu i NE briše izvor ni segmente glave; segmente teksta (drugi `id`) ne vidi i ne dira. Nova aplikacija ga poslije otvara i čisti karantenu (`ready`). Izvozi i kopije (`Papers.pack`) nose cijelu povijest kao danas, pa ih stare inačice uvoze bez promjene.
+
+**Preporuka:** dva izdanja. Prvo samo čitanje v2, zatim pisanje. Tako povratak na prethodno izdanje ne skriva radove.
+
+**Sigurnost pri rušenju:** jedna transakcija za glavu i segmente; kontrolni zbroj po segmentu; `t` u glavi mora biti jednak broju pročitanih promjena, inače karantena (kao `n` za poteze). `remove` i `sweep` moraju brisati i raspon `id + '\u0001t'`.
+
+**Testovi prije koda:** prekid transakcije, brisanje rada, dvije kartice (sukob daje varijantu s vlastitim segmentima), otvaranje u starijoj izgradnji (izgradnja `maina`), uvoz i izvoz bajt po bajt kao danas.
+
+**Ne rješava:** radovi sa studijskim crtežom ili medijem nisu `eligible` i dalje se spremaju cijeli. To je zaseban prijedlog.
+
+**Veličina:** M. **Rizik:** visok (pohrana). Radio bih to tek nakon #179.
+
 ## Nije mjereno
 
 Pravi iPhone i Safari (P-022), prijenos 40 MB izravnom vezom, reprodukcija Platna s mnogo objekata, spora mreža pri prvom pokretanju, snimanje procesa tijekom nekoliko sati stvarnog rada.
