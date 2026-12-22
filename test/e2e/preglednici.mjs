@@ -137,7 +137,7 @@ await tok('tekst: boja, marker i okvir', async (page) => {
 
 await tok('tekst: tablica, Tab, novi red u ćeliji i brisanje', async (page) => {
   await open(page);
-  await page.evaluate(() => { const d = newDoc(false); d.name = 'Tablica'; storeDoc(d); useDoc(d, 'text'); });
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Tablica'; storeDoc(d); useDoc(d, 'text'); });
   await page.locator('#editor').click(); await page.keyboard.type('Uvod'); await page.keyboard.press('Enter');
   await page.locator('#insertMenu').click(); await page.locator('#insert14').getByRole('button', { name: 'Tablica' }).click();
   await page.keyboard.type('a'); await page.keyboard.press('Tab'); await page.keyboard.type('b'); await page.keyboard.press('Enter'); await page.keyboard.type('c'); await page.keyboard.press('Tab'); await page.keyboard.press('Backspace'); await page.keyboard.type('d');
