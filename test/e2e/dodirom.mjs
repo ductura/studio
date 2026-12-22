@@ -21,6 +21,17 @@ const LEAF = ['pro10', 'board', 'replay11', 'rev10', 'show8'];
 // Kartica projekta je gumb s malim gumbom u kutu; dohvat obaju provjerava `reachable`. Kad je kartica djelomično
 // pomaknuta izvan vidljivog dijela, preklop je manji od 44x44.
 const CARD = /preklapanje \d+x\d+: "Otvori projekt · .*" i "(Uredi|Reproduciraj) · /;
+// Dijalozi otvoreni iz drugog dijaloga koji namjerno nemaju Natrag, svaki s razlogom. Sve ostalo bez Natrag ruši test.
+const NO_BACK = [
+  { from: /^home11 \|/, to: /^home11 \|/, why: 'izbornik i kartice mijenjaju prikaz početnog zaslona; to je i dalje polazni zaslon' },
+  { from: /^(portfolio|shelf|project11) \|/, to: /^home11 \|/, why: '„Projekti” i „Moji projekti” izričito vode na polazni zaslon' },
+  { from: /^(recovery11|share11) \|/, to: /^home11 \|/, why: '„Početna” izričito vodi na polazni zaslon' },
+  { from: /^hForm11 \|/, to: /^home11 \|/, why: '„Odustani” i „Prikvači projekt” završavaju obrazac i vraćaju na polazni zaslon' },
+  { from: /^(portfolio|project11) \|/, to: /^board \|/, why: 'platno otvara sam rad: dijalog se zatvara, Zatvori na platnu vodi u bilješku' },
+  { from: /^recovery11 \|/, to: /^tree11 \|/, why: 'vraćanje zatvara oporavak i otvara novu varijantu; nema se kamo vratiti' },
+];
+// Najmanji broj provjerenih zaslona po dijelu i veličini: obilazak koji tiho stane ranije ne smije proći.
+const LEAST = { početni: 48, studiji: 22, platno: 15, ladica: 58 };
 // Nepovratno ili vodi iz aplikacije.
 const SKIP = /^(Nova bilješka$|Više alata|Obriši|Izbriši|Trajno|Isprazni|Ukloni|Premjesti u koš)|Natrag|^Zatvori|Preskoči|^Sakrij navigaciju/;
 
@@ -124,6 +135,8 @@ class Student {
       this.trail = [...path, next.name];
       try { await this.tap(next.name); } catch (e) { this.problem(`${path.join(' > ')}: ${e.message}`); }
       const now = await this.screen();
+      if (here.top === '#dialog' && now.top === '#dialog' && now.id !== here.id && !now.back && !now.menu && !NO_BACK.some((a) => a.to.test(now.id) && a.from.test(here.id)))
+        this.problem(`${this.trail.join(' > ')} [${now.id}]: otvoren iz „${here.id}”, a nema Natrag`, 'bez Natrag ' + here.id + ' > ' + now.id);
       if (now.id === here.id) { this.checked.delete(now.id); await this.look(); continue; }
       const fresh = !this.walked.has(now.id) && now.top !== '#app';
       this.walked.add(now.id);
@@ -135,7 +148,6 @@ class Student {
       let again = at.id === now.id && at.top === '#dialog' && (at.back || at.menu) ? await this.back(at.menu ? here.id : under) : null;
       if (here.menu && !at.menu && again?.id === under) { await this.tap('Navigacija'); again = await this.screen(); }
       if (again?.id !== here.id) {
-        if (now.top === '#dialog' && at.id === now.id && !again) this.left.push(`${this.trail.join(' > ')} [${now.id}]`);
         await this.closeAll();
         // Dodir je mogao promijeniti sam rad (nova varijanta, novi list), pa isti put više ne postoji.
         try { await enter(); } catch { this.left.push(`${path.join(' > ')}: put se promijenio nakon „${next.name}”`); return; }
@@ -167,7 +179,9 @@ const parts = {
     await s.walk(() => s.home(), 3, ['Moji projekti']);
     // Dodir pokraj otvorenog izbornika zatvara izbornik.
     await s.home(); await s.tap('Navigacija'); const { width, height } = s.page.viewportSize();
-    await s.page.touchscreen.tap(width - 20, height / 2); await s.quiet(); if ((await s.screen()).menu) s.problem('dodir pokraj izbornika ne zatvara izbornik');
+    // Sredina zatamnjenog dijela: uz sam rub zaslona Chromeova prilagodba dodira zna poslati klik roditelju, i prije ove grane.
+    const beside = await s.page.evaluate(() => document.querySelector('.homeSide11').getBoundingClientRect().right);
+    await s.page.touchscreen.tap((beside + width) / 2, height / 2); await s.quiet(); if ((await s.screen()).menu) s.problem('dodir pokraj izbornika ne zatvara izbornik');
     // Vlastiti projekt u mapi: kartica, stranica projekta, podaci, mapa.
     await s.home(); s.trail = ['Novi projekt'];
     await s.tap('Novi projekt'); await s.page.getByLabel('Naziv projekta').fill('Moja vježba'); await s.page.getByLabel('Mapa', { exact: true }).fill('Zimski semestar');
@@ -200,9 +214,18 @@ const parts = {
     const write = async (text) => { await s.page.locator('.boardPanel textarea').fill(text); await s.tap('Spremi'); };
     await s.tap('Tekst'); await s.look(' tekst'); await write('Ravnoteža momenata'); await s.look(' odabran objekt');
     await s.tap('Uredi tekst'); await s.look(' uređivanje teksta'); await s.tap('Zatvori alat');
-    for (const b of ['Zakreni udesno', 'Zakreni ulijevo', 'Povećaj objekt', 'Smanji objekt', 'Kopiraj objekt', 'Poništi', 'Ponovi']) await s.tap(b);
+    // Svaki gumb trake objekta mora stvarno promijeniti platno, a ne samo primiti dodir.
+    const objects = () => s.page.evaluate(() => [...Board.visible(doc.board).values()].map(({ text, r, k }) => ({ text, r: +r.toFixed(4), k: +k.toFixed(4) })));
+    const [one] = await objects(), turned = +(one.r + Math.PI / 12).toFixed(4), grown = +(one.k * 1.2).toFixed(4);
+    for (const [button, want] of [['Zakreni udesno', [{ ...one, r: turned }]], ['Zakreni ulijevo', [one]], ['Povećaj objekt', [{ ...one, k: grown }]], ['Smanji objekt', [one]], ['Kopiraj objekt', [one, one]], ['Poništi', [one]], ['Ponovi', [one, one]]]) {
+      await s.tap(button);
+      const now = await objects();
+      if (now.length !== want.length || now.some((o, i) => o.text !== want[i].text || Math.abs(o.r - want[i].r) > 0.001 || Math.abs(o.k - want[i].k) > 0.001)) s.problem(`Platno > ${button}: na platnu je ${JSON.stringify(now)}, a očekuje se ${JSON.stringify(want)}`);
+    }
     await s.tap('Dodaj'); await s.look(' dodaj'); await s.tap('Formula'); await s.look(' formula'); await write('A = pi r^2');
+    const withFormula = (await objects()).length;
     await s.tap('Ukloni objekt');
+    if (withFormula !== 3 || (await objects()).length !== 2) s.problem(`Platno > Formula pa Ukloni objekt: ${withFormula} pa ${(await objects()).length} objekta, očekuje se 3 pa 2`);
     await s.tap('Tragovi'); await s.look(' tragovi');
     await s.tap('Usporedi'); await s.look(' usporedba'); await s.tap('Natrag na platno');
     await s.tap('Uklonjeno'); await s.look(' uklonjeno'); await s.tap('Natrag na platno');
@@ -233,7 +256,13 @@ const parts = {
 };
 for (const size of pick(SIZES)) for (const part of pick(PARTS)) {
   const t = Date.now();
-  try { const s = await parts[part](size); for (const l of new Set(s.left)) console.log('  bez Natrag: ' + l); await s.page.context().close(); } catch (e) { problems.set(size + part, `${size} ${part}, ${student?.trail.join(' > ')}: ${e.stack}`); }
+  try {
+    const s = await parts[part](size);
+    for (const l of new Set(s.left)) console.log('  prekinut obilazak: ' + l);
+    console.log(`${size} ${part}: ${s.checked.size} zaslona`);
+    if (s.checked.size < (LEAST[part] || 0)) problems.set(size + part + 'broj', `${size} ${part}: provjereno ${s.checked.size} zaslona, a traži se barem ${LEAST[part]}`);
+    await s.page.context().close();
+  } catch (e) { problems.set(size + part, `${size} ${part}, ${student?.trail.join(' > ')}: ${e.stack}`); }
   console.log(`${size} ${part}: ${((Date.now() - t) / 1000).toFixed(0)} s`);
 }
 await browser.close();
