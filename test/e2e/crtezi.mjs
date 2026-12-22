@@ -113,6 +113,16 @@ for (const [width, height] of SIZES) {
   assert.equal(await page.getByRole('button', { name: 'Umetni na platno' }).count(), 0);
   await page.evaluate(() => { CrtezRaspored.items = window.pravi; });
 
+  // Umetanje koje ne uspije ostavi poruku i odgovor, a platno ne dira.
+  await fill(page, 'dijagram-toka', valjani['dijagram-toka']);
+  await page.evaluate(() => { window.pravi = Board.check; Board.check = () => { throw Error('namjerno'); }; });
+  const prije = await page.evaluate(() => doc.board?.length || 0), zalijepljeno = await page.getByLabel('Odgovor AI alata').inputValue();
+  await page.getByRole('button', { name: 'Umetni na platno' }).click();
+  assert.match(await say(page).innerText(), /ne može umetnuti na platno.*Ništa nije umetnuto.*ostao u polju/s);
+  assert.equal(await page.getByLabel('Odgovor AI alata').inputValue(), zalijepljeno);
+  assert.equal(await page.evaluate(() => doc.board?.length || 0), prije);
+  await page.evaluate(() => { Board.check = window.pravi; });
+
   // Tekst u popisu elemenata je tekst, i s oznakama manje i veće.
   await fill(page, 'dijagram-toka', omotani['rečenica prije i poslije'].replace('Odaberi ispitni rok', 'a < b & c > d'));
   assert.match(await say(page).textContent(), /Korak: a < b & c > d/);
