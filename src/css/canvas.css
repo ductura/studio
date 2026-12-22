@@ -59,7 +59,7 @@
 .boardPanel>textarea{flex:0 1 auto;min-height:48px}
 /* Radnje nad objektom su uvijek sve vidljive: na platnu užem od 470 px idu u dva retka po pet, a šire u jedan. */
 #contents .editBar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:max(226px,min(96%,(100% - 470px)*999))}
-#contents .editBar .boardBtn{flex:0 0 44px}
+#contents .editBar .boardBtn{flex:0 0 44px;width:44px}
 @media(max-width:735px){
  .lanesB10{--gutterB10:63px}
  .lanesB10 .eventRow>span{font-size:12px}

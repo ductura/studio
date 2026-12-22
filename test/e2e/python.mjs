@@ -30,6 +30,8 @@ try {
     const gumb = (n) => page.locator('.proForm10').getByRole('button', { name: n, exact: true });
     const kod = page.getByLabel('Izvorni kod'), stanje = page.locator('.pyStanje'), ispis = page.locator('.pyIspis'), greska = page.locator('.pyGreska');
     await kod.waitFor();
+    // Zahtjevi se broje tek kad je provjera nove inačice (sw.js) gotova: na sporom računalu stigne nakon otvaranja studija.
+    await page.evaluate(async () => { const reg = await navigator.serviceWorker.ready; await reg.update(); });
     ctx.on('request', (r) => { if (!/^(blob|data):/.test(r.url())) zahtjevi.push(new URL(r.url()).pathname); });
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
     const kraj = (uzorak = /^(Gotovo|Prekinuto|Pogreška)/) => page.waitForFunction((u) => new RegExp(u).test(document.querySelector('.pyStanje').textContent), uzorak.source, { timeout: 120000 });
