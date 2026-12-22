@@ -136,10 +136,10 @@ const CrtezStudio=(()=>{
  }
  // Popis za provjeru: oznaka u studiju, vrijednost, čvorovi i izračun studija.
  function circuitText(list,res){
-   const seq={};
+   const seq={},open=list.some(p=>p.type==='S'&&!p.n);
    return {
      list:list.map(p=>{const code=p.type+(seq[p.type]=(seq[p.type]||0)+1);return code+(code===p.id?'':' (u odgovoru '+say(p.id)+')')+': '+NAME[p.type]+', '+(p.type==='S'?(p.n?'zatvorena':'otvorena'):si(p.n,UNIT[p.type]))+', '+(['V','A'].includes(p.type)?'plus u čvoru ':'između ')+p.from+(['V','A'].includes(p.type)?', minus u ':' i ')+p.to;}),
-     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?'nije spojen s krugom kad je sklopka otvorena':si(r.u,'V')+(r.amp===null?'':', '+si(Math.abs(r.amp),'A')))];}):[],
+     results:Object.keys(seq).length?list.flatMap((p,i)=>{const r=res.readings[i],n=list.slice(0,i+1).filter(q=>q.type===p.type).length;return p.type==='S'?[]:[p.type+n+': '+(r.u===null?open?'nije spojen s krugom kad je sklopka otvorena':'napon se ne može odrediti, jer do njega u ustaljenom stanju nema puta za istosmjernu struju':si(r.u,'V')+(r.amp===null?'':', '+si(Math.abs(r.amp),'A')))];}):[],
      notes:list.some(p=>['C','H'].includes(p.type))?['Izračun je za istosmjerno ustaljeno stanje: kondenzator ne propušta struju, a zavojnica je kratki spoj.']:[],
    };
  }

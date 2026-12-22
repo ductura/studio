@@ -89,6 +89,41 @@ test('sheme: svaka vrsta JSON vrijednosti u svakom polju daje odgovor, nikad izn
   assert.ok(count > 1500, String(count));
 });
 
+test('neprijateljski odgovori: oznake i kôd se odbijaju, a nazivi iz prototipa ostaju običan tekst', async () => {
+  const E = 'elektricna-shema', B = 'shema-nosaca', k = JSON.parse(krugovi.serija), n = JSON.parse(nosaci.prosta);
+  const put = (o, fn) => { const q = structuredClone(o); fn(q); return JSON.stringify(q); };
+  const refused = [
+    [E, put(k, (q) => { q.naslov = '<script>alert(1)</script>'; })], [E, put(k, (q) => { q.naslov = 'javascript:alert(1)'; })],
+    [E, put(k, (q) => { q.elementi[1].id = '<img src=x>'; })], [E, put(k, (q) => { q.elementi[1].do = '<b>'; })],
+    [E, put(k, (q) => { q.elementi[1].vrsta = 'toString'; })], [E, krugovi.serija.replace('"naslov"', '"__proto__": {"a": 1}, "naslov"')],
+    [E, put(k, (q) => { q.elementi[1].jedinica = 'mV'; })], [E, put(k, (q) => { q.elementi[1].iznos = '1 k'; })],
+    [E, put(k, (q) => { q.elementi[1].iznos = '0x10'; })], [E, put(k, (q) => { q.elementi[1].iznos = 'Infinity'; })],
+    [E, krugovi.serija.replace('"iznos": 100', '"iznos": 1e400')], [E, krugovi.serija.replace('"iznos": 100', '"iznos": NaN')],
+    [E, 'x'.repeat(5e6)], [E, '{'.repeat(39999)], [E, '{"ductura":' + '['.repeat(30000)], [E, '{"a'.repeat(10000)],
+    [B, put(n, (q) => { q.cvorovi[0].id = '<svg/onload=1>'; })], [B, put(n, (q) => { q.cvorovi[1].x = 2000; })],
+    [B, put(n, (q) => { q.stapovi[0].presjek = '<img src=x>'; })], [B, put(n, (q) => { q.stapovi[0].presjek = 'I'.repeat(30000); })],
+    [B, put(n, (q) => { q.opterecenja[2].iznos = '12 kN'; })], [B, put(n, (q) => { q.opterecenja[2].smjer = 270; })],
+  ];
+  for (const [kind, raw] of refused) {
+    const r = Zapis.read(raw, kind);
+    assert.equal(r.ok, false, raw.slice(0, 80)); assert.ok(r.errors.every((t) => typeof t === 'string' && t.length < 600), raw.slice(0, 80));
+  }
+  // Naziv čvora ili elementa smije biti i „__proto__”: ostaje tekst, a u stanje studija ne ulazi.
+  const made = await circuit(put(k, (q) => { q.elementi[1].id = 'constructor'; q.elementi[1].do = q.elementi[2].od = '__proto__'; }));
+  assert.ok(!made.errors, String(made.errors)); near(Math.abs(Krug.solve(made.state).readings[0].amp), 9 / 300, 'struja');
+  assert.deepEqual(Object.keys(plain(made.state)).sort(), ['parts', 'selected', 'wires']);
+  for (const p of made.state.parts) { assert.deepEqual(Object.keys(p).sort(), ['n', 'r', 'type', 'x', 'y']); assert.ok([p.n, p.r, p.x, p.y].every(Number.isFinite)); }
+  const girder = beam(put(n, (q) => { q.cvorovi[0].id = q.stapovi[0].od = q.opterecenja[0].od = '__proto__'; }));
+  assert.ok(!girder.errors, String(girder.errors)); assert.ok(!JSON.stringify(girder.state).includes('__proto__'));
+  assert.equal(run(ctx, '({}).type'), undefined);
+});
+
+test('krug: dio bez puta za istosmjernu struju ne spominje sklopku koje nema', async () => {
+  const r = await circuit(JSON.stringify({ ductura: 'crtez-1', vrsta: 'elektricna-shema', elementi: [{ id: 'V1', vrsta: 'izvor', iznos: 9, od: 'A', do: '0' }, { id: 'R1', vrsta: 'otpornik', iznos: 10, od: 'A', do: '0' }, { id: 'I1', vrsta: 'strujni-izvor', iznos: 1, od: 'B', do: '0' }, { id: 'C1', vrsta: 'kondenzator', iznos: 1e-6, od: 'B', do: '0' }] }));
+  assert.ok(!r.errors, String(r.errors));
+  assert.ok(r.results.some((t) => /^C1: napon se ne može odrediti/.test(t)), r.results.join('; ')); assert.doesNotMatch(r.results.join(), /sklopk/);
+});
+
 test('granice vrijednosti iste su kao u studiju Elektrotehnika', () => {
   for (const [name, [type, min, max]] of Object.entries(Zapis.PARTS)) {
     if (type === 'S') continue;
