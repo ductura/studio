@@ -96,7 +96,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  function save(label,anchor=v.sel){const ok=commit(label);draw(anchor);refresh();return ok;}
  function run(label,name,...args){
   clearTimeout(timer);const r=D.edit(s,name,...args),from=v.sel;if(r.error){report(r.error);refresh();return false;}
-  assign(r.state);report('');v.join=0;v.sel=r.id||0;commit(label);draw(from);refresh();if(v.sel)show(v.sel);return true;
+  assign(r.state);report('');v.join=0;v.sel=r.id||0;if(v.sel&&v.tab>1)v.tab=0;commit(label);draw(from);refresh();if(v.sel)show(v.sel);return true;
  }
  function swap(q,label){clearTimeout(timer);assign(q);report('');v.sel=0;v.join=0;v.text=null;v.k=0;v.kind=s.kind;rename();commit(label);draw();refresh();}
  function rename(){if(doc===sample||!ours(doc.name)||plainName(doc.name)===D.KINDS[s.kind])return;doc.name=uniqueTitle(D.KINDS[s.kind]);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}

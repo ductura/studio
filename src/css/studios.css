@@ -1096,8 +1096,8 @@
 #contents .dgmKeys .sigBtn10{min-width:44px}
 .dgmError:empty{display:none}
 .dgmError{font-size:15px}
-.dgmMore summary{display:flex;align-items:center;min-height:44px;color:var(--gold);cursor:pointer}
-.dgmMore[open]{display:grid;gap:10px}
+#contents .dgmMore summary{display:flex;align-items:center;min-height:44px;color:var(--gold);cursor:pointer}
+#contents .dgmMore[open]{display:grid;gap:10px}
 .dgmHelp{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap}
 .dgmSource{margin:0;font-size:14px;line-height:1.55;color:var(--c-c5c6c7)}
 @media(max-width:735px) and (orientation:portrait){
