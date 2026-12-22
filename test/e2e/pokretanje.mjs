@@ -157,6 +157,7 @@ try {
     await page.evaluate(() => { const P = window.Worker; window.brojRadnika = 0; window.Worker = class extends P { constructor(...a) { super(...a); window.brojRadnika++; } }; });
     await primjer('Prosjek i najveća vrijednost');
     assert.equal(await page.evaluate(() => window.brojRadnika), 0);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.proForm10 .f10action')].filter((b) => { const h = b.getBoundingClientRect().height; return h && h < 39.5; }).map((b) => b.textContent)), [], 'gumbi su visoki najmanje 40 px');
     await gumb('Pokreni').click();
     await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent));
     // (18,2 + 19,5 + 21,1 + 20,4 + 17,8) / 5 = 97 / 5 = 19,40, ručni račun
@@ -207,6 +208,15 @@ try {
     await gumb('Prikaži redak 3').click();
     assert.equal(await page.evaluate(() => { const a = document.activeElement; return a.value.slice(a.selectionStart, a.selectionEnd); }), 'console.log(a.lenght.toFixed(1));');
 
+    // Novi kod koji ništa ne ispiše: Zaustavi ne smije spremiti ispis ni pogrešku prethodnog.
+    await kod.fill('while(true){}'); await gumb('Pokreni').click(); await page.waitForTimeout(300);
+    assert.equal(await ispis.isHidden(), true); assert.equal(await page.locator('.pyGreska').isHidden(), true);
+    await gumb('Zaustavi').click(); s = await zadnje(); assert.deepEqual(s.out.p, [], 'spremljen je tuđi ispis');
+    // Poruka o lošoj datoteci nestaje kad se program sljedeći put pokrene.
+    await page.locator('.proForm10 input[type=file]').setInputFiles({ name: 'x.ipynb', mimeType: 'application/json', buffer: Buffer.from('nije') });
+    await page.waitForFunction(() => /nije Jupyter bilježnica/.test(dialog.innerText)); await kod.fill('console.log(1)'); await gumb('Pokreni').click();
+    await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent)); assert.doesNotMatch(await page.locator('#dialog').innerText(), /nije Jupyter bilježnica/);
+
     // SQL: dodatak se preuzima samo na klik, s vlastite adrese; zatim radi bez mreže.
     // Očekivani redci izračunati su Pythonovim modulom sqlite3 (SQLite 3.53.1) nad istim podacima.
     const zahtjevi = []; page.on('request', (r) => { if (!r.url().startsWith('blob:')) zahtjevi.push(new URL(r.url()).pathname); });
@@ -223,7 +233,7 @@ try {
       await page.unroute('**/dodaci/**/*.js');
     }
     zahtjevi.length = 0;
-    await preuzmi.click(); await gumb('Ukloni dodatak').waitFor();
+    assert.equal(await preuzmi.evaluate((b) => { b.click(); return document.querySelector('.pyStanje').textContent; }), '', 'stara poruka uz novo preuzimanje'); await gumb('Ukloni dodatak').waitFor();
     assert.deepEqual(zahtjevi, ['/dodaci/sql/1.17.0/sql-wasm.js', '/dodaci/sql/1.17.0/sql-wasm.wasm']);
     // Playwrightov WebKit bez mreže ne učitava ni Blob radnik; tamo je dokaz prazan popis zahtjeva na kraju.
     if (ime !== 'webkit') await ctx.setOffline(true);

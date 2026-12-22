@@ -319,3 +319,39 @@ test('podrijetlo: uvezeni naziv alata čisti se kao i upisani', () => {
   const media = { kind: 'image', src: png, ai: [{ id: 'q', tool: '\u202e \u2066', at: 1 }] }; run(ctx, 'Media').validate(media);
   assert.equal(media.ai[0].tool, 'alat bez čitljivog naziva');
 });
+
+test('čitač podnosi komentare, „početak” i velika slova, a jednostruke navodnike objasni', () => {
+  const flow = valjani['dijagram-toka'], plainFlow = readOk(flow, 'dijagram-toka');
+  const commented = flow.replace('{', '{ // zapis {nije ovdje}\n /* "ductura": "x" */').replace(/,/, ', /* zarez, } */').replace(/\}\s*$/, '} // kraj');
+  assert.deepEqual(readOk(commented, 'dijagram-toka'), plainFlow);
+  assert.deepEqual(readOk(flow.replace('"pocetak"', '"Početak"').replace('"odluka"', '"ODLUKA"'), 'dijagram-toka'), plainFlow);
+  assert.match(Zapis.read(flow.replace('"odluka"', '"Oblak"'), 'dijagram-toka').errors[0], /ima oblik „Oblak”/);
+  assert.equal(readOk(flow.replace('"Kraj"', '"a // b /* c */"'), 'dijagram-toka').nodes.some((n) => n.text === 'a // b /* c */'), true, 'komentar u tekstu ostaje tekst');
+  for (const raw of [flow.replaceAll('"', "'"), 'Evo {zapisa}: ' + flow.replaceAll('"', "'"), flow.replace('"dijagram-toka"', "'dijagram-toka'")]) assert.match(Zapis.read(raw, 'dijagram-toka').errors[0], /jednostrukim navodnicima/);
+  assert.match(Zapis.read(flow.replace('{', '{ /* '), 'dijagram-toka').errors[0], /prekinut/);
+  const start = performance.now();
+  for (const bad of ['{/*'.repeat(13000), '{//'.repeat(13000), '{' + '/**/'.repeat(9900), '{ '.repeat(19000), "{'".repeat(19000)]) assert.equal(Zapis.read(bad, 'dijagram-toka').ok, false);
+  assert.ok(performance.now() - start < 2000, 'čitanje je linearno');
+});
+
+// Primijeni izmjenu natpisa kako to radi platno.
+const DUGO = 'Prijestolonasljednikovičin najneprilagođeniji postupak ponovne provjere uvjeta za izlazak na izmišljeni ispit prije isteka roka, uz pisano obrazloženje i potvrdu';
+const change = (log, id, next) => { const at = log.at(-1).at + 1; return [...log, ...plain(Raspored.edit(Board.visible(log), id, next, measure)).map((e) => ({ ...e, at, batch: 'i' + at }))]; };
+const shown = (log) => [...Board.visible(log)].map(([id, item]) => ({ id, item }));
+test('izmjena u dug natpis: nijedan okvir ni veza ne prelaze preko susjeda, i nakon ručnog pomaka', () => {
+  for (const kind of Object.keys(valjani)) {
+    const first = plain(Ai.events(layout(readOk(valjani[kind], kind)), ai, 40, -25, 'skup', 1000));
+    for (const { id, item } of shown(first).filter((r) => r.item.box)) {
+      const log = change(first, id, { text: DUGO }), rows = shown(log); Board.check(log);
+      neat(rows, kind + ' „' + item.text + '”'); assert.equal(rows.length, first.length); assert.ok(rows.every((r) => r.item.ai?.id === ai.id));
+      const again = change(log, id, { text: item.text }); neat(shown(again), kind + ' natrag');
+      // Student je pomaknuo element: njegov raspored ostaje, a okviri se i dalje ne preklapaju.
+      const other = shown(first).find((r) => r.item.box && r.id !== id), moved = [...first, { id: other.id, op: 'move', at: 1001, item: { x: other.item.x - 4000, y: other.item.y, k: 1, r: 0 } }];
+      const boxes = shown(change(moved, id, { text: DUGO })).filter((r) => r.item.box);
+      for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!overlap(boxOf(a.item), boxOf(b.item)), `${kind}: „${a.item.text}” i „${b.item.text}”`);
+    }
+  }
+  const flow = plain(Ai.events(layout(readOk(valjani['dijagram-toka'], 'dijagram-toka')), ai, 0, 0, 'skup', 1000)), link = shown(flow).find((r) => r.item.label);
+  const long = change(flow, link.id, { label: 'natpis veze koji je znatno dulji od prvog i treba mjesta' }); neat(shown(long), 'natpis veze');
+  assert.match(Board.visible(long).get(link.id).label, /znatno dulji/);
+});

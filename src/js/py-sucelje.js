@@ -93,7 +93,7 @@ const PySucelje=(()=>{
    gumbi();
   }
   async function preuzmi(k){
-   prijenos=new AbortController();const p0=prijenos;dodatak.replaceChildren();
+   prijenos=new AbortController();const p0=prijenos;stanje.textContent='';dodatak.replaceChildren();
    const l=el('label','Preuzimanje dodatka '+PyDodaci.POPIS[k].naziv,dodatak),traka=el('progress','',l);traka.max=1;traka.value=0;
    btn('Odustani',()=>p0.abort(),'f10action',dodatak);
    let poruka='Dodatak je spreman';
@@ -143,6 +143,9 @@ const PySucelje=(()=>{
   }
   function kreni(unosi,sjeme){
    const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||!ima)return;
+   ui.report?.('');
+   // Novo pokretanje počinje bez staroga ispisa, da ga Zaustavi ne spremi uz novi kod. Nakon unosa isti se program samo ponavlja.
+   if(!unosi.length){ocisti();delete s.out;}
    save?.();// spremi prije pokretanja: program može potrošiti memoriju kartice
    unos.hidden=true;pocetak=performance.now();stanje.textContent='Radi…';
    let prvo=true,ucitava=k==='python';const novo=()=>{if(prvo){prvo=false;ocisti();}};
@@ -158,7 +161,7 @@ const PySucelje=(()=>{
     else if(d.t==='unos'){
      clearInterval(sat);posao=null;prikazi();ulaz={unosi,sjeme};
      if(k==='python')unaprijed=citajPython(f).then(d=>PyPokretac.pripremiPython({dodatak:d,sjeme})).catch(()=>null);
-     pitanje.textContent=d.s||'Unos';upis.value='';unos.hidden=false;stanje.textContent='Program čeka unos';gumbi();upis.focus();
+     pitanje.textContent=d.s||'Unos';upis.value='';unos.hidden=false;stanje.textContent='Program čeka unos';gumbi();upis.focus();unos.scrollIntoView({block:'nearest'});
     }
     else if(d.t==='greska')pogreska(d);
     else if(d.t==='izolacija')pogreska({s:'Pokretanje nije dostupno u ovom pregledniku jer se kod ne može odvojiti od tvojih radova.',l:0});

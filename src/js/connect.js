@@ -128,7 +128,7 @@ function deviceMenu(){
  const d=chooseWork7();const b=modal('Moji uređaji','connect');
  opt('link7','Izravna veza','Poveži dva svoja uređaja na istoj mreži',()=>peer10(),b);
  el('p','Za osobnu kopiju i prijenos na svoj drugi uređaj koristi šifriranu kopiju (.dkopija). Nešifrirana kopija (.json) dostupna je samo uz potvrdu sadržaja.');
- if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length){Pro10.tell(d,b);btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));}
+ if(d.body||d.strokes.length||d.board?.length||d.links?.length||d.editions?.length){Pro10.tell(d,b);Board.tell(d,b);btn('Izradi šifriranu kopiju',()=>lockedCopy8(d));}
  btn('Otvori šifrirani prijenos',receive7,'minor');
  opt('open','Uvezi kopiju','Najprije pregledaj sadržaj i usporedi kopije',()=>{close();$('upload').click();});
  btn('Nešifrirana kopija (.json)',()=>plainCopy8(d,deviceMenu),'minor');

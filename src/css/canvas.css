@@ -54,15 +54,17 @@
 .aiOrigin pre,.izAi12 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 DM,sans-serif;max-height:30dvh;overflow:auto;margin:6px 0}
 .izAi12{border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
 .izAi12 p{margin:6px 0}
-#contents .aiKey{position:absolute;left:10px;top:10px;min-height:32px;margin:0;padding:0 10px;font-size:13px;background:var(--c-202123);border:1px solid var(--white-14);border-radius:12px}
-#contents .editBar:not([hidden])~.aiKey{top:56px}
+#contents .aiKey{position:absolute;left:10px;top:10px;min-height:40px;margin:0;padding:0 10px;font-size:13px;background:var(--c-202123);border:1px solid var(--white-14);border-radius:12px}
+#contents :is(.editBar,.zoomBar) .boardBtn{min-width:40px;min-height:40px}
+.boardPanel>textarea{flex:0 1 auto;min-height:48px}
+/* Radnje nad objektom su uvijek sve vidljive: na platnu užem od 470 px idu u dva retka po pet, a šire u jedan. */
+#contents .editBar{flex-wrap:wrap;justify-content:center;width:max-content;max-width:max(226px,min(96%,(100% - 470px)*999))}
+#contents .editBar .boardBtn{flex:0 0 44px}
 @media(max-width:735px){
  .lanesB10{--gutterB10:63px}
  .lanesB10 .eventRow>span{font-size:12px}
  #contents .boardDeck .boardBtn{padding:0 5px}
  #contents .boardDeck .tools7 select{padding-left:6px}
- .editBar{max-width:96%}
- #contents .editBar .boardBtn{min-width:32px}
  .duoB10{grid-template-columns:minmax(0,1fr)}
  .sideB10{gap:2px}
  .sideB10 canvas{max-height:24dvh;object-fit:contain;background:var(--c-111314)}
