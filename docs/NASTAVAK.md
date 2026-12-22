@@ -35,7 +35,7 @@ Kodiranje i provjera postupka u Statici dobivaju još jedan krug popravaka. Ako 
 1. **Provjera novije verzije pri učitavanju.** Uvjet za svaku buduću promjenu zapisa. Danas se pri otvaranju ne provjerava je li bilješka zapisana novijom verzijom, pa bi se neka nova vrsta sadržaja mogla prikazati kao oštećena.
    Gotovo kad: takva bilješka nikad nije u karanteni, ne mijenja se i ne popravlja, vidi se po nazivu uz „Ovaj rad traži noviju inačicu Studija” i može se izvesti nepromijenjena. Provjeriti pokretanje, drugu karticu, Oporavak, koš, uvoz, paket i staru instaliranu aplikaciju uz novu karticu.
 2. **Oporavak u Workeru.** Kontrolna kopija danas blokira pisanje i crtanje (izmjereno na računalu usporenom 6 puta: ukupno oko 6 s pri 5.000 poteza). Dizajn je načelno prihvaćen. Dira pohranu, pa traži neovisan pregled.
-3. **Povijest teksta u segmentima.** Sada se pri svakom spremanju upisuje cijela povijest teksta, pa trošak raste s duljinom rada. Isto rješenje rabiti za povijest u Kodiranju. Prije koda: pisani dizajn, prijelaz sa starog zapisa i provjera prekida usred upisa.
+3. **Povijest teksta u segmentima.** Sada se pri svakom spremanju upisuje cijela povijest teksta, pa trošak raste s duljinom rada. Isto rješenje rabiti za povijest u Kodiranju. Isti uzrok ima i sporije tipkanje u vrlo dugim bilješkama (150 do 210 ms po znaku pri 300.000 znakova, usporeno 6 puta). Usput provjeriti primjenjuje li se ograničenje od 250.000 izmjena već tijekom pisanja. Prije koda: pisani dizajn, prijelaz sa starog zapisa i provjera prekida usred upisa.
 4. **Jedan mehanizam za skice obrazaca.** Usporediti skice u uređajima (`devices.js`) s dnevnikom u `localStorage` i zadržati jedan.
 
 ### B. Fotografije i brzina
