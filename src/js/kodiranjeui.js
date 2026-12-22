@@ -317,7 +317,7 @@ function mount(api){
   const r=row(b);
   act(r,'Spremi tekst',()=>attempt(()=>{
    const x=K.edit(s,d,t.value,off);save('Uređen tekst');mode='';sel=null;build();
-   report('Tekst je spremljen.'+(x.added.length?' Dodani govornici: '+x.added.join(', ')+'.':'')+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer njihovih riječi više nema.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
+   report('Tekst je spremljen.'+(x.added.length?' Dodani govornici: '+x.added.join(', ')+'.':'')+(x.lost?' Uklonjeno je '+K.pl(x.lost,'mjesto','mjesta','mjesta')+' kodiranja jer se njihove riječi više ne mogu sa sigurnošću pronaći: '+x.gone.map(([n,k])=>'„'+n+'” ('+k+')').join(', ')+'.':'')+(x.check?' Riječi su se promijenile unutar '+K.pl(x.check,'ulomka','ulomka','ulomaka')+': provjeri njihove granice.':''));
   }),'statMain');act(r,'Odustani',()=>go('text'));
  }
  function namesForm(){

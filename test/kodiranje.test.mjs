@@ -241,3 +241,18 @@ test('citat iz uklonjenog razgovora ostaje citat i u novom nazivu koda', () => {
   K.rename(s, a, 'Nikad nisam platila kaznu (strah)'); const b = K.addCode(s, 'Nisam platila kaznu na vrijeme'); K.flag(s, [first]);
   assert.equal(K.code(s, a).quote, 1); assert.equal(b.quote, 1);
 });
+
+test('velika izmjena ne rasteže ulomke: nađu se po svojim riječima ili se prijave uklonjenima', () => {
+  const n = 800, line = (i) => 'riječ' + i + ' je tu i ovdje govorim o poslu broj ' + i + ' sasvim otvoreno ' + 'i još ponešto '.repeat(8), text = Array.from({ length: n }, (_, i) => line(i)).join('\n');
+  const coded = (s, d, c) => { for (let i = 0; i < 134; i++) mark(s, d, c, 'poslu broj ' + i * 5 + ' sasvim'); };
+  for (const [name, change] of [['vrijeme uz svaki odlomak', (t) => t.split('\n').map((q, i) => '[00:' + (10 + i % 50) + ':00] ' + q).join('\n')],
+    ['zamijenjena riječ svuda', (t) => t.replaceAll(' i ', ' te ')],
+    ['vrijeme i jedan odlomak više', (t) => 'Uvod.\n' + t.split('\n').map((q, i) => '(' + i + ') ' + q).join('\n')]]) {
+    const s = K.blank(), d = K.addDoc(s, '', text, []), c = K.addCode(s, 'Posao').id; coded(s, d, c);
+    const x = K.edit(s, d, change(d.text));
+    assert.ok(s.marks.every((m) => /^poslu broj \d+ sasvim$/.test(d.text.slice(m.a, m.b))), name); assert.equal(s.marks.length + x.lost, 134, name); assert.equal(x.lost, 0, name);
+  }
+  const s = K.blank(), d = K.addDoc(s, '', text, []), c = K.addCode(s, 'Posao').id; coded(s, d, c);
+  const x = K.edit(s, d, Array.from({ length: n }, (_, i) => 'sasvim drugi sadržaj ' + i * 7).join('\n'));
+  assert.equal(s.marks.length, 0); assert.equal(x.lost, 134); assert.deepEqual(plain(x.gone), [['Posao', 134]]);
+});

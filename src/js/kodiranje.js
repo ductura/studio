@@ -90,7 +90,7 @@ const KodJezgra=(()=>{
     v[o+k]=x;if(x>=n&&x-k>=m){found=d;break search;}
    }
   }
-  if(found<0)return all;
+  if(found<0){all[0][4]=1;return all;}// unsure: too much differs to say what became what
   const out=[];let x=n,y=m;
   for(let d=found;d>0;d--){
    const w=keep[d],at=k=>w[k+d+1],k=x-y,down=k===-d||k!==d&&at(k-1)<at(k+1),px=at(down?k+1:k-1),py=px-(down?k+1:k-1);
@@ -101,30 +101,42 @@ const KodJezgra=(()=>{
   return out.reverse();
  }
  const LETTER=/[\p{L}\p{N}\p{M}]/u;
- // Changed parts of a text in characters: first whole paragraphs, then the words inside the changed ones.
+ // Changed parts of a text in characters: first whole paragraphs, then the words inside the changed ones. A part that could not be
+ // compared word by word is marked unsure (a fifth value), and no passage is stretched over it.
  function changes(from,to){
   const A=from.split('\n'),B=to.split('\n'),as=starts(from),bs=starts(to),out=[];
   const span=(at,list,i,j)=>[at[i],at[j-1]+list[j-1].length],edge=(at,text,i)=>i<at.length?at[i]:text.length;
-  for(const [a0,a1,b0,b1] of myers(A,B)){
-   if(a0===a1||b0===b1){
-    // Whole paragraphs came or went. At the very end the line break before them goes with them.
-    const tail=a1===A.length&&b1===B.length&&a0>0&&b0>0?1:0;
-    out.push([edge(as,from,a0)-(a0<A.length?tail:0),edge(as,from,a1),edge(bs,to,b0)-(b0<B.length?tail:0),edge(bs,to,b1)]);continue;
-   }
-   // Only words are compared; what stands between two words that stayed is replaced when it differs.
-   const [x0,x1]=span(as,A,a0,a1),[y0,y1]=span(bs,B,b0,b1),T=/[\p{L}\p{N}\p{M}]+/gu,p=[...from.slice(x0,x1).matchAll(T)],q=[...to.slice(y0,y1).matchAll(T)];
+  // Only words are compared; what stands between two words that stayed is replaced when it differs.
+  const inside=(x0,x1,y0,y1)=>{
+   const T=/[\p{L}\p{N}\p{M}]+/gu,p=[...from.slice(x0,x1).matchAll(T)],q=[...to.slice(y0,y1).matchAll(T)],kept=myers(p.map(m=>m[0]),q.map(m=>m[0])),list=[];
+   if(kept[0]?.[4])return null;
    let i=0,k=0,x=x0,y=y0;
    const gap=(xe,ye)=>{
     while(x<xe&&y<ye&&from[x]===to[y]&&!LETTER.test(from[x])){x++;y++;}
     let a=xe,b=ye;while(a>x&&b>y&&from[a-1]===to[b-1]&&!LETTER.test(from[a-1])){a--;b--;}
-    if(a>x||b>y)out.push([x,a,y,b]);
+    if(a>x||b>y)list.push([x,a,y,b]);
    };
-   for(const [i0,i1,,k1] of [...myers(p.map(m=>m[0]),q.map(m=>m[0])),[p.length,p.length,q.length,q.length]]){
+   for(const [i0,i1,,k1] of [...kept,[p.length,p.length,q.length,q.length]]){
     for(;i<i0;i++,k++){gap(x0+p[i].index,y0+q[k].index);x=x0+p[i].index+p[i][0].length;y=y0+q[k].index+q[k][0].length;}
     i=i1;k=k1;
    }
-   gap(x1,y1);
-  }
+   gap(x1,y1);return list;
+  };
+  // Two paragraphs are the same one when at least half of their words are shared.
+  const alike=(a,b)=>{const p=new Set(a.match(WORD)),q=new Set(b.match(WORD));let n=0;for(const w of q)if(p.has(w))n++;return 2*n>=Math.max(p.size,q.size);};
+  const region=(a0,a1,b0,b1,sure)=>{
+   if(a0===a1||b0===b1){
+    // Whole paragraphs came or went. At the very end the line break before them goes with them.
+    const tail=a1===A.length&&b1===B.length&&a0>0&&b0>0?1:0;
+    out.push([edge(as,from,a0)-(a0<A.length?tail:0),edge(as,from,a1),edge(bs,to,b0)-(b0<B.length?tail:0),edge(bs,to,b1)]);return;
+   }
+   const [x0,x1]=span(as,A,a0,a1),[y0,y1]=span(bs,B,b0,b1),n=a1-a0,list=sure?inside(x0,x1,y0,y1):null;
+   if(list)for(const q of list)out.push(q);
+   // As many paragraphs as before, each still recognisable (a time stamp added to all of them): one pair at a time.
+   else if(n>1&&n===b1-b0&&A.slice(a0,a1).every((t,i)=>alike(t,B[b0+i]))){for(let i=0;i<n;i++)if(A[a0+i]!==B[b0+i])region(a0+i,a0+i+1,b0+i,b0+i+1,true);}
+   else out.push([x0,x1,y0,y1,1]);
+  };
+  for(const [a0,a1,b0,b1,unsure] of myers(A,B))region(a0,a1,b0,b1,!unsure);
   return out;
  }
  // Where a border goes. Text added just outside a passage stays outside; a replaced word keeps its code.
@@ -146,10 +158,19 @@ const KodJezgra=(()=>{
  }
  // Moves the passages of one transcript to its new text. Returns what the student should look at.
  function remap(s,d,to,list){
-  const from=d.text,lost=[],kept=[];let check=0;
+  const from=d.text,lost=[],kept=[],unsure=list.filter(q=>q[4]);let check=0;
+  // The words of a passage in the new text, as whole words, when it is certain which place they are: there are as many places
+  // as before, and it is the only one and not a short one, or what stands beside it stayed.
+  const found=m=>{
+   const q=from.slice(m.a,m.b),places=t=>{const out=[];for(let i=t.indexOf(q);i>=0;i=t.indexOf(q,i+1))if(!(LETTER.test(q[0])&&LETTER.test(t[i-1]||''))&&!(LETTER.test(q.at(-1))&&LETTER.test(t[i+q.length]||'')))out.push(i);return out;};
+   const A=places(from),B=places(to),i=B[A.indexOf(m.a)];if(A.length!==B.length||i===undefined)return -1;
+   const before=(t,p)=>t.slice(Math.max(0,p-20),p),after=(t,p)=>t.slice(p+q.length,p+q.length+20);
+   return A.length===1&&q.length>7||before(from,m.a)===before(to,i)&&after(from,m.a)===after(to,i)?i:-1;
+  };
   const once=(t,q)=>{const i=t.indexOf(q);return i>=0&&t.indexOf(q,i+1)<0?i:-1;};
   for(const m of s.marks){
    if(m.d!==d.id){kept.push(m);continue;}
+   if(unsure.some(q=>m.a<q[1]&&m.b>q[0])){const i=found(m);if(i<0)lost.push(m);else kept.push({...m,a:i,b:i+m.b-m.a});continue;}
    let [a,b]=trim(to,carry(list,m.a,false),carry(list,m.b,true));
    // A passage that began and ended with a word still does, also when the punctuation next to it changed.
    if(LETTER.test(from[m.a]))while(a<b&&!LETTER.test(to[a]))a++;
@@ -160,7 +181,8 @@ const KodJezgra=(()=>{
    }else if(to.slice(a,b)!==from.slice(m.a,m.b))check++;
    kept.push({...m,a,b});
   }
-  s.marks=kept;return {lost:lost.length,check};
+  const gone=new Map();for(const m of lost){const n=code(s,m.c).name;gone.set(n,(gone.get(n)||0)+1);}
+  s.marks=kept;return {lost:lost.length,check,gone:[...gone]};
  }
  function setText(s,d,text,who,list=changes(d.text,text)){
   const r=remap(s,d,text,list);d.text=text;d.who=who;d.n=text.length;d.key=key(text,who);join(s);return r;
