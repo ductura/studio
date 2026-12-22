@@ -160,8 +160,9 @@ const turn=(t,x)=>letters(t).some(n=>n!==x.name&&!x.letters.has(n)&&/[kmnl]/.tes
 // With `again` they may be copied more than once. In a rough look (x.rough, see `run`) every whole number after ≈ counts as rounded
 // too, in tens or hundreds when it ends in zeros, unless it is copied, an exponent, part of a period or, as a solution, of an angle such as 3π/4;
 // x.rough = 'tens', when the previous line has only whole numbers, takes just the ones that end in zeros. `side` is the part of the tree that the student wrote after the sign, when the tree is a difference of two sides.
+// With `tied` (the line is not yet x ≈ …) a lone 0 or a number copied from the line before is exact, so x²+1,55x−2,99 ≈ 0 gets no play from it.
 function slack(t,x,ref,side=t,again=false){
- const left=[...(ref||[])],list=[],alone=!ref?[]:x.about?lone(side,x):x.rough?lone(side,x).filter(r=>!lone(side,x,false).includes(r)):[],whole=x.about&&ref&&x.rough,degrees=alone.length?alone.filter(r=>!lone(side,x,false).includes(r)):[];
+ const left=[...(ref||[])],list=[],alone=!ref?[]:x.about?lone(side,x).filter(r=>!x.tied||r.s!=='0'&&!ref.includes(r.s)):x.rough?lone(side,x).filter(r=>!lone(side,x,false).includes(r)):[],whole=x.about&&ref&&x.rough,degrees=alone.length?alone.filter(r=>!lone(side,x,false).includes(r)):[];
  const walk=(r,fixed,exact)=>{
   if(r.t==='num'){
    const single=alone.includes(r),soft=x.soft.has(r.s)&&(r.s.includes('.')||!fixed);
@@ -557,7 +558,7 @@ function judgeBound(a,b,x){
   const [u,v]=[bind(p,env),bind(q,env)],given=x.given&&bind(x.given,env),o={x:w,given,tick:x.tick};let r=R.compare(u,v,o);
   if(!r.same&&(dec||again)){
    // sin x = 0,3 → x = 0,3 + 2kπ: in a solution also a decimal that stands in the previous line may be a rounded one
-   const own=new Set(v.or.flat()),round=free=>R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,y,own.has(t)?free&&(t.op==='family'||explicit(t,w))?[]:ref:null,t.op==='family'?e:t.r);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
+   const own=new Set(v.or.flat()),round=free=>R.compare(u,v,{...o,rounded:true,slack:t=>{const e=t.op==='family'?t.e:t.l&&sub(t.l,t.r),s=e&&slack(e,{...y,tied:t.op!=='family'&&!explicit(t,w)},own.has(t)?free&&(t.op==='family'||explicit(t,w))?[]:ref:null,t.op==='family'?e:t.r);return s&&(z=>s({[w]:z,...(t.k&&{[t.k]:2})}));}});
    let s=round(false);if(!s.same&&again){const f=round(true);if(!f.unsure&&f.lost.length+f.added.length<s.lost.length+s.added.length){if(r.exact&&f.same)return {...r,unsure:true,env};s=f;}} // 0,5x = 0,26 → x = 0,5 may be rounded or copied
    if(!s.unsure&&(s.same||s.lost.length+s.added.length<r.lost.length+r.added.length&&!s.added.length)||r.exact===false)r=s; // x ≈ 1,41 alone is one of two solutions
   }

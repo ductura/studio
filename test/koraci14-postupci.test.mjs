@@ -143,3 +143,11 @@ test('zaokružena decimala uz nepoznanicu koja još nije sama nije izgubljeno rj
   for (const q of [['3x^2=20', 'x^2≈6,67', 'x≈±2,58'], ['3x^2=20', 'x^2≈6,667', 'x≈±2,58'], ['7(x+1)=20', 'x+1≈2,86', 'x≈1,86'], ['3x+1=√50', '3x≈6,07', 'x≈2,02']]) assert.equal(states(...q).join(), 'ok,ok', q.join(' / '));
   for (const q of [['3x^2=20', 'x^2≈6,87'], ['7(x+1)=20', 'x+1≈2,96'], ['3x+1=√50', '3x≈6,27'], ['3x^2=20', 'x^2≈6,67', 'x≈2,58']]) assert.equal(states(...q).at(-1), 'bad', q.join(' / '));
 });
+test('0 i prepisan broj iza ≈ nisu zaokruženi dok nepoznanica nije sama', () => {
+  const state = (task, line) => K.check({ kind: 'jednadzba', task, lines: [line] }, { limit: 60000 }).lines[0].state;
+  for (const [task, good, ...wrong] of [['11x²+17x-34=0', 'x²+1,55x-3,09≈0', 'x²+1,55x-2,99≈0', 'x²+1,65x-3,09≈0'], ['7x²-17x+7=0', 'x²-2,43x+1≈0', '7x²-17,3x+7≈0'], ['3x=20', 'x-6,67≈0', 'x-6,27≈0', 'x-7,1≈0'],
+    ['πx=10', '3,14x≈10', '3,3x≈10'], ['2πr=20', '6,28r≈20', '6,38r≈20'], ['√2·2^x=5', '1,41·2^x≈5', '1,31·2^x≈5'], ['6x=5x+7', 'x≈7', 'x≈9']]) {
+    assert.equal(state(task, good), 'ok', task + ' ' + good); for (const line of wrong) assert.equal(state(task, line), 'bad', task + ' ' + line);
+  }
+  assert.notEqual(state('7x²-17x+7=0', 'x²-2,33x+1≈0'), 'ok'); // slobodni član 1 mogao je biti zaokružen
+});
