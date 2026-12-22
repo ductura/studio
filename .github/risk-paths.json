@@ -4,6 +4,7 @@
   "default": "standard",
   "rules": [
     { "pattern": ".github/**", "risk": "critical", "reason": "workflowi, CODEOWNERS i risk tablica" },
+    { "pattern": "scripts/paketi.sh", "risk": "critical", "reason": "u CI-ju radi s root ovlastima" },
     { "pattern": "AGENTS.md", "risk": "critical", "reason": "adapter pravila" },
     { "pattern": "CLAUDE.md", "risk": "critical", "reason": "adapter pravila" },
     { "pattern": ".claude/**", "risk": "critical", "reason": "pravila za agente" },

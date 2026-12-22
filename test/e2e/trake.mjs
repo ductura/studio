@@ -83,7 +83,16 @@ const check = (scope) => {
 
 const problems = [];
 let views = 0;
-const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+// Privremeni WebKit ne sprema Blob u IndexedDB, pa studio jednom po stranici opravdano upozori da nema kontrolne kopije.
+// Zatvara se samo to upozorenje, i to gumbom kao kod studenta; svaka druga poruka ostaje i ulazi u mjerenje.
+const settle = async (page) => {
+  await frames(page);
+  if (PREGLEDNIK === 'webkit' && await page.evaluate(() => {
+    const said = document.getElementById('trakaPoruka').textContent === 'Nema nove kontrolne kopije. Izvezi rad na svoj uređaj.';
+    if (said) document.getElementById('trakaZatvori').click(); return said;
+  })) await frames(page);
+};
 for (const [width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
@@ -187,6 +196,8 @@ const workArea = (selector) => {
     const y = r.top + r.height * j / 20, hit = y < innerHeight && document.elementFromPoint(r.left + r.width * i / 20, y);
     if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]')?.id || hit.tagName));
   }
+  const said = document.getElementById('traka14')?.innerText.trim();
+  if (over.size && said) over.add('poruka „' + said + '”');
   return { share: (bottom - top) / innerHeight, whole: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1, over: [...over] };
 };
 const VIEWS = { ink: ['#drawing'], text: ['#scrollText'], both: ['#drawing', '#scrollText'] };
