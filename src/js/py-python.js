@@ -202,6 +202,7 @@ def show(*args, **kwargs):
  }
 
  const OBJASNJENJA=[
+  [/^Python je stao: .*null reference/,()=>'Preglednik je prekinuo Python. To nije pogreška u tvom kodu. Pokreni ponovno.'],
   [/^Python: ModuleNotFoundError: No module named '(numpy|pandas|matplotlib|PIL)/,m=>'Paket '+m[1]+' je u dodatku numpy, pandas i matplotlib. Preuzmi dodatak pa pokreni ponovno.'],
   [/^Python: ModuleNotFoundError: No module named '(?:_?tkinter|turtle)/,()=>'Prozori nisu dostupni. Za crtanje upotrijebi matplotlib.'],
   [/^Python: ModuleNotFoundError: No module named '([^']+)/,m=>'Modul '+m[1]+' nije dostupan. Dostupni su standardna biblioteka, datoteke ovog projekta te numpy, pandas i matplotlib.'],

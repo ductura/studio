@@ -141,18 +141,22 @@ const PySucelje=(()=>{
    const d=await PyDodaci.citaj('python'),t=PyPython.paketi([f.body,...s.files.filter(x=>x!==f&&/\.py$/i.test(x.name)).map(x=>x.body)].join('\n'));
    return t.length&&await PyDodaci.preuzeto('paketi')?{...d,...await PyDodaci.citaj('paketi',ime=>t.some(x=>ime.startsWith(x+'-')))}:d;
   }
-  function kreni(unosi,sjeme){
+  // WebKit (Safari, iPhone) povremeno sam prekine Pyodide, najčešće dok uvozi pandas; kod učenika s tim nema veze. Program je
+  // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
+  const PREKID=/^Python je stao: .*null reference/;
+  function kreni(unosi,sjeme,ponovno=false){
    const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||!ima)return;
    ui.report?.('');
    // Novo pokretanje počinje bez staroga ispisa, da ga Zaustavi ne spremi uz novi kod. Nakon unosa isti se program samo ponavlja.
    if(!unosi.length){ocisti();delete s.out;}
    save?.();// spremi prije pokretanja: program može potrošiti memoriju kartice
-   unos.hidden=true;pocetak=performance.now();stanje.textContent='Radi…';
+   unos.hidden=true;if(!ponovno)pocetak=performance.now();stanje.textContent='Radi…';
    let prvo=true,ucitava=k==='python';const novo=()=>{if(prvo){prvo=false;ocisti();}};
    clearInterval(sat);sat=setInterval(()=>{stanje.textContent=(ucitava?'Učitavam Python ':'Radi ')+Math.round((performance.now()-pocetak)/1000)+' s…';},1000);
    const start=dodatak=>PyPokretac.pokreni({kod:f.body,ime:f.name||'kod.py',jezik:k,...dodatak,datoteke:s.files.map(x=>[x.name,x.body]),unosi,sjeme,na:d=>{
     if(!alive())return;
     if(d.t==='spremno'){ucitava=false;return;}
+    if(d.t==='greska'&&!ponovno&&k==='python'&&PREKID.test(d.s)){posao=null;kreni(unosi,sjeme,true);return;}
     novo();
     if(d.t==='ispis')dodaj([d.v,d.s]);
     else if(d.t==='tablica')dodaj(['t',d.s,d.r,d.n]);

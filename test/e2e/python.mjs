@@ -36,7 +36,8 @@ try {
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
     const kraj = (uzorak = /^(Gotovo|Prekinuto|Pogreška)/) => page.waitForFunction((u) => new RegExp(u).test(document.querySelector('.pyStanje').textContent), uzorak.source, { timeout: 120000 });
     // Što učenik vidi nakon pokretanja; ulazi u poruku svakog pada, da se zna pravi razlog.
-    const sadrzaj = () => page.evaluate(() => ['.pyStanje', '.pyGreska', '.pyIspis'].map((q) => q + ': ' + document.querySelector(q).innerText.slice(0, 1500)).join('\n'));
+    const sadrzaj = () => page.evaluate(() => ['.pyStanje', '.pyGreska', '.pyIspis', '.pyDodatak'].map((q) => q + ': ' + document.querySelector(q).innerText.slice(0, 1500)).join('\n'));
+    const preuzeto = (n) => gumb(n).waitFor({ timeout: 60000 }).catch(async () => assert.fail('preuzimanje nije završilo\n' + await sadrzaj()));
     // Natpis prethodnog pokretanja ne smije proći kao kraj novoga, a pogreška je kraj samo kad je test očekuje.
     const pokreni = async (tekst, pogreska = false) => {
       if (tekst !== undefined) await kod.fill(tekst);
@@ -56,7 +57,7 @@ try {
     assert.ok(await gumb('Pokreni').isDisabled()); assert.deepEqual(zahtjevi, []);
     await slika('dodatak');
     await gumb('Preuzmi dodatak Python (13,2 MB)').click();
-    await gumb('Preuzmi dodatak s paketima (17,4 MB)').waitFor({ timeout: 60000 });
+    await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
     assert.deepEqual(zahtjevi.splice(0), ['python.js', 'pyodide.asm.wasm', 'python_stdlib.zip'].map((f) => '/dodaci/python/314.0.8/' + f));
 
     // Unos: (5 + 4 + 3) / 3 = 4, ručni račun. Program se nakon svakog unosa ponavlja.
@@ -107,7 +108,7 @@ print(json.dumps(v))
     assert.deepEqual(zahtjevi, [], 'Python ne može poslati zahtjev');
 
     // Paketi, zatim sve bez mreže.
-    await gumb('Preuzmi dodatak s paketima (17,4 MB)').click(); await gumb('Ukloni dodatak s paketima').waitFor({ timeout: 60000 });
+    await gumb('Preuzmi dodatak s paketima (17,4 MB)').click(); await preuzeto('Ukloni dodatak s paketima');
     zahtjevi.length = 0;
     if (ime !== 'webkit') await ctx.setOffline(true); // vidi pokretanje.mjs
     // Pravac: statistics.linear_regression (Python 3) nad istim podacima daje nagib 1.93143 i odsječak 0.12.
@@ -144,6 +145,23 @@ print(json.dumps(v))
     await page.waitForFunction(() => /arange/.test(document.querySelector('.f10code').value));
     assert.equal(await page.evaluate(() => window.brojRadnika), 0);
     assert.match(await pokreni(), /^(np\.int(32|64)\(6\)|6)\narray\(\[0, 2, 4, 6\]\)$/);
+
+    // WebKit katkad sam prekine Pyodide (viđeno pri uvozu pandasa): program se jednom pokrene iznova, a drugi put piše što se dogodilo.
+    const prekidi = (n) => page.evaluate((n) => {
+      const P = window.Worker; window.pravi ??= P; window.pokretanja = 0;
+      window.Worker = class extends window.pravi {
+        postMessage(m, ...a) {
+          if (m?.kod === undefined) return super.postMessage(m, ...a);
+          if (++window.pokretanja <= n) setTimeout(() => { this.onmessage({ data: { t: 'ispis', v: 'e', s: 'napola' } }); this.onmessage({ data: { t: 'greska', s: "Python je stao: access to a null reference (evaluating 'x')", l: 0 } }); }, 0);
+          else super.postMessage(m, ...a);
+        }
+      };
+    }, n);
+    await prekidi(1); assert.equal(await pokreni('print("cijelo")'), 'cijelo'); assert.equal(await page.evaluate(() => window.pokretanja), 2);
+    await prekidi(9); await pokreni('print("cijelo")', true); assert.equal(await page.evaluate(() => window.pokretanja), 2);
+    assert.match(await greska.innerText(), /To nije pogreška u tvom kodu/);
+    await prekidi(0); await pokreni('1/0', true); assert.equal(await page.evaluate(() => window.pokretanja), 1, 'obična pogreška se ne ponavlja');
+    await page.evaluate(() => { window.Worker = window.pravi; });
 
     // Tablice poslane mimo prikaza ćelije imaju istu granicu, a Zaustavi se za to vrijeme može kliknuti.
     await kod.fill('import _ductura_js as j\nfor i in range(300):\n    j.tablica(["c"]*32, [["x"*50]*32]*200, 200)\nwhile True:\n    pass\n'); await gumb('Pokreni').click();

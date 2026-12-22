@@ -1144,6 +1144,8 @@ Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, sl
 
 Nakon pregleda paketa 1: oznaka ostaje i kad se preko crteža na listu povuče potez, obriše dio ili umetne nova slika. Zalijepljeni odgovor čuva se na uređaju dok se crtež ne umetne. Čitač podnosi komentare, „početak” i velika slova u obliku. Izmjena natpisa ponovno računa raspored; ako je student elemente već ručno slagao, okvir raste, a ostali okviri istog crteža se odmiču. Uklanjanje elementa uklanja i njegove veze, u jednom koraku. Granica: odmiču se samo elementi istog crteža, a ne i drugi objekti na platnu.
 
+Python u WebKitu: motor povremeno sam prekine Pyodide („access to a null reference”), viđeno pri uvozu pandasa, pa student umjesto tablica dobije pogrešku. Program se tada jednom pokrene iznova s istim sjemenom i unosima (`py-sucelje.js`); drugi put piše da pogreška nije u kodu. Uzrok je u motoru ili Pyodideu i nije uklonjen.
+
 Dodir na Platnu (svi objekti): traka odabranog objekta pojavljivala se pod prstom pa je isti dodir pritisnuo njezin gumb. Gumb u dijalogu Platno sada prima samo klik čiji je i pritisak počeo na njemu (`boardui.js`), a traka i oznaka podrijetla stanu na slobodnu stranu objekta; ako slobodne strane nema, pogled se pomakne najmanje što treba, ali nikad dok dodir traje. Provjera: `test/e2e/platno-dodir.mjs`.
 
 Ostavljeno za kasnije: svijetla inačica crteža za papir i ispis. Crtež je zasad uvijek na tamnoj podlozi, i u izvozu.
