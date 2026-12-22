@@ -12,7 +12,8 @@ const FORMULA_START=/[=(;+\-*/^&<>:,]\s*$/;
 let owner=null,sel={r:0,c:0,r2:0,c2:0},pos=[0,0],focusGrid=false,clip=null,lost=null,shown=null,engine=null,engineTimer=0;
 const area=q=>[Math.min(q.r,q.r2),Math.min(q.c,q.c2),Math.max(q.r,q.r2),Math.max(q.c,q.c2)],name=([r1,c1,r2,c2])=>J.addr(r1,c1)+(r1===r2&&c1===c2?'':':'+J.addr(r2,c2));
 // A step keeps a picture of its results only when they cannot simply be calculated again.
-const heavy=s=>U.total(s)>1500||s.sheets.some(q=>Object.values(q.cells).some(e=>{const f=J.rawOf(e);return U.isFormula(f)&&/\b(TODAY|NOW|RAND|RANDBETWEEN)\(/.test(f);}));
+const many=s=>{let n=0;for(const q of s.sheets)for(const a in q.cells)if(a&&++n>1500)return true;return false;};
+const heavy=s=>many(s)||s.sheets.some(q=>Object.values(q.cells).some(e=>{const f=J.rawOf(e);return U.isFormula(f)&&/\b(TODAY|NOW|RAND|RANDBETWEEN)\(/.test(f);}));
 
 // ---------- picture ----------
 const drawn=new WeakMap();
@@ -64,6 +65,7 @@ function hiddenRows(s,only=-1){
 const hiddenNote=(list,csv)=>'U tablici ima skrivenih redaka s podacima ('+list+'). '+(csv?'U datoteci CSV bit će vidljivi.':'U datoteci .xlsx ostaju skriveni, ali ih primatelj može prikazati i pročitati.');
 function describe(s){
  if(s.closed)return 'Tablica, list '+s.pic.t+'. Podaci nisu uključeni. '+s.pic.c.map(q=>q[2]).filter(Boolean).slice(0,60).join('; ');
+ if(s===shown)return 'Tablica je otvorena za uređivanje.';// its canvas is hidden, the grid itself can be read
  const q=s.sheets[s.active],[r,c]=U.used(q);if(r<0)return 'Prazna tablica.';
  const head=[];for(let j=0;j<=Math.min(c,7);j++){const v=U.raw(s,s.active,0,j);if(typeof v==='string'&&!U.isFormula(v))head.push(v);}
  return 'Tablica, list '+q.name+', raspon A1:'+J.addr(r,c)+'.'+(head.length?' Prvi redak: '+head.join(', ')+'.':'');
@@ -136,7 +138,7 @@ function mount(api){
  function fill(d,r,c,m){
   const q=sheet(),x=s.styles[U.styleOf(q.cells[J.addr(r,c)])],v=calc.get(s.active,r,c),late=v===undefined,t=late?{text:'…'}:F.show(v,x.n),al=late?'c':U.align(v,x);let w=X[c+1]-X[c],h=Y[r+1]-Y[r],text=t.text,z=c<FR[1]?2:0,over=false;
   if(m){w=X[m[3]+1]-X[m[1]];h=Y[m[2]+1]-Y[m[0]];z++;}
-  else if(typeof v==='number'){if(text.length*6>w-8&&wide(text,x)>w-5)text='#'.repeat(Math.max(1,Math.floor((w-6)/8)));}
+  else if(typeof v==='number'){if(text.length*6>w-8&&wide(text,x)>w-9){if(!x.n&&Math.abs(v)<1e11)for(let k=8;k>=0;k--){const q=F.show(J.round(v,k),'').text;if(wide(q,x)<=w-9){text=q;break;}}if(wide(text,x)>w-9)text='#'.repeat(Math.max(1,Math.floor((w-6)/8)));}}
   else if(text&&!x.w&&al==='l'&&text.length*5>w-8){let k=c+1;const need=Math.min(1400,wide(text,x)+8);while(k<L.cols&&w<need&&(c<FR[1])===(k<FR[1])&&J.rawOf(q.cells[J.addr(r,k)])===null&&!spanAt(r,k)){w+=X[k+1]-X[k];k++;}over=k>c+1;}
   d.className='tablCell '+al+(x.w?' wrap':'')+(J.isErr(v)?' bad':'');
   const e=x.e||'',edge=[e.includes('t')&&'inset 0 1px #1b1e22',e.includes('b')&&'inset 0 -1px #1b1e22',e.includes('l')&&'inset 1px 0 #1b1e22',e.includes('r')&&'inset -1px 0 #1b1e22'].filter(Boolean).join(),col=x.c||(/^#[\da-f]{6}$/i.test(t.color)?t.color:'');

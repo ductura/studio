@@ -62,7 +62,7 @@ function check(route, bytes, may, note = '') {
   const hit = inside(bytes);
   rows.push([route, bytes.length, hit.length ? 'PODACI (' + hit.join(', ') + ')' : 'bez podataka', note]);
   if (LIST) return;
-  if (may) assert.ok(hit.filter((m) => MARKS.includes(m)).length >= 4 && hit.filter((m) => CELLS.includes(m)).length >= 5, route + ': kopija mora imati podatke'); else assert.deepEqual(hit, [], route + ': podaci su izašli');
+  if (may === 'cells') assert.ok(hit.filter((m) => CELLS.includes(m)).length >= 5, route + ': ' + hit); else if (may) assert.ok(hit.filter((m) => MARKS.includes(m)).length >= 4 && hit.filter((m) => CELLS.includes(m)).length >= 5, route + ': kopija mora imati podatke'); else assert.deepEqual(hit, [], route + ': podaci su izašli');
 }
 const choice = (page) => box(page).getByLabel(CHOICE);
 const tick = async (page) => { const c = choice(page); if (LIST && !await c.count()) return false; assert.equal(await c.isChecked(), false, 'izbor nije unaprijed označen'); return true; };
@@ -110,13 +110,13 @@ await route('paket', async () => {
   const can = await tick(page), p = await saves(page, 'Spremi paket');
   check('Paket .ductura', p.bytes, false, 'svi blokovi i povijest');
   if (!can) return;
-  const states = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.map((q) => q.data.source?.state).filter(Boolean).map((s) => [Pro10.valid('stats', s), s.closed, (s.said ?? s.pic.c).length > 0]), r.blocks.map((q) => q.title)]; }, [...p.bytes]);
+  const states = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.map((q) => q.data.source?.state).filter(Boolean).map((s) => [Pro10.valid(s.pic ? 'calc' : 'stats', s), s.closed, (s.said ?? s.pic.c).length > 0]), r.blocks.map((q) => q.title)]; }, [...p.bytes]);
   assert.equal(states[0], true); assert.deepEqual(states[1], Array(4).fill([true, 1, true]));
   assert.equal(states[2].filter((t) => t.endsWith('(bez podataka)')).length, 4, String(states[2]));
   await choice(page).check();
   check('Paket .ductura uz kvačicu', (await saves(page, 'Spremi paket')).bytes, true);
   await page.locator('.izList12 input').first().uncheck();
-  for (const l of await page.locator('.izList12 label').all()) if (/Statistika|Studio/.test(await l.innerText())) await l.locator('input').uncheck();
+  for (const l of await page.locator('.izList12 label').all()) if (/Statistika|Tablica|Studio/.test(await l.innerText())) await l.locator('input').uncheck();
   assert.equal(await choice(page).isVisible(), false, 'izbor se nudi samo uz blok s podacima');
 });
 await route('nešifrirana kopija', async () => {
@@ -225,6 +225,13 @@ await route('studio', async () => {
   check('Statistika: Kopiraj nalaz i tablice', Buffer.from(await page.evaluate(() => window.copied.join('\n'))), false);
   await button(page, 'Podaci').click();
   const csv = (await saves(page, 'Izvezi podatke (CSV)')).bytes; rows.push(['Statistika: Izvezi podatke (CSV)', csv.length, inside(csv).length ? 'PODACI' : 'bez podataka', 'to je sama tablica s podacima, po nazivu gumba']);
+});
+await route('tablica', async () => {
+  await page.evaluate(() => { close(); openPro10('calc', work); }); await page.waitForSelector('.tablGrid');
+  await button(page, 'Izvezi .xlsx').click(); const warn = await page.locator('.tablLost[role=alert]').innerText(); assert.match(warn, /„Prodaja”: 2\).*ostaju skriveni/); await shot(page, 'tablica_skriveno');
+  const x = await saves(page, 'Izvezi svejedno'), text = Buffer.from(await page.evaluate(async (b) => JSON.stringify((await TablXlsx.read(new Uint8Array(b))).book), [...x.bytes]));
+  check('Tablica: Izvezi .xlsx, uz potvrdu', text, 'cells', 'cijela radna knjiga; skriveni redci navedeni su prije spremanja');
+  await button(page, 'Izvezi list kao CSV').click(); assert.match(await page.locator('.tablLost[role=alert]').innerText(), /bit će vidljivi/); await button(page, 'Odustani').click();
 });
 await route('rad bez interneta', async () => {
   await page.evaluate(() => { close(); exportNote(); }); const b = box(page).getByRole('button', { name: /^Rad bez interneta/ });

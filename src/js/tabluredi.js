@@ -47,9 +47,9 @@ const TablUredi=(()=>{
  // Cells in the order of rows, so that a saved step differs from the one before in one place only.
  function tidy(s){
   for(const q of s.sheets){
-   let last=-1,ok=true;const at=a=>{const p=parseAddr(a);return p[0]*L.cols+p[1];};
-   for(const a of Object.keys(q.cells)){const n=at(a);if(n<last){ok=false;break;}last=n;}
-   if(!ok)q.cells=Object.fromEntries(Object.entries(q.cells).map(e=>[at(e[0]),e]).sort((a,b)=>a[0]-b[0]).map(e=>e[1]));
+   // New cells are at the end: the cells before the first one out of order are already sorted, the rest is merged into them.
+   const keys=Object.keys(q.cells),at=keys.map(a=>{const p=parseAddr(a);return p[0]*L.cols+p[1];});let n=1;while(n<at.length&&at[n]>at[n-1])n++;if(n>=at.length)continue;
+   const rest=Array.from({length:at.length-n},(_,i)=>n+i).sort((x,y)=>at[x]-at[y]),cells={};let i=0;for(const k of rest){while(i<n&&at[i]<at[k]){cells[keys[i]]=q.cells[keys[i]];i++;}cells[keys[k]]=q.cells[keys[k]];}for(;i<n;i++)cells[keys[i]]=q.cells[keys[i]];q.cells=cells;
   }
   return s;
  }

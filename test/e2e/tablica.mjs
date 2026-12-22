@@ -71,12 +71,12 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]])
       await go('C10'); await page.keyboard.type('=SUM('); await drag(await middle('G1'), await middle('H3')); await page.keyboard.press('Enter'); assert.equal(await raw('C10'), '=SUM(G1:H3)');
       await drag(await middle('G1'), await middle('G2')); assert.equal(await box.inputValue(), 'G1:G2'); await go('L1'); await page.keyboard.type('siječanj'); await page.keyboard.press('Enter'); await go('L1');
       const to = await middle('L4'), k = await page.locator('.tablKnob').boundingBox(); await drag([k.x + 5, k.y + 5], to); assert.equal(await raw('L4'), 'travanj');
-      const cap = await page.locator('.tablCap', { hasText: /^A$/ }).boundingBox(); await drag([cap.x + cap.width - 2, cap.y + 9], [cap.x + cap.width + 58, cap.y + 9]); assert.ok(Math.abs((await state()).sheets[0].w[0] - 140) <= 3);
+      await go('A1'); const cap = await page.locator('.tablCap', { hasText: /^A$/ }).boundingBox(); await drag([cap.x + cap.width - 2, cap.y + 9], [cap.x + cap.width + 58, cap.y + 9]); assert.ok(Math.abs((await state()).sheets[0].w[0] - 140) <= 3);
       await page.mouse.dblclick(...await middle('A1')); assert.equal(await page.locator('.tablEdit').inputValue(), 'Trošak'); await page.keyboard.type(' (€)'); await name('U bilježnicu').click(); assert.equal(await raw('A1'), 'Trošak (€)', 'izlaz sprema započeti unos'); await page.evaluate(() => openPro10('calc')); await grid.waitFor();
     } else {
       // dodir: prvi bira ćeliju, drugi otvara upis; ručka širi odabir
       await go('A1'); await page.touchscreen.tap(...await middle('A3')); assert.equal(await box.inputValue(), 'A3'); await page.touchscreen.tap(...await middle('A3')); assert.equal(await page.evaluate(() => document.activeElement.className), 'tablEdit'); await page.keyboard.press('Escape');
-      assert.equal(await page.locator('.tablGrab').isVisible(), true); const end = await middle('B4'), k = await page.locator('.tablGrab').boundingBox();
+      await page.locator('.tablGrab').waitFor(); const end = await middle('B4'), k = await page.locator('.tablGrab').boundingBox();
       await page.evaluate(([x, y, x2, y2]) => { const e = document.querySelector('.tablGrab'), p = document.querySelector('.tablPane'), at = (t, X, Y, el) => el.dispatchEvent(new PointerEvent(t, { pointerId: 1, pointerType: 'touch', clientX: X, clientY: Y, bubbles: true, cancelable: true })); p.setPointerCapture = () => {}; at('pointerdown', x, y, e); at('pointermove', x2, y2, p); at('pointerup', x2, y2, p); }, [k.x + 10, k.y + 10, ...end]);
       assert.equal(await box.inputValue(), 'A3:B4');
       // olovka povlačenjem bira raspon, bez pomicanja
@@ -95,14 +95,13 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]])
     await page.locator('.tabl input[type=file]').setInputFiles({ name: 'kriva.xlsx', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04nije') }); await page.waitForFunction(() => /oštećena/.test(document.querySelector('.proAlert10').textContent)); assert.deepEqual(await state(), s, 'neuspio uvoz ne mijenja tablicu');
     // izvoz pa ponovno čitanje istim čitačem (test/tablxlsx.test.mjs provjerava čitanje i pisanje prema LibreOfficeu)
     const download = async (n) => { const [d] = await Promise.all([page.waitForEvent('download'), name(n).click()]); return [d.suggestedFilename(), readFileSync(await d.path())]; };
-    const [title, bytes] = await download('Izvezi .xlsx'); assert.match(title, /\.xlsx$/); await page.evaluate((b) => TablXlsx.read(new Uint8Array(b)).then((q) => { window.again = q; }), [...bytes]); assert.deepEqual(await page.evaluate(() => again.book.sheets.map((q) => q.cells)), await page.evaluate(() => { const q = doc.strokes.at(-1).media.state; return TablXlsx.read(TablXlsx.writeXlsx(q)).then((x) => x.book.sheets.map((y) => y.cells)); }));
-    // skriveni redci: upozorenje prije spremanja datoteke
-    await go('A1'); await open('Redci i stupci'); await name('Sakrij retke').click(); await name('Izvezi .xlsx').click(); assert.match(await page.locator('.tablLost[role=alert]').textContent(), /skrivenih redaka s podacima.*: 1.*pročitati/); await fits('Upozorenje');
-    assert.ok((await download('Izvezi svejedno'))[1].length > 1000); await undo();
-    assert.match((await download('Izvezi list kao CSV'))[1].toString('utf8'), /^\ufeff/);
+    // redak 6 je u toj datoteci skriven, pa se to kaže prije spremanja
+    await name('Izvezi .xlsx').click(); assert.match(await page.locator('.tablLost[role=alert]').textContent(), /skrivenih redaka s podacima \(„Prodaja 2026”: 6\).*pročitati/); await fits('Upozorenje');
+    const [title, bytes] = await download('Izvezi svejedno'); assert.match(title, /\.xlsx$/); await page.evaluate((b) => TablXlsx.read(new Uint8Array(b)).then((q) => { window.again = q; }), [...bytes]); assert.deepEqual(await page.evaluate(() => again.book.sheets.map((q) => q.cells)), await page.evaluate(() => { const q = doc.strokes.at(-1).media.state; return TablXlsx.read(TablXlsx.writeXlsx(q)).then((x) => x.book.sheets.map((y) => y.cells)); }));
+    await name('Izvezi list kao CSV').click(); assert.match((await download('Izvezi svejedno'))[1].toString('utf8'), /^\ufeff/);
 
     // primjer je označen, raniji korak se vidi na slici, slika je u bilježnici, rad se ponovno otvara jednak
-    await name('Primjer').click(); await go('B12'); await shows('B12', '22.225'); assert.equal((await state()).demo, true); await page.screenshot({ path: join(out, `tablica-${width}.png`) });
+    await name('Primjer').click(); await go('A1'); await page.waitForTimeout(300); await page.screenshot({ path: join(out, `tablica-${width}.png`) }); await go('B12'); await shows('B12', '22.225'); assert.equal((await state()).demo, true);
     await page.getByLabel('Korak rada').evaluate((e) => { e.value = '1'; e.dispatchEvent(new Event('input')); }); assert.equal(await page.locator('.proView10 canvas').isVisible(), true); assert.equal(await grid.isVisible(), false); await name('Nastavi uređivanje').click(); await grid.waitFor(); assert.equal(await page.locator('.tablGrid').count(), 1);
     await name('U bilježnicu').click(); const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page);
     assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);

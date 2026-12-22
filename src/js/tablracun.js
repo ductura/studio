@@ -64,13 +64,14 @@ const TablRacun=(()=>{
   }
   // Sends what changed since the last call and resolves when the results are here.
   sync(book){
-   const J=TablJezgra,raws=cells=>{const m=new Map();for(const a in cells)m.set(a,J.rawOf(cells[a]));return m;},now=serial(new Date()),next=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join(),cells:raws(s.cells)})),names=JSON.stringify(book.names||{}),prev=this.prev;
-   this.prev=next;this.book=book;const old=this.names;this.names=names;if(this.stopped)return Promise.resolve();
-   if(prev&&this.port&&!this.whole&&old===names&&prev.length===next.length&&prev.every((p,i)=>p.name===next[i].name&&p.hide===next[i].hide)&&this.day===Math.floor(now)){
-    const out=[];next.forEach((q,si)=>{const p=prev[si].cells;for(const [a,v] of q.cells)if(p.get(a)!==v)out.push([si,...J.parseAddr(a),v]);for(const a of p.keys())if(!q.cells.has(a))out.push([si,...J.parseAddr(a),null]);});
+   const J=TablJezgra,now=serial(new Date()),names=JSON.stringify(book.names||{}),prev=this.prev,old=this.names,look=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join()}));this.book=book;this.names=names;
+   // The copy of the last contents is updated in place: only the cells that differ are written.
+   if(prev&&this.port&&!this.stopped&&!this.whole&&old===names&&prev.length===look.length&&prev.every((p,i)=>p.name===look[i].name&&p.hide===look[i].hide)&&this.day===Math.floor(now)){
+    const out=[];book.sheets.forEach((q,si)=>{const p=prev[si].cells;let n=0;for(const a in q.cells){const v=J.rawOf(q.cells[a]);n++;if(p.get(a)!==v){out.push([si,...J.parseAddr(a),v]);p.set(a,v);}}if(n<p.size)for(const a of p.keys())if(!Object.hasOwn(q.cells,a)){out.push([si,...J.parseAddr(a),null]);p.delete(a);}});
     if(!out.length)return this.done();
     if(out.length<3000){for(const [si,r,c,v] of out)if(typeof v!=='string'||v[0]!=='=')this.values[si]?.delete(r*K+c);return this.ask('set',out).catch(()=>{});}
    }
+   const next=this.prev=book.sheets.map((s,i)=>{const cells=new Map();for(const a in s.cells)cells.set(a,J.rawOf(s.cells[a]));return {...look[i],cells};});if(this.stopped)return Promise.resolve();
    this.whole=false;this.day=Math.floor(now);this.values=next.map((_,i)=>prev?.length===next.length?this.values[i]||new Map():new Map());
    return this.ask('open',this.load()).catch(()=>{});
   }
