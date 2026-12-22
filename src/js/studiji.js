@@ -172,7 +172,10 @@ const Studiji=(()=>{
  const chem=s=>{
   const e=s.eq,noEq={mode:0,text:'',a:'',b:'',base:false,given:[],p:0,m:0},typed=e.mode?[e.a,e.b]:[e.text];
   const unused=e.mode?!!e.text:!!(e.a||e.b),others=Object.keys(s.lab.vals).filter(id=>s.show!==2||id!==chemCalcs[s.lab.k]);
+  // The drawing area of the structure ends where the strip with the formula begins (FLOOR of kemplatno.js).
+  const outside=s.show===0&&s.mol.atoms.some(a=>{const x=300+(a.x-s.view.x)*s.view.k,y=163+(a.y-s.view.y)*s.view.k;return x<0||x>600||y<0||y>326;});
   return [
+   outside&&['Atomi izvan vidljivog dijela crteža'],
    s.show!==0&&s.mol.atoms.length&&['Molekula s prikaza „Struktura”',c=>{c.mol={atoms:[],bonds:[]};delete c.title;}],
    s.show!==1&&!same(e,chemEq)&&!same(e,noEq)&&['Upisi s prikaza „Jednadžba”'+named(typed),c=>{c.eq=structuredClone(noEq);delete c.title;}],
    s.show===1&&unused&&['Upisi drugog načina unosa jednadžbe'+named(e.mode?[e.text]:[e.a,e.b]),c=>{if(c.eq.mode)c.eq.text='';else c.eq.a=c.eq.b='';}],

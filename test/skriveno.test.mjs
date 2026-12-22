@@ -34,6 +34,7 @@ for (const [id, [change, words, cut]] of Object.entries(cases)) test('skriveni d
 });
 test('kemija: drugi prikazi idu uz sliku i mogu se izostaviti', () => {
   const s = first('chem'); assert.deepEqual(plain(S.hidden('chem', s)), []);
+  assert.match(S.hidden('chem', { ...s, view: { ...s.view, x: s.view.x + 100 } }).map((q) => q.text).join('|'), /Atomi izvan vidljivog dijela/);
   s.eq.text = M + ' -> H2O'; s.lab.vals = { krutina: { f: M, c: 1, V: 1, w: 100 } }; s.lab.t.V = 30;
   const texts = (state) => S.hidden('chem', state).map((q) => q.text).join('|');
   assert.match(texts(s), /„Jednadžba”: „TajnaOznaka.*„Otopine”.*titracije/); assert.doesNotMatch(texts(s), /Molekula/);
