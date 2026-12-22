@@ -13,19 +13,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: base1, skia: "", gpu: "", comp: "" }
-          - { id: base2, skia: "", gpu: "", comp: "" }
-          - { id: cpu1, skia: "1", gpu: "", comp: "" }
-          - { id: cpu2, skia: "1", gpu: "", comp: "" }
-          - { id: cpu3, skia: "1", gpu: "", comp: "" }
-          - { id: threads0a, skia: "", gpu: "0", comp: "" }
-          - { id: threads0b, skia: "", gpu: "0", comp: "" }
-          - { id: nocomposit, skia: "", gpu: "", comp: "1" }
+          - { id: cpu4, part: "" }
+          - { id: cpu5, part: "" }
+          - { id: cpu6, part: "" }
+          - { id: cpu7, part: "" }
+          - { id: full-osnovno-1, part: osnovno }
+          - { id: full-osnovno-2, part: osnovno }
+          - { id: full-kod-1, part: kod }
+          - { id: full-kod-2, part: kod }
     env:
       PREGLEDNIK: webkit
       VARIANT: baseline
       MINUTES: "16"
-      STRINGS: "1"
+      WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -39,8 +39,7 @@ jobs:
           mkdir -p /tmp/cores && chmod 1777 /tmp/cores
           sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
           ulimit -c unlimited
-          # Empty values must not reach WebKit: it tests some of these only for presence.
-          if [ -n "${{ matrix.skia }}" ]; then export WEBKIT_SKIA_ENABLE_CPU_RENDERING="${{ matrix.skia }}"; fi
-          if [ -n "${{ matrix.gpu }}" ]; then export WEBKIT_SKIA_GPU_PAINTING_THREADS="${{ matrix.gpu }}"; fi
-          if [ -n "${{ matrix.comp }}" ]; then export WEBKIT_DISABLE_COMPOSITING_MODE="${{ matrix.comp }}"; fi
-          node test/istraga/istraga.mjs
+          rc=0
+          if [ -n "${{ matrix.part }}" ]; then node scripts/e2e.mjs --preglednik "${{ matrix.part }}" || rc=1; else node test/istraga/istraga.mjs || rc=1; fi
+          echo "--- crashed processes"; sudo dmesg -T | grep -E "traps:|segfault" || echo none
+          exit $rc
