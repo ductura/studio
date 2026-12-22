@@ -89,10 +89,24 @@ const Ink = (() => {
  }
  // Paint independent layers so the eraser never removes another layer.
  function compose(target,strokes,colors,layer=-1){
-   const item=strokes.filter(s=>s.media).at(-1);
+   const item=strokes.filter(s=>s.media).at(-1),pdf=item&&Media.page(item);
+   if(pdf){
+     colors=palette[1];
+     // Umanjeni prikaz crtan prije nego je slika stranice dekodirana crta se ponovno kad je spremna.
+     if(!Media.image(item.media)){
+       const all=strokes,m=target.getTransform();
+       Media.prepare(item.media).then(()=>{target.save();target.setTransform(m);target.globalCompositeOperation='source-over';compose(target,all,colors,layer);target.restore();}).catch(()=>{});
+     }
+   }
    if(item){paint(target,item,colors);strokes=strokes.filter(s=>!s.media);}
    if(!strokes.some(s=>s.layer!==undefined)){
-     for(const s of strokes)paint(target,s,colors);return;
+     if(!pdf||!strokes.some(s=>s.tool==='eraser')){for(const s of strokes)paint(target,s,colors);return;}
+     // Gumica briše samo rukopis, ne i stranicu ispod njega.
+     const over=document.createElement('canvas');over.width=target.canvas.width;over.height=target.canvas.height;
+     const o=over.getContext('2d');o.setTransform(target.getTransform());
+     for(const s of strokes)paint(o,s,colors);
+     target.save();target.resetTransform();target.drawImage(over,0,0);target.restore();
+     over.width=over.height=1;return;
    }
    const plane=document.createElement('canvas');plane.width=target.canvas.width;plane.height=target.canvas.height;
    const c=plane.getContext('2d'),transform=target.getTransform();

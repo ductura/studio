@@ -32,8 +32,9 @@ test('P-002: PWA index.html ima strogu CSP bez mreže i bez unsafe-eval', () => 
   assert.ok(csp, 'nema meta CSP');
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /connect-src 'self'/);
-  assert.match(csp, /script-src 'self'(;|$)/);
-  assert.doesNotMatch(csp, /unsafe-eval|https?:/);
+  // Odluka vlasnika 21. 12. 2026. (docs/IZVRSAVANJE.md): jedino proširenje je 'wasm-unsafe-eval'; eval ostaje zabranjen.
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'(;|$)/);
+  assert.doesNotMatch(csp, /'unsafe-eval'|https?:/);
   // 'unsafe-inline' samo za stilove (okviri srcdoc nasljeđuju CSP), nikad za skripte
   assert.match(csp, /style-src 'self' 'unsafe-inline'/);
   assert.doesNotMatch(csp.match(/script-src [^;]*/)[0], /unsafe-inline/);
