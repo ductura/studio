@@ -55,6 +55,9 @@ canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-acti
 #stranica{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #stranica div{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 0 0 1px #0000001f}
 #stranica[hidden]{display:none}#stranica img{display:block;width:100%;height:100%}
+.listanje{position:absolute;left:calc(8px + env(safe-area-inset-left));bottom:8px;display:flex;align-items:center;border-radius:15px;background:#17181bf0;color:#f1f1ef;font-size:14px;box-shadow:0 3px 12px #0003}
+.listanje[hidden]{display:none}.listanje button{min-width:44px;min-height:44px;color:inherit}.listanje button:disabled{opacity:.35}
+.listanje span{min-width:52px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}.listanje .natrag .ic{transform:rotate(90deg)}.listanje .naprijed .ic{transform:rotate(-90deg)}
 .pdfRaspon,.pdfLozinka{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}.pdfRaspon[hidden]{display:none}
 #contents .pdfRaspon label,#contents .pdfLozinka label{display:grid;gap:5px;flex:1 1 105px;padding:0;font-size:14px}.pdfRaspon input,.pdfLozinka input{width:100%;min-height:44px;font-size:16px}
 .pdfLozinka small{flex-basis:100%}.pdfTijek{width:100%;margin:16px 0;accent-color:var(--gold)}
