@@ -113,3 +113,41 @@ test('nasumične izmjene: tekst prati Draft.apply, a vrijeme znaka nikad nije no
   assert.equal(t.html, body);
   const r = t.read(); assert.equal(r.text, body.replace(/<[^>]*>/g, '')); assert.ok(r.at.every((x) => Number.isNaN(x) || x >= 1 && x <= 800));
 });
+
+// P-088: bogati tekst. Boja, okvir i tablica dodaju oznake, a riječ zadržava vrijeme.
+const tablica = (rows) => '<table><tbody>' + rows.map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody></table>';
+// Ćelija po ćelija upisana svakih 1000 ms; vraća korake i zadnje stanje.
+function upisi(rows) {
+  const now = rows.map((r) => r.map(() => '<br>')), koraci = [[500, tablica(now), 'format']]; let at = 0;
+  rows.forEach((r, y) => r.forEach((c, x) => { at += 1000; now[y][x] = c; koraci.push([at, tablica(now)]); }));
+  return koraci;
+}
+const celije = (koraci) => {
+  const t = K.trace(); let body = '';
+  for (const [at, html, kind = 'insertText'] of koraci) { t.push(Draft.delta(body, html, at, kind)); body = html; }
+  assert.equal(t.html, body);
+  // vrijeme prvog znaka svake neprazne ćelije
+  const { at } = t.read(), out = []; let i = 0;
+  for (const m of body.matchAll(/<td>(.*?)<\/td>/g)) { const n = m[1].replace(/<[^>]+>/g, '').length; if (n) out.push(Number.isFinite(at[i]) ? at[i] : null); i += n; }
+  return out;
+};
+test('boja, marker i okvir ne mijenjaju vrijeme, ni nakon izrezivanja', () => {
+  const start = tipkaj(1000, '<p>', 'jedan dva tri', '</p>'), want = { jedan: 1000, dva: 1600, tri: 2000 };
+  const boja = [50000, '<p>jedan <span data-ink="red"><mark data-mark="yellow">dva</mark></span> tri</p>', 'format'];
+  const okvir = [51000, '<div data-box="definition">' + boja[1] + '</div>', 'format'];
+  assert.deepEqual(pisi([...start, boja, okvir]), want);
+  assert.deepEqual(pisi([...start, boja, okvir, [52000, boja[1], 'undo'], [53000, okvir[1], 'redo']]), want);
+  assert.deepEqual(pisi([...start, boja, okvir, [52000, '<div data-box="definition"><p>jedan  tri</p></div>', 'deleteByCut'], [53000, '<div data-box="definition"><p>jedan  tri</p></div><p><span data-ink="red"><mark data-mark="yellow">dva </mark></span></p>'.replace('dva ', ' dva'), 'paste']]), want);
+});
+test('tablica: brisanje i dodavanje redaka i stupaca ne seli vrijeme na drugu ćeliju', () => {
+  const start = upisi([['10', '11', '12'], ['20', '21', '22'], ['30', '31', '32']]);
+  assert.deepEqual(celije(start), [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]);
+  const bezStupca = [60000, tablica([['10', '12'], ['20', '22'], ['30', '32']]), 'format'], bezRetka = [61000, tablica([['10', '12'], ['30', '32']]), 'format'];
+  assert.deepEqual(celije([...start, bezStupca]), [1000, 3000, 4000, 6000, 7000, 9000]);
+  assert.deepEqual(celije([...start, bezStupca, bezRetka]), [1000, 3000, 7000, 9000]);
+  assert.deepEqual(celije([...start, bezStupca, bezRetka, [62000, bezStupca[1], 'undo'], [63000, start.at(-1)[1], 'undo']]), [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]);
+  assert.deepEqual(celije([...start, [60000, tablica([['10', '<br>', '11', '12'], ['20', '<br>', '21', '22'], ['30', '<br>', '31', '32']]), 'format']]), [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000]);
+});
+test('tablica: dva ista stupca ne otkrivaju koji je obrisan, pa vremena nema', () => {
+  assert.deepEqual(celije([...upisi([['5', '5', '6'], ['7', '7', '8']]), [60000, tablica([['5', '6'], ['7', '8']]), 'format']]), [null, 3000, null, 6000]);
+});

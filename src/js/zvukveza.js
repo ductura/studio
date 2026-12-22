@@ -20,7 +20,7 @@ const ZvukVeza=(()=>{
        return;
      }
      if(n.nodeType!==1||n.hasAttribute('data-fig')){breaks.add(text.length);return;}
-     const block=/^(p|div|h[1-3]|li|ul|ol|blockquote|br)$/.test(n.localName);
+     const block=/^(p|div|h[1-3]|li|ul|ol|blockquote|br|table|tr|t[hd])$/.test(n.localName);
      if(block)breaks.add(text.length);
      for(const c of n.childNodes)walk(c);
      if(block)breaks.add(text.length);
@@ -35,6 +35,8 @@ const ZvukVeza=(()=>{
    const halo=document.createElement('canvas');halo.className='zvukPotezi';halo.setAttribute('aria-hidden','true');surface.after(halo);
    if(document.activeElement===editor)editor.blur();
    editor.contentEditable='false';
+   // Boje, okviri, tablice i poništavanje mijenjaju tekst i bez uređivanja, pa miruju dok se sluša.
+   const quiet=['writingTools','undoText','redoText'].map(id=>document.getElementById(id));for(const n of quiet)n.inert=true;
    const nav=document.createElement('div');nav.className='zvukTipke zvukSkok';
    const prev=btn('',()=>step(-1),'',nav);prev.append(iconEl('back'));prev.setAttribute('aria-label','Prethodna bilješka');
    const now=btn('',()=>current&&reveal(current),'zvukSada',nav);
@@ -65,7 +67,7 @@ const ZvukVeza=(()=>{
    }
    const spot=i=>{const s=dom.nodes.findLast(x=>x.from<=i);return [s.n,s.map[Math.min(i-s.from,s.map.length-1)]];};
    function range(w){const r=document.createRange(),[a,i]=spot(w.from),[b,j]=spot(w.to-1);r.setStart(a,i);r.setEnd(b,j+1);return r;}
-   const snippet=n=>{const s=dom.text.slice(n.from,n.to).replace(/\s+/g,' ');return s.length>32?s.slice(0,31).trimEnd()+'…':s;};
+   const snippet=n=>{let s='';for(let i=n.from;i<n.to;i++)s+=(i>n.from&&dom.breaks.has(i)?' ':'')+dom.text[i];s=s.replace(/\s+/g,' ');return s.length>32?s.slice(0,31).trimEnd()+'…':s;};
 
    // Trenutak po satu koji upravo svira; order: i kad veza nije pouzdana, samo za redoslijed prethodne i sljedeće.
    function clock(order){const s=svirac.state,p=svirac.parts[s.part];return p?order?p.start+s.time:ZvukKarta.wall(p,s.time):null;}
@@ -170,7 +172,7 @@ const ZvukVeza=(()=>{
    return {
      update,ready,marks:drawMarks,get notes(){return notes;},get words(){return words;},get textOk(){return textOk;},
      stop(){
-       alive=false;layer.remove();halo.remove();editor.contentEditable='true';sized.disconnect();
+       alive=false;layer.remove();halo.remove();editor.contentEditable='true';for(const n of quiet)n.inert=false;sized.disconnect();
        scrollText.removeEventListener('click',tapText,true);for(const t of events)window.removeEventListener(t,pointer,true);
        window.removeEventListener('keydown',key,true);for(const t of ['wheel','touchmove'])scrollText.removeEventListener(t,moved);
      }

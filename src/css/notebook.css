@@ -17,7 +17,7 @@ header{position:relative;z-index:3}
 #format button{width:41px;min-width:0;font:19px Literata,Georgia,serif;height:42px}
 #format .sep{margin:0 6px}
 #format .ic{width:19px}
-#format #blockStyle{font:14px DM,system-ui;width:106px;justify-content:space-between;padding:0 7px;gap:3px;white-space:nowrap;overflow:hidden}
+#format #blockStyle{flex:none;font:14px DM,system-ui;width:106px;justify-content:space-between;padding:0 7px;gap:3px;white-space:nowrap;overflow:hidden}
 #format #blockStyle .ic{width:13px}
 #format button[aria-pressed=true],#format button.on{background:var(--gold-24);color:var(--gold)}
 #scrollText{flex:1;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#7775 transparent;cursor:text;position:relative}
