@@ -85,10 +85,13 @@ const Pro10=(()=>{
    return out;
  }
  // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
- const words=(items,cut)=>{
-   const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
-   if(!gone.length)return list(kept)+(cut&&kept.some(q=>q.data)?' (ide i dalje; izostavlja se samo bez podataka)':'');
-   return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
+ // `max` shortens a row that collects many steps. The note about the data belongs to one studio's items only.
+ const words=(items,cut,max=Infinity)=>{
+   const list=q=>{const all=[...new Set(q)];return all.slice(0,max).join('; ')+(all.length>max?' i još '+(all.length-max):'');};
+   const kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
+   const stays=cut&&kept.some(q=>q.data)?' (ide i dalje; izostavlja se samo bez podataka)':'',named=list(kept.map(v=>v.text))+stays;
+   if(!gone.length)return named;
+   return [kept.length?'Ide uz sliku: '+named+'.':'','Izostavljeno: '+list(gone.map(v=>v.text.replace(/: „.*”( i još \d+)?$/,'')))+'.'].filter(Boolean).join(' ');
  };
  const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
  // A picture inside a drawing (own photo, plot) loads late; a copy of the drawing waits for it.
@@ -116,8 +119,8 @@ const Pro10=(()=>{
      // What the lines above name is not repeated; decided by what is shown now, not by what the figures hold.
      let shown=0;const named=new Set(),more=new Map();
      for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length){shown++;for(const q of items)named.add(f.name.slice(f.name.indexOf(' · ')+3)+': '+q.text);}}
-     for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state))){const text=Studiji.name(mode)+': '+q.text;if(!named.has(text))more.set(text,{...q,text});}
-     old.hidden=!more.size;old.textContent='Raniji koraci: '+words([...more.values()],c?.checked);if(more.size)shown++;
+     for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state))){const studio=Studiji.name(mode);if(!named.has(studio+': '+q.text))more.set(studio,(more.get(studio)||new Map()).set(q.text,q));}
+     old.hidden=!more.size;old.textContent='Raniji koraci: '+Array.from(more,([studio,q])=>studio+': '+words([...q.values()],c?.checked,3).replace(/\.$/,'')+'.').join(' ');if(more.size)shown++;
      head.hidden=!shown;
      note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length&&shown?'Isto vrijedi za ranije korake. ':'')+NOTE;
    };

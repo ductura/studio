@@ -141,3 +141,11 @@ test('Tablica: drugi listovi, skriveni redci, formule i ćelije izvan slike imen
   assert.deepEqual(plain(S.hidden('calc', first('calc'))), [], 'prazna tablica');
   assert.deepEqual(plain(S.hidden('calc', { closed: 1, demo: false, late: false, pic: {}, styles: [{}] })), [], 'bez podataka nema ničega skrivenog');
 });
+
+test('popis ranijih koraka: bez ponavljanja, skraćen, a napomena o podacima samo uz stavke s podacima', () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ text: 'Stavka ' + (i % 20) }));
+  assert.equal(Pro10.words(many, false, 3), 'Stavka 0; Stavka 1; Stavka 2 i još 17');
+  const names = [{ text: 'Nazivi: „A”', cut: true }, { text: 'Nazivi: „B” i još 2', cut: true }, { text: 'Nalaz' }];
+  assert.equal(Pro10.words(names, true), 'Ide uz sliku: Nalaz. Izostavljeno: Nazivi.');
+  assert.equal(Pro10.words([{ text: 'Formule', data: true }, { text: 'Stari nazivi', cut: true }], true), 'Ide uz sliku: Formule (ide i dalje; izostavlja se samo bez podataka). Izostavljeno: Stari nazivi.');
+});

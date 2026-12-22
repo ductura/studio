@@ -150,9 +150,19 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   assert.equal(await data.isChecked(), false); assert.match(await box.innerText(), earlier, 'bez podataka'); assert.doesNotMatch(await box.innerText(), /Tablica: /);
   await data.check(); assert.match(await box.innerText(), earlier, 'uz podatke'); assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*Formule iza prikazanih vrijednosti/);
   await box.getByLabel(TRIM).check();
-  assert.doesNotMatch(await box.innerText(), /TajnaOznaka/); assert.match(await box.innerText(), /Raniji koraci: Izostavljeno: [^\n]*Nazivi skrivenih oznaka/);
+  assert.doesNotMatch(await box.innerText(), /TajnaOznaka/); assert.match(await box.innerText(), /Raniji koraci: Medicina: Izostavljeno: [^\n]*Nazivi skrivenih oznaka/);
   assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*\(ide i dalje; izostavlja se samo bez podataka\)/); assert.deepEqual(errors, []);
   console.log('Tablica ne skriva raniji sadržaj drugog studija');
+  // Napomena o podacima pripada samo Tablici: uz raniju Statistiku u istom retku ne smije stajati.
+  await page.evaluate(async () => {
+    await Ucitavanje.studio('stats'); const a = Pro10.get('anatomy').initial(); a.hide = true; const t = Pro10.get('calc').initial(); t.sheets[t.active].cells.A1 = '=1+1'; t.sheets.push({ name: 'Drugi', cells: { A1: 5 } });
+    const d = newDoc(false); d.strokes.push(Pro10.record('calc', t, 'Korak', 1), Pro10.record('stats', Pro10.get('stats').initial(), 'Korak', 1), Pro10.record('calc', Pro10.get('calc').initial(), 'Korak', 1), Pro10.record('anatomy', a, 'Korak', 2)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  });
+  await box.getByText('Popis ne mora biti potpun').waitFor(); await data.check(); await box.getByLabel(TRIM).check();
+  const row = (await box.innerText()).split('\n').find((l) => l.startsWith('Raniji koraci: ')), parts = row.slice(15).split(/(?<=\.) (?=Statistika: |Tablica: )/);
+  assert.match(parts.find((t) => t.startsWith('Tablica: ')) || '', /\(ide i dalje; izostavlja se samo bez podataka\)\.$/, row);
+  assert.ok(parts.some((t) => t.startsWith('Statistika: ')), row); assert.doesNotMatch(parts.find((t) => t.startsWith('Statistika: ')), /bez podataka\)/, row); assert.deepEqual(errors, []);
+  console.log('napomena o podacima samo uz Tablicu');
   await ctx.close();
 }
 await browser.close();
