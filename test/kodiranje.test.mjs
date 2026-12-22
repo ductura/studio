@@ -226,3 +226,11 @@ test('novi govornik koji je običan tekst s dvotočkom može se odbiti prije spr
   const got = K.edit(s, d, raw, new Set(['Drugo']));
   assert.deepEqual(plain(got.added), ['Marko']); assert.match(d.text, /Drugo: mir\.\nDrugo: san\./); assert.ok(K.valid(s));
 });
+
+test('granice se provjeravaju prije izmjene: ukupna duljina kroz uređivanje i bilješka kroz zamjenu imena', () => {
+  const s = K.blank(), big = 'riječ '.repeat(48000).trim(); for (let i = 0; i < 4; i++) K.addDoc(s, '', big, []);
+  const d = K.addDoc(s, '', 'kratko '.repeat(6000), []), before = JSON.stringify(s);
+  assert.throws(() => K.edit(s, d, 'kratko '.repeat(12000)), /milijuna/); assert.equal(JSON.stringify(s), before);
+  const t = K.blank(); K.addDoc(t, '', 'Ana i Iva', []); t.memo = 'Ana '.repeat(1000).trim(); const was = JSON.stringify(t);
+  assert.throws(() => K.replace(t, [['Ana', 'Sudionica 1']]), /dulj/); assert.equal(JSON.stringify(t), was);
+});

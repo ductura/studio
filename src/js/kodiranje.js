@@ -11,6 +11,7 @@ const KodJezgra=(()=>{
  const COLOURS=8;
  class Problem extends Error{}
  const stop=t=>{throw new Problem(t);};
+ const room=(s,d,length)=>{if(s.docs.reduce((n,q)=>n+(q===d?0:q.n),length)>L.total)stop('Svi prijepisi zajedno smiju imati do '+String(L.total/1e6).replace('.',',')+' milijuna znakova.');};
  const pl=(n,one,few,many)=>n+' '+(n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?few:many);
 
  // ---------- text ----------
@@ -172,7 +173,7 @@ const KodJezgra=(()=>{
  // An edited text. `off` are the labels the student marked as ordinary text; a label that was already text stays text.
  function edit(s,d,raw,off=new Set()){
   const known=d.speakers.map(p=>p.n),names=[...known,...newSpeakers(d,raw).filter(n=>!off.has(n))].slice(0,L.speakers);
-  const {text,who}=parse(raw,names),used=new Set(who),to=names.map((_,i)=>i<known.length?i:-1);
+  const {text,who}=parse(raw,names);room(s,d,text.length);const used=new Set(who),to=names.map((_,i)=>i<known.length?i:-1);
   const added=names.filter((_,i)=>i>=known.length&&used.has(i));
   added.forEach((n,i)=>{to[names.indexOf(n)]=known.length+i;});
   d.speakers.push(...added.map(n=>({n:n.slice(0,L.speaker),q:ASKS.test(n)})));
@@ -184,7 +185,7 @@ const KodJezgra=(()=>{
  const blank=()=>({docs:[],codes:[],marks:[],by:0,coders:['Koder 1','Koder 2'],memo:'',next:1,demo:false,light:false,pic:0,roll:false,unit:0,skip:false});
  function addDoc(s,name,raw,names,asks=[]){
   if(s.docs.length>=L.docs)stop('Granica je '+L.docs+' prijepisa u jednom radu.');
-  const {text,who}=parse(raw,names);if(s.docs.reduce((n,d)=>n+d.n,0)+text.length>L.total)stop('Svi prijepisi zajedno smiju imati do '+L.total/1e6+' milijuna znakova.'.replace('.',','));
+  const {text,who}=parse(raw,names);room(s,null,text.length);
   const used=new Set(who),order=names.map((_,i)=>i).filter(i=>used.has(i)),d={id:s.next++,name:name.trim().slice(0,L.title)||'Intervju '+(s.docs.length+1),memo:'',speakers:order.map(i=>({n:names[i].slice(0,L.speaker),q:asks.includes(names[i])})),text,who:who.map(i=>order.indexOf(i)),n:text.length};
   d.key=key(d.text,d.who);s.docs.push(d);return d;
  }
@@ -285,19 +286,28 @@ const KodJezgra=(()=>{
   return [...n].filter(([,k])=>k).sort((a,b)=>(b[0]===name)-(a[0]===name)||b[1]-a[1]).slice(0,40);
  }
  // pairs: [[from,to]]. All at once, so that one pseudonym is never replaced by the next. Returns the number of replacements.
+ // All or nothing: past a limit the work stays as it was.
  function pseudonyms(s,pairs){
+  const was=structuredClone(s);
+  try{return rewrite(s,pairs);}catch(e){Object.assign(s,was);throw e;}
+ }
+ function rewrite(s,pairs){
   const map=new Map(pairs.map(([a,b])=>[a,b.replace(/\s+/g,' ').trim()]));if(!map.size)stop('Označi barem jedan oblik.');
   if([...map.values()].some(v=>!v))stop('Upiši zamjenu za svaki označeni oblik.');
   const re=edge([...map.keys()].sort((a,b)=>b.length-a.length));let n=0;
-  const swap=(t,max=Infinity)=>t.replace(re,q=>{n++;return map.get(q);}).slice(0,max);
+  const swap=t=>t.replace(re,q=>{n++;return map.get(q);});
   for(const d of s.docs)if(d.text!==undefined){
    const list=[];let to='',at=0;
    for(const m of d.text.matchAll(re)){const v=map.get(m[0]);n++;to+=d.text.slice(at,m.index);list.push([m.index,m.index+m[0].length,to.length,to.length+v.length]);to+=v;at=m.index+m[0].length;}
    if(list.length){to+=d.text.slice(at);if(to.length>L.text)stop('Prijepis bi nakon zamjene bio predug.');setText(s,d,to,d.who,list);}
   }
-  each(s,t=>swap(t));
+  room(s,null,0);
+  each(s,swap);
+  const long=(v,max,what)=>{if(v&&v.length>max)stop(what+' bi nakon zamjene bila dulja od '+max+' znakova. Skrati je pa ponovi zamjenu.');};
+  long(s.memo,L.memo,'Bilješka o istraživanju');for(const d of s.docs)long(d.memo,L.memo,'Bilješka uz prijepis');for(const m of s.marks)long(m.memo,L.memo,'Bilješka uz ulomak');
+  for(const c of s.codes){long(c.memo,L.memo,'Bilješka uz kod „'+c.name+'”');for(const k of ['def','yes','no'])long(c[k],L.def,'Definicija ili uputa koda „'+c.name+'”');}
   s.coders=s.coders.map(t=>t.slice(0,L.speaker));for(const d of s.docs){d.name=d.name.slice(0,L.title);for(const p of d.speakers)p.n=p.n.slice(0,L.speaker);}
-  for(const c of s.codes){c.name=c.name.slice(0,L.name);for(const k of ['def','yes','no'])c[k]=c[k].slice(0,L.def);c.memo=c.memo.slice(0,L.memo);}
+  for(const c of s.codes)c.name=c.name.slice(0,L.name);
   return n;
  }
 
