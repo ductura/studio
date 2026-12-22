@@ -6,7 +6,7 @@
 //  style: n number format, b i u bold italic underline, a 'l' 'c' 'r', c text colour, f fill, w wrap, e borders (letters of tblr)
 const TablXlsx=(()=>{
  const J=TablJezgra,F=TablFormat,L=J.LIMITS,{isErr}=J;
- const MAX={file:15e6,entries:3000,part:45e6,total:90e6};
+ const MAX={file:15e6,entries:3000,part:45e6,total:90e6,depth:100};
  class TableFileError extends Error{constructor(m){super(m);this.name='TableFileError';}}
  const stop=m=>{throw new TableFileError(m);};
  const DAMAGED='Datoteka je oštećena ili nije radna knjiga (.xlsx). Otvori je u programu u kojem je nastala i spremi ponovno kao .xlsx.';
@@ -53,18 +53,18 @@ const TablXlsx=(()=>{
  // ---------- xml ----------
  const ENT={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"};
  const plain=t=>t.includes('&')?t.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi,(m,d,h,n)=>{if(n)return ENT[n]??m;const c=d?+d:parseInt(h,16);return c>0&&c<=0x10ffff?String.fromCodePoint(c):'';}):t;
- const TAG=/<(\/?)(?:[\w.-]+:)?([\w.-]+)((?:[^>"']*(?:"[^"]*"|'[^']*'))*[^>"']*)>/y,ATTR=/(?:^|\s)(?:([\w.-]+):)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
- const attrs=s=>{const o={};for(const m of s.matchAll(ATTR))o[m[1]==='r'?'r:'+m[2]:m[2]]=plain(m[3]??m[4]);return o;};
+ const TAG=/<(\/?)(?:[\w.-]+:)?([\w.-]+)((?:[^<>"']*(?:"[^"]*"|'[^']*'))*[^<>"']*)>/y,ATTR=/(?:^|\s)(?:([\w.-]+):)?([\w.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+ const yes=v=>v==='1'||v==='true',attrs=s=>{const o={};for(const m of s.matchAll(ATTR))o[m[1]==='r'?'r:'+m[2]:m[2]]=plain(m[3]??m[4]);return o;};
  // Calls open(name, attributes), text(content) and close(name); prefixes of names are dropped.
  function scan(xml,{open=()=>{},close=()=>{},text=()=>{}}){
-  let i=0;
+  let i=0,depth=0;
   for(;;){
    const j=xml.indexOf('<',i);if(j<0)return;if(j>i)text(plain(xml.slice(i,j)));
    if(xml.startsWith('<!--',j)){i=xml.indexOf('-->',j);if(i<0)stop(DAMAGED);i+=3;continue;}
    if(xml.startsWith('<![CDATA[',j)){i=xml.indexOf(']]>',j);if(i<0)stop(DAMAGED);text(xml.slice(j+9,i));i+=3;continue;}
    if(xml[j+1]==='?'){i=xml.indexOf('?>',j);if(i<0)stop(DAMAGED);i+=2;continue;}
    TAG.lastIndex=j;const m=TAG.exec(xml);if(!m)stop(DAMAGED);i=TAG.lastIndex;
-   if(m[1])close(m[2]);else{const own=m[3].endsWith('/');open(m[2],attrs(own?m[3].slice(0,-1):m[3]));if(own)close(m[2]);}
+   if(m[1]){depth--;close(m[2]);}else{const own=m[3].endsWith('/');if(!own&&++depth>MAX.depth)stop(DAMAGED);open(m[2],attrs(own?m[3].slice(0,-1):m[3]));if(own)close(m[2]);}
   }
  }
  const resolve=(base,target)=>{if(target.startsWith('/'))return target.slice(1);const out=base.split('/').slice(0,-1);for(const p of target.split('/'))if(p==='..')out.pop();else if(p!=='.')out.push(p);return out.join('/');};
@@ -92,7 +92,7 @@ const TablXlsx=(()=>{
    else if(where==='fonts'){if(n==='font')fonts.push(cur={});else if(cur&&'biu'.includes(n))cur[n]=a.val!=='0'&&a.val!=='false'&&a.val!=='none';else if(cur&&n==='color'){const c=colorOf(a,theme);if(c&&c!=='#000000')cur.c=c;}else if(n==='name'&&cur)cur.name=a.val;}
    else if(where==='fills'){if(n==='fill')fills.push(cur={});else if(n==='patternFill')cur.on=a.patternType&&!['none','gray125'].includes(a.patternType);else if(n==='fgColor'&&cur.on){const c=colorOf(a,theme);if(c)cur.f=c;}}
    else if(where==='borders'){if(n==='border')borders.push('');else if(['left','right','top','bottom'].includes(n)){side=n[0];if(a.style&&a.style!=='none')borders[borders.length-1]+=side;}}
-   else if(where==='cellXfs'){if(n==='xf')xfs.push(cur={fmt:+a.numFmtId||0,font:+a.fontId||0,fill:+a.fillId||0,border:+a.borderId||0});else if(n==='alignment'&&cur){cur.a={left:'l',center:'c',right:'r',centerContinuous:'c'}[a.horizontal];cur.w=a.wrapText==='1'||a.wrapText==='true';}}
+   else if(where==='cellXfs'){if(n==='xf')xfs.push(cur={fmt:+a.numFmtId||0,font:+a.fontId||0,fill:+a.fillId||0,border:+a.borderId||0});else if(n==='alignment'&&cur){cur.a={left:'l',center:'c',right:'r',centerContinuous:'c'}[a.horizontal];cur.w=yes(a.wrapText);}}
   }});
   return {fonts:new Set(fonts.map(f=>f.name)).size>1,xfs:xfs.map(x=>{
    const s={},f=fonts[x.font]||{},n=formats.get(x.fmt)??BUILTIN[x.fmt];if(n&&!/^general$/i.test(n))s.n=n.slice(0,120);
@@ -122,7 +122,7 @@ const TablXlsx=(()=>{
   const zip=await openZip(bytes),root=await relations(zip,''),main=[...root.values()].find(r=>r.type==='officeDocument')?.path||'xl/workbook.xml',wb=await zip.xml(main);
   if(!wb)stop(DAMAGED);if(!/<(?:[\w.-]+:)?workbook[\s>]/.test(wb))stop('Ovo nije radna knjiga (.xlsx), nego neki drugi dokument.');
   const rels=await relations(zip,main),list=[],names=[],lost=[],tally=new Map();let old=false,name=null;const miss=(k,n=1)=>tally.set(k,(tally.get(k)||0)+n);
-  scan(wb,{open(n,a){if(n==='sheet')list.push(a);else if(n==='workbookPr')old=a.date1904==='1'||a.date1904==='true';else if(n==='definedName')name={n:a.name,local:a.localSheetId,hidden:a.hidden==='1',f:''};},text(t){if(name)name.f+=t;},close(n){if(n==='definedName'){names.push(name);name=null;}}});
+  scan(wb,{open(n,a){if(n==='sheet')list.push(a);else if(n==='workbookPr')old=yes(a.date1904);else if(n==='definedName')name={n:a.name,local:a.localSheetId,hidden:yes(a.hidden),f:''};},text(t){if(name)name.f+=t;},close(n){if(n==='definedName'){names.push(name);name=null;}}});
   const theme=await readTheme(zip,rels),find=t=>[...rels.values()].find(r=>r.type===t)?.path,sx=find('styles')&&await zip.xml(find('styles')),look=sx?readStyles(sx,theme):{xfs:[],fonts:false},shared=[];
   const ssx=find('sharedStrings')&&await zip.xml(find('sharedStrings'));
   if(ssx){let s=null,t=false,ph=false,rich=false;scan(ssx,{open(n){if(n==='si'){s='';rich=false;}else if(n==='t')t=!ph;else if(n==='rPh')ph=true;else if(n==='rPr'&&!rich){rich=true;miss('rich');}},text(q){if(t&&s!==null)s+=q;},close(n){if(n==='si'){shared.push(s);s=null;}else if(n==='t')t=false;else if(n==='rPh')ph=false;}});}
@@ -153,8 +153,8 @@ const TablXlsx=(()=>{
    scan(xml,{open(n,a){
     switch(n){
      case 'pane':if(a.state==='frozen'||a.state==='frozenSplit')fr=[Math.min(20,Math.trunc(+a.ySplit||0)),Math.min(8,Math.trunc(+a.xSplit||0))];break;
-     case 'col':if(a.width&&a.customWidth!=='0')for(let k=+a.min-1;k<Math.min(+a.max,L.cols);k++){if(a.hidden==='1'){hiddenCols++;continue;}w[k]=Math.round(Math.max(24,Math.min(600,+a.width*7+5)));}break;
-     case 'row':row=a.r?+a.r-1:row+1;col=-1;if(a.hidden==='1')hide.push(row);if(a.customHeight==='1'&&a.ht)h[row]=Math.round(Math.max(16,Math.min(400,+a.ht*4/3)));break;
+     case 'col':if(a.width&&a.customWidth!=='0'&&a.customWidth!=='false')for(let k=+a.min-1;k<Math.min(+a.max,L.cols);k++){if(yes(a.hidden)){hiddenCols++;continue;}w[k]=Math.round(Math.max(24,Math.min(600,+a.width*7+5)));}break;
+     case 'row':row=a.r?+a.r-1:row+1;col=-1;if(yes(a.hidden))hide.push(row);if(yes(a.customHeight)&&a.ht)h[row]=Math.round(Math.max(16,Math.min(400,+a.ht*4/3)));break;
      case 'c':{const p=a.r&&J.parseAddr(a.r);if(p)[row,col]=p;else col++;c={t:a.t||'n',x:a.s?styleOf(+a.s):0,v:null,f:null};break;}
      case 'f':if(c){c.f='';c.fa=a;take='f';}break;case 'v':if(c){c.v='';take='v';}break;case 't':if(c&&c.t==='inlineStr'){c.v??='';take='v';}break;case 'rPh':take='';break;
      case 'mergeCell':{const q=J.readRef(a.ref||'');if(q&&q.b&&merge.length<500)merge.push(a.ref.replaceAll('$',''));break;}
@@ -187,7 +187,7 @@ const TablXlsx=(()=>{
    if(hiddenCols)miss('columns',hiddenCols);
    const o=sheets[si]={name:s.name,cells};if(Object.keys(w).length)o.w=w;if(Object.keys(h).length)o.h=h;if(merge.length)o.merge=merge;if(hide.length)o.hide=hide;if(fr&&(fr[0]||fr[1]))o.fr=fr;
   }
-  const book={sheets,styles,names:outNames};
+  const book={sheets,styles,names:outNames};if(JSON.stringify(book).length>L.json)stop('Radna knjiga sadrži previše teksta i formula. Obriši listove koje ne trebaš pa je uvezi ponovno.');
   // The same formulas are calculated here and compared with the values saved in the file.
   const m=new J.Model(book),other=[],moving=ast=>ast.t==='fn'?J.FN.get(ast.n)?.volatile&&ast.n!=='SUBTOTAL'||ast.args.some(moving):!!(ast.a&&moving(ast.a)||ast.b&&moving(ast.b));
   for(const [si,r,k,v] of raw){const n=m.node(si,r,k);if(!n?.ast||v===null||moving(n.ast))continue;const g=n.v,ok=typeof g==='number'&&typeof v==='number'?Math.abs(g-v)<=1e-7*Math.max(1e-6,Math.abs(v)):isErr(g)||isErr(v)?isErr(g)&&isErr(v):g===v||typeof g==='string'&&typeof v==='string'&&g.replaceAll(',','.')===v.replaceAll(',','.');if(!ok)other.push(sheets[si].name+'!'+J.addr(r,k));}
@@ -228,7 +228,7 @@ const TablXlsx=(()=>{
    if(raw[0]!=='=')return text(raw[0]==="'"?raw.slice(1):raw);
    const n=m.node(si,...J.parseAddr(a)),v=n.v,code=J.CODES.get(raw.slice(1));if(code&&code!==J.ERR.CIRC)return open+' t="e"><v>'+esc(code.code)+'</v></c>';
    const f=n.bad?esc(raw.slice(1)):fileFormula(raw),tag=n.arr?'<f t="array" ref="'+a+'">'+f+'</f>':'<f>'+f+'</f>';
-   if(v===J.ERR.CIRC)return open+'>'+tag+'</c>';
+   if(v===J.ERR.CIRC||v===J.ERR.BUSY)return open+'>'+tag+'</c>';
    return isErr(v)?open+' t="e">'+tag+'<v>'+esc(v.code)+'</v></c>':typeof v==='boolean'?open+' t="b">'+tag+'<v>'+ +v+'</v></c>':typeof v==='string'?open+' t="str">'+tag+'<v>'+esc(v)+'</v></c>':open+'>'+tag+'<v>'+v+'</v></c>';
   };
   const body=[...rows].sort((a,b)=>a[0]-b[0]).map(([r,q])=>'<row r="'+(r+1)+'"'+(s.h?.[r]?' ht="'+s.h[r]*.75+'" customHeight="1"':'')+(hidden.has(r)?' hidden="1"':'')+'>'+q.sort((a,b)=>a[0]-b[0]).map(cell).join('')+'</row>').join(''),fr=s.fr;
@@ -254,8 +254,9 @@ const TablXlsx=(()=>{
  function readText(text,{sep,formulas=true}={}){
   text=text.replace(/^\ufeff/,'');sep??=/\t/.test(text)?'\t':StatJezgra.separator(text);
   const rows=StatJezgra.cells(text,sep,true);while(rows.length&&rows.at(-1).every(c=>c===''))rows.pop();
-  const all=rows.flat(),comma=sep!==','&&(all.some(c=>/^\s*[-+−]?[\d.\s\u00a0]*,\d+\s*[%€]?\s*$/.test(c))||!all.some(c=>/^\s*[-+]?(\d+\.\d{1,2}|\d+\.\d{4,}|0\.\d+)\s*[%€]?\s*$/.test(c)));
+  const all=rows.flat().filter(c=>c.length<40),comma=sep!==','&&(all.some(c=>/^\s*[-+−]?[\d.\s\u00a0]*,\d+\s*[%€]?\s*$/.test(c))||!all.some(c=>/^\s*[-+]?(\d+\.\d{1,2}|\d+\.\d{4,}|0\.\d+)\s*[%€]?\s*$/.test(c)));
   return rows.map(r=>r.map(c=>{
+   if(c.length>80&&!(formulas&&c.trimStart()[0]==='='))return {raw:asText(c)};
    if(!formulas&&/^['=]/.test(c.trim()))return {raw:"'"+c};
    if(!comma&&/^\s*[-+]?[\d,]*\.?\d+(e[-+]?\d+)?\s*%?\s*$/i.test(c)){const t=c.trim(),pct=t.endsWith('%'),v=/^[-+]?0\d/.test(t)?null:StatJezgra.number(t,false);if(v!==null)return pct?{raw:J.round(v/100,14),n:'0.00%'}:{raw:v};}
    try{return F.read(c);}catch{return {raw:asText(c)};}
