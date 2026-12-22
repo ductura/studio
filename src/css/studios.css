@@ -1142,9 +1142,13 @@
 .tablBox dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 10px;margin:0;font-size:13px}
 .tablBox dd{margin:0;color:var(--muted)}
 @media(min-width:736px) and (min-height:501px){#dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr) minmax(230px,280px)}}
-/* Nizak zaslon (položeni mobitel): tablica preko cijele širine, a red s formulom i mreža zajedno ispunjavaju visinu ispod zaglavlja. */
+/* Nizak zaslon (položeni mobitel): tablica preko cijele širine, red s formulom i mreža ispunjavaju visinu ispod zaglavlja, a alati su ispod mreže. */
 @media(max-height:500px){
  #dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr)}
  #dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl) :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:1}
- .tablGrid{height:max(180px,calc(100dvh - var(--hit,44px) - 66px))}
+ #dialog[data-page=pro10] #contents .tabl{gap:2px;margin-top:-8px}
+ #contents .tabl :is(.tablBar,.tablPaste){order:1}
+ #contents .tablHint{position:absolute;z-index:8;right:0;bottom:0;max-width:100%;padding:3px 8px;background:var(--c-151618)}
+ .tablGrid{height:max(150px,calc(100dvh - 2*var(--hit,44px) - 3px))}
+ .tablTabs{margin-top:6px}
 }

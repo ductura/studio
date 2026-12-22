@@ -88,7 +88,8 @@ await tok('svih studija', async (page) => {
       else {
         await page.waitForSelector('#dialog[open] .proTop10', { timeout: 15000 });
         // radno platno studija mora biti nacrtano (više od jedne boje)
-        const boje = await page.locator('.proView10 canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
+        if (k === 'calc') assert.ok(await page.locator('.tablCell').count() > 20, 'calc: mreža je prazna'); // u Tablici je radno platno mreža, a kanvas je skriven
+        const boje = k === 'calc' ? 2 : await page.locator('.proView10 canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
         assert.ok(boje > 1, `${k}: platno studija je prazno`);
       }
       await page.waitForTimeout(150);

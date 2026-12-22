@@ -242,7 +242,7 @@ for (const [width, height] of LANDSCAPE) {
     await page.evaluate((k) => { changeView('ink'); return startPro10(k); }, key);
     await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas'));
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
-    await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
+    await work(page, `${size} ${key} uređivač`, 'uređivač', key === 'calc' ? '.tablGrid' : '.proView10', 0.7); // u Tablici se radi u mreži, a slika je skrivena
     await page.evaluate(() => close());
   }
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
