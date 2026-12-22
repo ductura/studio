@@ -145,6 +145,9 @@ test('Moj postupak u studiju: primjeri imaju točno jednu pogrešku, stari radov
     exports.nosaciplatno.paint(c, s); assert.ok(text.some((t) => t.includes('skrivene'))); const hidden = text.length;
     text.length = 0; exports.nosaciplatno.paint(c, { ...s, blind: false }); assert.ok(text.length > hidden, 'reakcije su inače nacrtane');
   }
+  const [l] = exports.nosacikoraci.EXAMPLES, said = exports.nosacikoraci.loads(l[1]());
+  assert.deepEqual(Array.from(said), ['q = 10 kN/m po cijeloj duljini', 'F = 12 kN dolje na 2 m od A']);
+  for (const [name, make] of UI.EXAMPLES) for (const t of exports.nosacikoraci.loads(UI.build(make()))) assert.ok(!/undefined|NaN/.test(t), name + ': ' + t);
   const old = plain(UI.initial()); assert.ok(!('steps' in old) && !('blind' in old)); assert.equal(pro.valid('beams', old), true);
   for (const more of [{ steps: [] }, { steps: Array(41).fill('') }, { steps: ['x'.repeat(401)] }, { steps: [3] }, { steps: 'x' }, { blind: 1 }]) assert.equal(pro.valid('beams', { ...old, ...more }), false);
 });

@@ -22,18 +22,31 @@ function given(s){
  const h=P.PRESETS.some(p=>p.n===m.n&&p.A===m.A&&p.I===m.I)&&K.HEIGHTS[m.n];
  return 'Zadano: '+(m.n==='Vlastiti'?'vlastiti presjek':m.n)+', E = '+fmt(m.E)+' GPa, I = '+fmt(m.I)+' cm⁴, A = '+fmt(m.A)+' cm²'+(h?', visina h = '+h+' mm':'')+'.';
 }
+// The loads in words: the picture shows their size, but not every distance
+function loads(s){
+ const name=l=>Nosaci.letter(l),DIRS=['','okomito na štap','po tlocrtu','desno'];
+ return s.loads.map(l=>{
+  const m=(l.k==='q'||l.at==='m')&&s.members[l.i],from=m&&name(m.a),where=m?(s.members.length>1?' na štapu '+name(m.a)+name(m.b):''):' u '+name(l.i);
+  if(l.k==='q')return 'q = '+(l.q1===l.q2?fmt(l.q1):'od '+fmt(l.q1)+' do '+fmt(l.q2))+' kN/m'+where+(DIRS[l.dir]?' ('+DIRS[l.dir]+')':'')+(l.d1<1e-6&&Math.abs(l.d2-Nosaci.length(s,m))<1e-6?' po cijeloj duljini':' od '+fmt(l.d1)+' do '+fmt(l.d2)+' m od '+from);
+  const at=m?where+' na '+fmt(l.d)+' m od '+from:where;
+  if(l.k==='M')return 'M = '+fmt(Math.abs(l.v))+' kNm '+(l.v<0?'↻':'↺')+at;
+  const g={'-90':'dolje',90:'gore',0:'desno',180:'lijevo'}[l.g];return 'F = '+fmt(l.v)+' kN '+(g||'pod kutom '+fmt(l.g)+'° od osi x')+at;
+ });
+}
 function mount(ui){
- const {s,panel,button,select,commit,report,load,note}=ui;let field=null;
+ const {s,panel,button,select,commit,report,load,note}=ui;let field=null,timer=0;
+ const save=label=>{clearTimeout(timer);return commit(label);}; // a character from the key row does not fire `change`, so it is saved after a pause
  const lines=()=>s.steps||(s.steps=['']);
  const say=(parent,text,cls='')=>el('p',text,parent,cls),action=(parent,name,fn)=>button(parent,name,fn);
  function input(parent,name,value,max,change,done){
   const f=el('input','',parent);f.type='text';f.value=value;f.maxLength=max;f.autocomplete='off';f.spellcheck=false;f.setAttribute('autocapitalize','off');f.setAttribute('aria-label',name);
-  f.oninput=()=>change(f.value,f);f.onchange=()=>commit(done);f.onfocus=()=>{field=f;};return f;
+  f.oninput=()=>change(f.value,f);f.onchange=()=>save(done);f.onfocus=()=>{field=f;};return f;
  }
- return Retci14.mount({panel,input,say,action,save:commit,report},{
+ const stop=Retci14.mount({panel,input,say,action,save,report},{
   lines,max:K.LINES,chars:K.CHARS,cores:CORES,name:'KoraciStatike',check:K.check,beside:true,
   args:()=>structuredClone({s:{nodes:s.nodes,members:s.members,loads:s.loads,section:s.section},lines:lines()}),
   problem:out=>out.error&&'Postupak se provjerava tek kad je konstrukcija ispravna. '+out.error,
+  preview(box,text){box.replaceChildren();const f=box.closest('li').querySelector('input');if(text&&f.scrollWidth>f.clientWidth+1){const p=el('div','',box,'mat14full');p.setAttribute('aria-hidden','true');ui.rich(text,p);}}, // a line wider than its field, in full
   text:l=>l.text,mark:l=>l.after||l.waits?AFTER:MARK[l.state],
   first:'Prvi redak koji nije točan je ',none:'Nije pronađen redak koji nije točan.',later:n=>'Ni ovaj redak nije točan. Ispravi najprije '+n+'. redak.',
   before(box){
@@ -42,9 +55,10 @@ function mount(ui){
    const names=K.check({s,lines:[]}).names,data=given(s);
    if(names?.length)say(box,'Reakcije piši kao '+names.join(', ')+'.','mat14hint');
    if(data)say(box,data,'mat14hint');
+   const all=loads(s);if(all.length)say(box,'Opterećenje: '+all.join('; ')+'.','mat14hint');
    select(box,'Primjer s pogreškom',['Odaberi',...EXAMPLES.map(q=>q[0])],0,i=>{if(i)load(EXAMPLES[i-1][0],EXAMPLES[i-1][1](),EXAMPLES[i-1][2]);});
   },
-  middle:box=>Retci14.keys(box,KEYS,v=>{const f=field?.isConnected?field:panel.querySelector('.mat14row input');if(f)Retci14.insert(f,v);}),
+  middle:box=>Retci14.keys(box,KEYS,v=>{const f=field?.isConnected?field:panel.querySelector('.mat14row input');if(f){Retci14.insert(f,v);clearTimeout(timer);timer=setTimeout(()=>{if(f.isConnected)commit('Unos znaka');},700);}}),
   after(box){
    action(el('div','',box,'f10row'),'Postupak u bilježnicu',()=>{const l=lines().map(q=>q.trim()).filter(Boolean);if(!l.length)return report('Upiši barem jedan redak postupka.');note(l);});
    const d=el('details','',box,'mat14set');el('summary','Kako pisati retke',d);
@@ -55,7 +69,8 @@ function mount(ui){
     'Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %.'])say(d,t);
   },
  });
+ return ()=>{clearTimeout(timer);stop();};
 }
-return {mount,EXAMPLES,CORES,given};
+return {mount,EXAMPLES,CORES,given,loads};
 })();
 if(typeof module!=='undefined')module.exports=NosaciKoraci;

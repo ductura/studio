@@ -139,7 +139,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const wait=el('p','Učitavam…',panel);
   Ucitavanje.treba('koracistatike').then(()=>{
    if(!wait.isConnected||openTab!==4)return;wait.remove();mounted=model;
-   stopSteps=NosaciKoraci.mount({s,panel,button,select,commit,report,note:noteSteps,load(name,model,lines){assign(s,model);NosaciPlatno.fit(s);s.steps=[...lines];s.show=0;s.blind=true;v.sel=v.probe=v.start=null;v.tool=0;mounted='';rename(name);save('Primjer: '+name);}});
+   stopSteps=NosaciKoraci.mount({s,panel,button,rich,select,commit,report,note:noteSteps,load(name,model,lines){assign(s,model);NosaciPlatno.fit(s);s.steps=[...lines];s.show=0;s.blind=true;v.sel=v.probe=v.start=null;v.tool=0;mounted='';rename(name);save('Primjer: '+name);}});
   },()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
  }
  function noteSteps(lines){

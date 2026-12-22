@@ -93,6 +93,8 @@ jobs:
         run: node test/e2e/python.mjs
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node test/e2e/postupak.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/postupak-statika.mjs
       # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
       - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
         run: node test/e2e/trake.mjs --lezece

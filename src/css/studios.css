@@ -984,6 +984,7 @@
 #contents .mat14lines .mat14row{grid-template-columns:24px minmax(0,1fr) 44px}
 #contents .mat14lines .mat14row button{padding:0;min-height:44px}
 #contents .mat14lines .mat14formula{margin-left:30px;width:calc(100% - 30px)}
+#contents .mat14full{margin-left:30px;font-size:15px;line-height:1.5;color:var(--c-b9babc);overflow-wrap:anywhere}
 #contents .mat14no{text-align:right;color:var(--c-b9babc);font-variant-numeric:tabular-nums}
 #contents .mat14verdict{display:grid;gap:6px;margin-left:30px;padding-left:10px;border-left:3px solid var(--c-b9babc);min-width:0}
 #contents .mat14verdict:empty{display:none}
@@ -1004,6 +1005,8 @@
  /* Spremanje pri izlasku iz polja mijenja visinu retka s koracima rada; iznad postupka bi pomaknuo gumb pod prstom (Safari). */
  #dialog[data-page=pro10] #contents:has(.mat14work) :is(.proReplay10,.proInfo10,.proAlert10){order:1}
  #dialog[data-page=pro10] #contents:has(.mat14work:not(.mat14beside)) .proView10{position:relative;z-index:0;order:2}
+ /* Slika je iznad redaka i ostaje na mjestu: redak na koji se skače staje ispod nje. */
+ #contents .mat14beside :is(li,input,button,.mat14result){scroll-margin-top:calc(60vw + 12px)}
 }
 
 /* ==== statistika ==== */
