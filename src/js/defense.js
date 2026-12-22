@@ -76,15 +76,19 @@ async function sampleDefense8(){
  present8(v,arch,false,true);
 }
 function present8(v,d,guest=false,demo=false){
+ // Ova je skripta u skupini ispred mentor.js; dok se on učitava, prikaz bi ostao prazan dijalog.
+ if(typeof Mentor9==='undefined')return Ucitavanje.treba('obrana').then(()=>present8(v,d,guest,demo));
  const box=modal('Obrana rada','show8');dialog.scrollTop=0;
  const host=el('div','',box,'screen8');
  const exit=()=>{if(demo||guest)defenseMenu8();else defenseMenu8(own);};
- const own=d;if(d&&!demo&&!guest)d=Kartice13.view(d,Mentor9.adopt);
+ const own=Kartice13.own(d);if(d&&!demo&&!guest)d=Kartice13.view(d,Mentor9.adopt);
+ // Prikaz otvoren samo za čitanje nakon preuzimanja nastavlja na samom radu, a ne na zamrznutoj kopiji.
+ const live=()=>{if(d!==own&&!Kartice13.frozen(own))d=Kartice13.view(own,Mentor9.adopt);};
  // Rad se mogao osvježiti iz druge kartice dok je prikaz otvoren. Komentar se sprema samo na stanje koje student vidi.
  const text=()=>JSON.stringify(v.comments||[]);let seen=text();
  const ready=()=>{
    if(!d||demo)return true;
-   if(Kartice13.refuse(d))return false;
+   live();if(Kartice13.refuse(d))return false;
    v=Mentor9.lookup(d,v.id)||v;if(text()===seen)return true;
    toast('Komentari su promijenjeni u drugoj kartici. Kopiraj svoj tekst i ponovno otvori prikaz.');dialog.append($('toast'));return false;
  };
@@ -95,6 +99,7 @@ function present8(v,d,guest=false,demo=false){
  };
  stopDefense8=viewDefense(host,Defense8.clean(v),{
    flow:guest||demo?null:comment=>{
+     live();
      const q=comment?d.mentoring?.findLast(r=>r.edition===v.id&&r.comment===comment):null;
      const index=q?1:d.mentoring.findIndex(r=>r.kind==='edition'&&r.edition===v.id);
      showMentor9(d,{topic:q?.id,focus:q?null:v.id,index});

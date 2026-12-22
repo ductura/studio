@@ -25,6 +25,9 @@ const cita = (p) => p.waitForFunction(() => document.body.classList.contains('ci
 const klik = (p, naziv, unutar = '#dialog') => p.evaluate(([n, u]) => { const b = [...document.querySelectorAll(u + ' button')].find((x) => [x.textContent.trim(), x.title, x.getAttribute('aria-label')].includes(n) || x.querySelector('span')?.firstChild?.textContent === n); if (b) b.click(); return !!b; }, [naziv, unutar]);
 const otpornika = (r) => { const s = r['Zadaća'].koraci.at(-1); return s ? (s.match(/"type":"R"|"k":"R"|"t":"R"/g) || []).length : 0; };
 const preuzmi = (p) => p.locator('#kartica13 button').click();
+// Dok je u drugoj kartici tipka miša pritisnuta, Firefox sve događaje miša šalje njoj, pa Playwrightov klik ovdje nikad ne
+// stigne. Zato se u njemu gumb pritisne iz stranice: isti rukovatelj i isto preuzimanje, bez miša.
+const preuzmiUzPotez = (p) => PREGLEDNIK === 'firefox' ? p.evaluate(() => document.querySelector('#kartica13 button').click()) : preuzmi(p);
 const studio = (p) => p.evaluate(() => openPro10('circuit', doc)).then(() => p.waitForFunction(() => dialog.open && dialog.dataset.page === 'pro10'));
 const slika = async (p, ime) => { if (process.env.SNIMKE) await p.screenshot({ path: join(process.env.SNIMKE, ime + '.png') }); };
 
@@ -158,15 +161,30 @@ const SLUCAJEVI = {
     }
   },
   // Izdanje iz ranije verzije nema zapis mentorstva; prikaz ga izvodi, ali ga ovdje ne smije upisati u rad.
-  'starije izdanje bez mentorstva': async (ctx) => {
-    const [a, b] = await dvije(ctx); await b.evaluate(() => useDoc(sample));
-    await a.evaluate(() => { doc.editions = [{ id: 'izdanje-1', title: 'Staro izdanje', slides: [{ label: 'Uvod', text: 'Tekst izdanja', png: '' }], comments: [{ id: 'k1', slide: 0, text: 'Izmišljeni komentar', x: null, y: null, done: false }] }]; storeDoc(doc); }); await mirno(a);
-    await b.waitForTimeout(500); await b.evaluate(() => useDoc([...docs.values()].find((d) => d.name === 'Zadaća'))); await cita(b);
-    await b.evaluate(() => present8(doc.editions[0], doc)); await b.waitForTimeout(400); assert.equal(await b.locator('#dialog .screen8 .written', { hasText: 'Tekst izdanja' }).first().isVisible(), true); await slika(b, 'izdanje');
-    await b.locator('#dialog .screen8').getByRole('button', { name: 'Komentiraj' }).click(); const polje = b.getByLabel('Tekst komentara'); await polje.fill('Moj komentar'); await b.getByRole('button', { name: 'Dodaj komentar' }).click(); await b.waitForTimeout(200);
-    assert.match(await poruka(b), PORUKA); assert.equal(await polje.inputValue(), 'Moj komentar', 'odbijen komentar ostaje u polju');
-    await b.evaluate(() => showMentor9(doc)); await b.waitForTimeout(300); assert.match(await b.locator('#dialog').innerText(), /Izmišljeni komentar/);
-    assert.equal(await b.evaluate(() => doc.mentoring), undefined, 'rad druge kartice nije promijenjen');
+  'starije izdanje bez mentorstva': async () => {
+    // Spora mreža, bez predmemorije: prikaz se otvara dok se skripta mentorstva još učitava.
+    const ctx = await browser.newContext({ viewport: { width: sirina, height: visina }, serviceWorkers: 'block' });
+    try {
+      await ctx.route('**/js/mentor.js*', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+      const [a, b] = await dvije(ctx); await b.evaluate(() => useDoc(sample));
+      await a.evaluate(() => { doc.editions = [{ id: 'izdanje-1', title: 'Staro izdanje', slides: [{ label: 'Uvod', text: 'Tekst izdanja', png: '' }], comments: [{ id: 'k1', slide: 0, text: 'Izmišljeni komentar', x: null, y: null, done: false }] }]; storeDoc(doc); }); await mirno(a);
+      await b.waitForTimeout(500); await b.evaluate(() => useDoc([...docs.values()].find((d) => d.name === 'Zadaća'))); await cita(b);
+      await b.waitForFunction(() => typeof present8 === 'function'); assert.equal(await b.evaluate(() => typeof Mentor9), 'undefined');
+      await b.evaluate(() => present8(doc.editions[0], doc)); await b.waitForTimeout(400); assert.equal(await b.locator('#dialog .screen8 .written', { hasText: 'Tekst izdanja' }).first().isVisible(), true); await slika(b, 'izdanje');
+      // Tijek mentorstva u kartici koja samo čita prikazuje zapise, ali ih ne upisuje u rad.
+      await b.evaluate(() => showMentor9(doc)); await b.waitForTimeout(300); assert.match(await b.locator('#dialog').innerText(), /Izmišljeni komentar/);
+      await b.evaluate(() => present8(doc.editions[0], doc)); await b.waitForTimeout(300);
+      await b.locator('#dialog .screen8').getByRole('button', { name: 'Komentiraj' }).click(); const polje = b.getByLabel('Tekst komentara'); await polje.fill('Moj komentar'); await b.getByRole('button', { name: 'Dodaj komentar' }).click(); await b.waitForTimeout(200);
+      assert.match(await poruka(b), PORUKA); assert.equal(await polje.inputValue(), 'Moj komentar', 'odbijen komentar ostaje u polju');
+      assert.equal(await b.evaluate(() => doc.mentoring), undefined, 'rad druge kartice nije promijenjen');
+      // Nakon preuzimanja isti prikaz ostaje otvoren s upisanim tekstom i komentar se sprema u sam rad.
+      await preuzmi(b); await slobodan(b); assert.equal(await polje.inputValue(), 'Moj komentar', 'upisano ostaje nakon preuzimanja');
+      await b.getByRole('button', { name: 'Dodaj komentar' }).click(); await mirno(b); await cita(a);
+      await ponovno(b); const spremljeno = await b.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Zadaća'); return [d.editions[0].comments.map((c) => c.text), d.mentoring.filter((e) => e.kind === 'note').map((e) => e.text)]; });
+      assert.deepEqual(spremljeno, [['Izmišljeni komentar', 'Moj komentar'], ['Izmišljeni komentar', 'Moj komentar']]);
+      // Varijanta rada koji je u košu i sama je u košu, pa poruka to kaže.
+      await a.evaluate(() => { const d = structuredClone(doc); d.trashed = 5; storeDoc(d); }); await a.waitForFunction(() => /varijanti u košu\./.test(document.querySelector('#toast').textContent));
+    } finally { await ctx.close(); }
   },
   // Otvoreni obrasci: upisano ostaje i kad drugi preuzme rad i kad ga ova kartica vrati, a tuđe izmjene ostaju.
   'gubitak brave uz sastavljanje obrane': async (ctx) => {
@@ -174,7 +192,9 @@ const SLUCAJEVI = {
     await klik(a, 'Prazna tekstualna faza'); await naslov.fill('Moja obrana'); await opis.fill('Što sam promijenio');
     await preuzmi(b); await slobodan(b); await cita(a); await klik(a, 'Spremi i pregledaj'); await a.waitForTimeout(200);
     assert.match(await poruka(a), PORUKA); assert.doesNotMatch(await a.locator('.result8').innerText(), /Dodaj naslov/); await slika(a, 'obrana');
-    await crta(b, 40); await mirno(b); await preuzmi(a); await slobodan(a);
+    // Sporo učitavanje novog stanja: dok ne stigne, kartica i dalje samo čita, a ne ostaje bez trake sa zaleđenim radom.
+    await crta(b, 40); await mirno(b); await a.evaluate(() => { const load = Media.load; Media.load = async (d) => { Kuke.updateInfo(); await new Promise((ok) => setTimeout(ok, 500)); return load(d); }; });
+    await preuzmi(a); await slobodan(a);
     assert.equal(await naslov.isVisible(), true, 'obrazac ostaje otvoren'); assert.deepEqual([await naslov.inputValue(), await opis.inputValue()], ['Moja obrana', 'Što sam promijenio']);
     await klik(a, 'Spremi i pregledaj'); await mirno(a); const r = await ponovno(a); assert.equal(r['Zadaća'].potezi, 2);
     assert.deepEqual(await a.evaluate(() => [...docs.values()].find((d) => d.name === 'Zadaća').editions.map((v) => [v.title, v.slides[0].text])), [['Moja obrana', 'Što sam promijenio']]);
@@ -192,7 +212,7 @@ const SLUCAJEVI = {
   'gubitak brave uz potez i tekst na platnu': async (ctx) => {
     const [a, b] = await dvije(ctx); await a.evaluate(() => boardOpen()); await a.waitForTimeout(500);
     await klik(a, 'Tekst'); const polje = a.locator('.boardPanel textarea'); await polje.fill('Nedovršena bilješka'); await klik(a, 'Olovka');
-    await crta(a, -150, '.boardStage canvas', false); await preuzmi(b); await slobodan(b); await cita(a); await a.mouse.up();
+    await crta(a, -150, '.boardStage canvas', false); await preuzmiUzPotez(b); await slobodan(b); await cita(a); await a.mouse.up();
     assert.deepEqual((await radovi(b))['Zadaća'].platno, ['add'], 'potez u tijeku je spremljen i predan');
     assert.equal(await polje.inputValue(), 'Nedovršena bilješka'); await klik(a, 'Spremi'); await a.waitForTimeout(200); assert.match(await poruka(a), PORUKA);
     assert.equal(await polje.inputValue(), 'Nedovršena bilješka', 'odbijen tekst ostaje u polju'); await slika(a, 'platno-tekst');
@@ -231,7 +251,7 @@ const GUBITAK = {
   'starija inačica u drugoj kartici': (a, b) => b.evaluate(() => {
     if (navigator.locks) navigator.locks.request('ductura-studio:' + doc.id, { steal: true }, () => new Promise(() => {})); else new BroadcastChannel('ductura-studio').postMessage({ t: 'preuzmi', id: doc.id, tab: 'starija' });
   }),
-  'kartica blokirana 2,5 s': async (a, b) => { const kraj = a.evaluate(() => { const t = performance.now(); while (performance.now() - t < 2500); }); await preuzmi(b); await slobodan(b); await kraj; },
+  'kartica blokirana 2,5 s': async (a, b) => { const kraj = a.evaluate(() => { const t = performance.now(); while (performance.now() - t < 2500); }); await preuzmiUzPotez(b); await slobodan(b); await kraj; },
   // Zaledio ju je preglednik (uspavan mobitel); samo Chromium to može izazvati.
   'zaleđena kartica': async (a, b) => {
     const c = await a.context().newCDPSession(a); await c.send('Page.setWebLifecycleState', { state: 'frozen' });

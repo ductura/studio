@@ -15,14 +15,15 @@ const Kartice13=(()=>{
  const post=m=>{try{channel?.postMessage({...m,tab:me});}catch{}};
  const name=id=>'ductura-studio:'+id;
  const relevant=d=>d&&d.id&&(typeof sample==='undefined'||d!==sample)&&!d.demo11;
- const readOnly=d=>!!d&&lost.has(d.id);
+ // taking: brava je preuzeta, ali zadnje stanje druge kartice još nije učitano.
+ const readOnly=d=>!!d&&(lost.has(d.id)||taking===d.id);
  const LISTS=['strokes','edits','board'],waits=[];
  // Dijalozi koji ne prikazuju otvoreni rad: u njima nema trake, a preuzimanje rada ih ne zatvara.
  const GENERAL=['','home11','shelf','studios','examples','templates','keys13','about13','privatnost12','start13','kopija13','karantena13','prostor13','plan10'];
  // Obrasci koji nakon preuzimanja uvijek ostaju otvoreni; ostali dijalozi samo ako je u njima upisan tekst.
  const FORMS=['compose8','aicrtez'];
  const page=()=>dialog.open?dialog.dataset.page||'':null;
- let asked=null,late='',typed=null;
+ let asked=null,late='',typed=null,taking='';
 
  // ----- zamrznut rad -----
  // Object.freeze se ne može poništiti, pa se na samom radu koriste neupisiva polja, a za polja kojih nema neupisiva polja prototipa.
@@ -45,11 +46,14 @@ const Kartice13=(()=>{
    Object.assign(d,fresh);rememberRevision8(d);
    const st=Pohrana13.state.get(fresh);if(st)Pohrana13.state.set(d,st);else Pohrana13.state.delete(d);
  }
- // Za prikaz koji iz rada izvodi zapise kojih u starom radu nema: ovdje ih dobiva samo zamrznuta kopija.
+ // Za prikaz koji iz rada izvodi zapise kojih u starom radu nema: ovdje ih dobiva samo zamrznuta kopija. own vraća rad iz kojeg je
+ // kopija nastala, jer se nakon preuzimanja otključa samo on.
+ const origin=new WeakMap(),own=d=>origin.get(d)||d;
  function view(d,fn){
-   if(!frozen(d)){fn(d);return d;}
+   d=own(d);if(!frozen(d)){fn(d);return d;}
    const c={...d,mentoring:structuredClone(d.mentoring||[])},n=c.mentoring.length;fn(c);
-   return c.mentoring.length===n?d:freeze(c);
+   if(c.mentoring.length===n)return d;
+   origin.set(c,d);return freeze(c);
  }
  // Obavijest je iza otvorenog dijaloga, pa se premješta u njega. Traka s gumbom za preuzimanje pokaže se i u općem dijalogu.
  function say(d){
@@ -185,12 +189,14 @@ const Kartice13=(()=>{
      if(pending.has(id))await new Promise(ok=>flush(id,ok));
      if(current!==id)return;
      if(memory.has(id)){toast('Spremanje nije dostupno. Izvezi bilješku prije zatvaranja.');return;}
+     taking=id;
      await ask('predaj',id,'predano',1500);
      if(current!==id)return;
      const ok=await claim(id,true);
      if(ok&&current!==id){await release(id);return;}
-     if(ok){$('toast').hidden=true;await reloadFresh(id,true);refresh();reopen(true);}
+     if(ok){$('toast').hidden=true;await reloadFresh(id,true);taking='';refresh();reopen(true);}
    });
+   if(taking===id)taking='';
    if(go)go.disabled=false;
    refresh();
    if(!lost.has(id)&&[document.body,null,go].includes(document.activeElement))focus();
@@ -272,7 +278,7 @@ const Kartice13=(()=>{
    if(label){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;node.append(b);}
  }
  function lock(){
-   if(current===doc.id&&readOnly(doc)&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
+   if(current===doc.id&&!taking&&readOnly(doc)&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
  }
  // Unutar tuđe radnje (within: updateInfo) rad se zamrzava tek kad ona završi, da ne stane između izmjene i spremanja.
  function refresh(within=false){
@@ -280,7 +286,7 @@ const Kartice13=(()=>{
    settle();
    const ro=!!current&&readOnly(doc)&&current===doc.id,p=page();
    // Rad koji ova kartica drži nikad ne ostaje zamrznut: bez trake student ne bi imao kako nastaviti.
-   if(!ro&&held.has(current)&&!turns.has(current))thaw(doc);
+   if(!ro&&held.has(current)&&current===doc.id)thaw(doc);
    if(within)queueMicrotask(lock);else lock();
    document.body.classList.toggle('citanje13',ro);
    if(typeof editor!=='undefined'&&(editor.contentEditable==='false')!==ro)editor.contentEditable=ro?'false':'true';
@@ -312,6 +318,6 @@ const Kartice13=(()=>{
  if(typeof Kuke.useDoc==='function'){
    Kuke.omotaj('useDoc',original=>function(d,...rest){d=docs.get(d?.id)||d;const out=original.call(this,d,...rest);try{open(d);}catch{}return out;});
  }
- return {open,readOnly,frozen,view,refuse,busy,whenFree,saved,takeOver,refresh,unsaved,reloadFresh,quota:d=>{if(typeof Bilj13!=='undefined')Bilj13.quota(d);else toast('Nema dovoljno prostora u pregledniku. Izvezi bilješku.');},
+ return {open,readOnly,frozen,view,own,refuse,busy,whenFree,saved,takeOver,refresh,unsaved,reloadFresh,quota:d=>{if(typeof Bilj13!=='undefined')Bilj13.quota(d);else toast('Nema dovoljno prostora u pregledniku. Izvezi bilješku.');},
    get mode(){return lockMode;},lost,held};
 })();

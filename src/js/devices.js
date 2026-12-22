@@ -130,7 +130,7 @@ function commit8(d){
        if(previous)try{previous=Pohrana13.assemble(previous,previousSegs,Compact11.unpack);docs.set(key,previous);rememberRevision8(previous);Media.load(previous).catch(()=>{});}catch{storage11.failed++;}
        d.id=target;d.name=record.name;d.family=record.family;docs.set(target,d);pending.set(target,event);
        if(doc===d){stopConnect();remember();Kartice13.open(d);}
-       toast((elsewhere?'Rad je otvoren u drugoj kartici.':'Druga je kartica promijenila rad.')+' Tvoje su izmjene u zasebnoj varijanti.');
+       toast((elsewhere?'Rad je otvoren u drugoj kartici.':'Druga je kartica promijenila rad.')+' Tvoje su izmjene u zasebnoj varijanti'+(d.trashed?' u košu.':'.'));
      }
      if(typeof Kartice13!=='undefined')Kartice13.saved(d);
    }
