@@ -86,9 +86,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body #zvukTraka button{height:var(--hit);min-height:0;border:2px solid transparent;border-radius:12px;background-clip:padding-box}
  #dialog[data-page=home11]>#zvukTraka{padding:0 calc(8px + var(--sr)) 0 calc(8px + var(--sl))}
  /* Player snimke u istoj je visini kao traka reprodukcije koju zamjenjuje, pa ladica stoji iznad njega. */
- body #zvukPlayer{box-sizing:border-box;flex-wrap:nowrap;height:var(--player);padding:0 8px}
+ body #zvukPlayer{box-sizing:border-box;flex-wrap:nowrap;gap:0 8px;height:var(--player);padding:0 8px}
  body #zvukPlayer .zvukTipke button{min-height:0;height:var(--hit)}
  body #zvukPlayer small{flex:0 1 auto;font-size:12px;line-height:1.2}
+ body #zvukPlayer :is(input[type=range],.zvukStaza){min-width:80px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
  body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
  #app{padding-bottom:var(--dno)}

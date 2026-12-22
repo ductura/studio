@@ -301,6 +301,13 @@ for (const [width, height] of LANDSCAPE) {
   await page.evaluate(() => close());
   await page.locator('#zvukTraka').getByRole('button', { name: 'Zaustavi' }).tap();
   await page.waitForFunction(() => !document.getElementById('zvukTraka'));
+  // Slušanje: player zamjenjuje traku reprodukcije u jednom retku. Snimka bez zvuka daje i najdužu poruku pogreške.
+  await page.evaluate(() => { changeView('ink'); const at = Date.now() - 60000; doc.strokes.forEach((s, i) => { s.at = at + 1000 * (i + 1); }); Zvuk13.listen({ id: 'nema', note: doc.id, at, parts: [{ n: 0, start: at, sure: at + 60000, end: at + 60000, bytes: 1, count: 1, mime: 'audio/webm' }] }); });
+  await page.tap('.zvukPlay'); await page.waitForFunction(() => !!document.querySelector('#zvukPlayer small').textContent);
+  await buttons(page, `${size} slušanje`, '#app', min); await work(page, `${size} slušanje`, 'slušanje', '#drawing', 0.6);
+  await page.screenshot({ path: join(out, `trake-slusanje-${size}.png`) });
+  await page.tap('#traka13'); await buttons(page, `${size} slušanje ladica`, ':is(#zvukPlayer,#statusLine,#sketchBar,header)', min); await page.tap('#traka13');
+  await page.evaluate(() => Zvuk13.stopListening());
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
   await page.tap('#focus'); await work(page, `${size} bez ometanja`, 'bez ometanja', '#surface', 0.9);
   await page.tap('#focus');
