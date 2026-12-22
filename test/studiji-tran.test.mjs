@@ -120,3 +120,57 @@ test('titranje bez otpora ne guši se ni nakon mnogo perioda, a kondenzatori u n
   const div = sig.solveTransient(series(p('V', 12), p('R', 100), p('C', 1e-6), p('C', 2e-6)), { tEnd: 0.01 }).readings;
   assert.ok(Math.abs(Math.abs(div[2].u.at(-1)) - 8) < 1e-6 && Math.abs(Math.abs(div[3].u.at(-1)) - 4) < 1e-6);
 });
+
+// Pregled #180: otvorena sklopka uz zavojnicu, brzi titraj na dugom grafu, savjet o trajanju i struje ovisnih kondenzatora.
+const par = (first, ...branch) => ({ // izvor, pa sve grane paralelno njemu
+  parts: [first, ...branch], selected: 0,
+  wires: branch.flatMap((_, i) => [[1, 2 * i + 2], [0, 2 * i + 3]]),
+});
+
+test('otvorena sklopka u nizu sa zavojnicom: sve je nula i konačno', () => {
+  for (const [L, R1, R2, tEnd] of [[0.01, 10, 22, 1e-6], [1000, 1, 1e6, 100], [1e-9, 1e6, 1, 1e-6], [1, 100, 100, 1]]) {
+    const r = sig.solveTransient(series(p('V', 9), p('R', R1), p('H', L), p('R', R2), p('S', 0)), { tEnd });
+    assert.equal(r.error, null);
+    r.readings.forEach((o, i) => {
+      assert.ok([...o.u, ...o.uLo, ...o.uHi].every(Number.isFinite), 'napon ' + i);
+      if (i < 4) assert.ok(o.i.every((x) => Math.abs(x) < 1e-12) && Math.abs(o.peak.iMax) < 1e-12, 'struja ' + i);
+    });
+    assert.ok(Math.abs(r.readings[4].u.at(-1) ** 2 - 81) < 1e-6, 'sav napon je na sklopki');
+  }
+});
+
+test('brzi titraj na dugom grafu crta se kao raspon, a ne kao spor lažni titraj', () => {
+  for (const [R, L, C, tEnd] of [[1, 1e-3, 1e-9, 1e-2], [0, 1e-2, 1e-8, 0.1], [0, 1e-3, 1.1e-6, 1], [0, 1e-3, 1.1e-6, 10]]) {
+    const r = sig.solveTransient(series(p('V', 10), ...(R ? [p('R', R)] : []), p('H', L), p('C', C)), { tEnd });
+    const c = r.readings.at(-1);
+    assert.match(r.notes.join(' '), /titra brže nego što graf može crtati/, `${L} ${C} ${tEnd}`);
+    // Na početku grafa amplituda je puna, pa svaki uzorak mora pokazati gotovo cijeli raspon.
+    for (let k = 1; k <= 3; k++) assert.ok(c.uHi[k] - c.uLo[k] > (R ? 2 : 19), `${L} ${C} ${tEnd} uzorak ${k}: ${c.uLo[k]} do ${c.uHi[k]}`);
+  }
+});
+
+test('savjet o trajanju nije lažan', () => {
+  const notes = (s, tEnd) => sig.solveTransient(s, { tEnd }).notes.join(' ');
+  assert.match(notes(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), 1e-3), /ne smiruje/);
+  assert.doesNotMatch(notes(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), 1e-3), /oko \d/);
+  assert.match(notes(series(p('V', 5), p('H', 1)), 1), /stalno rast/);
+  assert.doesNotMatch(notes(series(p('V', 5), p('H', 1)), 1), /oko \d/);
+  const slow = notes(series(p('V', 10), p('R', 1e4), p('C', 1)), 1);
+  assert.match(slow, /dulje od najduljeg trajanja/); assert.doesNotMatch(slow, /upiši dulje/);
+  assert.doesNotMatch(notes(series(p('V', 10), p('R', 1), p('C', 1e-9)), 1e-6), /Upiši kraće/);
+});
+
+test('kondenzator izravno na izvoru: struje su točne, a idealni udar se imenuje', () => {
+  const s = par(p('V', 9), p('C', 1e-3), p('R', 100));
+  for (const tEnd of [1e-6, 1e-5, 1]) {
+    const r = sig.solveTransient(s, { tEnd });
+    assert.ok(Math.abs(r.readings[2].i.at(-1) - 0.09) < 1e-9 || Math.abs(r.readings[2].i.at(-1) + 0.09) < 1e-9);
+    assert.ok(Math.abs(r.readings[0].i.at(-1) - 0.09) < 1e-9, `izvor ${r.readings[0].i.at(-1)}`);
+    assert.ok(Math.abs(r.readings[1].i.at(-1)) < 1e-9);
+    assert.match(r.notes.join(' '), /neograničen/);
+  }
+  // Usporedni kondenzatori iza otpora: isti odziv kao jedan od 3,2 uF.
+  const two = { parts: [p('V', 10), p('R', 100), p('C', 1e-6), p('C', 2.2e-6)], selected: 0, wires: [[1, 2], [3, 4], [3, 6], [5, 0], [7, 0]] };
+  const r = sig.solveTransient(two, { tEnd: 2e-3 });
+  assert.ok(maxErr(r, r.readings[2].u.map(Math.abs), (t) => 10 * (1 - Math.exp(-t / 3.2e-4)), 10) < 1e-9);
+});
