@@ -58,3 +58,23 @@ test('krug: ogledna shema studija i element uz desni rub imaju cijele natpise, d
   const all = written({ ...first, parts: first.parts.map((p) => p.type === 'R' ? { ...p, n: 87.5 } : p) }).map((q) => q.t).join('\n');
   assert.match(all, /87,5/); assert.doesNotMatch(all, /\d\.\d/, 'decimalna točka u ispisu sheme');
 });
+
+// Oznaka podrijetla u slici sheme: na pregledu širokom 308 px (mobitel od 390 px) mora imati barem 11 px,
+// cijela, bez stiskanja, i u vlastitoj traci ispod crteža.
+test('slika sheme: oznaka AI alata je čitljiva na mobitelu i ne prekriva crtež', () => {
+  for (const tool of ['Alat', 'Izmišljeni alat s prilično dugim nazivom za provjeru prijeloma']) {
+    const state = Krug.initial(), texts = [], scales = [];
+    let font = '';
+    const own = { measureText: (t) => ({ width: [...t].length * parseFloat(font.match(/(\d+)px/)?.[1] || 14) * .55 }), fillText(t, x, y, max) { texts.push({ t: String(t), y, max, georgia: font.includes('Georgia'), size: parseFloat(font.match(/(\d+)px/)[1]) }); }, scale: (x, y) => scales.push(y), createRadialGradient: () => ({ addColorStop() {} }) };
+    const c = new Proxy(own, { get: (o, k) => k === 'font' ? font : k in o ? o[k] : () => {}, set: (o, k, v) => { if (k === 'font') font = v; else o[k] = v; return true; } });
+    Pro10.show(c, 'circuit', state, [{ id: 'a', tool, at: Date.UTC(2026, 11, 22, 12) }]);
+    const label = texts.filter((q) => q.georgia);
+    const whole = label.map((q) => q.t).join(' ');
+    assert.ok(whole.includes('navedeno: iz AI alata') && whole.includes(tool) && whole.includes('2026'), 'cijela oznaka ispod crteža: ' + whole);
+    for (const q of label) {
+      assert.ok(q.size * 308 / 600 >= 11, `${q.size} px na platnu od 600 premalo je`);
+      assert.ok([...q.t].length * q.size * .55 <= 600, 'redak stane bez stiskanja: ' + q.t);
+      assert.ok(q.y - q.size / 2 >= 360 * scales[0] - .5 && q.y + q.size / 2 <= 360.5, 'redak je u traci');
+    }
+  }
+});

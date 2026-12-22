@@ -20,10 +20,20 @@ const Pro10=(()=>{
  const signed=new WeakMap(),sign=(s,ai)=>{if(ai?.length)signed.set(s,ai);};
  // Oznaka za tekstne izvoze (komentar u programu, redak u tablici): bez znakova koji bi zatvorili komentar ili ćeliju.
  const remark=s=>(signed.get(s)||[]).map(Board.originText).join(', ').replace(/[\p{Cc}*/;"\\]+/gu,' ').trim();
+ // Oznaka ima vlastitu traku ispod crteža i na mobitelu ostaje čitljiva (22 od 600 širine: oko 11 px na platnu od 308 px).
+ const TOLD=22,ROW=26;
+ function wrap(c,text,max){
+   const rows=[''];
+   for(const word of text.split(' ')){const next=rows.at(-1)?rows.at(-1)+' '+word:word;if(rows.at(-1)&&c.measureText(next).width>max)rows.push(word);else rows[rows.length-1]=next;}
+   return rows;
+ }
  function show(c,key,s,ai=signed.get(s)){
    if(!ai?.length)return paint(c,key,s);
-   c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.translate(18,0);c.scale(.94,.94);paint(c,key,s);c.restore();
-   c.save();c.fillStyle='#c9c2b3';c.font='11px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ai.map(Board.originText).join('; '),300,350,570);c.restore();
+   c.save();c.font=TOLD+'px Georgia, serif';
+   const rows=wrap(c,ai.map(Board.originText).join('; '),580),strip=Math.min(rows.length*ROW+8,120),k=(360-strip)/360;
+   c.fillStyle='#131517';c.fillRect(0,0,600,360);c.save();c.translate(300*(1-k),0);c.scale(k,k);paint(c,key,s);c.restore();
+   c.font=TOLD+'px Georgia, serif';c.fillStyle='#c9c2b3';c.textAlign='center';c.textBaseline='middle';
+   const step=(strip-8)/rows.length;rows.forEach((t,i)=>c.fillText(t,300,360-strip+4+step*(i+.5),590));c.restore();
  }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
@@ -81,7 +91,7 @@ const Pro10=(()=>{
  const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz Statistike: svaki odgovor iz tablice, i iz ranijih koraka.',parent);};
  // The one choice, always unticked at first.
  function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
- return {held,hasData,withoutData,tell,choose,get:key=>modules.get(key),register,valid,paint,show,sign,remark,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {held,hasData,withoutData,tell,choose,get:key=>modules.get(key),register,valid,paint,show,wrap,sign,remark,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
