@@ -272,7 +272,7 @@ function izvoz12(d=doc){
  hnote.setAttribute('aria-live','polite');
  hnote.hidden=true;
  // Collected answers stay on the device unless the student includes them here.
-  const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike i Analize teksta izlaze samo slika i nalaz, bez tablice s odgovorima i bez prijepisa. Točke na slici mogu pokazati pojedine odgovore.',foot,'izHint12');
+  const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike i Analize teksta izlaze samo slika i nalaz, bez tablice s odgovorima i bez prijepisa. Točke na slici mogu pokazati pojedine odgovore. U Analizi teksta citati kraći od četiri riječi iz uklonjenih prijepisa ne prepoznaju se.',foot,'izHint12');
  data.onchange=changed;
  const trim=Pro10.pick(Pro10.TRIM,foot,'izRow12');trim.onchange=changed;
  const partial=el('small',Pro10.NOTE,foot,'izHint12');partial.hidden=true;

@@ -71,7 +71,7 @@ await part('citat iz uklonjenog razgovora ne izlazi ni pod novim nazivom koda', 
   assert.deepEqual(out.slice(0, 2), ['Nikad nisam platila kaznu (strah)', 1]); assert.doesNotMatch(out[2], /platila/);
   // I uz uključene podatke: riječi uklonjenog razgovora ne idu ni u tablici ni u kopiji rada.
   const data = () => box.getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)');
-  await tab('Izvoz'); await data().check();
+  await tab('Izvoz'); assert.match(await box.innerText(), /Citati kraći od četiri riječi iz uklonjenih prijepisa ne prepoznaju se/); await data().check();
   const [csvFile] = await Promise.all([page.waitForEvent('download'), box.locator('.proTools10').getByRole('button', { name: 'Knjiga kodova', exact: true }).click()]);
   assert.doesNotMatch(readFileSync(await csvFile.path(), 'utf8'), /platila/);
   const copy = await page.evaluate(async () => JSON.stringify((await Pro10.withData(doc)).strokes.map((q) => q.media.state)));
