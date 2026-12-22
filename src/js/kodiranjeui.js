@@ -115,7 +115,8 @@ function word(s,open,memos,old){
 const csv=(q,name)=>download(new Blob([Format13.csv(q.head,q.rows,3)],{type:'text/csv;charset=utf-8'}),name+'.csv');
 
 // ---------- screen ----------
-let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,editing=null,filter='';
+const sizes=new WeakMap();// the size of each saved step, counted once
+ let tab='text',docId=0,page=0,mode='',sel=null,codeId=0,readId=0,sub=true,picked=new Set(),limit=40,draft=null,find=null,editing=null,filter='';
 const PAGE=60;
 function table(parent,name,q){
  const box=el('div','',parent,'statTable kodTable');box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label',name);
@@ -142,10 +143,13 @@ function mount(api){
  // The first press asks, the second does it.
  function twice(parent,name,sure,fn){const b=act(parent,name,()=>{if(b.dataset.sure){fn();return;}b.dataset.sure='1';b.textContent=sure;});b.onblur=()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=name;}};return b;}
  const attempt=fn=>{try{report('');view.parentElement.querySelector('.kodAlert')?.remove();fn();return true;}catch(e){if(!(e instanceof K.Problem))throw e;if(e.message)report(e.message);return false;}};
+  // How full the history of this sheet is, said long before a step is refused.
+  const space=()=>{const h=api.history(),size=q=>{let n=sizes.get(q);if(n===undefined)sizes.set(q,n=JSON.stringify(q).length+200);return n;};return h.length?K.space(h.reduce((n,q)=>n+size(q),0),size(h.at(-1))):'';};
+  const note=t=>{const e=el('p',t,tools,'kodSpace');e.setAttribute('role','status');tools.prepend(e);};
   // A step that could not be saved is taken back, and nothing after it runs: the screen shows the last saved state, what was
   // typed stays in its fields, and the reason stands where the student is working.
   const save=label=>{
-   K.flag(s,api.history());if(commit(label))return;
+   K.flag(s,api.history());if(commit(label)){const n=document.querySelector('#dialog .kodSpace'),t=space();if(n)n.textContent=t;else if(t)note(t);return;}
    const root2=view.parentElement,why=root2.closest('#dialog')?.querySelector('.proAlert10')?.textContent||'Ova izmjena nije spremljena.';
    const fields=()=>[...tools.querySelectorAll('input[type=text],textarea'),...panel.querySelectorAll('input[type=text],textarea')];
    const typed=fields().map(e=>[e.getAttribute('aria-label'),e.value]),scroller=document.getElementById('dialog'),y=scroller.scrollTop,h=api.history();
@@ -165,6 +169,7 @@ function mount(api){
   tabs.replaceChildren();panel.replaceChildren();tools.replaceChildren();list=null;view.hidden=tab!=='count';root.classList.toggle('kodWide',tab!=='count');
   for(const [id,name] of [['text','Tekst'],['codes','Kodovi'],['read','Ulomci'],['count','Matrica'],['agree','Slaganje'],['out','Izvoz']]){const b=act(tabs,name,()=>{if(id==='read'&&codeId)readId=codeId;tab=id;mode='';sel=null;picked.clear();limit=40;build(id);});b.setAttribute('aria-pressed',String(tab===id));if(focus===id)b.focus({preventScroll:true});}
   ({text:textTab,codes:codesTab,read:readTab,count:countTab,agree:agreeTab,out:outTab})[tab]();
+  const full=space();if(full)note(full);
   // The size of the letters depends on the shown width, which a hidden picture does not have.
   if(tab==='count')requestAnimationFrame(()=>{if(canvas.isConnected)api.paint();});
  }

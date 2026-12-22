@@ -308,3 +308,10 @@ test('tipkovnica bira riječ po riječ u odlomku, a Shift širi odabir', () => {
   q = pick(q, -1, true); assert.equal(said(q), 'svoj'); q = pick(q, -1); assert.equal(said(q), 'Volim'); assert.equal(said(pick(q, -1)), 'Volim');
   assert.equal(said(pick(null, -1)), 'školi'); assert.equal(said(pick({ a: 0, b: 4 }, 1)), 'Volim', 'odabir iz drugog odlomka ne prenosi se');
 });
+
+test('granica povijesti najavljuje se davno prije nego što se dosegne', () => {
+  assert.equal(K.space(5e6, 3000), ''); assert.equal(K.space(0, 50000), '');
+  const half = K.space(21.5e6, 30000); assert.match(half, /21,5 od 42 MB/); assert.match(half, /oko 680 izmjena/);
+  assert.match(K.space(2e6, 270000), /oko 140 izmjena/, 'veliki rad upozorava i kad je još malo zauzeto');
+  assert.match(K.space(41.9e6, 250000), /oko 0 izmjena/);
+});

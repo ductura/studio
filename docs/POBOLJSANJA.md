@@ -1179,3 +1179,15 @@ P-095, Analiza teksta, prvi dio: petnaesti studio `coding` za kodiranje intervju
 Privatnost: isto pravilo kao za Statistiku, uz dvije dopune u `pro10.js`. `lean` i `whole` drže tekst prijepisa jednom u povijesti, a `settle` iz ranijih koraka u datoteci za druge miče ono što zadnji korak više ne kaže (stara imena, uklonjene razgovore i bilješke). Svaki izvoz provjerava `test/e2e/kod-privatnost.mjs`; taj je test našao i da bi paket uz uključene podatke vratio stari tekst u raniji korak, što je ispravljeno.
 
 Nije napravljeno: razmjena kodiranja između dva uređaja bez slanja prijepisa, popis mjesta na kojima se koderi razilaze, put od ćelije matrice do ulomaka i više od dva kodera. Slike studija i dalje ne ulaze u ispis bilješke. Zvuk i video se ne kodiraju.
+
+## Analiza teksta: rast povijesti (P-095)
+
+Stanje: svaki korak sprema sve kodirane ulomke, knjigu kodova i podatke o prijepisima (tekst prijepisa samo jednom). Povijest rada ograničena je na 42 MB nekomprimiranog zapisa. S 20 razgovora i 40 kodova granica se dosegne nakon otprilike 1000 koraka, a sa 6000 ulomaka jedan korak ima oko 260 KB. Kopija i varijanta nose istu povijest. Studio to zasad samo kaže: od pola zauzete povijesti, ili kad stane još manje od 300 koraka.
+
+Prijedlog (nije izveden, traži promjenu okvira Pro10, ne samo studija):
+
+1. Korak sprema samo promjene ulomaka, kodova i prijepisa prema prethodnom koraku (`from` je oznaka sadržaja tog koraka, ne njegov položaj, da poništavanje može ponoviti isti korak), i uz to mali gotov nalaz (`closed`, oko 1 KB), tako da crtanje, provjera zapisa i naslovnica rade s jednim korakom kao i sada.
+2. Puno stanje sprema se kad zbroj promjena dosegne njegovu veličinu. Stari zapisi su puna stanja i otvaraju se bez pretvorbe.
+3. `whole` sastavlja puno stanje iz ranijih koraka. `Pro10.outgoing` mora ga pozvati prije `settle` i zatim raniji korak ponovno zapisati kao promjenu; bez toga bi datoteka za druge narasla na stotine megabajta ili bi nazivi u ranijim koracima ostali neprovjereni. To je put privatnosti, pa traži vlastiti pregled.
+
+Procjena (simulacija: 20 razgovora, 40 kodova, 6000 ulomaka, 7000 koraka): oko 19 MB, korak oko 1,2 KB i oko 35 punih stanja. Danas uz toliko ulomaka stane još oko 150 koraka.

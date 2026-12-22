@@ -1095,6 +1095,7 @@
 #contents.kod label.f10field .kodPaste{min-height:200px}
 #contents.kod label.f10field .kodTall{min-height:max(200px,46dvh)}
 #contents.kod .kodAlert{position:sticky;bottom:8px;z-index:3;width:100%;margin:0;padding:10px 12px;border:1px solid var(--gold);border-radius:10px;background:var(--c-151618);color:var(--gold);font-size:14px;line-height:1.45}
+#contents.kod .kodSpace{width:100%;margin:0;padding:8px 12px;border:1px solid var(--gold);border-radius:10px;font-size:13px;line-height:1.45}
 #contents.kod .kodHint{margin:0;width:100%;font-size:14px;line-height:1.45;color:var(--c-c5c6c7)}
 .kodDemo{width:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 12px;border:1px solid var(--gold-66);border-radius:10px}
 #contents .kodDemo p{flex:1 1 220px;margin:0;font-size:14px;color:var(--gold)}

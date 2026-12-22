@@ -433,6 +433,13 @@ const KodJezgra=(()=>{
    marks:s.marks.map(({memo:_,...m})=>m)};
  }
 
+ // Every step holds all passages and the whole code book, and a work keeps up to 42 MB of steps (Pro10). Empty until half of
+ // that is used or about 300 steps are left; a step is at least as large as the last one.
+ const HISTORY=42e6;
+ function space(used,step){
+  const left=Math.max(0,Math.floor((HISTORY-used)/step));if(used<HISTORY/2&&left>=300)return '';
+  return 'Povijest ovog rada ima ograničenje: zauzeto je '+String(Math.round(used/1e5)/10).replace('.',',')+' od 42 MB, pa stane još oko '+(left>99?Math.floor(left/10)*10:left)+' izmjena. Kad se popuni, nove izmjene ne spremaju se. Kopija i varijanta nose istu povijest, zato ostale razgovore analiziraj u novom radu.';
+ }
  // ---------- validity ----------
  const T=(v,n,min=0)=>typeof v==='string'&&v.length<=n&&v.trim().length>=min,I=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,B=v=>typeof v==='boolean';
  const only=(o,must,may=[])=>!!o&&typeof o==='object'&&!Array.isArray(o)&&must.every(k=>Object.hasOwn(o,k))&&Object.keys(o).every(k=>must.includes(k)||may.includes(k));
@@ -486,6 +493,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,pick,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,newSpeakers,edit,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,resize,pick,space,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;
