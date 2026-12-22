@@ -32,7 +32,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `calc` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `calc`, `beams` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
@@ -216,3 +216,9 @@ Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestan
 ## 11. Veza sa shemom v12
 
 Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.
+
+## Statistika i Tablica bez podataka
+
+Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+
+Za `calc` je to `{closed: 1, demo, late, pic, styles}`: `pic` je slika lista (naziv, širine, visine i tekst svake vidljive ćelije, odrezan ondje gdje ga reže i slika), a `styles` samo izgled tih ćelija. Formula, drugih listova, skrivenih redaka, zapisa brojeva i točnih vrijednosti nema. `late` znači da u trenutku spremanja koraka neki rezultati još nisu bili izračunati.

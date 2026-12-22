@@ -44,7 +44,40 @@ const Pro10=(()=>{
    if(d.board)branch.board=d.board.filter(e=>e.at<=step.at);
    return structuredClone(branch);
  }
- return {get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ // Collected data (P-037 wording in docs/RJECNIK.md). A studio marked `data` in the registry gives `closed(state)`: the same
+ // picture and finding without the table. Copies the student keeps carry everything; whatever goes to someone else is closed.
+ const CHOICE='Uključi podatke (cijela tablica bit će vidljiva primatelju)';
+ const held=(mode,state)=>!!Studiji.get(mode)?.data&&!!state&&!state.closed;
+ function holders(v,out=[]){
+   if(Array.isArray(v)){if(typeof v[0]!=='number')for(const q of v)holders(q,out);}
+   else if(v&&typeof v==='object'){
+     if(v.kind==='pro10'&&held(v.mode,v.state))out.push([v,v.mode]);
+     else if(v.pro&&held(v.pro.mode,v.pro.state))out.push([v,v.pro.mode]);
+     else for(const k of Object.keys(v))if(k!=='p')holders(v[k],out);
+   }
+   return out;
+ }
+ const hasData=v=>holders(v).length>0;
+ // A copy without collected data. It throws when a state cannot be closed, so an export never falls back to the open one.
+ async function withoutData(v){
+   const copy=structuredClone(v),list=holders(copy);
+   for(const mode of new Set(list.map(q=>q[1])))if(!modules.has(mode))await Ucitavanje.studio(mode);
+   for(const [i,[at,mode]] of list.entries()){
+     const own=at.kind==='pro10'?at:at.pro;own.state=modules.get(mode).closed(own.state);
+     if(own!==at)at.src=canvas10(mode,own.state).toDataURL('image/png');
+     if(i%25===24)await new Promise(r=>setTimeout(r));
+   }
+   return copy;
+ }
+ // Words for the notices: which studios the data come from, and what the reader sees without them.
+ const FROM={stats:'Statistike',calc:'Tablice'};
+ function about(v){const modes=new Set(holders(v).map(q=>q[1]));return {from:[...modes].map(m=>FROM[m]).sort().join(' i '),seen:modes.has('stats')?'sliku i nalaz':'sliku'};}
+ const without=v=>{const {from,seen}=about(v);return 'Bez toga primatelj iz '+from+' vidi samo '+seen+', a cijela tablica ostaje na uređaju.';};
+ const outcome=(v,included)=>{const {from,seen}=about(v);return included?'Uključeni su podaci iz '+from+': primatelj vidi cijelu tablicu, i iz ranijih koraka.':'Podaci iz '+from+' nisu uključeni: primatelj vidi samo '+seen+', a tablica ostaje na uređaju.';};
+ const tell=(d,parent)=>{if(hasData(d))el('p','Kopija sadrži i podatke iz '+about(d).from+': cijelu tablicu, i iz ranijih koraka.',parent);};
+ // The one choice, always unticked at first.
+ function choose(parent,cls=''){const l=el('label','',parent,cls),c=el('input','',l);c.type='checkbox';el('span',CHOICE,l);return c;}
+ return {held,hasData,withoutData,without,outcome,tell,choose,get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
@@ -168,7 +201,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
    sync();repaint();
  }
  function restore(again){

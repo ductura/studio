@@ -12,13 +12,14 @@ Jedan naziv za isti pojam kroz cijelo sučelje (P-037). Novi tekstovi koriste sa
 | varijanta | Račvanje rada iz povijesti ili ogledne kuće, vlastita povijest | "Nova varijanta", "Otvori varijantu" | "Nova kopija", "Kopiraj bilješku" |
 | kopija | Datoteka s osobnom kopijom projekta | "Šifrirana kopija" (`.dkopija`), "Nešifrirana kopija (.json)", "Uvezi kopiju" | "Privatna kopija", "Uvezi bilješku", "Otvori kopiju s uređaja" |
 | paket | Datoteka `.ductura` s odabranim blokovima i otiscima za glavnu Ducturu | "Izvezi za Ducturu", "paket" | "kopija" za taj paket |
+| podaci | Tablica s odgovorima u Statistici i cijela radna knjiga u Tablici (svi listovi, formule, skriveni redci) | "Uključi podatke (cijela tablica bit će vidljiva primatelju)", "Podaci nisu uključeni" | "sirovi podaci", "dataset" |
 
 ## Radnje
 
 | Radnja | Naziv | Napomena |
 | --- | --- | --- |
 | Napraviti datoteku za izvan Studija | Izvezi | Izvezi PNG, Izvezi SVG, Izvezi MIDI, Izvezi IPYNB, Izvezi za Ducturu. Gdje preglednik zna dijeliti datoteke, nudi se i "Podijeli". |
-| Skinuti nešto s interneta | Preuzmi | Samo "Preuzmi aplikaciju (.html)" (rad bez interneta). |
+| Skinuti nešto s interneta | Preuzmi | "Preuzmi aplikaciju (.html)" (rad bez interneta) i "Preuzmi dodatak" (izvršavanje koda, uz veličinu). |
 | Dovesti datoteku u Studio | Uvezi | Uvezi datoteku, Uvezi kopiju. |
 
 ## Nazivi aplikacije

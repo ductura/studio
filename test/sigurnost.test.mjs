@@ -118,7 +118,7 @@ test('P-004: portfelj i grafički rad koriste omotnicu s CSP-om, referrerom i la
 });
 
 // P-084, P-085: privatnost i licence.
-import { buildStandalone } from '../scripts/build.mjs';
+import { buildStandalone, sourceText } from '../scripts/build.mjs';
 import { existsSync } from 'node:fs';
 const P12 = load('sigurnost12.js');
 const rd = (p) => readFileSync(join(root, p), 'utf8');
@@ -139,10 +139,15 @@ test('P-084: popis pohrana pokriva sve baze i ključeve koje kod koristi', () =>
   assert.match(names, /service worker/i);
   const code = jsSources().map((f) => rd(f)).join('\n');
   for (const m of code.matchAll(/(?:local|session)Storage\.setItem\(\s*'([a-z0-9]+)\./g)) assert.ok(['req7', 'studio13'].includes(m[1]), 'nepopisan ključ: ' + m[1]);
-  // Jedina iznimka (P-063): čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
+  // Dvije iznimke. Dodatak za izvršavanje koda (docs/IZVRSAVANJE.md): samo iz klika na Preuzmi, samo vlastita adresa, uz otisak.
+  // P-063: čitanje vlastite datoteke fonta iz predmemorije aplikacije za base64 u izvezenom SVG-u.
   // Adresa je uvijek vlastita (URL iz pravila @font-face na vlastitim stilovima), a CSP connect-src 'self' zabranjuje tuđe.
   const own = [...jsSources()].filter((f) => /\bfetch\(/.test(rd(f)));
-  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()), ['visualarts10.js']);
+  assert.deepEqual(own.map((f) => f.split(/[\\/]/).pop()).sort(), ['py-dodaci.js', 'visualarts10.js']);
+  own.sort((a, b) => (a.includes('visualarts10') ? -1 : 1));
+  assert.equal((rd(own[1]).match(/\bfetch\(/g) || []).length, 1);
+  assert.match(rd(own[1]), /fetch\(new URL\(adresa\(k,f\),location\.origin\),/);
+  assert.match(rd(own[1]), /new URL\('dodaci\/'.*document\.baseURI\)/);
   assert.equal((rd(own[0]).match(/\bfetch\(/g) || []).length, 1);
   assert.match(rd(own[0]), /fetch\(new URL\(u,found\.base\)\)/);
   const rest = jsSources().filter((f) => !own.includes(f)).map((f) => rd(f)).join('\n');
@@ -157,6 +162,17 @@ test('P-085: verzija, fontovi i licence u sučelju, THIRD-PARTY-NOTICES i buildu
   const notices = rd('THIRD-PARTY-NOTICES.md');
   for (const [name] of P12.fonts) assert.ok(notices.includes(name));
   assert.ok(notices.includes(rd('src/fonts/OFL.txt').trim()) && notices.includes(rd('src/fonts/OFL-Literata.txt').trim()));
+  // P-081: pdf.js i njegovi dijelovi: popis u sučelju, puni tekst u THIRD-PARTY-NOTICES i na početku ugrađene datoteke.
+  for (const [name] of P12.libraries) assert.ok(notices.includes(name), name);
+  const pdfjs = sourceText('js/pdfjs.js');
+  for (const p of ['LICENSE', 'wasm/LICENSE_OPENJPEG', 'wasm/LICENSE_PDFJS_OPENJPEG', 'wasm/LICENSE_JBIG2', 'wasm/LICENSE_PDFJS_JBIG2', 'standard_fonts/LICENSE_FOXIT']) {
+    const text = rd('node_modules/pdfjs-dist/' + p).trim();
+    assert.ok(notices.includes(text), 'THIRD-PARTY-NOTICES: ' + p);
+    assert.ok(pdfjs.includes(text.replace(/\/\*|\*\//g, '').trim()), 'js/pdfjs.js: ' + p);
+  }
+  const { version } = JSON.parse(rd('node_modules/pdfjs-dist/package.json'));
+  assert.ok(notices.includes(version) && pdfjs.startsWith('/*! pdf.js ' + version));
+  assert.equal(JSON.parse(rd('package.json')).devDependencies['pdfjs-dist'], version, 'inačica mora biti točna, bez raspona');
   const out = buildStandalone(rd('src/index.html'), readSrc);
   assert.ok(out.includes('The DM Sans Project Authors') && out.includes('The Literata Project Authors'));
   assert.ok(existsSync(join(root, 'docs/SKOLE.md')) && existsSync(join(root, 'docs/ZAKLJUCAVANJE.md')));

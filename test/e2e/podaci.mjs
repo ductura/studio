@@ -302,7 +302,10 @@ await scenario('P-070/P-014 izvoz i uvoz 20 radova bez udvostručenja', async ()
 
   const dst = await newCtx(); const b = await open(dst);
   await sleep(2200);
-  assert.ok(await b.locator('#prijenos13').isVisible(), 'prvo pokretanje PWA pita imaš li radove u samostalnoj datoteci');
+  // Pitanje je na početnom zaslonu, nikad preko rada (dijalog je ovdje zatvoren, pa se vidi platno).
+  assert.equal(await b.locator('#prijenos13').isVisible(), false, 'pitanje o prijenosu ne prekriva rad');
+  await b.evaluate(() => home11());
+  assert.ok(await b.locator('#dialog[data-page=home11] #prijenos13').isVisible(), 'prvo pokretanje PWA na početnom zaslonu pita imaš li radove u samostalnoj datoteci');
   await b.screenshot({ path: join(out, 'podaci_prijenos_pitanje.png') });
   await b.locator('#prijenos13 button', { hasText: 'Prenesi radove' }).click();
   assert.match(await b.locator('#contents').textContent(), /1\. U samostalnoj datoteci[\s\S]*2\. Prenesi datoteku[\s\S]*3\. U instaliranoj aplikaciji/);

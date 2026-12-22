@@ -8,28 +8,73 @@
 //  6. platno (boardOpen, skupina 'platno') se otvara pri prvom pozivu i iz URL-a (?primjer=tragovi, ?primjer=platno);
 //     tijek, stablo, oporavak, alat 3D, ogledno platno, popis studija i stari zapis iz Labsa otvaraju se bez pogrešaka iz URL-a i iz poziva,
 //     a skupine tijek, oporavak, primjeri i labs nisu učitane dok ih nešto ne zatraži.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/ucitavanje.mjs [samostalni | dist/app]
 import assert from 'node:assert/strict';
 import { launch, obavijestMotora, PREGLEDNIK, serve, file, wait, waitStorage } from './podaci-pomocno.mjs';
 
 const browser = await launch();
+// Trag događaja (povijest, dijalog, skripte) u svakoj stranici, za ispis kad čekanje istekne.
+let zadnja = null; // stranica čije se stanje ispisuje
+const noviKontekst = async (options) => {
+  const ctx = await browser.newContext(options);
+  ctx.on('page', (p) => { zadnja = p; });
+  await ctx.addInitScript(() => {
+    const trag = window.__trag = [];
+    const biljezi = (x) => { trag.push(Math.round(performance.now()) + ' ' + x); if (trag.length > 40) trag.shift(); };
+    for (const ime of ['go', 'back', 'pushState']) { const f = History.prototype[ime]; History.prototype[ime] = function (...a) { biljezi(ime + ' ' + JSON.stringify(a[0] ?? '')); return f.apply(this, a); }; }
+    addEventListener('popstate', () => biljezi('popstate ' + JSON.stringify(history.state)), true);
+    for (const ime of ['showModal', 'close']) { const f = HTMLDialogElement.prototype[ime]; HTMLDialogElement.prototype[ime] = function (...a) { biljezi('dijalog ' + ime); return f.apply(this, a); }; }
+    for (const t of ['load', 'error']) document.addEventListener(t, (e) => { if (e.target.tagName === 'SCRIPT') biljezi(t + ' ' + e.target.src.replace(/^.*\/js\//, '')); }, true);
+  });
+  return ctx;
+};
+const stanje = (page) => Promise.race([wait(3000).then(() => 'stranica ne odgovara'), page.evaluate(async () => {
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  return JSON.stringify({
+    adresa: location.href, stranica: document.readyState, boot: document.body.className, pohrana: typeof storage11 === 'undefined' ? null : storage11.status,
+    skupine: Object.keys(Ucitavanje.popis()).filter((n) => Ucitavanje.spremno(n)), dijalog: [dialog.open, dialog.dataset.page, dialog.textContent.slice(0, 40)],
+    povijest: Ux13.povijest(), zapis: history.state, rad: [doc.name, doc.studio, doc.strokes.length],
+    sw: reg && { installing: reg.installing?.state, waiting: reg.waiting?.state, active: reg.active?.state, upravlja: !!navigator.serviceWorker.controller }, trag: window.__trag,
+  });
+}).catch(String)]);
+// Čekanje koje pri isteku kaže što se čekalo i u kojem je stanju stranica.
+const ceka = (page, fn, arg, options) => page.waitForFunction(fn, arg, options).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} Čekalo se: ${String(fn).slice(0, 220)} (${JSON.stringify(arg ?? null)})\n      stanje: ${await stanje(page)}`); });
+const cekaElement = (page, sel, options) => page.waitForSelector(sel, options).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} Čekalo se: ${sel}\n      stanje: ${await stanje(page)}`); });
+// Svaki korak ima ime, redak ispisa i granicu trajanja: page.evaluate nema vlastiti istek, pa bi obećanje koje se nikad ne
+// ispuni inače zaustavilo test bez ispisa. Prekoračenje ruši test.
+const GRANICA = 120000;
+function koraci(name) {
+  let naziv = 'početak', sat, prekini;
+  const istek = new Promise((_, reject) => { prekini = reject; });
+  istek.catch(() => {});
+  return {
+    istek, naziv: () => naziv, kraj: () => clearTimeout(sat),
+    korak(n) {
+      naziv = n; clearTimeout(sat);
+      console.log(`     ${name}: ${n}`);
+      sat = setTimeout(async () => prekini(new Error(`korak traje dulje od ${GRANICA / 1000} s\n      stanje: ${zadnja && await stanje(zadnja)}`)), GRANICA);
+    },
+  };
+}
+const zatvori = (x) => Promise.race([x.close().catch(() => {}), wait(10000)]); // srušena ili zaglavljena stranica ne smije zadržati test
 const server = await serve();
-const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']];
+const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']].filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
 let failed = 0;
-const ready = (page) => page.waitForFunction(() => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
-const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|fields10|statjezgra|statizvjestaj|statistika|tabljezgra|tablformat|tablfunkcije|tablxlsx|tabluredi|tablracun|tablica|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
+const ready = (page) => ceka(page, () => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|nosaci|nosacipostupak|nosaciplatno|nosaciui|fields10|statjezgra|statizvjestaj|statistika|tabljezgra|tablformat|tablfunkcije|tablxlsx|tabluredi|tablracun|tablica|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
 
 // Every card must open its own studio from a cold session, in both distributions.
 const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
-  circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
+  circuit: 'signali', beams: 'nosaci', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
   stats: 'statistika', calc: 'tablica',
 };
 const families = [...new Set(Object.values(studioFamilies))];
-async function allColdStudios(name, url) {
+async function allColdStudios(name, url, korak) {
   for (const [id, family] of Object.entries(studioFamilies)) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    korak('prvo otvaranje studija ' + id);
+    const context = await noviKontekst({ viewport: { width: 1280, height: 800 } });
     try {
       const page = await context.newPage();
       const errors = [];
@@ -42,7 +87,7 @@ async function allColdStudios(name, url) {
       const loaded = () => page.evaluate((groups) => groups.filter((group) => Ucitavanje.spremno(group)), families);
       assert.deepEqual(await loaded(), [], `${name}/${id}: skupine moraju početi neučitane`);
       await page.evaluate((key) => Studiji.open(key), id);
-      await page.locator('dialog[open] .proTop10').waitFor({ state: 'visible', timeout: 10000 });
+      await cekaElement(page, 'dialog[open] .proTop10', { timeout: 10000 });
       const recorded = await page.evaluate((key) => doc.studio === key && doc.strokes.some(({ media }) =>
         media?.kind === 'pro10' && media.mode === key && Pro10.valid(key, media.state)), id);
       assert.equal(recorded, true, `${name}/${id}: nema valjanog početnog zapisa studija`);
@@ -56,30 +101,33 @@ async function allColdStudios(name, url) {
 
 for (const [name, url] of targets) {
   const errors = [];
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const { korak, istek, naziv, kraj } = koraci(name);
+  const ctx = await noviKontekst({ viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push('pageerror ' + e));
   page.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) errors.push('console ' + m.text().slice(0, 200)); });
-  try {
-    await allColdStudios(name, url);
+  const tijek = async () => {
+    await allColdStudios(name, url, korak);
+    korak('0 novi korisnik');
     // 0. novi korisnik: ogledni projekti čekaju studije i obranu
     {
-      const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const fresh = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       const first = await fresh.newPage();
       const firstErrors = [];
       first.on('pageerror', (e) => firstErrors.push(String(e)));
       await first.goto(url);
       // zaslon dobrodošlice i ogledni projekti učitavaju studije i obranu u pozadini; ogledni projekti se prikažu kad su spremni
-      await first.waitForFunction(() => Ucitavanje.spremno('studiji', 'obrana'), null, { timeout: 20000 });
+      await ceka(first, () => Ucitavanje.spremno('studiji', 'obrana'), null, { timeout: 20000 });
       await first.evaluate(() => home11('examples'));
-      await first.waitForFunction(() => document.querySelector('.homeContent11 .cardsHead11') && !document.querySelector('.homeContent11 .loading17'), null, { timeout: 20000 });
-      await first.waitForFunction(() => document.querySelectorAll('.homeContent11 button').length > 3, null, { timeout: 40000 });
+      await ceka(first, () => document.querySelector('.homeContent11 .cardsHead11') && !document.querySelector('.homeContent11 .loading17'), null, { timeout: 20000 });
+      await ceka(first, () => document.querySelectorAll('.homeContent11 button').length > 3, null, { timeout: 40000 });
       assert.deepEqual(firstErrors, []);
       await fresh.close();
     }
+    korak('0b spora pohrana');
     // 0b. spora pohrana (uređaj pod opterećenjem): uvod "Prvi koraci" ne smije prekriti zaslon koji je korisnik već otvorio
     {
-      const slow = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const slow = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       await slow.addInitScript(() => {
         const open = IDBFactory.prototype.open;
         IDBFactory.prototype.open = function (...a) {
@@ -90,21 +138,22 @@ for (const [name, url] of targets) {
       });
       const sp = await slow.newPage();
       await sp.goto(url);
-      await sp.waitForFunction(() => document.getElementById('dialog')?.open && typeof storage11 !== 'undefined' && storage11.status === 'loading', null, { timeout: 20000 });
+      await ceka(sp, () => document.getElementById('dialog')?.open && typeof storage11 !== 'undefined' && storage11.status === 'loading', null, { timeout: 20000 });
       await sp.evaluate(() => home11('examples'));
-      await sp.waitForFunction(() => storage11.status === 'ok', null, { timeout: 20000 });
+      await ceka(sp, () => storage11.status === 'ok', null, { timeout: 20000 });
       await wait(1000);
       assert.equal(await sp.evaluate(() => document.getElementById('dialog').dataset.page), 'home11', `${name}: uvod ne smije prekriti zaslon koji je korisnik otvorio dok se pohrana učitava`);
       // bez radnje korisnika uvod se i dalje nudi novom korisniku
       const mirna = await slow.newPage();
       await mirna.goto(url);
-      await mirna.waitForFunction(() => document.getElementById('dialog')?.dataset.page === 'start13', null, { timeout: 20000 });
+      await ceka(mirna, () => document.getElementById('dialog')?.dataset.page === 'start13', null, { timeout: 20000 });
       await slow.close();
     }
     // Početni zaslon novog korisnika prikazuje ogledne projekte i učitava studije i obranu, pa počinjemo od plana (bez oglednih projekata).
     await page.goto(url + '?prikaz=plan');
     await ready(page);
     await waitStorage(page);
+    korak('1 početak');
     // 1. početak: ništa nije učitano (Oporavak se učitava kad je stranica mirna: čišćenje oznaka brisanja i ograničenje kopija, vidi bilj13.afterLoad)
     let s = await page.evaluate(() => ({
       skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
@@ -114,20 +163,21 @@ for (const [name, url] of targets) {
     assert.equal(s.arch, 'undefined'); assert.equal(s.mentor, 'undefined'); assert.equal(s.defense, 'undefined');
     assert.equal(s.stub, 'function'.repeat(10));
     if (name === 'dist/app') assert.deepEqual(await lazyScripts(page), [], 'skripte skupina se ne preuzimaju pri pokretanju');
+    korak('2 otvaranje studija');
     // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
     await page.evaluate(() => startPro10('arch'));
-    await page.waitForSelector('.proTop10', { timeout: 10000 });
+    await cekaElement(page, '.proTop10', { timeout: 10000 });
     s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
     assert.deepEqual(s.skupine, ['tehnicki'], `${name}: otvoren je samo tehnički studio`);
     assert.deepEqual([...s.keys].sort(), ['arch', 'tech']);
     await page.keyboard.press('Escape');
     // studio iz druge skupine i rad s obranom (sprema se u bazu)
     await page.evaluate(() => startPro10('music'));
-    await page.waitForSelector('.proTop10', { timeout: 10000 });
+    await cekaElement(page, '.proTop10', { timeout: 10000 });
     await page.evaluate(() => { storeDoc(doc); });
     await page.keyboard.press('Escape');
     await page.evaluate(() => sampleDefense8());
-    await page.waitForFunction(() => Ucitavanje.spremno('obrana') && typeof Defense8 !== 'undefined', null, { timeout: 10000 });
+    await ceka(page, () => Ucitavanje.spremno('obrana') && typeof Defense8 !== 'undefined', null, { timeout: 10000 });
     await page.keyboard.press('Escape');
     // rad koji koristi obranu: izdanje i mentorstvo u zapisu
     const studioDocs = await page.evaluate(async () => {
@@ -145,6 +195,7 @@ for (const [name, url] of targets) {
     });
     assert.ok(sample.strokes.length, 'glazbeni studio ima korake');
 
+    korak('3 ponovno otvaranje');
     // 3. ponovno otvaranje: skupine se učitavaju prije prikaza, rad nije u karantenu
     errors.length = 0;
     await page.reload();
@@ -158,6 +209,7 @@ for (const [name, url] of targets) {
     assert.ok(s.skupine.includes('signali') && s.skupine.includes('obrana') && s.skupine.includes('tehnicki'), `${name}: učitane skupine ${s.skupine}`);
     assert.ok(!s.skupine.includes('polja') && !s.skupine.includes('likovni'), `${name}: neiskorištene skupine se ne učitavaju`);
     assert.ok(s.imena.includes('Probna obrana') && s.imena.includes('Probni tlocrt'));
+    korak('5 početni zaslon i reprodukcija');
     // 5. početni zaslon (naslovnice radova sa studijima) i reprodukcija
     await page.evaluate(() => home11('all'));
     await wait(800);
@@ -167,8 +219,9 @@ for (const [name, url] of targets) {
     await page.keyboard.press('Escape');
     assert.deepEqual(errors, [], `${name}: pogreške nakon ponovnog otvaranja: ${errors.join(' | ')}`);
 
+    korak('4 uvoz zapisa');
     // 4. uvoz zapisa u novoj kartici bez učitanih skupina
-    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ctx2 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
     const page2 = await ctx2.newPage();
     const errors2 = [];
     page2.on('pageerror', (e) => errors2.push('pageerror ' + e));
@@ -176,6 +229,7 @@ for (const [name, url] of targets) {
     await ready(page2);
     const before = await page2.evaluate(() => Ucitavanje.spremno('signali') || Ucitavanje.spremno('obrana'));
     assert.equal(before, false, 'nov profil nema učitane skupine');
+    korak('4 povratak u dijalogu');
     // povratak u dijalogu (P-040) radi i za odgođene izbornike: prvi poziv (učitava skupinu) i svaki sljedeći
     const stog = await page2.evaluate(async () => {
       const out = [];
@@ -196,23 +250,25 @@ for (const [name, url] of targets) {
 
     // 6. ulazne točke odgođenih skupina tijek, oporavak, primjeri i labs
     const skupine6 = (pg) => pg.evaluate(() => ['tijek', 'oporavak', 'primjeri', 'labs'].filter((n) => Ucitavanje.spremno(n)));
-    const dialogOtvoren = (pg) => pg.waitForFunction(() => document.getElementById('dialog')?.open && document.getElementById('dialog').textContent.length > 40, null, { timeout: 20000 });
+    const dialogOtvoren = (pg) => ceka(pg, () => document.getElementById('dialog')?.open && document.getElementById('dialog').textContent.length > 40, null, { timeout: 20000 });
     for (const [query, skupina] of [['?primjer=tijek', 'tijek'], ['?primjer=stablo', 'tijek'], ['?prikaz=oporavak', 'oporavak'], ['?primjer=tragovi', ['primjeri', 'platno']], ['?primjer=platno', ['primjeri', 'platno']]]) {
-      const c6 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      korak('6 ' + query);
+      const c6 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       const p6 = await c6.newPage();
       const e6 = [];
       p6.on('pageerror', (e) => e6.push('pageerror ' + e));
       p6.on('console', (m) => { if (!obavijestMotora(m.text()) && (m.type() === 'error' || /Content Security Policy/i.test(m.text()))) e6.push('console ' + m.text().slice(0, 200)); });
       await p6.goto(url + query);
-      await p6.waitForFunction((g) => Ucitavanje.spremno(...[g].flat()), skupina, { timeout: 20000 });
+      await ceka(p6, (g) => Ucitavanje.spremno(...[g].flat()), skupina, { timeout: 20000 });
       await dialogOtvoren(p6);
-      if (query.includes('platno') || query.includes('tragovi')) await p6.waitForSelector('#dialog canvas', { timeout: 20000 });
+      if (query.includes('platno') || query.includes('tragovi')) await cekaElement(p6, '#dialog canvas', { timeout: 20000 });
       await wait(600);
       assert.deepEqual(e6, [], `${name}: ${query}: ${e6.join(' | ')}`);
       await c6.close();
     }
+    korak('6 oporavak');
     {
-      const c6 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const c6 = await noviKontekst({ viewport: { width: 1280, height: 800 } });
       const p6 = await c6.newPage();
       const e6 = [];
       p6.on('pageerror', (e) => e6.push('pageerror ' + e));
@@ -233,6 +289,7 @@ for (const [name, url] of targets) {
       // WebKit u privremenom kontekstu ne sprema Blob u IndexedDB (poruku i trajni profil provjerava preglednici.mjs).
       const bezBloba = PREGLEDNIK === 'webkit';
       assert.deepEqual(rec, { prije: true, kopija: bezBloba ? 'UnknownError' : true, n: bezBloba ? 0 : 1, pravi: true, spremno: true }, `${name}: Oporavak kroz zamjene`);
+      korak('6 dijalozi iz poziva');
       // tijek, stablo, oporavak, alat: dijalozi se otvaraju iz poziva (prvi poziv učita skupinu)
       const zatvori = () => p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
       await p6.evaluate(() => tree11(doc)); await dialogOtvoren(p6); await zatvori();
@@ -242,11 +299,12 @@ for (const [name, url] of targets) {
       // platno: boardOpen je zamjena; prvi poziv učita skupinu 'platno' i otvara dijalog (ogledno platno učitava i 'primjeri')
       assert.equal(await p6.evaluate(() => Ucitavanje.spremno('platno')), false, `${name}: platno nije učitano prije prvog poziva`);
       await p6.evaluate(() => boardOpen(true));
-      await p6.waitForSelector('#dialog[open] canvas', { timeout: 20000 });
+      await cekaElement(p6, '#dialog[open] canvas', { timeout: 20000 });
       assert.equal(await p6.evaluate(() => Ucitavanje.spremno('platno') && typeof boardOpen === 'function' && /boardTop/.test(document.getElementById('dialog').innerHTML)), true, `${name}: platno se otvara pri prvom pozivu`);
       await zatvori();
       await wait(300);
       assert.deepEqual(await skupine6(p6), ['tijek', 'oporavak', 'primjeri'], `${name}: učitane su skupine koje su otvorene`);
+      korak('6 labs, popis studija i ogledni rad');
       // popis studija i ogledni rad iz skupine primjeri; stari zapis iz Labsa se provjerava tek uz skupinu labs
       const lab = await p6.evaluate(async () => {
         const prije = Ucitavanje.spremno('labs');
@@ -257,20 +315,23 @@ for (const [name, url] of targets) {
       assert.deepEqual(lab, { prije: false, poslije: true, valid: true }, `${name}: labs`);
       await p6.evaluate(() => { if (document.getElementById('dialog').open) close(); });
       await p6.evaluate(() => studios());
-      await p6.waitForSelector('.studioCard', { timeout: 20000 });
+      await cekaElement(p6, '.studioCard', { timeout: 20000 });
       await p6.evaluate(() => { close(); return chooseStudy('arch', true); });
-      await p6.waitForFunction(() => doc.studio === 'arch' && doc.strokes.length > 5, null, { timeout: 20000 });
+      await ceka(p6, () => doc.studio === 'arch' && doc.strokes.length > 5, null, { timeout: 20000 });
       assert.deepEqual(e6, [], `${name}: pogreške u ulaznim točkama: ${e6.join(' | ')}`);
       await c6.close();
     }
     console.log(`ok   ${name}`);
-  } catch (e) {
+  };
+  try { await Promise.race([tijek(), istek]); } catch (e) {
     failed++;
-    console.error(`FAIL ${name}:`, e.message, errors.length ? errors : '');
+    console.error(`FAIL ${name}: korak "${naziv()}":`, e.message, errors.length ? errors : '');
   }
-  await ctx.close();
+  kraj();
+  await zatvori(ctx);
 }
 server.stop();
-await browser.close();
+await zatvori(browser);
 if (failed) process.exit(1);
 console.log('ucitavanje: svi tokovi prošli');
+process.exit(0);

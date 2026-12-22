@@ -90,7 +90,6 @@ const Bilj13=(()=>{
    // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.
    Ucitavanje.kasnije().then(()=>{adaptLimits();return Recovery11.sweep(id=>docs.has(id));}).catch(()=>{});
    setTimeout(remind,1500);
-   setTimeout(askTransfer,1800);
  }
 
  // ----- nečitljivi zapisi (P-013) -----
@@ -109,7 +108,7 @@ const Bilj13=(()=>{
  }
  async function quarantine(){
    const area=modal('Nečitljivi zapisi','karantena13');
-   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga.',area);
+   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i Tablice.',area);
    const list=el('div','',area,'rcList11');
    const rows=await quarantineRows();
    if(!list.isConnected)return;
@@ -158,7 +157,7 @@ const Bilj13=(()=>{
  }
  async function exportAll(){
    const area=modal('Izvoz cijele bilježnice','kopija13');
-   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću. Kontrolne kopije nisu uključene.',area);
+   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću i podacima iz Statistike i Tablice. Kontrolne kopije nisu uključene.',area);
    const step=el('div','',area,'copy8');
    el('strong','1. Spremi datoteku',step);
    const status=el('small','Pripremam kopiju…',step);status.setAttribute('role','status');
@@ -342,10 +341,13 @@ const Bilj13=(()=>{
    return Pohrana13.reminderDue(now,{last:Number(lsGet('kopija13'))||0,start:Number(lsGet('start13'))||0,shown:Number(lsGet('podsjetnik13'))||0,notes:local().filter(d=>d.strokes.length||d.body).length});
  }
  function backedUp(){lsSet('kopija13',Date.now());document.getElementById('podsjetnik13')?.remove();}
- function askTransfer(){
+ // Pitanje o prijenosu pripada početnom zaslonu bez radova (home11), nikad preko platna ili teksta. Prijenos je i u „Kopija bilježnice”.
+ function offerTransfer(parent){
    const portable=document.documentElement.hasAttribute('data-portable');
-   if(portable||!/^https?:$/.test(location.protocol)||lsGet('prijenos13')||local().length)return;
-   strip('prijenos13','Imaš li radove u samostalnoj datoteci Studija?',[['Prenesi radove',()=>{lsSet('prijenos13','1');wizard();}],['Ne, hvala',()=>lsSet('prijenos13','1')]]);
+   if(portable||!/^https?:$/.test(location.protocol)||lsGet('prijenos13')||storage11.status==='loading'||local().length)return;
+   const box=el('div','',parent,'transfer13');box.id='prijenos13';el('span','Imaš li radove u samostalnoj datoteci Studija?',box);
+   btn('Prenesi radove',()=>{lsSet('prijenos13','1');wizard();},'subbtn',box);
+   btn('Ne, hvala',()=>{lsSet('prijenos13','1');box.remove();},'minor',box);
  }
  // Svaka izvezena šifrirana ili privatna kopija briše podsjetnik.
  if(typeof Kuke.download==='function'){
@@ -354,5 +356,5 @@ const Bilj13=(()=>{
      return original.apply(this,arguments);
    });
  }
- return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,hooks,adaptLimits,retry};
+ return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry};
 })();

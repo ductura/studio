@@ -12,18 +12,18 @@ const TablUredi=(()=>{
  const total=s=>s.sheets.reduce((n,q)=>n+Object.keys(q.cells).length,0);
 
  // ---------- state ----------
- const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k)),HEX=/^#[\da-f]{6}$/,NAME=/^[\p{L}_][\p{L}\p{N}_.]{0,60}$/u;
+ const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi,plain=o=>!!o&&typeof o==='object'&&!Array.isArray(o),only=(o,keys)=>plain(o)&&Object.keys(o).every(k=>keys.includes(k)),HEX=/^#[\da-f]{6}$/,NAME=/^[\p{L}_][\p{L}\p{N}_.]{0,60}$/u;
  const sheetName=n=>typeof n==='string'&&n.length>0&&n.length<=L.name&&n===n.trim()&&!/[[\]:*?/\\\u0000-\u001f]/.test(n)&&!/^'|'$/.test(n);
  const VALID={n:v=>typeof v==='string'&&v.length>0&&v.length<=120,b:v=>v===1,i:v=>v===1,u:v=>v===1,w:v=>v===1,a:v=>['l','c','r'].includes(v),c:v=>HEX.test(v),f:v=>HEX.test(v),e:v=>/^t?b?l?r?$/.test(v)&&v!==''};
  const goodStyle=s=>only(s,Object.keys(VALID))&&Object.entries(s).every(([k,v])=>VALID[k](v));
  const goodRaw=v=>typeof v==='number'?Number.isFinite(v):typeof v==='boolean'||typeof v==='string'&&v!==''&&v.length<=(v[0]==='='?L.formula:L.text);
  function goodSheet(s,styles){
-  if(!only(s,['name','cells','w','h','merge','hide','fr'])||!sheetName(s.name)||!only(s.cells,Object.keys(s.cells||{})))return false;
+  if(!only(s,['name','cells','w','h','merge','hide','fr'])||!sheetName(s.name)||!plain(s.cells))return false;
   for(const [a,e] of Object.entries(s.cells)){
    const p=parseAddr(a);if(!p||p[0]>=L.rows||p[1]>=L.cols)return false;
    if(Array.isArray(e)){if(e.length!==2||!int(e[1],1,styles-1)||e[0]!==null&&!goodRaw(e[0]))return false;}else if(!goodRaw(e))return false;
   }
-  for(const [k,n,lo,hi] of [['w',L.cols,24,600],['h',L.rows,16,400]])if(s[k]!==undefined&&(!only(s[k],Object.keys(s[k]||{}))||!Object.entries(s[k]).every(([i,v])=>/^\d+$/.test(i)&&int(+i,0,n-1)&&int(v,lo,hi))))return false;
+  for(const [k,n,lo,hi] of [['w',L.cols,24,600],['h',L.rows,16,400]])if(s[k]!==undefined&&(!plain(s[k])||!Object.entries(s[k]).every(([i,v])=>/^\d+$/.test(i)&&int(+i,0,n-1)&&int(v,lo,hi))))return false;
   if(s.hide!==undefined&&(!Array.isArray(s.hide)||s.hide.length>L.rows||!s.hide.every((r,i)=>int(r,0,L.rows-1)&&(!i||s.hide[i-1]<r))))return false;
   if(s.fr!==undefined&&(!Array.isArray(s.fr)||s.fr.length!==2||!int(s.fr[0],0,20)||!int(s.fr[1],0,8)))return false;
   return s.merge===undefined||Array.isArray(s.merge)&&s.merge.length<=500&&s.merge.every(m=>typeof m==='string'&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(m)&&(q=>q&&q[2]<L.rows&&q[3]<L.cols)(boxOf(m)));
@@ -35,8 +35,11 @@ const TablUredi=(()=>{
   if(!only(s,['v','demo','active','pic','sheets','styles','names'])||s.v!==1||typeof s.demo!=='boolean'||!goodPic(s.pic)||!Array.isArray(s.sheets)||!int(s.sheets.length,1,L.sheets)||!int(s.active,0,s.sheets.length-1))return false;
   if(!Array.isArray(s.styles)||!int(s.styles.length,1,L.styles)||!s.styles.every(goodStyle)||Object.keys(s.styles[0]).length)return false;
   if(!s.sheets.every(q=>goodSheet(q,s.styles.length))||new Set(s.sheets.map(q=>q.name.toLowerCase())).size!==s.sheets.length||total(s)>L.cells)return false;
-  return only(s.names,Object.keys(s.names||{}))&&Object.keys(s.names).length<=200&&Object.entries(s.names).every(([n,f])=>NAME.test(n)&&typeof f==='string'&&f.length>0&&f.length<=L.formula);
+  return plain(s.names)&&Object.keys(s.names).length<=200&&Object.entries(s.names).every(([n,f])=>NAME.test(n)&&typeof f==='string'&&f.length>0&&f.length<=L.formula);
  }
+ // Without the data: {closed:1, demo, late, pic, styles}, the picture and the look of its cells.
+ const validClosed=s=>only(s,['closed','demo','late','pic','styles'])&&s.closed===1&&typeof s.demo==='boolean'&&typeof s.late==='boolean'&&!!s.pic&&goodPic(s.pic)&&Array.isArray(s.styles)&&int(s.styles.length,1,601)&&
+  s.styles.every(q=>only(q,['b','i','c','f','e'])&&goodStyle(q))&&!Object.keys(s.styles[0]).length&&s.pic.c.every(q=>q[4]<s.styles.length);
  const blank=()=>({v:1,demo:false,active:0,pic:null,sheets:[{name:'List1',cells:{}}],styles:[{}],names:{}});
  const fromBook=b=>({v:1,demo:false,active:0,pic:null,sheets:b.sheets,styles:b.styles,names:b.names||{}});
  // Cells in the order of rows, so that a saved step differs from the one before in one place only.
@@ -231,6 +234,6 @@ const TablUredi=(()=>{
   const c=[];rows.forEach((r,i)=>{for(let j=0;j<w.length&&c.length<600;j++){const e=q.cells[key(r,j)];if(e===undefined)continue;const v=get(r,j),z=styleOf(e),t=F.show(v,s.styles[z].n).text;if(t||s.styles[z].f||s.styles[z].e)c.push([i,j,t.slice(0,120),align(v,s.styles[z]),z]);}});
   return {t:q.name,w,h,c,m:Math.max(0,R+1-(rows.at(-1)??-1)-1)};
  }
- return {TableLimit,valid,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
+ return {TableLimit,valid,validClosed,blank,fromBook,tidy,used,total,raw,look,styleOf,styleIndex,cleanStyles,put,putAll,cover,type,clear,restyle,borders,series,fill,copy,paste,pasteText,move,lines,size,addSheet,rename,removeSheet,moveSheet,merge,boxOf,picture,align,isFormula,sheetName};
 })();
 if(typeof module!=='undefined')module.exports=TablUredi;
