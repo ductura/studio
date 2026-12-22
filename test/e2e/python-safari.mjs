@@ -53,7 +53,7 @@ async function provjeri(naziv, viewport, ponudjen, init) {
   const spremljeno = await page.evaluate(() => [...docs.values()].flatMap((d) => d.strokes.filter((s) => s.media?.mode === 'code').slice(-1)).map((s) => s.media.state.files[s.media.state.i]).map((f) => [f.name, f.body]));
   assert.deepEqual(spremljeno, [['zadatak.py', 'print("moj kod")\n']], naziv);
   // JavaScript radi svugdje.
-  await page.evaluate(() => startPro10('code', [...docs.values()].find((d) => d.strokes.some((s) => s.media?.mode === 'code'))));
+  await page.evaluate(() => startPro10('code'));
   await kod.waitFor(); await ime.fill('zadatak.js'); await kod.fill('console.log(6*7)');
   await gumb('Pokreni').click();
   await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent), null, { timeout: 30000 });
