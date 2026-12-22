@@ -228,3 +228,29 @@ test('strukture: ion s punom ljuskom ne dobiva vodik, sam atom H ostaje H, polim
   const mol = S.writeMol({ atoms: [S.atom(0, 0, 'C')], bonds: [] }).replace('M  END', 'M  STY  1   1 SRU\nM  END');
   assert.match(S.readMol(mol).notes.join(' '), /polimer/i);
 });
+
+test('naboj odvojen razmakom čita se kao naboj, a indeks vodika ne postaje naboj', () => {
+  for (const [text, counts, charge] of [['NO3 1-', { N: 1, O: 3 }, -1], ['NH4 1+', { N: 1, H: 4 }, 1], ['SO4 2-', { S: 1, O: 4 }, -2], ['C10H22+', { C: 10, H: 22 }, 1]]) {
+    const q = F.species(text); assert.deepEqual({ ...q.counts }, counts, text); assert.equal(q.charge, charge, text);
+  }
+});
+
+test('pogađanje se uvijek kaže: hidrat iz razmaka, u jednadžbi i polureakciji', () => {
+  assert.match(F.species('Na2CO3 H2O').guess, /Na₂CO₃ · H₂O/);
+  assert.deepEqual({ ...F.species('Na2CO3 H2O').counts }, { Na: 2, C: 1, O: 4, H: 2 });
+  assert.equal(F.species('CuSO4·5H2O').guess, '');
+  const eq = F.balance('CH4 + 2O2 -> CO2 2H2O'); assert.equal(eq.typed, null); assert.match(eq.guesses.join(' '), /\+/);
+  assert.match(calc('krutina', { f: 'CuSO4 5H2O' }).warn.join(' '), /Pročitano kao/);
+  assert.match(F.redox('MnO4- -> Mn2+', 'Fe2+ -> Fe3+').notes.join(' '), /Mn/);
+  assert.throws(() => F.species('CaSO4 0.5 H2O'), (e) => e.message.includes('CaSO4 0.5 H2O') && /\(CaSO4\)2·H2O/.test(e.message));
+  assert.throws(() => calc('krutina', { f: '2CaSO4·H2O' }), /\(CaSO4\)2·H2O/);
+  assert.match(F.species('2CaSO4·H2O').hint, /\(CaSO4\)2·H2O/);
+});
+
+test('slijepljena strelica uz ione dobiva uputu, a teorijska masa slijedi iz ispisanih brojeva', () => {
+  for (const text of ['HCl+OH-->H2O+Cl-', '2Cl-->Cl2+2e-']) { const r = F.balance(text); assert.equal(r.ok, false, text); assert.match(r.error, /razmak/i, text); }
+  const eq = F.balance('Fe2O3 + CO -> Fe + CO2');
+  const line = F.amounts(eq, [{ u: 1, v: 93.75 }], { p: 0, m: 1 }).lines.find((l) => l.startsWith('m_{teor.}'));
+  const [n, M, m] = [...line.matchAll(/= ([\d,.]+) mol · ([\d,]+) g\/mol = ([\d,]+) g/g)][0].slice(1).map((x) => Number(x.replace(',', '.')));
+  near(n * M, m, 0.005, line);
+});

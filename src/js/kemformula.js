@@ -61,10 +61,14 @@ function species(input){
  if(/^e(\^?-)?$/.test(s))return {counts:{},charge:-1,rich:'e^{−}',state:'',coef,key:'e|-1',note};
  let state='';const st=/\s*\((s|l|g|aq)\)$/.exec(s);if(st){state=st[1];s=s.slice(0,st.index);}
  // A full stop before the water of a hydrate is the dot that a keyboard has.
- // Only a space that cannot change the meaning is dropped: "CuSO4 5H2O" is the hydrate, "SO4 2-" a charge, any other space between
- // numbers is refused.
- s=s.replace(/\s*([·.])\s*(\d*)\s*(?=H2O$)/,'·$2').replace(/(\d*)\s+H2O$/,'$1H2O').replace(/(?<![·\s])\s+(?=\d*H2O$)/,'·').replace(/\s+(?=\^?[({]?\d*[+-]+[)}]?$)/,'').replace(/\.(?=\d*H2O$)/,'·');
- if(/\d\s+[\dA-Za-z([{]/.test(s))fail('Razmak u formuli „'+s+'” nije jasan. Napiši formulu bez razmaka, a između dviju tvari stavi znak +.');
+ // Spaces: before the water of a hydrate it is a guess that is reported, before a charge it marks the charge, and between two
+ // numbers anywhere else it is refused.
+ const typedText=s;let guess='';
+ if(/(?:[·\s])\s*\d+[.,]\d+\s*H2O$/.test(s))fail('Dio molekule vode („'+typedText+'”) nije podržan. Hemihidrat upiši kao (CaSO4)2·H2O.');
+ const water=/^(.*?[A-Za-z\d)\]}])(\s*[·.]\s*|\s+)(\d*)\s*H2O$/.exec(s);
+ if(water){s=water[1]+'·'+water[3]+'H2O';if(!/[·.]/.test(water[2]))guess=s;}
+ s=s.replace(/\s+(?=\^)/,'').replace(/\s+(?=\d*[+-]$)/,'^');
+ if(/\d\s+[\dA-Za-z([{]/.test(s))fail('Razmak u formuli „'+typedText+'” nije jasan. Napiši formulu bez razmaka, a između dviju tvari stavi znak +.');
  s=s.replace(/\s+/g,'');
  let charge=0,m;
  if(m=/\^?[({](\d*)([+-])[)}]$/.exec(s)||/\^(\d*)([+-])$/.exec(s)){charge=Number(m[1]||1)*(m[2]==='+'?1:-1);s=s.slice(0,m.index);}
@@ -76,9 +80,10 @@ function species(input){
   const d=/\d+$/.exec(s)?.[0]||'',body=s.slice(0,s.length-d.length);
   if(!d||m[1].length>1)charge=q*m[1].length;
   else if(/[\]}]$/.test(body)){charge=q*Number(d);s=body;}
-  // 0 and 1 are never a charge, and a subscript 1 is never written: C4H10+ and C6H12+ keep their numbers.
-  else if(d.length>1&&d.at(-1)>='2'&&d.slice(0,-1)!=='1'){charge=q*Number(d.at(-1));s=s.slice(0,-1);note='1';}
-  else if(d.length>1)charge=q;
+  // 0 and 1 are never a charge, and a subscript 1 is never written: C4H10+ and C6H12+ keep their numbers. A long index of
+  // carbon or hydrogen is a molecule (C10H22+), not an index and a charge.
+  else if(d.length>1&&d.at(-1)>='2'&&d.slice(0,-1)!=='1'&&!/(^|[^a-z])[CH]$/.test(body)){charge=q*Number(d.at(-1));s=s.slice(0,-1);note='1';}
+  else if(d.length>1){charge=q;note='1';}
   // I3- is triiodide; Fe3+ and O2- are ions of one atom.
   else if(/^[A-Z][a-z]?$/.test(body)&&!(q<0&&/^(F|Cl|Br|I)$/.test(body))&&d!=='1'){charge=q*Number(d);s=body;note='1';}
   else charge=q;
@@ -93,8 +98,9 @@ function species(input){
  });
  if(charge)rich+='^{'+sign(charge)+'}';
  if(note)note=plain(rich);
- const hint=counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'';
- return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note,hint};
+ const hint=[counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'',coef!==null&&/·H2O$/.test(s)?'Broj ispred formule vrijedi za cijelu tvar. Hemihidrat upiši kao (CaSO4)2·H2O.':''].filter(Boolean).join(' ');
+ if(guess)guess=plain(rich);
+ return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note,hint,guess};
 }
 // C and H first, the rest alphabetically (Hill order; H stays first without C as well, so that HCl reads as HCl).
 function order(c){return [...['C','H'].filter(e=>c[e]),...Object.keys(c).filter(e=>e!=='C'&&e!=='H').sort()];}
@@ -123,7 +129,7 @@ function parse(text){
  const t=String(text);if(!t.trim())fail('Upiši jednadžbu, npr. Fe + O2 -> Fe2O3.');if(t.length>600)fail('Jednadžba je preduga.');
  // "Cl-->AgCl" may be "Cl- ->" or "Cl -->": with ions around, the minus is not guessed away.
  const glued=/(\S*[A-Za-z\d)\]}])-->/.exec(t);
- if(glued&&(/(^|\+)\s*e$/.test(t.slice(0,glued.index+glued[1].length))||/[A-Za-z\d)\]][+-]\s*\+/.test(t.slice(0,glued.index+glued[1].length))))fail('Nije jasno pripada li minus ionu ili strelici. Stavi razmak prije strelice, npr. Cl- -> ili AgCl ->.');
+ if(glued&&(/e\^?-|[A-Za-z\d)\]][+-](\s*\+|\s*$)/.test(t.slice(glued.index+glued[0].length))||/(^|\+)\s*e$/.test(t.slice(0,glued.index+glued[1].length))||/[A-Za-z\d)\]][+-]\s*\+/.test(t.slice(0,glued.index+glued[1].length))))fail('Nije jasno pripada li minus ionu ili strelici. Stavi razmak prije strelice, npr. Cl- -> ili AgCl ->.');
  const parts=t.split(ARROW);
  if(parts.length<2)fail('Između reaktanata i produkata upiši strelicu ->.');if(parts.length>2)fail('Jednadžba smije imati samo jednu strelicu.');
  if(!parts[0].trim()||!parts[1].trim())fail(parts[0].trim()?'Nedostaju produkti.':'Nedostaju reaktanti.');
@@ -165,19 +171,19 @@ const join=(left,right,cl,cr)=>side(left,cl)+' → '+side(right,cr);
 // {ok, left, right, coef, rich, check:[[name,left,right]], steps} or {ok:false, error}
 function balance(text){
  let left,right;try{({left,right}=typeof text==='string'?parse(text):text);}catch(e){return {ok:false,error:e.message};}
- const all=[...left,...right],rows=matrix(left,right),n=all.length,notes=all.filter(q=>q.note).map(q=>q.note);
+ const all=[...left,...right],rows=matrix(left,right),n=all.length,notes=all.filter(q=>q.note).map(q=>q.note),guesses=guessed(all);
  const once=rows.find(r=>r.name!=='naboj'&&(r.row.every(x=>x>=0)||r.row.every(x=>x<=0)));
- if(once)return {ok:false,left,right,notes,error:'Element '+once.name+' je samo na jednoj strani.'};
+ if(once)return {ok:false,left,right,notes,guesses,error:'Element '+once.name+' je samo na jednoj strani.'};
  const basis=nullspace(rows.map(r=>r.row),n);
- if(!basis.length)return {ok:false,left,right,notes,error:'S tim sastojcima jednadžba se ne može izjednačiti'+(rows.at(-1).name==='naboj'?' po atomima i naboju. Provjeri naboje iona i nedostaje li H2O, H+ ili OH-.':'. Provjeri nedostaje li koji sastojak.')};
+ if(!basis.length)return {ok:false,left,right,notes,guesses,error:'S tim sastojcima jednadžba se ne može izjednačiti'+(rows.at(-1).name==='naboj'?' po atomima i naboju. Provjeri naboje iona i nedostaje li H2O, H+ ili OH-.':'. Provjeri nedostaje li koji sastojak.')};
  if(basis.length>1){
   const both=left.find(q=>right.some(p=>p.key===q.key));
-  return {ok:false,many:true,left,right,notes,error:both?plain(both.rich)+' je na objema stranama, pa rješenje nije jedinstveno. Izostavi ga ako se u reakciji ne troši.':'Broj atoma i naboj nisu dovoljni: jednadžba ima više neovisnih rješenja. Ako je redoks, izjednači je kao dvije polureakcije.'};
+  return {ok:false,many:true,left,right,notes,guesses,error:both?plain(both.rich)+' je na objema stranama, pa rješenje nije jedinstveno. Izostavi ga ako se u reakciji ne troši.':'Broj atoma i naboj nisu dovoljni: jednadžba ima više neovisnih rješenja. Ako je redoks, izjednači je kao dvije polureakcije.'};
  }
  let v=basis[0];if(v.filter(x=>x<0n).length>v.filter(x=>x>0n).length)v=v.map(x=>-x);
  const bad=v.findIndex(x=>x<=0n);
- if(bad>=0)return {ok:false,left,right,notes,error:v[bad]===0n?plain(all[bad].rich)+' ne sudjeluje u reakciji s ostalim sastojcima (koeficijent bi bio 0).':plain(all[bad].rich)+' bi morao biti na drugoj strani jednadžbe.'};
- if(v.some(x=>x>1000000n))return {ok:false,left,right,notes,error:'Koeficijenti su veći od milijun. Provjeri formule.'};
+ if(bad>=0)return {ok:false,left,right,notes,guesses,error:v[bad]===0n?plain(all[bad].rich)+' ne sudjeluje u reakciji s ostalim sastojcima (koeficijent bi bio 0).':plain(all[bad].rich)+' bi morao biti na drugoj strani jednadžbe.'};
+ if(v.some(x=>x>1000000n))return {ok:false,left,right,notes,guesses,error:'Koeficijenti su veći od milijun. Provjeri formule.'};
  const coef=v.map(Number),cl=coef.slice(0,left.length),cr=coef.slice(left.length);
  const total=(list,c,f)=>list.reduce((q,x,i)=>q+c[i]*f(x),0),name=r=>r.name;
  const check=rows.map(r=>{const f=q=>r.name==='naboj'?q.charge:q.counts[r.name]||0;return [name(r),total(left,cl,f),total(right,cr,f)];});
@@ -185,8 +191,10 @@ function balance(text){
  // The charge row may hold both signs on one side.
  const half=(row,a,b,s)=>{let t='';for(let i=a;i<b;i++){const k=row[i]*s;if(k)t+=(t?(k<0?' − ':' + '):k<0?'−':'')+term(k,i);}return t||'0';};
  const steps=[all.map((q,i)=>(i===left.length?'→ ':i?'+ ':'')+LETTERS[i]+' '+q.rich).join(' '),...rows.map(r=>r.name+': '+half(r.row,0,left.length,1)+' = '+half(r.row,left.length,n,-1)),'Najmanje cjelobrojno rješenje: '+coef.map((c,i)=>LETTERS[i]+' = '+c).join(', ')];
- return {ok:true,left,right,notes,coef,rich:join(left,right,cl,cr),check,steps,typed:typed(all,coef)};
+ return {ok:true,left,right,notes,guesses,coef,rich:join(left,right,cl,cr),check,steps,typed:guesses.length?null:typed(all,coef)};
 }
+// A hydrate read from a space may be two substances with a missing plus.
+const guessed=list=>list.filter(q=>q.guess).map(q=>q.guess+' (razmak prije vode čitan je kao hidrat; ako su to dvije tvari, stavi između njih +)');
 // Coefficients the student typed: null without any, otherwise 'ok', 'multiple' (right ratio, not the smallest) or 'wrong'.
 function typed(all,coef){
  if(all.every(q=>q.coef===null))return null;
@@ -226,7 +234,8 @@ function half(text,base=false){
  stage(WATER,'Kisik pomoću H_{2}O');stage(PROTON,'Vodik pomoću H^{+}');stage(ELECTRON,'Naboj pomoću e^{−}');
  const e=net.get(ELECTRON.key)?.n||0;if(!e)fail('U toj polureakciji nema prijenosa elektrona.');
  if(base){const h=net.get(PROTON.key)?.n||0;if(h){net.delete(PROTON.key);put(WATER,h);put(HYDROXIDE,-h);steps.push('Lužnato: na obje strane dodaj '+(Math.abs(h)>1?Math.abs(h)+' ':'')+'OH^{−}, H^{+} + OH^{−} = H_{2}O, pa pokrati vodu: '+show());}}
- return {left:list(-1),right:list(1),electrons:e,steps};
+ const read=[...p.left,...p.right];
+ return {left:list(-1),right:list(1),electrons:e,steps,notes:read.filter(q=>q.note).map(q=>q.note),guesses:guessed(read)};
 }
 const text2=(l,r)=>[l,r].map(s=>s.map(x=>(x.n>1?x.n+' ':'')+x.q.rich).join(' + ')||'0').join(' → ');
 // Two half-reactions to one equation. The result is checked again by counting atoms and charge.
@@ -244,7 +253,7 @@ function redox(a,b,base=false){
  const name=h=>h.electrons>0?'Oksidacija':'Redukcija',steps=[];
  for(const [h,k] of [[A,ka],[B,kb]]){steps.push(name(h));for(const t of h.steps)steps.push(t);if(k>1)steps.push('Pomnoži s '+k+' da se elektroni izjednače.');}
  steps.push('Elektroni: '+ka*p+' otpuštenih = '+kb*q+' primljenih. Zbroji polureakcije i pokrati jednake tvari.');
- return {ok:true,left,right,coef,rich:join(left,right,coef.slice(0,left.length),coef.slice(left.length)),check,steps,notes:[],typed:null,halves:[A,B].map(h=>({name:name(h),rich:text2(h.left,h.right)}))};
+ return {ok:true,left,right,coef,rich:join(left,right,coef.slice(0,left.length),coef.slice(left.length)),check,steps,notes:[...A.notes,...B.notes],guesses:[...A.guesses,...B.guesses],typed:null,halves:[A,B].map(h=>({name:name(h),rich:text2(h.left,h.right)}))};
 }
 
 // ---- amounts ----
@@ -269,7 +278,7 @@ function amounts(eq,given,yieldOf=null){
  if(yieldOf&&yieldOf.m>0&&rows[n+yieldOf.p]){
   const r=rows[n+yieldOf.p];if(r.M===null)warn.push('Molarna masa produkta nije poznata, pa iskorištenje nije izračunato.');
   else if(r.end>0){const theory=r.end*r.M,pct=yieldOf.m/theory*100;result={i:n+yieldOf.p,theory,pct};
-   lines.push('m_{teor.}('+r.q.rich+') = '+fmt(r.end)+' mol · '+molText(r.M)+' g/mol = '+fmt(theory)+' g','Iskorištenje = '+fmt(yieldOf.m)+' g / '+fmt(theory)+' g · 100 % = '+fmt(pct,3)+' %');
+   lines.push('m_{teor.}('+r.q.rich+') = '+fmt(r.end,6)+' mol · '+molText(r.M)+' g/mol = '+fmt(theory)+' g','Iskorištenje = '+fmt(yieldOf.m)+' g / '+fmt(theory)+' g · 100 % = '+fmt(pct,3)+' %');
    if(pct>100.5)warn.push('Iskorištenje je veće od 100 %. Provjeri masu: produkt je možda vlažan ili onečišćen, ili je krivo odabran.');}
  }
  return {ok:true,xi,limiting,rows,lines,warn,result};

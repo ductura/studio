@@ -271,7 +271,13 @@ for (const locale of ['en-US', 'hr-HR']) {
     const enter = async (text) => { await c.fill(''); await c.pressSequentially(text); await c.press('Enter'); await page.waitForTimeout(150); return page.evaluate(() => doc.strokes.filter((s) => s.media?.kind === 'pro10').at(-1).media.state.lab.vals.krutina?.c); };
     assert.equal(await enter('0,5'), 0.5, locale); assert.equal(await c.inputValue(), '0,5');
     assert.equal(await enter('0,25'), 0.25, locale); assert.equal(await enter('0.2'), 0.2, locale);
-    assert.equal(await enter('1.000,5'), 0.2, 'nejasan broj se ne preuzima'); assert.match(await page.locator('.proAlert10').textContent(), /nije broj/);
+    // Odbijeni broj ostaje u polju, a razlog je uz njega i vidljiv na zaslonu; „1.000” nije jasan.
+    for (const text of ['1.000,5', '1 000', '1.000']) {
+      assert.equal(await enter(text), 0.2, 'nejasan broj se ne preuzima: ' + text); assert.equal(await c.inputValue(), text);
+      const why = page.locator('#contents .stkBad[role=alert]');
+      assert.match(await why.textContent(), /nije/); const box = await why.boundingBox(); assert.ok(box.y >= 0 && box.y + box.height <= 800, 'poruka je na zaslonu');
+    }
+    assert.equal(await enter('0,4'), 0.4); assert.equal(await page.locator('#contents .stkBad[role=alert]').count(), 0);
     const mode = area.getByRole('button', { name: 'Struktura', exact: true }).first();
     await mode.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Struktura', 'fokus ostaje na gumbu prikaza');
@@ -280,6 +286,14 @@ for (const locale of ['en-US', 'hr-HR']) {
     await press('Očisti ploču'); assert.notEqual(await name(), was);
     await page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click(); await page.waitForTimeout(200);
     assert.equal(await name(), was, 'poništavanje vraća i naziv');
+    // Očisti, nacrtaj novo, poništi jednom: prazna ploča pod nazivom prazne. Ponovi brisanje: isto.
+    const undo = page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first(), redo = page.getByRole('button', { name: 'Ponovi promjenu', exact: true }).first();
+    const atoms = () => page.evaluate(() => doc.strokes.filter((s) => s.media?.kind === 'pro10').at(-1).media.state.mol.atoms.length);
+    await press('Očisti ploču'); const empty = await name();
+    await press('Dodaj atom C'); await undo.click(); await page.waitForTimeout(200);
+    assert.deepEqual([await atoms(), await name()], [0, empty]);
+    await undo.click(); await page.waitForTimeout(200); assert.equal(await name(), was);
+    await redo.click(); await page.waitForTimeout(200); assert.deepEqual([await atoms(), await name()], [0, empty]);
     assert.deepEqual(errors, []);
     console.log(`kemija ${locale}: ok`);
   } catch (e) { failed++; console.error(`kemija ${locale}: PAD`, e.message, errors); }

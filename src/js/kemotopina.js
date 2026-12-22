@@ -27,7 +27,7 @@ const warnStrong=c=>c>1?['Iznad 1 mol/L aktivnosti se jako razlikuju od koncentr
 
 // ---- calculators ---- fields: [key,label,default,min,max]; a text field has the kind 't', a select an array of options.
 // run(v) returns {out:[[label,value]], steps:[rich], warn:[text]} and throws an Error with a message for the student.
-const Mof=v=>{const q=species(v);if(q.coef!==null)throw Error('Upiši formulu bez broja ispred, npr. CaSO4·2H2O.');if(q.charge)throw Error('Upiši formulu tvari bez naboja, npr. NaCl.');return [molar(q.counts),q.rich,q.hint?[q.hint]:[]];};
+const Mof=v=>{const q=species(v);if(q.coef!==null)throw Error('Upiši formulu bez broja ispred. Broj koji vrijedi za dio prije točke hidrata stavi uz zagradu, npr. (CaSO4)2·H2O.');if(q.charge)throw Error('Upiši formulu tvari bez naboja, npr. NaCl.');return [molar(q.counts),q.rich,[q.guess&&'Pročitano kao '+q.guess+'.',q.note&&'Pročitano kao '+q.note+'.',q.hint].filter(Boolean)];};
 const pks=v=>[v.p1,...(v.n>0?[v.p2]:[]),...(v.n>1?[v.p3]:[])];
 const ordered=pk=>{for(let i=1;i<pk.length;i++)if(pk[i]<pk[i-1])throw Error('pKa vrijednosti moraju rasti od prvog do zadnjeg stupnja.');return pk;};
 const CALCS=[

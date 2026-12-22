@@ -42,7 +42,7 @@ const defaults=c=>Object.fromEntries(c.fields.map(f=>[f[0],f[3]==='preset'?1:f[2
 const okVal=(f,x)=>f[3]==='t'?str(x,120):Array.isArray(f[3])?int(x,0,f[3].length-1):f[3]==='preset'?int(x,0,30):fin(x,f[3],f[4]);
 function valid(s){
  const v=s?.view,e=s?.eq,l=s?.lab;
- return !!v&&fin(v.x,-2e3,2e3)&&fin(v.y,-2e3,2e3)&&fin(v.k,4,200)&&int(s.show,0,3)&&typeof s.light==='boolean'&&int(s.labels,0,2)&&S.valid(s.mol)&&
+ return (s.title===undefined||str(s.title,80))&&!!v&&fin(v.x,-2e3,2e3)&&fin(v.y,-2e3,2e3)&&fin(v.k,4,200)&&int(s.show,0,3)&&typeof s.light==='boolean'&&int(s.labels,0,2)&&S.valid(s.mol)&&
   !!e&&int(e.mode,0,1)&&str(e.text,600)&&str(e.a,300)&&str(e.b,300)&&typeof e.base==='boolean'&&int(e.p,0,15)&&fin(e.m,0,1e9)&&Array.isArray(e.given)&&e.given.length<=16&&e.given.every(g=>g&&int(g.u,0,5)&&fin(g.v,0,1e9)&&fin(g.c,0,1e3))&&
   !!l&&int(l.k,0,O.CALCS.length-1)&&int(l.ind,0,O.INDICATORS.length)&&O.okTitration(l.t)&&!!l.vals&&typeof l.vals==='object'&&!Array.isArray(l.vals)&&Object.entries(l.vals).every(([id,q])=>{const c=calcOf(id);return !!c&&!!q&&typeof q==='object'&&Object.keys(q).length===c.fields.length&&c.fields.every(f=>okVal(f,q[f[0]]));});
 }
@@ -88,15 +88,15 @@ const HINTS=['Dodirni praznu ploču ili atom. Povuci iz atoma za novu vezu s tim
 const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true};
 function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  const v={sel:null,ghost:null};views.set(s,v);
- // Undo after "Očisti ploču" brings the molecule back, so its name comes back with it.
- const c=memo.cleared;if(c&&doc.id===c.id&&doc.name===c.now&&s.mol.atoms.length){doc.name=c.was;memo.cleared=null;const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
  // A field that is being edited is saved before the button acts; Safari leaves the focus in it. `keep` is for keys that write into the field.
  const settle=()=>{const f=document.activeElement;if(f?.matches?.('input:not([type=file],[type=checkbox],[type=range])')&&panel.contains(f))f.blur();};
  const button=(parent,name,fn,on,keep)=>{const b=btn(name,()=>{if(!keep)settle();fn();},'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls),rich=(t,parent)=>{for(const r of F.runs(t))r.k?el(r.k<0?'sub':'sup',r.t,parent):parent.append(r.t);return parent;};
  const say=(t,parent,tag='p',cls='')=>rich(t,el(tag,'',parent,cls));
- const save=label=>{v.ghost=null;const ok=commit(label);refresh();return ok;};
+ // The name the studio gave goes into the step with the molecule, so undo and redo bring both back. A typed name is left alone.
+ const save=label=>{v.ghost=null;if(doc!==sample&&ours(doc.name))s.title=plainName(doc.name);else delete s.title;const ok=commit(label);refresh();return ok;};
  function rename(name){if(doc===sample||!ours(doc.name)||plainName(doc.name)===name)return;doc.name=uniqueTitle(name);const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
+ if(s.title)rename(s.title);
  // The molecule is changed on a copy and taken over only when the result is valid.
  function change(label,fn){
   const m=structuredClone(s.mol);if(fn(m)===false)return false;
@@ -109,7 +109,12 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   // A text field: a number field drops the decimal comma in a browser with an English interface and reads "0,5" as 5.
   const l=el('label',title,parent,'sigValue10'),f=el('input','',l),shown=()=>String(val).replace('.',',');f.type='text';f.inputMode=min<0?'text':'decimal';f.autocomplete='off';f.value=shown();f.setAttribute('aria-label',title);
   f.onkeydown=e=>{if(e.key==='Enter')f.blur();};
-  f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;if(!fin(x,min,max)){report((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');f.value=shown();return;}report('');fn(x);};return f;
+  // A refused number stays in the field with its reason under it; the next accepted edit rebuilds the panel without it.
+  let note=null;const refuse=why=>{note?.remove();note=document.createElement('div');note.className='stkBad';note.setAttribute('role','alert');el('p',why,note);l.after(note);note.scrollIntoView({block:'nearest'});};
+  f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;
+   // "1.000" is a thousand for some and one for others (the studio itself prints ten thousand as "10.000").
+   if(/^-?[1-9]\d{0,2}\.\d{3}$/.test(f.value.trim())){refuse('„'+f.value+'” nije jasan broj. Za tisuću upiši 1000, a za jedan cijeli 1,000.');return;}
+   if(!fin(x,min,max)){refuse((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');return;}note?.remove();report('');fn(x);};return f;
  }
  function select(parent,title,options,value,fn){const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;}
  let caret=null;
@@ -141,7 +146,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(memo.tool===1)pick(BONDS,'bond',x=>x[0]);if(memo.tool===2)pick(S.RINGS,'ring',x=>x[0]);if(memo.tool===3)pick(S.GROUPS,'group',x=>x[0]);
   const z=line(tools,'stkRow'),small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label),zoom=f=>{s.view.k=clamp(s.view.k*f,8,160);repaint();};
   small('−','Umanji prikaz',()=>zoom(.8));small('+','Uvećaj prikaz',()=>zoom(1.25));small('Uklopi','Uklopi cijelu molekulu',()=>{s.view=P.fit(s.mol);repaint();});
-  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;const was=doc.name;rename(EMPTY);if(doc.name!==was)memo.cleared={id:doc.id,was,now:doc.name};s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];});});
+  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;rename(EMPTY);s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];});});
   el('small',HINTS[memo.tool],tools,'stkHint');again();
  }
  function elementPick(parent,value,fn){const all=[...F.SYMBOLS].sort(),i=all.indexOf(value);return select(parent,'Element',all,i,k=>fn(all[k]));}
@@ -201,7 +206,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
    const b=button(keys,'',()=>{clearTimeout(later);later=0;const f=caret?.isConnected?caret:panel.querySelector('input[type=text]');f.focus();f.setRangeText(ins,f.selectionStart,f.selectionEnd,'end');},undefined,true);b.textContent=plain(n.startsWith('^')?'X^{'+n.slice(1)+'}':n);b.setAttribute('aria-label',label);b.onpointerdown=e=>e.preventDefault();}
   button(line(panel),'Izjednači',()=>{document.activeElement?.blur?.();refresh();repaint();});
   el('small',q.mode?'Upiši samo tvari kojima se mijenja oksidacijski broj. H₂O, H⁺ ili OH⁻ i elektrone dodaje Studio.':'Naboj piši iza znaka ^, npr. SO4^2-. Agregacijsko stanje, npr. (aq), nije obvezno.',panel);
-  const e=solved(s),read=()=>{if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Za drukčije čitanje naboj odvoji znakom ^.',panel);for(const h of new Set([...e.left||[],...e.right||[]].map(x=>x.hint).filter(Boolean)))el('small',h,panel);};
+  const e=solved(s),read=()=>{if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Za drukčije čitanje naboj odvoji znakom ^.',panel);for(const g of new Set(e.guesses))el('small','Pročitano kao '+g+'.',panel);for(const h of new Set([...e.left||[],...e.right||[]].map(x=>x.hint).filter(Boolean)))el('small',h,panel);};
   if(!e.ok){trouble('Jednadžba nije izjednačena',e.error);read();if(e.many)button(line(panel),'Prijeđi na polureakcije',()=>{q.mode=1;q.a=q.a||EQUATIONS[4][1].a;q.b=q.b||EQUATIONS[4][1].b;q.given=[];save('Dvije polureakcije');});return;}
   big(e.rich);
   read();
