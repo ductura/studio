@@ -4,19 +4,23 @@
 // State: {vars,demo,test,y:[index],g,x:[index],o:{...},view,light,dot}; a variable is described in statjezgra.js.
 const StatIzvjestaj=(()=>{
  const J=StatJezgra,L=J.LIMITS;
- // y: how many dependent variables; g: grouping variable ('must', 'may' or none); level: lowest level offered for y.
+ // y: how many dependent variables; g: grouping variable ('must', 'may' or none); level: lowest level offered for y;
+ // counts: works on categories; same: y are measurements of the same people; two: y has exactly two categories.
  const TESTS=[
   {id:'desc',name:'Opis varijabli',group:'Opis',y:[1,12],yName:'Varijable',g:'may',level:1,charts:['Histogram','Kutijasti dijagram']},
-  {id:'freq',name:'Frekvencije',group:'Opis',y:[1,1],yName:'Varijabla',level:0},
+  {id:'freq',name:'Frekvencije',group:'Opis',y:[1,1],yName:'Varijabla',level:0,counts:true},
   {id:'norm',name:'Normalnost (Shapiro-Wilk)',group:'Opis',y:[1,1],yName:'Varijabla',g:'may',level:1,charts:['Q-Q dijagram','Histogram']},
   {id:'t1',name:'t test za jedan uzorak',group:'Prosjeci',y:[1,1],yName:'Varijabla',level:1,charts:['Histogram','Kutijasti dijagram']},
   {id:'t2',name:'t test za nezavisne skupine',group:'Prosjeci',y:[1,1],yName:'Rezultat',g:'must',pair:true,level:1,charts:['Prosjeci i 95 % CI','Kutijasti dijagram']},
-  {id:'tp',name:'t test za uparene podatke',group:'Prosjeci',y:[2,2],pairs:true,yName:'Prvo i drugo mjerenje',level:1,charts:['Prosjeci i 95 % CI','Kutijasti dijagram']},
+  {id:'tp',name:'t test za uparene podatke',group:'Prosjeci',y:[2,2],pairs:true,same:true,yName:'Prvo i drugo mjerenje',level:1,charts:['Prosjeci i 95 % CI','Kutijasti dijagram']},
   {id:'anova',name:'Jednosmjerna ANOVA',group:'Prosjeci',y:[1,1],yName:'Rezultat',g:'must',level:1,charts:['Prosjeci i 95 % CI','Kutijasti dijagram']},
+  {id:'rm',name:'ANOVA za ponovljena mjerenja',group:'Prosjeci',y:[3,8],same:true,yName:'Mjerenja istih osoba (redom)',level:1,charts:['Prosjeci i 95 % CI','Kutijasti dijagram']},
   {id:'mw',name:'Mann-Whitneyjev U test',group:'Rangovi',y:[1,1],yName:'Rezultat',g:'must',pair:true,level:1},
-  {id:'wx',name:'Wilcoxonov test (upareni podaci)',group:'Rangovi',y:[2,2],pairs:true,yName:'Prvo i drugo mjerenje',level:1},
+  {id:'wx',name:'Wilcoxonov test (upareni podaci)',group:'Rangovi',y:[2,2],pairs:true,same:true,yName:'Prvo i drugo mjerenje',level:1},
   {id:'kw',name:'Kruskal-Wallisov test',group:'Rangovi',y:[1,1],yName:'Rezultat',g:'must',level:1},
-  {id:'chi',name:'Hi-kvadrat test nezavisnosti',group:'Povezanost',y:[1,1],yName:'Varijabla u redcima',g:'must',gName:'Varijabla u stupcima',level:0,charts:['Frekvencije','Udjeli u retku']},
+  {id:'fr',name:'Friedmanov test',group:'Rangovi',y:[3,8],same:true,yName:'Mjerenja istih osoba (redom)',level:1},
+  {id:'chi',name:'Hi-kvadrat test nezavisnosti',group:'Povezanost',y:[1,1],yName:'Varijabla u redcima',g:'must',gName:'Varijabla u stupcima',level:0,counts:true,charts:['Frekvencije','Udjeli u retku']},
+  {id:'mn',name:'McNemarov test (isti ljudi, dvije kategorije)',group:'Povezanost',y:[2,2],pairs:true,same:true,two:true,yName:'Prvo i drugo mjerenje',level:0,counts:true},
   {id:'corr',name:'Korelacija',group:'Povezanost',y:[2,8],yName:'Varijable',level:1},
   {id:'reg',name:'Linearna regresija',group:'Povezanost',y:[1,1],yName:'Zavisna varijabla',x:[1,8],level:1,charts:['Podaci i model','Reziduali']},
   {id:'alpha',name:'Cronbachova alfa',group:'Povezanost',y:[2,40],yName:'Čestice ljestvice',level:1}
@@ -48,27 +52,45 @@ const StatIzvjestaj=(()=>{
   ['Motivacija 1',1,[4,3,3,4,3,2,4,4,2,2,4,3,3,2,1,1,1,3,4,3,2,1,3,2,2,3,3,4,3,2,2,3,3,3,2,3]],
   ['Motivacija 2',1,[3,3,4,5,3,4,5,2,3,2,4,1,3,3,3,2,3,4,2,3,1,3,3,3,2,3,3,3,2,2,3,3,3,2,3,4]],
   ['Motivacija 3',1,[3,4,2,3,3,4,4,3,2,2,3,2,2,4,1,2,4,3,2,3,2,1,3,3,2,3,2,3,2,1,3,2,4,3,3,3]],
-  ['Motivacija 4',1,[4,4,2,3,3,4,5,3,2,1,4,2,3,4,2,1,3,3,3,4,3,2,1,2,1,2,4,4,2,1,2,2,4,4,3,2]]
+  ['Motivacija 4',1,[4,4,2,3,3,4,5,3,2,1,4,2,3,4,2,1,3,3,3,4,3,2,1,2,1,2,4,4,2,1,2,2,4,4,3,2]],
+  ['Odgođeni test',2,[40,46,58,42,41,58,58,46,67,56,60,57,37,44,69,43,62,62,42,57,70,42,58,58,51,55,71,45,52,65,56,54,76,61,50,65]],
+  ['Plan učenja prije',0,[1,2,2,2,2,1,2,1,1,1,1,2,1,2,1,1,2,2,1,2,2,1,2,1,2,2,1,2,2,2,1,1,1,2,1,2],['Da','Ne']],
+  ['Plan učenja poslije',0,[2,2,1,1,2,1,1,1,1,1,1,2,1,1,1,2,1,2,1,1,1,1,1,1,2,2,1,1,2,2,1,1,1,2,1,1],['Da','Ne']]
  ];
  const options=()=>({mu:0,equal:true,method:0,chart:0,pair:null});
  const initial=()=>({vars:DEMO.map(([name,level,x,labels=[]])=>({name,level,labels:labels.map((t,i)=>[i+1,t]),miss:[],x:[...x]})),demo:true,test:'anova',y:[4],g:0,x:[],o:options(),view:0,light:false,dot:false});
  const kinds=v=>new Set(J.column(v).filter(a=>a!==null)).size;
  const mid=v=>{const x=J.column(v).filter(a=>a!==null);return x.length?J.mean(x):0;};
- const canY=(v,t)=>v.level>=t.level,canG=v=>v.level<2||kinds(v)<=GROUPS;
- // Picks that fit the chosen analysis: keeps the current ones where they are allowed and fills the rest.
+ const canY=(v,t)=>v.level>=t.level&&(!t.two||kinds(v)===2),canG=v=>v.level<2||kinds(v)<=GROUPS;
+ // Length of the shared start or end of two names: 'Početni test' and 'Završni test' probably measure the same thing.
+ const shared=(a,b)=>{const run=(p,q)=>{let i=0;while(i<p.length&&p[i]===q[i])i++;return i;},back=t=>[...t].reverse();return Math.max(run([...a],[...b]),run(back(a),back(b)));};
+ const texts=v=>[...new Set(J.column(v).filter(a=>a!==null))].map(a=>label(v,a)).sort().join('\n');
+ // Measurements of the same people, when some are still to be chosen. The rest join the first one: two categories must be the
+ // same, then come variables with a similar name, then those with the closest mean.
+ function measured(s,t,from){
+  const v=s.vars,sets=t.two?v.map((q,i)=>from.includes(i)?texts(q):''):null,near=(a,b)=>(!t.two||sets[a]===sets[b]?1000:0)+(n=>n>2?n:0)(shared(v[a].name,v[b].name));
+  const partners=a=>from.filter(i=>i!==a).map(i=>[i,near(a,i),Math.abs(mid(v[i])-mid(v[a]))]).sort((p,q)=>q[1]-p[1]||p[2]-q[2]);
+  let first=s.y[0];
+  // Nothing kept, or a kept category that no other variable repeats: the most alike pair.
+  if(first===undefined||t.two&&!(partners(first)[0]?.[1]>1000)){let top=-1;for(const a of from){const q=partners(a)[0]?.[1]??0;if(q>top){top=q;first=a;}}s.y=first===undefined?[]:[first];}
+  if(first!==undefined)for(const [i] of partners(first))if(s.y.length<t.y[0]&&!s.y.includes(i))s.y.push(i);
+  s.y.sort((a,b)=>a-b);
+ }
+ // Picks that fit the chosen analysis. After a change of analysis the current ones stay if their level suits it, and the rest
+ // is filled by level: categories where counts are analysed, numbers elsewhere. A pick made within an analysis always stays.
  function fit(s,id=s.test){
-  const t=test(id),all=s.vars.map((_,i)=>i),ok=all.filter(i=>canY(s.vars[i],t)),best=[...ok].sort((a,b)=>s.vars[b].level-s.vars[a].level);
-  if(id!==s.test){s.o={...options(),mu:s.o.mu};if(t.g!=='must')s.g=-1;}
-  s.test=id;s.y=s.y.filter(i=>ok.includes(i)).slice(0,t.y[1]);
-  // Categories come first where counts are analysed, items where a scale is; a second measurement is the one closest to the first.
-  const low=['chi','freq'].includes(id),items=ok.filter(i=>s.vars[i].level===1);
-  if(low){best.reverse();s.y=s.y.filter(i=>kinds(s.vars[i])<=GROUPS);}
+  const t=test(id),level=i=>s.vars[i].level,all=s.vars.map((_,i)=>i),ok=all.filter(i=>canY(s.vars[i],t)),switched=id!==s.test;
+  let suits=t.counts?ok.filter(i=>level(i)<2):ok;if(suits.length<t.y[0])suits=ok;
+  if(switched){s.o={...options(),mu:s.o.mu};if(t.g!=='must')s.g=-1;}
+  s.test=id;s.y=s.y.filter(i=>(switched?suits:ok).includes(i)).slice(0,t.y[1]);
+  // The result of a table of counts is usually the variable with the fewest categories.
+  const size=t.counts?new Map(suits.map(i=>[i,kinds(s.vars[i])])):null,best=[...suits].sort((a,b)=>t.counts?level(a)-level(b)||size.get(a)-size.get(b):level(b)-level(a)),items=ok.filter(i=>level(i)===1);
   if(id==='alpha'&&s.y.length<2&&items.length>1)s.y=items.slice(0,t.y[1]);
-  if(t.pairs&&s.y.length===1){const a=mid(s.vars[s.y[0]]);best.sort((p,q)=>Math.abs(mid(s.vars[p])-a)-Math.abs(mid(s.vars[q])-a));}
+  if(t.same&&s.y.length<t.y[0])measured(s,t,best);
   for(const i of best)if(s.y.length<t.y[0]&&!s.y.includes(i))s.y.push(i);
-  const g=all.filter(i=>!s.y.includes(i)&&canG(s.vars[i])&&kinds(s.vars[i])>1);
-  if(!t.g||(s.g!==-1&&!g.includes(s.g)))s.g=-1;
-  if(t.g==='must'&&s.g===-1)s.g=g.find(i=>t.pair?kinds(s.vars[i])===2:kinds(s.vars[i])>2)??g[0]??-1;
+  const g=all.filter(i=>!s.y.includes(i)&&canG(s.vars[i])&&kinds(s.vars[i])>1).sort((a,b)=>level(a)-level(b));
+  if(!t.g||(s.g!==-1&&!g.includes(s.g))||(switched&&s.g!==-1&&level(s.g)===2&&level(g[0])<2))s.g=-1;
+  if(t.g==='must'&&s.g===-1)s.g=(t.counts?g.filter(i=>level(i)===level(g[0])):g).find(i=>t.pair?kinds(s.vars[i])===2:kinds(s.vars[i])>2)??g[0]??-1;
   s.x=t.x?s.x.filter(i=>i<s.vars.length&&!s.y.includes(i)&&canX(s.vars[i])).slice(0,t.x[1]):[];
   if(t.x&&!s.x.length){const i=best.find(q=>!s.y.includes(q));if(i!==undefined)s.x=[i];}
   if(s.o.pair&&(!t.pair||s.g===-1||!s.o.pair.every(v=>J.column(s.vars[s.g]).includes(v))))s.o.pair=null;
@@ -94,7 +116,9 @@ const StatIzvjestaj=(()=>{
   const ci=(c,f=n)=>'95 % CI ['+f(c[0])+sep+f(c[1])+']';
   // Test statistics and standardised effects always have two decimals.
   const z=v=>n(v,2);
-  return {n,z,unit,p,pCell,df,ci,sep,join:(...a)=>a.filter(Boolean).join(sep)};
+  // Degrees of freedom of F: with a decimal comma a fraction needs the semicolon, F(1,28; 44,70).
+  const dfs=(a,b)=>df(a)+([a,b].every(Number.isInteger)?', ':sep)+df(b);
+  return {n,z,unit,p,pCell,df,dfs,ci,sep,join:(...a)=>a.filter(Boolean).join(sep)};
  }
  const count=(n,one,few,many)=>n+' '+(n%10===1&&n%100!==11?one:n%10>1&&n%10<5&&(n%100<12||n%100>14)?few:many);
  const cases=n=>count(n,'slučaj','slučaja','slučajeva');
@@ -114,7 +138,7 @@ const StatIzvjestaj=(()=>{
  function run(s){
   const t=test(s.test),w=writer(s.dot),title=t.name;
   try{
-   if(s.y.length<t.y[0])stop(t.y[0]>1?'Odaberi najmanje dvije varijable.':'Odaberi varijablu.');
+   if(s.y.length<t.y[0])stop(t.two?'Odaberi dvije varijable koje imaju točno dvije kategorije (npr. Da i Ne) za iste osobe.':['','Odaberi varijablu.','Odaberi najmanje dvije varijable.','Odaberi najmanje tri mjerenja istih osoba.'][t.y[0]]);
    if(t.g==='must'&&s.g===-1)stop('Odaberi varijablu koja dijeli podatke u skupine. U Podacima joj postavi razinu Nominalna ili Ordinalna.');
    if(t.x&&!s.x.length)stop('Odaberi barem jedan prediktor.');
    const r={title,notes:[],tables:[],...ANALYSES[s.test](s,w,t)};
@@ -158,6 +182,7 @@ const StatIzvjestaj=(()=>{
  function spread(w,groups){
   try{const l=J.levene(groups.map(g=>g.x));return {bad:l.p<.05,text:'('+w.join('F('+l.df1+', '+l.df2+') = '+w.z(l.f),plain(w.p(l.p)))+')'};}catch{return null;}
  }
+ const SAME=note('info','Svaki redak mora biti ista osoba ili isti par.');
  const NOTSIG='Izostanak značajnosti nije dokaz da razlike ili povezanosti nema.';
  function two(s){
   const y=s.vars[s.y[0]],g=s.vars[s.g],all=split(y,g);if(all.groups.length<2)stop('Varijabla '+name(g)+' ima samo jednu skupinu s podacima.');
@@ -173,10 +198,10 @@ const StatIzvjestaj=(()=>{
  const groupChart=(s,q,axis,ranks)=>({kind:ranks||s.o.chart===1?'box':'means',groups:q.map(g=>({name:g.name,x:g.x})),axis});
  const paired=s=>{
   const v=s.y.map(i=>s.vars[i]),c=J.complete(v),notes=[];missing(notes,c.dropped);
-  if(c.rows.length<2)stop('Premalo redaka u kojima postoje obje vrijednosti.');
-  return {v,a:c.columns[0],b:c.columns[1],notes,groups:v.map((q,i)=>({name:q.name,x:c.columns[i]}))};
+  if(c.rows.length<2)stop('Premalo redaka u kojima postoje '+(v.length>2?'sve':'obje')+' vrijednosti.');
+  return {v,columns:c.columns,a:c.columns[0],b:c.columns[1],notes,groups:v.map((q,i)=>({name:q.name,x:c.columns[i]}))};
  };
- const pairList=(w,rows,q)=>{const hit=rows.filter(r=>r.p<.05);return hit.length?'Naknadne usporedbe upućuju na razliku između skupina: '+hit.map(r=>'„'+q[r.i].name+'” i „'+q[r.j].name+'” ('+w.p(r.p)+')').join(', ')+'.':'Naknadne usporedbe ne izdvajaju nijedan par skupina.';};
+ const pairList=(w,rows,q,what='skupina')=>{const hit=rows.filter(r=>r.p<.05);return hit.length?'Naknadne usporedbe upućuju na razliku između '+what+': '+hit.map(r=>'„'+q[r.i].name+'” i „'+q[r.j].name+'” ('+w.p(r.p)+')').join(', ')+'.':'Naknadne usporedbe ne izdvajaju nijedan par '+what+'.';};
 
  const ANALYSES={
   desc(s,w){
@@ -240,21 +265,56 @@ const StatIzvjestaj=(()=>{
    const q=paired(s),r=J.tPaired(q.a,q.b),diff=q.a.map((v,i)=>v-q.b[i]),stat=w.join(I('t')+'('+r.df+') = '+w.z(r.t),w.p(r.p),I('d')+' = '+w.z(r.d),w.ci(r.dCi));
    return {tables:[groupTable(w,q.groups),table('t test za uparene podatke',['t','df','p','Razlika M','95 % CI razlike','d'],[[cell(r.t,w.z(r.t)),cell(r.df,w.df(r.df)),cell(r.p,w.pCell(r.p)),cell(r.diff,w.n(r.diff)),w.n(r.ci[0])+' do '+w.n(r.ci[1]),cell(r.d,w.z(r.d))]],'Razlika je „'+q.v[0].name+'” minus „'+q.v[1].name+'”; d je standardiziran prema SD razlika.')],
     sentence:['Vrijednosti '+name(q.v[0])+' '+spell(w,q.a)+' i '+name(q.v[1])+' '+spell(w,q.b)+(r.p<.05?' statistički se značajno razlikuju, ':' ne razlikuju se statistički značajno, ')+stat+'.'],brief:plain(stat),
-    notes:[...normality(w,[{name:'razlike',x:diff}],'u razlikama parova','wx'),...ordinal(q.v,'wx'),...(r.p<.05?[]:[note('info',NOTSIG)]),sizeNote('d',r.d,D),note('info','Svaki redak mora biti ista osoba ili isti par.'),...q.notes,SIDES],chart:groupChart(s,q.groups,'')};
+    notes:[...normality(w,[{name:'razlike',x:diff}],'u razlikama parova','wx'),...ordinal(q.v,'wx'),...(r.p<.05?[]:[note('info',NOTSIG)]),sizeNote('d',r.d,D),SAME,...q.notes,SIDES],chart:groupChart(s,q.groups,'')};
   },
   anova(s,w){
    const q=many(s),x=q.groups.map(g=>g.x);if(x.some(g=>g.length<2))stop('Svaka skupina treba najmanje dvije vrijednosti.');
    const a=J.anova(x),l=spread(w,q.groups),welch=!s.o.equal&&a.welch,u=welch||{f:a.f,df1:a.df1,df2:a.df2,p:a.p},post=q.groups.length>2?J.posthoc(x,!welch):[],pick=(v,k)=>cell(v,w.n(v,k));
-   const stat=w.join(I('F')+'('+u.df1+', '+w.df(u.df2)+') = '+w.z(u.f),w.p(u.p),'\u03b7² = '+w.unit(a.eta2)),notes=normality(w,q.groups,'u skupinama','kw');
+   const stat=w.join(I('F')+'('+w.dfs(u.df1,u.df2)+') = '+w.z(u.f),w.p(u.p),'\u03b7² = '+w.unit(a.eta2)),notes=normality(w,q.groups,'u skupinama','kw');
    if(l)notes.push(l.bad?note('warn','Varijance skupina izgledaju nejednako, Levene '+l.text+'. '+(welch?'Welchova inačica i Games-Howell to uzimaju u obzir.':'Navedi Welchovu inačicu: isključi „Jednake varijance”.')):note('ok','Leveneov test ne pokazuje razliku varijanci '+l.text+'.'));
    if(!s.o.equal&&!a.welch)notes.push(note('warn','Welchova inačica ne postoji jer jedna skupina nema raspršenje. Prikazana je obična ANOVA.'));
    const rows=[['Između skupina',pick(a.between),cell(a.df1,String(a.df1)),pick(a.ms1),cell(a.f,w.z(a.f)),cell(a.p,w.pCell(a.p))],['Unutar skupina',pick(a.within),cell(a.df2,String(a.df2)),pick(a.ms),'','']];
-   const tables=[groupTable(w,q.groups),table('ANOVA',['Izvor','SS','df','MS','F','p'],rows,'\u03b7² = '+w.unit(a.eta2)+', \u03c9² = '+w.unit(a.omega2)+(a.welch?'. Welch: '+w.join('F('+a.welch.df1+', '+w.df(a.welch.df2)+') = '+w.z(a.welch.f),plain(w.p(a.welch.p))):'')+'.')];
+   const tables=[groupTable(w,q.groups),table('ANOVA',['Izvor','SS','df','MS','F','p'],rows,'\u03b7² = '+w.unit(a.eta2)+', \u03c9² = '+w.unit(a.omega2)+(a.welch?'. Welch: '+w.join('F('+w.dfs(a.welch.df1,a.welch.df2)+') = '+w.z(a.welch.f),plain(w.p(a.welch.p))):'')+'.')];
    if(post.length)tables.push(table('Naknadne usporedbe ('+(welch?'Games-Howell':'Tukey-Kramer')+')',['Par','Razlika M','95 % CI razlike','p'],post.map(r=>[q.groups[r.i].name+' / '+q.groups[r.j].name,pick(r.diff),w.n(r.ci[0])+' do '+w.n(r.ci[1]),cell(r.p,w.pCell(r.p))]),'p i intervali prilagođeni su broju usporedbi.'));
    const sentence=['Prosjeci varijable '+name(q.y)+(u.p<.05?' statistički se značajno razlikuju':' ne razlikuju se statistički značajno')+' među skupinama varijable '+name(q.g)+', '+stat+(welch?' (Welchova ANOVA)':'')+'.'];
    if(post.length&&u.p<.05)sentence.push(pairList(w,post,q.groups));
    if(post.length&&u.p>=.05&&post.some(r=>r.p<.05))notes.push(note('info','Ukupni test nije značajan iako jedna usporedba jest. Oslanjaj se na ukupni test.'));
    return {tables,sentence,brief:plain(stat),notes:[...notes,...ordinal([q.y],'kw'),...(u.p<.05?[]:[note('info',NOTSIG)]),sizeNote('η²',a.eta2,ETA),...q.notes,SIDES],chart:groupChart(s,q.groups,q.y.name)};
+  },
+  rm(s,w){
+   const q=paired(s),r=J.rmAnova(q.columns),free=!s.o.equal,m=r.mauchly,ssn=(v,k)=>cell(v,w.n(v,k)),d1=free?r.df1*r.gg:r.df1,d2=free?r.df2*r.gg:r.df2,p=free?r.pGG:r.p;
+   // Two measurements that differ by a constant have no t test, so the pairs are left out.
+   const post=(()=>{try{return J.rmPairs(q.columns);}catch{return [];}})(),notes=normality(w,q.groups,'u mjerenjima','fr');
+   const stat=w.join(I('F')+'('+w.dfs(d1,d2)+') = '+w.z(r.f),w.p(p),'parcijalna \u03b7² = '+w.unit(r.eta2p));
+   if(!m)notes.push(note('warn','Sferičnost se ne može provjeriti jer je premalo osoba. '+(free?'Korekcija to ublažava.':'Navedi Greenhouse-Geisserovu korekciju: isključi „Sferičnost”.')));
+   else{const t='('+w.join('W = '+w.unit(m.w),plain(w.p(m.p)))+')';notes.push(m.p<.05?note('warn','Sferičnost izgleda narušena, Mauchly '+t+'. '+(free?'Greenhouse-Geisserova korekcija to uzima u obzir.':'Navedi Greenhouse-Geisserovu korekciju: isključi „Sferičnost”.')):note('ok','Mauchlyjev test ne pokazuje narušenu sferičnost '+t+'. S malo osoba taj je test slab.'));}
+   const tables=[table('Opis mjerenja',['Mjerenje','n','M','SD','Medijan','95 % CI za M'],q.groups.map(g=>statRow(w,g.name,g.x))),table('ANOVA za ponovljena mjerenja',['Izvor','SS','df','MS','F','p'],[
+    ['Mjerenje',ssn(r.between),cell(r.df1,String(r.df1)),ssn(r.ms1),cell(r.f,w.z(r.f)),cell(r.p,w.pCell(r.p))],
+    ['Greenhouse-Geisser',ssn(r.between),cell(r.df1*r.gg,w.df(r.df1*r.gg)),ssn(r.ms1/r.gg),cell(r.f,w.z(r.f)),cell(r.pGG,w.pCell(r.pGG))],
+    ['Huynh-Feldt',ssn(r.between),cell(r.df1*r.hf,w.df(r.df1*r.hf)),ssn(r.ms1/r.hf),cell(r.f,w.z(r.f)),cell(r.pHF,w.pCell(r.pHF))],
+    ['Pogreška',ssn(r.error),cell(r.df2,String(r.df2)),ssn(r.ms),'','']],'Parcijalna \u03b7² = '+w.unit(r.eta2p)+', opća \u03b7² = '+w.unit(r.eta2g)+'. \u03b5: Greenhouse-Geisser '+w.unit(r.gg)+', Huynh-Feldt '+w.unit(r.hf)+'.')];
+   if(post.length)tables.push(table('Naknadne usporedbe (upareni t testovi, Holm)',['Par','Razlika M','t','df','p'],post.map(k=>[q.groups[k.i].name+' / '+q.groups[k.j].name,ssn(k.diff),cell(k.t,w.z(k.t)),cell(k.df,String(k.df)),cell(k.p,w.pCell(k.p))]),'p je prilagođen broju usporedbi.'));
+   const sentence=['Prosjeci '+q.v.length+' mjerenja ('+q.v.map(name).join(', ')+')'+(p<.05?' statistički se značajno razlikuju, ':' ne razlikuju se statistički značajno, ')+stat+(free?' (Greenhouse-Geisserova korekcija)':'')+'.'];if(post.length&&p<.05)sentence.push(pairList(w,post,q.groups,'mjerenja'));
+   return {tables,sentence,brief:plain(stat),notes:[...notes,...ordinal(q.v,'fr'),...(p<.05?[]:[note('info',NOTSIG)]),SAME,...q.notes,SIDES],chart:groupChart(s,q.groups,'')};
+  },
+  fr(s,w){
+   const q=paired(s),r=J.friedman(q.columns),stat=w.join('\u03c7²('+r.df+') = '+w.z(r.q),w.p(r.p),I('W')+' = '+w.unit(r.w));
+   const tables=[table('Rangovi',['Mjerenje','n','Medijan','Prosječni rang'],q.groups.map((g,i)=>[g.name,cell(r.n,String(r.n)),cell(J.median(g.x),w.n(J.median(g.x))),cell(r.ranks[i],w.n(r.ranks[i]))])),
+    table('Friedmanov test',['\u03c7²','df','p','Kendallov W'],[[cell(r.q,w.z(r.q)),cell(r.df,String(r.df)),cell(r.p,w.pCell(r.p)),cell(r.w,w.unit(r.w))]]),
+    table('Naknadne usporedbe (Wilcoxon, Holm)',['Par','W','r','p'],r.pairs.map(k=>[q.groups[k.i].name+' / '+q.groups[k.j].name,cell(k.w,w.n(k.w,1)),cell(k.r,w.unit(k.r)),cell(k.p,w.pCell(k.p))]),'p je prilagođen broju usporedbi.')];
+   const sentence=['Rangovi '+q.v.length+' mjerenja ('+q.v.map(name).join(', ')+')'+(r.p<.05?' statistički se značajno razlikuju, ':' ne razlikuju se statistički značajno, ')+stat+' (Friedmanov test).'];if(r.p<.05)sentence.push(pairList(w,r.pairs,q.groups,'mjerenja'));
+   return {tables,sentence,brief:plain(stat),notes:[note('info','p je približan (hi-kvadrat razdioba).'),...(r.n<10?[note('warn','Vrlo malo osoba ('+r.n+'), pa je približni p grub.')]:[]),...(r.p<.05?[]:[note('info',NOTSIG)]),sizeNote('W',r.w,R),SAME,...q.notes,SIDES],chart:groupChart(s,q.groups,'',true)};
+  },
+  mn(s,w){
+   const q=paired(s),t=q.columns.map((c,i)=>c.map(v=>label(q.v[i],v))),cats=[...new Set([...new Set(q.a)].sort((a,b)=>a-b).map(v=>label(q.v[0],v)).concat(t[1]))];
+   if(cats.length!==2)stop('Obje varijable moraju imati iste dvije kategorije (npr. Da i Ne).');
+   const n=cats.map(a=>cats.map(b=>t[0].filter((v,i)=>v===a&&t[1][i]===b).length)),[[a,b],[c,d]]=n,N=a+b+c+d;if(!(b+c))stop('Nitko nije promijenio kategoriju, pa se test ne može izračunati.');
+   const r=J.mcnemar(b,c),share=[(a+b)/N,(a+c)/N].map(v=>w.n(v*100,1)+' %'),k=v=>cell(v,String(v)),stat=w.join(I('N')+' = '+N,w.p(r.p),r.odds?'omjer izgleda = '+w.n(r.odds.value):'',r.odds?w.ci(r.odds.ci):'');
+   return {tables:[table('Prvo i drugo mjerenje',[q.v[0].name+' / '+q.v[1].name,...cats,'Ukupno'],[...n.map((x,i)=>[cats[i],k(x[0]),k(x[1]),k(x[0]+x[1])]),['Ukupno',k(a+c),k(b+d),k(N)]],'Redci su prvo mjerenje, a stupci drugo.'),
+     table('McNemarov test',['','χ²','df','p'],[['Točan test (binomni)','','',cell(r.p,w.pCell(r.p))],['S korekcijom neprekidnosti',cell(r.chi,w.z(r.chi)),cell(1,'1'),cell(r.pChi,w.pCell(r.pChi))]],'Promijenilo se: '+cats[0]+' u '+cats[1]+' '+b+', '+cats[1]+' u '+cats[0]+' '+c+(r.odds?'. Omjer izgleda = '+w.n(r.odds.value)+', '+w.ci(r.odds.ci):'')+'.')],
+    sentence:['Udio kategorije „'+cats[0]+'” '+(r.p<.05?'statistički se značajno promijenio':'nije se statistički značajno promijenio')+' između '+name(q.v[0])+' ('+share[0]+') i '+name(q.v[1])+' ('+share[1]+'), McNemarov točan test, '+stat+'.'],brief:plain('McNemar: '+stat),
+    notes:[note('info','Test gleda samo osobe koje su promijenile kategoriju ('+(b+c)+' od '+N+').'),...(b+c<6?[note('warn','S manje od šest promjena točan test ne može dati p manji od 0,05.')]:[]),...(r.p<.05?[]:[note('info','Izostanak značajnosti nije dokaz da promjene nema.')]),SAME,...q.notes,SIDES],
+    chart:{kind:'cross',rows:q.v.map(v=>v.name),cols:cats,t:[[a+b,c+d],[a+c,b+d]],share:true,axis:'',legend:''}};
   },
   mw(s,w){
    const q=two(s),r=J.mannWhitney(q.a.x,q.b.x),stat=w.join(I('U')+' = '+w.n(r.u,1).replace(/[.,]0$/,''),r.exact?'':I('z')+' = '+w.z(r.z),w.p(r.p),I('r')+' = '+w.unit(r.r));
@@ -385,9 +445,9 @@ const StatIzvjestaj=(()=>{
  const GUIDE={q:'Što želiš saznati?',a:[
   ['Kako izgledaju moji podaci',{q:'Kakva je varijabla?',a:[['Broj (dob, bodovi, sati)',R_('desc','Prosjek, raspršenje, medijan i histogram opisuju jednu ili više brojčanih varijabli.')],['Kategorija ili ocjena (spol, smjer, slaganje 1 do 5)',R_('freq','Za kategorije se navode frekvencije i postoci.')],['Zanima me je li raspodjela normalna',R_('norm','Shapiro-Wilkov test uz Q-Q dijagram. Odluku ne donosi samo na temelju p.')]]}],
   ['Razlikuju li se skupine ili mjerenja',{q:'Što uspoređuješ?',a:[
-   ['Broj, i podaci su otprilike pravilno raspoređeni',{q:'Koje vrijednosti uspoređuješ?',a:[['Jednu skupinu s poznatom vrijednošću',R_('t1','Uspoređuje prosjek uzorka s vrijednošću koju zadaš, npr. s normom.')],['Dvije skupine različitih ljudi',R_('t2','Uspoređuje prosjeke dviju nezavisnih skupina. Uz nejednake varijance koristi Welchovu inačicu.')],['Iste ljude u dva mjerenja (prije i poslije)',R_('tp','Računa razliku za svaku osobu, pa je osjetljiviji od testa za nezavisne skupine.')],['Tri ili više skupina različitih ljudi',R_('anova','Jedan test za sve skupine, a zatim naknadne usporedbe parova. Niz t testova povećava vjerojatnost lažnog nalaza.')],['Iste ljude u tri ili više mjerenja',R_(null,'Za to služe ANOVA ponovljenih mjerenja i Friedmanov test. Studio ih zasad nema.')]]}],
-   ['Ocjene, poredak ili broj s vrlo nepravilnom raspodjelom',{q:'Koje vrijednosti uspoređuješ?',a:[['Dvije skupine različitih ljudi',R_('mw','Uspoređuje rangove dviju nezavisnih skupina.')],['Iste ljude u dva mjerenja',R_('wx','Uspoređuje rangove razlika istih osoba.')],['Tri ili više skupina različitih ljudi',R_('kw','Uspoređuje rangove više skupina, a zatim parove Dunnovim testom.')],['Iste ljude u tri ili više mjerenja',R_(null,'Za to služi Friedmanov test. Studio ga zasad nema.')]]}],
-   ['Kategoriju (npr. prolaz ili pad)',{q:'Jesu li to različiti ljudi?',a:[['Da, svaka je osoba samo u jednoj skupini',R_('chi','Uspoređuje opažene i očekivane frekvencije. Za tablicu 2 × 2 s malo podataka daje i Fisherov točan test.')],['Ne, iste osobe dvaput',R_(null,'Za to služi McNemarov test. Studio ga zasad nema.')]]}]]}],
+   ['Broj, i podaci su otprilike pravilno raspoređeni',{q:'Koje vrijednosti uspoređuješ?',a:[['Jednu skupinu s poznatom vrijednošću',R_('t1','Uspoređuje prosjek uzorka s vrijednošću koju zadaš, npr. s normom.')],['Dvije skupine različitih ljudi',R_('t2','Uspoređuje prosjeke dviju nezavisnih skupina. Uz nejednake varijance koristi Welchovu inačicu.')],['Iste ljude u dva mjerenja (prije i poslije)',R_('tp','Računa razliku za svaku osobu, pa je osjetljiviji od testa za nezavisne skupine.')],['Tri ili više skupina različitih ljudi',R_('anova','Jedan test za sve skupine, a zatim naknadne usporedbe parova. Niz t testova povećava vjerojatnost lažnog nalaza.')],['Iste ljude u tri ili više mjerenja',R_('rm','Uspoređuje prosjeke istih osoba u svim mjerenjima. Ako je sferičnost narušena, koristi Greenhouse-Geisserovu korekciju.')]]}],
+   ['Ocjene, poredak ili broj s vrlo nepravilnom raspodjelom',{q:'Koje vrijednosti uspoređuješ?',a:[['Dvije skupine različitih ljudi',R_('mw','Uspoređuje rangove dviju nezavisnih skupina.')],['Iste ljude u dva mjerenja',R_('wx','Uspoređuje rangove razlika istih osoba.')],['Tri ili više skupina različitih ljudi',R_('kw','Uspoređuje rangove više skupina, a zatim parove Dunnovim testom.')],['Iste ljude u tri ili više mjerenja',R_('fr','Uspoređuje rangove mjerenja unutar svake osobe, a zatim parove Wilcoxonovim testom.')]]}],
+   ['Kategoriju (npr. prolaz ili pad)',{q:'Jesu li to različiti ljudi?',a:[['Da, svaka je osoba samo u jednoj skupini',R_('chi','Uspoređuje opažene i očekivane frekvencije. Za tablicu 2 × 2 s malo podataka daje i Fisherov točan test.')],['Ne, iste osobe dvaput (dvije kategorije)',R_('mn','Gleda koliko je osoba promijenilo kategoriju u jednom i u drugom smjeru. Kategorije moraju biti iste u oba mjerenja.')]]}]]}],
   ['Jesu li dvije varijable povezane',{q:'Kakve su varijable?',a:[['Obje su brojevi i odnos je otprilike pravocrtan',R_('corr','Pearsonov r mjeri smjer i jačinu pravocrtne povezanosti.',{method:0})],['Barem jedna je ocjena ili poredak, ili odnos nije pravac',R_('corr','Spearmanov ρ koristi rangove, pa traži samo da veza stalno raste ili stalno pada.',{method:1})],['Obje su kategorije',R_('chi','Provjerava ovise li kategorije jedne varijable o kategorijama druge.')]]}],
   ['Mogu li jednu varijablu procijeniti iz drugih',{q:'Kakva je varijabla koju procjenjuješ?',a:[['Broj',R_('reg','Linearna regresija s jednim ili više prediktora; prediktor može biti i kategorija.')],['Kategorija (npr. prolaz ili pad)',R_(null,'Za to služi logistička regresija. Studio je zasad nema.')]]}],
   ['Je li moja ljestvica (upitnik) pouzdana',R_('alpha','Cronbachova alfa pokazuje koliko su odgovori na čestice međusobno usklađeni. Obrnuto postavljene čestice prvo okreni.')]
