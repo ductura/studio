@@ -73,8 +73,10 @@ const PySucelje=(()=>{
   const TREBA={sql:['sql'],python:['python','paketi']};
   async function osvjezi(){
    const j=PyPokretac.jezik(datoteka().name),popis=TREBA[j];
-   if(!popis){ima=true;provjeren=j;dodatak.hidden=true;dodatak.replaceChildren();gumbi();return;}
+   if(!popis){ima=true;provjeren=j;dodatak.hidden=true;if(!prijenos)dodatak.replaceChildren();gumbi();return;}
    if(provjeren!==j){ima=false;gumbi();}// dok se ne zna je li dodatak na uređaju, pokretanje se ne nudi
+   if(prijenos){dodatak.hidden=false;return;}// napredak preuzimanja ostaje i nakon preimenovanja datoteke
+   if(!ima){dodatak.hidden=false;dodatak.replaceChildren();el('small','Provjeravam dodatak…',dodatak);}
    const na=[];for(const k of popis){let x=false;try{x=await PyDodaci.preuzeto(k);}catch{}na.push(x);}
    if(ugasen||prijenos||PyPokretac.jezik(datoteka().name)!==j)return;
    ima=na[0];provjeren=j;dodatak.hidden=false;dodatak.replaceChildren();

@@ -156,8 +156,17 @@ try {
     await kod.waitFor();
     const zadnje = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
     await page.waitForFunction(() => window.provjera); assert.ok(await gumb('Pokreni').isDisabled(), 'dok provjera traje');
+    assert.equal(await page.locator('.pyDodatak').innerText(), 'Provjeravam dodatak…');
     await page.evaluate(() => { window.pusti(); delete caches.has; }); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
     assert.ok(await gumb('Pokreni').isDisabled(), 'za .py bez dodatka se ne nudi pokretanje');
+    // Preuzimanje koje traje vidi se i nakon preimenovanja u .js i natrag.
+    const naziv = page.getByLabel('Naziv datoteke', { exact: true }), prije = await naziv.inputValue();
+    await page.evaluate(() => { window.pravi = window.fetch; window.fetch = (u, o) => (/dodaci/.test(String(u)) ? new Promise((_, no) => { o.signal.addEventListener('abort', () => no(Error('prekid'))); }) : window.pravi(u, o)); });
+    await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).click(); await gumb('Odustani').waitFor();
+    await naziv.fill('a.js'); await gumb('Odustani').waitFor({ state: 'hidden' }); assert.ok(await gumb('Pokreni').isEnabled());
+    await naziv.fill(prije); await gumb('Odustani').waitFor(); assert.ok(await page.locator('.pyDodatak progress').isVisible());
+    await gumb('Odustani').click(); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
+    assert.match(await stanje.innerText(), /prekinuto/); await page.evaluate(() => { window.fetch = window.pravi; });
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(100); };
 
     // Otvaranje tuđeg ili spremljenog koda nikad ne pokreće ništa.
