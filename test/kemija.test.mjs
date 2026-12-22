@@ -89,6 +89,17 @@ test('izjednačavanje: tražene pogreške dobivaju poruku', () => {
   assert.equal(F.balance('H2 + O2 -> H2O').typed ?? 'none', 'none');
 });
 
+test('zapis naboja i hidrata s tipkovnice: Fe+2, SO4-2, CuSO4.5H2O', () => {
+  for (const [t, f, q] of [['Fe+2', 'Fe²⁺', 2], ['SO4-2', 'SO₄²⁻', -2], ['Cr2O7-2', 'Cr₂O₇²⁻', -2]]) { const s = F.species(t); assert.equal(F.plain(s.rich), f, t); assert.equal(s.charge, q, t); }
+  assert.equal(F.plain(F.balance('Fe+2 + Cl2 -> Fe+3 + Cl-').rich), '2 Fe²⁺ + Cl₂ → 2 Fe³⁺ + 2 Cl⁻');
+  assert.equal(F.plain(F.balance('Fe+2+Ce+4 -> Fe+3+Ce+3').rich), 'Fe²⁺ + Ce⁴⁺ → Fe³⁺ + Ce³⁺');
+  // Plus ispred koeficijenta i dalje razdvaja tvari.
+  assert.equal(F.plain(F.balance('Na+2 H2O -> NaOH + H2').rich), '2 Na + 2 H₂O → 2 NaOH + H₂');
+  // CuSO4·5H2O: 249,68 g/mol. Točka unutar formule bez vode i dalje je pogreška.
+  near(F.molar(F.species('CuSO4.5H2O').counts), 249.68, 0.01, 'hidrat');
+  assert.throws(() => F.species('Fe1.5O'));
+});
+
 test('polureakcije: permanganat s peroksidom u kiselom i sulfitom u lužnatom (Harris)', () => {
   const a = F.redox('MnO4^- -> Mn^2+', 'H2O2 -> O2', false), b = F.redox('MnO4^- -> MnO2', 'SO3^2- -> SO4^2-', true);
   assert.equal(F.plain(a.rich), '2 MnO₄⁻ + 5 H₂O₂ + 6 H⁺ → 2 Mn²⁺ + 5 O₂ + 8 H₂O');

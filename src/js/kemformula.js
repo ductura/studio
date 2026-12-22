@@ -60,10 +60,13 @@ function species(input){
  if(c0){coef=c0[2]?Number(c0[1])/Number(c0[2]):Number(c0[1]+(c0[3]?'.'+c0[3]:''));if(!(coef>0&&coef<1e6))fail('Koeficijent ispred formule nije moguć.');s=s.slice(c0[0].length);}
  if(/^e(\^?-)?$/.test(s))return {counts:{},charge:-1,rich:'e^{−}',state:'',coef,key:'e|-1',note};
  let state='';const st=/\s*\((s|l|g|aq)\)$/.exec(s);if(st){state=st[1];s=s.slice(0,st.index);}
- s=s.replace(/\s+/g,'');
+ // A full stop before the water of a hydrate is the dot that a keyboard has.
+ s=s.replace(/\s+/g,'').replace(/\.(?=\d*H2O$)/,'·');
  let charge=0,m;
  if(m=/\^?[({](\d*)([+-])[)}]$/.exec(s)||/\^(\d*)([+-])$/.exec(s)){charge=Number(m[1]||1)*(m[2]==='+'?1:-1);s=s.slice(0,m.index);}
  else if(m=/\^([+-])(\d*)$/.exec(s)){charge=Number(m[2]||1)*(m[1]==='+'?1:-1);s=s.slice(0,m.index);}
+ // Fe+2 and SO4-2: the sign before the number leaves nothing to guess.
+ else if(m=/([+-])([1-9])$/.exec(s)){charge=Number(m[2])*(m[1]==='+'?1:-1);s=s.slice(0,m.index);}
  else if(m=/([+-]+)$/.exec(s)){
   const q=m[1][0]==='+'?1:-1;if(new Set(m[1]).size>1)fail('Naboj „'+m[1]+'” nije jasan.');s=s.slice(0,m.index);
   const d=/\d+$/.exec(s)?.[0]||'',body=s.slice(0,s.length-d.length);
@@ -102,7 +105,7 @@ function sides(text){
   if(s[i]!=='+')continue;
   const before=s.slice(from,i),after=s.slice(i+1),rest=after.trimStart();
   const glued=before.trim()&&!/\s$/.test(before);
-  if(glued&&(/\^[({]?\d*$/.test(before)||!rest||/^[+)}]/.test(rest)||/^\((s|l|g|aq)\)/.test(rest)))continue;
+  if(glued&&(/\^[({]?\d*$/.test(before)||!rest||/^[+)}]/.test(rest)||/^\((s|l|g|aq)\)/.test(rest)||/^[1-9](?=\s*(\+|$|\((s|l|g|aq)\)))/.test(after)))continue;
   out.push(before);from=i+1;
  }
  out.push(s.slice(from));

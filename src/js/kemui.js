@@ -198,8 +198,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   el('small',q.mode?'Upiši samo tvari kojima se mijenja oksidacijski broj. H₂O, H⁺ ili OH⁻ i elektrone dodaje Studio.':'Naboj piši iza znaka ^, npr. SO4^2-. Agregacijsko stanje, npr. (aq), nije obvezno.',panel);
   const e=solved(s);if(!e.ok){trouble('Jednadžba nije izjednačena',e.error);if(e.many)button(line(panel),'Prijeđi na polureakcije',()=>{q.mode=1;q.a=q.a||EQUATIONS[4][1].a;q.b=q.b||EQUATIONS[4][1].b;q.given=[];save('Dvije polureakcije');});return;}
   big(e.rich);
-  if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Ako si mislio drukčije, naboj odvoji znakom ^.',panel);
-  if(e.typed)el('p',{ok:'Tvoji koeficijenti su točni.',multiple:'Omjer tvojih koeficijenata je točan, ali nisu najmanji.',wrong:'Tvoji koeficijenti nisu točni; gore je izjednačena jednadžba.'}[e.typed],panel,e.typed==='wrong'?'kemWrong':'kemRight');
+  if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Za drukčije čitanje naboj odvoji znakom ^.',panel);
+  if(e.typed)el('p',{ok:'Tvoji koeficijenti su točni.',multiple:'Omjer tvojih koeficijenata je točan, ali to nisu najmanji cijeli brojevi.',wrong:'Tvoji koeficijenti nisu točni; gore je izjednačena jednadžba.'}[e.typed],panel,e.typed==='wrong'?'kemWrong':'kemRight');
   el('h3','Količine',panel);const box=line(panel,'sigEdit10');
   e.left.forEach((x,i)=>{
    const g=q.given[i]||given(),name=plain(x.rich),put=o=>{while(q.given.length<=i)q.given.push(given());Object.assign(q.given[i],o);save('Količina: '+name);};
