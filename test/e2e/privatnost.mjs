@@ -35,7 +35,7 @@ try {
     await page.evaluate('privatnost12()');
     await page.waitForTimeout(300);
     const text = await page.locator('#dialog').innerText();
-    for (const w of ['ductura.skice.v1', 'Paket za Ducturu', 'Šifrirana kopija', 'ništa na mrežu']) assert.ok(text.includes(w), 'Privatnost ne sadrži: ' + w);
+    for (const w of ['ductura.skice.v1', 'Paket za Ducturu', 'Šifrirana kopija', 'ni telemetrije', 'datoteke aplikacije', 'nakon ručnog uparivanja']) assert.ok(text.includes(w), 'Privatnost ne sadrži: ' + w);
     await page.screenshot({ path: join(out, `privatnost_${name}.png`) });
     await page.getByRole('button', { name: 'O aplikaciji' }).click();
     await page.waitForTimeout(300);

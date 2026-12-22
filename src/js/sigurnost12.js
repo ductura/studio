@@ -1,9 +1,14 @@
 'use strict';
 // Privatnost, brisanje svih podataka i "O aplikaciji" (P-074, P-084, P-085).
-// Sve je lokalno: ništa se ne šalje na mrežu. Popis pohrana i izvoza ovdje je jedini izvor teksta
-// za stranicu "Privatnost" i docs/PRIVATNOST.md (test/sigurnost.test.mjs ih drži usklađenima).
+// Tekst o prijenosu, pohrani i izvozu dijele aplikacija i docs/PRIVATNOST.md.
+// test/sigurnost.test.mjs provjerava usklađenost.
 const Privatnost12=(()=>{
  const VERSION='12.0.0-dev';
+ const dataFlow=[
+   'Studio nema korisničkih računa, praćenja ni telemetrije. Rad i njegova povijest ostaju na uređaju dok ih sam ne odlučiš prenijeti.',
+   'Kad Studio otvoriš preko weba, preglednik može preuzeti datoteke aplikacije, uključujući fontove, s iste web-adrese. To nije prijenos sadržaja rada.',
+   'Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije.'
+ ];
  const stores=[
    ['IndexedDB ductura.skice.v1','Bilješke, skice, platna, povijest izmjena, obrisani dijelovi, komentari mentora i uvezene datoteke (u bazi radova).'],
    ['IndexedDB ductura.skice.v1.recovery.v11','Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB).'],
@@ -43,20 +48,20 @@ const Privatnost12=(()=>{
    try{const regs=await navigator.serviceWorker?.getRegistrations?.();for(const r of regs||[])await r.unregister();}catch{}
    return result;
  }
- return {VERSION,stores,exports,fonts,ownLicence,wipe};
+ return {VERSION,dataFlow,stores,exports,fonts,ownLicence,wipe};
 })();
 if(typeof module!=='undefined')module.exports=Privatnost12;
 
 function privatnost12(){
  const box=modal('Privatnost','privatnost12');
- el('p','Studio radi samo na ovom uređaju. Nema računa, praćenja ni telemetrije, a aplikacija ne šalje ništa na mrežu. Između uređaja i u Ducturu sadržaj putuje samo kao datoteka koju sam spremiš i preneseš.',box);
+ for(const text of Privatnost12.dataFlow)el('p',text,box);
  el('strong','Što se sprema i gdje',box);
  for(const [name,text] of Privatnost12.stores){const row=el('div','',box,'priv12');el('strong',name,row);el('small',text,row);}
  el('strong','Što ide u koji izvoz',box);
  for(const [name,text] of Privatnost12.exports){const row=el('div','',box,'priv12');el('strong',name,row);el('small',text,row);}
  el('small','Izvoz može sadržavati imena (u komentarima i mentorstvu) i nazive vanjskih datoteka. Prije slanja pregledaj što šalješ.',box);
  el('strong','Brisanje',box);
- el('small','Sve se može izbrisati jednom radnjom. Aplikacija nema poslužitelj, pa se izbrisano ne može vratiti.',box);
+ el('small','Prije brisanja zatvori ostale kartice Studija. Nakon ponovnog učitavanja provjeri jesu li podaci uklonjeni. Ranije izvezene kopije i sadržaj koji si prenio na drugi uređaj ili u Ducturu brišu se odvojeno.',box);
  const actions=el('div','',box,'priv12Actions');
  btn('Obriši sve podatke na ovom uređaju',obrisi12,'minor',actions);
  btn('O aplikaciji',onama12,'minor',actions);

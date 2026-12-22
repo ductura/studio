@@ -6,14 +6,11 @@ export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const out = join(root, 'test', 'e2e', 'out');
 export const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 export const baseline = pathToFileURL(join(root, 'baseline', 'Ductura-Studio-v11.html')).href;
-export async function launch() {
-  const { chromium } = await import('playwright');
-  return chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-}
+export { launch, obavijestMotora, PREGLEDNIK } from './preglednik.mjs';
 export async function serve(port) {
   const { createServer } = await import('node:http');
   const { readFile } = await import('node:fs/promises');
-  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain', '.woff2': 'font/woff2' };
   const base = join(root, 'dist', 'app');
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -22,7 +19,7 @@ export async function serve(port) {
     catch { res.writeHead(404).end('nema'); }
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { url: `http://127.0.0.1:${server.address().port}/`, stop: () => server.close() };
+  return { url: `http://127.0.0.1:${server.address().port}/`, stop: () => { server.close(); server.closeAllConnections(); } };
 }
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Izvršava se u stranici: sintetički rad s n poteza po 47 točaka (kao rad s 4.668 poteza i 218.301 točkom).

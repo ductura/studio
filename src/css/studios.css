@@ -180,7 +180,7 @@
 .itemView canvas.orbit:active{cursor:grabbing}
 #contents .itemCaption{line-height:1.45;text-align:center;margin:10px 0 8px}
 #contents .itemCaption:empty,#contents .deskAlert:empty{display:none}
-#contents .deskAlert{color:#f6bf8c}
+#contents .deskAlert,#contents .stlWarn{color:#f6bf8c}
 .deskForm{display:flex;flex-direction:column;gap:11px}
 #contents label.deskLabel{display:flex;align-items:stretch;flex-direction:column;gap:5px;font-size:13px;color:var(--c-c3c4c6);padding:0}
 #contents .deskLabel input:not([type=range]),#contents .deskLabel select{font:16px DM,sans-serif;background:var(--c-111214);border:1px solid var(--white-22);border-radius:10px;color:var(--text);padding:0 11px;min-height:40px;width:100%;min-width:0;user-select:text;-webkit-user-select:text}
