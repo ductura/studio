@@ -93,11 +93,13 @@ var Pristup13=(()=>{
   if(!bioOtvoren){const a=document.activeElement;pokretac=a&&a!==document.body?a:null;}
   const r=izvorni.apply(this,arguments);
   // Sadržaj se gradi nakon povratka iz modal(); fokus ide na naslov čim je gotov.
-  const korak=(dlg.__korak=(dlg.__korak||0)+1);
+  // Na sporom uređaju sličica zna kasniti: ako je korisnik dotad tipkovnicom već otišao dalje, fokus mu se ne otima.
+  const korak=(dlg.__korak=(dlg.__korak||0)+1);let polazni=null;
+  queueMicrotask(()=>{polazni=document.activeElement;});
   requestAnimationFrame(()=>{
    if(dlg.__korak!==korak||!dlg.open)return;
    const a=document.activeElement;
-   if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren)naslov.focus({preventScroll:true});
+   if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren&&a===polazni)naslov.focus({preventScroll:true});
   });
   return r;
  });
