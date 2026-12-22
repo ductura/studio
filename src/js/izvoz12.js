@@ -311,7 +311,7 @@ function izvoz12(d=doc){
    const drawn=selected.map(r=>r.whole).filter(Boolean);whole.replaceChildren();whole.hidden=!drawn.length;
    if(drawn.length){
      el('strong','Uz sliku dijagrama ide i cijeli zapis',whole);
-     el('p','Primatelj uz sliku dobiva sve što je upisano u dijagram: nazive, godine i veze.'+(drawn.some(w=>w.part)?' To vrijedi i za dio velikog dijagrama: idu i nazivi koji se na odabranoj slici ne vide.':''),whole);
+     el('p','Primatelj uz sliku dobiva sve što je upisano u dijagram: nazive, godine i veze'+(trim.checked?', osim izostavljenog':'')+'.'+(drawn.some(w=>w.part)?' To vrijedi i za dio velikog dijagrama: idu i nazivi koji se na odabranoj slici ne vide.':''),whole);
      if(drawn.some(w=>w.people))el('p','U genogramu i ekomapi ne smiju biti prava imena korisnika ni podaci po kojima ih se može prepoznati. Provjeri prije spremanja.',whole);
    }
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?

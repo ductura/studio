@@ -53,7 +53,7 @@ function tie(p,pts,l,T,id){
  const c=T[LINK[l.t]],L=pathLength(pts);
  // A very long tie (elements pulled far apart) is drawn with longer steps and marks farther apart, not with more of them.
  // The line stops exactly 7 short of the tip of an arrow, else exactly at the element: the last step is never left out.
- const step=Math.max(1,L/600),lo=l.f&2?7:0,hi=Math.max(lo,L-(l.f&1?7:0));
+ const step=Math.max(1,L/600),lo=l.f&2?Math.min(7,L/2):0,hi=Math.max(lo,L-(l.f&1?7:0));
  const inner=along(pts,step,lo).slice(0,Math.ceil((hi-lo)/step)).map(q=>[q[0],q[1]]);
  inner.push(l.f&1?along(pts,L+1,hi)[0].slice(0,2):pts.at(-1));
  p.line(inner,c,l.t==='jaka'?4.2:2,{id,...(l.t==='slaba'?{d:[1.5,6]}:{})});

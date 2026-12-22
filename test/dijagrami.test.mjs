@@ -376,6 +376,18 @@ test('vrlo duga veza dolazi do vrha strelice i bez strelice do elementa', () => 
   }
 });
 
+test('vrlo kratka veza (krugovi gotovo dodiruju) crta se u svim vrstama i smjerovima', () => {
+  let short = 0;
+  for (let d = -200; d <= 200; d += 1) for (const t of Object.keys(D.TIE)) for (const f of [0, 1, 2, 3]) {
+    const s = read('eko', 'O\nA'), a = s.nodes[1], link = s.links[0];
+    link.t = t; link.f = f; s.off[a.id] = [0, d];
+    if (!D.valid(s)) continue;
+    const full = L.layout(s, M).hits.find((q) => q.id === link.id)?.pts;
+    if (full && Math.hypot(full[0][0] - full.at(-1)[0], full[0][1] - full.at(-1)[1]) < 7) short++;
+  }
+  assert.ok(short > 0, 'uzorak nema nijedne veze kraće od 7');
+});
+
 test('Na platno odbija prikaz koji se ne može nacrtati i javlja to', async () => {
   const added = [], said = [], real = console.error;
   const c = { canvas: {}, scale() {}, save() {}, restore() {}, fillText() {}, beginPath() {}, rect() {}, clip() {}, fillRect() {} };
