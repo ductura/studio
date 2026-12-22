@@ -105,15 +105,8 @@ function mount(ui){
   for(const [k,t] of [['pi','Os x u jedinicama π'],['names','Nazivi na grafu']]){const q=el('label','',c),b=el('input','',q);b.type='checkbox';b.checked=r[k];q.append(document.createTextNode(t));b.onchange=()=>{r[k]=b.checked;save(t);};}
   say(more,'Prepoznaje: + − · / ^ √ | |, sin, cos, tg, ctg, arcsin, arccos, arctg, sh, ch, th, ln, log, log(2; x), exp, sgn, floor, ceil, min, max, π, e. Decimalni zarez ili točka. Slova a, b, c… postaju klizači. U drugom retku možeš pisati f(x), f(x−1) ili f\'(x). Po dijelovima: ako(x<0; −x; x).');
  }
- function keyRow(parent,list){
-  const keys=el('div','',parent,'mat14keys');keys.setAttribute('role','group');keys.setAttribute('aria-label','Matematički znakovi');
-  for(const [t,v] of list){const b=btn(t,()=>insert(v),'',keys);b.onpointerdown=e=>e.preventDefault();}
- }
- function insert(v){
-  const f=field&&field.isConnected?field:panel.querySelectorAll('.mat14row input')[r.tab?0:r.sel];if(!f)return;
-  const a=f.selectionStart??f.value.length,b=f.selectionEnd??a,part=f.value.slice(a,b),pair=v==='()'||v==='||'||v==='⟨⟩',t=pair?v[0]+part+v[1]:v;
-  f.focus();f.value=f.value.slice(0,a)+t+f.value.slice(b);const p=pair?a+1+part.length:a+t.length;f.setSelectionRange(p,p);f.oninput();later('Unos znaka');
- }
+ const keyRow=(parent,list)=>Retci14.keys(parent,list,insert);
+ function insert(v){const f=field&&field.isConnected?field:panel.querySelectorAll('.mat14row input')[r.tab?0:r.sel];if(f){Retci14.insert(f,v);later('Unos znaka');}}
  function buildSliders(){
   cancelAnimationFrame(spin);spin=0;sliders.replaceChildren();
   for(const p of r.par){

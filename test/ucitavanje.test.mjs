@@ -239,7 +239,7 @@ test('Studiji.exportLegacy: izvoznik još nije registriran, skupina se učita pa
 });
 
 test('ovisnost se izvršava prije skupine koja je traži (obrana crta primjere, kod i izvoz trebaju Labs)', async () => {
-  const manifest = { obrana: ['js/o.js'], primjeri: ['js/p.js'], izvoz: ['js/i.js'], labs: ['js/l.js'], polja: ['js/f.js'], veza: [], pregled: [] };
+  const manifest = { izraz: [], obrana: ['js/o.js'], primjeri: ['js/p.js'], izvoz: ['js/i.js'], labs: ['js/l.js'], polja: ['js/f.js'], veza: [], pregled: [] };
   const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/o.js': 'globalThis.RED=(globalThis.RED||"")+"o";', 'js/p.js': 'globalThis.RED=(globalThis.RED||"")+"p";', 'js/i.js': 'globalThis.RED=(globalThis.RED||"")+"i";', 'js/l.js': 'globalThis.RED=(globalThis.RED||"")+"l";', 'js/f.js': 'globalThis.RED=(globalThis.RED||"")+"f";' } });
   vm.runInContext(read('js/ucitavanje.js').replace(/^'use strict';/, '') + ';globalThis.Ucitavanje=Ucitavanje;', ctx);
   await vm.runInContext("Ucitavanje.treba('obrana','izvoz','polja')", ctx);

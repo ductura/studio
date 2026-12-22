@@ -30,7 +30,7 @@ function build(model,show=0){const s={...model,view:{x:0,y:0,w:12},grid:.5,show,
 const initial=()=>build(EXAMPLES[0][1](),3);
 function valid(s){
  const q=s?.section,v=s?.view;
- return Nosaci.valid(s)&&!!v&&fin(v.x,-1e4,1e4)&&fin(v.y,-1e4,1e4)&&fin(v.w,.5,4000)&&GRIDS.includes(s.grid)&&Number.isInteger(s.show)&&s.show>=0&&s.show<SHOWS.length&&!!q&&NosaciPostupak.validSection(q.parts)&&Number.isInteger(q.i)&&q.i>=0&&q.i<q.parts.length&&fin(q.M,-1e6,1e6)&&fin(q.N,-1e6,1e6);
+ return (s?.blind===undefined||typeof s.blind==='boolean')&&(s?.steps===undefined||Array.isArray(s.steps)&&s.steps.length>0&&s.steps.length<=40&&s.steps.every(t=>typeof t==='string'&&t.length<=400))&&Nosaci.valid(s)&&!!v&&fin(v.x,-1e4,1e4)&&fin(v.y,-1e4,1e4)&&fin(v.w,.5,4000)&&GRIDS.includes(s.grid)&&Number.isInteger(s.show)&&s.show>=0&&s.show<SHOWS.length&&!!q&&NosaciPostupak.validSection(q.parts)&&Number.isInteger(q.i)&&q.i>=0&&q.i<q.parts.length&&fin(q.M,-1e6,1e6)&&fin(q.N,-1e6,1e6);
 }
 function example(){
  const simple={nodes:[N(0,0,2),N(6,0,3)],members:[B(0,1,beam)],loads:[Q(0,6,12)]};
@@ -39,6 +39,7 @@ function example(){
 function describe(s){
  if(s.show===6){const q=NosaciPostupak.section(s.section.parts);return q?'Presjek: ploština '+fmt(q.A/100)+' cm², I y '+fmt(q.Iy/1e4)+' cm⁴, I z '+fmt(q.Iz/1e4)+' cm⁴.':'Presjek nema pozitivnu ploštinu.';}
  const res=solved(s);if(!res.ok)return 'Statika nosača. '+res.message;
+ if(s.blind&&!s.show)return 'Statika nosača, '+NosaciPlatno.status(res)+'. Shema bez reakcija.';
  const t=rows(s,res);return 'Statika nosača, '+NosaciPlatno.status(res)+'. Reakcije: '+t.reactions.map(r=>r.join(' ').replace('_','')).join(', ')+'. '+t.members.map(r=>r.map((v,i)=>i?(t.head[i]+' '+v).trim():'štap '+v).join(', ')).join('; ')+'.';
 }
 // Moves of loads with their member: positions keep their share of the length.
@@ -82,6 +83,8 @@ const EMPTY='Novi nosač',plainName=name=>name.replace(/ \(\d+\)$/,''),ours=name
 const views=new WeakMap();let openTab=0;
 function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  canvas.style.touchAction='none';
+ const own4=s.blind&&!s.show;if(openTab===4&&!own4)openTab=0;if(openTab===0&&own4&&s.steps)openTab=4; // a saved working opens where the student left it
+ let stopSteps=null,mounted='';
  const v={tool:s.nodes.length?0:1,sel:null,start:null,ghost:null,probe:null};views.set(s,v);
  const TOOLS=['Odaberi','Štap','Oslonac','Zglob','Sila','Moment','Opterećenje','Obriši'];
  const HINTS=['Dodirni čvor, štap ili opterećenje. Povuci čvor da ga pomakneš, praznu ploču da pomakneš prikaz.','Povuci od točke do točke, ili dodiruj točke redom. Isti čvor dvaput završava niz.','Dodirni čvor ili štap. Ponovni dodir mijenja vrstu oslonca.','Dodirni čvor ili štap za unutarnji zglob.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni štap za jednoliko opterećenje, zatim promijeni iznose.','Dodirni ono što želiš ukloniti.'];
@@ -118,6 +121,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const zoom=f=>{const c=toWorld(s,300,184),w=clamp(s.view.w*f,.5,2000);s.view.w=w;s.view.x=c[0]-w/2;s.view.y=c[1]-150*w/600;paint();};
   const small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label);
   small('−','Umanji prikaz',()=>zoom(1.25));small('+','Uvećaj prikaz',()=>zoom(.8));small('Uklopi','Uklopi cijelu konstrukciju',()=>{NosaciPlatno.fit(s);paint();});
+  if(!s.show)button(z,'Reakcije',()=>{s.blind=!s.blind;save(s.blind?'Shema bez reakcija':'Shema s reakcijama');},!s.blind);
   button(z,'Očisti ploču',()=>{v.sel=null;v.tool=1;s.show=0;rename(EMPTY);change('Prazna ploča',n=>{n.nodes=[];n.members=[];n.loads=[];});});
   penHint=fingerPans();
   el('small',s.show===5?'':s.show?'Dodirni štap da očitaš vrijednost na tom mjestu. Povuci praznu ploču da pomakneš prikaz.':HINTS[v.tool]+(penHint?' Uz olovku prst samo pomiče prikaz.':''),tools,'stkHint');
@@ -125,12 +129,30 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  // ---- panel ----
  function drawPanel(){
   // The same field gets the focus back after its panel is rebuilt, so Tab goes on from there.
+  const model=openTab===4&&s.show!==6&&JSON.stringify([s.nodes,s.members,s.loads,s.section]);if(model&&model===mounted&&panel.querySelector('.mat14work'))return; // the lines and their verdicts stay
+  stopSteps?.();stopSteps=null;mounted='';
   const active=document.activeElement,label=panel.contains(active)?active.getAttribute('aria-label')||active.textContent:'',kind=active?.tagName;
   panel.replaceChildren();
   if(s.show===6)openTab=3;else if(openTab===3)openTab=0;
-  const tabs=line(panel,'stkRow stkTabs');['Elementi','Rezultati','Postupak','Presjek'].forEach((n,i)=>button(tabs,n,()=>{openTab=i;if(i===3&&s.show!==6)show(6);else if(i!==3&&s.show===6)show(0);else refresh();},openTab===i));
-  [elements,results,working,section][openTab]();
+  const tabs=line(panel,'stkRow stkTabs');['Elementi','Rezultati','Postupak','Presjek','Moj postupak'].forEach((n,i)=>button(tabs,n,()=>{openTab=i;if(i===4&&(s.show||!s.blind)){s.show=0;s.blind=true;v.probe=null;save('Moj postupak');}else if(i===3&&s.show!==6)show(6);else if(i!==3&&s.show===6)show(0);else refresh();},openTab===i));
+  if(openTab===4)own(model);else [elements,results,working,section][openTab]();
   if(label)[...panel.querySelectorAll(kind)].find(x=>(x.getAttribute('aria-label')||x.textContent)===label)?.focus({preventScroll:true});
+ }
+ // The student's own working (group `koracistatike`, loaded on first use)
+ function own(model){
+  const wait=el('p','Učitavam…',panel);
+  Ucitavanje.treba('koracistatike').then(()=>{
+   if(!wait.isConnected||openTab!==4)return;wait.remove();mounted=model;
+   stopSteps=NosaciKoraci.mount({s,panel,button,rich,select,commit,report,note:noteSteps,load(name,model,lines){assign(s,model);NosaciPlatno.fit(s);s.steps=[...lines];s.show=0;s.blind=true;v.sel=v.probe=v.start=null;v.tool=0;mounted='';rename(name);save('Primjer: '+name);}});
+  },()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
+ }
+ function noteSteps(lines){
+  if(typeof editor==='undefined'||doc===sample)return;
+  if(!commit('Moj postupak'))return;
+  if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
+  el('h3','Statika nosača: moj postupak',editor);const ol=el('ol','',editor);for(const t of lines)el('li',t,ol);el('p','',editor).append(document.createElement('br'));
+  for(const x of editor.querySelectorAll('h3,ol,li,p'))if(!x.className)x.removeAttribute('class');
+  recordText('figure');report('Postupak je na kraju teksta u bilježnici.',true);
  }
  function elements(){
   const all=[...s.nodes.map((n,i)=>['node',i,'Čvor '+letter(i)]),...s.members.map((m,i)=>['member',i,'Štap '+memberName(s,i)]),...s.loads.map((l,i)=>['load',i,loadName(s,i)])];
@@ -325,7 +347,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const n=nodeAt(x,y),l=n===null?loadAt(x,y):null,m=n===null&&l===null?memberAt(x,y):null;
   v.sel=n!==null?['node',n]:l!==null?['load',l]:m?['member',m.i]:null;
   if(m&&s.show)v.probe={k:m.i,x:m.d};
-  if(v.sel&&!s.show)openTab=0;else if(m&&openTab!==2)openTab=1;
+  if(openTab!==4)if(v.sel&&!s.show)openTab=0;else if(m&&openTab!==2)openTab=1;
   drag={id:e.pointerId,x,y,kind:n!==null&&!s.show?'node':l!==null&&s.loads[l].k!=='q'&&s.loads[l].at==='m'?'load':v.sel?'none':'pan',i:n??l,view:{...s.view},before:structuredClone({nodes:s.nodes,members:s.members,loads:s.loads})};
   refresh();paint();
  };
@@ -359,7 +381,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   }
  };
  refresh();paint();
- return ()=>{canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ return ()=>{stopSteps?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
 }
 registerStudio10('beams',{initial,valid,mount,example,describe,paint(c,s){NosaciPlatno.paint(c,s,views.get(s)||{});}});
 Studiji.exporter('beams',s=>{const t=csv(s);if(!t){alert(solve(s).message);return;}download(new Blob([t],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
