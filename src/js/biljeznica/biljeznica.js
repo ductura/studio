@@ -220,12 +220,28 @@ function refreshArt(id){
  decorateArt(editor,null,id,true);
  if(review)decorateArt(textFrame,position,null,true);
 }
+// Android shrinks the page itself; on a phone on its side only the tallest height seen at this width tells that the keyboard is open.
+const tallest={width:0,height:0};
 function keyboard(){
  const vv=window.visualViewport;
- const open=vv&&document.activeElement===editor&&innerHeight-vv.height>115;
+ if(tallest.width!==innerWidth)Object.assign(tallest,{width:innerWidth,height:0});
+ tallest.height=Math.max(tallest.height,innerHeight);
+ const full=innerWidth>innerHeight&&innerWidth<=1050&&tallest.height<=500?tallest.height:innerHeight;
+ const open=vv&&document.activeElement===editor&&full-vv.height>115;
+ const opened=open&&!document.body.classList.contains('keyboard');
  document.body.classList.toggle('keyboard',!!open);
  app.style.height=open?Math.round(vv.height)+'px':'';
  app.style.transform=open?'translateY('+Math.round(vv.offsetTop)+'px)':'';
+ if(opened)requestAnimationFrame(showCaret);
+}
+// The keyboard and the hidden bars change the text area under the caret; bring its line back into view.
+function showCaret(){
+ const at=getSelection();if(!at?.rangeCount||!editor.contains(at.focusNode))return;
+ const range=document.createRange();range.setStart(at.focusNode,at.focusOffset);
+ const node=at.focusNode.nodeType===1?at.focusNode:at.focusNode.parentElement;
+ const line=range.getClientRects()[0]||node.getBoundingClientRect(),box=$('scrollText').getBoundingClientRect();
+ if(line.bottom>box.bottom-8)$('scrollText').scrollTop+=line.bottom-box.bottom+8;
+ else if(line.top<box.top+8)$('scrollText').scrollTop-=box.top+8-line.top;
 }
 window.visualViewport?.addEventListener('resize',keyboard);window.visualViewport?.addEventListener('scroll',keyboard);
 editor.addEventListener('focus',keyboard);editor.addEventListener('blur',()=>requestAnimationFrame(keyboard));

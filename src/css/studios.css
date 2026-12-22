@@ -899,7 +899,29 @@
 #contents textarea.f10code{min-height:224px;width:100%;max-width:100%;resize:vertical;overflow:auto;white-space:pre;tab-size:4;user-select:text;-webkit-user-select:text;background:var(--c-13181f);border:1px solid var(--white-22);color:#eeefea;font:15px/1.53 ui-monospace,Menlo,monospace;padding:12px;border-radius:10px}
 #contents .f10row button.f10swatch{padding:0;border-radius:50%;width:32px;height:32px;min-width:32px;min-height:32px;border:1px solid var(--white-11);margin:2px}
 #contents button.f10swatch[aria-pressed=true]{outline:2px solid var(--white);outline-offset:2px}
-@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code{font-size:16px}}
+@media(max-width:735px){#contents .f10grid input[type=number],#contents textarea.f10code,#contents .pyUnos input{font-size:16px}}
+/* Programiranje: pokretanje i ispis (py-sucelje.js) */
+#contents .pyStanje{flex:1 1 150px;min-width:0;font-variant-numeric:tabular-nums}
+#contents .pyUnos{display:flex;align-items:end;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid var(--gold-66);border-radius:10px}
+#contents .pyUnos[hidden]{display:none}
+#contents .pyUnos label{flex:1 1 180px;display:grid;gap:5px;overflow-wrap:anywhere}
+#contents .pyUnos input{width:100%;min-width:0;margin:0}
+#contents .pyDodatak{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#contents .pyDodatak[hidden]{display:none}
+#contents .pyDodatak p{flex:1 1 100%;margin:0;font-size:14px;line-height:1.45}
+#contents .pyDodatak label{flex:1 1 180px;display:grid;gap:5px}
+#contents .pyDodatak progress{width:100%;accent-color:var(--gold)}
+#contents .pyIspis{max-height:min(46dvh,420px);overflow:auto;padding:11px 12px;border-radius:10px;background:#0e1217;border:1px solid var(--white-22);font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;tab-size:4;user-select:text;-webkit-user-select:text}
+#contents .pyRed{margin:0;font:inherit;color:inherit}
+#contents :is(.py-e,.pyGreska strong){color:#f8a595}
+#contents .py-u{color:#a8c8f5}
+#contents .pyTablica{overflow-x:auto;margin:4px 0 8px;white-space:normal}
+#contents .pyTablica table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+#contents .pyTablica :is(th,td){padding:4px 10px;border:1px solid var(--white-22);text-align:left;white-space:pre;overflow-wrap:normal}
+#contents .pyTablica th{color:var(--gold);font-weight:600}
+#contents .pyGreska{padding:11px 12px;border-radius:10px;border:1px solid #f29b8966;background:#f29b8914;text-align:left;overflow-wrap:anywhere}
+#contents .pyGreska strong{font:600 14px/1.45 ui-monospace,Menlo,monospace}
+#contents .pyGreska p{margin:6px 0 8px;font-size:14px}
 /* Matematika: računski dio (matematika14.js) */
 #contents .mat14{gap:12px;--mat14bad:#f29b89}
 #contents .mat14tabs,#contents .mat14keys,#contents .mat14steps{display:flex;gap:6px;min-width:0}
@@ -1039,3 +1061,35 @@
 #contents .statGuide h3{margin:0;font-size:21px}
 .statAnswers{display:grid;gap:8px}
 #dialog[data-page=pro10] #contents .statAnswers button{text-align:left;justify-content:flex-start;min-height:52px;font-size:16px;padding:10px 16px}
+
+/* Statika nosača (nosaciui.js) */
+#contents .stkRow{display:flex;flex-flow:row wrap;gap:6px;width:100%;justify-content:center}
+#contents .stkRow+.stkRow{margin-top:2px}
+#contents .stkRow .sigBtn10{flex:0 1 auto;padding:0 11px;font-size:14px}
+#contents .stkTabs{justify-content:flex-start;margin-bottom:12px}
+#contents .stkTabs .sigBtn10{flex:1 1 40%}
+.stkHint{width:100%;text-align:center;min-height:2.8em;line-height:1.4}
+.stkMore{margin-top:14px;border-top:1px solid var(--border)}
+.stkMore summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--gold)}
+.stkTable{overflow-x:auto;margin:10px 0 16px}
+.stkTable table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.stkTable caption{text-align:left;font-weight:600;padding:4px 0 6px}
+.stkTable :is(th,td){padding:7px 3px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+.stkTable :is(th,td):first-child{text-align:left}
+.stkTable.stkWide{margin-bottom:4px;scrollbar-width:thin}
+#contents .stkMoreCols{display:block;color:var(--gold);margin-bottom:14px}
+.stkTable thead th{color:var(--muted);font-weight:500}
+.stkWork{margin:14px 0 20px}
+.stkWork h3{font-size:17px;margin:0 0 6px}
+.stkStep{margin:10px 0;padding-left:10px;border-left:2px solid var(--border)}
+.stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stkWork .stkResult{color:var(--gold)}
+.stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}
+.stkBad strong{color:#f3998c}
+.stkNote{display:block;margin-top:12px}
+/* Na telefonu crtež ostaje vidljiv dok se mijenjaju polja ispod njega. */
+@media(max-width:735px) and (orientation:portrait){
+ #dialog[data-page=pro10] #contents:has(.stkTabs){display:flex;flex-direction:column;align-items:stretch}
+ #dialog[data-page=pro10] #contents:has(.stkTabs) .proLeft10{display:contents}
+ #dialog[data-page=pro10] #contents:has(.stkTabs) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
+}

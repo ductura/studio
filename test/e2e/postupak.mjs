@@ -34,6 +34,8 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   assert.match(await verdicts.nth(1).innerText(), /Ne slijedi/);
   assert.doesNotMatch(await verdicts.nth(1).innerText(), /x = 0/, 'rješenje se ne otkriva bez traženja');
   await tight('presude');
+  // na položenom mobitelu reci imaju cijelu širinu, bez prazne lijeve polovice
+  if (height < 500) assert.ok(await page.locator('.mat14work').evaluate((e) => e.getBoundingClientRect().width) > width * .9, 'reci preko cijele širine');
 
   // upute se otvaraju jedna po jedna
   await press(button('Uputa, redak 2'));
@@ -62,11 +64,11 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   await page.waitForFunction(() => /Svi koraci slijede/.test(document.querySelector('.mat14work [role=status]').innerText));
   assert.equal((await saved()).steps.given, 'x > 0');
 
-  // tipke s matematičkim znakovima, ciljevi za prst i brisanje praznog retka
+  // tipke s matematičkim znakovima, ciljevi za prst (offsetHeight: pritisnuta tipka se nakratko smanji; 40 px na najnižim zaslonima, access.css) i brisanje praznog retka
   await line(2).fill('x'); await press(button('±')); assert.equal(await line(2).inputValue(), 'x±');
-  const small = await page.evaluate(() => [...document.querySelectorAll('.mat14work button')].filter((b) => { const q = b.getBoundingClientRect(); return q.width < 24 || q.height < 24; }).map((b) => b.textContent));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.mat14work button')].filter((b) => { return b.offsetWidth < 24 || b.offsetHeight < 24; }).map((b) => b.textContent));
   assert.deepEqual(small, []);
-  if (hasTouch) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.mat14work button')].filter((b) => b.getBoundingClientRect().height < 43.5).map((b) => b.textContent)), []);
+  if (hasTouch) assert.deepEqual(await page.evaluate((min) => [...document.querySelectorAll('.mat14work button')].filter((b) => b.offsetHeight < min).map((b) => b.textContent), height <= 370 ? 40 : 44), []);
   await line(2).fill(''); await line(2).press('Backspace'); assert.equal(await line(2).count(), 0);
 
   // primjer; sprema se samo upisano, bez presude; ponovno otvaranje čuva postupak
@@ -77,7 +79,7 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   assert.match(await verdicts.nth(1).innerText(), /Minus ispred zagrade/);
   assert.match(await verdicts.nth(2).innerText(), /raniji redak/);
   await tight('primjer');
-  if (process.env.SNIMKE) await page.screenshot({ path: join(process.env.SNIMKE, `postupak-${width}.png`) });
+  if (process.env.SNIMKE) for (const [i, sel] of ['.mat14tabs', '.mat14lines', '.proView10'].entries()) { await page.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: join(process.env.SNIMKE, `postupak-${width}-${i + 1}.png`) }); }
   const r = await saved();
   assert.deepEqual(Object.keys(r.steps).sort(), ['given', 'kind', 'lines', 'task']);
   assert.ok(await page.evaluate(() => Racun14.valid(doc.strokes.filter((s) => s.media?.mode === 'math').at(-1).media.state.racun)));
