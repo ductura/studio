@@ -125,7 +125,9 @@ function syncProfile(){
  }
  if(Media.fields.includes(m)){
    // No studio has a dialog any more: old records open in the studio, which converts them (P-049).
-   el('small','Olovkom možeš pisati po prikazu.',tray,'annotationHint');trayEdges();
+   const hint='Olovkom možeš pisati po prikazu.',pro=tray.querySelector('.editDesk');
+   el('small',hint,tray,'annotationHint');trayEdges();
+   if(pro)pro.title+='. '+hint; // na mobitelu je natpis skriven
    return;
  }
  for(const name of fields[m].tools){
