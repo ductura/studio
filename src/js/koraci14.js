@@ -5,7 +5,7 @@
 //  ok       only with evidence that is named in `basis`: exact, symbolic, numeric or rounding
 //  unknown  everything else, with the reason
 // Untrusted text: length, number of lines, size of trees and time are bounded; nothing is evaluated as code. No DOM.
-const Koraci14=(()=>{
+const Koraci14Core=()=>{
 const I=Izraz14,A=Analiza14,M=Matrice14,R=Rjesenja14;
 const LINES=40,CHARS=400,NODES=300,TIME=4000;
 const KINDS=[['izraz','Pojednostavljenje izraza'],['jednadzba','Jednadžba ili nejednadžba'],['sustav','Sustav linearnih jednadžbi'],['derivacija','Derivacija'],['neodredeni','Neodređeni integral'],['odredeni','Određeni integral'],['limes','Limes'],['matrica','Eliminacija na matrici']];
@@ -766,5 +766,5 @@ function reading(kind,s){
  try{const t=lead(tidy(s)),out=[];let ops=[];const side=split(t,q=>{const n=by(/^(?:[=≈≠<>≤≥;⇒⇔]| ili | i )/)(q);if(n)ops.push(q.slice(0,n));return n;});if(/[∫∈±∞[\]_{}]|lim/i.test(t))return null;side.forEach((q,i)=>{if(i)out.push(' '+ops[i-1].trim()+' ');if(q)out.push(I.parse(q,{prime:kind==='derivacija'}));});return out;}catch(e){if(e instanceof I.MathError)return null;throw e;}
 }
 return {KINDS,LINES,CHARS,check,reading};
-})();
+},Koraci14=Koraci14Core();
 if(typeof module!=='undefined')module.exports=Koraci14;

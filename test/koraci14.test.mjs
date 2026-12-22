@@ -2,6 +2,7 @@
 // koraci14.json: ispravni i pogrešni koraci iz SymPyja i mpmatha (test/pomocno/koraci14.py), istinitost ne dolazi iz studija.
 // koraci14-rucno.json: postupci pisani rukom, s očekivanom presudom po retku: o slijedi, b ne slijedi, u ne može se provjeriti.
 import { test } from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadModules } from './pomocno/moduli.mjs';
@@ -129,4 +130,18 @@ test('granice unosa: duljina, broj redaka i vrijeme', () => {
 test('tekst govori o koraku, ne o studentu, i ne ocjenjuje', () => {
   const src = readFileSync(new URL('../src/js/koraci14.js', import.meta.url), 'utf8').replace(/\/\/.*/g, '').replace('[−–—]', '');
   assert.doesNotMatch(src, /pogriješio si|tvoja greška|tvoja pogreška|ocjena|bodova|netočno si|—/i);
+});
+
+test('radnik: tekst koji dobiva radnik daje iste presude kao stranica, a rezultat se može poslati porukom', () => {
+  const { ctx } = loadModules(), cores = vm.runInContext("[['Izraz14',Izraz14Core],['Analiza14',Analiza14Core],['Matrice14',Matrice14Core],['Rjesenja14',Rjesenja14Core],['Koraci14',Koraci14Core]]", ctx);
+  // prazno okruženje: jezgre ne smiju ovisiti o stranici
+  const sent = [], bare = vm.createContext({ postMessage: (v) => sent.push(structuredClone(v)) });
+  vm.runInContext(exports.radnik14.source(cores, 'Koraci14').replace('onmessage=', 'globalThis.onmessage='), bare);
+  const list = read('koraci14-rucno.json').filter((_, i) => i % 4 === 0);
+  for (const [kind, task, lines, , given] of list) {
+    const args = [{ kind, task, lines, given: given || '' }, { limit: 60000 }];
+    bare.onmessage({ data: args });
+    assert.deepEqual(sent.at(-1), structuredClone(K.check(...args)), task);
+  }
+  assert.equal(sent.length, list.length);
 });

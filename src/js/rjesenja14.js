@@ -4,7 +4,7 @@
 //           statements is compared at every root and between the roots, so nothing is missed and nothing is rounded
 //  numeric  everything else: zeros and breaks of Analiza14 on a stated interval; a doubtful comparison is `unsure`
 // Statement: {or:[[rel,...],...]}, rel = {l,r,op} with trees of Izraz14, or {op:'all'|'none'} or {op:'family',e,k}. No DOM.
-const Rjesenja14=(()=>{
+const Rjesenja14Core=()=>{
 const I=()=>Izraz14,A=()=>Analiza14;
 const abs=a=>a<0n?-a:a,gcd=(a,b)=>{a=abs(a);b=abs(b);while(b)[a,b]=[b,a%b];return a;};
 class NotExact extends Error{}
@@ -294,5 +294,5 @@ function compare(a,b,{x='x',given=null,tick=()=>{},slack=null,rounded=false}={})
  return r;
 }
 return {NotExact,value,text,num,Q,compare,cases};
-})();
+},Rjesenja14=Rjesenja14Core();
 if(typeof module!=='undefined')module.exports=Rjesenja14;

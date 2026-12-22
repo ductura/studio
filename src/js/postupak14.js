@@ -3,7 +3,7 @@
 // are computed on request and never saved, so an exported or shared work shows the working only.
 // `mount` gets the parts of matematika14.js; the working is in `r.steps` {kind, task, given, lines}.
 const Postupak14=(()=>{
-const K=Koraci14;
+const K=Koraci14,CORES=[['Izraz14',Izraz14Core],['Analiza14',Analiza14Core],['Matrice14',Matrice14Core],['Rjesenja14',Rjesenja14Core],['Koraci14',Koraci14Core]];
 const HELP={
  izraz:['(x+3)^2 − 9','Svaki redak mora biti jednak prethodnom.'],
  jednadzba:['x^2 − 5x + 6 = 0','Više rješenja odvoji s „ili”: x = 2 ili x = 3. Kad rješenja nema, napiši „nema rješenja”.'],
@@ -21,16 +21,16 @@ const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['
 const MARK={ok:['✓','Slijedi'],bad:['✗','Ne slijedi'],unknown:['?','Ne može se provjeriti']};
 function mount(ui){
  const {r,panel,input,labelled,say,select,action,save,formula,keys,report}=ui,w=r.steps;
- let shown=[],out=null,lead=null,given=null,timer=0;
+ let shown=[],out=null,lead=null,given=null,turn=0;
  const kind=()=>K.KINDS[w.kind][0],conditional=()=>!['sustav','matrica'].includes(kind());
  function rebuild(focus){build();if(focus!==undefined)rows()[Math.max(0,Math.min(focus,w.lines.length-1))]?.focus();}
  const rows=()=>[...panel.querySelectorAll('.mat14row input')];
  function stale(from){ // an edit makes the verdicts from that line on old
-  if(!out)return;out=null;clearTimeout(timer);shown.forEach((q,i)=>{if(i>=from)q.replaceChildren();});lead.replaceChildren();say(lead,'Postupak je promijenjen. Provjeri ga ponovno.');
+  turn++;if(!out&&!lead.dataset.wait)return;out=null;delete lead.dataset.wait;shown.forEach((q,i)=>{if(i>=from)q.replaceChildren();});lead.replaceChildren();say(lead,'Postupak je promijenjen. Provjeri ga ponovno.');
  }
  function preview(box,text){box.replaceChildren();const p=text.trim()&&K.reading(kind(),text);if(p&&p.length)formula(box,...p);}
  function build(){
-  clearTimeout(timer);panel.querySelector('.mat14work')?.remove();out=null;shown=[];
+  turn++;panel.querySelector('.mat14work')?.remove();out=null;shown=[];
   const box=el('div','',panel,'mat14work');
   say(box,'Upiši zadatak i svoj postupak, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji ne slijedi iz prethodnog. Ne ocjenjuje i ništa ne šalje. Upisani reci spremaju se u rad, a rezultat provjere ne.','mat14hint');
   const top=el('div','',box,'f10row mat14add');
@@ -64,10 +64,11 @@ function mount(ui){
  function add(at){if(w.lines.length>=K.LINES){report('Najviše je '+K.LINES+' redaka.');return;}w.lines.splice(at,0,'');save('Novi redak');rebuild(at);}
  function drop(i,to){if(w.lines.length<2)return;w.lines.splice(i,1);save('Uklonjen redak');rebuild(to);}
  function check(){
-  clearTimeout(timer);lead.replaceChildren();shown.forEach(q=>q.replaceChildren());
+  const mine=++turn;lead.replaceChildren();delete lead.dataset.wait;shown.forEach(q=>q.replaceChildren());
   if(!w.lines.some(q=>q.trim())){say(lead,'Upiši barem jedan redak postupka.');return;}
-  say(lead,'Provjeravam…');
-  timer=setTimeout(()=>{if(!lead.isConnected)return;out=K.check({kind:kind(),task:w.task,lines:w.lines,given:conditional()?w.given:''});show();},30);
+  say(lead,'Provjeravam…');lead.dataset.wait='1';
+  const live=()=>mine===turn&&lead.isConnected&&(delete lead.dataset.wait);
+  Radnik14.run(CORES,'Koraci14',[{kind:kind(),task:w.task,lines:[...w.lines],given:conditional()?w.given:''}],K.check).then(q=>{if(live()){out=q;show();}},()=>{if(live()){lead.replaceChildren();say(lead,'Provjera traje predugo. Skrati retke ili podijeli postupak na manje dijelove.','mat14error');}});
  }
  function show(){
   lead.replaceChildren();
@@ -99,7 +100,7 @@ function mount(ui){
   if(l.rule)level('Pravilo',l.rule);
  }
  build();
- return ()=>clearTimeout(timer);
+ return ()=>{turn++;Radnik14.stop();};
 }
 return {mount,EXAMPLES,HELP,KEYS};
 })();

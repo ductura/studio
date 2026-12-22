@@ -3,7 +3,7 @@
 // derivative, Taylor series and output as LaTeX or text. Pure functions, no DOM.
 //  raw tree   what the student typed; graphs and values always use it, so holes and the domain are never simplified away
 //  symbolic   canonical n-ary sums and products with exact rational coefficients; used for derivatives and series
-const Izraz14=(()=>{
+const Izraz14Core=()=>{ // its text also runs in the worker (radnik14.js), so it uses no other global than the cores before it
 // ---------- parser ----------
 const FN={sin:['sin'],cos:['cos'],tan:['tan','tg'],cot:['cot','ctg','cotg'],sec:['sec'],csc:['csc','cosec'],
  asin:['asin','arcsin'],acos:['acos','arccos'],atan:['atan','arctan','arctg'],acot:['acot','arccot','arcctg'],
@@ -829,5 +829,5 @@ function literal(v){
 function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!c.k.includes('{')&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
 const latex=r=>tex(layout(r)),plain=r=>text(layout(r));
 return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,antiderivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
-})();
+},Izraz14=Izraz14Core();
 if(typeof module!=='undefined')module.exports=Izraz14;
