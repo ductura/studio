@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, PREGLEDNIK } from './preglednik.mjs';
+import { napraviPdf } from '../pomocno/pdf.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
@@ -18,7 +19,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--lezece');
 const file = pathToFileURL(resolve(args[0] || join(root, 'dist', 'ductura-studio.html'))).href;
 const browser = await launch();
 const chromium = PREGLEDNIK === 'chromium';
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 const LANDSCAPE = chromium ? [[667, 280], [740, 330], [844, 300], [844, 390], [932, 430]] : [[667, 280], [844, 300], [844, 390]];
 
@@ -156,7 +157,7 @@ const reachable = ({ scope, min }) => {
     // offsetWidth: bez smanjenja koje gumb ima dok je pritisnut
     if (b.offsetWidth < min || b.offsetHeight < min) found.push(`cilj ${b.offsetWidth}x${b.offsetHeight}: "${name}"`);
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!hit || !(b.contains(hit) || hit.closest('label')?.contains(b))) found.push(`nedohvatljiv: "${name}" na ${Math.round(r.left)},${Math.round(r.top)} pokriva ${hit ? '#' + hit.closest('[id]').id : 'rub zaslona'}`);
+    if (!hit || !(b.contains(hit) || hit.closest('label')?.contains(b))) found.push(`nedohvatljiv: "${name}" na ${Math.round(r.left)},${Math.round(r.top)} pokriva ${hit ? '#' + (hit.closest('[id]')?.id || hit.tagName) : 'rub zaslona'}`);
     else ids.push(b.id);
   }
   return { found, ids };
@@ -166,7 +167,7 @@ const workArea = (selector) => {
   const e = document.querySelector(selector), r = e.getBoundingClientRect(), top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom), over = new Set();
   for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) {
     const y = r.top + r.height * j / 20, hit = y < innerHeight && document.elementFromPoint(r.left + r.width * i / 20, y);
-    if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]').id));
+    if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]')?.id || hit.tagName));
   }
   return { share: (bottom - top) / innerHeight, whole: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1, over: [...over] };
 };
@@ -284,6 +285,38 @@ for (const [width, height] of LANDSCAPE) {
   await page.evaluate(() => { window.held = document.querySelector('.proView10 canvas'); });
   await turn(844, 390); await work(page, 'okretanje uređivač', 'uređivač', '.proView10', 0.7);
   if (!await page.evaluate(() => dialog.open && dialog.dataset.page === 'pro10' && window.held.isConnected)) problems.push('okretanje: uređivač se zatvorio ili ponovno otvorio');
+  await ctx.close();
+}
+
+// Stranica PDF-a (P-081) je zaseban sloj ispod platna: na boku je cijela uz alate, piše se po njoj i prati platno pri okretanju.
+if (chromium) for (const [width, height] of LANDSCAPE) {
+  const { ctx, page } = await phone(width, height), size = `${width}x${height} PDF`, min = height > 370 ? 44 : 40;
+  await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: /PDF predavanja/ }).click()]);
+  await picker.setFiles({ name: 'Predavanje.pdf', mimeType: 'application/pdf', buffer: napraviPdf({ stranica: 3 }) });
+  const go = page.locator('#dialog').getByRole('button', { name: /^Uvezi \d+ stranic/ });
+  await go.waitFor(); await buttons(page, `${size} uvoz`, '#dialog', min); await go.click();
+  await page.waitForFunction(() => !dialog.open && Stranice.ima(doc) && document.querySelector('#stranica img')?.naturalWidth > 0, null, { timeout: 60000 });
+  // Slika stranice mora ležati točno ondje gdje je platno crta.
+  const sheet = async (label, whole) => {
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const a = document.querySelector('#stranica div').getBoundingClientRect(), c = surface.getBoundingClientRect(), m = doc.strokes[0].media, k = viewScale();
+      return { off: Math.max(Math.abs(a.left - (c.left + originX() - m.w * k / 2)), Math.abs(a.top - (c.top + originY() - m.h * k / 2)), Math.abs(a.height - m.h * k)), whole: a.top >= c.top - 1 && a.bottom <= c.bottom + 1 && a.left >= c.left - 1 && a.right <= c.right + 1 };
+    });
+    if (r.off > 1) problems.push(`${label}: slika stranice odmaknuta je od platna ${Math.round(r.off)} px`);
+    if (whole && !r.whole) problems.push(`${label}: stranica nije cijela na platnu`);
+  };
+  for (const view of ['ink', 'both']) {
+    await page.evaluate((v) => changeView(v), view);
+    await buttons(page, `${size} ${view}`, '#app', min); await work(page, `${size} ${view}`, `PDF ${view}`, '#drawing', 0.75); await sheet(`${size} ${view}`, true);
+  }
+  await page.evaluate(() => changeView('ink')); await settle(page);
+  const box = await page.locator('#surface').boundingBox(), n = await page.evaluate(() => doc.strokes.length);
+  await page.mouse.move(box.x + box.width / 2 - 20, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 2 + 10, { steps: 5 }); await page.mouse.up();
+  if (await page.evaluate(() => doc.strokes.length) !== n + 1) problems.push(`${size}: potez po stranici nije zapisan`);
+  await page.tap('#traka13'); await sheet(`${size} ladica`); await page.tap('#traka13');
+  await page.setViewportSize({ width: height, height: width }); await page.waitForTimeout(150); await sheet(`${size} uspravno`);
   await ctx.close();
 }
 

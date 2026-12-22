@@ -337,6 +337,7 @@ addEventListener('keyup',e=>{if(e.key==='Alt')altHeld=false;});
 addEventListener('blur',()=>{altHeld=false;});
 }
 function showGrid(){
+ Stranice.podloga();
  const guide=$('guides');
  guide.hidden=!['tech','arch'].includes(doc.studio)||options.grid==='blank';
  if(guide.hidden)return;

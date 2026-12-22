@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import * as espree from 'espree';
 import * as eslintScope from 'eslint-scope';
-import { buildStandalone, lazyGroups, lazyFiles, stampLazy, embedLazy, build, sourceText } from '../scripts/build.mjs';
+import { buildStandalone, lazyGroups, lazyFiles, stampLazy, embedLazy, build, sourceText, BUNDLES } from '../scripts/build.mjs';
 import { loadModules, EAGER, LAZY } from './pomocno/moduli.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +37,7 @@ test('skupine: datoteke postoje, nisu u index.html kao skripte i nemaju ponavlja
   const files = Object.values(groups).flat().map(cleanName);
   assert.ok(files.length >= 10, 'očekuje se barem deset datoteka u skupinama');
   assert.equal(new Set(files).size, files.length, 'datoteka je u dvije skupine');
-  for (const f of files) assert.ok(existsSync(src(f)), `nema datoteke ${f}`);
+  for (const f of files) assert.ok(existsSync(src(BUNDLES[f] ?? f)), `nema datoteke ${f}`);
   const scripts = [...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map((m) => cleanName(m[1]));
   for (const f of files) assert.ok(!scripts.includes(f), `${f} je i u skupini i u index.html`);
   assert.equal(scripts[0], 'js/main.js', 'js/main.js je prva skripta');
@@ -197,7 +197,7 @@ test('PWA: skupine dobivaju otiske datoteka u popisu, a stampLazy mijenja samo ?
   const g = lazyGroups(stamped);
   for (const [name, list] of Object.entries(g)) {
     assert.equal(list.length, groups[name].length);
-    for (const p of list) assert.match(p, /^js\/[a-z0-9]+\.js\?v=[0-9a-f]{10}$/);
+    for (const p of list) assert.match(p, /^js\/[a-z0-9-]+\.js\?v=[0-9a-f]{10}$/);
   }
   assert.equal(stamped.replace(/id="skupine17">[^<]*/, ''), html.replace(/id="skupine17">[^<]*/, ''));
   assert.throws(() => embedLazy(html, () => 'x</script>y'), /prekinuo/);
@@ -210,7 +210,9 @@ test('build: dist/app sadrži sažete datoteke skupina s otiscima u otisci.json'
   for (const f of lazyFiles(html)) {
     assert.ok(o.files[f], `${f} nema otisak`);
     assert.ok(existsSync(join(root, 'dist', 'app', f)));
-    assert.ok(readFileSync(join(root, 'dist', 'app', f), 'utf8').length < read(f).length, `${f} nije sažet`);
+    const built = readFileSync(join(root, 'dist', 'app', f), 'utf8');
+    if (BUNDLES[f]) assert.equal(built, sourceText(f), `${f} nije paket iz bundle()`);// paket (pdf.js) sažima već bundle()
+    else assert.ok(built.length < read(f).length, `${f} nije sažet`);
   }
   assert.ok(files);
   for (const list of Object.values(lazyGroups(idx))) for (const p of list) assert.match(p, /\?v=[0-9a-f]{10}$/);
