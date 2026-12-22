@@ -145,7 +145,9 @@ const PySucelje=(()=>{
   // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
   const PREKID=/^Python je stao: .*null reference/;
   function kreni(unosi,sjeme,ponovno=false){
-   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||!ima)return;
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k)return;
+   // Dodatak je uklonjen dok je program radio ili čekao unos: nastavka nema, pa to piše umjesto da sat ostane stajati.
+   if(!ima){if(ponovno||unosi.length){odbaci();pogreska({s:'Program se ne može nastaviti jer je dodatak uklonjen. Vrati dodatak pa pokreni ponovno.',l:0});}return;}
    ui.report?.('');
    // Novo pokretanje počinje bez staroga ispisa, da ga Zaustavi ne spremi uz novi kod. Nakon unosa isti se program samo ponavlja.
    if(!unosi.length){ocisti();delete s.out;}

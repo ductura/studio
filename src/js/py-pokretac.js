@@ -255,7 +255,7 @@ const PyPokretac=(()=>{
   return {w,red,zaustavi:()=>w.terminate()};
  }
  // na(dogadaj): spremno (samo Python), ispis, tablica, slika, skraceno, unos, greska, izolacija, gotovo. Nakon unos, greska, izolacija i gotovo radnik je ugašen.
- // Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
+ // na se nikad ne zove prije nego što pokreni vrati rezultat. Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
  // dodatak: {ime datoteke: ArrayBuffer} iz PyDodaci.citaj, samo za jezike koji ga traže.
  function pokreni({kod,ime='',jezik='js',dodatak,spreman,datoteke=[],unosi=[],sjeme=1,na}){
   let w=null,ziv=true,n=0,pomak=0;
@@ -283,8 +283,11 @@ const PyPokretac=(()=>{
   }
   if(jezik==='python'){
    const r=spreman||pripremiPython({dodatak,sjeme});w=r.w;slusaj();
-   for(const [vrsta,e] of r.red)if(ziv)w[vrsta](e);
-   if(ziv)w.postMessage({kod,ime,datoteke,unosi});
+   // Događaji koji su stigli prije pokretanja javljaju se tek kad pozivatelj dobije {zaustavi}: na ih smije dočekati novim pokretanjem.
+   queueMicrotask(()=>{
+    for(const [vrsta,e] of r.red)if(ziv)w[vrsta](e);
+    if(ziv)w.postMessage({kod,ime,datoteke,unosi});
+   });
    return {zaustavi:ugasi};
   }
   const l=zabranjeno(kod);

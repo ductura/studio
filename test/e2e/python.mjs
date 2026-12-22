@@ -147,20 +147,48 @@ print(json.dumps(v))
     assert.match(await pokreni(), /^(np\.int(32|64)\(6\)|6)\narray\(\[0, 2, 4, 6\]\)$/);
 
     // WebKit katkad sam prekine Pyodide (viđeno pri uvozu pandasa): program se jednom pokrene iznova, a drugi put piše što se dogodilo.
-    const prekidi = (n) => page.evaluate((n) => {
-      const P = window.Worker; window.pravi ??= P; window.pokretanja = 0;
+    // `kod` i `paket` su broj radnika koji se prekinu pri pokretanju programa, odnosno već pri pripremi; `drzi` čeka window.prekini().
+    const prekidi = (p) => page.evaluate((p) => {
+      window.pravi ??= window.Worker; Object.assign(window, { pokretanja: 0, zivih: 0, prekinutih: 0 });
       window.Worker = class extends window.pravi {
+        constructor(...a) { super(...a); window.zivih++; }
+        terminate() { if (!this.ugasen) { this.ugasen = true; window.zivih--; } super.terminate(); }
+        prekid() { const javi = (data) => this.onmessage?.({ data, preventDefault() {} }); if (this.ugasen) return; window.prekinutih++; if (this.pokrenut) javi({ t: 'ispis', v: 'e', s: 'napola' }); javi({ t: 'greska', s: "Python je stao: access to a null reference (evaluating 'x')", l: 0 }); }
         postMessage(m, ...a) {
-          if (m?.kod === undefined) return super.postMessage(m, ...a);
-          if (++window.pokretanja <= n) setTimeout(() => { this.onmessage({ data: { t: 'ispis', v: 'e', s: 'napola' } }); this.onmessage({ data: { t: 'greska', s: "Python je stao: access to a null reference (evaluating 'x')", l: 0 } }); }, 0);
-          else super.postMessage(m, ...a);
+          const vrsta = m?.kod !== undefined ? 'kod' : m?.paket ? 'paket' : '';
+          if (vrsta === 'kod') { window.pokretanja++; this.pokrenut = true; }
+          if (!vrsta || !(p[vrsta]-- > 0)) return super.postMessage(m, ...a);
+          if (p.drzi) window.prekini = () => this.prekid(); else setTimeout(() => this.prekid(), 0);
         }
       };
-    }, n);
-    await prekidi(1); assert.equal(await pokreni('print("cijelo")'), 'cijelo'); assert.equal(await page.evaluate(() => window.pokretanja), 2);
-    await prekidi(9); await pokreni('print("cijelo")', true); assert.equal(await page.evaluate(() => window.pokretanja), 2);
+      window.postavi = (q) => Object.assign(p, q);
+    }, p);
+    const broj = (n) => page.evaluate((n) => window[n], n);
+    const upisi = async (v) => { await page.locator('.pyUnos input').fill(v); await gumb('Unesi').click(); };
+    await prekidi({ kod: 1 }); assert.equal(await pokreni('print("cijelo")'), 'cijelo'); assert.equal(await broj('pokretanja'), 2);
+    await prekidi({ kod: 9 }); await pokreni('print("cijelo")', true); assert.equal(await broj('pokretanja'), 2);
     assert.match(await greska.innerText(), /To nije pogreška u tvom kodu/);
-    await prekidi(0); await pokreni('1/0', true); assert.equal(await page.evaluate(() => window.pokretanja), 1, 'obična pogreška se ne ponavlja');
+    await prekidi({}); await pokreni('1/0', true); assert.equal(await broj('pokretanja'), 1, 'obična pogreška se ne ponavlja');
+    // Prekid već pri učitavanju, prije nego što je program i počeo.
+    await prekidi({ paket: 1 }); assert.equal(await pokreni('print("cijelo")'), 'cijelo'); assert.equal(await broj('zivih'), 0);
+    // Dok program čeka unos, u pozadini se priprema radnik za nastavak: i njegov prekid se nadoknadi, s istim unosima.
+    const cekaUnos = async (q, pripravni = 1) => {
+      await prekidi({}); await kod.fill('a = input("a")\nprint("dobio", a)\nb = input("b")\nprint(a, b, "kraj")\n');
+      await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1); await page.evaluate((q) => window.postavi(q), q);
+      await kraj(/^Program čeka unos/); await page.waitForFunction((n) => window.prekinutih === n, pripravni, { timeout: 60000 });
+    };
+    if (oznaka === 'desk') { // ne ovisi o veličini zaslona
+    await cekaUnos({ paket: 1 }); await upisi('1'); await kraj(/^Program čeka unos/).catch(async () => assert.fail('nastavak nakon prekida stoji\n' + await sadrzaj()));
+    assert.equal(await ispis.innerText().then((t) => t.trim()), 'a 1\ndobio 1'); await upisi('2'); await kraj(/^Gotovo/);
+    assert.match(await ispis.innerText(), /1 2 kraj/); assert.equal(await broj('zivih'), 0);
+    // Zaustavi na unosu nakon tog prekida, i odmah nakon ponovnog pokretanja: ništa se ne pokrene naknadno.
+    const miruje = async (sto) => { await page.waitForTimeout(1500); assert.equal(await stanje.innerText(), 'Zaustavljeno', sto); assert.equal(await broj('zivih'), 0, sto); };
+    await cekaUnos({ paket: 1 }); await gumb('Zaustavi').click(); await miruje('Zaustavi na unosu');
+    await cekaUnos({ paket: 1 }); await page.locator('.pyUnos input').fill('1');
+    await page.evaluate(() => { const g = (n) => [...document.querySelectorAll('.proForm10 button')].find((b) => b.textContent === n); g('Unesi').click(); setTimeout(() => g('Zaustavi').click(), 0); }); await miruje('Zaustavi uz nastavak');
+    await prekidi({ kod: 1, drzi: true }); await kod.fill('while True:\n    pass\n'); await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1);
+    await page.evaluate(() => { window.prekini(); [...document.querySelectorAll('.proForm10 button')].find((b) => b.textContent === 'Zaustavi').click(); }); await miruje('Zaustavi odmah nakon prekida');
+    }
     await page.evaluate(() => { window.Worker = window.pravi; });
 
     // Tablice poslane mimo prikaza ćelije imaju istu granicu, a Zaustavi se za to vrijeme može kliknuti.
@@ -177,7 +205,18 @@ print(json.dumps(v))
     assert.deepEqual(zahtjevi, [], 'nakon preuzimanja nema mreže'); await ctx.setOffline(false);
 
     await gumb('Ukloni dodatak s paketima').click(); await gumb('Preuzmi dodatak s paketima (17,4 MB)').waitFor();
-    await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor();
+    // Dodatak uklonjen dok program čeka unos ili radi: piše zašto nema nastavka, a sat stane.
+    const bezNastavka = async () => {
+      await kraj(/^(Prekinuto|Pogreška)/); const s = await stanje.innerText(); assert.match(await greska.innerText(), /dodatak uklonjen/);
+      await page.waitForTimeout(1500); assert.equal(await stanje.innerText(), s); assert.equal(await broj('zivih'), 0); assert.ok(await gumb('Zaustavi').isDisabled());
+    };
+    const ukloni = async () => { await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor(); };
+    if (oznaka === 'desk') {
+    await cekaUnos({}, 0); await ukloni(); await upisi('1'); await bezNastavka();
+    await gumb('Preuzmi dodatak Python (13,2 MB)').click(); await preuzeto('Preuzmi dodatak s paketima (17,4 MB)');
+    await prekidi({ kod: 1, drzi: true }); await kod.fill('while True:\n    pass\n'); await gumb('Pokreni').click(); await page.waitForFunction(() => window.pokretanja === 1, null, { timeout: 60000 });
+    await ukloni(); await page.evaluate(() => window.prekini()); await bezNastavka();
+    } else await ukloni();
     assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ductura-dodatak-'))), []);
     assert.deepEqual(greske, []);
     console.log('ok python', oznaka);
