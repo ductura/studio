@@ -27,8 +27,8 @@ const row=parent=>el('div','',parent,'sigRow10');
 const button=(parent,name,act)=>btn(name,act,'sigBtn10',parent);
 function number(parent,title,val,min,max,callback){
  const lab=el('label',title,parent,'sigValue10');
- const field=el('input','',lab);field.type='number';field.min=min;field.max=max;field.step='any';field.value=val;
- field.onchange=()=>{const v=field.valueAsNumber;if(!inRange(v,min,max)){field.value=val;return;}val=v;callback(v);};
+ const field=el('input','',lab);field.setAttribute('aria-label',title);
+ Broj13.field(field,{value:val,min,max,change:callback});
 }
 const fmt=x=>Number(x.toPrecision(4)).toLocaleString('hr-HR',{maximumSignificantDigits:4});
 function quantity(x,unit){

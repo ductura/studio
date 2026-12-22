@@ -99,8 +99,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  }
  function clean(){if(v.sel&&!({node:s.nodes,member:s.members,load:s.loads}[v.sel[0]][v.sel[1]]))v.sel=null;if(v.probe&&!s.members[v.probe.k])v.probe=null;}
  function number(parent,title,val,min,max,fn){
-  const l=el('label',title,parent,'sigValue10'),f=el('input','',l);f.type='number';f.step='any';f.min=min;f.max=max;f.value=r6(val);f.setAttribute('aria-label',title);
-  f.onchange=()=>{const x=f.valueAsNumber;if(!fin(x,min,max)){report('Dopušteno je od '+fmt(min)+' do '+fmt(max)+'.');f.value=r6(val);return;}if(fn(x)===false)f.value=r6(val);};return f;
+  const l=el('label',title,parent,'sigValue10'),f=el('input','',l);f.setAttribute('aria-label',title);
+  return Broj13.field(f,{value:r6(val),min,max,change:fn});
  }
  function select(parent,title,options,value,fn){
   const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;
@@ -137,8 +137,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   if(v.sel)({node:nodeForm,member:memberForm,load:loadForm})[v.sel[0]](box,v.sel[1]);
   const more=el('details','',panel,'stkMore');el('summary','Unos brojevima i mreža',more);const form=line(more,'sigEdit10');
   let nx=0,ny=0,a=0,b=Math.min(1,s.nodes.length-1);
-  number(form,'x novog čvora (m)',0,-500,500,x=>{nx=x;});number(form,'y novog čvora (m)',0,-500,500,x=>{ny=x;});
-  button(form,'Dodaj čvor',()=>{if(s.nodes.some(n=>Math.hypot(n.x-nx,n.y-ny)<1e-6))return report('Na tom mjestu već je čvor.');v.sel=['node',s.nodes.length];if(change('Dodan čvor',n=>{n.nodes.push(N(nx,ny));}))NosaciPlatno.fit(s);paint();});
+  const fx=number(form,'x novog čvora (m)',0,-500,500,x=>{nx=x;}),fy=number(form,'y novog čvora (m)',0,-500,500,x=>{ny=x;});
+  button(form,'Dodaj čvor',()=>{if([fx,fy].some(f=>f.hasAttribute('aria-invalid')))return report('Ispravi koordinate novog čvora.');if(s.nodes.some(n=>Math.hypot(n.x-nx,n.y-ny)<1e-6))return report('Na tom mjestu već je čvor.');v.sel=['node',s.nodes.length];if(change('Dodan čvor',n=>{n.nodes.push(N(nx,ny));}))NosaciPlatno.fit(s);paint();});
   if(s.nodes.length>1){
    const names=s.nodes.map((_,i)=>letter(i));select(form,'Štap od čvora',names,a,i=>{a=i;});select(form,'Štap do čvora',names,b,i=>{b=i;});
    button(form,'Dodaj štap',()=>{if(a===b||joined(s,a,b))return report('Odaberi dva različita čvora koji još nisu spojeni.');v.sel=null;addMember(a,b);});

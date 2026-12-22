@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// Brojčana polja u Statici, Električnom krugu i Planu radionice, pravim tipkama, uz preglednik na engleskom i na hrvatskom:
+// "0,5" mora biti 0,5 (type=number je na engleskom davao 5), nečitljiv unos ostaje u polju, a spremljena vrijednost ista.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/brojevi.mjs
+import { launch, file } from './podaci-pomocno.mjs';
+import assert from 'node:assert/strict';
+
+const browser = await launch();
+let failed = 0;
+for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-HR', { width: 390, height: 844 }]]) {
+  const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
+  const open = async (key) => {
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(file);
+    await page.waitForFunction(() => typeof startPro10 === 'function' && !document.body.classList.contains('boot11'));
+    await page.waitForTimeout(600);
+    await page.evaluate((k) => startPro10(k), key);
+    await page.waitForSelector('#contents .proForm10');
+    await page.waitForTimeout(400);
+    const field = (label) => page.locator('#contents').getByLabel(label, { exact: true }).first();
+    // The number of saved steps and one value of the last one.
+    const saved = (read) => page.evaluate(([key, read]) => {
+      const rows = doc.strokes.filter((s) => s.media?.kind === 'pro10' && s.media.mode === key);
+      return [rows.length, rows.length ? new Function('s', 'return ' + read)(rows.at(-1).media.state) : null];
+    }, [key, read]);
+    const type = async (label, text) => {
+      await field(label).click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete');
+      if (text) await page.keyboard.type(text);
+      await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    };
+    const messages = () => page.locator('#contents .brojGreska').allTextContents();
+    // Accepted: one new step, the value, a comma in the field, no message.
+    const takes = async (label, text, read, value) => {
+      const [steps] = await saved(read);
+      await type(label, text);
+      assert.deepEqual(await saved(read), [steps + 1, value], `${key} ${label} "${text}"`);
+      assert.equal(await field(label).inputValue(), String(value).replace('.', ','));
+      assert.deepEqual(await messages(), []);
+    };
+    // Refused: nothing saved, the text stays, a message says why.
+    const refuses = async (label, text, read, message) => {
+      const before = await saved(read);
+      await type(label, text);
+      assert.deepEqual(await saved(read), before, `${key} ${label} "${text}" se ne smije spremiti`);
+      assert.equal(await field(label).inputValue(), text);
+      assert.equal(await field(label).getAttribute('aria-invalid'), 'true');
+      const m = await messages();
+      assert.equal(m.length, 1, `${key} "${text}": jedna poruka`);
+      assert.match(m[0], message);
+    };
+    const close = async () => { assert.deepEqual(errors, []); await page.close(); };
+    return { page, field, saved, type, takes, refuses, close };
+  };
+  const scenarios = {
+    async Statika() {
+      const h = await open('beams');
+      await h.field('Element').selectOption({ index: 2 });// Čvor B
+      const x = 's.nodes[1].x', y = 's.nodes[1].y';
+      await h.takes('y (m)', '0,5', y, 0.5);
+      await h.takes('y (m)', '-2,5', y, -2.5);
+      await h.takes('y (m)', '0.25', y, 0.25);
+      await h.refuses('y (m)', '', y, /Upiši broj/);
+      await h.refuses('y (m)', 'abc', y, /Upiši broj/);
+      await h.refuses('y (m)', '1.234', y, /1234 ili 1,234/);
+      await h.refuses('y (m)', '900', y, /Dopušteno je od/);
+      assert.equal(await h.field('y (m)').getAttribute('inputmode'), 'text', 'tipkovnica s minusom');
+      assert.ok((await h.saved(x))[1] > 0);
+      // A coordinate that cannot be read does not add a node at an earlier one.
+      await h.page.locator('.stkMore summary').click();
+      const count = 's.nodes.length', before = await h.saved(count);
+      await h.type('x novog čvora (m)', 'abc');
+      await h.page.locator('#contents').getByRole('button', { name: 'Dodaj čvor', exact: true }).click();
+      assert.deepEqual(await h.saved(count), before);
+      await h.close();
+    },
+    async 'Električni krug'() {
+      const h = await open('circuit');
+      const r = 's.parts[2].n';// the selected resistor, from 1 ohm
+      await h.takes('Otpor u Ω', '2,5', r, 2.5);
+      await h.takes('Otpor u Ω', '4.5', r, 4.5);
+      await h.refuses('Otpor u Ω', '0,5', r, /Dopušteno je od 1 do/);
+      await h.refuses('Otpor u Ω', '-2,5', r, /Dopušteno/);
+      await h.refuses('Otpor u Ω', '', r, /Upiši broj/);
+      await h.refuses('Otpor u Ω', 'abc', r, /Upiši broj/);
+      assert.equal(await h.field('Otpor u Ω').getAttribute('inputmode'), 'decimal');
+      await h.page.locator('#contents').getByRole('button', { name: /^Analiza: DC/ }).click();
+      await h.takes('Frekvencija u Hz', '0,5', 's.ac.f', 0.5);
+      await h.takes('Frekvencija u Hz', '0.25', 's.ac.f', 0.25);
+      await h.page.locator('#contents').getByRole('button', { name: /^Prijelazna pojava/ }).click();
+      await h.takes('Trajanje u s', '0,5', 's.tran.t', 0.5);
+      // A negative value: the phase of the source.
+      const c = h.page.locator('.proView10 canvas').first(), b = await c.boundingBox();
+      await c.click({ position: { x: 72 / 600 * b.width, y: 186 / 360 * b.height } });
+      await h.takes('Faza u °', '-2,5', 's.parts[0].ph', -2.5);
+      await h.takes('Napon u V', '0,5', 's.parts[0].n', 0.5);
+      await h.close();
+    },
+    async 'Plan radionice'() {
+      const h = await open('economy');
+      const start = 's.start', price = 's.rows[0][1]', sold = 's.rows[0][0]';
+      await h.takes('Početno stanje', '0,5', start, 0.5);
+      await h.takes('Početno stanje', '0.25', start, 0.25);
+      await h.refuses('Početno stanje', '-2,5', start, /Dopušteno je od 0 do 999999/);
+      await h.refuses('Početno stanje', '', start, /Upiši broj/);
+      await h.refuses('Početno stanje', 'abc', start, /Upiši broj/);
+      await h.refuses('Početno stanje', '1,005', start, /2 decimale/);
+      await h.takes('1. mjesec · Cijena', '0,5', price, 0.5);
+      await h.refuses('1. mjesec · Kom.', '2,5', sold, /cijeli broj/);
+      assert.equal(await h.field('1. mjesec · Kom.').getAttribute('inputmode'), 'numeric');
+      // The value typed on the way to a refused one is not saved later by another edit.
+      await h.type('Početno stanje', '7');
+      await h.type('Početno stanje', '12,345');
+      await h.takes('1. mjesec · Cijena', '3', price, 3);
+      assert.equal((await h.saved(start))[1], 7);
+      // Arrows step, one saved step per press.
+      const [steps] = await h.saved(sold);
+      await h.field('1. mjesec · Kom.').focus();
+      await h.page.keyboard.press('ArrowUp'); await h.page.keyboard.press('ArrowUp'); await h.page.keyboard.press('ArrowDown');
+      assert.deepEqual(await h.saved(sold), [steps + 3, 19]);
+      // One undo takes back one edit.
+      await h.page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click();
+      assert.equal((await h.saved(sold))[1], 20);
+      await h.close();
+    },
+  };
+  for (const [name, run] of Object.entries(scenarios)) {
+    try { await run(); console.log('ok', locale, name); }
+    catch (e) { failed++; console.error('PAD', locale, name, e.message.split('\n').slice(0, 8).join('\n')); }
+    for (const p of ctx.pages()) await p.close();
+  }
+  await ctx.close();
+}
+await browser.close();
+if (failed) process.exit(1);
