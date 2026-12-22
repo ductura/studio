@@ -6,7 +6,7 @@
 // koje bez nespremljenih izmjena tiho učitaju novu verziju.
 const Kartice13=(()=>{
  const me=crypto.randomUUID?.()||String(Math.random());
- const held=new Map(),lost=new Set();
+ const held=new Map(),lost=new Set(),turns=new Map();
  let channel=null,current='',banner=null,warn=null,lockMode=null;
  try{channel=new BroadcastChannel('ductura-studio');}catch{}
  const post=m=>{try{channel?.postMessage({...m,tab:me});}catch{}};
@@ -19,10 +19,10 @@ const Kartice13=(()=>{
      let answered=false;
      const answer=v=>{if(!answered){answered=true;resolve(v);}};
      try{
-       navigator.locks.request(name(id),steal?{steal:true}:{ifAvailable:true},lock=>{
+       const done=navigator.locks.request(name(id),steal?{steal:true}:{ifAvailable:true},lock=>{
          if(!lock){answer(false);return;}
          answer(true);
-         return new Promise(release=>{held.set(id,{release});});
+         return new Promise(release=>{held.set(id,{release,done:()=>done});});
        }).catch(e=>{
          if(e?.name==='AbortError'){held.delete(id);markLost(id);}
          answer(false);
@@ -50,6 +50,14 @@ const Kartice13=(()=>{
  function release(id){
    const h=held.get(id);if(h){held.delete(id);try{h.release();}catch{}}
    lost.delete(id);
+   return h?.done?.();
+ }
+ // Zauzimanje i oslobađanje istog rada idu jedno za drugim. Brava se oslobađa tek kad to preglednik potvrdi, pa bi brzo
+ // otvaranje A, B, A inače naišlo na vlastitu bravu i rad bi ostao samo za čitanje, kao da je otvoren u drugoj kartici.
+ function inTurn(id,step){
+   const run=Promise.resolve(turns.get(id)).then(step).catch(()=>{});
+   turns.set(id,run);run.then(()=>{if(turns.get(id)===run)turns.delete(id);});
+   return run;
  }
  function markLost(id){lost.add(id);if(typeof pending!=='undefined')pending.delete(id);refresh();}
 
@@ -57,18 +65,25 @@ const Kartice13=(()=>{
  async function open(d){
    const id=relevant(d)?d.id:'';
    if(id===current)return;
-   if(current)release(current);
+   if(current){const freed=release(current);inTurn(current,()=>freed);}
    current=id;refresh();
    if(!id)return;
-   const ok=await claim(id);
-   if(current!==id){if(ok)release(id);return;}
-   if(!ok)lost.add(id);
-   refresh();
+   await inTurn(id,async()=>{
+     if(current!==id||held.has(id))return;
+     const ok=await claim(id);
+     if(current!==id){if(ok)await release(id);return;}
+     if(!ok)lost.add(id);
+     refresh();
+   });
  }
  async function takeOver(){
    const id=current;if(!id)return;
-   const ok=await claim(id,true);
-   if(ok){lost.delete(id);await reloadFresh(id,true);}
+   await inTurn(id,async()=>{
+     if(current!==id||!lost.has(id))return;
+     const ok=await claim(id,true);
+     if(ok&&current!==id){await release(id);return;}
+     if(ok){lost.delete(id);await reloadFresh(id,true);}
+   });
    refresh();
  }
  function saved(d){
