@@ -74,6 +74,19 @@ test('jedna pogreška javlja se jednom, a kasniji reci ocjenjuju se prema svom p
   assert.equal(check('sustav', 'x+y=3; x-y=1', ['2x=2', 'x=1', 'y=2']).first, 0);
 });
 
+test('crta | u matrici: jedna po retku, na istom mjestu i s brojevima s obje strane', () => {
+  const said = (line) => { const l = check('matrica', '1 2 | 5; 3 4 | 6', line).lines[0]; assert.equal(l.state, 'unknown', line); assert.ok(l.unread, line); return l.text; };
+  assert.match(said('1 | 2 | 5; 0 | -2 | -9'), /samo jedna crta/);
+  assert.match(said('1 2 || 5; 0 -2 || -9'), /samo jedna crta/);
+  assert.match(said('1 2 | 5; 0 | -2 | -9'), /samo jedna crta/, 'i kad je višak tek u drugom retku');
+  assert.match(said('1 2 5; 0 -2 | -9'), /na istom mjestu/, 'crta samo u drugom retku');
+  assert.match(said('1 | 2 5; 0 -2 | -9'), /na istom mjestu/);
+  assert.match(said('| 1 2 5; | 0 -2 -9'), /s obje njezine strane/);
+  assert.match(said('1 2 5 |; 0 -2 -9 |'), /s obje njezine strane/);
+  assert.match(check('matrica', '1 | 2 | 5; 3 | 4 | 6', '1 2 5').task.text, /samo jedna crta/, 'isto vrijedi za zadatak');
+  assert.equal(states(check('matrica', '1 2 | 5; 3 4 | 6', ['1 2|5; 0 -2|-9', '[1 0 | -4; 0 1 | 9/2]'])), 'oo');
+});
+
 test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   const lost = check('jednadzba', 'x^2=2x', 'x=2').lines[0];
   assert.equal(lost.kind, 'lost');

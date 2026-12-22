@@ -18,6 +18,8 @@ function pisi(koraci) {
   const { text, at } = t.read();
   return Object.fromEntries(K.words(text, at).map((w) => [text.slice(w.from, w.to), w.at]));
 }
+// Vidljivi tekst: skuplja znakove između oznaka umjesto brisanja oznaka, pa u ishodu nema znaka <.
+const vidljivo = (html) => Array.from(html.matchAll(/<[^>]*>|([^<]+)/g), (m) => m[1] ?? '').join('');
 const tipkaj = (od, prije, tekst, poslije, korak = 100) => [...tekst].map((_, i) => [od + i * korak, prije + tekst.slice(0, i + 1) + poslije]);
 
 test('riječ nosi vrijeme kad je napisana', () => {
@@ -105,13 +107,13 @@ test('nasumične izmjene: tekst prati Draft.apply, a vrijeme znaka nikad nije no
   let seed = 11; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
   const t = K.trace(); let body = '';
   for (let i = 1; i <= 800; i++) {
-    const rijeci = [...body.replace(/<[^>]*>/g, '')]; const p = rnd(rijeci.length + 1);
+    const rijeci = [...vidljivo(body)]; const p = rnd(rijeci.length + 1);
     const tekst = rnd(4) ? rijeci.slice(0, p).join('') + 'abc '[rnd(4)] + rijeci.slice(p).join('') : rijeci.slice(0, p).join('') + rijeci.slice(p + 1 + rnd(3)).join('');
     const tag = ['p', 'h1', 'blockquote'][rnd(3)], next = `<${tag}>${tekst}</${tag}>`;
     const e = Draft.delta(body, next, i, ['insertText', 'format', 'undo', 'paste', 'deleteByCut'][rnd(5)]); t.push(e); body = Draft.apply(body, e);
   }
   assert.equal(t.html, body);
-  const r = t.read(); assert.equal(r.text, body.replace(/<[^>]*>/g, '')); assert.ok(r.at.every((x) => Number.isNaN(x) || x >= 1 && x <= 800));
+  const r = t.read(); assert.equal(r.text, vidljivo(body)); assert.ok(r.at.every((x) => Number.isNaN(x) || x >= 1 && x <= 800));
 });
 
 // P-088: bogati tekst. Boja, okvir i tablica dodaju oznake, a riječ zadržava vrijeme.
@@ -128,7 +130,7 @@ const celije = (koraci) => {
   assert.equal(t.html, body);
   // vrijeme prvog znaka svake neprazne ćelije
   const { at } = t.read(), out = []; let i = 0;
-  for (const m of body.matchAll(/<td>(.*?)<\/td>/g)) { const n = m[1].replace(/<[^>]+>/g, '').length; if (n) out.push(Number.isFinite(at[i]) ? at[i] : null); i += n; }
+  for (const m of body.matchAll(/<td>(.*?)<\/td>/g)) { const n = vidljivo(m[1]).length; if (n) out.push(Number.isFinite(at[i]) ? at[i] : null); i += n; }
   return out;
 };
 test('boja, marker i okvir ne mijenjaju vrijeme, ni nakon izrezivanja', () => {

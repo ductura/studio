@@ -717,11 +717,13 @@ const toward=s=>{const m=/^(.*?)([+-])?$/.exec(s.trim()),inf=/^([+-]?) ?∞$/.ex
 // ---------- elimination ----------
 const MATRIX={
  read(s){
-  const rows=s.replace(/^[[(]|[\])]$/g,'').split(/;|\n/).map(r=>r.trim()).filter(Boolean),bar=rows.map(r=>r.split('|')[0].trim().split(/, +|\s+/).length);
-  const m=rows.map(r=>r.replace('|',' ').trim().split(/, +|\s+/));if(m.length<1||m.length>6||m[0].length>9)stop('Matricu piši redak po redak: brojeve odvoji razmakom, retke znakom ;.');
+  const rows=s.replace(/^[[(]|[\])]$/g,'').split(/;|\n/).map(r=>r.trim()).filter(Boolean),cells=t=>t.trim()?t.trim().split(/, +|\s+/):[],parts=rows.map(r=>r.split('|').map(cells)),bar=parts.map(p=>p.length>1?p[0].length:0);
+  if(parts.some(p=>p.length>2))stop('U retku matrice smije biti samo jedna crta |, ispred desne strane.');
+  const m=parts.map(p=>p.flat());if(m.length<1||m.length>6||m[0].length>9)stop('Matricu piši redak po redak: brojeve odvoji razmakom, retke znakom ;.');
   if(m.some(r=>r.length!==m[0].length))stop('Svi reci matrice moraju imati jednak broj stupaca.');
-  if(rows[0].includes('|')&&bar.some(b=>b!==bar[0]))stop('Crta | mora u svakom retku biti na istom mjestu.');
-  try{return [{m:M.parse(m),raw:m,bar:rows[0].includes('|')?bar[0]:0}];}catch(e){if(e instanceof M.MatrixError)stop(e.message);throw e;}
+  if(parts.some(p=>p.length>1&&!(p[0].length&&p[1].length)))stop('Crta | odvaja desnu stranu, pa brojevi moraju biti s obje njezine strane.');
+  if(bar.some(b=>b!==bar[0]))stop('Crta | mora u svakom retku biti na istom mjestu.');
+  try{return [{m:M.parse(m),raw:m,bar:bar[0]}];}catch(e){if(e instanceof M.MatrixError)stop(e.message);throw e;}
  },
  nums:()=>[],
  judge(a,b){
