@@ -111,7 +111,7 @@ h2{font-size:21px;letter-spacing:-.04em;margin:0}
 .group .choice{flex:1;font-size:14px;border:1px solid var(--border)}
 .row{min-width:0;font-size:15px;min-height:38px}
 .warn{color:#ffaaa0}
-#contents .warn.primary{color:#31100d;background:#f79e94}
+#contents .warn.primary{color:var(--c-31100d);background:var(--c-f79e94)}
 #contents label{display:flex;gap:12px;align-items:center;padding:8px 0}
 #contents code{font:13px/1.5 monospace;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;color:#d6d5d2}
 #contents input{accent-color:var(--gold)}

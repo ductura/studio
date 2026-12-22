@@ -247,6 +247,7 @@ const Ux13=(()=>{
    ['Pretraži projekte','traži pretraga',()=>{home11('all');setTimeout(()=>document.querySelector('.search11 input')?.focus(),50);}],
    ['Studiji','studio odaberi',()=>studios()],
    ['Platno','beskonačno platno ploča',()=>boardOpen()],
+   ['Zvuk uz bilješku','snimi snimanje predavanje mikrofon audio slušaj',()=>zvuk13()],
    ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
    ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
    ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],

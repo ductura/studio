@@ -244,6 +244,7 @@ function izvoz12(d=doc){
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ Bilj13.bezZvuka(foot);
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');

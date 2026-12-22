@@ -4,6 +4,8 @@ Studio nema korisničkih računa, praćenja ni telemetrije. Rad i njegova povije
 
 Kad Studio otvoriš preko weba, preglednik može preuzeti datoteke aplikacije, uključujući fontove, s iste web-adrese. To nije prijenos sadržaja rada.
 
+Mikrofon se uključuje samo kad u prozoru Zvuk uz bilješku pokreneš snimanje. Traka snimanja vidi se cijelo vrijeme, stanka i zaustavljanje isključuju mikrofon. Zvuk ostaje na uređaju i ne pretvara se u tekst.
+
 Rad možeš prenijeti izvezenom datotekom ili izravno između uređaja nakon ručnog uparivanja (WebRTC). U Ducturu uvoziš paket koji sam odabereš. Nema automatskog slanja ni pozadinske sinkronizacije.
 
 Ista stranica nalazi se u aplikaciji (Privatnost, u izborniku početne stranice i u "O aplikaciji").
@@ -16,6 +18,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | --- | --- |
 | IndexedDB ductura.skice.v1 | Bilješke, skice, platna, povijest izmjena, obrisani dijelovi, komentari mentora i uvezene datoteke (u bazi radova). |
 | IndexedDB ductura.skice.v1.recovery.v11 | Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB). |
+| IndexedDB ductura.skice.v1.zvuk | Zvuk snimljen uz bilješke, s vremenom početka i kraja. Nalazi se samo ovdje: nije dio rada, kontrolnih kopija ni izvoza rada. |
 | localStorage | Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka i geste (ključevi koji počinju s ductura.skice.v1, req7. i studio13.). |
 | Predmemorija service workera (ductura-studio-…) | Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika. |
 | Dodaci za izvršavanje koda (ductura-dodatak-…) | Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite. Nema sadržaja korisnika i možeš je ukloniti. |
@@ -29,6 +32,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | Paket za Ducturu (.ductura) | Samo blokovi koje odabereš, s otiscima i, ako uključiš, povijesti izmjena. Bez privatnih komentara i obrisanih dijelova koje ne odabereš. |
 | Završni rezultat, Odabrane faze, Obrana, Portfelj | Samostalni HTML s odabranim tekstom i slikama. Bez privatnog naziva projekta, vremena rada i komentara. Šalješ ga sam. |
 | Word, slika, OBJ, MIDI, CSV, IPYNB, SVG | Samo sadržaj tog rada u tom obliku, bez povijesti. |
+| Zvuk uz bilješku (.m4a, .webm) | Samo zvuk jedne snimke, na tvoj zahtjev. Nijedan drugi izvoz ni prijenos ne sadrži zvuk. |
 | Zahtjev i prihvat suglasnosti (.json) | Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada. |
 
 Izvoz može sadržavati imena (u komentarima i mentorstvu), nazive vanjskih datoteka i otiske izvornih datoteka. Prije slanja treba pregledati što se šalje.

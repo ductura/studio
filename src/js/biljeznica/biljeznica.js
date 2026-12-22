@@ -373,7 +373,7 @@ function plainCopy8(d,back,run){
   const b=Kuke.modal('Nešifrirana kopija','plain8');
   el('strong',d.name,b,'name8');
   el('p','Datoteka .json nije šifrirana. Svatko tko je dobije može je pročitati bez koda. Zadana je šifrirana kopija (.dkopija).',b);
-  el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);
+  el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);Bilj13.bezZvuka(b);
   const label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
   const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run();else{close();backup(d);}},'minor',b);go.disabled=true;

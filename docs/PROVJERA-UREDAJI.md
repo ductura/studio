@@ -26,6 +26,18 @@ Ovo automatski testovi ne mogu pokriti. Uz svaki korak zapiši uređaj, verziju 
 4. Izradi projekt, spremi, zatvori aplikaciju i otvori ponovno: projekt je tu.
 5. "Izvezi za Ducturu": paket se sprema u Datoteke.
 
+### Zvuk uz bilješku (P-089)
+
+Automatski testovi ovo ne mogu provjeriti: WebKit u CI-ju nema mikrofon ni zaključan zaslon. Prođi oboje: Safari i aplikaciju dodanu na početni zaslon. Zapiši inačicu iOS-a.
+
+1. Zvuk, Počni snimati: prvo se vidi napomena o dopuštenju predavača, tek zatim pitanje iOS-a za mikrofon. Traka snimanja vidi se cijelo vrijeme, i nad dijalogom.
+2. Snimaj 2 minute i piši olovkom ili prstom. Zaustavi jednim dodirom. Poslušaj, skoči na sredinu i na kraj: zvuk svira od tog mjesta, a trajanje je točno.
+3. Snimaj i zaključaj zaslon na 1 minutu. Otključaj. Traka mora reći istinu: ako je mikrofon stao, piše „Mikrofon je prekinut” ili se snimanje nastavilo kao novi dio. Zvuk prije zaključavanja mora biti spremljen. Zapiši što se dogodilo.
+4. Isto s prelaskom u drugu aplikaciju na 1 minutu i s dolaznim pozivom.
+5. Snimaj i zatvori aplikaciju povlačenjem iz popisa. Otvori je: traka javlja koliko je spašeno, a gubi se najviše zadnjih nekoliko sekundi.
+6. Snimaj 60 minuta uz uključen zaslon: zapiši potrošnju baterije, veličinu i ostaje li zaslon uključen sam.
+7. Izvezi zvuk: datoteka .m4a se otvara u aplikaciji Datoteke i ima ispravno trajanje.
+
 ## Prijenos između uređaja
 
 1. Računalo prema iPadu, iPad prema iPhoneu, iPhone prema računalu: šifrirana datoteka (.dkopija) i QR kod; kod ima 20 znakova. Provjeri i da se stara kopija .ductura s kodom od 12 znamenki još otvara, i da otključavanje na iPhoneu traje ispod 2 s (600.000 iteracija, P-005).

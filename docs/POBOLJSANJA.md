@@ -975,6 +975,18 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** M
 
+### P-089 · P1 · Zvuk uz bilješke
+
+**Problem i dokaz.** Na predavanju student ne stigne zapisati sve, a poslije ne zna što je predavač govorio dok je nastajala pojedina rečenica ili skica. Potezi i izmjene teksta već imaju vrijeme nastanka, pa ih je moguće povezati sa zvukom.
+
+**Prijedlog.** Snimanje zvuka na uređaju dok student piše ili crta; dodir na rečenicu ili potez pušta zvuk iz tog trenutka, a pri slušanju su istaknute bilješke nastale tada.
+
+**Prihvat.** Snimanje kreće samo na dodir, vidi se cijelo vrijeme i staje jednim dodirom. Pad, zatvorena kartica i puna pohrana ne gube snimljeno. Veza nikad ne pokazuje na krivi trenutak: ako se ne zna, kaže da nema zvuka. Zvuk ne napušta uređaj osim ručnim izvozom.
+
+**Veličina.** L
+
+**Stanje (prvi dio: pohrana i snimanje).** Napravljeno: odgođena skupina `zvuk`, vlastita baza (`docs/MODEL-PODATAKA.md`, 9.1), snimanje sa stankom, oporavak nakon pada, rad pri punoj pohrani, slušanje sa skokom, izvoz i brisanje samo zvuka. Zvuk nije u paketu, kopijama ni prijenosu, i dijalozi to kažu. Poznata granica: izvezeni zvuk ne može se vratiti uz bilješku na drugom uređaju. Provjera na pravom iPhoneu čeka (`docs/PROVJERA-UREDAJI.md`). Povezivanje s bilješkama je drugi dio.
+
 ## Redoslijed rada u valovima
 
 ### Val 0: odmah, prije spajanja paralelnih paketa
