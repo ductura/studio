@@ -79,10 +79,11 @@ function syncSheets(){
 }
 function openSheets(inserting=false){
  if(playing)pause();
+ const source=review?visibleNote():doc;
  const container=modal(inserting?'Umetni skicu':'Skice u bilješci','sheets');
  if(!review)btn('Nova skica',()=>{close();createSheet();});
+ if(!inserting&&Stranice.ima(source))btn('Izvezi PDF s bilješkama',()=>pdfIzvoz(source),'minor');
  const gallery=el('div','',container,'gallery');
- const source=review?visibleNote():doc;
  for(const n of Papers.ids(source)){
    const drawings=Papers.strokes(source,n);
    if(review&&!drawings.length)continue;
@@ -97,7 +98,7 @@ function openSheets(inserting=false){
    const desc=el('span','',card,'sketchDesc');
    const b=el('b','Skica '+n,desc);
    if(chosen)b.append(iconEl('check'));
-   el('small',drawings.some(s=>s.media)?'Promjene · '+drawings.length:drawings.length?displayCount(drawings.length):'Prazan papir',desc);
+   el('small',Media.page(drawings[0])?'PDF stranica '+drawings[0].media.page+(drawings.length>1?' · '+displayCount(drawings.length-1):''):drawings.some(s=>s.media)?'Promjene · '+drawings.length:drawings.length?displayCount(drawings.length):'Prazan papir',desc);
    const actions=el('div','',box,'sheetActions');
    if(!review){
      const preview=btn('',()=>{close();startOne(n);},'miniAct',actions);
