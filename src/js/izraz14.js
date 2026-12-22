@@ -54,7 +54,7 @@ function lex(src){
   const one={'·':'*','×':'*','∙':'*','÷':'/',':':'/','−':'-','–':'-','[':'(',']':')','{':'(','}':')','’':"'",'′':"'",',':';'}[c]||c;
   if(c==='√'){push('fn','sqrt',at,++i);out.at(-1).tight=true;}
   else if(c==='\\')fail('LaTeX naredbe ovdje ne rade. Piši običan zapis, na primjer (x+1)/(x-2).',at);
-  else if('+-*/^()|;<>≤≥=\'°'.includes(one))push('op',one,at,++i);
+  else if('+-*/^()|;<>≤≥=\'°'.includes(one)){push('op',one,at,++i);if(c===':'||c==='÷')out.at(-1).colon=true;}
   else fail('Znak „'+c+'” ne razumijem.',at);
  }
  push('end','',src.length,src.length);
@@ -62,7 +62,9 @@ function lex(src){
 }
 // funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree. prime: (u)' is the derivative of u in x.
 // loose: the other reading of a line without brackets, 1/2x as 1/(2x) and e^2x as e^(2x).
-function parse(src,{funcs={},prime=false,loose=false}={}){
+// colon: school notation, where a typed fraction of numbers belongs together after the sign :, 6 : 2/3 = 6 : (2/3). Without
+// this option : is the same as /. What can be read in two ways is then refused, and never guessed.
+function parse(src,{funcs={},prime=false,loose=false,colon=false}={}){
  if(typeof src!=='string'||!src.trim())fail('Upiši izraz, na primjer x^2 - 3x.',0);
  if(src.length>400)fail('Izraz je predug (najviše 400 znakova).',400);
  const T=lex(src);let p=0,bars=0,depth=0;
@@ -76,10 +78,17 @@ function parse(src,{funcs={},prime=false,loose=false}={}){
   while(at('+')||at('-')){const t=T[p++].v==='+'?'add':'sub';a={t,a,b:product()};}
   depth--;return a;
  }
+ const twice=i=>fail('Ovo se može čitati na dva načina. Dodaj zagrade, na primjer (x/2) : (x/4) ili 6 : (2x).',T[i].at);
+ function divisor(i){ // what stands after the sign : at the token i
+  let b=unary();const number=r=>r.t==='num'||r.t==='neg'&&r.a.t==='num';
+  if(at('/')&&!T[p].colon){if(!number(b)||T[p+1].t!=='num')twice(i);p++;b={t:'div',a:b,b:unary()};if(b.b.t!=='num'||at('/')&&!T[p].colon)twice(i);}
+  if(starts())twice(i);return b;
+ }
  function product(){
-  let a=unary();
+  let a=unary(),slash=false;
   for(;;){
-   if(at('*')||at('/')){const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};if(loose&&t==='div')while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
+   if(colon&&at('/')){const i=p++,two=T[i].colon;if(slash&&!two)twice(i);a={t:'div',a,b:two?divisor(i):unary()};slash=!two;if(loose&&!two)while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
+   else if(at('*')||at('/')){slash=false;const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};if(loose&&t==='div')while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
    else if(starts()){
     if(T[p].t==='num'){
      const q=T[p-1],s=src.slice(q.at,q.end),v=src.slice(T[p].at,T[p].end);

@@ -110,7 +110,7 @@ function mount(ui){
  }
  function insert(v){
   const f=field&&field.isConnected?field:panel.querySelectorAll('.mat14row input')[r.tab?0:r.sel];if(!f)return;
-  const a=f.selectionStart??f.value.length,b=f.selectionEnd??a,part=f.value.slice(a,b),pair=v==='()'||v==='||',t=pair?v[0]+part+v[1]:v;
+  const a=f.selectionStart??f.value.length,b=f.selectionEnd??a,part=f.value.slice(a,b),pair=v==='()'||v==='||'||v==='⟨⟩',t=pair?v[0]+part+v[1]:v;
   f.focus();f.value=f.value.slice(0,a)+t+f.value.slice(b);const p=pair?a+1+part.length:a+t.length;f.setSelectionRange(p,p);f.oninput();later('Unos znaka');
  }
  function buildSliders(){
@@ -264,7 +264,7 @@ function mount(ui){
  let stopSteps=null;
  function buildSteps(){
   const wait=say(panel,'Učitavam…');
-  Ucitavanje.treba('koraci').then(()=>{if(!alive||r.tab!==2||!wait.isConnected)return;wait.remove();stopSteps=Postupak14.mount({r,panel,input,labelled,say,select,action,save,formula,keys:keyRow,report});},()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
+  Ucitavanje.treba('koraci').then(()=>{if(!alive||r.tab!==2||!wait.isConnected)return;wait.remove();stopSteps=Postupak14.mount({r,panel,input,labelled,say,select,action,save:l=>{if(r.steps.task.trim()||r.steps.lines.some(q=>q.trim()))ui.rename?.('Moj postupak');save(l);},formula,keys:keyRow,report});},()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
  }
  function zoom(k,x=300,y=180){
   const [a,b,c,d]=r.view,u=a+(b-a)*x/600,v=d-(d-c)*y/360,w=[u-(u-a)*k,u+(b-u)*k,v-(v-c)*k,v+(d-v)*k];
