@@ -202,7 +202,9 @@ const TablXlsx=(()=>{
    }
    for(const r of s.rels.values())if(r.type==='drawing')continue;else if(r.type==='comments'||r.type==='threadedComment')miss('comments');else if(r.type==='pivotTable')miss('pivot');
    if(hiddenCols)miss('columns',hiddenCols);
-   const o=sheets[si]={name:s.name,cells};if(Object.keys(w).length)o.w=w;if(Object.keys(h).length)o.h=h;if(merge.length)o.merge=merge.map(m=>J.addr(m[0],m[1])+':'+J.addr(m[2],m[3]));if(hide.size)o.hide=[...hide].sort((a,b)=>a-b);if(fr&&(fr[0]||fr[1]))o.fr=fr;if(charts.length)o.charts=charts;
+   const o=sheets[si]={name:s.name,cells};if(Object.keys(w).length)o.w=w;if(Object.keys(h).length)o.h=h;if(merge.length)o.merge=merge.map(m=>J.addr(m[0],m[1])+':'+J.addr(m[2],m[3]));if(hide.size)o.hide=[...hide].sort((a,b)=>a-b);
+   // Hidden rows inside a filtered list are the filter's, also when its conditions cannot be taken over.
+   if(auto?.n){const q=J.readRef(auto.a),b=q&&J.box(q);if(b)o.fh=(o.hide||[]).filter(r=>r>b[0]&&r<=b[2]);}if(fr&&(fr[0]||fr[1]))o.fr=fr;if(charts.length)o.charts=charts;
    if(auto?.n===1&&auto.o&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(auto.a)&&(b=>b[2]<L.rows&&b[3]<L.cols&&b[2]>b[0]&&auto.c<=b[3]-b[1])(J.box(J.readRef(auto.a))))o.flt={a:auto.a,c:auto.c,o:auto.o,v:auto.v};else if(auto?.n)miss('filter');
   }
   const book={sheets,styles,names:outNames};if(JSON.stringify(book).length>L.json)stop(TOO_MUCH);

@@ -65,7 +65,7 @@ const TablRacun=(()=>{
   // Sends what changed since the last call and resolves when the results are here.
   // `one` is [sheet, row, column] when the caller knows that no other cell differs.
   sync(book,one){
-   const J=TablJezgra,now=serial(new Date()),names=JSON.stringify(book.names||{}),prev=this.prev,old=this.names,look=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join()}));this.book=book;this.names=names;
+   const J=TablJezgra,now=serial(new Date()),names=JSON.stringify(book.names||{}),prev=this.prev,old=this.names,look=book.sheets.map(s=>({name:s.name,hide:(s.hide||[]).join()+'/'+J.filteredRows(s).join()}));this.book=book;this.names=names;
    // The copy of the last contents is updated in place: only the cells that differ are written.
    if(prev&&this.port&&!this.stopped&&!this.whole&&old===names&&prev.length===look.length&&prev.every((p,i)=>p.name===look[i].name&&p.hide===look[i].hide)&&this.day===Math.floor(now)){
     const out=[];if(one){const [si,r,c]=one,a=J.addr(r,c),q=book.sheets[si].cells,p=prev[si].cells,has=Object.hasOwn(q,a),v=has?J.rawOf(q[a]):null;if(has?p.get(a)!==v:p.has(a)){out.push([si,r,c,v]);if(has)p.set(a,v);else p.delete(a);}}
@@ -77,7 +77,7 @@ const TablRacun=(()=>{
    this.whole=false;this.day=Math.floor(now);this.values=next.map((_,i)=>prev?.length===next.length?this.values[i]||new Map():new Map());
    return this.ask('open',this.load()).catch(()=>{});
   }
-  load(){const b=this.book;return {book:{sheets:b.sheets.map(s=>({name:s.name,cells:s.cells,hide:s.hide})),names:b.names},options:{now:serial(new Date()),seed:(Math.random()*2**31|0)+1}};}
+  load(){const b=this.book;return {book:{sheets:b.sheets.map(s=>({name:s.name,cells:s.cells,hide:s.hide,fh:TablJezgra.filteredRows(s)})),names:b.names},options:{now:serial(new Date()),seed:(Math.random()*2**31|0)+1}};}
   // Resolves when nothing is being calculated.
   done(){const q=[...this.waiting.values()].filter(w=>w.op!=='file').at(-1);return q?new Promise(r=>{const f=q.resolve;q.resolve=()=>{f();r();};}):Promise.resolve();}
   read(bytes){return this.ask('file',bytes);}

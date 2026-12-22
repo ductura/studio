@@ -27,7 +27,7 @@ const TablGraf=(()=>{
  function make(s,si,[r1,c1,r2,c2],get,kindOf){
   const cells=s.sheets[si].cells,fmt=(r,c)=>{const e=cells[J.addr(r,c)];return Array.isArray(e)?s.styles[e[1]].n||'':'';},at=(r,c)=>get(si,r,c)??null,isNum=(r,c)=>typeof at(r,c)==='number',isText=(r,c)=>typeof at(r,c)==='string'&&at(r,c)!=='';
   // One cell stands for the filled block around it.
-  if(r1===r2&&c1===c2){const row=r=>{for(let c=c1;c<=c2;c++)if(at(r,c)!==null)return true;return false;},col=c=>{for(let r=r1;r<=r2;r++)if(at(r,c)!==null)return true;return false;};for(let go=true,n=0;go&&n++<4000;){go=false;if(r1&&row(r1-1)){r1--;go=true;}if(row(r2+1)){r2++;go=true;}if(c1&&col(c1-1)){c1--;go=true;}if(col(c2+1)){c2++;go=true;}}}
+  if(r1===r2&&c1===c2)[r1,c1,r2,c2]=J.region(cells,[r1,c1,r2,c2]);
   // Rows and columns without anything at the edges are left out.
   let R=-1,C=-1,A=Infinity,B=Infinity;for(const a in cells){const [r,c]=J.parseAddr(a);if(r<r1||r>r2||c<c1||c>c2||at(r,c)===null)continue;R=Math.max(R,r);C=Math.max(C,c);A=Math.min(A,r);B=Math.min(B,c);}
   if(R<0)return null;[r1,c1,r2,c2]=[A,B,R,C];
@@ -54,7 +54,7 @@ const TablGraf=(()=>{
  function cellsOf(s,si,t){
   const q=readOne(t);if(!q)return [];const at=q.s===null?si:s.sheets.findIndex(w=>w.name.toLowerCase()===q.s.toLowerCase());if(at<0)return [];const b=J.box(q);
   if(q.k!=='cell'){let R=0,C=0;for(const a in s.sheets[at].cells){const p=J.parseAddr(a);R=Math.max(R,p[0]);C=Math.max(C,p[1]);}b[2]=Math.min(b[2],R);b[3]=Math.min(b[3],C);}
-  const out=[],down=b[0]!==b[2];for(let i=down?b[0]:b[1];i<=(down?b[2]:b[3])&&out.length<=LIMIT.points*4;i++)out.push(down?[at,i,b[1]]:[at,b[0],i]);return out;
+  const out=[],down=b[0]!==b[2];for(let i=down?b[0]:b[1];i<=(down?b[2]:b[3])&&out.length<J.LIMITS.rows;i++)out.push(down?[at,i,b[1]]:[at,b[0],i]);return out;
  }
  const clean=t=>String(t).replace(/[\u0000-\u001f]+/g,' ').slice(0,LIMIT.text);
  const general=(v,d=2)=>F.show(J.round(v,d),'#,##0'+(d?'.'+'#'.repeat(d):'')).text.replace(/,$/,'');
@@ -208,19 +208,21 @@ const TablGraf=(()=>{
  const drawing=(n,[row,col])=>HEAD+'<xdr:wsDr xmlns:xdr="'+NS+'drawingml/2006/spreadsheetDrawing" xmlns:a="'+NS+'drawingml/2006/main">'+Array.from({length:n},(_,i)=>'<xdr:oneCellAnchor><xdr:from><xdr:col>'+col+'</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>'+(row+i*20)+'</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="5760000" cy="3456000"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="'+(i+2)+'" name="Grafikon '+(i+1)+'"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="'+NS+'drawingml/2006/chart"><c:chart xmlns:c="'+NS+'drawingml/2006/chart" xmlns:r="'+NS+'officeDocument/2006/relationships" r:id="rId'+(i+1)+'"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>').join('')+'</xdr:wsDr>';
  // Reads a chart part; null when it is of a kind that is not drawn here. scan is the XML reader of TablXlsx, own the name of the sheet with the chart.
  function read(scan,own){
-  const path=[],kinds=[],s=[],g={k:'',t:'',x:'',y:'',l:'',s},axes=[];let cur=null,axis=null,dir='col',group='',ok=true,take=null,words='',link=null,linked='';
+  const path=[],kinds=[],s=[],g={k:'',t:'',x:'',y:'',l:'',s},axes=[];let cur=null,axis=null,dir='col',group='',ok=true,moved=false,take=null,words='',link=null,linked='';
   scan({open(n,a){
    path.push(n);const up=path.at(-2);
    if(/Chart$/.test(n)&&up==='plotArea')kinds.push(n);else if(n==='barDir')dir=a.val;else if(n==='grouping')group=a.val;
    else if(n==='ser')s.push(cur={n:'',v:''});else if(/^(cat|val|date|ser)Ax$/.test(n))axes.push(axis={n,t:'',pos:''});else if(n==='axPos'&&axis)axis.pos=a.val;
-   else if(n==='trendlineType'){if(a.val==='linear')g.r=1;else ok=false;}else if(n==='f'||n==='t'||n==='v'&&!cur&&!axis&&path.includes('title')){take=n;words='';}
+   else if(n==='trendlineType'){if(a.val==='linear'){g.r=1;if(s.indexOf(cur)>0)moved=true;}else ok=false;}else if(n==='f'||n==='t'||n==='v'&&!cur&&!axis&&path.includes('title')){take=n;words='';}
   },text(t){if(take&&words.length<1000)words+=t;},close(n){
-   if(n==='f'&&take&&cur){const part=['tx','cat','val','xVal','yVal','bubbleSize'].find(q=>path.includes(q)),r=range(words,own,part==='tx');if(part==='tx')cur.n=r||'';else if(part==='val'||part==='yVal')cur.v=r||'';else if((part==='cat'||part==='xVal')&&!g.l)g.l=r||'';}
+   if(n==='f'&&take&&cur){const part=['tx','cat','val','xVal','yVal','bubbleSize'].find(q=>path.includes(q)),r=range(words,own,part==='tx');if(part==='tx')cur.n=r||'';else if(part==='val'||part==='yVal')cur.v=r||'';else if(part==='cat'||part==='xVal'){cur.x=r||'';if(!g.l)g.l=cur.x;}}
    else if(n==='f'&&take&&!axis&&path.includes('title'))link=range(words,own,true);
    if(n==='v'&&take)linked+=clean(words);if(n==='t'&&take&&path.includes('title')){const t=clean(words);if(axis)axis.t+=t;else if(!cur)g.t+=t;}
    if(n==='f'||n==='t'||n==='v')take=null;if(n==='ser')cur=null;if(/^(cat|val|date|ser)Ax$/.test(n))axis=null;path.pop();
   }});
   const k=kinds.length===1&&{barChart:dir==='bar'?group==='clustered'?'bar':'':group==='stacked'?'stack':group==='clustered'||!group?'col':'',lineChart:group==='standard'||!group?'line':'',pieChart:'pie',scatterChart:'dot'}[kinds[0]];
+  // Here all series of a scatter chart share one x range and the trend line belongs to the first of them.
+  if(k==='dot'&&(moved||new Set(s.map(q=>q.x||'')).size>1))return null;for(const q of s)delete q.x;
   if(!k||!ok||s.length>(k==='pie'?1:LIMIT.series)||s.some(q=>!q.v))return null;g.k=k;if(k!=='dot')delete g.r;
   if(!g.t&&!(s.length===1&&link&&link===s[0].n))g.t=linked;
   const low=k==='dot'?axes.find(q=>q.pos==='b'||q.pos==='t'):axes.find(q=>q.n!=='valAx');g.x=(low?.t||'').slice(0,LIMIT.text);g.y=(axes.find(q=>q!==low)?.t||'').slice(0,LIMIT.text);g.t=g.t.slice(0,LIMIT.text);return valid(g)?g:null;

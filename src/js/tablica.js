@@ -103,6 +103,8 @@ function mount(api){
  const coarse=matchMedia('(pointer:coarse)').matches,headW=44,headH=coarse?34:26,Z=coarse?32:22;
  let version=1,dead=false,ed=null,span=null,frame=0,drag=null,kind=coarse?'touch':'mouse',X,Y,FR,saveTimer=0;
  const sheet=()=>s.sheets[s.active],now=()=>U.look(s,s.active,sel.r,sel.c),every=()=>area(sel);
+ // Hidden rows are left out of copying, sums and changes of an area.
+ const hiddenSet=()=>new Set(sheet().hide||[]),skips=b=>(sheet().hide||[]).some(r=>r>=b[0]&&r<=b[2]),seenRows=([r1,,r2])=>{const off=hiddenSet(),out=[];for(let r=r1;r<=r2;r++)if(!off.has(r))out.push(r);return out;};
 
  // ----- elements
  const root=el('div','',tools,'tabl'),bar=row(root,'tablBar'),line=row(root,'tablLine'),where=el('input','',line,'tablName'),fx=el('textarea','',line,'tablFx'),hint=el('div','',root,'tablHint');
@@ -192,9 +194,9 @@ function mount(api){
  function state(){
   if(dead)return;busy.textContent=calc.stopped?'Izračun je zaustavljen, rezultati nisu osvježeni.':'';halt.hidden=true;again.hidden=!calc.stopped;
   clearTimeout(waitTimer);const late=()=>{if(!dead&&calc.waiting.size){busy.textContent=calc.busy?'Računam…':'Čitam datoteku…';halt.hidden=false;}};if(calc.since&&calc.waiting.size){const left=180-(performance.now()-calc.since);if(left<=0)late();else waitTimer=setTimeout(late,left);}
-  const [r1,c1,r2,c2]=every(),[R,C]=U.used(sheet());let n=0,k=0,sum=0,bad=false;
-  if(r1!==r2||c1!==c2){for(let r=r1;r<=Math.min(r2,R);r++)for(let c=c1;c<=Math.min(c2,C);c++){const v=calc.get(s.active,r,c);if(v===null||v===undefined)continue;k++;if(typeof v==='number'){n++;sum+=v;}else if(J.isErr(v))bad=true;}}
-  const num=v=>F.show(J.round(v,10),now().n).text,one=calc.get(s.active,sel.r,sel.c);info.textContent=n>1&&!bad?'Zbroj: '+num(sum)+'   Prosjek: '+num(sum/n)+'   Broj: '+n:k>1?'Popunjeno ćelija: '+k:J.isErr(one)?one.code+' '+one.why:'';
+  const [r1,c1,r2,c2]=every(),[R,C]=U.used(sheet()),off=hiddenSet();let n=0,k=0,sum=0,bad=false;
+  if(r1!==r2||c1!==c2){for(let r=r1;r<=Math.min(r2,R);r++)if(!off.has(r))for(let c=c1;c<=Math.min(c2,C);c++){const v=calc.get(s.active,r,c);if(v===null||v===undefined)continue;k++;if(typeof v==='number'){n++;sum+=v;}else if(J.isErr(v))bad=true;}}
+  const num=v=>F.show(J.round(v,10),now().n).text,one=calc.get(s.active,sel.r,sel.c);const total=n>1&&!bad?'Zbroj: '+num(sum)+'   Prosjek: '+num(sum/n)+'   Broj: '+n:k>1?'Popunjeno ćelija: '+k:'';info.textContent=total?total+(skips(every())?'   Samo vidljivi redci.':''):J.isErr(one)?one.code+' '+one.why:'';
  }
  const editText=()=>F.edit(U.raw(s,s.active,sel.r,sel.c),now().n);
  function follow(){if(!ed){where.value=name(every());fx.value=editText();}for(const f of widgets)f();state();draw();}
@@ -220,7 +222,9 @@ function mount(api){
   tell('');try{fn();}catch(e){if(e instanceof J.FormulaError||e instanceof U.TableLimit||e?.name==='TableFileError'){tell(e.message);return e;}throw e;}
   if(!known)U.tidy(s);if(s.styles.length>L.styles*.8)U.cleanStyles(s);calc.sync(s,one);version++;measure();sheets();save(label);follow();return null;
  }
- const style=(label,patch)=>change(label+' '+name(every()),()=>U.restyle(s,s.active,every(),patch));
+ // A change of an area that passes over hidden rows says so.
+ function around(label,b,fn){const off=skips(b),bad=change(label,fn);if(!bad&&off)tell('Skriveni redci nisu mijenjani.');return bad;}
+ const style=(label,patch)=>around(label+' '+name(every()),every(),()=>U.restyle(s,s.active,every(),patch));
 
  // ----- typing
  const target=()=>document.activeElement===fx?fx:cell,twin=(t,v)=>{t.value=v;(t===fx?cell:fx).value=v;};
@@ -359,7 +363,7 @@ function mount(api){
    const q=every(),T=d.axis?X:Y,all=d.axis?q[0]===0&&q[2]===L.rows-1:q[1]===0&&q[3]===L.cols-1,[a,b]=[q[d.axis],q[d.axis+2]],many=all&&d.line>=a&&d.line<=b,from=many?a:d.line,to=many?b:d.line;
    change(d.axis?'Širina stupca':'Visina retka',()=>U.size(s,s.active,d.axis,Array.from({length:to-from+1},(_,i)=>from+i),T[d.line+1]-T[d.line]+d.to));
   }
-  if(d.type==='fill'&&d.to){const to=d.to;if(!change('Ispunjeno '+name(to),()=>U.fill(s,s.active,d.from,to,e.ctrlKey||e.metaKey))){sel={r:to[0],c:to[1],r2:to[2],c2:to[3]};follow();}}
+  if(d.type==='fill'&&d.to){const to=d.to;if(!around('Ispunjeno '+name(to),to,()=>U.fill(s,s.active,d.from,to,e.ctrlKey||e.metaKey))){sel={r:to[0],c:to[1],r2:to[2],c2:to[3]};follow();}}
   draw();
  }
  on(pane,'pointerdown',press);on(pane,'pointermove',track);on(pane,'pointerup',release);on(pane,'pointercancel',release);
@@ -375,21 +379,21 @@ function mount(api){
  function fit(a,b){change('Širina stupca po sadržaju',()=>{const need=new Map();for(const [k,e] of Object.entries(sheet().cells)){const p=J.parseAddr(k);if(p[1]<a||p[1]>b||spanAt(...p))continue;const x=s.styles[U.styleOf(e)];need.set(p[1],Math.max(need.get(p[1])||0,wide(F.show(calc.get(s.active,...p)??null,x.n).text.split('\n')[0],x)+12));}for(const [c,w] of need)U.size(s,s.active,1,[c],w>12?Math.min(340,Math.max(40,w)):0);});}
 
  // ----- commands
- const wipe=()=>change('Brisanje '+name(every()),()=>U.clear(s,s.active,every()));
+ const wipe=()=>around('Brisanje '+name(every()),every(),()=>U.clear(s,s.active,every()));
  const toggle=(k,label)=>{const v=now()[k];style(v?label+' isključeno':label,{[k]:v?0:1});};
- function copyDown(down){const b=every();if(down?b[0]===b[2]:b[1]===b[3])return tell(down?'Odaberi ćeliju i ćelije ispod nje.':'Odaberi ćeliju i ćelije desno od nje.');change('Ispunjeno '+name(b),()=>U.fill(s,s.active,down?[b[0],b[1],b[0],b[3]]:[b[0],b[1],b[2],b[1]],b,true));}
+ function copyDown(down){const b=every();if(down?b[0]===b[2]:b[1]===b[3])return tell(down?'Odaberi ćeliju i ćelije ispod nje.':'Odaberi ćeliju i ćelije desno od nje.');const top=seenRows(b)[0]??b[0];around('Ispunjeno '+name(b),b,()=>U.fill(s,s.active,down?[top,b[1],top,b[3]]:[b[0],b[1],b[2],b[1]],b,true));}
  // Continues the filled beginning of the selection over the empty rest of it.
  function series(){
-  const b=every(),H=b[2]-b[0]+1,W=b[3]-b[1]+1;if(H*W<2)return tell('Odaberi početak niza i ćelije koje treba ispuniti.');if(H*W>L.cells)return tell('Odabir je prevelik.');
-  const full=(r,c)=>U.raw(s,s.active,b[0]+r,b[1]+c)!==null,any=(n,f)=>Array.from({length:n},(_,i)=>f(i)).some(Boolean),down=H>1&&(W===1||!any(W,i=>full(H-1,i))),most=down?H:W;let n=0;while(n<most&&any(down?W:H,i=>down?full(n,i):full(i,n)))n++;
-  if(!n||n===most)return tell('Upiši početak niza (npr. 1 i 2, ili siječanj), a ostatak odabira ostavi praznim.');change('Ispunjen niz '+name(b),()=>U.fill(s,s.active,down?[b[0],b[1],b[0]+n-1,b[3]]:[b[0],b[1],b[2],b[1]+n-1],b));
+  const b=every(),rows=seenRows(b),H=rows.length,W=b[3]-b[1]+1;if(H*W<2)return tell('Odaberi početak niza i ćelije koje treba ispuniti.');if(H*W>L.cells)return tell('Odabir je prevelik.');
+  const full=(r,c)=>U.raw(s,s.active,rows[r],b[1]+c)!==null,any=(n,f)=>Array.from({length:n},(_,i)=>f(i)).some(Boolean),down=H>1&&(W===1||!any(W,i=>full(H-1,i))),most=down?H:W;let n=0;while(n<most&&any(down?W:H,i=>down?full(n,i):full(i,n)))n++;
+  if(!n||n===most)return tell('Upiši početak niza (npr. 1 i 2, ili siječanj), a ostatak odabira ostavi praznim.');around('Ispunjen niz '+name(b),b,()=>U.fill(s,s.active,down?[rows[0],b[1],rows[n-1],b[3]]:[b[0],b[1],b[2],b[1]+n-1],b));
  }
  // Sum of the numbers above (or to the left), or under the selected numbers.
  function sum(){
   if(!finish())return;const b=every(),num=(r,c)=>r>=0&&c>=0&&typeof calc.get(s.active,r,c)==='number';
   if(b[0]!==b[2]||b[1]!==b[3]){
-   const [R,C]=U.used(sheet()),end=Math.min(b[2],Math.max(R,b[0])),right=Math.min(b[3],Math.max(C,b[1])),empty=end>b[0]&&!Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,end,b[1]+i)).some(v=>v!==null),line=empty?end:end+1;if(line>=L.rows)return tell('Ispod odabira nema mjesta za zbroj.');
-   if(!change('Zbroj',()=>{if(Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,line,b[1]+i)).some(v=>v!==null))throw new U.TableLimit('Ćelije ispod odabira nisu prazne.');for(let c=b[1];c<=right;c++)U.type(s,s.active,line,c,'=SUM('+name([b[0],c,line-1,c])+')');}))select(line,b[1]);return;
+   const [R,C]=U.used(sheet()),end=Math.min(b[2],Math.max(R,b[0])),right=Math.min(b[3],Math.max(C,b[1])),empty=end>b[0]&&!Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,end,b[1]+i)).some(v=>v!==null),off=hiddenSet();let line=empty?end:end+1;const last=line-1;while(off.has(line))line++;if(line>=L.rows)return tell('Ispod odabira nema mjesta za zbroj.');
+   if(!change('Zbroj',()=>{if(Array.from({length:right-b[1]+1},(_,i)=>U.raw(s,s.active,line,b[1]+i)).some(v=>v!==null))throw new U.TableLimit('Ćelije ispod odabira nisu prazne.');for(let c=b[1];c<=right;c++)U.type(s,s.active,line,c,'=SUM('+name([b[0],c,last,c])+')');}))select(line,b[1]);return;
   }
   let r=sel.r-1,c=sel.c-1;while(num(r,sel.c))r--;while(num(sel.r,c))c--;const from=r<sel.r-1?name([r+1,sel.c,sel.r-1,sel.c]):c<sel.c-1?name([sel.r,c+1,sel.r,sel.c-1]):'';begin('=SUM('+from+')','edit');if(!from)cell.setSelectionRange(5,5);suggest();
  }
@@ -397,14 +401,15 @@ function mount(api){
  // ----- clipboard
  const quote=t=>/[\t\n\r"]/.test(t)?'"'+t.replaceAll('"','""')+'"':t,safe=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),flat=t=>t.replace(/\r/g,'').replace(/\n+$/,'');let asked=false;
  function carry(e,cut){
-  if(ed||document.activeElement!==grid&&!asked)return;e.preventDefault();const b=every(),block=U.copy(s,s.active,b);if(block.h*block.w>200000)return tell('Odabir je prevelik za kopiranje.');
+  if(ed||document.activeElement!==grid&&!asked)return;e.preventDefault();const b=every(),block=U.copy(s,s.active,b);if(!block.h)return tell('Odabrani redci su skriveni.');
+  if(cut&&block.skipped)return tell('Odabir ima skrivene retke, pa se ne može izrezati. Kopiraj vidljive ćelije ili prikaži sve retke.');if(block.h*block.w>200000)return tell('Odabir je prevelik za kopiranje.');
   const T=Array.from({length:block.h},()=>Array(block.w).fill('')),H=T.map(r=>r.map(()=>'<td></td>'));
   for(const q of block.cells){
-   const v=calc.get(s.active,block.box[0]+q[0],block.box[1]+q[1])??null,x=q[3]||{};q[4]=J.isErr(v)?v.code:typeof v==='string'&&/^['=]/.test(v)?"'"+v:v;T[q[0]][q[1]]=quote(TablXlsx.valueText(v,x));
-   H[q[0]][q[1]]='<td style="'+(x.b?'font-weight:bold;':'')+(x.i?'font-style:italic;':'')+(x.f?'background:'+x.f+';':'')+(x.c?'color:'+x.c+';':'')+(U.align(v,x)==='r'?'text-align:right;':'')+'">'+safe(F.show(v,x.n).text)+'</td>';
+   const v=calc.get(s.active,block.rows[q[0]],block.box[1]+q[1])??null,x=q[3]||{};q[4]=J.isErr(v)?v.code:typeof v==='string'&&/^['=]/.test(v)?"'"+v:v;T[q[0]][q[1]]=quote(U.clipText(v,x));
+   H[q[0]][q[1]]='<td style="'+(x.b?'font-weight:bold;':'')+(x.i?'font-style:italic;':'')+(x.f?'background:'+x.f+';':'')+(x.c?'color:'+x.c+';':'')+(U.align(v,x)==='r'?'text-align:right;':'')+'">'+safe(typeof v==='string'?U.clipText(v,x):F.show(v,x.n).text)+'</td>';
   }
   const text=T.map(r=>r.join('\t')).join('\n');e.clipboardData.setData('text/plain',text+(block.h>1?'\n':''));e.clipboardData.setData('text/html','<table>'+H.map(r=>'<tr>'+r.join('')+'</tr>').join('')+'</table>');
-  clip={text:flat(text),block,cut:cut?{sheet:sheet().name,box:block.box}:null};goal.hidden=true;draw();tell((cut?'Izrezano ':'Kopirano ')+name(b)+'.');
+  clip={text:flat(text),block,cut:cut?{sheet:sheet().name,box:block.box}:null};goal.hidden=true;draw();tell((cut?'Izrezano ':'Kopirano ')+name(b)+(block.skipped?', samo vidljivi redci':'')+'.');
  }
  // Some programs also put the exact numbers of shortened values into the HTML version.
  function exact(html,list){
@@ -418,7 +423,7 @@ function mount(api){
    if(own){made=U.paste(s,s.active,b,clip.block,what).box;return;}
    let list=exact(html,TablXlsx.readText(text));if(!list.length)return;if(list.length===1&&list[0].length===1&&(b[2]-b[0]+1)*(b[3]-b[1]+1)<=4000)list=Array.from({length:b[2]-b[0]+1},()=>Array(b[3]-b[1]+1).fill(list[0][0]));made=U.pasteText(s,s.active,b[0],b[1],list).box;
   });
-  goal.hidden=true;if(!bad&&made){sel={r:made[0],c:made[1],r2:made[2],c2:made[3]};follow();}
+  goal.hidden=true;if(!bad&&made){sel={r:made[0],c:made[1],r2:made[2],c2:made[3]};follow();if(skips([b[0],0,made[2]]))tell('Skriveni redci nisu mijenjani.');}
  }
  on(document,'copy',e=>carry(e,false));on(document,'cut',e=>carry(e,true));
  on(document,'paste',e=>{if(ed||document.activeElement!==grid)return;e.preventDefault();paste(e.clipboardData.getData('text/plain'),e.clipboardData.getData('text/html'));});
@@ -435,6 +440,13 @@ function mount(api){
  function sheets(){
   const at=tabs.scrollLeft;tabs.replaceChildren();s.sheets.forEach((q,i)=>{const b=action(tabs,q.name,()=>show(i));b.setAttribute('aria-pressed',String(i===s.active));b.onpointerdown=e=>{if(ed)e.preventDefault();};});
   const add=action(tabs,'+',()=>{if(finish())change('Novi list',()=>{s.active=U.addSheet(s);sel={r:0,c:0,r2:0,c2:0};});});add.setAttribute('aria-label','Novi list');add.title='Novi list';tabs.scrollLeft=at;graphs();
+ }
+
+ // ----- results
+ // Sorting, filtering and pictures wait for the calculation; after „Zaustavi” they are refused. False when nothing may be done.
+ async function fresh(){
+  const si=s.active;while(!dead&&!calc.stopped&&calc.busy)await calc.done();if(dead||si!==s.active)return false;
+  if(calc.stopped){tell('Izračun je zaustavljen. Pokreni ga gumbom „Izračunaj” pa pokušaj ponovno.');return false;}return true;
  }
 
  // ----- charts
@@ -463,7 +475,7 @@ function mount(api){
   cv.onpointermove=e=>{if(e.pointerType==='mouse')look(e);};cv.onclick=look;
   const open=openChart===k,shown=!!g.f,edit=act(r,open?'Zatvori uređivanje':'Uredi',()=>{openChart=open?-1:k;graphs();},'uredi',open?'':'tablMain');edit.setAttribute('aria-expanded',String(open));
   act(r,'Dodaj u tekst',()=>insert(k),'tekst');const f=act(r,'Slika u bilježnici',()=>chartChange(shown?'Tablica kao slika u bilježnici':'Grafikon kao slika u bilježnici',()=>shown?U.setFace(s):U.setFace(s,s.active,k)),'slika');f.setAttribute('aria-pressed',String(shown));f.title='Umjesto tablice u bilježnici se vidi ovaj grafikon';
-  act(r,'PNG',async()=>{await calc.done();if(dead)return;got=G.data(s,s.active,g,value);const c=document.createElement('canvas');drawChart(c,600,360,4);c.toBlob(b=>{if(b)download(b,(got.p.t||'Grafikon').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)+'.png');});},'png');
+  act(r,'PNG',async()=>{if(!finish()||!await fresh()||sheet().charts?.[k]!==g)return;got=G.data(s,s.active,g,value);const c=document.createElement('canvas');drawChart(c,600,360,4);c.toBlob(b=>{if(b)download(b,(got.p.t||'Grafikon').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)+'.png');});},'png');
   act(r,'Ukloni',()=>{if(chartChange('Uklonjen grafikon',()=>U.dropChart(s,s.active,k))){openChart=-1;graphs();grid.focus({preventScroll:true});}},'ukloni');
   if(open)chartForm(card,g,k,id,act);return card1;
  }
@@ -484,7 +496,7 @@ function mount(api){
  }
  // The picture of the note becomes this chart and stands at the end of the text.
  async function insert(k){
-  if(!finish()||typeof editor==='undefined')return;await calc.done();if(dead)return;U.setFace(s,s.active,k);s.pic=null;clearTimeout(saveTimer);waiting=null;if(heavy(s))s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,value);if(!commit('Grafikon u tekstu'))return;
+  const g=sheet().charts?.[k];if(!finish()||typeof editor==='undefined'||!await fresh()||sheet().charts?.[k]!==g)return;U.setFace(s,s.active,k);s.pic=null;clearTimeout(saveTimer);waiting=null;if(heavy(s))s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,value);if(!commit('Grafikon u tekstu'))return;
   const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   if(!has){const fig=el('span','\u200b',editor.appendChild(document.createElement('p')));fig.dataset.fig=n;fig.contentEditable='false';el('br','',el('p','',editor));recordText('figure');}
   refreshArt(n);graphs();tell(has?'Slika u tekstu sada prikazuje ovaj grafikon.':'Grafikon je na kraju teksta u bilježnici.');
@@ -492,13 +504,15 @@ function mount(api){
 
  // ----- sort and filter
  const names={'=':'jednako','<>':'nije jednako','>':'veće od','>=':'veće ili jednako','<':'manje od','<=':'manje ili jednako','*':'sadrži'};
- function order(down){
-  let far=0,t=null;const c=sel.c;if(change('Sortirano po stupcu '+J.colName(c),()=>{t=U.table(s,s.active,every(),value);far=U.sort(s,s.active,t,c,down,value);}))return;
-  sel={r:t.box[0],c,r2:t.box[0],c2:c};follow();tell('Sortirano '+name(t.box)+' po stupcu '+J.colName(c)+(t.head?', prvi redak su nazivi':'')+(t.foot?', zadnji redak sa zbrojem ostao je na mjestu':'')+'.'+(far?' Provjeri formule koje čitaju druge retke: '+far+'.':''));
+ let headed=false;// „Prvi redak su nazivi”
+ async function order(down){
+  const c=sel.c,picked=every();if(!await fresh())return;let far=0,t=null;if(change('Sortirano po stupcu '+J.colName(c),()=>{t=U.table(s,s.active,picked,value,headed);far=U.sort(s,s.active,t,c,down,value);}))return;
+  sel={r:t.box[0],c,r2:t.box[0],c2:c};follow();tell('Sortirano '+name(t.box)+' po stupcu '+J.colName(c)+(t.head?', prvi redak su nazivi':'')+(t.foot?', redci sa zbrojevima na dnu ostali su na mjestu':'')+'.'+(far?' Provjeri formule koje čitaju druge retke: '+far+'.':''));
  }
- function sieve(op,text){
-  let left=0,t=null;const f=sheet().flt,b=f&&U.boxOf(f.a),area=f&&sel.r>=b[0]&&sel.r<=b[2]&&sel.c>=b[1]&&sel.c<=b[3]?b:every();if(change('Filtar',()=>{t=U.table(s,s.active,area,value);if(area===b){t.box=b;t.head=true;}left=U.filter(s,s.active,t,sel.c,op,text,value);}))return;
-  sel={r:t.box[0],c:sel.c,r2:t.box[0],c2:sel.c};reveal(sel.r,sel.c);follow();tell('Vidi se '+left+' od '+(t.box[2]-t.box[0])+' redaka.');
+ async function sieve(op,text){
+  const at={r:sel.r,c:sel.c},picked=every();if(!await fresh())return;let left=0,t=null;const b=U.filterArea(s,s.active),area=b&&at.r>=b[0]&&at.r<=b[2]&&at.c>=b[1]&&at.c<=b[3]?b:picked;
+  if(change('Filtar',()=>{t=U.table(s,s.active,area,value,headed);if(area===b){t.box=b;t.head=true;}left=U.filter(s,s.active,t,at.c,op,text,value);}))return;
+  sel={r:t.box[0],c:at.c,r2:t.box[0],c2:at.c};reveal(sel.r,sel.c);follow();tell('Vidi se '+left+' od '+(t.box[2]-t.box[0])+' redaka.');
  }
 
  // ----- files
@@ -533,19 +547,19 @@ function mount(api){
   const f=part('Datoteka');let r=row(f);action(r,'Uvezi .xlsx ili .csv',()=>file.click(),'tablMain');action(r,'Izvezi .xlsx',()=>send(false),'tablMain');action(r,'Izvezi list kao CSV',()=>send(true));
   if(lost?.list.length){const q=el('div','',f,'tablLost');el('strong','Nije preneseno iz datoteke „'+lost.name+'”',q);const ul=el('ul','',q);for(const t of lost.list)el('li',t,ul);el('small','Izvorna datoteka na uređaju nije promijenjena.',q);action(q,'Sakrij popis',()=>{lost=null;build();});}
   r=row(f);action(r,'Primjer',guard(()=>replace('Primjer s izmišljenim podacima',sample())));action(r,'Prazna tablica',guard(()=>replace('Prazna tablica',U.blank())));
-  const o=part('Sortiraj i filtriraj');el('small','Vrijedi za tablicu oko odabrane ćelije, po njezinu stupcu.',o);r=row(o);action(r,'Od manjeg prema većem (A do Ž)',guard(()=>order(false)));action(r,'Od većeg prema manjem (Ž do A)',guard(()=>order(true)));
+  const o=part('Sortiraj i filtriraj');el('small','Vrijedi za tablicu oko odabrane ćelije, po njezinu stupcu.',o);r=row(o);key(r,'Prvi redak su nazivi','Prvi redak su nazivi',()=>{headed=!headed;follow();},()=>headed);r=row(o);action(r,'Od manjeg prema većem (A do Ž)',guard(()=>order(false)));action(r,'Od većeg prema manjem (Ž do A)',guard(()=>order(true)));
   r=row(o,'tablTwo');const op=el('select','',el('label','Prikaži retke gdje je',r,'f10field'));for(const [v,t] of Object.entries(names))el('option',t,op).value=v;const than=el('input','',el('label','Vrijednost',r,'f10field'));than.type='text';than.maxLength=200;than.autocomplete='off';
-  r=row(o);const go=guard(()=>sieve(op.value,than.value));action(r,'Filtriraj',go,'tablMain');than.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};const off=action(r,'Ukloni filtar',guard(()=>change('Uklonjen filtar',()=>{delete sheet().hide;delete sheet().flt;}))),note=el('small','',o);
+  r=row(o);const go=guard(()=>sieve(op.value,than.value));action(r,'Filtriraj',go,'tablMain');than.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};const off=action(r,'Ukloni filtar',guard(()=>change('Uklonjen filtar',()=>U.unfilter(s,s.active)))),note=el('small','',o);
   widgets.push(()=>{const f=sheet().flt,b=f&&U.boxOf(f.a);off.hidden=!f;note.textContent=f?'Filtar: „'+(U.raw(s,s.active,b[0],b[1]+f.c)??J.colName(b[1]+f.c))+'” '+names[f.o]+' '+(typeof f.v==='number'?F.edit(f.v,U.look(s,s.active,b[0]+1,b[1]+f.c).n):f.v)+'. Kad promijeniš podatke, filtriraj ponovno.':'';note.hidden=!f;});
   const g=part('Izgled');r=row(g);key(r,'Manje decimala','−,0',()=>decimals(-1));key(r,'Više decimala','+,0',()=>decimals(1));key(r,'Podcrtano','U',()=>toggle('u','Podcrtano'),()=>now().u).classList.add('tablU');
   for(const [k,t] of [['l','Lijevo'],['c','Sredina'],['r','Desno']])key(r,'Poravnanje: '+t.toLowerCase(),t,()=>style('Poravnanje',{a:now().a===k?'':k}),()=>now().a===k);
   r=row(g,'tablTwo');choice(r,'Boja teksta',TEXTS,()=>now().c||'',v=>style('Boja teksta',{c:v}));choice(r,'Ispuna',FILLS,()=>now().f||'',v=>style('Ispuna',{f:v}));
-  const e=choice(r,'Rubovi',[['','Odaberi'],['all','Sve crte'],['out','Vanjski rub'],['top','Gornja crta'],['bottom','Donja crta'],['none','Bez crta']],()=>'',v=>{if(v)change('Rubovi '+name(every()),()=>U.borders(s,s.active,every(),v));e.value='';});
+  const e=choice(r,'Rubovi',[['','Odaberi'],['all','Sve crte'],['out','Vanjski rub'],['top','Gornja crta'],['bottom','Donja crta'],['none','Bez crta']],()=>'',v=>{if(v)around('Rubovi '+name(every()),every(),()=>U.borders(s,s.active,every(),v));e.value='';});
   r=row(g);key(r,'Prelomi tekst','Prelomi tekst',()=>toggle('w','Prelamanje teksta'),()=>now().w);key(r,'Spoji ćelije','Spoji ćelije',()=>{const b=every(),yes=!spanAt(sel.r,sel.c);change(yes?'Spojene ćelije':'Razdvojene ćelije',()=>U.merge(s,s.active,b,yes));},()=>spanAt(sel.r,sel.c));action(r,'Ukloni izgled',guard(()=>style('Uklonjen izgled',Object.fromEntries([...'nbiuacfwe'].map(k=>[k,0])))));
   const c=part('Redci i stupci');r=row(c);
   action(r,'Umetni redak iznad',guard(()=>{const q=every();change('Umetnut redak '+(q[0]+1),()=>U.lines(s,s.active,0,q[0],1));}));action(r,'Umetni stupac lijevo',guard(()=>{const q=every();change('Umetnut stupac '+J.colName(q[1]),()=>U.lines(s,s.active,1,q[1],1));}));
-  action(r,'Ukloni retke',guard(()=>{const q=every();if(q[2]-q[0]===L.rows-1)return tell('Odaberi retke koje treba ukloniti.');if(!change('Uklonjeni redci',()=>U.lines(s,s.active,0,q[0],q[0]-q[2]-1)))select(q[0],sel.c);}));action(r,'Ukloni stupce',guard(()=>{const q=every();if(q[3]-q[1]===L.cols-1)return tell('Odaberi stupce koje treba ukloniti.');if(!change('Uklonjeni stupci',()=>U.lines(s,s.active,1,q[1],q[1]-q[3]-1)))select(sel.r,q[1]);}));
-  r=row(c);action(r,'Sakrij retke',guard(()=>{const q=every();if(q[2]-q[0]===L.rows-1)return tell('Odaberi retke koje treba sakriti.');change('Skriveni redci',()=>{sheet().hide=[...new Set([...(sheet().hide||[]),...Array.from({length:q[2]-q[0]+1},(_,i)=>q[0]+i)])].sort((x,y)=>x-y);});}));action(r,'Prikaži sve retke',guard(()=>change('Prikazani svi redci',()=>{delete sheet().hide;delete sheet().flt;})));
+  action(r,'Ukloni retke',guard(()=>{const q=every();if(q[2]-q[0]===L.rows-1)return tell('Odaberi retke koje treba ukloniti.');let got;if(change('Uklonjeni redci',()=>{got=U.removeRows(s,s.active,q[0],q[2]);}))return;select(q[0],sel.c);if(got.kept)tell('Uklonjeno redaka: '+got.gone+'. Skriveni redci ostali su u tablici: '+got.kept+'.');}));action(r,'Ukloni stupce',guard(()=>{const q=every();if(q[3]-q[1]===L.cols-1)return tell('Odaberi stupce koje treba ukloniti.');if(!change('Uklonjeni stupci',()=>U.lines(s,s.active,1,q[1],q[1]-q[3]-1)))select(sel.r,q[1]);}));
+  r=row(c);action(r,'Sakrij retke',guard(()=>{const q=every();if(q[2]-q[0]===L.rows-1)return tell('Odaberi retke koje treba sakriti.');change('Skriveni redci',()=>U.hideRows(s,s.active,q[0],q[2]));}));action(r,'Prikaži sve retke',guard(()=>change('Prikazani svi redci',()=>U.showRows(s,s.active))));
   key(r,'Zamrzni retke iznad i stupce lijevo od ćelije','Zamrzni do ćelije',()=>{const q=sheet(),was=!!q.fr;change(was?'Uklonjeno zamrzavanje':'Zamrznuto',()=>{if(was)delete q.fr;else if(!sel.r&&!sel.c)throw new U.TableLimit('Odaberi ćeliju ispod i desno od dijela koji treba ostati vidljiv, na primjer A2.');else q.fr=[Math.min(20,sel.r),Math.min(8,sel.c)];});},()=>sheet().fr);action(r,'Širina po sadržaju',guard(()=>{const q=every();fit(q[1],q[3]);}));
   r=row(c,'tablTwo');for(const [axis,t] of [[1,'Širina stupca (px)'],[0,'Visina retka (px)']]){
    const i=el('input','',el('label',t,r,'f10field'));i.type='number';i.inputMode='numeric';i.min=axis?24:16;i.max=axis?600:400;i.setAttribute('aria-label',t);widgets.push(()=>{i.value=axis?sheet().w?.[sel.c]??80:sheet().h?.[sel.r]??22;});

@@ -334,11 +334,11 @@ const TablFunkcije=(()=>{
  // The older forms have no argument for a cumulative sum.
  for(const [n,o,k] of [['HYPGEOMDIST','HYPGEOM.DIST',4],['NEGBINOMDIST','NEGBINOM.DIST',3]])define({[n]:[k,k,(a,x)=>J.FN.get(o).run([...a,false],x)]},{each:true});
 
- // SUBTOTAL leaves out other subtotals and rows hidden by a filter; 101 to 111 leave out all hidden rows (here hidden rows always come from a filter).
+ // SUBTOTAL leaves out other subtotals and rows hidden by a filter; 101 to 111 leave out rows hidden by hand as well.
  const SUB=['AVERAGE','COUNT','COUNTA','MAX','MIN','PRODUCT','STDEV.S','STDEV.P','SUM','VAR.S','VAR.P'];
  define({SUBTOTAL:[2,255,(a,x)=>{
-  const k=trunc(num(one(a[0])))%100,f=SUB[k-1];need(f,ERR.VALUE);const rows=[];
-  for(const g of a.slice(1)){need(g instanceof Area,ERR.VALUE);const s=g.m.sheets[g.si];spend(g.uh*g.uw);for(let i=0;i<g.uh;i++)if(!s.hidden?.has(g.r+i))for(let j=0;j<g.uw;j++){const n=g.m.node(g.si,g.r+i,g.c+j);if(n&&!(n.ast?.t==='fn'&&n.ast.n==='SUBTOTAL'))rows.push([n.v]);}}
+  const n=trunc(num(one(a[0]))),f=SUB[n%100-1];need(f,ERR.VALUE);const rows=[];
+  for(const g of a.slice(1)){need(g instanceof Area,ERR.VALUE);const s=g.m.sheets[g.si];spend(g.uh*g.uw);const out=n>100?s.hidden:s.filtered;for(let i=0;i<g.uh;i++)if(!out?.has(g.r+i))for(let j=0;j<g.uw;j++){const n=g.m.node(g.si,g.r+i,g.c+j);if(n&&!(n.ast?.t==='fn'&&n.ast.n==='SUBTOTAL'))rows.push([n.v]);}}
   return J.FN.get(f).run([rows.length?new Arr(rows):new Arr([[null]])],x);
  },{volatile:true}]});
 

@@ -307,12 +307,27 @@ const TablJezgra=(()=>{
  //  each: single values, ranges are calculated element by element; lazy: receives unevaluated arguments; volatile: always recalculated.
  function define(list,options={}){for(const [name,[lo,hi,run,o]] of Object.entries(list))FN.set(name,{min:lo,max:hi||lo,run,...options,...o});}
 
+ // ---------- rows and blocks ----------
+ // Rows that a filter hides; the rest of `hide` was hidden by hand. A sheet stored before `fh` existed had only the filter's range to tell them by.
+ function filteredRows(s){
+  if(s.fh)return s.fh;const q=s.flt&&readRef(s.flt.a);if(!q)return [];const b=box(q);return (s.hide||[]).filter(r=>r>b[0]&&r<=b[2]);
+ }
+ // The filled block around an area, without diagonal neighbours. Every side looks only for the next filled cell, so a long table takes one pass.
+ function region(cells,[r1,c1,r2,c2]){
+  const rows=new Map(),cols=new Map(),add=(m,k,v)=>{const q=m.get(k);if(q)q.push(v);else m.set(k,[v]);};
+  for(const a in cells){const e=cells[a];if((Array.isArray(e)?e[0]:e)===null)continue;const [r,c]=parseAddr(a);add(rows,r,c);add(cols,c,r);}
+  for(const m of [rows,cols])for(const q of m.values())q.sort((a,b)=>a-b);
+  const any=(q,from,to)=>{if(!q)return false;let lo=0,hi=q.length;while(lo<hi){const m=lo+hi>>1;if(q[m]<from)lo=m+1;else hi=m;}return lo<q.length&&q[lo]<=to;};
+  for(let go=true;go;){go=false;if(any(rows.get(r1-1),c1,c2)){r1--;go=true;}if(any(rows.get(r2+1),c1,c2)){r2++;go=true;}if(any(cols.get(c1-1),r1,r2)){c1--;go=true;}if(any(cols.get(c2+1),r1,r2)){c2++;go=true;}}
+  return [r1,c1,r2,c2];
+ }
+
  // ---------- the model ----------
  // Values of all cells of a workbook {sheets:[{name,cells}],names}. `set` recalculates only what depends on the changed cells.
  const KEY=MAXC,rawOf=e=>Array.isArray(e)?e[0]:e??null;
  class Model{
   constructor(book,{now=0,seed=1}={}){
-   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),cols:[],maxR:-1,maxC:-1,ranges:new Set(),hidden:new Set(s.hide||[])}));
+   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),cols:[],maxR:-1,maxC:-1,ranges:new Set(),hidden:new Set(s.hide||[]),filtered:new Set(filteredRows(s))}));
    this.byName=new Map(this.sheets.map((s,i)=>[s.name.toLowerCase(),i]));this.names=new Map();
    for(const [n,f] of Object.entries(book.names||{}))try{this.names.set(n.toLowerCase(),parse('='+f));}catch{/* a name that cannot be read stays unknown */}
    this.users=new Map();this.volatile=new Set();const all=[];
@@ -448,6 +463,6 @@ const TablJezgra=(()=>{
  function rescue(n,x,bad){const v=scalar(ev(n[0],x));if(!isGrid(v))return bad(v)?ev(n[1],x)??0:v;const e=scalar(ev(n[1],x));return table(x,[v],(i,j)=>{const q=v.at(i,j);return bad(q)?cell(e,i,j)??0:q;});}
 
  return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,follow,renameSheet,
-  fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,Model};
+  fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,filteredRows,region,Model};
 })();
 if(typeof module!=='undefined')module.exports=TablJezgra;
