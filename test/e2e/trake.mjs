@@ -187,6 +187,8 @@ const workArea = (selector) => {
     const y = r.top + r.height * j / 20, hit = y < innerHeight && document.elementFromPoint(r.left + r.width * i / 20, y);
     if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]')?.id || hit.tagName));
   }
+  const said = document.getElementById('traka14')?.innerText.trim();
+  if (over.size && said) over.add('poruka „' + said + '”');
   return { share: (bottom - top) / innerHeight, whole: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1, over: [...over] };
 };
 const VIEWS = { ink: ['#drawing'], text: ['#scrollText'], both: ['#drawing', '#scrollText'] };
