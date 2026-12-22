@@ -61,12 +61,12 @@ const server = await serve();
 const targets = [['samostalni', file], ['dist/app', server.url + 'index.html']].filter(([n]) => !process.argv[2] || n.includes(process.argv[2]));
 let failed = 0;
 const ready = (page) => ceka(page, () => typeof storeDoc === 'function' && typeof Ucitavanje !== 'undefined' && !document.body.classList.contains('boot11'), null, { timeout: 20000 });
-const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|nosaci|nosacipostupak|nosaciplatno|nosaciui|fields10|statjezgra|statizvjestaj|statistika|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
+const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) => s.src).filter((s) => /\/js\/(tree11|replay11|studies|desk|labs|engineering10|visualarts10|signals10|nosaci|nosacipostupak|nosaciplatno|nosaciui|kemformula|kemstruktura|kemotopina|kemplatno|kemui|fields10|statjezgra|statizvjestaj|statistika|defense|viewer|mentor|revise|connect|bridge10|peer10|sync11|share11|curate10|izvoz12|boardui)\.js/.test(s)));
 
 // Every card must open its own studio from a cold session, in both distributions.
 const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
-  circuit: 'signali', beams: 'nosaci', music: 'signali', math: 'polja', code: 'polja',
+  circuit: 'signali', beams: 'nosaci', chem: 'kemija', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
   stats: 'statistika',
 };

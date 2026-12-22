@@ -1068,7 +1068,7 @@
 .stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .stkWork .stkResult{color:var(--gold)}
 .stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}
-.stkBad strong{color:#f3998c}
+.stkBad strong,#contents .kemWrong{color:#f3998c}
 .stkNote{display:block;margin-top:12px}
 /* Na telefonu crtež ostaje vidljiv dok se mijenjaju polja ispod njega. */
 @media(max-width:735px) and (orientation:portrait){
@@ -1076,3 +1076,15 @@
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proLeft10{display:contents}
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
 }
+
+/* Kemija (kemui.js); zajednički su razredi stk iz Statike nosača. */
+#contents .kemModes .sigBtn10{flex:1 1 auto;padding:0 2px;font-size:clamp(13px,3.6vw,14px);white-space:nowrap}
+#contents:has(.kemModes) :is(button,select,summary,input:not([type=range],[type=checkbox])){min-height:42px}
+#contents .stkRow label.f10field{display:flex;align-items:center;gap:6px;font-size:14px}
+#contents .stkRow label.f10field select{width:auto;min-height:44px}
+#contents .kemResult{margin:6px 0;font-size:20px;line-height:1.5;color:var(--gold);overflow-wrap:anywhere}
+#contents :is(.kemMass,.kemLine){margin:0;font-variant-numeric:tabular-nums}
+#contents .kemRight{color:#86dfc4}
+#contents .kemKeys{display:flex;flex-wrap:wrap;gap:6px}
+#contents .kemKeys .sigBtn10{flex:1 0 40px;padding:0 6px;font-size:16px}
+#contents label.kemCheck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}

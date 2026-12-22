@@ -1138,6 +1138,16 @@ Podrijetlo: svaki element nosi `ai` (alat koji je student naveo, vrijeme), prvi 
 
 Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, slučajne strukture bez preklapanja) i `test/e2e/crtezi.mjs`. Upiti nisu isprobani u stvarnim AI alatima. Slijedi dio 2: električna shema i shema grede, koje se otvaraju u postojećim studijima. Tlocrti su ostavljeni za kasnije.
 
+### P-094: studio Kemija
+
+Dio 1: petnaesti studio `chem` u odgođenoj skupini `kemija`, bez nove ovisnosti i bez mrežnog poziva. Četiri prikaza dijele jedan zapis: Struktura, Jednadžba, Otopine i Titracija. `kemstruktura.js` drži molekulu (najviše 300 atoma), vodikove atome po uobičajenoj valenciji, prstene, uređivanje crteža i MOL V2000; `kemformula.js` čita formule i jednadžbe, izjednačava ih točnim cijelim brojevima (i polureakcijama u kiselom i lužnatom) te računa mjerodavni reaktant i iskorištenje; `kemotopina.js` ima osam računa s postupkom i krivulju titracije; `kemplatno.js` crta kanvas, SVG i PNG; `kemui.js` drži stanje i kontrole. Sve što se radi dodirom može se i poljima, pa je studio upotrebljiv samo tipkovnicom. Studio nema stari oblik zapisa (`legacy:null`); baza ostaje v3.
+
+Izvori: mase elemenata su skraćene vrijednosti IUPAC/CIAAW 2024, pKa vrijednosti i područja indikatora iz CRC Handbook of Chemistry and Physics. pH se računa iz pune bilance naboja, bez udžbeničkih zanemarivanja. Pretpostavke su ispisane u studiju: 25 °C, pKw 14,00, koncentracije umjesto aktivnosti, volumeni se zbrajaju. Studio samo crta i računa; ne daje postupke priprave tvari.
+
+Provjera: `test/kemija.test.mjs` uspoređuje formule, vodikove atome i MOL s RDKitom, molarne mase s paketom periodictable, koeficijente s chempyjem, a pH u 56 točaka s korijenima polinoma na 60 znamenaka (mpmath). Vrijednosti zapisuje `test/kemija/reference.py`, koji nije dio aplikacije ni CI-ja. `test/e2e/kemija.mjs` crta stvarnim dodirom i mišem na pet veličina zaslona.
+
+Granice: nema aromatskih krugova, delokaliziranih naboja, V3000, imena spojeva, provjere stereokemije (R/S, E/Z) ni mehanizama sa zakrivljenim strelicama; jednadžba s više neovisnih rješenja traži polureakcije; koeficijenti aktivnosti nisu uračunani. Slijedi: spektri i vježbe s provjerom odgovora.
+
 ### F1: WebKit i Firefox u automatskim testovima
 
 CI posao `preglednici` (matrica `webkit` i `firefox`, `ubuntu-24.04` jer Playwright 1.57.0 nema te motore za noviji `ubuntu-latest`) pokreće `test/e2e/preglednici.mjs`, `smoke.mjs`, `izvoz-privatnost.mjs`, `ucitavanje.mjs` i `povijest.mjs`. Motor bira `PREGLEDNIK=chromium|webkit|firefox` kroz `test/e2e/preglednik.mjs`; Chromium ostaje zadan i i dalje koristi `CHROME`. `ucitavanje.mjs` ispisuje svaki korak i ruši se ako korak traje dulje od 120 s, uz ispis stanja stranice. Pokriveno: otvaranje bez pogrešaka, svih 12 studija, crtanje, tekst, spremanje i ponovno otvaranje, dijalozi i tipka Natrag, PNG, paket `.ductura`, šifrirana kopija, kontrolna kopija, rad bez mreže (poslužitelj se stvarno ugasi) i telefon s dodirom.
