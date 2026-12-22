@@ -318,7 +318,7 @@ await flow('mobilni prikaz: početna i studiji bez pogrešaka', async ({ page, c
   const m = await open('?primjer=kuca', { width: 390, height: 844 });
   await m.page.screenshot({ path: join(out, 'regresija_mob.png') });
   await studios(m.page);
-  assert.equal(await m.page.locator('.studioCard').count(), 13);
+  assert.equal(await m.page.locator('.studioCard').count(), STUDIOS.length);
   assert.deepEqual(m.errors, []);
   await m.ctx.close();
 });
