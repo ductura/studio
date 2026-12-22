@@ -43,11 +43,11 @@ const Broj13=(()=>{
    if(change(r.value)===false){f.value=show(stored);return;}
    stored=r.value;f.value=show(stored);
   };
-  // Arrows step like they did with a number field; each press is one edit.
-  if(step)f.onkeydown=e=>{
+  // Arrows step like they did with a number field (by 1 where any value is allowed); each press is one edit.
+  f.onkeydown=e=>{
    const d={ArrowUp:1,ArrowDown:-1}[e.key],r=read(f.value);if(!d||e.altKey||e.ctrlKey||e.metaKey||r.error)return;
    e.preventDefault();
-   const next=Math.min(max,Math.max(min,Number((r.value+d*step).toFixed(places(step)))));
+   const next=Math.min(max,Math.max(min,Number((r.value+d*(step||1)).toPrecision(12))));
    if(next===r.value)return;
    f.value=show(next);f.oninput();f.onchange();
   };

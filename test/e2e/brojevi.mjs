@@ -2,12 +2,14 @@
 // Brojčana polja u Statici, Električnom krugu i Planu radionice, pravim tipkama, uz preglednik na engleskom i na hrvatskom:
 // "0,5" mora biti 0,5 (type=number je na engleskom davao 5), nečitljiv unos ostaje u polju, a spremljena vrijednost ista.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/brojevi.mjs
-import { launch, file } from './podaci-pomocno.mjs';
+import { launch, file, PREGLEDNIK } from './podaci-pomocno.mjs';
 import assert from 'node:assert/strict';
 
-const browser = await launch();
 let failed = 0;
 for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-HR', { width: 390, height: 844 }]]) {
+  // type=number followed the language of the browser itself, not only of the page, so each language gets its own browser.
+  const browser = await launch(null, PREGLEDNIK === 'chromium'
+    ? { args: ['--no-sandbox', '--lang=' + locale], env: { ...process.env, LANGUAGE: locale.replace('-', '_') } } : {});
   const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
   const open = async (key) => {
     const page = await ctx.newPage(), errors = [];
@@ -29,25 +31,24 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       if (text) await page.keyboard.type(text);
       await page.keyboard.press('Tab'); await page.waitForTimeout(80);
     };
-    const messages = () => page.locator('#contents .brojGreska').allTextContents();
+    // The message of one field, or null. A refused field keeps its own while others are edited.
+    const message = async (label) => { const id = await field(label).getAttribute('aria-describedby'); return id && page.locator('#' + id).textContent(); };
     // Accepted: one new step, the value, a comma in the field, no message.
     const takes = async (label, text, read, value) => {
       const [steps] = await saved(read);
       await type(label, text);
       assert.deepEqual(await saved(read), [steps + 1, value], `${key} ${label} "${text}"`);
       assert.equal(await field(label).inputValue(), String(value).replace('.', ','));
-      assert.deepEqual(await messages(), []);
+      assert.equal(await message(label), null);
     };
     // Refused: nothing saved, the text stays, a message says why.
-    const refuses = async (label, text, read, message) => {
+    const refuses = async (label, text, read, expected) => {
       const before = await saved(read);
       await type(label, text);
       assert.deepEqual(await saved(read), before, `${key} ${label} "${text}" se ne smije spremiti`);
       assert.equal(await field(label).inputValue(), text);
       assert.equal(await field(label).getAttribute('aria-invalid'), 'true');
-      const m = await messages();
-      assert.equal(m.length, 1, `${key} "${text}": jedna poruka`);
-      assert.match(m[0], message);
+      assert.match(await message(label), expected);
     };
     const close = async () => { assert.deepEqual(errors, []); await page.close(); };
     return { page, field, saved, type, takes, refuses, close };
@@ -94,6 +95,9 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       await c.click({ position: { x: 72 / 600 * b.width, y: 186 / 360 * b.height } });
       await h.takes('Faza u °', '-2,5', 's.parts[0].ph', -2.5);
       await h.takes('Napon u V', '0,5', 's.parts[0].n', 0.5);
+      // Arrows step by 1, as they did in a number field.
+      await h.field('Napon u V').focus(); await h.page.keyboard.press('ArrowUp');
+      assert.equal((await h.saved('s.parts[0].n'))[1], 1.5);
       await h.close();
     },
     async 'Plan radionice'() {
@@ -106,6 +110,7 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
       await h.refuses('Početno stanje', 'abc', start, /Upiši broj/);
       await h.refuses('Početno stanje', '1,005', start, /2 decimale/);
       await h.takes('1. mjesec · Cijena', '0,5', price, 0.5);
+      await h.refuses('1. mjesec · Cijena', '0.125', price, /2 decimale/);
       await h.refuses('1. mjesec · Kom.', '2,5', sold, /cijeli broj/);
       assert.equal(await h.field('1. mjesec · Kom.').getAttribute('inputmode'), 'numeric');
       // The value typed on the way to a refused one is not saved later by another edit.
@@ -129,7 +134,6 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 850 }], ['hr-
     catch (e) { failed++; console.error('PAD', locale, name, e.message.split('\n').slice(0, 8).join('\n')); }
     for (const p of ctx.pages()) await p.close();
   }
-  await ctx.close();
+  await browser.close();
 }
-await browser.close();
 if (failed) process.exit(1);
