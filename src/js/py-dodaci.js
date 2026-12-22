@@ -42,6 +42,13 @@ const PyDodaci=(()=>{
  // Samostalna datoteka (file://) nema ni predmemoriju ni vlastitu adresu s dodacima.
  const dostupno=()=>typeof caches!=='undefined'&&!!globalThis.crypto?.subtle&&/^https?:$/.test(location.protocol)&&!('portable' in document.documentElement.dataset);
  const otisak=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+ // Sklopka: true vraća Python u WebKit (docs/IZVRSAVANJE.md, „Python i Safari”).
+ const PYTHON_U_WEBKITU=false;
+ // WebKit su Safari, svi preglednici i instalirane aplikacije na iPhoneu i iPadu (i kad se zovu Chrome ili Firefox; iPadOS se
+ // često predstavlja kao Mac) i GNOME Web. Svi javljaju Apple kao proizvođača; oznaka uređaja je pričuva. Testovi sklopku
+ // podižu s ducturaPythonUWebKitu, koju postavlja samo stranica, nikad učenikov kod u radniku.
+ const webkit=n=>/^Apple/.test(n?.vendor||'')||/\b(?:iPhone|iPad|iPod)\b/.test(n?.userAgent||'');
+ const pythonOvdje=(n=globalThis.navigator)=>PYTHON_U_WEBKITU||globalThis.ducturaPythonUWebKitu===true||!webkit(n);
  // Kartica koja koristi dodatak drži zajedničku bravu njegove inačice dok je otvorena. Nakon ažuriranja aplikacije stara se
  // inačica briše samo ako je nitko ne drži; bez Web Locksa to se ne može znati, pa ostaje dok je korisnik ne ukloni.
  const drzane=new Set();
@@ -96,6 +103,6 @@ const PyDodaci=(()=>{
  // Uklanja sve inačice dodatka: samo na izričit klik na Ukloni dodatak. Preuzimanje i čitanje diraju samo svoju inačicu,
  // jer drugu možda koristi druga kartica.
  async function ukloni(k){for(const n of await caches.keys())if(n.startsWith(PREFIKS+k+'-'))await caches.delete(n);}
- return {POPIS,dostupno,preuzeto,citaj,preuzmi,ukloni,velicina,bajtova};
+ return {POPIS,pythonOvdje,dostupno,preuzeto,citaj,preuzmi,ukloni,velicina,bajtova};
 })();
 if(typeof module!=='undefined')module.exports=PyDodaci;
