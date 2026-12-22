@@ -108,7 +108,7 @@ const Bilj13=(()=>{
  }
  async function quarantine(){
    const area=modal('Nečitljivi zapisi','karantena13');
-   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga.',area);
+   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i upite za AI alat.',area);
    const list=el('div','',area,'rcList11');
    // Rad koji se u međuvremenu otvorio ne smije se odavde obrisati, ni ako mu je zapis ostao u karanteni.
    const rows=(await quarantineRows()).filter(q=>!docs.has(q.id));
@@ -158,7 +158,7 @@ const Bilj13=(()=>{
  }
  async function exportAll(){
    const area=modal('Izvoz cijele bilježnice','kopija13');
-   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću. Kontrolne kopije nisu uključene.',area);
+   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću, podacima iz Statistike i upitima za AI alat. Kontrolne kopije nisu uključene.',area);
    const step=el('div','',area,'copy8');
    el('strong','1. Spremi datoteku',step);
    const status=el('small','Pripremam kopiju…',step);status.setAttribute('role','status');

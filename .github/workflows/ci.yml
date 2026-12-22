@@ -29,9 +29,14 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: Preglednik (dimni test, olovka, regresija)
+    name: Preglednik (chromium ${{ matrix.dio }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      # Dijelove slaže scripts/e2e.mjs iz naredbe test:e2e; pad jednoga ne smije sakriti ostale.
+      fail-fast: false
+      matrix:
+        dio: [1, 2, 3]
     env:
       # ubuntu-latest već ima Google Chrome; Playwright ne preuzima vlastiti preglednik.
       CHROME: /usr/bin/google-chrome
@@ -44,20 +49,26 @@ jobs:
       - run: npm ci
       # film.mjs mjeri trajanje WebM-a pomoću ffprobe (dio paketa ffmpeg).
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: npm run test:e2e
+      - run: npm run build
+      - run: node scripts/e2e.mjs ${{ matrix.dio }}/3
 
   preglednici:
-    name: Preglednik (${{ matrix.preglednik }})
+    name: Preglednik (${{ matrix.preglednik }}, ${{ matrix.dio }})
     # Playwright 1.57.0 nema WebKit ni Firefox za Ubuntu 26.04 (sadašnji ubuntu-latest).
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
-      # Pad jednog motora ne smije sakriti rezultat drugoga.
+      # Pad jednog motora ili dijela ne smije sakriti ostale. Testovi svakog dijela popisani su u scripts/e2e.mjs (PREGLEDNICI).
       fail-fast: false
       matrix:
         preglednik: [webkit, firefox]
+        dio: [osnovno, kod]
     env:
       PREGLEDNIK: ${{ matrix.preglednik }}
+      # WebKit na Linuxu crta platna Skijom preko programskog OpenGL-a (Mesa llvmpipe) i u toj se putanji nasumično rušio
+      # sam preglednik (trap i segfault u libWPEWebKit, SkiaGPUWorker i llvmpipe nitima), otprilike jednom u 12 prolaza
+      # trake.mjs. Uz crtanje na procesoru toga nema. Safari ne koristi Skiju ni Mesu; Firefox ovu varijablu ne čita.
+      WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -67,26 +78,9 @@ jobs:
       # Samo traženi motor, u inačici koju određuje playwright iz package-lock.json. Playwrightov WebKit na Linuxu nije
       # Safari na iPadu: provjera na uređajima ostaje ručna (docs/PROVJERA-UREDAJI.md).
       - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
-      - id: build
-        run: npm run build
-      # Svaki korak se izvodi i kad je raniji pao, da se u jednom prolazu vide svi padovi; posao i dalje pada.
-      - run: node test/e2e/preglednici.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/smoke.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/izvoz-privatnost.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/ucitavanje.mjs
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
-        run: node test/e2e/povijest.mjs 20
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node test/e2e/samo-citanje.mjs
-      # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
-        run: node test/e2e/trake.mjs --lezece
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
-        run: node test/e2e/safari-traka.mjs
+      - run: npm run build
+      # Nastavlja se i nakon pada jednog testa, da se u jednom prolazu vide svi padovi; posao na kraju pada.
+      - run: node scripts/e2e.mjs --preglednik ${{ matrix.dio }}
 
   ci-ok:
     if: ${{ always() }}

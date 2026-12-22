@@ -17,13 +17,24 @@ function result(s){
 }
 
 // ---------- canvas ----------
-function pen(c,s){
+// Everything a picture consists of. Each call can be put on a tape, so that a figure can be shown again without the data.
+const OPS={
+ text(c,v,x,y,n,col,align,bold){c.font=(bold?'600 ':'')+n+'px DM, sans-serif';c.textAlign=align;c.textBaseline='middle';c.fillStyle=col;c.fillText(v,x,y);},
+ line(c,pts,col,w,dash){c.beginPath();for(const p of pts)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash);c.stroke();c.setLineDash([]);},
+ dot(c,x,y,r,col,ring){c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=col;c.fill();if(ring){c.strokeStyle=ring;c.lineWidth=1.2;c.stroke();}},
+ bar(c,x,y,w,h,col){c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,Math.min(3,w/2,h/2));else c.rect(x,y,w,h);c.fill();},
+ clip(c,x,y,w,h){c.save();c.beginPath();c.rect(x,y,w,h);c.clip();},
+ free(c){c.restore();}
+};
+const round=v=>typeof v==='number'?Math.round(v*100)/100+0:Array.isArray(v)?v.map(round):v;
+function pen(c,s,tape){
  const t=s.light?LIGHT:DARK,size=n=>typeof Pristup13!=='undefined'?Math.max(n,Pristup13.najmanjiTekst()):n;
  const font=(n,bold)=>{c.font=(bold?'600 ':'')+size(n)+'px DM, sans-serif';};
+ const put=(op,...a)=>{if(tape)tape.push([op,...a.map(round)]);OPS[op](c,...a);};
  const text=(v,x,y,n=13,col=t.fg,align='left',max=560,bold=false)=>{
-  font(n,bold);c.textAlign=align;c.textBaseline='middle';c.fillStyle=col;let q=String(v);
+  font(n,bold);let q=String(v);
   if(c.measureText(q).width>max){while(q.length>1&&c.measureText(q+'…').width>max)q=q.slice(0,-1);q=q.trimEnd()+'…';}
-  c.fillText(q,x,y);
+  put('text',q,x,y,size(n),col,align,bold);
  };
  const wrap=(v,x,y,max,n,col,lines)=>{
   font(n);const out=[];let row='';
@@ -31,10 +42,9 @@ function pen(c,s){
   out.push(row);const step=size(n)*1.4;
   out.slice(0,lines).forEach((q,i)=>text(i===lines-1&&out.length>lines?q+' …':q,x,y+i*step,n,col,'left',max));return Math.min(lines,out.length)*step;
  };
- const line=(pts,col,w=1,dash=[])=>{c.beginPath();for(const p of pts)c.lineTo(...p);c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash);c.stroke();c.setLineDash([]);};
- const dot=(x,y,r,col,ring=true)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fillStyle=col;c.fill();if(ring){c.strokeStyle=t.bg;c.lineWidth=1.2;c.stroke();}};
- const bar=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,Math.min(3,w/2,h/2));else c.rect(x,y,w,h);c.fill();};
- return {c,t,comma:!s.dot,text,wrap,line,dot,bar,size,big:size(12)>15,fmt:v=>A.writer(s.dot).n(v,Number.isInteger(+v.toFixed(6))?0:Math.min(4,Math.abs(v)<.1?3:Math.abs(v)<10?2:1))};
+ const line=(pts,col,w=1,dash=[])=>put('line',pts,col,w,dash),dot=(x,y,r,col)=>put('dot',x,y,r,col,t.bg),bar=(x,y,w,h,col)=>put('bar',x,y,w,h,col);
+ const clip=(...box)=>put('clip',...box),free=()=>put('free');
+ return {c,t,comma:!s.dot,text,wrap,line,dot,bar,clip,free,size,big:size(12)>15,fmt:v=>A.writer(s.dot).n(v,Number.isInteger(+v.toFixed(6))?0:Math.min(4,Math.abs(v)<.1?3:Math.abs(v)<10?2:1))};
 }
 function ticks(lo,hi,n,whole=false){
  if(!(hi>lo)){lo-=1;hi+=1;}
@@ -112,8 +122,9 @@ const charts={
   let ab=d.fixed||(d.same?[0,1]:null);
   if(d.line){const m=StatJezgra.mean(d.x),k=StatJezgra.mean(d.y),b=d.x.reduce((s,v,i)=>s+(v-m)*(d.y[i]-k),0)/d.x.reduce((s,v)=>s+(v-m)**2,0);ab=[k-b*m,b];}
   if(d.zero)ab=[0,0];
-  if(ab){g.c.save();g.c.beginPath();g.c.rect(p.x0,p.y0,p.x1-p.x0,p.y1-p.y0);g.c.clip();g.line([lo,hi].map(v=>[X(v),p.Y(ab[0]+ab[1]*v)]),g.t.series[1],2,d.line?[]:[6,4]);g.c.restore();}
-  const r=d.x.length>250?3:4.5;d.x.forEach((v,i)=>g.dot(X(v),p.Y(d.y[i]),r,g.t.series[0]));
+  if(ab){g.clip(p.x0,p.y0,p.x1-p.x0,p.y1-p.y0);g.line([lo,hi].map(v=>[X(v),p.Y(ab[0]+ab[1]*v)]),g.t.series[1],2,d.line?[]:[6,4]);g.free();}
+  // Points go from left to right, so that their order does not repeat the order of the people in the table.
+  const r=d.x.length>250?3:4.5;d.x.map((v,i)=>[v,d.y[i]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([v,w])=>g.dot(X(v),p.Y(w),r,g.t.series[0]));
  },
  heat(g,d){
   const k=d.names.length,f=g.size(12),side=g.big?170:130,x0=20+side,w=(580-x0)/k,h=(300-38-f-8)/k,mix=v=>{const e=v<0?g.t.warm:g.t.cold;return 'rgb('+g.t.mid.map((m,i)=>Math.round(m+(e[i]-m)*Math.min(1,Math.abs(v)))).join(',')+')';};
@@ -146,8 +157,50 @@ function drawTables(g,r){
   y+=step;
  }
 }
-function paint(c,s){
- const g=pen(c,s),r=result(s);c.lineCap='butt';c.fillStyle=g.t.bg;c.fillRect(0,0,600,360);
+// ---------- without the data ----------
+// {closed:1,title,said,demo,light,ops}: the picture as drawn and the finding. Nothing else of the state is kept, not even the names
+// of variables that the picture does not show.
+const TEXT=(v,n)=>typeof v==='string'&&v.length<=n,COLOUR=v=>typeof v==='string'&&/^(#[0-9a-f]{6}|rgb\(\d{1,3},\d{1,3},\d{1,3}\))$/.test(v),NUM=(...v)=>v.every(q=>typeof q==='number'&&Math.abs(q)<1e5);
+const SHAPE={
+ text:a=>a.length===7&&TEXT(a[0],400)&&NUM(a[1],a[2],a[3])&&COLOUR(a[4])&&['left','center','right'].includes(a[5])&&typeof a[6]==='boolean',
+ line:a=>a.length===4&&Array.isArray(a[0])&&a[0].length<=200&&a[0].every(p=>Array.isArray(p)&&p.length===2&&NUM(...p))&&COLOUR(a[1])&&NUM(a[2])&&Array.isArray(a[3])&&a[3].length<=4&&NUM(...a[3])&&a[3].every(v=>v>=0),
+ dot:a=>a.length===5&&NUM(a[0],a[1],a[2])&&a[2]>=0&&COLOUR(a[3])&&COLOUR(a[4]),
+ bar:a=>a.length===5&&NUM(...a.slice(0,4))&&COLOUR(a[4]),
+ clip:a=>a.length===4&&NUM(...a),free:a=>!a.length
+};
+function validClosed(s){
+ let depth=0;
+ return s.closed===1&&Object.keys(s).length===6&&TEXT(s.title,200)&&typeof s.demo==='boolean'&&typeof s.light==='boolean'&&Array.isArray(s.said)&&s.said.length<=20&&s.said.every(t=>TEXT(t,20000))&&
+  Array.isArray(s.ops)&&s.ops.length<=2*L.rows+3000&&s.ops.every(q=>Array.isArray(q)&&Object.hasOwn(SHAPE,q[0])&&SHAPE[q[0]](q.slice(1))&&(depth+=q[0]==='clip'?1:q[0]==='free'?-1:0)>=0&&depth<=1)&&depth===0;
+}
+// No more precision than the picture shows: whole points of the 600 x 360 canvas, and dots that cover each other exactly are one dot.
+// Points in the picture can still show single answers (docs/PRIVATNOST.md); this only keeps the file from saying more than the picture.
+function coarse(ops){
+ const at=v=>Math.round(v)+0,pair=(v,n)=>{const a=at(v);return [a,Math.max(n>0?1:0,at(v+n)-a)];},out=[];let run=new Map();
+ const flush=()=>{out.push(...[...run.values()].sort((a,b)=>a[1]-b[1]||a[2]-b[2]));run=new Map();};
+ for(const [op,...a] of ops){
+  if(op==='dot'){const q=[op,at(a[0]),at(a[1]),...a.slice(2)];run.set(q.join(),q);continue;}
+  flush();
+  if(op==='text')out.push([op,a[0],at(a[1]),at(a[2]),...a.slice(3)]);
+  else if(op==='line')out.push([op,a[0].map(p=>p.map(at)),...a.slice(1)]);
+  else if(op==='bar'||op==='clip'){const [x,w]=pair(a[0],a[2]),[y,h]=pair(a[1],a[3]);out.push([op,x,y,w,h,...a.slice(4)]);}
+  else out.push([op,...a]);
+ }
+ flush();return out;
+}
+function closed(s){
+ if(s.closed)return s;
+ let ops=[];const r=result(s),out={closed:1,title:r.title,said:r.error?[r.error]:r.sentence.map(A.plain),demo:s.demo,light:s.light};
+ paint(document.createElement('canvas').getContext('2d'),s,ops);ops=coarse(ops);out.ops=ops;if(!validClosed(out))throw Error('closed');return out;
+}
+function paintClosed(c,s){
+ const g=pen(c,s);c.lineCap='butt';c.fillStyle=g.t.bg;c.fillRect(0,0,600,360);
+ c.save();c.translate(18,0);c.scale(.94,.94);for(const [op,...a] of s.ops)OPS[op](c,...a);c.restore();
+ g.text('Podaci nisu uključeni',300,347,12,g.t.dim,'center',560);
+}
+function paint(c,s,tape){
+ if(s.closed)return paintClosed(c,s);
+ const g=pen(c,s,tape),r=result(s);c.lineCap='butt';c.fillStyle=g.t.bg;c.fillRect(0,0,600,360);
  const mark=s.demo?'Izmišljeni podaci':'';
  g.text(r.title,20,19,15,g.t.fg,'left',mark?(g.big?370:430):560,true);if(mark)g.text(mark,582,19,12,g.t.dim,'right',200);
  if(r.error){g.wrap(r.error,40,150,520,16,g.t.dim,5);return;}
@@ -162,8 +215,16 @@ let tab='test',selected=0,page=0,words=true,importing=false,draft='',path=[];
 // test does not lose the choice for the t test.
 const used=new Map();
 const PAGE=20,CELLS=String(L.cells).replace(/(?=(\d{3})$)/,' ');
+// A figure whose data stayed with its author: the picture, the finding and nothing to edit.
+function mountClosed(s,panel){
+ const box=el('section','',panel,'statBox');el('h3','Podaci nisu uključeni',box);
+ el('p','Ovdje su samo slika i nalaz. Tablica s odgovorima ostala je u izvornom radu, pa se analiza ovdje ne može mijenjati. Točke na slici mogu pokazati pojedine odgovore.',box);
+ const say=el('section','',panel,'statBox');el('h3','Nalaz za rad',say);const said=el('div','',say,'statSaid');for(const t of s.said)el('p',t,said);
+ btn('Izvezi PNG',()=>canvas10('stats',s,2400).toBlob(b=>{if(b)download(b,'Grafikon.png');}),'f10action',el('div','',panel,'f10row'));
+}
 function mount(api){
- const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement,tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
+ const {state:s,canvas,panel,tools,commit,report}=api,view=canvas.parentElement;if(s.closed)return mountClosed(s,panel);
+ const tabs=document.createElement('div');tabs.className='statTabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Dio studija');view.before(tabs);
  const action=(parent,name,fn,cls='')=>btn(name,fn,'f10action '+cls,parent),row=parent=>el('div','',parent,'f10row');
  const group=(title,parent)=>{const b=el('section','',parent,'statBox');el('h3',title,b);return b;};
  function field(name,parent){return el('label',name,parent,'f10field');}
@@ -414,9 +475,9 @@ function mount(api){
  build();
  return ()=>{tabs.remove();view.hidden=false;importing=false;draft='';};
 }
-Studiji.exporter('stats',s=>{const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],6)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
+Studiji.exporter('stats',s=>{if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');const r=result(s);if(r.error)return toast(r.error);const rows=A.csvRows(r);download(new Blob([Format13.csv([A.plain(r.sentence[0]||r.title)],[...r.sentence.slice(1).map(t=>[A.plain(t)]),[],...rows],6)],{type:'text/csv;charset=utf-8'}),'Statistika.csv');});
 // The three steps of the example note.
 const example=()=>['desc','anova','reg'].map((id,i)=>{const s=A.initial();s.y=[4];A.fit(s,id);if(!i)s.g=-1;if(id==='reg')s.x=[2,3];return s;});
-registerStudio10('stats',{initial:A.initial,valid:A.valid,mount,paint,example,describe:s=>{const r=result(s);return r.title+'. '+(r.error||r.sentence.map(A.plain).join(' '));}});
-if(typeof module!=='undefined')module.exports={ticks,result,example};
+registerStudio10('stats',{initial:A.initial,valid:s=>s?.closed!==undefined?validClosed(s):A.valid(s),mount,paint:(c,s)=>paint(c,s),closed,example,describe:s=>{if(s.closed)return s.title+'. '+s.said.join(' ')+' Podaci nisu uključeni.';const r=result(s);return r.title+'. '+(r.error||r.sentence.map(A.plain).join(' '));}});
+if(typeof module!=='undefined')module.exports={ticks,result,example,validClosed,closed};
 })();
