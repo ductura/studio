@@ -113,7 +113,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
   let last=value;const store=()=>{clearTimeout(timer);if(D.clean(f.value)===last)return;last=D.clean(f.value);commit('Promijenjen tekst');};
   f.oninput=()=>{
    const t=D.clean(f.value);if(!t&&!empty)return report('Tekst ne može biti prazan.');const q=structuredClone(s);set(q,t);q.part=null;if(!D.valid(q))return report('Taj unos nije moguć.');
-   report('');assign(q);draw(v.sel);clearTimeout(timer);timer=setTimeout(store,600);
+   report('');assign(q);draw(v.sel);clearTimeout(timer);timer=setTimeout(store,400);
   };
   f.onchange=()=>{const t=D.clean(f.value);if(!t&&!empty){f.value=last;report('');return;}f.value=t;store();const o=panel.querySelector('.dgmPick option[value="'+v.sel+'"]');if(o)o.textContent=pickName(v.sel);};
   return f;
@@ -310,7 +310,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
  let was=size();
  const watch=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{const now=size();if(was[0]===now[0]&&was[1]===now[1])return;v.x+=(now[0]-was[0])/2;v.y+=(now[1]-was[1])/2;was=now;if(L){bound();view();}});watch?.observe(board);
  const fonts=()=>{if(board.isConnected)draw();};document.fonts?.ready.then(fonts);
- draw();refresh();
+ draw();refresh();if(s.part)report('Ova skica je jedan dio velikog dijagrama. Prva izmjena pretvara je u cijeli dijagram.');
  return ()=>{if(timer){clearTimeout(timer);}watch?.disconnect();cancelAnimationFrame(frame);board.remove();};
 }
 function example(){const full=D.EXAMPLES.gen(),plain=structuredClone(full);plain.links=plain.links.filter(l=>l.k==='par');plain.groups=[];const first=D.fromText({...D.EMPTY.gen(),title:full.title},'Josip (m, 1938-2009) + Ruža (ž, 1942): brak 1962\n  Branko (m, 1964)\n  Marija (ž, 1967)').state;return [first,plain,full];}
