@@ -56,6 +56,9 @@ export function cases(seed, count, kinds = KINDS) {
       const x = Math.min(L, Math.round(r() * Math.min(a, L) * 2) / 2 || 0.5), M = A * x - q * x * x / 2;
       value(`M(${c(x)})`, M, R(R(A_ * x) - R(R(q / 2) * x * x)), `${t(A_)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
       value(`M(${c(x)})`, M, R(A_ * x - R(q / 2) * x * x));
+      // the same moment taken from the right-hand part
+      const xr = Math.max(a, Math.round(r() * L * 2) / 2), d = L - xr;
+      if (d > 0) value(`M(${c(xr)})`, B * d - q * d * d / 2, R(R(B_ * d) - R(R(q * d) * (d / 2))), `${t(B_)}*${c(d)} - ${c(q)}*${c(d)}*${c(d / 2)} = `);
     } else if (kind === 'cantilever') {
       const L = pick([2, 2.5, 3, 3.5, 4, 5]), q = tenth(2, 14), F = tenth(4, 40), a = halfMetre(L);
       s = { nodes: [node(0, 0, 1), node(L, 0)], members: [member(0, 1)], loads: [uniform(0, L, q), force(0, a, F)] };
@@ -69,6 +72,8 @@ export function cases(seed, count, kinds = KINDS) {
       const x = Math.round(r() * a * 2) / 2 || 0.5, m = -M + A * x - q * x * x / 2;
       value(`M(${c(x)})`, m, R(-S + R(V * x) - R(R(q / 2) * x * x)), `-${t(S)} + ${t(V)}*${c(x)} - ${t(R(q / 2))}*${c(x)}^2 = `);
       value(`M(${c(x)})`, m, R(-S + V * x - R(q / 2) * x * x));
+      const xr = Math.round(r() * a * 2) / 2 || 0.5, d = L - xr, df = a - xr;
+      if (d > 0) value(`M(${c(xr)})`, -F * df - q * d * d / 2, R(-R(F * df) - R(R(q * d) * (d / 2))), `-${c(F)}*${c(df)} - ${c(q)}*${c(d)}*${c(d / 2)} = `);
     } else if (kind === 'inclined') {
       const L = pick([4, 5, 6, 7, 8]), F = tenth(6, 40), a = halfMetre(L), angle = pick([30, 45, 60]), q = r() < 0.5 ? tenth(2, 9) : 0;
       s = { nodes: [node(0, 0, 2), node(L, 0, 3)], members: [member(0, 1)], loads: [force(0, a, F, -angle), ...(q ? [uniform(0, L, q)] : [])] };

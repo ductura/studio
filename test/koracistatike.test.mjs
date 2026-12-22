@@ -402,3 +402,13 @@ test('kut bez znaka stupnja koji je kut opterećenja ne čita se u radijanima', 
   const g = states(K.check({ s, lines: ['A_x = -20*cos(5) = -19,92'] }));
   assert.notEqual(g, 'b', g);
 });
+
+// Exact moments taken from the right-hand part are confirmed: no load is missing from them.
+test('točan moment zdesna je potvrđen', () => {
+  const rows = [
+    [{ nodes: [n(0, 0, 1), n(3, 0)], members: [b(0, 1)], loads: [q(0, 0, 3, 2), Fn(1, 10)] }, 'M(2) = -10*1 - 2*1*0,5 = -11'],
+    [{ nodes: [n(0, 0, 2), n(6, 0, 3)], members: [b(0, 1)], loads: [q(0, 0, 6, 4), F(0, 3, 12)] }, 'M(4) = 18*2 - 4*2*1 = 28'],
+    [{ nodes: [n(0, 0, 2), n(4, 0, 3), n(6, 0)], members: [b(0, 1), b(1, 2)], loads: [q(0, 0, 4, 6), q(1, 0, 2, 6), Fn(2, 10)] }, 'M(4) = -10*2 - 6*2*1 = -32'],
+  ];
+  assert.deepEqual(rows.map(([s, line]) => states(K.check({ s, lines: [line] }))), ['o', 'o', 'o']);
+});

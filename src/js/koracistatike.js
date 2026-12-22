@@ -376,7 +376,7 @@ function judgeAll(s,lines,dirs,res,deadline,clock){
    for(const p of here)measure(p,[x(p)],lastHalf(parts.at(-1)));
    const hit=here.filter(p=>agree(p,x(p)));
    const room=Math.max(lastHalf(parts.at(-1)),...f.map(g=>g({...env,x:a}).tol));
-   if(hit.length&&(!halfLoads(parts,env,a)||key==='M'&&!id&&lostLoad(parts,a,room,env)))return unknown(NEAR,{rounding:true});
+   if(hit.length&&(!halfLoads(parts,env,a)||key==='M'&&!id&&here.some(p=>Math.abs(f[0]({...env,x:a}).v-p.at(x(p)))>big)&&lostLoad(parts,a,room,env)))return unknown(NEAR,{rounding:true});
    if(hit.length)return ok('Vrijednost je točna.',{proof:EXACT,warn:here.some(p=>Math.abs(p.at(x(p))-hit[0].at(x(hit[0])))>big)&&sets.length===1?['Na tom mjestu dijagram ima skok. Vrijednost vrijedi s jedne strane.']:[]});
    if(here.some(p=>agree(p,x(p),-1)))return unknown(flipped);
    return later()||bad('field','Vrijednost u tom presjeku nije točna.');
