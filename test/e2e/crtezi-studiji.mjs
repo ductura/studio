@@ -83,7 +83,7 @@ for (const [width, height] of SIZES) {
     };
     const fix = page.getByLabel('Ispravak koji možeš poslati istom alatu');
     if (c.mode === 'circuit') {
-      await refused(krugovi.serija.replace(/"iznos": *\d+/, '"iznos": 230'), /Studio ovo ne podržava[\s\S]*od 0\.1 do 48[\s\S]*nacrtati ručno/, 'granica');
+      await refused(krugovi.serija.replace(/"iznos": *\d+/, '"iznos": 230'), /Studio ovo ne podržava[\s\S]*od 0\.1 do 48[\s\S]*alat je krivo pročitao vrijednost\. Shemu možeš nacrtati ručno na platnu/, 'granica');
       assert.equal(await fix.count(), 0); assert.equal(await page.getByRole('button', { name: 'Kopiraj ispravak' }).count(), 0);
     } else {
       const slope = (po) => JSON.stringify({ ductura: 'crtez-1', vrsta: 'shema-nosaca', cvorovi: [{ id: 'A', x: 0, y: 0, oslonac: 'nepomicni' }, { id: 'B', x: 4, y: 3, oslonac: 'pomicni' }],
