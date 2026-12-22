@@ -15,9 +15,12 @@ import scipy
 import statsmodels
 import statsmodels.api as sm
 from scipy import stats as st
-from statsmodels.stats.contingency_tables import Table2x2
+from statsmodels.discrete.conditional_models import ConditionalLogit
+from statsmodels.stats.anova import AnovaRM
+from statsmodels.stats.contingency_tables import Table2x2, mcnemar
 from statsmodels.stats.diagnostic import het_breuschpagan
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
+from statsmodels.stats.multitest import multipletests
 from statsmodels.stats.oneway import anova_oneway
 from statsmodels.stats.outliers_influence import variance_inflation_factor
 from statsmodels.stats.stattools import durbin_watson
@@ -166,4 +169,33 @@ out['alpha'] = {'items': [L(items[:, i]) for i in range(5)], 'alpha': float(al),
 # Feldt's interval from the F distribution, unrounded (pingouin rounds to three decimals; both are kept).
 out['alpha']['ciRounded'] = L(aci)
 out['alpha']['ci'] = [float(1 - (1 - al) * st.f.ppf(p, 25, 100)) for p in (.975, .025)]
+
+# Repeated measures: four measurements of twelve people, and three rated 1 to 5 (with ties)
+person = rng.normal(50, 8, 12)
+rm = r1(np.column_stack([person + rng.normal(m, s, 12) for m, s in ((0, 3), (3, 2), (6, 7), (5, 4))]))
+wide = pd.DataFrame(rm, columns=list('abcd'))
+tidy = wide.reset_index().melt(id_vars='index', var_name='m', value_name='y')
+an = pg.rm_anova(data=tidy, dv='y', within='m', subject='index', correction=True, detailed=True, effsize='np2')
+sa = AnovaRM(tidy, 'y', 'index', within=['m']).fit().anova_table.iloc[0]
+sph = pg.sphericity(wide)
+pw = pg.pairwise_tests(data=tidy, dv='y', within='m', subject='index', padjust='holm')
+out['rm'] = {
+    'cols': [L(rm[:, i]) for i in range(4)], 'f': float(sa['F Value']), 'p': float(sa['Pr > F']), 'ss': [float(an.SS[0]), float(an.SS[1])],
+    'gg': float(pg.epsilon(wide, correction='gg')), 'hf': float(pg.epsilon(wide, correction='hf')), 'pGG': float(st.f.sf(sa['F Value'], 3 * pg.epsilon(wide), 33 * pg.epsilon(wide))),
+    'pGGpingouin': float(an.iloc[0][[c for c in an.columns if 'GG' in c][0]]), 'mauchly': [float(sph.W), float(sph.chi2), int(sph.dof), float(sph.pval)],
+    'np2': float(an.iloc[0]['np2']), 'ng2': float(pg.rm_anova(data=tidy, dv='y', within='m', subject='index', effsize='ng2').iloc[0]['ng2']),
+    'pairs': [[float(t), float(q)] for t, q in zip(pw['T'], pw[[c for c in pw.columns if c.replace('_', '-') == 'p-corr'][0]])]}
+fr = np.clip(np.round(rng.normal(3, 1, (14, 3)) + [0, .4, 1]), 1, 5)
+fw = pd.DataFrame(fr, columns=list('abc')).reset_index().melt(id_vars='index', var_name='m', value_name='y')
+wp = [float(st.wilcoxon(fr[:, i], fr[:, j], zero_method='wilcox', correction=True, method='asymptotic').pvalue) for i, j in ((0, 1), (0, 2), (1, 2))]
+out['friedman'] = {'cols': [L(fr[:, i]) for i in range(3)], 'q': L(st.friedmanchisquare(*fr.T)), 'w': float(pg.friedman(data=fw, dv='y', within='m', subject='index')['W'].iloc[0]), 'pairs': L(multipletests(wp, method='holm')[1])}
+
+# Paired yes/no answers. The odds ratio and its interval come from conditional logistic regression on the pairs.
+out['mcnemar'] = []
+for b, c in ((12, 3), (6, 7), (0, 5), (210, 160)):
+    q = [b, c, float(mcnemar([[20, b], [c, 9]], exact=True).pvalue), *map(float, (mcnemar([[20, b], [c, 9]], exact=False, correction=True).statistic, mcnemar([[20, b], [c, 9]], exact=False, correction=True).pvalue))]
+    if b and c:
+        cl = ConditionalLogit(np.array([1, 0] * b + [0, 1] * c), np.array([1., 0.] * (b + c))[:, None], groups=np.repeat(np.arange(b + c), 2)).fit(disp=0, gtol=1e-12)
+        q += [float(np.exp(cl.params[0])), *L(np.exp(cl.conf_int()[0]))]
+    out['mcnemar'].append(q)
 print('{\n' + ',\n'.join(json.dumps(k) + ': ' + json.dumps(v, default=float) for k, v in out.items()) + '\n}')
