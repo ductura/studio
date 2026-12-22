@@ -90,7 +90,7 @@ for (const [width, height] of [[320, 640], [390, 844], [740, 330], [1280, 800]])
   await say(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: join(out, `crtezi-pregled-${at}.png`) });
   const insert = page.getByRole('button', { name: 'Umetni na platno' });
   if (touch) await insert.tap(); else { await insert.focus(); await page.keyboard.press('Enter'); }
-  await page.waitForFunction(() => dialog.dataset.page === 'board' && doc.board?.length === 12, null, { timeout: 10000 });
+  await page.waitForFunction(() => dialog.dataset.page === 'board' && doc.board?.length === 13, null, { timeout: 10000 });
   await settle(page); await fits(page, at + ' platno');
   await page.screenshot({ path: join(out, `crtezi-platno-${at}.png`) });
 
@@ -99,7 +99,7 @@ for (const [width, height] of [[320, 640], [390, 844], [740, 330], [1280, 800]])
   assert.equal(await page.evaluate(() => Board.visible(doc.board).size), 0);
   assert.equal(await page.locator('.aiKey').isHidden(), true);
   await page.getByRole('button', { name: 'Ponovi' }).first().click();
-  assert.equal(await page.evaluate(() => [...Board.visible(doc.board).values()].filter((p) => p.ai).length), 12);
+  assert.equal(await page.evaluate(() => [...Board.visible(doc.board).values()].filter((p) => p.ai).length), 13);
 
   // Element je običan objekt: pomak pokazivačem, veza ga prati, tekst se ispravlja.
   const target = await page.evaluate(() => {
@@ -119,16 +119,15 @@ for (const [width, height] of [[320, 640], [390, 844], [740, 330], [1280, 800]])
 
   // Cijeli crtež zajedno.
   await page.locator('.editBar').getByRole('button', { name: 'Pomiči cijeli AI crtež' }).click();
-  const before = await page.evaluate(() => [...Board.visible(doc.board)].map(([id, p]) => [id, p.x, p.y]));
+  const before = await page.evaluate(() => [...Board.visible(doc.board)].map(([id, p]) => [id, p.x, p.y])), events = await page.evaluate(() => doc.board.length);
   await page.locator('.boardStage canvas').first().focus(); await page.keyboard.press('ArrowDown');
-  await page.waitForFunction((n) => doc.board.length > n, before.length + 26, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction((n) => doc.board.length > n, events, { timeout: 5000 });
   const shift = await page.evaluate((b) => b.map(([id, x, y]) => { const p = Board.visible(doc.board).get(id); return [Math.round(p.x - x), Math.round(p.y - y)].join(); }), before);
   assert.equal(new Set(shift).size, 1, 'svi elementi pomaknuti jednako: ' + shift.join(' '));
   assert.notEqual(shift[0], '0,0');
 
   // Podrijetlo se vidi uz crtež i nakon ponovnog učitavanja.
   await page.evaluate(() => { doc.name = 'Izmišljeni rad'; storeDoc(doc); });
-  await page.waitForFunction(() => storage11.status === 'saved' || storage11.status === 'ready', null, { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(700);
   await page.reload(); await ready(page);
   await page.evaluate(() => { const d = [...docs.values()].find((q) => q.name === 'Izmišljeni rad'); useDoc(d); return boardOpen(); });

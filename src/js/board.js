@@ -26,7 +26,7 @@ const Board=(()=>{
    return [...map.values()];
  }
  // Oznaka ispod svake skupine. Računa se iz elemenata, pa se ne može zasebno obrisati i ide u svaku sliku platna.
- const notes=items=>origins(items).map(g=>{const b=frame(g.items),text=originText(g.origin);return {text,x:b.x,y:b.y+b.h/2+20,w:Math.max(150,text.length*8.2),h:22};});
+ const notes=items=>origins(items).map(g=>{const b=frame(g.items),text=originText(g.origin);return {text,x:b.x,y:b.y+b.h/2+26,w:Math.max(150,text.length*8.2),h:22};});
  function promptOf(log,id){
    for(const e of log||[])if(e.item?.ai?.id===id&&e.item.ai.prompt)return e.item.ai.prompt;
    return '';
