@@ -206,6 +206,7 @@ function curate10(docs){
  const rows=[],bar=el('div','',box,'curateActions10');
  const back=btn('Portfelj',portfolio,'minor',bar),status=el('small','',bar);
  const preview=btn('Pregledaj izbor',build,'primary',bar);
+ Pro10.remind(docs,box);
  const zone=el('div','',box,'curateList10');
  el('p','Uključi samo ono što želiš pokazati. Nazive možeš urediti. Model uključuje geometriju sa svih strana, a skladba note za reprodukciju.',zone);
  const viewer=el('div','',box,'curatePreview10');viewer.hidden=true;

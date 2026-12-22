@@ -1006,11 +1006,13 @@
 #contents .mat14lines .mat14row{grid-template-columns:24px minmax(0,1fr) 44px}
 #contents .mat14lines .mat14row button{padding:0;min-height:44px}
 #contents .mat14lines .mat14formula{margin-left:30px;width:calc(100% - 30px)}
+#contents .mat14full{margin-left:30px;font-size:15px;line-height:1.5;color:var(--c-b9babc);overflow-wrap:anywhere}
 #contents .mat14no{text-align:right;color:var(--c-b9babc);font-variant-numeric:tabular-nums}
 #contents .mat14verdict{display:grid;gap:6px;margin-left:30px;padding:9px 12px;border:1px solid var(--border);border-radius:10px;min-width:0}
 #contents .mat14verdict:empty{display:none}
 #contents .mat14verdict[data-state=ok] .mat14mark{color:#84d9be}
 #contents .mat14verdict[data-state=bad] .mat14mark{color:var(--mat14bad)}
+#contents .mat14verdict[data-after] .mat14mark{color:var(--gold)}
 #contents .mat14verdict p{margin:0;font-size:15px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
 #contents .mat14verdict p.mat14proof{font-size:13px;color:var(--c-b9babc)}
 #contents .mat14verdict p.mat14warn{color:var(--gold)}
@@ -1021,7 +1023,7 @@
 #dialog[data-page=pro10] #contents:has(.mat14work) .proLeft10>*{overflow-anchor:none}
 #contents .mat14kinds{display:grid;gap:12px;min-width:0}
 #contents .mat14work .mat14keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));overflow:visible;padding:0}
-#contents .mat14work .mat14keys button{padding:0 2px}
+#contents .mat14work .mat14keys button{padding:0 2px;white-space:nowrap}
 #contents .mat14work h3{margin:0;font-size:18px}
 #contents button.mat14main{color:var(--gold);border-color:var(--gold-66);font-weight:600}
 @media(pointer:coarse){#contents .mat14 button,#contents .mat14 select{min-height:44px}}
@@ -1031,7 +1033,9 @@
  #dialog[data-page=pro10] #contents:has(.mat14) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
  /* Spremanje pri izlasku iz polja mijenja visinu retka s koracima rada; iznad postupka bi pomaknuo gumb pod prstom (Safari). */
  #dialog[data-page=pro10] #contents:has(.mat14work) :is(.proReplay10,.proInfo10,.proAlert10){order:1}
- #dialog[data-page=pro10] #contents:has(.mat14work) .proView10{position:relative;z-index:0;order:2}
+ #dialog[data-page=pro10] #contents:has(.mat14work:not(.mat14beside)) .proView10{position:relative;z-index:0;order:2}
+ /* Slika je iznad redaka i ostaje na mjestu: redak na koji se skače staje ispod nje. */
+ #contents .mat14beside :is(li,input,button,.mat14result){scroll-margin-top:calc(60vw + 12px)}
 }
 
 /* ==== statistika ==== */
@@ -1117,11 +1121,211 @@
 .stkWork p{margin:4px 0;font-size:15px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .stkWork .stkResult{color:var(--gold)}
 .stkBad{padding:12px;border:1px solid #f3998c66;border-radius:10px}
-.stkBad strong{color:#f3998c}
+.stkBad strong,.dgmError{color:#f3998c}
 .stkNote{display:block;margin-top:12px}
 /* Na telefonu crtež ostaje vidljiv dok se mijenjaju polja ispod njega. */
 @media(max-width:735px) and (orientation:portrait){
  #dialog[data-page=pro10] #contents:has(.stkTabs){display:flex;flex-direction:column;align-items:stretch}
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proLeft10{display:contents}
  #dialog[data-page=pro10] #contents:has(.stkTabs) .proView10{position:sticky;top:0;z-index:2;box-shadow:0 0 0 9px var(--c-151618)}
+}
+
+/* Stručni obrasci (obrasciui.js) */
+#contents .obrTools{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;justify-items:start}
+#contents .obrTools>*{min-width:0;max-width:100%}
+#dialog[data-page=pro10] #contents:has(.obrTools) :is(.obrTabs,.obrTools,.proForm10) :is(button,select){min-height:44px}
+.obrTabs[hidden]{display:none}
+#contents .obrFields .obrErr{color:var(--gold);font-weight:700}
+#contents .obrPrivacy{margin:0;font-size:13px;line-height:1.45;color:var(--c-c5c6c7)}
+.obrPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;width:100%}
+.obrCard{display:grid;gap:7px;align-content:start;padding:14px;border:1px solid var(--white-15);border-radius:12px}
+.obrCardHead{display:flex;align-items:center;gap:9px}
+.obrCardHead svg{width:22px;height:22px;flex:none;color:var(--gold)}
+#contents .obrCard :is(h3,p,small){margin:0}
+#contents .obrCard h3{font-size:17px}
+.obrPart{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;width:100%;align-items:center}
+#contents .obrPart label.f10field{display:block}
+#contents .obrPart label.f10field select{width:100%;max-width:100%}
+.obrFields,.obrList{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%}
+#contents .obrList{gap:8px}
+#contents .obrList p{margin:0}
+#contents .obrFields label.f10field{display:grid;align-items:start;gap:5px;font-size:14px}
+#contents .obrFields label.f10field :is(input,select,textarea){width:100%;max-width:100%;min-height:44px}
+#contents .obrFields textarea{resize:vertical;line-height:1.45;overflow-y:auto}
+#contents .obrFields small{color:var(--c-c5c6c7);font-size:13px;margin:0}
+.obrItem{border:1px solid var(--white-15);border-radius:12px;scroll-margin:8px}
+.obrItem .obrFields{padding:4px 12px 12px;width:auto}
+#dialog[data-page=pro10] #contents .obrHead{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;padding:9px 12px;border:0;border-radius:12px;background:none;text-align:left;overflow-wrap:anywhere}
+#contents .obrHead strong{color:var(--gold);flex:none}
+#contents .obrHead span{min-width:0;flex:1}
+#contents .obrHead small{color:var(--gold);font-size:13px;flex:none;margin:0}
+#contents .obrFields .statChips .f10action{text-align:left;overflow-wrap:anywhere}
+.obrChecks{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#dialog[data-page=pro10] #contents .obrChecks button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;text-align:left;overflow-wrap:anywhere}
+#contents .obrChecks strong{color:var(--gold);flex:none}
+#contents .obrChecks span{min-width:0}
+#contents .obrChecks button[aria-current]{border-color:var(--gold-66)}
+#contents .obrSide{margin:0;font-size:16px}
+#contents .obrStatus{margin:0;font-variant-numeric:tabular-nums}
+#contents .obrTrace{width:100%}
+#contents .obrTrace h3{margin:0 0 6px;font-size:16px}
+#contents .obrTrace p{margin:8px 0 0}
+.obrTrace td{white-space:normal}
+#contents .obrTrace :is(th,td){text-align:left;font-size:14px}
+.obrPage{box-sizing:border-box;width:100%;max-height:70dvh;overflow:auto;padding:clamp(16px,4vw,44px);border-radius:6px;color:var(--c-161616);background:var(--white);font:15px/1.5 Literata,Georgia,serif;user-select:text;-webkit-user-select:text}
+.obrDoc{overflow-wrap:break-word}
+#dialog #contents .obrDoc :is(h1,h2,h3,p,li,th,td){color:inherit;font-family:inherit;letter-spacing:0;font-style:normal;text-transform:none}
+.obrDoc :is(p,li,th,td){white-space:pre-line}
+#contents .obrDoc h1{font-size:1.5em;margin:0 0 .6em}
+#contents .obrDoc h2{font-size:1.2em;margin:1.3em 0 .45em}
+#contents .obrDoc h3{font-size:1.05em;margin:1.1em 0 .4em}
+#contents .obrDoc :is(p,li){font-size:1em;margin:0 0 .55em}
+.obrDoc ul{margin:0 0 .7em;padding-left:1.4em}
+.obrDoc table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 .8em;font-size:.86em;line-height:1.35}
+.obrDoc :is(th,td){padding:.3em .45em;border:1px solid var(--muted);text-align:left;vertical-align:top;font-weight:400;overflow-wrap:anywhere}
+.obrDoc :is(thead th,.obr-pairs th){font-weight:600;background:#ededed}
+:is(#contents,#print13) .obrDoc mark,#print13.obrDoc mark{color:inherit;background:#ffe88a}
+#dialog #contents .obrDoc .obr-sub{padding-left:1.8em}
+#dialog #contents .obrDoc .obr-note{font-style:italic;font-size:.9em}
+#dialog #contents .obrDoc .obr-right{text-align:right}
+#dialog #contents .obrDoc .obr-strong{font-weight:600}
+@media(max-width:735px){
+ .obrPage table:not(.obr-pairs){table-layout:auto;min-width:520px}
+ #contents .obrPart{grid-template-columns:1fr 1fr}
+ #contents .obrPart label.f10field{grid-column:1/-1;grid-row:1}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #dialog[data-page=pro10] #contents:has(.obrTools):has(.proView10[hidden]){grid-template-columns:minmax(0,1.6fr) minmax(236px,1fr)}
+ #dialog[data-page=pro10] .obrTabs{grid-column:1/-1}
+ #dialog[data-page=pro10] .obrTabs:not([hidden])~.proView10[hidden]~.obrTools{grid-area:3/1/span 9/2}
+ #dialog[data-page=pro10] .obrTabs[hidden]~.obrTools{grid-area:2/1/span 9/2}
+ #dialog[data-page=pro10] .obrTabs~.proView10:not([hidden]){grid-row:3/span 9}
+}
+@media print{
+ .obrDoc tr{break-inside:avoid}
+ .obrDoc thead{display:table-header-group}
+ .obrDoc :is(h1,h2,h3){break-after:avoid}
+ .obrDoc mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* Dijagrami (dijagramiui.js): živa ploha leži preko slike koraka. */
+/* Selecting an element lengthens the panel below; the browser must not move the drawing from under the finger. */
+#dialog:has(.dgmBoard){overflow-anchor:none}
+.dgmBoard{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dgmBoard>svg{display:block;width:100%;height:100%;cursor:grab;touch-action:none;font-family:DM,sans-serif;stroke-linejoin:round;stroke-linecap:round}
+.dgmBoard:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.dgmZoom{position:absolute;right:6px;bottom:6px;display:flex;gap:4px}
+#dialog[data-page=pro10] #contents .dgmBoard .dgmZoom button{min-width:44px;height:44px;margin:0;padding:0 11px;border:1px solid var(--white-15);border-radius:9px;background:var(--c-151618);color:var(--text);font-size:15px}
+#contents .dgmQuick{min-height:44px;align-items:center}
+#dialog[data-page=pro10] #contents :is(.dgmKinds,.dgmQuick,.dgmForm,.stkTabs:has(+.dgmForm)) :is(.sigBtn10,select,input:not([type=checkbox])){min-height:44px}
+.dgmHint{color:var(--muted);font-size:14px}
+.dgmForm{margin-top:12px}
+.stkTabs:has(+.dgmForm){gap:6px}
+.dgmTwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+#contents label.dgmCheck{display:flex;align-items:center;gap:10px;min-height:44px;padding:0;font-size:15px;text-align:left}
+#contents .dgmCheck input{flex:none;width:22px;height:22px;margin:0}
+#contents .dgmForm textarea{box-sizing:border-box;width:100%;margin:0;font-size:16px;line-height:1.45;resize:vertical}
+#contents .dgmForm textarea.dgmText{overflow:auto;white-space:pre;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px}
+#dialog[data-page=pro10] #contents .dgmKeys .sigBtn10{min-width:44px}
+.dgmError:empty{display:none}
+.dgmError{font-size:15px}
+#contents .dgmMore summary{display:flex;align-items:center;min-height:44px;color:var(--gold);cursor:pointer}
+#contents .dgmMore[open]{display:grid;gap:10px}
+.dgmHelp{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.dgmSource{margin:0;font-size:14px;line-height:1.55;color:var(--c-c5c6c7)}
+@media(max-width:735px) and (orientation:portrait){
+ .proView10:has(>.dgmBoard){aspect-ratio:auto;height:44dvh}
+ #dialog[data-page=pro10] #contents:has(.dgmForm) :is(.proReplay10,.proInfo10){order:1}
+}
+
+/* ==== tablica ==== */
+#dialog[data-page=pro10] #contents .tabl{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#contents .tablRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+#contents :is(.tablBar,.tablTabs){padding:2px}
+#dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action{min-height:40px;min-width:40px;padding:5px 11px;margin:0;font-size:14px;white-space:nowrap}
+#dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action[aria-pressed=true]{color:var(--gold);background:var(--gold-14);border-color:var(--gold-66)}
+#dialog[data-page=pro10] #contents button.tablMain{color:var(--gold);border-color:var(--gold-66);font-weight:600}
+#dialog[data-page=pro10] #contents button.tablB{font-weight:700}
+#dialog[data-page=pro10] #contents button.tablI{font-style:italic}
+#dialog[data-page=pro10] #contents button.tablU{text-decoration:underline}
+#contents .proTools10 label.tablPick{font-size:0;gap:0}
+#contents .proTools10 label.tablPick select{max-width:170px;min-height:40px;font-size:15px}
+#contents .tablLine{flex-wrap:nowrap}
+#dialog[data-page=pro10] #contents .tablName{flex:0 0 86px;width:86px;min-height:40px;margin:0;padding:4px 8px;font-size:16px;text-align:center}
+#dialog[data-page=pro10] #contents .tablFx{flex:1;min-width:0;height:40px;min-height:40px;max-height:120px;margin:0;padding:8px 10px;white-space:pre;overflow-x:auto;scrollbar-width:none;font:16px/22px DM,sans-serif;resize:vertical}
+#contents .tablHint{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
+#contents .tablHint:empty{display:none}
+#contents .tablHint small{margin:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.tablGrid{position:relative;overflow:auto;height:clamp(230px,58dvh,720px);border:1px solid var(--white-33);border-radius:8px;background:var(--white);color:var(--c-1b1e22);touch-action:pan-x pan-y;overscroll-behavior:contain;font:13px DM,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tablGrid:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.tablSpace{position:relative}
+.tablPane{position:sticky;left:0;top:0;overflow:hidden;cursor:cell}
+.tablPane>*,.tablLineRow>*,.tablHeads>*{position:absolute;box-sizing:border-box}
+.tablHeads{left:0;top:0;width:100%;z-index:6;background:var(--c-eceef1)}
+.tablLineRow{left:0;width:100%}
+.tablCap,.tablNo,.tablCorner{display:grid;place-items:center;background:var(--c-eceef1);color:#4b535c;font-size:12px;border:solid #c9ced4;border-width:0 1px 1px 0;overflow:hidden}
+.tablCap,.tablCorner{top:0;height:100%}
+.tablCorner,.tablNo{left:0;z-index:7}
+.tablNo{height:100%}
+:is(.tablCap,.tablNo).in{background:#d7e3f3;color:#16324f;font-weight:600}
+.tablCell{top:0;display:flex;align-items:flex-end;padding:2px 4px;border:solid #e1e4e8;border-width:0 1px 1px 0;background:var(--white);overflow:hidden;white-space:pre;line-height:17px;font-variant-numeric:tabular-nums}
+.tablCell.r{justify-content:flex-end}
+.tablCell:is(.c,.x){justify-content:center}
+.tablCell.c{text-align:center}
+.tablCell.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.tablCell.bad{color:#b42318}
+.tablSel,.tablHere,.tablGoal,.tablGuide{pointer-events:none}
+.tablSel,.tablHere,.tablGoal{z-index:5}
+.tablSel{background:#2f6cc01f;border:1px solid var(--c-2f6cc0)}
+.tablHere{border:2px solid var(--c-2f6cc0)}
+.tablGoal{border:2px dashed #b07a1e}
+.tablGuide{background:var(--c-2f6cc0);z-index:8}
+.tablKnob,.tablGrab{z-index:5;touch-action:none;transform:translate(-50%,-50%);background:var(--c-2f6cc0);border:2px solid var(--white)}
+.tablKnob{width:11px;height:11px;cursor:crosshair}
+.tablGrab{width:22px;height:22px;border-radius:50%}
+.tablGrab:after{content:'';position:absolute;inset:-13px}
+#dialog[data-page=pro10] #contents .tablEdit{z-index:7;margin:0;min-height:0;min-width:0;max-width:none;padding:1px 3px;border:2px solid var(--c-2f6cc0);border-radius:0;background:var(--white);color:var(--c-1b1e22);font:16px/20px DM,sans-serif;resize:none;overflow:hidden;outline:0}
+#dialog[data-page=pro10] #contents .tablEdit.away{opacity:0;pointer-events:none}
+#contents .tablFoot{min-height:24px;font-size:14px;justify-content:space-between}
+.tablInfo{white-space:pre-wrap;font-variant-numeric:tabular-nums;color:var(--c-c5c6c7);overflow-wrap:anywhere}
+.tablBusy{color:var(--gold);margin-left:auto}
+.tablPaste{display:flex;flex-wrap:wrap;gap:7px}
+#contents .tablPaste label{display:grid;width:100%;gap:5px;font-size:14px}
+#contents .tablPaste textarea{width:100%;min-height:90px;font-size:16px}
+.tablFold{border-bottom:1px solid var(--white-15);padding:2px 0}
+#dialog[data-page=pro10] #contents .tablFold summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px}
+.tablFold summary:after{content:'';margin-left:auto;margin-right:6px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tablFold[open] summary:after{transform:rotate(-135deg)}
+#contents .tablBox{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:2px 0 12px}
+#contents .tablTwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));align-items:end}
+#contents .tablBox label.f10field :is(select,input){min-height:40px}
+.tablLost{display:grid;gap:7px;justify-items:start;padding:10px 12px;border:1px solid var(--gold-66);background:var(--white-06);font-size:14px;overflow-wrap:anywhere}
+.tablLost ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.tablBox dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 10px;margin:0;font-size:13px}
+.tablBox dd{margin:0;color:var(--muted)}
+@media(min-width:736px) and (min-height:501px){#dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr) minmax(230px,280px)}}
+.tablCharts{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.tablCharts:empty{display:none}
+.tablChart{display:grid;gap:7px;min-width:0;grid-template-columns:minmax(0,1fr);scroll-margin-top:64px}
+#dialog[data-page=pro10] #contents .tablChart canvas{position:static;display:block;width:100%;height:auto;border:1px solid var(--white-33);border-radius:8px;background:var(--white);touch-action:pan-y pinch-zoom;cursor:crosshair}
+#contents .tablRead{margin:0;min-height:20px;font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tablForm{display:grid;gap:9px;padding:10px 12px;border:1px solid var(--white-26);background:var(--white-06);min-width:0}
+#dialog[data-page=pro10] #contents .tablForm label.f10field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-content:end;margin:0;min-width:0}
+#contents .tablForm .tablTwo{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+#contents .tablForm label.f10field :is(select,input){min-height:40px;width:100%;min-width:0;font-size:16px}
+#contents .tablSeries{display:grid;grid-template-columns:14px minmax(0,1.3fr) minmax(0,1fr) auto;align-items:end}
+.tablSeries i{width:14px;height:14px;border-radius:3px;margin-bottom:13px}
+@media(max-width:735px){#contents .tablSeries{grid-template-columns:14px minmax(0,1.3fr) minmax(0,1fr)}#contents .tablSeries button{grid-column:2/-1;justify-self:start}}
+/* Na telefonu je mreža odmah ispod reda s formulom, a alati ispod nje, svi vidljivi. */
+@media(max-width:735px){#contents .tabl :is(.tablBar,.tablPaste){order:1}#contents .tablCharts{order:2}}
+/* Nizak zaslon (položeni mobitel): tablica preko cijele širine, red s formulom i mreža ispunjavaju visinu ispod zaglavlja, a alati su ispod mreže. */
+@media(max-height:500px){
+ #dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr)}
+ #dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl) :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:1}
+ #dialog[data-page=pro10] #contents .tabl{gap:2px;margin-top:-8px}
+ #contents .tabl :is(.tablBar,.tablPaste){order:1}
+ #contents .tablCharts{order:2}
+ #contents .tablHint{position:absolute;z-index:8;right:0;bottom:0;max-width:100%;padding:3px 8px;background:var(--c-151618)}
+ .tablGrid{height:max(150px,calc(100dvh - 2*var(--hit,44px) - 3px))}
+ .tablTabs{margin-top:6px}
 }

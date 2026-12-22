@@ -132,6 +132,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const frame=el('div','',p,'thumb');frame.appendChild(cv);
    if(idx===log.length&&!filter)btn('Sastavi obranu',()=>compose8(d),'minor',p);
    if(idx===log.length&&!filter)btn('Spremi u portfelj',()=>{storeDoc(d);p.remove();close();portfolio();},'minor',p);
+   Pro10.remind(d,p);
    btn('Izvezi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
    btn('Umetni kao novu skicu',async()=>{
      const media={kind:'image',src:cv.toDataURL()},ai=Board.fit(aiOrigins(filter));if(ai.length)media.ai=ai;await Media.prepare(media);
@@ -199,7 +200,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  }
  const editPro=button(brush,'Uredi u studiju','studios',()=>{
    const p=Board.visible(log).get(focus);
-   if(p?.pro)openPro10(p.pro.mode,d,structuredClone(p.pro.state),focus);
+   if(p?.pro)openPro10(p.pro.mode,d,structuredClone(p.pro.state),focus,p.ai?Board.withPrompt(log,new Map([[focus,p]])):null);
  },'iconOnly');
  button(brush,'Reproduciraj objekt','wave',()=>follow(focus,true),'iconOnly');
  const editText=button(brush,'Uredi tekst','letters',()=>{

@@ -18,7 +18,7 @@ try { ({ chromium } = await import('playwright')); } catch {
 }
 const file = pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href;
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'diagrams','forms', 'calc'];
 
 async function open(query = '', viewport = { width: 1440, height: 900 }, ctx) {
   ctx ||= await browser.newContext({ viewport, acceptDownloads: true, bypassCSP: true });
@@ -69,7 +69,7 @@ await flow('otvaranje svih studija', async ({ page }) => {
     if (await page.evaluate('dialog.open')) assert.ok((await dialogTitle(page)).length > 0, `${key}: prazan naslov`);
     await page.evaluate('dialog.open&&close()');
   }
-  assert.equal(await page.evaluate('doc.studio'), 'graphic');
+  assert.equal(await page.evaluate('doc.studio'), STUDIOS.at(-1));
 });
 
 await flow('arhitektura: dodavanje i vraćanje kata, prijenos na platno, ponovno otvaranje modela', async ({ page }) => {

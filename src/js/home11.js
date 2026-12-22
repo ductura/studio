@@ -238,7 +238,7 @@ function cover11(host,d,wide=false){
      c.onlostpointercapture=c.onpointerup=c.onpointercancel=e=>{if(drag?.[4]===e.pointerId)drag=null;};
      return;
    }
-   host.appendChild(canvas10(m.mode,m.state,wide?960:600));return;
+   host.appendChild(canvas10(m.mode,m.state,wide?960:600,m.ai));return;
  }
  if(d.board?.length){
    warmBoard(d.board,true).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
@@ -434,7 +434,9 @@ function home11(page=desk11.view,filter=desk11.filter){
 }
 // Parts of studios that a name of a project does not mention, found by the search on the start page
 const ALATI11=[{name:'Gdje sam pogriješio?',about:'Matematika: provjera tvog postupka redak po redak',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak matematika',
- open:()=>startPro10('math',{label:'Gdje sam pogriješio?',edit:s=>{s.racun.tab=2;s.racun.steps={kind:1,task:'',given:'',lines:['']};}})}];
+ open:()=>startPro10('math',{label:'Gdje sam pogriješio?',edit:s=>{s.racun.tab=2;s.racun.steps={kind:1,task:'',given:'',lines:['']};}})},
+ {name:'Gdje sam pogriješio? Statika',about:'Statika nosača: provjera tvog računa za gredu ili okvir',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak statika nosač nosača greda grede reakcije',
+ open:()=>startPro10('beams',{label:'Gdje sam pogriješio?',edit:s=>{s.show=0;s.blind=true;s.steps=[''];}})}];
 function project11(d=doc){
  if(!d||d===sample)return home11('all');
  const root=modal('Projekt','project11'),path=el('div','',root,'hPath11');

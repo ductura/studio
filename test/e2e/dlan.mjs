@@ -239,6 +239,34 @@ await run('matematika', async (h) => {
   assert.notDeepEqual((await racun()).view, half, 'drugi pomak se nastavlja');
 });
 
+await run('dijagram', async (h) => {
+  await h.page.evaluate(() => startPro10('diagrams'));
+  await h.use(h.page.locator('.dgmBoard>svg'));
+  const view = () => h.page.locator('.dgmBoard>svg>g').first().getAttribute('transform');
+  // Sredina znaka osobe, u dijelovima širine i visine plohe.
+  const spot = (name) => h.page.evaluate((t) => {
+    const s = doc.strokes.filter((q) => q.media?.kind === 'pro10').at(-1)?.media.state || Dijagrami.initial(), id = s.nodes.find((n) => n.t === t).id, q = DijagramiPlatno.sheet(s).hits.find((x) => x.id === id);
+    const m = new DOMMatrix(getComputedStyle(document.querySelector('.dgmBoard g')).transform), r = document.querySelector('.dgmBoard svg').getBoundingClientRect();
+    return { id, at: [(m.e + m.a * (q.x + q.w / 2)) / r.width, (m.f + m.a * (q.y + 22)) / r.height] };
+  }, name);
+  const picked = () => h.page.locator('.dgmPick').inputValue().then(Number);
+  const person = await spot('Ivana'), was = await view();
+  // Dlan povuče prikaz, a olovka dodirne osobu: prikaz se vraća, bez uvećanja, i olovka odabire.
+  await h.palmFirst([0.08, 0.9], [0.2, 0.8], person.at, person.at);
+  assert.equal(await view(), was, 'dlan ne pomiče ni ne uvećava prikaz'); assert.equal(await picked(), person.id, 'olovka odabire osobu');
+  // Dlan leži, olovka povlači odabranu osobu, dlan se pomiče i diže.
+  await h.later(); await h.forget(); const p = await spot('Ivana');
+  await h.palmFirst([0.08, 0.9], [0.2, 0.8], p.at, [p.at[0] + 0.08, p.at[1]]);
+  assert.equal(await view(), was, 'prikaz miruje dok olovka povlači'); assert.ok((await h.state()).off[person.id]?.[0] > 0, 'olovka pomiče osobu');
+  // Dlan s dva dodira: ni uz njega nema uvećanja.
+  await h.later(); const moved = await h.state(), still = await view();
+  await h.down(47, 'touch', [0.06, 0.9]); await h.down(48, 'touch', [0.12, 0.94]); await h.stroke(31, 'pen', [0.9, 0.05], [0.9, 0.05]); await h.move(48, 'touch', [0.3, 0.7]); await h.up(48, 'touch', [0.3, 0.7]); await h.up(47, 'touch', [0.06, 0.9]);
+  assert.equal(await view(), still, 'dlan s dva dodira ne uvećava'); assert.deepEqual(await h.state(), moved);
+  // Dva prsta i dalje uvećavaju, i nakon olovke.
+  await h.later(); await h.down(51, 'touch', [0.4, 0.5]); await h.down(52, 'touch', [0.6, 0.5]); await h.move(52, 'touch', [0.8, 0.5]); await h.up(51, 'touch', [0.4, 0.5]); await h.up(52, 'touch', [0.8, 0.5]);
+  assert.notEqual(await view(), still, 'dva prsta uvećavaju');
+});
+
 await run('platno', async (h) => {
   await h.page.evaluate(() => { useDoc(newDoc(false), 'ink'); boardOpen(); });
   await h.use(h.page.locator('#dialog canvas').first());

@@ -134,5 +134,61 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   console.log('neispravna slika: imenovan blok, izbor dohvatljiv; napomena i bez nalaza');
   await ctx.close();
 }
+// Tablica na istom listu ne smije sakriti obavijest o tuđem sadržaju u ranijim koracima, ni kad njezine stavke odu s kvačicom za podatke.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  await page.evaluate(async (mark) => {
+    await Ucitavanje.treba('studiji', 'veza', 'izvoz', 'pregled'); await Ucitavanje.studio('anatomy'); await Ucitavanje.studio('calc');
+    const a = Pro10.get('anatomy').initial(); a.hide = true; a.points[0].name = mark;
+    const t = Pro10.get('calc').initial(); t.sheets[t.active].cells.A1 = '=1+1';
+    const d = newDoc(false); d.strokes.push(Pro10.record('anatomy', a, 'Korak', 1), Pro10.record('calc', t, 'Korak', 1)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  }, MARK);
+  const box = page.locator('#dialog'), data = box.getByLabel(/^Uključi podatke/), earlier = /Raniji koraci: [^\n]*Nazivi skrivenih oznaka: „TajnaOznaka/;
+  await box.getByText('Popis ne mora biti potpun').waitFor();
+  assert.equal(await data.isChecked(), false); assert.match(await box.innerText(), earlier, 'bez podataka'); assert.doesNotMatch(await box.innerText(), /Tablica: /);
+  await data.check(); assert.match(await box.innerText(), earlier, 'uz podatke'); assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*Formule iza prikazanih vrijednosti/);
+  await box.getByLabel(TRIM).check();
+  assert.doesNotMatch(await box.innerText(), /TajnaOznaka/); assert.match(await box.innerText(), /Raniji koraci: Medicina: Izostavljeno: [^\n]*Nazivi skrivenih oznaka/);
+  assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*\(ide i dalje; izostavlja se samo bez podataka\)/); assert.deepEqual(errors, []);
+  console.log('Tablica ne skriva raniji sadržaj drugog studija');
+  // Napomena o podacima pripada samo Tablici: uz raniju Statistiku u istom retku ne smije stajati.
+  await page.evaluate(async () => {
+    await Ucitavanje.studio('stats'); const a = Pro10.get('anatomy').initial(); a.hide = true; const t = Pro10.get('calc').initial(); t.sheets[t.active].cells.A1 = '=1+1'; t.sheets.push({ name: 'Drugi', cells: { A1: 5 } });
+    const d = newDoc(false); d.strokes.push(Pro10.record('calc', t, 'Korak', 1), Pro10.record('stats', Pro10.get('stats').initial(), 'Korak', 1), Pro10.record('calc', Pro10.get('calc').initial(), 'Korak', 1), Pro10.record('anatomy', a, 'Korak', 2)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  });
+  await box.getByText('Popis ne mora biti potpun').waitFor(); await data.check(); await box.getByLabel(TRIM).check();
+  const row = (await box.innerText()).split('\n').find((l) => l.startsWith('Raniji koraci: ')), parts = row.slice(15).split(/(?<=\.) (?=Statistika: |Tablica: )/);
+  assert.match(parts.find((t) => t.startsWith('Tablica: ')) || '', /\(ide i dalje; izostavlja se samo bez podataka\)\.$/, row);
+  assert.ok(parts.some((t) => t.startsWith('Statistika: ')), row); assert.doesNotMatch(parts.find((t) => t.startsWith('Statistika: ')), /bez podataka\)/, row); assert.deepEqual(errors, []);
+  console.log('napomena o podacima samo uz Tablicu');
+  await ctx.close();
+}
+// Isti studio u zadnjem crtežu i u ranijem koraku: stavke se razlikuju i po tekstu i po tome mogu li se izostaviti.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  const box = page.locator('#dialog'), FLOORS = /Još \d etaž\S+ s namještajem/;
+  const show = (earlier, latest) => page.evaluate(async ([before, now]) => {
+    if (dialog.open) close(); await Ucitavanje.treba('studiji', 'veza'); await Ucitavanje.studio('arch'); await Ucitavanje.studio('anatomy');
+    const arch = (how) => { const s = Pro10.get('arch').initial(); if (how !== 'initial') { s.levels.push(structuredClone(s.levels[0])); s[how] = true; } return s; };
+    const a = Pro10.get('anatomy').initial(); a.hide = true; // drugi list: kvačica za izostavljanje uvijek postoji
+    const d = newDoc(false); d.strokes.push(Pro10.record('arch', arch(before), 'Korak', 1), Pro10.record('arch', arch(now), 'Korak', 1), Pro10.record('anatomy', a, 'Korak', 2)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  }, [earlier, latest]);
+  const lines = async () => { await box.getByText('Popis ne mora biti potpun').waitFor(); const all = (await box.innerText()).split('\n'); return [all.find((l) => l.startsWith('List 1 · Arhitektura')) || '', all.find((l) => l.startsWith('Raniji koraci: ')) || '']; };
+  for (const [name, earlier, latest, now] of [['isti tekst: sad se može izostaviti, ranije ne', 'inside', 'single', FLOORS], ['zadana stavka sad, druga ranije', 'inside', 'initial', /Cijeli 3D model/]]) {
+    await show(earlier, latest);
+    for (const trim of [false, true]) {
+      if (trim) await box.getByLabel(TRIM).check();
+      const [line, old] = await lines();
+      assert.match(line, now, name); assert.match(old, /Arhitektura: /, name + (trim ? ', uz izbor' : '')); assert.match(old, FLOORS, name); assert.doesNotMatch(old, /Cijeli 3D model/, name);
+      if (trim) assert.doesNotMatch(old, /Izostavljeno/, name + ': ta stavka ide i dalje');
+    }
+  }
+  assert.deepEqual(errors, []); console.log('isti studio sad i ranije: obje stavke imenovane');
+  await ctx.close();
+}
 await browser.close();
 console.log('skriveno-izvoz: svi putovi provjereni');

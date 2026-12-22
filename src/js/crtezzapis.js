@@ -19,6 +19,13 @@ const CrtezZapis=(()=>{
   'vremenska-crta':{name:'Vremenska crta',list:'dogadaji',min:2,max:24,hint:'npr. glavni događaji u razvoju računala od 1940. do 1980.',
    shape:'"dogadaji": [{"vrijeme": …, "tekst": …}, …]',
    rules:['događaji idu od najranijeg prema najkasnijem','„vrijeme” je kratko, npr. „1914.” ili „ožujak 2020.”']},
+  // Vrste koje se otvaraju u postojećem studiju: AI daje elemente i spojeve, a provjerava ih proračun tog studija.
+  'elektricna-shema':{name:'Električna shema',studio:'circuit',list:'elementi',min:2,max:10,hint:'npr. izvor 12 V, u seriji otpornik 100 Ω i paralela otpornika 220 Ω i 330 Ω',
+   shape:'"elementi": [{"id": "V1", "vrsta": "izvor", "iznos": …, "od": "A", "do": "B"}, {"id": "R1", "vrsta": "otpornik", "iznos": …, "od": "A", "do": "B"}, …]',
+   rules:['„vrsta” je jedno od: izvor, strujni-izvor, otpornik, zaruljica, kondenzator, zavojnica, sklopka','„od” i „do” su nazivi čvorova, npr. „A”, „B”, „C”; priključci s istim nazivom čvora međusobno su spojeni','kod izvora je „od” plus, a „do” minus; struja strujnog izvora izlazi u čvor „od”','„iznos” je broj bez jedinice, u osnovnoj jedinici: V, A, Ω, F ili H; decimale se pišu s točkom','sklopka nema „iznos”, nego „stanje”: „zatvorena” ili „otvorena”','krug je zatvoren, ima barem jedan izvor i nema kratkog spoja; vodiče ne navodi kao elemente','studio računa: izvor od 0.1 do 48 V, strujni izvor od 0.000001 do 10 A, otpornik i žarulju od 1 do 1000000 Ω, kondenzator od 0.000000001 do 1 F, zavojnicu od 0.000000001 do 1000 H','ne mijenjaj vrijednosti iz opisa: ako je neka izvan tih raspona ili element nije na popisu, upiši ga kako piše u opisu']},
+  'shema-nosaca':{name:'Shema nosača',studio:'beams',list:'cvorovi',min:2,max:20,members:30,loads:30,hint:'npr. prosta greda raspona 6 m s kontinuiranim opterećenjem 10 kN/m i silom 12 kN na 2 m od lijevog ležaja',
+   shape:'"cvorovi": [{"id": "A", "x": 0, "y": 0, "oslonac": "nepomicni"}, …],\n  "stapovi": [{"od": "A", "do": "B"}, …],\n  "opterecenja": [{"vrsta": "sila", "cvor": "B", "iznos": …, "smjer": "dolje"}, {"vrsta": "kontinuirano", "od": "A", "do": "B", "iznos": …}, …]',
+   rules:['mjere su u m, sile u kN, kontinuirano opterećenje u kN/m, moment u kNm; „x” raste udesno, a „y” prema gore','brojevi su bez jedinice, a decimale se pišu s točkom','„oslonac” je jedno od: uklijesteno, nepomicni, pomicni; pomicni se pomiče vodoravno; čvor bez oslonca nema to polje','unutarnji zglob ima „zglob”: true','na mjesto svake sile, momenta, oslonca i granice opterećenja stavi čvor, a štap neka spaja samo susjedne čvorove','ako se štapovi u opisu križaju bez spoja, ne dodaj čvor','„sila” ima „cvor”, „iznos” i „smjer” (dolje, gore, lijevo ili desno)','„moment” ima „cvor” i „iznos”, pozitivan suprotno od kazaljke na satu','„kontinuirano” djeluje prema dolje na cijeli štap između „od” i „do”; ako se linearno mijenja, dodaj „iznosKraj”','na kosom štapu „kontinuirano” mora imati „po”: „duljini” (po metru duljine štapa, npr. vlastita težina) ili „tlocrtu” (po metru tlocrta, npr. snijeg), onako kako je zadano u opisu','ako opis navodi presjek, štap ima „presjek”, npr. „IPE 300”; inače to polje izostavi','studio prima koordinate od -100 do 100 m i opterećenja do 100000','ne mijenjaj vrijednosti iz opisa i ne dodaj oslonce, zglobove, spojeve ni čvorove koji mijenjaju konstrukciju iz opisa']},
  };
  const fail=message=>Object.assign(Error('zapis'),{userMessage:message});
  // Vrijednost iz odgovora u poruci. Objekti iz čitača nemaju prototip, pa ih String() ne smije dobiti.
@@ -31,15 +38,15 @@ const CrtezZapis=(()=>{
    return 'Složi crtež vrste „'+k.name.toLowerCase()+'” prema opisu na kraju.\n\n'+
     'Odgovori samo jednim JSON zapisom u bloku koda, bez objašnjenja. Zapis izgleda ovako:\n\n'+
     '{\n  "ductura": "'+FORMAT+'",\n  "vrsta": "'+kind+'",\n  "naslov": …,\n  '+k.shape+'\n}\n\nPravila:\n'+
-    [...k.rules,'najviše '+k.max+' '+(k.list==='dogadaji'?'događaja':'elemenata')+'; koristi samo onoliko koliko treba',
-     'tekst je kratak natpis na hrvatskom, do 60 znakova, bez HTML-a, poveznica i oznaka oblikovanja',
-     'koristi samo navedena polja; ne dodaji položaje, boje ni veličine, raspored radi program'].map(r=>'- '+r+'.').join('\n')+
+    [...k.rules,'najviše '+k.max+' '+({dogadaji:'događaja',cvorovi:'čvorova'}[k.list]||'elemenata')+'; koristi samo onoliko koliko treba',
+     k.studio?'naslov je kratak, na hrvatskom, bez HTML-a i poveznica':'tekst je kratak natpis na hrvatskom, do 60 znakova, bez HTML-a, poveznica i oznaka oblikovanja',
+     k.studio==='beams'?'koristi samo navedena polja; ne dodaj rezultate, njih računa program':k.studio?'koristi samo navedena polja; ne dodaj položaje ni rezultate, njih računa program':'koristi samo navedena polja; ne dodaj položaje, boje ni veličine, raspored radi program'].map(r=>'- '+r+'.').join('\n')+
     '\n\nOpis:\n'+String(description||'').trim().slice(0,MAX.desc);
  }
  function correction(kind,errors){
    const k=KINDS[kind];
    return 'Tvoj zadnji odgovor ne odgovara dogovorenom zapisu. Ispravi ovo:\n'+errors.map(e=>'- '+e).join('\n')+
-    '\n\nVrati cijeli ispravljeni zapis, samo JSON u bloku koda. Mora imati polja "ductura": "'+FORMAT+'", "vrsta": "'+kind+'", "naslov" i "'+k.list+'"'+(kind==='dijagram-toka'?' te "veze"':'')+'. Ostalo ne mijenjaj.';
+    '\n\nVrati cijeli ispravljeni zapis, samo JSON u bloku koda. Mora imati polja "ductura": "'+FORMAT+'", "vrsta": "'+kind+'", "naslov" i "'+k.list+'"'+(kind==='dijagram-toka'?' te "veze"':kind==='shema-nosaca'?' te "stapovi" i "opterecenja"':'')+'. Ostalo ne mijenjaj.'+(k.studio?' Ne mijenjaj vrijednosti iz opisa. Oslonce, zglobove i spojeve mijenjaj samo ako se razlikuju od opisa. Ako je u opisu upravo tako, vrati isti zapis.':'');
  }
 
  // Čitač JSON-a koji podnosi ono što alati za razgovor stvarno dodaju: tipografske navodnike oko polja, zarez viška i prijelom retka
@@ -112,11 +119,12 @@ const CrtezZapis=(()=>{
    if(typeof raw!=='string'||!raw.trim())throw fail('Zalijepi odgovor AI alata.');
    if(raw.length>MAX.input)throw fail('Odgovor je predug (granica je '+MAX.input.toLocaleString('hr-HR')+' znakova). Zalijepi samo zapis, ne cijeli razgovor.');
    const s=raw.replace(/[\u200b-\u200d\u2060\ufeff]/g,'').replace(/\u00a0/g,' '),found=[];
-   let first=null,tries=0;
-   for(let i=s.indexOf('{');i>=0&&tries<300;tries++){
+   let first=null,tries=0,spent=0;
+   // Uz broj pokušaja ograničen je i ukupno pročitani tekst, pa niz nezatvorenih navodnika ne usporava čitanje.
+   for(let i=s.indexOf('{');i>=0&&tries<300&&spent<4*s.length;tries++){
      let end=i+1;
-     try{const r=reader(s,i);if('ductura' in r.value){found.push(r.value);end=r.end;}else if(Object.keys(r.value).length)first??=fail('Zapisu nedostaje polje "ductura": "'+FORMAT+'".');}
-     catch(e){if(!e.userMessage)throw e;if(e.single&&!first?.single)first=e;else first??=e;}
+     try{const r=reader(s,i);spent+=r.end-i;if('ductura' in r.value){found.push(r.value);end=r.end;}else if(Object.keys(r.value).length)first??=fail('Zapisu nedostaje polje "ductura": "'+FORMAT+'".');}
+     catch(e){if(!e.userMessage)throw e;spent+=e.at-i;if(e.single&&!first?.single)first=e;else first??=e;}
      i=s.indexOf('{',end);
    }
    if(found.length>1)throw fail('U odgovoru su dva zapisa ili više njih. Zalijepi samo jedan.');
@@ -137,15 +145,125 @@ const CrtezZapis=(()=>{
    else if([...t].length>max)errors.push(where+' predug je ('+[...t].length+' znakova, najviše '+max+'): '+show(t)+'.');
    return t;
  }
+ // Naziv iz zapisa uspoređuje se bez kvačica, razmaka, crtica i velikih slova („žaruljica”, „strujni izvor”, „IPE300”).
+ // Razmak i crtica ispuštaju se samo između slova ili brojki, pa „-gore” ostaje nepoznato.
+ const plain=v=>v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d').trim().replace(/([\p{L}\p{N}])[\s_-]+(?=[\p{L}\p{N}])/gu,'$1');
+ // Drugi nazivi s istim, nedvosmislenim značenjem.
+ const ALIAS={naponskiizvor:'izvor',zarulja:'zaruljica',otpor:'otpornik',premadolje:'dolje',premagore:'gore',premalijevo:'lijevo',premadesno:'desno'};
+ const match=(v,keys)=>{if(typeof v!=='string')return;const p=plain(v),want=Object.hasOwn(ALIAS,p)?ALIAS[p]:p;return keys.find(key=>plain(key)===want);};
  // Oblik smije biti napisan velikim slovom i s kvačicama („Početak”).
  const shape=v=>{const t=typeof v==='string'?v.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase():'';return SHAPES.includes(t)?t:v;};
+ // Granica studija nije pogreška u zapisu: uz nju se ne nudi ispravak, da alat ne bi mijenjao zadatak.
+ // why: {row} za vrijednost izvan raspona, 'studio' kad se ista shema ipak može nacrtati u studiju.
+ const beyond=(errors,message,why)=>{
+   (errors.limits??=new Set()).add(message);
+   if(why?.row)(errors.value??=new Set()).add(why.row);
+   if(why==='studio')(errors.drawable??=new Set()).add(message);
+   errors.push(message);
+ };
+ // Ispravak se nudi samo za pogreške zapisa (fix); limit znači da drugih nema.
+ function report(errors){
+   const limits=errors.limits||new Set(),short=list=>list.length>MAX.errors?[...list.slice(0,MAX.errors),'I još '+(list.length-MAX.errors)+' sličnih mjesta.']:list;
+   const list=[...new Set(errors)],fix=list.filter(m=>!limits.has(m));
+   return {errors:short(list),fix:short(fix),...(fix.length?{}:{limit:true}),...(limits.size?{outside:true}:{}),...(errors.value?{value:[...errors.value]}:{}),...(errors.unknown?{unknown:true}:{}),
+     ...(limits.size&&[...limits].every(m=>errors.drawable?.has(m))?{studio:true}:{})};
+ }
  const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  function only(o,keys,where,errors){for(const k of Object.keys(o))if(!keys.includes(k))errors.push(where+' ima polje '+show(k)+' koje nije dio zapisa. Dopušteno: '+keys.join(', ')+'.');}
  // Upućivanje na element mora biti sam „id”. Alati znaju upisati cijeli element, pa poruka to izričito kaže.
  const wrong=(where,key,v)=>where+': "'+key+'" mora biti "id" elementa (tekst ili broj), a ne '+sort(v)+'.';
- const ident=v=>typeof v==='number'&&Number.isSafeInteger(v)?String(v):typeof v==='string'&&/^[\p{L}\p{N}_.-]{1,40}$/u.test(v.trim())?v.trim():null;
+ const ident=v=>typeof v==='number'&&Number.isSafeInteger(v)?String(v):typeof v==='string'&&/^[\p{L}\p{N}_.-]{1,40}$/u.test(v.trim())?v.trim().normalize('NFC'):null;
 
- // Vraća {ok, drawing} ili {ok:false, errors}. Crtež ima samo provjerena polja: {kind,title,nodes:[{id,text,shape?,parent?,time?}],edges:[{from,to,text}]}.
+ // Broj iz odgovora. Tekst „10” je broj, a „10 kN” ili „2,5” nije: jedinicu i zarez Studio ne pogađa.
+ function num(v,where,key,min,max,errors){
+   const n=typeof v==='string'&&/^\s*-?\d+(?:\.\d+)?\s*$/.test(v)?Number(v):v;
+   if(v===undefined)errors.push(where+' nema polje "'+key+'".');
+   else if(typeof n!=='number'||!Number.isFinite(n))errors.push(where+': "'+key+'" mora biti broj bez jedinice, s decimalnom točkom, a piše '+show(v)+'.');
+   else if(n<min||n>max){const message=where+': "'+key+'" je '+show(v)+', a dopušteno je od '+min+' do '+max+'.';if(n>0||min<0)beyond(errors,message,{row:where});else errors.push(message);}
+   else return n;
+   return 0;
+ }
+ function pick(v,where,key,list,errors){const found=match(v,Object.keys(list));if(found!==undefined)return list[found];if(v!==undefined)errors.unknown=true;errors.push(where+(v===undefined?' nema polje "'+key+'".':': "'+key+'" je '+show(v)+'.')+' Dopušteno: '+Object.keys(list).join(', ')+'.');return null;}
+ // Granice su iste kao u studiju Elektrotehnika; test ih uspoređuje s njegovom provjerom.
+ const PARTS={izvor:['V',.1,48],'strujni-izvor':['A',1e-6,10],otpornik:['R',1,1e6],zaruljica:['L',1,1e6],kondenzator:['C',1e-9,1],zavojnica:['H',1e-9,1e3],sklopka:['S',0,1]};
+ function circuit(rows,errors){
+   const parts=[],used=new Set();
+   rows.forEach((r,i)=>{
+     const at='Element '+(i+1);
+     if(!isObj(r)){errors.push(at+' nije zapisan kao objekt u vitičastim zagradama.');return;}
+     const kind=match(r.vrsta,Object.keys(PARTS)),known=kind===undefined?null:PARTS[kind],id=ident(r.id);
+     only(r,['id','vrsta',known?.[0]==='S'?'stanje':'iznos','od','do'],at,errors);
+     if(!known)pick(r.vrsta,at,'vrsta',PARTS,errors);
+     if(id===null)errors.push(at+' nema ispravan "id" (slova i brojke, do 40 znakova).');
+     else if(used.has(id))errors.push('Oznaka "id": '+show(id)+' pojavljuje se više puta. Svaki element treba svoju.');
+     used.add(id);
+     const ends=['od','do'].map(key=>{const n=ident(r[key]);if(n===null)errors.push(at+': "'+key+'" mora biti naziv čvora, npr. "A", a piše '+show(r[key])+'.');return n;});
+     if(ends[0]!==null&&ends[0]===ends[1])errors.push(at+' ima oba priključka u čvoru '+show(ends[0])+', pa je kratko spojen.');
+     const n=!known?0:known[0]==='S'?pick(r.stanje,at,'stanje',{zatvorena:1,otvorena:0},errors):num(r.iznos,at,'iznos',known[1],known[2],errors);
+     // Negativan izvor isto je što i izvor okrenutih priključaka: „od” je plus, a struja izlazi u „od”.
+     const minus=typeof r.iznos==='number'?Number.isFinite(r.iznos)&&r.iznos<0:typeof r.iznos==='string'&&/^\s*-\d+(?:\.\d+)?\s*$/.test(r.iznos)&&Number(r.iznos)<0;
+     if(['V','A'].includes(known?.[0])&&minus)errors[errors.length-1]+=' Zamijeni „od” i „do” i upiši pozitivan iznos.';
+     parts.push({id,type:known?.[0],n,from:ends[0],to:ends[1]});
+   });
+   const spelled=new Map();
+   for(const n of parts.flatMap(p=>[p.from,p.to])){
+     if(n===null)continue;const key=n.toLocaleLowerCase('hr'),seen=spelled.get(key);
+     if(seen===undefined)spelled.set(key,n);else if(seen!==n){errors.push('Čvorovi '+show(seen)+' i '+show(n)+' razlikuju se samo velikim slovom. Ako je to isti čvor, piši ga jednako, a ako nije, daj mu drugi naziv.');break;}
+   }
+   if(!errors.length&&!parts.some(p=>p.type==='V'))beyond(errors,'Krug nema naponski izvor. Studio Elektrotehnika traži barem jedan element vrste "izvor".');
+   return {parts};
+ }
+ const SUPPORT={uklijesteno:1,nepomicni:2,pomicni:3},SIDE={dolje:-90,gore:90,lijevo:180,desno:0};
+ function beam(v,spec,errors){
+   const nodes=[],members=[],loads=[],index=new Map(),pairs=new Map(),C=100,F=1e5;
+   const list=(key,min,max)=>{
+     const a=v[key];if(a===undefined&&!min)return [];
+     if(!Array.isArray(a)){errors.push(a===undefined?'Zapisu nedostaje popis "'+key+'".':'Polje "'+key+'" mora biti popis u uglatim zagradama, a ne '+sort(a)+'.');return [];}
+     if(a.length<min||a.length>max){const message='Popis "'+key+'" ima '+a.length+' stavki, a treba ih biti od '+min+' do '+max+'.';if(a.length>max)beyond(errors,message);else errors.push(message);return [];}
+     return a;
+   };
+   const each=(rows,name,fn)=>rows.forEach((r,i)=>{const at=name+' '+(i+1);if(isObj(r))fn(r,at);else errors.push(at+' nije zapisan kao objekt u vitičastim zagradama.');});
+   const node=(r,at,key)=>{
+     const id=ident(r[key]);if(id!==null&&index.has(id))return index.get(id);
+     errors.push(r[key]===undefined?at+' nema polje "'+key+'".':!['string','number'].includes(typeof r[key])?wrong(at,key,r[key]).replace('elementa','čvora'):at+': u polju "'+key+'" piše '+show(r[key])+', a takvog čvora nema na popisu.');return -1;
+   };
+   each(v.cvorovi,'Čvor',(r,at)=>{
+     only(r,['id','x','y','oslonac','zglob'],at,errors);
+     const id=ident(r.id),free=[undefined,null,'','bez'].includes(r.oslonac);
+     if(id===null)errors.push(at+' nema ispravan "id" (slova i brojke, do 40 znakova).');
+     else if(index.has(id))errors.push('Oznaka "id": '+show(id)+' pojavljuje se više puta. Svaki čvor treba svoju.');
+     else index.set(id,nodes.length);
+     if(![undefined,null,true,false].includes(r.zglob))errors.push(at+': "zglob" mora biti true ili false, a piše '+show(r.zglob)+'.');
+     nodes.push({id,x:num(r.x,at,'x',-C,C,errors),y:num(r.y,at,'y',-C,C,errors),support:free?0:pick(r.oslonac,at,'oslonac',SUPPORT,errors),hinge:r.zglob===true});
+   });
+   each(list('stapovi',1,spec.members),'Štap',(r,at)=>{
+     only(r,['od','do','presjek'],at,errors);
+     const a=node(r,at,'od'),b=node(r,at,'do'),key=Math.min(a,b)+'-'+Math.max(a,b);
+     if(a>=0&&a===b)errors.push(at+' počinje i završava u istom čvoru.');
+     else if(a>=0&&b>=0&&pairs.has(key))errors.push('Između čvorova '+show(nodes[a].id)+' i '+show(nodes[b].id)+' ima više štapova. Ostavi jedan.');
+     pairs.set(key,members.length);members.push({a,b,section:clean(r.presjek,at+' (presjek)',40,errors,true)});
+   });
+   each(list('opterecenja',0,spec.loads),'Opterećenje',(r,at)=>{
+     const kind=pick(r.vrsta,at,'vrsta',{sila:'F',moment:'M',kontinuirano:'q'},errors);if(!kind)return;
+     only(r,['vrsta',...{F:['cvor','iznos','smjer'],M:['cvor','iznos'],q:['od','do','iznos','iznosKraj','po']}[kind]],at,errors);
+     const n=num(r.iznos,at,'iznos',kind==='F'?0:-F,F,errors);
+     if(kind!=='q'){loads.push({kind,node:node(r,at,'cvor'),n,...(kind==='F'?{angle:pick(r.smjer,at,'smjer',SIDE,errors)}:{})});return;}
+     const a=node(r,at,'od'),b=node(r,at,'do'),end=r.iznosKraj===undefined?n:num(r.iznosKraj,at,'iznosKraj',-F,F,errors),member=pairs.get(Math.min(a,b)+'-'+Math.max(a,b));
+     if(a>=0&&b>=0&&member===undefined)errors.push(at+': između čvorova '+show(nodes[a].id)+' i '+show(nodes[b].id)+' nema štapa. Opterećenje preko više štapova navedi za svaki posebno.');
+     // Na kosom štapu „po metru duljine” i „po metru tlocrta” nisu isto, pa Studio ne pogađa.
+     const per=r.po===undefined||r.po===null||r.po===''?null:pick(r.po,at,'po',{duljini:'duljini',tlocrtu:'tlocrtu'},errors);
+     if(member!==undefined&&a>=0&&b>=0){
+       const dx=Math.abs(nodes[b].x-nodes[a].x),dy=Math.abs(nodes[b].y-nodes[a].y),name=show(nodes[a].id)+' i '+show(nodes[b].id);
+       if(dx>=1e-3&&dy>=1e-3&&(r.po===undefined||r.po===null||r.po===''))errors.push(at+': štap između '+name+' je kos, a nedostaje polje "po". Upiši "duljini" (po metru duljine štapa) ili "tlocrtu" (po metru tlocrta), onako kako je zadano u opisu.');
+       if(dx<1e-3&&per==='tlocrtu')errors.push(at+': štap između '+name+' je okomit, pa opterećenje po metru tlocrta na njega ne djeluje.');
+     }
+     loads.push({kind,member,from:a,n,end,per});
+   });
+   return {nodes,members,loads};
+ }
+
+ // Vraća {ok, drawing} ili {ok:false, errors}. Crtež ima samo provjerena polja: {kind,title,nodes:[{id,text,shape?,parent?,time?}],edges:[{from,to,text}]},
+ // a za studije {kind,title,parts:[{id,type,n,from,to}]} ili {kind,title,nodes,members,loads}.
  function read(raw,kind){
    let v;
    try{v=find(raw);}catch(e){if(!e.userMessage)throw e;return {ok:false,errors:[e.userMessage]};}
@@ -153,11 +271,17 @@ const CrtezZapis=(()=>{
    if(v.ductura!==FORMAT)return {ok:false,errors:['Polje "ductura" mora biti tekst "'+FORMAT+'", a piše '+show(v.ductura)+'.']};
    if(v.vrsta!==kind)return {ok:false,errors:['Odabrana je vrsta „'+spec.name+'”, a u odgovoru piše '+show(typeof v.vrsta==='string'&&Object.hasOwn(KINDS,v.vrsta)?KINDS[v.vrsta].name:v.vrsta)+'. Polje "vrsta" mora biti tekst "'+kind+'".']};
    const flow=kind==='dijagram-toka',time=kind==='vremenska-crta';
-   only(v,['ductura','vrsta','naslov',spec.list,...(flow?['veze']:[])],'Zapis',errors);
+   only(v,['ductura','vrsta','naslov',spec.list,...(flow?['veze']:kind==='shema-nosaca'?['stapovi','opterecenja']:[])],'Zapis',errors);
    const title=clean(v.naslov,'Naslov',MAX.title,errors,true),rows=v[spec.list],nodes=[],edges=[],byId=new Map();
-   const noun=time?'događaja':'elemenata';
+   const noun=time?'događaja':kind==='shema-nosaca'?'čvorova':'elemenata';
+   const done=drawing=>errors.length?{ok:false,...report(errors)}:{ok:true,drawing:{kind,title,...drawing}};
    if(!Array.isArray(rows))return {ok:false,errors:[rows===undefined?'Zapisu nedostaje popis "'+spec.list+'".':'Polje "'+spec.list+'" mora biti popis u uglatim zagradama, a ne '+sort(rows)+'.']};
-   if(rows.length<spec.min||rows.length>spec.max)return {ok:false,errors:['Popis "'+spec.list+'" ima '+rows.length+' '+noun+', a treba ih biti od '+spec.min+' do '+spec.max+'.']};
+   if(rows.length<spec.min||rows.length>spec.max){
+     const message='Popis "'+spec.list+'" ima '+rows.length+' '+noun+', a treba ih biti od '+spec.min+' do '+spec.max+'.';
+     if(spec.studio&&rows.length>spec.max)beyond(errors,message);else errors.push(message);
+     return {ok:false,...report(errors)};
+   }
+   if(spec.studio)return done(spec.studio==='circuit'?circuit(rows,errors):beam(v,spec,errors));
    rows.forEach((r,i)=>{
      const at=(time?'Događaj ':'Element ')+(i+1);
      if(!isObj(r)){errors.push(at+' nije zapisan kao objekt u vitičastim zagradama.');return;}
@@ -202,10 +326,9 @@ const CrtezZapis=(()=>{
        if(!errors.length&&kind==='mentalna-mapa'&&roots!==1)errors.push('Mentalna mapa mora imati točno jedan središnji pojam ("nadredeni": null), a ima ih '+roots+'.');
      }
    }
-   if(errors.length)return {ok:false,errors:errors.length>MAX.errors?[...errors.slice(0,MAX.errors),'I još '+(errors.length-MAX.errors)+' sličnih mjesta.']:errors};
-   return {ok:true,drawing:{kind,title,nodes,edges}};
+   return done({nodes,edges});
  }
  const tool=t=>Board.toolName(t);
- return {FORMAT,MAX,KINDS,SHAPES,prompt,correction,read,tool};
+ return {FORMAT,MAX,KINDS,SHAPES,PARTS,match,report,prompt,correction,read,tool};
 })();
 if(typeof module!=='undefined')module.exports=CrtezZapis;

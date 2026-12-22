@@ -362,6 +362,7 @@ function showMentor9(d,options={}){
 function reviewMentor9(d,q,example){
  const area=modal('Sažetak za mentora','defense');
  el('p','Označi što želiš pokazati. Izvoz uključuje samo odabrane prikaze i tekst. Vrijeme radnji i ostali komentari ostaju u privatnoj bilješci.');
+ Pro10.remind(d,area);
  const list=el('div','',area,'mChecklist9'),chosen=[];
  for(const e of Mentor9.filtered(d,q.id)){
    const s=Mentor9.lookup(d,e.edition).slides[e.slide];

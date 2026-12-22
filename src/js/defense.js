@@ -126,6 +126,7 @@ function exportEdition8(v,d,demo){
  }
  el('p','Uključeni su samo prikazani naslovi, slike, tekst i oznaka izdanja. Privatna povijest, povezane datoteke i komentari ostaju izvan prikaza.');
  el('small','Svatko s datotekom može vidjeti prikaz i proslijediti ga. Za povrat komentara otvori ovo izdanje i odaberi „Uvezi komentare”.');
+ Pro10.remind(d,box);
  btn('Izvezi interaktivni HTML',()=>download(new Blob([Defense8.html(pub,viewDefense)],{type:'text/html;charset=utf-8'}),'Obrana.html'));
  btn('Izvezi prikaz za Studio',()=>download(new Blob([JSON.stringify({format:'ductura-show-1',presentation:pub})],{type:'application/json'}),'Prikaz.json'),'minor');
  btn('Natrag na prikaz',()=>present8(v,d,false,demo),'minor');

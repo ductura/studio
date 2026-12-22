@@ -40,7 +40,14 @@ const TablJezgra=(()=>{
  function colName(c){let s='';for(c++;c>0;c=floor((c-1)/26))s=String.fromCharCode(65+(c-1)%26)+s;return s;}
  const colIndex=s=>[...s.toUpperCase()].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)-1;
  const addr=(r,c)=>colName(c)+(r+1);
- function parseAddr(t){const m=/^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(t);if(!m)return null;const r=+m[2]-1,c=colIndex(m[1]);return r<MAXR&&c<MAXC?[r,c]:null;}
+ // Letters A to Z (at most 3), then a row number without leading zeros. Read by character: large sheets ask this for every cell at every step.
+ function parseAddr(t){
+  const n=t.length;let i=0,c=0,r=0,k;
+  while(i<n&&i<4&&(k=t.charCodeAt(i))>64&&k<91){c=c*26+k-64;i++;}
+  if(!i||i>3||i===n||n-i>7||t.charCodeAt(i)===48)return null;
+  for(;i<n;i++){k=t.charCodeAt(i)-48;if(k<0||k>9)return null;r=r*10+k;}
+  return r<=MAXR&&c<=MAXC?[r-1,c-1]:null;
+ }
  const quoteSheet=n=>/^[\p{L}_][\p{L}\p{N}_]*$/u.test(n)&&!/^([A-Z]{1,3}\d+|R\d*C\d*|R|C)$/i.test(n)?n:"'"+n.replaceAll("'","''")+"'";
  // A reference: {s: sheet name or null, k: 'cell' | 'cols' | 'rows', a: [row, col, row fixed, col fixed], b: the same or null}.
  const corner=t=>{const m=/^(\$?)([A-Z]{1,3})(\$?)(\d{1,7})$/i.exec(t);return m&&[+m[4]-1,colIndex(m[2]),!!m[3],!!m[1]];};
@@ -140,6 +147,12 @@ const TablJezgra=(()=>{
    lo[axis]=first<at?first:first<end?at:first+n;if(hi!==lo)hi[axis]=last<at?last:last<end?at-1:last+n;
   }
   return inside(a)&&(!b||inside(b))?{...q,a,b}:null;
+ });
+ // Many rows removed at once, in one pass over the formula: before[i] is how many of the rows above row i are removed.
+ const drop=(f,own,target,before)=>rewrite(f,q=>{
+  if((q.s??own).toLowerCase()!==target.toLowerCase()||q.k==='cols')return q;
+  const a=[...q.a],b=q.b&&[...q.b],lo=b&&a[0]>b[0]?b:a,hi=lo===a?b||a:a,gone=i=>before[Math.min(i,before.length-1)],first=lo[0],last=hi[0],from=first-gone(first),end=last+1-gone(last+1);
+  if(from===end)return null;if(from===first&&end-1===last)return q;lo[0]=from;if(hi!==lo)hi[0]=end-1;return {...q,a,b};
  });
  // A block [r1,c1,r2,c2] of sheet `from` was cut and pasted dr, dc away on sheet `to`: references into the block follow it.
  const follow=(f,own,from,block,dr,dc,to)=>rewrite(f,q=>{
@@ -300,12 +313,27 @@ const TablJezgra=(()=>{
  //  each: single values, ranges are calculated element by element; lazy: receives unevaluated arguments; volatile: always recalculated.
  function define(list,options={}){for(const [name,[lo,hi,run,o]] of Object.entries(list))FN.set(name,{min:lo,max:hi||lo,run,...options,...o});}
 
+ // ---------- rows and blocks ----------
+ // Rows that a filter hides; the rest of `hide` was hidden by hand. A sheet stored before `fh` existed had only the filter's range to tell them by.
+ function filteredRows(s){
+  if(s.fh)return s.fh;const q=s.flt&&readRef(s.flt.a);if(!q)return [];const b=box(q);return (s.hide||[]).filter(r=>r>b[0]&&r<=b[2]);
+ }
+ // The filled block around an area, without diagonal neighbours. Every side looks only for the next filled cell, so a long table takes one pass.
+ function region(cells,[r1,c1,r2,c2]){
+  const rows=new Map(),cols=new Map(),add=(m,k,v)=>{const q=m.get(k);if(q)q.push(v);else m.set(k,[v]);};
+  for(const a in cells){const e=cells[a];if((Array.isArray(e)?e[0]:e)===null)continue;const [r,c]=parseAddr(a);add(rows,r,c);add(cols,c,r);}
+  for(const m of [rows,cols])for(const q of m.values())q.sort((a,b)=>a-b);
+  const any=(q,from,to)=>{if(!q)return false;let lo=0,hi=q.length;while(lo<hi){const m=lo+hi>>1;if(q[m]<from)lo=m+1;else hi=m;}return lo<q.length&&q[lo]<=to;};
+  for(let go=true;go;){go=false;if(any(rows.get(r1-1),c1,c2)){r1--;go=true;}if(any(rows.get(r2+1),c1,c2)){r2++;go=true;}if(any(cols.get(c1-1),r1,r2)){c1--;go=true;}if(any(cols.get(c2+1),r1,r2)){c2++;go=true;}}
+  return [r1,c1,r2,c2];
+ }
+
  // ---------- the model ----------
  // Values of all cells of a workbook {sheets:[{name,cells}],names}. `set` recalculates only what depends on the changed cells.
  const KEY=MAXC,rawOf=e=>Array.isArray(e)?e[0]:e??null;
  class Model{
   constructor(book,{now=0,seed=1}={}){
-   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),cols:[],maxR:-1,maxC:-1,ranges:new Set(),hidden:new Set(s.hide||[])}));
+   this.now=now;this.seed=seed;this.sheets=book.sheets.map(s=>({name:s.name,cells:new Map(),cols:[],maxR:-1,maxC:-1,ranges:new Set(),hidden:new Set(s.hide||[]),filtered:new Set(filteredRows(s))}));
    this.byName=new Map(this.sheets.map((s,i)=>[s.name.toLowerCase(),i]));this.names=new Map();
    for(const [n,f] of Object.entries(book.names||{}))try{this.names.set(n.toLowerCase(),parse('='+f));}catch{/* a name that cannot be read stays unknown */}
    this.users=new Map();this.volatile=new Set();const all=[];
@@ -360,7 +388,7 @@ const TablJezgra=(()=>{
   }
   // Order by dependency without recursion (Tarjan), so long chains do not overflow the stack; a group of more than one cell is a cycle.
   calc(list){
-   const pass=this.pass=(this.pass||0)+1,stack=[],work=[];let count=0;used=start=0;
+   this.touched=list;const pass=this.pass=(this.pass||0)+1,stack=[],work=[];let count=0;used=start=0;
    for(const n of list){n.pass=pass;n.ix=-1;n.on=n.done=false;}
    // The next cell of this recalculation that the formula of f.n reads; one at a time, so long ranges take no memory.
    const next=f=>{
@@ -440,7 +468,7 @@ const TablJezgra=(()=>{
  function spread(x,c,pick){const a=scalar(pick(1)),b=scalar(pick(2));return table(x,[c,a,b].filter(isGrid),(i,j)=>{const q=cell(c,i,j);if(isErr(q))return q;try{return cell(bool(q)?a:b,i,j)??0;}catch(e){if(isErr(e))return e;throw e;}});}
  function rescue(n,x,bad){const v=scalar(ev(n[0],x));if(!isGrid(v))return bad(v)?ev(n[1],x)??0:v;const e=scalar(ev(n[1],x));return table(x,[v],(i,j)=>{const q=v.at(i,j);return bad(q)?cell(e,i,j)??0:q;});}
 
- return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,follow,renameSheet,
-  fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,Model};
+ return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,drop,follow,renameSheet,
+  fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,filteredRows,region,Model};
 })();
 if(typeof module!=='undefined')module.exports=TablJezgra;

@@ -1,6 +1,6 @@
 'use strict';
 // Statika nosača: painting of the structure, its diagrams, the results table and the cross-section on the 600 × 360 canvas.
-// State: the model of nosaci.js plus view {x,y,w} (metres; lower left corner and width), grid (m), show (index in SHOWS)
+// State (optional: blind, the scheme without reactions; steps, the student's own working): the model of nosaci.js plus view {x,y,w} (metres; lower left corner and width), grid (m), show (index in SHOWS)
 // and section {parts,M,N}. Selection and pointer previews are passed separately and are never stored.
 const NosaciPlatno=(()=>{
 const bg='#12171c',strip='#1b232a',paper='#f2f1e9',muted='#a3afbd',mint='#86dfc4',coral='#f3998c',gold='#eac78d',blue='#89b6ff';
@@ -272,10 +272,10 @@ function paint(c,s,extra={}){
  let head='',right='',tone=mint;const res=solved(s);
  if(s.show===6){head='Presjek';const sec=drawSection(p,s);right=sec?'M = '+fmt(s.section.M)+' kNm   N = '+fmt(s.section.N)+' kN':'';tone=muted;}
  else{
-  const key=['','N','V','M'][s.show]||'';right=status(res);tone=res.ok?mint:coral;head=['Shema i reakcije','Uzdužna sila N (kN)','Poprečna sila V (kN)','Moment savijanja M (kNm)','Pomaci (uvećano)','Rezultati (kN, kNm)'][s.show];
+  const key=['','N','V','M'][s.show]||'';right=status(res);tone=res.ok?mint:coral;head=[s.blind?'Shema (reakcije skrivene)':'Shema i reakcije','Uzdužna sila N (kN)','Poprečna sila V (kN)','Moment savijanja M (kNm)','Pomaci (uvećano)','Rezultati (kN, kNm)'][s.show];
   if(s.show!==5||!res.ok)drawGrid(p,s);
   if(!res.ok){drawFrame(c,p,s,{sel:extra.sel,names:false});drawLoads(p,s,extra.sel);if(res.mode)drawMechanism(p,s,res);drawNames(p,s,extra.sel);if(!s.nodes.length)p.text('Odaberi Štap pa povuci po mreži.',300,185,17,muted,'center');}
-  else if(!s.show){drawFrame(c,p,s,{sel:extra.sel,names:false});const sizes=drawDimensions(p,s);drawLoads(p,s,extra.sel);drawReactions(p,s,res);for(const l of sizes)p.label(...l);drawNames(p,s,extra.sel);}
+  else if(!s.show){drawFrame(c,p,s,{sel:extra.sel,names:false});const sizes=drawDimensions(p,s);drawLoads(p,s,extra.sel);if(!s.blind)drawReactions(p,s,res);for(const l of sizes)p.label(...l);drawNames(p,s,extra.sel);}
   else if(s.show===5)drawTable(p,s,res);
   else{
    if(key==='N'&&res.truss){const t=drawDiagram(p,s,res,key);drawNodesOnly(c,p,s,extra.sel);if(t)right='vlak +  tlak −';tone=paper;}

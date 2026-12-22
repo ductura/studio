@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Podaci iz Statistike u svakom izvozu: rad ima prepoznatljive oznake u tablici (i u starijem koraku i na platnu), svaka se
+// Podaci iz Statistike i Tablice u svakom izvozu: rad ima prepoznatljive oznake u tablici (i u starijem koraku i na platnu), svaka se
 // datoteka stvarno izveze, a oznake se traže u bajtovima. Kopija za sebe ih mora imati i to reći; sve ostalo tek uz kvačicu.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/stat-privatnost.mjs
 // Uz POPIS=1 samo ispisuje što koji izvoz sadrži (bez provjere).
@@ -8,12 +8,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { file, launch, out, waitStorage } from './podaci-pomocno.mjs';
 
-const LIST = !!process.env.POPIS, CHOICE = 'Uključi podatke (odgovori će biti vidljivi primatelju)';
+const LIST = !!process.env.POPIS, CHOICE = 'Uključi podatke (cijela tablica bit će vidljiva primatelju)';
 // Dva broja i dva teksta koja nisu ni u jednom nalazu, tablici ni natpisu prikazanih analiza.
 const MARKS = ['73219.5', '73219,5', '61.4375', '61,4375', 'Oznaka-Kvarner', 'Tajna varijabla'];
+// Tablica: skriveni redak, drugi list, točna vrijednost, formula, zapis broja i kraj teksta koji slika reže.
+const CELLS = ['Skriveno-Velebit', 'Biokovo', '48217.2519', '48217,2519', 'SUM(B1:B3)', 'odrezano-Risnjak'];
 mkdirSync(out, { recursive: true });
 const browser = await launch(), rows = [];
-const inside = (bytes) => MARKS.filter((m) => bytes.includes(m));
+const inside = (bytes) => [...MARKS, ...CELLS].filter((m) => bytes.includes(m));
 let failed = 0;
 
 async function open(width, height) {
@@ -32,7 +34,7 @@ async function open(width, height) {
   return { ctx, page, errors };
 }
 const seed = (page) => page.evaluate(async () => {
-  await Ucitavanje.treba('statistika', 'veza', 'obrana', 'izvoz', 'pregled');
+  await Ucitavanje.treba('statistika', 'tablica', 'veza', 'obrana', 'izvoz', 'pregled');
   const s = StatIzvjestaj.initial(), n = s.vars[0].x.length;
   s.demo = false; s.vars[4].x[3] = 61.4375;
   s.vars.push({ name: 'Tajna varijabla', level: 2, labels: [], miss: [], x: Array.from({ length: n }, (_, i) => i ? i : 73219.5) });
@@ -40,9 +42,11 @@ const seed = (page) => page.evaluate(async () => {
   const later = structuredClone(s); later.vars.splice(-2); StatIzvjestaj.fit(later, 'corr');
   const d = newDoc(false); d.name = 'Anketa'; d.studio = 'stats';
   d.strokes.push(Pro10.record('stats', s, 'Početni prikaz', 1), Pro10.record('stats', later, 'Povezanost', 1));
+  const t = TablUredi.blank(); t.sheets[0].cells = { A1: 'Prihod', B1: ['=B2/2', 1], A2: 'Skriveno-Velebit', B2: 48217.2519, A3: 'Dugačak tekst koji ne stane u ćeliju '.repeat(4) + 'odrezano-Risnjak', B3: 3, B4: '=SUM(B1:B3)' };
+  t.styles.push({ n: '0' }); t.sheets[0].hide = [1]; t.sheets[0].name = 'Prodaja'; t.sheets.push({ name: 'Biokovo', cells: { A1: 5 } }); d.strokes.push(Pro10.record('calc', t, 'Početni prikaz', 2));
   d.body = '<h2>Nalaz</h2><p>Skupine se razlikuju.</p>'; d.edits = [Draft.delta('', d.body, Date.now())];
   useDoc(d, 'ink'); storeDoc(d);
-  await addProBoard10(d, canvas10('stats', s), 'stats', s); close();
+  await addProBoard10(d, canvas10('stats', s), 'stats', s); await addProBoard10(d, canvas10('calc', t), 'calc', t); close();
   d.editions = [Defense8.clean({ id: 'izdanje-1', title: 'Obrana', slides: [{ label: 'Nalaz', text: 'Skupine se razlikuju.', png: canvas10('stats', s).toDataURL('image/png') }] })];
   storeDoc(d); window.work = d;
 });
@@ -58,7 +62,7 @@ function check(route, bytes, may, note = '') {
   const hit = inside(bytes);
   rows.push([route, bytes.length, hit.length ? 'PODACI (' + hit.join(', ') + ')' : 'bez podataka', note]);
   if (LIST) return;
-  if (may) assert.ok(hit.length >= 4, route + ': kopija mora imati podatke'); else assert.deepEqual(hit, [], route + ': podaci su izašli');
+  if (may === 'cells') assert.ok(hit.filter((m) => CELLS.includes(m)).length >= 5, route + ': ' + hit); else if (may) assert.ok(hit.filter((m) => MARKS.includes(m)).length >= 4 && hit.filter((m) => CELLS.includes(m)).length >= 5, route + ': kopija mora imati podatke'); else assert.deepEqual(hit, [], route + ': podaci su izašli');
 }
 const choice = (page) => box(page).getByLabel(CHOICE);
 const tick = async (page) => { const c = choice(page); if (LIST && !await c.count()) return false; assert.equal(await c.isChecked(), false, 'izbor nije unaprijed označen'); return true; };
@@ -72,18 +76,19 @@ async function receive(json, width) {
     await page.evaluate(async (t) => { await inspectCopy8(new File([t], 'Kopija.json', { type: 'application/json' })); }, json);
     await box(page).getByRole('button', { name: /^Uvezi/ }).first().click();
     await page.waitForFunction(() => doc.strokes?.some((s) => s.media?.mode === 'stats'), null, { timeout: 15000 });
-    await page.evaluate(() => Ucitavanje.treba('statistika'));
+    await page.evaluate(() => Ucitavanje.treba('statistika', 'tablica'));
     const seen = await page.evaluate(() => {
-      const m = doc.strokes.filter((s) => s.media).map((s) => s.media), at = (st) => { const c = canvas10('stats', st, 600).getContext('2d'), a = c.getImageData(0, 0, 600, 360).data, set = new Set(); for (let i = 0; i < a.length; i += 4) set.add(a[i] << 16 | a[i + 1] << 8 | a[i + 2]); return set.size; };
-      return { steps: m.length, colours: m.map((q) => at(q.state)), vars: m.map((q) => q.state.vars?.length ?? 0), said: m.map((q) => q.state.said?.length ?? 0) };
+      const m = doc.strokes.filter((s) => s.media).map((s) => s.media), at = (st) => { const c = canvas10(st.pic ? 'calc' : 'stats', st, 600).getContext('2d'), a = c.getImageData(0, 0, 600, 360).data, set = new Set(); for (let i = 0; i < a.length; i += 4) set.add(a[i] << 16 | a[i + 1] << 8 | a[i + 2]); return set.size; };
+      return { steps: m.length, colours: m.map((q) => at(q.state)), vars: m.map((q) => (q.state.vars ?? q.state.sheets)?.length ?? 0), said: m.map((q) => (q.state.said ?? q.state.pic.c).length) };
     });
     await page.evaluate(() => openPro10('stats', doc));
     await page.waitForTimeout(300);
     const text = await box(page).innerText();
+    await page.evaluate(() => openPro10('calc', doc)); await page.waitForTimeout(300); const cells = await box(page).innerText(); await shot(page, 'primatelj_tablica_' + width);
     const wide = await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth - d.clientWidth; });
     await shot(page, 'primatelj_' + width);
     assert.deepEqual(errors, []);
-    return { ...seen, text, wide };
+    return { ...seen, text, cells, wide };
   } finally { await ctx.close(); }
 }
 async function route(name, run) {
@@ -105,13 +110,13 @@ await route('paket', async () => {
   const can = await tick(page), p = await saves(page, 'Spremi paket');
   check('Paket .ductura', p.bytes, false, 'svi blokovi i povijest');
   if (!can) return;
-  const states = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.map((q) => q.data.source?.state).filter(Boolean).map((s) => [Pro10.valid('stats', s), s.closed, s.said.length > 0]), r.blocks.map((q) => q.title)]; }, [...p.bytes]);
-  assert.equal(states[0], true); assert.deepEqual(states[1], [[true, 1, true], [true, 1, true]]);
-  assert.equal(states[2].filter((t) => t.endsWith('(bez podataka)')).length, 2, String(states[2]));
+  const states = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.map((q) => q.data.source?.state).filter(Boolean).map((s) => [Pro10.valid(s.pic ? 'calc' : 'stats', s), s.closed, (s.said ?? s.pic.c).length > 0]), r.blocks.map((q) => q.title)]; }, [...p.bytes]);
+  assert.equal(states[0], true); assert.deepEqual(states[1], Array(4).fill([true, 1, true]));
+  assert.equal(states[2].filter((t) => t.endsWith('(bez podataka)')).length, 4, String(states[2]));
   await choice(page).check();
   check('Paket .ductura uz kvačicu', (await saves(page, 'Spremi paket')).bytes, true);
   await page.locator('.izList12 input').first().uncheck();
-  for (const l of await page.locator('.izList12 label').all()) if (/Statistika|Studio/.test(await l.innerText())) await l.locator('input').uncheck();
+  for (const l of await page.locator('.izList12 label').all()) if (/Statistika|Tablica|Studio/.test(await l.innerText())) await l.locator('input').uncheck();
   assert.equal(await choice(page).isVisible(), false, 'izbor se nudi samo uz blok s podacima');
 });
 await route('nešifrirana kopija', async () => {
@@ -155,7 +160,7 @@ const full = async (data) => {
   await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click();
   await page.waitForSelector('#dialog .shReview11');
   const can = await tick(page); if (data && !can) return null;
-  if (data) { await choice(page).check(); await page.waitForFunction(() => /svaki odgovor/.test(document.getElementById('dialog').innerText)); }
+  if (data) { await choice(page).check(); await page.waitForFunction(() => /Uključeni su podaci/.test(document.getElementById('dialog').innerText)); }
   const text = await box(page).innerText();
   const ask = JSON.parse((await saves(page, 'Izvezi zahtjev')).bytes), yes = Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' }));
   assert.deepEqual(Object.keys(ask).sort(), ['expires', 'format', 'nonce', 'sha'], 'zahtjev ne nosi ništa drugo');
@@ -169,7 +174,7 @@ const full = async (data) => {
 };
 await route('puna povijest', async () => {
   const f = await full(false); check('Potpuna reprodukcija (.json)', f.bytes, false, 'nakon prihvata primatelja'); closedCopy = f.bytes.toString();
-  if (!LIST) assert.match(f.text, /bez tablice s odgovorima[\s\S]*Točke na slici mogu pokazati pojedine odgovore/); await shot(page, 'puna_1280');
+  if (!LIST) assert.match(f.text, /nisu uključeni[\s\S]*bez tablice s odgovorima[\s\S]*Točke na slici mogu pokazati pojedine odgovore/); await shot(page, 'puna_1280');
   const g = await full(true); if (g) check('Potpuna reprodukcija uz kvačicu', g.bytes, true);
 });
 await route('pristup nastavnika', async () => {
@@ -221,20 +226,74 @@ await route('studio', async () => {
   await button(page, 'Podaci').click();
   const csv = (await saves(page, 'Izvezi podatke (CSV)')).bytes; rows.push(['Statistika: Izvezi podatke (CSV)', csv.length, inside(csv).length ? 'PODACI' : 'bez podataka', 'to je sama tablica s podacima, po nazivu gumba']);
 });
+await route('tablica', async () => {
+  await page.evaluate(() => { close(); openPro10('calc', work); }); await page.waitForSelector('.tablGrid');
+  await button(page, 'Izvezi .xlsx').click(); const warn = await page.locator('.tablLost[role=alert]').innerText(); assert.match(warn, /„Prodaja”: 2\).*ostaju skriveni/); await shot(page, 'tablica_skriveno');
+  const x = await saves(page, 'Izvezi svejedno'), text = Buffer.from(await page.evaluate(async (b) => JSON.stringify((await TablXlsx.read(new Uint8Array(b))).book), [...x.bytes]));
+  check('Tablica: Izvezi .xlsx, uz potvrdu', text, 'cells', 'cijela radna knjiga; skriveni redci navedeni su prije spremanja');
+  await button(page, 'Izvezi list kao CSV').click(); assert.match(await page.locator('.tablLost[role=alert]').innerText(), /bit će vidljivi/); await button(page, 'Odustani').click();
+});
 await route('rad bez interneta', async () => {
   await page.evaluate(() => { close(); exportNote(); }); const b = box(page).getByRole('button', { name: /^Rad bez interneta/ });
   if (await b.count()) { await b.click(); check('Aplikacija (.html)', (await saves(page, 'Preuzmi aplikaciju (.html)')).bytes, false); } else rows.push(['Aplikacija (.html)', 0, 'nije ponuđeno u samostalnoj verziji', '']);
   const own = await page.evaluate(() => document.documentElement.outerHTML.length); assert.ok(own > 0);
 });
+// Isti rad s još jednim crtežom koji nosi skrivene dijelove: uz „Izostavi…” tablica i Statistika i dalje ne izlaze bez kvačice.
+await route('uz izostavljanje skrivenog', async () => {
+  const TRIM = 'Izostavi ono što se ne vidi na slikama', NAME = 'SkrivenaOznaka-Risnjak2';
+  await page.evaluate(async (name) => {
+    close(); await Ucitavanje.treba('studiji');
+    const s = Pro10.get('anatomy').initial(); s.hide = true; s.points[0].name = name;
+    const d = structuredClone(work); d.id = crypto.randomUUID(); d.name = 'Anketa s crtežom'; d.strokes.push(Pro10.record('anatomy', s, 'Skica', 3)); useDoc(d, 'ink'); storeDoc(d); window.mixed = d;
+  }, NAME);
+  const trim = () => box(page).getByLabel(TRIM), clean = (path, bytes) => { check(path, bytes, false, 'uz izostavljanje'); assert.equal(bytes.includes(NAME), false, path + ': skrivena oznaka'); };
+  await page.evaluate(() => izvoz12(mixed)); await page.waitForSelector('.izList12 input');
+  for (const c of await page.locator('.izList12 input').all()) await c.check();
+  await box(page).getByLabel('Uključi povijest nastanka odabranih blokova').check(); await trim().check();
+  clean('Paket .ductura uz izostavljanje', (await saves(page, 'Spremi paket')).bytes);
+  await page.evaluate(() => { window.shared.length = 0; useDoc(mixed); return deviceMenu(); }); await button(page, 'Podijeli nešifrirani JSON').click(); await trim().check();
+  await box(page).getByRole('checkbox').first().check(); await button(page, 'Izvezi nešifriranu kopiju').click(); await page.waitForFunction(() => window.shared.length === 1);
+  clean('Podijeli nešifrirani JSON uz izostavljanje', Buffer.from(await page.evaluate(() => window.shared[0].text())));
+  const accept = async (ask) => { await box(page).getByLabel(/^Pristajem izvesti/).check(); return (await saves(page, 'Izvezi punu povijest')).bytes; };
+  await page.evaluate(() => { localStorage.removeItem('req7.' + mixed.id); share11(mixed); }); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11');
+  await trim().click(); await page.waitForFunction(() => /Izostavljeno:/.test(document.getElementById('dialog').innerText));
+  assert.match(await box(page).innerText(), /nisu uključeni[\s\S]*bez tablice s odgovorima[\s\S]*Točke na slici/);
+  const ask = JSON.parse((await saves(page, 'Izvezi zahtjev')).bytes);
+  await page.evaluate(() => share11(mixed)); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForFunction(() => /Čeka se prihvat/.test(document.getElementById('dialog').innerText));
+  await box(page).locator('.shFlow11 input[type=file]').setInputFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...ask, format: 'ductura-accept-1' })) });
+  clean('Potpuna reprodukcija uz izostavljanje', await accept());
+  await page.evaluate(() => { useDoc(mixed); return consent7(mixed); }); await trim().check();
+  await page.waitForFunction(() => { const b = [...document.querySelectorAll('#dialog button')].find((q) => q.textContent === 'Izvezi zahtjev'); return b && !b.disabled; });
+  const asked = JSON.parse((await saves(page, 'Izvezi zahtjev')).bytes), [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Uvezi prihvat primatelja').click()]);
+  await chooser.setFiles({ name: 'Prihvat.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...asked, format: 'ductura-accept-1' })) });
+  clean('Pristup nastavnika uz izostavljanje', await accept());
+  await page.evaluate(() => { close(); useDoc(work); });
+});
+// Popis onoga što se ne vidi na slici imenuje Tablicu samo dok je kvačica za podatke označena.
+await route('popis skrivenog u Tablici', async () => {
+  const WHAT = /Još 1 list: „Biokovo”[\s\S]*1 skriveni redak s podacima[\s\S]*Formule iza prikazanih vrijednosti/;
+  const listed = async (name) => {
+    assert.doesNotMatch(await box(page).innerText(), /Biokovo|Formule iza/, name + ': bez kvačice');
+    await choice(page).check(); await page.waitForFunction(() => /Formule iza prikazanih vrijednosti/.test(document.getElementById('dialog').innerText), null, { timeout: 5000 });
+    assert.match(await box(page).innerText(), WHAT, name);
+  };
+  await page.evaluate(() => { close(); useDoc(work); izvoz12(work); }); await page.waitForSelector('.izList12 input'); for (const c of await page.locator('.izList12 input').all()) await c.check();
+  await listed('paket'); await shot(page, 'popis_paket');
+  await choice(page).uncheck(); assert.doesNotMatch(await box(page).innerText(), /Biokovo|Formule iza/);
+  await page.evaluate(() => { useDoc(work); return deviceMenu(); }); await button(page, 'Podijeli nešifrirani JSON').click(); await listed('dijeljenje');
+  await page.evaluate(() => { useDoc(work); return consent7(work); }); await listed('pristup nastavnika');
+  await page.evaluate(() => { localStorage.removeItem('req7.' + work.id); share11(work); }); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11'); await listed('puna povijest');
+  await page.evaluate(() => close());
+});
 await route('rad ostaje cijel', async () => {
   if (LIST) return;
-  const left = await page.evaluate(() => { const j = JSON.stringify(payload(work)); return [work.strokes.filter((s) => s.media).every((s) => s.media.state.vars.length > 9 && !s.media.state.closed), j.includes('73219.5')]; });
+  const left = await page.evaluate(() => { const j = JSON.stringify(payload(work)); return [work.strokes.filter((s) => s.media).every((s) => (s.media.state.sheets?.length === 2 || s.media.state.vars.length > 9) && !s.media.state.closed), j.includes('73219.5')]; });
   assert.deepEqual(left, [true, true], 'izvoz ne mijenja rad na uređaju'); assert.deepEqual(errors, []);
 });
 await ctx.close();
 if (!LIST) for (const width of [1280, 390, 320]) await route('primatelj ' + width, async () => {
   const r = await receive(closedCopy, width);
-  assert.equal(r.steps, 2); assert.deepEqual(r.vars, [0, 0]); assert.ok(r.colours.every((n) => n > 8), 'slika je nacrtana: ' + r.colours); assert.ok(r.said.every((n) => n > 0));
+  assert.equal(r.steps, 3); assert.deepEqual(r.vars, [0, 0, 0]); assert.match(r.cells, /Podaci nisu uključeni/); assert.ok(r.colours.every((n) => n > 8), 'slika je nacrtana: ' + r.colours); assert.ok(r.said.every((n) => n > 0));
   assert.match(r.text, /Podaci nisu uključeni/); assert.match(r.text, /statistički/); assert.ok(r.wide <= 1, 'izlazi iz zaslona');
 });
 await browser.close();

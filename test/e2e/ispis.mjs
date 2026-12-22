@@ -25,7 +25,7 @@ const images = (pdf) => pdf.toString('latin1').split('/Subtype /Image').length -
 await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (page) => {
   const keys = await page.evaluate(async () => {
     await Ucitavanje.treba('studiji');
-    const keys = Studiji.list.map((s) => s.id).filter((id) => Pro10.get(id)), d = newDoc(false); d.name = 'Predaja'; let n = 0;
+    const keys = Studiji.ids().filter((id) => Pro10.get(id)), d = newDoc(false); d.name = 'Predaja'; let n = 0;
     for (const id of keys) {
       const s = Pro10.get(id).initial();
       if (id === 'stats') s.vars.push({ ...structuredClone(s.vars[4]), name: 'Tajni stupac' });
@@ -38,7 +38,8 @@ await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (pa
     useDoc(d, 'both'); window.print = () => { dispatchEvent(new Event('beforeprint')); window.shown = document.getElementById('print13').cloneNode(true); window.ready = [...document.querySelectorAll('#print13 img')].every((i) => i.complete && i.naturalWidth); };
     return keys;
   });
-  assert.equal(keys.length, 14);
+  assert.deepEqual(keys, await page.evaluate(() => Studiji.ids()), 'svaki studij iz registra ima modul i crtež');
+  assert.equal(keys.length, 17);
   await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.shown);
   const r = await page.evaluate(() => {
