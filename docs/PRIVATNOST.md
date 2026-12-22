@@ -36,7 +36,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | Zvuk uz bilješku (.m4a, .webm) | Samo zvuk jedne snimke, na tvoj zahtjev. Nijedan drugi izvoz ni prijenos ne sadrži zvuk. |
 | Zahtjev i prihvat suglasnosti (.json) | Otisak sadržaja, rok i jednokratni broj. Ne sadrže sadržaj rada. |
 
-Podaci iz Statistike (tablica s odgovorima ispitanika) ostaju u radu na uređaju i u kopijama koje student čuva za sebe; te kopije to i kažu. U datoteci za nekoga drugoga su samo slika i nalaz, uz natpis „Podaci nisu uključeni”, osim ako student označi „Uključi podatke (odgovori će biti vidljivi primatelju)”. Slika ipak može otkriti pojedine vrijednosti: točke dijagrama raspršenja, izdvojene vrijednosti i mali broj ljudi u skupini. Datoteka zato čuva položaje na slici samo na cijelu točku platna (600 x 360); to nije anonimizacija, a iz grubih ili malobrojnih vrijednosti odgovor se i dalje može pročitati. Svaki izvoz provjerava `test/e2e/stat-privatnost.mjs`.
+Podaci iz Statistike (tablica s odgovorima ispitanika) ostaju u radu na uređaju i u kopijama koje student čuva za sebe; te kopije to i kažu. U datoteci za nekoga drugoga su samo slika i nalaz, uz natpis „Podaci nisu uključeni”, osim ako student označi „Uključi podatke (odgovori će biti vidljivi primatelju)”. Slika ipak može otkriti pojedine vrijednosti: točke dijagrama raspršenja, izdvojene vrijednosti i mali broj ljudi u skupini. Datoteka čuva položaje na cijelu točku platna (600 x 360), ali to ne štiti odgovore: točke na slici i dalje mogu pokazati pojedine odgovore. Svaki izvoz provjerava `test/e2e/stat-privatnost.mjs`.
 
 Izvoz može sadržavati imena (u komentarima i mentorstvu), nazive vanjskih datoteka i otiske izvornih datoteka. Prije slanja treba pregledati što se šalje.
 

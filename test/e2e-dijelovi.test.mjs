@@ -29,7 +29,7 @@ test('WebKit i Firefox: svaki dio ima svoj posao, nijedan test nije izostavljen'
   assert.match(job, /preglednik: \[webkit, firefox\]/); assert.match(job, /fail-fast: false/);
   assert.deepEqual(/dio: \[([^\]]*)\]/.exec(job)[1].split(', '), Object.keys(PREGLEDNICI));
   assert.match(job, /node scripts\/e2e\.mjs --preglednik \$\{\{ matrix\.dio \}\}/);
-  const both = ['preglednici.mjs', 'smoke.mjs', 'izvoz-privatnost.mjs', 'ucitavanje.mjs', 'povijest.mjs 20', 'pokretanje.mjs', 'python.mjs', 'postupak.mjs'].map((t) => 'node test/e2e/' + t);
+  const both = ['preglednici.mjs', 'smoke.mjs', 'izvoz-privatnost.mjs', 'ucitavanje.mjs', 'povijest.mjs 20', 'pohrana-utrka.mjs', 'pohrana-segmenti.mjs', 'kartice-utrka.mjs', 'pokretanje.mjs', 'python.mjs', 'postupak.mjs'].map((t) => 'node test/e2e/' + t);
   const run = (engine) => Object.keys(PREGLEDNICI).flatMap((p) => forBrowser(p, engine));
   assert.deepEqual([...both, 'node test/e2e/zvuk.mjs'].filter((t) => !run('firefox').includes(t)), []);
   assert.deepEqual([...both, 'node test/e2e/trake.mjs --lezece', 'node test/e2e/safari-traka.mjs', 'node test/e2e/platno-dodir.mjs', 'node test/e2e/zvuk-bez-mikrofona.mjs'].filter((t) => !run('webkit').includes(t)), []);

@@ -27,9 +27,11 @@ Neobavezni dodaci za izvršavanje koda (`docs/IZVRSAVANJE.md`) nisu dio aplikaci
 | packaging 26.1, python-dateutil 2.9.0 | autori navedeni u paketima | Apache 2.0 ili BSD |
 | pillow 12.2.0 | Jeffrey A. Clark i suradnici (https://python-pillow.github.io) | MIT-CMU |
 
-Pyodide i paketi za Python objavljuju se nepromijenjeni, svaka datoteka zasebno, s otiskom iz `src/js/py-dodaci.js`. Puni tekstovi licenci, i dijelova ugrađenih u Pyodide i kotače, su niže pod „Licence dodataka za Python”.
+Pyodide i paketi za Python osim matplotliba objavljuju se nepromijenjeni, svaka datoteka zasebno, s otiskom iz `src/js/py-dodaci.js`. Kotač matplotliba je izmijenjen (niže). Puni tekstovi licenci, i dijelova ugrađenih u Pyodide i kotače, su niže pod „Licence dodataka za Python”.
 
-Otvoreno: font Humor Sans u kotaču matplotliba (koristi ga samo `matplotlib.pyplot.xkcd()`) nema tekst licence ni u kotaču ni u samoj datoteci fonta.
+Izmjena matplotliba 3.10.8: build iz kotača uklanja datoteku `matplotlib/mpl-data/fonts/ttf/Humor-Sans.ttf`, jer font Humor Sans nema tekst licence, i mapu `matplotlib/mpl-data/sample_data/` (ogledni podaci i slike), jer uz njezine datoteke ne piše licenca. Prema tome mijenja popise `matplotlib/fontlist.json` i `RECORD`. Sve ostale datoteke su nepromijenjene. Licenca matplotliba (točke 2 i 3) dopušta izmijenjenu inačicu uz kratak sažetak izmjena; sažetak je i u samom kotaču, u `matplotlib-3.10.8.dist-info/IZMJENE.txt`. Font i ogledni podaci se ne objavljuju. Ova inačica matplotliba font ne traži ni u `matplotlib.pyplot.xkcd()`, a `matplotlib.cbook.get_sample_data()` javlja da datoteke nema.
+
+U datoteci `PIL/ImageFont.py` kotača pillow 12.2.0 ugrađena su dva fonta. Aileron Regular 1.102 (Sora Sagano, https://dotcolon.net/fonts/aileron), s manjim skupom znakova: u podacima samog fonta piše „No Rights Reserved.”. Rasterski font `courB08`: kotač uz njega nema zasebnu izjavu o licenci.
 
 Licenca same aplikacije još nije određena (odluka vlasnika, vidi `docs/POBOLJSANJA.md` P-085).
 

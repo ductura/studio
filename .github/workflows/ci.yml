@@ -65,6 +65,10 @@ jobs:
         dio: [osnovno, kod]
     env:
       PREGLEDNIK: ${{ matrix.preglednik }}
+      # WebKit na Linuxu crta platna Skijom preko programskog OpenGL-a (Mesa llvmpipe) i u toj se putanji nasumično rušio
+      # sam preglednik (trap i segfault u libWPEWebKit, SkiaGPUWorker i llvmpipe nitima), otprilike jednom u 12 prolaza
+      # trake.mjs. Uz crtanje na procesoru toga nema. Safari ne koristi Skiju ni Mesu; Firefox ovu varijablu ne čita.
+      WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
