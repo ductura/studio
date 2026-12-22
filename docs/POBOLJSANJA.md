@@ -965,6 +965,20 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Veličina.** M
 
+### P-090 · P1 · "Gdje sam pogriješio?": provjera vlastitog postupka
+
+**Problem i dokaz.** Računalo pokaže rezultat ili cijeli postupak, ali studentu koji je račun napravio sam ne kaže u kojem je retku skrenuo.
+
+**Prijedlog.** Student upisuje svoj postupak redak po redak, a Studio računom, bez umjetne inteligencije i bez mreže, pokazuje prvi redak koji ne slijedi iz prethodnog.
+
+**Prihvat.** Svaki redak ima jednu od tri presude: slijedi, ne slijedi, ne može se provjeriti. Ispravan korak nikad nije proglašen pogrešnim, a pogrešan ispravnim, na skupu iz SymPyja i na ručno pisanim postupcima.
+
+**Veličina.** L
+
+**Stanje (prvi dio: računski stroj).** Dvije čiste skripte u odgođenoj skupini `koraci`, bez DOM-a: `rjesenja14.js` (skup rješenja jednadžbe ili nejednadžbe: za polinome i razlomke točno, Sturmovim nizom i razlomcima `BigInt`, inače brojčano) i `koraci14.js` (čitanje redaka i presude). Vrste: izrazi, jednadžbe i nejednadžbe, sustavi linearnih jednadžbi, derivacije, neodređeni i određeni integrali, limesi, eliminacija na matrici. Uz presudu piše na čemu počiva: točni razlomci, simbolički račun ili brojčana provjera, koja nije dokaz. Posebno se javljaju izgubljena i dodana rješenja, promjena područja definicije, zaokruživanje, nedovršen odgovor i izostavljena konstanta integracije. Redak iza pogreške uspoređuje se sa svojim prethodnim, pa se ista pogreška ne javlja dvaput. Uz prvi pogrešan redak ide protuprimjer koji, kad je moguće, ne otkriva rješenje, a vrsta pogreške samo kad točno jedno poznato krivo pravilo daje upravo taj redak. Unos je ograničen na 40 redaka po 400 znakova i oko 4 sekunde računa; bez `eval`.
+
+Granice: sustavi samo linearni s racionalnim koeficijentima; determinanta i nepravi integral se ne provjeravaju; rješenja koja nisu polinomna traže se za |x| do 150, a periodična se uspoređuju na manjem rasponu; jednakost izraza s funkcijama provjerava se u točkama. Provjera: `test/koraci14.test.mjs` s koracima iz SymPyja (`test/pomocno/koraci14.py` ispisuje `test/fixtures/koraci14.json`) i ručno pisanim postupcima (`test/fixtures/koraci14-rucno.json`). Sučelje je u drugom dijelu.
+
 ## Redoslijed rada u valovima
 
 ### Val 0: odmah, prije spajanja paralelnih paketa
