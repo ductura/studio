@@ -200,11 +200,13 @@ function mount(api){
  }
 
  // ----- changes
+ let waiting=null;// the step of a large table that is not saved yet
  function save(label){
-  clearTimeout(saveTimer);s.pic=null;if(!heavy(s)){commit(label);return;}
+  clearTimeout(saveTimer);waiting=null;s.pic=null;if(!heavy(s)){commit(label);return;}
   // The step of a large table waits a little for the results, so that its picture shows them; it is saved in any case.
-  let done=false;const shot=()=>{if(!calc.stopped&&!calc.busy)s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null);},keep=()=>{if(done||dead)return;done=true;clearTimeout(saveTimer);commit(label);};
-  saveTimer=setTimeout(keep,400);calc.done().then(()=>{if(dead)return;shot();keep();});
+  const shot=()=>{if(!calc.stopped&&!calc.busy)s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null);},keep=waiting=()=>{if(waiting!==keep||dead)return;waiting=null;clearTimeout(saveTimer);commit(label);};
+  saveTimer=setTimeout(keep,400);// Taking over the results and saving are two tasks, so that neither blocks the page for long.
+  calc.done().then(()=>setTimeout(()=>{if(waiting!==keep||dead)return;shot();keep();}));
  }
  // Returns the refusal, or null when the change was made. TablUredi checks before it writes, so a refused change leaves the book as it was.
  function change(label,fn){
@@ -489,11 +491,11 @@ function mount(api){
  // ----- start
  const watch=new ResizeObserver(()=>{if(dead)return;measure();draw();});watch.observe(grid);
  calc.sync(s);measure();build();grid.scrollTo(...pos);if(focusGrid)grid.focus({preventScroll:true});
- return ()=>{
+ return Object.assign(()=>{
   dead=true;shown=null;clearTimeout(saveTimer);clearTimeout(waitTimer);clearInterval(timer);cancelAnimationFrame(frame);watch.disconnect();for(const f of undoers)f();view.hidden=false;
   // After undo the same calculation goes on, otherwise it ends.
   calc.onchange=()=>{};engineTimer=setTimeout(()=>{calc.close();if(engine===calc)engine=null;},1200);
- };
+ },{settle:()=>waiting?.()});
 }
 Studiji.exporter('calc',s=>{
  if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');

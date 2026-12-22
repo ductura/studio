@@ -193,6 +193,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    if(reviewing||!commit('Stanje rada'))return false;
    flush();return true;
  }
+ // A studio may save a step a little later (a large table waits for its results); whatever still waits is saved before the state changes hands.
+ function settle(){if(typeof cleanup==='function')cleanup.settle?.();}
  function detach(){if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
@@ -206,6 +208,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    sync();repaint();
  }
  function restore(again){
+   if(!reviewing)settle();
    const {kept,redo}=stack;const j=again?redo.at(-1):kept.at(-2);
    if(j===undefined||reviewing)return;
    state=structuredClone(frames[j].media.state);
@@ -214,7 +217,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){
-   if(!reviewing){reviewing=true;detach();fresh();}
+   if(!reviewing){settle();reviewing=true;detach();fresh();}
    cursor=Math.min(frames.length-1,Math.max(0,i));sync();repaint();
  }
  function live(){halt();reviewing=false;cursor=frames.length-1;state=structuredClone(latest());mount();}
@@ -240,14 +243,15 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    copy.openSheet=n;close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
    toast('Varijanta je u portfelju. Izvornik je sačuvan.');
  }
- function hidden(){if(document.hidden)flush();}
+ function leaving(){settle();flush();}
+ function hidden(){if(document.hidden)leaving();}
  if(!frames.length&&!add(Pro10.record(key,state,firstLabel,n,'start'))){close();return;}
  if(!d.studio)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
+   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',leaving);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
- window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);
+ window.addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',hidden);
  mount();
 }

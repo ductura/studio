@@ -109,6 +109,12 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     await name('U bilježnicu').click(); const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page);
     assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);
     await page.evaluate(() => chooseStudy('calc', true)); await page.waitForFunction(() => doc.studio === 'calc' && doc.strokes.length === 3 && doc.name.includes('sladoled'), null, { timeout: 10000 });
+    if (!touch) { // velika tablica sprema korak nešto kasnije: izlaz, poništavanje i odlazak odmah nakon upisa ne gube ga
+      await page.evaluate(() => { if (dialog.open) close(); const s = TablUredi.blank(); for (let i = 1; i <= 1600; i++) s.sheets[0].cells['A' + i] = i; s.sheets[0].cells.B1 = '=SUM(A1:A1600)'; const d = newDoc(false); useDoc(d, 'ink'); openPro10('calc', d, TablUredi.tidy(s)); });
+      const enter = (v, then) => page.evaluate(([value, next]) => { const g = document.querySelector('.tablGrid'), key = (k, e) => e.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); g.focus(); key('F2', g); const t = document.querySelector('.tablEdit'); t.value = value; t.dispatchEvent(new Event('input', { bubbles: true })); key('Enter', t); if (next === 'close') close(); else if (next === 'undo') document.querySelector('[aria-label="Poništi promjenu"]').click(); else window.dispatchEvent(new Event('pagehide')); return doc.strokes.map((q) => { const s = q.media.state; return [Object.values(s.sheets[0].cells)[0], q.media.op]; }); }, [v, then]);
+      await grid.waitFor(); await shows('B1', '1.280.800'); await go('A1');
+      assert.deepEqual((await enter('5', 'pagehide')).at(-1), [5, 'change']); await go('A1'); assert.deepEqual((await enter('6', 'undo')).slice(-2), [[6, 'change'], [5, 'undo']]); await go('A1'); assert.deepEqual((await enter('7', 'close')).at(-1), [7, 'change']);
+    }
     // s početnog zaslona, gdje je i gumb Natrag: na tamnom i svijetlom papiru svaki se gumb i polje može dosegnuti, dovoljno je velik i čitljiv
     for (const light of [false, true]) {
       await page.evaluate(async (l) => { if (dialog.open) close(); options.light = l; applyTools(); home11(); await Studiji.open('calc'); }, light); await grid.waitFor(); assert.equal(await page.locator('#dialog .back13').isVisible(), true);
