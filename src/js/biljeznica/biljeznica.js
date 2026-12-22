@@ -30,7 +30,7 @@ function createNote(){
  const v=T.view;
  Kuke.useDoc(studioSheet(doc.studio),v);
  if(v==='text')focusAtEnd();
- else toast('Nova bilješka je spremna.');
+ else toast('Nova bilješka je spremna.',true);
 }
 function loadWriting(d,mode){
  let saved=null;try{saved=localStorage.getItem(session+'.view.'+d.id);}catch{}
@@ -240,15 +240,17 @@ function sketchCanvas(strokes,theme=1,max=1400,frameStrokes=strokes){
  const pad=Math.max(frameStrokes.some(s=>s.g==='measure')?34:14,Math.max(x1-x0,y1-y0)*.05);
  const w=x1-x0+pad*2,h=y1-y0+pad*2,s=Math.min(3,max/Math.max(w,h));
  // Rukopis ili gumica preko AI crteža mogu prekriti natpis u samoj slici, pa ga tada nosi i rub ispod nje. Sličice su premale za tekst.
- const told=max<300?[]:Board.sheetOrigins(frameStrokes),strip=told.length&&(frameStrokes.some(q=>!q.media)||!frameStrokes.findLast(q=>q.media).media.ai)?Math.max(18,Math.round(w*s*.035)):0;
- c.width=Math.ceil(w*s);c.height=Math.ceil(h*s)+strip;
- const context=c.getContext('2d');context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
+ const told=max<300?[]:Board.sheetOrigins(frameStrokes),covered=told.length&&(frameStrokes.some(q=>!q.media)||!frameStrokes.findLast(q=>q.media).media.ai);
+ // Iste veličine kao oznaka u slici sheme: čitljivo i kad se slika prikaže na mobitelu; dug naziv ide u više redaka.
+ c.width=Math.ceil(w*s);const context=c.getContext('2d'),font=Math.max(12,Math.round(c.width*22/600))+'px Georgia, serif',line=Math.max(14,Math.round(c.width*26/600));
+ context.font=font;const rows=covered?Pro10.wrap(context,Board.originText(Board.mergeOrigin(told,'')),c.width*.96):[],strip=covered?Math.max(18,rows.length*line+8):0;
+ c.height=Math.ceil(h*s)+strip;context.setTransform(s,0,0,s,(pad-x0)*s,(pad-y0)*s);
  Ink.compose(context,strokes,palette[theme]);
  context.resetTransform();context.globalCompositeOperation='destination-over';context.fillStyle=theme?'#ffffff':'#121314';context.fillRect(0,0,c.width,c.height);
  if(strip){
   context.globalCompositeOperation='source-over';context.fillRect(0,c.height-strip,c.width,strip);context.fillStyle=theme?'#3a3d40':'#c9c4b8';
-  context.font=Math.round(strip*.62)+'px Georgia, serif';context.textAlign='center';context.textBaseline='middle';
-  context.fillText(Board.originText(Board.mergeOrigin(told,'')),c.width/2,c.height-strip/2,c.width*.96);
+  context.font=font;context.textAlign='center';context.textBaseline='middle';
+  rows.forEach((t,i)=>context.fillText(t,c.width/2,c.height-strip+4+line*(i+.5),c.width*.96));
  }
  return c;
 }
@@ -355,6 +357,7 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
  if(!all.length&&!source.strokes.length){toast('Za prijenos odaberi trenutak s tekstom ili crtežom.');return;}
  const list=subset?selected:all;
  const box=Kuke.modal('Pripremi za Ducturu','transfer');
+ Pro10.remind(source,box);
  if(review&&position<timeline.end)el('div','Prikaz na '+displayTime(position)+' · bez kasnijih izmjena',box,'momentLabel');
  const flags=[],pictures=[];
  let snapshot=[];
@@ -445,8 +448,8 @@ function plainCopy8(d,back,run){
   const ask=run&&Pro10.hasData(payload(d)),label=el('label','',b),yes=el('input','',label);yes.type='checkbox';
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
   const data=ask?Pro10.choose(b):null;
-  if(ask)el('small','Bez toga iz Statistike izlaze samo slika i nalaz, bez tablice s odgovorima. Točke na slici mogu pokazati pojedine odgovore.',b);else Pro10.tell(d,b);
-  const extra=run?Pro10.review(d,b):null;if(extra?.box)extra.box.onchange=extra.update;
+  if(ask){el('small',Pro10.without(payload(d)),b);Pro10.warn(d,b);}else Pro10.tell(d,b);
+  const extra=run?Pro10.review(d,b,'',()=>!!data?.checked):null;if(extra?.box)extra.box.onchange=extra.update;if(data&&extra)data.onchange=extra.update;
   const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run(!data||data.checked,!!extra?.checked);else{close();backup(d);}},'minor',b);go.disabled=true;
   yes.onchange=()=>{go.disabled=!yes.checked;};
   btn('Natrag',back||close,'primary',b);

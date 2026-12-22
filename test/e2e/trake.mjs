@@ -23,7 +23,7 @@ const browser = await launch();
 let stage = 'pokretanje', closing = false;
 browser.on('disconnected', () => { if (!closing) console.error(`PAD preglednika (${PREGLEDNIK}) kod: ${stage}`); });
 const chromium = PREGLEDNIK === 'chromium';
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'diagrams','forms', 'calc'];
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 const LANDSCAPE = chromium ? [[667, 280], [740, 330], [844, 300], [844, 390], [932, 430]] : [[667, 280], [844, 300], [844, 390]];
 
@@ -83,7 +83,17 @@ const check = (scope) => {
 
 const problems = [];
 let views = 0;
-const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+// Privremeni WebKit ne sprema Blob u IndexedDB, pa studio jednom po stranici opravdano upozori da nema kontrolne kopije.
+// Zatvara se samo to upozorenje, i to gumbom kao kod studenta; svaka druga poruka ostaje i ulazi u mjerenje
+// (gumb usput zatvara i kratku potvrdu ako je u istom trenutku otvorena).
+const settle = async (page) => {
+  await frames(page);
+  if (PREGLEDNIK === 'webkit' && await page.evaluate(() => {
+    const said = document.getElementById('trakaPoruka').textContent === 'Nema nove kontrolne kopije. Izvezi rad na svoj uređaj.';
+    if (said) document.getElementById('trakaZatvori').click(); return said;
+  })) await frames(page);
+};
 for (const [width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
@@ -187,6 +197,8 @@ const workArea = (selector) => {
     const y = r.top + r.height * j / 20, hit = y < innerHeight && document.elementFromPoint(r.left + r.width * i / 20, y);
     if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]')?.id || hit.tagName));
   }
+  const said = document.getElementById('traka14')?.innerText.trim();
+  if (over.size && said) over.add('poruka „' + said + '”');
   return { share: (bottom - top) / innerHeight, whole: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1, over: [...over] };
 };
 const VIEWS = { ink: ['#drawing'], text: ['#scrollText'], both: ['#drawing', '#scrollText'] };
@@ -267,7 +279,17 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
-    await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
+    // Stručni obrasci otvaraju se odabirom predloška, a slika (platno studija) je na kartici Veze: gumbi se provjeravaju na sva tri koraka.
+    if (key === 'forms') {
+      await page.tap('#dialog [aria-label="Primjer: Studija slučaja"]');
+      await buttons(page, `${size} ${key} obrazac`, '#dialog', min);
+      await page.tap('#dialog .obrTabs [data-tab=map]');
+      await page.evaluate(() => { dialog.scrollTop = 0; });
+      await buttons(page, `${size} ${key} veze`, '#dialog', min);
+    }
+    // Slika drugih studija ostaje na zaslonu dok se alati pomiču; mreža Tablice pomiče se s njima, pa se mjeri na vrhu, gdje se uređivač otvara.
+    if (key === 'calc') await page.evaluate(() => { dialog.scrollTop = 0; });
+    await work(page, `${size} ${key} uređivač`, 'uređivač', key === 'calc' ? '.tablGrid' : '.proView10', 0.7); // u Tablici se radi u mreži, a slika je skrivena
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
   // Studio otvoren s početnog zaslona ima i gumb Natrag, koji ne smije prekriti ostale naredbe.

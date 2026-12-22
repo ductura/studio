@@ -237,6 +237,13 @@ var Tipkovnica13=(()=>{
  document.addEventListener('pointerdown',()=>{prst=true;dodir++;},true);
  for(const t of ['click','pointercancel'])document.addEventListener(t,()=>{prst=false;},true);
  document.addEventListener('pointerup',()=>setTimeout(()=>{prst=false;},400),true);
+ // Najveća visina rasporeda pri ovoj širini: niži raspored od nje znači da ga je smanjila tipkovnica (resizes-content).
+ let puna={w:innerWidth,h:innerHeight};
+ function smanjen(){
+  if(innerWidth!==puna.w)puna={w:innerWidth,h:innerHeight};else puna.h=Math.max(puna.h,innerHeight);
+  return puna.h-innerHeight>115;
+ }
+ addEventListener('resize',()=>smanjen());
  function otvorena(visina,unutarnja,aktivni){return polje(aktivni)&&unutarnja-visina>115;}
  function primijeni(dovedi=false){
   const v=vv(),a=document.activeElement,d=dijalogOd(a);
@@ -246,8 +253,9 @@ var Tipkovnica13=(()=>{
   const nastaviPomak=postavljen===d&&v.scale<=1.05&&v.offsetTop>115&&innerHeight>v.height;
   if(!otvorena(v.height,innerHeight,a)&&!nastaviPomak){
    ocisti();
-   // raspored se smanjio sam (resizes-content) ili tipkovnice nema: samo dovedi polje u vidljivi dio
-   if(dovedi)pomakni(a,'nearest');
+   // raspored se smanjio sam (resizes-content): dovedi polje u vidljivi dio. Bez tipkovnice se ne pomiče ništa: fokus je
+   // ili sam doveo polje u prikaz, ili ga je pozivatelj namjerno postavio uz preventScroll (npr. novi grafikon).
+   if(dovedi&&smanjen())pomakni(a,'nearest');
    return;
   }
   if(postavljen&&postavljen!==d)ocisti();

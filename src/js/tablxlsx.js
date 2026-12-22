@@ -153,7 +153,7 @@ const TablXlsx=(()=>{
   for(const d of names){if(!d.n||/^_xlnm\./i.test(d.n)||d.hidden)continue;known.add(d.n.toLowerCase());const f=formula(d.f,0);if(f&&d.n!=='__proto__'&&/^[\p{L}_][\p{L}\p{N}_.]{0,60}$/u.test(d.n)&&Object.keys(outNames).length<200)outNames[d.n]=f.slice(1);else{known.delete(d.n.toLowerCase());miss('names');}}
   let total=0;const wrong=[];
   for(const [si,s] of sheets.entries()){
-   const xml=await zip.xml(s.part);if(!xml)stop(DAMAGED);const cells={},w={},h={},hide=new Set(),merge=[],pending=[],master=new Map(),plainCells=[];let fr=null,row=-1,col=-1,c=null,take='',hiddenCols=0,colTags=0,last=[-1,-1];
+   const xml=await zip.xml(s.part);if(!xml)stop(DAMAGED);const cells={},w={},h={},hide=new Set(),merge=[],pending=[],master=new Map(),plainCells=[];let fr=null,auto=null,row=-1,col=-1,c=null,take='',hiddenCols=0,colTags=0,last=[-1,-1];
    const put=(r,k,v,x)=>{
     if(v!==null){last=[Math.max(last[0],r),Math.max(last[1],k)];if(r>=L.rows||k>=L.cols)stop('List „'+s.name+'” je prevelik: podaci sežu do '+J.addr(r,k)+', a granica je '+L.rows+' redaka i '+L.cols+' stupaca.');if(++total>L.cells)stop('Radna knjiga ima više od '+L.cells+' popunjenih ćelija. Obriši listove ili stupce koje ne trebaš pa je uvezi ponovno.');}
     if(v===null){if(x)plainCells.push([r,k,x]);return;}cells[J.addr(r,k)]=x?[v,x]:v;
@@ -166,7 +166,12 @@ const TablXlsx=(()=>{
      case 'c':{const p=a.r&&J.parseAddr(a.r);if(p)[row,col]=p;else col++;c={t:a.t||'n',x:a.s?styleOf(+a.s):0,v:null,f:null};break;}
      case 'f':if(c){c.f='';c.fa=a;take='f';}break;case 'v':if(c){c.v='';take='v';}break;case 't':if(c&&c.t==='inlineStr'){c.v??='';take='v';}break;case 'rPh':take='';break;
      case 'mergeCell':{const q=J.readRef(a.ref||'');if(!q?.b)break;const [r1,c1,r2,c2]=J.box(q),m=[r1,c1,Math.min(r2,L.rows-1),Math.min(c2,L.cols-1)];if(merge.length<500&&(m[2]>r1||m[3]>c1)&&m[2]>=r1&&m[3]>=c1&&!merge.some(p=>p[0]<=m[2]&&m[0]<=p[2]&&p[1]<=m[3]&&m[1]<=p[3]))merge.push(m);else miss('merge');break;}
-     case 'filterColumn':miss('filter');break;
+     case 'autoFilter':auto={a:a.ref||'',n:0};break;
+     case 'filterColumn':if(auto){auto.n++;auto.c=within(a.colId,0,L.cols);}break;
+     // One condition is taken over; anything else (lists, two conditions, colours) only keeps the hidden rows.
+     case 'filter':case 'customFilter':{if(!auto)break;const v=a.val??'',o=n==='filter'?'=':{equal:'=',notEqual:'<>',greaterThan:'>',greaterThanOrEqual:'>=',lessThan:'<',lessThanOrEqual:'<='}[a.operator||'equal'],num=v.trim()!==''&&Number.isFinite(+v),star=/^\*(.*)\*$/s.exec(v),bare=star?star[1]:v,odd=n==='customFilter'&&/(^|[^~])[*?]/.test(bare);
+      if(auto.o!==undefined||!o||odd||v===''||v.length>200||star&&o!=='='){auto.o='';break;}auto.o=star&&n==='customFilter'?'*':o;auto.v=auto.o==='*'||!num?n==='filter'?v:bare.replace(/~([~*?])/g,'$1'):+v;break;}
+     case 'dynamicFilter':case 'top10':case 'colorFilter':case 'iconFilter':case 'dateGroupItem':if(auto)auto.o='';break;
      case 'conditionalFormatting':miss('conditional');break;case 'dataValidation':miss('validation');break;case 'hyperlink':miss('links');break;case 'sheetProtection':miss('protection');break;
     }
    },text(t){if(c&&take)c[take]+=t;},close(n){
@@ -191,9 +196,16 @@ const TablXlsx=(()=>{
    }
    // Empty cells keep their look only inside the used area, otherwise whole coloured columns would fill the limit.
    for(const [r,k,x] of plainCells)if(r<=last[0]&&k<=last[1]&&total<L.cells&&(styles[x].f||styles[x].e)){cells[J.addr(r,k)]=[null,x];total++;}
-   for(const r of s.rels.values())if(r.type==='drawing')miss('drawing');else if(r.type==='comments'||r.type==='threadedComment')miss('comments');else if(r.type==='pivotTable')miss('pivot');
+   const charts=[];for(const r of s.rels.values())if(r.type==='drawing'){
+    const x=await zip.xml(r.path),ids=[];let other=0;if(!x)continue;zip.scan(x,{open(n,a){if(n==='chart'&&a['r:id'])ids.push(a['r:id']);else if(n==='pic'||n==='sp'||n==='cxnSp')other++;}});if(other)miss('drawing');
+    const parts=await relations(zip,r.path);for(const id of ids){const at=parts.get(id),y=at?.type==='chart'&&charts.length<TablGraf.LIMIT.charts?await zip.xml(at.path):null,g=y&&TablGraf.read(h=>zip.scan(y,h),s.name);if(g)charts.push(g);else miss('charts');}
+   }
+   for(const r of s.rels.values())if(r.type==='drawing')continue;else if(r.type==='comments'||r.type==='threadedComment')miss('comments');else if(r.type==='pivotTable')miss('pivot');
    if(hiddenCols)miss('columns',hiddenCols);
-   const o=sheets[si]={name:s.name,cells};if(Object.keys(w).length)o.w=w;if(Object.keys(h).length)o.h=h;if(merge.length)o.merge=merge.map(m=>J.addr(m[0],m[1])+':'+J.addr(m[2],m[3]));if(hide.size)o.hide=[...hide].sort((a,b)=>a-b);if(fr&&(fr[0]||fr[1]))o.fr=fr;
+   const o=sheets[si]={name:s.name,cells};if(Object.keys(w).length)o.w=w;if(Object.keys(h).length)o.h=h;if(merge.length)o.merge=merge.map(m=>J.addr(m[0],m[1])+':'+J.addr(m[2],m[3]));if(hide.size)o.hide=[...hide].sort((a,b)=>a-b);
+   // Hidden rows inside a filtered list are the filter's, also when its conditions cannot be taken over.
+   if(auto?.n){const q=J.readRef(auto.a),b=q&&J.box(q);if(b)o.fh=(o.hide||[]).filter(r=>r>b[0]&&r<=b[2]);}if(fr&&(fr[0]||fr[1]))o.fr=fr;if(charts.length)o.charts=charts;
+   if(auto?.n===1&&auto.o&&/^[A-Z]{1,3}\d{1,5}:[A-Z]{1,3}\d{1,5}$/.test(auto.a)&&(b=>b[2]<L.rows&&b[3]<L.cols&&b[2]>b[0]&&auto.c<=b[3]-b[1])(J.box(J.readRef(auto.a))))o.flt={a:auto.a,c:auto.c,o:auto.o,v:auto.v};else if(auto?.n)miss('filter');
   }
   const book={sheets,styles,names:outNames};if(JSON.stringify(book).length>L.json)stop(TOO_MUCH);
   // The same formulas are calculated here and compared with the values saved in the file.
@@ -204,7 +216,7 @@ const TablXlsx=(()=>{
   say('formulas',n=>count(n,'formula koristi','formule koriste','formula koristi')+' nešto što ovdje ne postoji, pa je upisan samo zadnji rezultat ('+wrong.join(', ')+(n>wrong.length?' ...':'')+').');
   if(other.length)lost.push(count(other.length,'formula ovdje daje','formule ovdje daju','formula ovdje daje')+' drukčiji rezultat nego što piše u datoteci ('+other.slice(0,3).join(', ')+(other.length>3?' ...':'')+'). Provjeri te ćelije.');
   say('names',n=>count(n,'naziv raspona nije prenesen','naziva raspona nisu prenesena','naziva raspona nije preneseno')+'.');say('sheets',n=>count(n,'list iznad granice od '+L.sheets+' nije prenesen','lista iznad granice od '+L.sheets+' nisu prenesena','listova iznad granice od '+L.sheets+' nije preneseno')+'.');
-  say('merge',()=>'Dio spojenih ćelija nije prenesen jer se preklapaju ili ih je previše.');say('chartsheet',()=>'Listovi koji sadrže samo grafikon nisu preneseni.');say('drawing',()=>'Slike, oblici i grafikoni nisu preneseni.');say('comments',()=>'Komentari nisu preneseni.');say('pivot',()=>'Zaokretne tablice prenesene su kao obične vrijednosti.');
+  say('merge',()=>'Dio spojenih ćelija nije prenesen jer se preklapaju ili ih je previše.');say('chartsheet',()=>'Listovi koji sadrže samo grafikon nisu preneseni.');say('drawing',()=>'Slike i oblici nisu preneseni.');say('charts',n=>count(n,'grafikon nije prenesen jer je','grafikona nisu prenesena jer su','grafikona nije preneseno jer su')+' vrste koje ovdje nema.');say('comments',()=>'Komentari nisu preneseni.');say('pivot',()=>'Zaokretne tablice prenesene su kao obične vrijednosti.');
   say('conditional',()=>'Uvjetno oblikovanje nije preneseno.');say('validation',()=>'Padajući popisi i provjera unosa nisu preneseni.');say('links',()=>'Poveznice u ćelijama ostale su običan tekst.');say('filter',()=>'Uvjeti filtra nisu preneseni; skriveni redci ostali su skriveni.');
   say('protection',()=>'Zaštita lista nije prenesena, pa se sve ćelije mogu mijenjati.');say('hidden',()=>'Skriveni listovi sada su vidljivi.');say('columns',()=>'Skriveni stupci sada su vidljivi.');say('long',()=>'Tekst duži od '+L.text+' znakova je skraćen.');say('styles',()=>'Dio oblikovanja je izostavljen jer ih je previše.');
   if(look.fonts||T('rich'))lost.push('Vrste i veličine slova nisu prenesene.');if(old)lost.push('Datumi su preračunani iz sustava koji počinje 1904.');
@@ -214,6 +226,9 @@ const TablXlsx=(()=>{
  // ---------- writing ----------
  const esc=t=>String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const HEAD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',NS='http://schemas.openxmlformats.org/',MAIN=NS+'spreadsheetml/2006/main',REL=NS+'officeDocument/2006/relationships',PKG=NS+'package/2006/';
+ // Only a formula Studio can read and calculate goes into a file as a formula; anything else is written as plain text,
+ // so another program never runs something that was only typed or pasted here.
+ const runnable=f=>{try{return !J.usesUnknown(J.parse(f));}catch{return false;}};
  const fileFormula=f=>esc(J.print(J.lex(f.slice(1)).map(q=>q.t==='fn'&&TablFunkcije.PREFIXED.has(q.v)?{...q,v:'_xlfn.'+q.v}:q)));
  function writeStyles(styles){
   const fonts=['<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>'],fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'],borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'],formats=[],put=(list,x)=>{let i=list.indexOf(x);if(i<0)i=list.push(x)-1;return i;};
@@ -225,7 +240,10 @@ const TablXlsx=(()=>{
   const wrap=(tag,list)=>'<'+tag+' count="'+list.length+'">'+list.join('')+'</'+tag+'>';
   return HEAD+'<styleSheet xmlns="'+MAIN+'">'+(formats.length?wrap('numFmts',formats.map((f,i)=>'<numFmt numFmtId="'+(164+i)+'" formatCode="'+esc(f)+'"/>')):'')+wrap('fonts',fonts)+wrap('fills',fills)+wrap('borders',borders)+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+wrap('cellXfs',xfs)+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  }
+ const COMPARE={'<>':'notEqual','>':'greaterThan','>=':'greaterThanOrEqual','<':'lessThan','<=':'lessThanOrEqual'},wild=t=>String(t).replace(/[~*?]/g,'~$&');
+ const filterXml=f=>f.o==='='?'<filters><filter val="'+esc(f.v)+'"/></filters>':'<customFilters><customFilter'+(COMPARE[f.o]?' operator="'+COMPARE[f.o]+'"':'')+' val="'+esc(f.o==='*'?'*'+wild(f.v)+'*':typeof f.v==='string'?wild(f.v):f.v)+'"/></customFilters>';
  function writeSheet(s,si,m,strings,active){
+  const filter=s.flt?'<autoFilter ref="'+s.flt.a+'"><filterColumn colId="'+s.flt.c+'">'+filterXml(s.flt)+'</filterColumn></autoFilter>':'';
   const rows=new Map(),spans=Object.keys(s.w||{}).map(Number).sort((a,b)=>a-b);let R=0,C=0;
   for(const [a,e] of Object.entries(s.cells)){const [r,c]=J.parseAddr(a);let q=rows.get(r);if(!q)rows.set(r,q=[]);q.push([c,a,e]);R=Math.max(R,r);C=Math.max(C,c);}
   for(const r of [...Object.keys(s.h||{}).map(Number),...(s.hide||[])])if(!rows.has(r))rows.set(r,[]);
@@ -234,26 +252,32 @@ const TablXlsx=(()=>{
    const text=t=>{let i=strings.get(t);if(i===undefined)strings.set(t,i=strings.size);return open+' t="s"><v>'+i+'</v></c>';};
    if(typeof raw==='number')return open+'><v>'+raw+'</v></c>';if(typeof raw==='boolean')return open+' t="b"><v>'+ +raw+'</v></c>';
    if(raw[0]!=='=')return text(raw[0]==="'"?raw.slice(1):raw);
+   if(!J.CODES.has(raw.slice(1))&&!runnable(raw))return text(raw);
    const n=m.node(si,...J.parseAddr(a)),v=n.v,code=J.CODES.get(raw.slice(1));if(code&&code!==J.ERR.CIRC)return open+' t="e"><v>'+esc(code.code)+'</v></c>';
-   const f=n.bad?esc(raw.slice(1)):fileFormula(raw),tag=n.arr?'<f t="array" ref="'+a+'">'+f+'</f>':'<f>'+f+'</f>';
+   const f=fileFormula(raw),tag=n.arr?'<f t="array" ref="'+a+'">'+f+'</f>':'<f>'+f+'</f>';
    if(v===J.ERR.CIRC||v===J.ERR.BUSY)return open+'>'+tag+'</c>';
    return isErr(v)?open+' t="e">'+tag+'<v>'+esc(v.code)+'</v></c>':typeof v==='boolean'?open+' t="b">'+tag+'<v>'+ +v+'</v></c>':typeof v==='string'?open+' t="str">'+tag+'<v>'+esc(v)+'</v></c>':open+'>'+tag+'<v>'+v+'</v></c>';
   };
   const body=[...rows].sort((a,b)=>a[0]-b[0]).map(([r,q])=>'<row r="'+(r+1)+'"'+(s.h?.[r]?' ht="'+s.h[r]*.75+'" customHeight="1"':'')+(hidden.has(r)?' hidden="1"':'')+'>'+q.sort((a,b)=>a[0]-b[0]).map(cell).join('')+'</row>').join(''),fr=s.fr;
   const pane=fr?'<pane'+(fr[1]?' xSplit="'+fr[1]+'"':'')+(fr[0]?' ySplit="'+fr[0]+'"':'')+' topLeftCell="'+J.addr(fr[0],fr[1])+'" activePane="'+(fr[0]&&fr[1]?'bottomRight':fr[0]?'bottomLeft':'topRight')+'" state="frozen"/>':'';
   return HEAD+'<worksheet xmlns="'+MAIN+'" xmlns:r="'+REL+'"><dimension ref="A1:'+J.addr(R,C)+'"/><sheetViews><sheetView'+(active?' tabSelected="1"':'')+' workbookViewId="0">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+
-   (spans.length?'<cols>'+spans.map(k=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+Math.round((s.w[k]-5)/7*100)/100+'" customWidth="1"/>').join('')+'</cols>':'')+'<sheetData>'+body+'</sheetData>'+
-   (s.merge?.length?'<mergeCells count="'+s.merge.length+'">'+s.merge.map(q=>'<mergeCell ref="'+q+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>';
+   (spans.length?'<cols>'+spans.map(k=>'<col min="'+(k+1)+'" max="'+(k+1)+'" width="'+Math.round((s.w[k]-5)/7*100)/100+'" customWidth="1"/>').join('')+'</cols>':'')+'<sheetData>'+body+'</sheetData>'+filter+
+   (s.merge?.length?'<mergeCells count="'+s.merge.length+'">'+s.merge.map(q=>'<mergeCell ref="'+q+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'+(s.charts?'<drawing r:id="rId1"/>':'')+'</worksheet>';
  }
  function writeXlsx(book,{at,active=0,model=null}={}){
   const m=model||new J.Model(book),strings=new Map(),parts=[],add=(name,xml)=>parts.push({name,bytes:new TextEncoder().encode(xml)}),n=book.sheets.length,types=PKG+'content-types',app='application/vnd.openxmlformats-officedocument.spreadsheetml.';
-  const sheets=book.sheets.map((s,i)=>writeSheet(s,i,m,strings,i===active)),names=Object.entries(book.names||{});
-  add('[Content_Types].xml',HEAD+'<Types xmlns="'+types+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+app+'sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+app+'worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="'+app+'styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="'+app+'sharedStrings+xml"/></Types>');
+  const sheets=book.sheets.map((s,i)=>writeSheet(s,i,m,strings,i===active)),drawn=book.sheets.map((s,i)=>s.charts?i:-1).filter(i=>i>=0),filtered=book.sheets.map((s,i)=>s.flt?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">'+esc(J.quoteSheet(s.name)+'!'+s.flt.a.replace(/([A-Z]+)(\d+)/g,'$$$1$$$2'))+'</definedName>':'').join(''),names=Object.entries(book.names||{}).filter(([,f])=>runnable('='+f));
+  add('[Content_Types].xml',HEAD+'<Types xmlns="'+types+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+app+'sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+app+'worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="'+app+'styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="'+app+'sharedStrings+xml"/>'+drawn.map((_,d)=>'<Override PartName="/xl/drawings/drawing'+(d+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join('')+Array.from({length:drawn.reduce((n,i)=>n+book.sheets[i].charts.length,0)},(_,j)=>'<Override PartName="/xl/charts/chart'+(j+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>').join('')+'</Types>');
   add('_rels/.rels',HEAD+'<Relationships xmlns="'+PKG+'relationships"><Relationship Id="rId1" Type="'+REL+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-  add('xl/workbook.xml',HEAD+'<workbook xmlns="'+MAIN+'" xmlns:r="'+REL+'"><bookViews><workbookView activeTab="'+active+'"/></bookViews><sheets>'+book.sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(names.length?'<definedNames>'+names.map(([k,f])=>'<definedName name="'+esc(k)+'">'+fileFormula('='+f)+'</definedName>').join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
+  add('xl/workbook.xml',HEAD+'<workbook xmlns="'+MAIN+'" xmlns:r="'+REL+'"><bookViews><workbookView activeTab="'+active+'"/></bookViews><sheets>'+book.sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(names.length||filtered?'<definedNames>'+filtered+names.map(([k,f])=>'<definedName name="'+esc(k)+'">'+fileFormula('='+f)+'</definedName>').join('')+'</definedNames>':'')+'<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
   add('xl/_rels/workbook.xml.rels',HEAD+'<Relationships xmlns="'+PKG+'relationships">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+REL+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(n+1)+'" Type="'+REL+'/styles" Target="styles.xml"/><Relationship Id="rId'+(n+2)+'" Type="'+REL+'/sharedStrings" Target="sharedStrings.xml"/></Relationships>');
   sheets.forEach((x,i)=>add('xl/worksheets/sheet'+(i+1)+'.xml',x));add('xl/styles.xml',writeStyles(book.styles));
   add('xl/sharedStrings.xml',HEAD+'<sst xmlns="'+MAIN+'" uniqueCount="'+strings.size+'">'+[...strings.keys()].map(t=>'<si><t xml:space="preserve">'+esc(t)+'</t></si>').join('')+'</sst>');
+  let k=0;drawn.forEach((i,d)=>{
+   const s=book.sheets[i],list=s.charts,right=Math.max(0,...Object.keys(s.cells).map(a=>J.parseAddr(a)[1])),rel=(id,type,target)=>'<Relationship Id="rId'+id+'" Type="'+REL+'/'+type+'" Target="'+target+'"/>',wrap=x=>HEAD+'<Relationships xmlns="'+PKG+'relationships">'+x+'</Relationships>';
+   add('xl/worksheets/_rels/sheet'+(i+1)+'.xml.rels',wrap(rel(1,'drawing','../drawings/drawing'+(d+1)+'.xml')));add('xl/drawings/drawing'+(d+1)+'.xml',TablGraf.drawing(list.length,[1,Math.min(right+2,16000)]));
+   add('xl/drawings/_rels/drawing'+(d+1)+'.xml.rels',wrap(list.map((_,j)=>rel(j+1,'chart','../charts/chart'+(k+j+1)+'.xml')).join('')));for(const g of list)add('xl/charts/chart'+ ++k+'.xml',TablGraf.write(book,i,g,(...p)=>m.get(...p),esc));
+  });
   return DucturaPaket.zip(parts,at);
  }
 
@@ -280,9 +304,10 @@ const TablXlsx=(()=>{
   return {book:{sheets:[{name:'List1',cells}],styles,names:{}},lost:long?['Tekst duži od '+L.text+' znakova je skraćen.']:[]};
  }
  // Values as text with tabs or semicolons: numbers in full precision with a decimal comma, dates as shown.
+ // The text of a date comes from the number format of the file, which may hold any characters, so it is guarded like text.
  function valueText(v,style){return typeof v==='number'?F.isDate(style?.n)?F.show(v,style.n).text:J.general(v):F.show(v).text;}
  function writeCsv(book,si,m=new J.Model(book)){
-  const s=book.sheets[si],out=[];for(const [a,e] of Object.entries(s.cells)){const [r,c]=J.parseAddr(a),v=m.get(si,r,c);if(v===null)continue;const t=valueText(v,book.styles[Array.isArray(e)?e[1]:0]);(out[r]??=[])[c]=typeof v==='number'?t:Format13.csvCell(t);}
+  const s=book.sheets[si],out=[];for(const [a,e] of Object.entries(s.cells)){const [r,c]=J.parseAddr(a),v=m.get(si,r,c);if(v===null)continue;const x=book.styles[Array.isArray(e)?e[1]:0],t=valueText(v,x);(out[r]??=[])[c]=typeof v==='number'&&!F.isDate(x?.n)?t:Format13.csvCell(t);}
   return '\ufeff'+Array.from(out,r=>Array.from(r||[],q=>q??'').join(';')).join('\r\n')+'\r\n';
  }
  // Reads a file by its content, not by its name.

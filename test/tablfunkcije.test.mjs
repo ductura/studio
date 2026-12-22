@@ -46,8 +46,10 @@ test('rubni slučajevi: hrvatski datumi i brojevi u tekstu, skriveni redci, veli
   // Primjeri iz Microsoftova opisa funkcija CEILING.MATH i FLOOR.MATH
   assert.deepEqual(['=CEILING.MATH(24.3,5)', '=CEILING.MATH(-8.1,2)', '=CEILING.MATH(-5.5,2,-1)', '=FLOOR.MATH(24.3,5)', '=FLOOR.MATH(-8.1,2)', '=FLOOR.MATH(-5.5,2,-1)'].map((f) => calc(f)), [25, -8, -6, 20, -10, -4]);
   assert.equal(calc('=UNICHAR(8364)&UNICODE("€")'), '€8364'); assert.equal(calc('=CLEAN("a"&CHAR(10)&"b")'), 'ab'); assert.equal(calc('=ISNONTEXT(1)'), true); assert.ok(Math.abs(calc('=COSH(1)^2-SINH(1)^2+TANH(0)+ATAN(1)*4-PI()') - 1) < 1e-12); assert.equal(calc('=AND(TRUE(),NOT(FALSE()))'), true);
-  const s = { sheets: [{ name: 'L', cells: { A1: 1, A2: 2, A3: 4, A4: '=SUBTOTAL(9,A1:A3)', A5: '=SUBTOTAL(9,A1:A4)', A6: '=SUM(A1:A3)' }, hide: [1] }] }, m = new J.Model(s);
-  assert.deepEqual([3, 4, 5].map((r) => m.get(0, r, 0)), [5, 5, 7]); m.sheets[0].hidden = new Set(); m.set([]); assert.equal(m.get(0, 3, 0), 7);
+  const s = { sheets: [{ name: 'L', cells: { A1: 1, A2: 2, A3: 4, A4: '=SUBTOTAL(9,A1:A3)', A5: '=SUBTOTAL(9,A1:A4)', A6: '=SUM(A1:A3)' }, hide: [1], fh: [1] }] }, m = new J.Model(s);
+  assert.deepEqual([3, 4, 5].map((r) => m.get(0, r, 0)), [5, 5, 7]); m.sheets[0].hidden = new Set(); m.sheets[0].filtered = new Set(); m.set([]); assert.equal(m.get(0, 3, 0), 7);
+  // Redak skriven rukom: 9 ga broji, 109 ne.
+  const h = new J.Model({ sheets: [{ name: 'L', cells: { A1: 1, A2: 2, A3: 4, B1: '=SUBTOTAL(9,A1:A3)', B2: '=SUBTOTAL(109,A1:A3)' }, hide: [1] }] }); assert.deepEqual([h.get(0, 0, 1), h.get(0, 1, 1)], [7, 5]);
   // Povrat uloženog iznosa: 100 -> 1000 za godinu je 900 %; provjera uvrštavanjem, NPV mora biti nula
   assert.ok(Math.abs(new J.Model({ sheets: [{ name: 'L', cells: { A1: -100, A2: 1000, A3: '=IRR(A1:A2)' } }] }).get(0, 2, 0) - 9) < 1e-9);
   for (const f of ['=PMT(0.05,0,100)', '=RATE(10,100,1000)', '=NPER(0.1,-1,1000)', '=DDB(100,10,5,9)', '=FACT(171)', '=EFFECT(0,4)']) assert.equal(calc(f), '#NUM!', f);

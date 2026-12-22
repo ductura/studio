@@ -199,7 +199,7 @@ const Ux13=(()=>{
     el('small',/iPad|iPhone|iPod/.test(navigator.userAgent)?'Na iPhoneu: Dijeli, pa Dodaj na početni zaslon.':'Za instalaciju koristi izbornik preglednika (Instaliraj aplikaciju).',box);
    }],
    ['Odaberi početak',box=>{
-    btn('Nova bilješka',()=>{close();useDoc(studioSheet(null),'ink');toast('Nova bilješka je spremna. Počni crtati.');},'primary',box);
+    btn('Nova bilješka',()=>{close();useDoc(studioSheet(null),'ink');toast('Nova bilješka je spremna. Počni crtati.',true);},'primary',box);
     btn('Odaberi studio',()=>studios(),'minor',box);
     btn('Pogledaj primjere',()=>home11('examples'),'minor',box);
    }],
@@ -265,7 +265,7 @@ const Ux13=(()=>{
    ['O aplikaciji','verzija o aplikaciji',()=>aboutApp()],
   ];
   if(faculty())list.splice(10,0,['Obrana rada','obrana prezentacija',()=>defenseMenu8()],['Mentorstvo','mentor komentari',()=>mentorIntro9()],['Predlošci','predložak zadatak',()=>templates()]);
-  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','tech','arch','art','circuit','beams','music','graphic']){
+  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','diagrams','forms','calc','tech','arch','art','circuit','beams','music','graphic']){
    if(typeof fields==='undefined'||!fields[key])continue;
    list.push(['Novi studio: '+name10(key),'studio nova bilješka '+key,()=>chooseStudy(key)]);
   }
@@ -354,7 +354,7 @@ const Ux13=(()=>{
   try{
    if(Papers.ids(d).map(painted).some(m=>m&&!printReady(m))){
     // A toast hides itself after a few seconds, the wait can be longer.
-    toast(note);keep=setInterval(()=>toast(note),2000);
+    toast(note,true);keep=setInterval(()=>toast(note,true),2000);
    }
    // Sheet by sheet, and drawn at once: the picture cache is small and would drop the first ones of a long note.
    // A sheet edited while others were waited for is drawn again.
@@ -401,7 +401,7 @@ const Ux13=(()=>{
   const small=tool==='pen';
   const lo=small?1:4,hi={pen:12,marker:48,eraser:68}[tool],step=small?.5:2;
   options.widths[tool]=Math.min(hi,Math.max(lo,Math.round((options.widths[tool]+dir*step)*10)/10));
-  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px');
+  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px',true);
  }
  on(document,'keydown',e=>{
   const mod=e.ctrlKey||e.metaKey;
@@ -464,7 +464,7 @@ const Ux13=(()=>{
   if(text){
    close();useDoc(studioSheet(null),'text');
    const ed=$('editor');ed.focus();Platno.changed=true;Rich.insertText(ed,text);recordText('paste');
-   toast('Podijeljeni tekst je u novoj bilješci.');
+   toast('Podijeljeni tekst je u novoj bilješci.',true);
   }
  }
  if('launchQueue' in window)launchQueue.setConsumer(async params=>{

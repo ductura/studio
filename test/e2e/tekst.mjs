@@ -332,7 +332,7 @@ await tok('zajedno: tablica i boje uz Statistiku i crtež uz AI alat', async (pa
   await page.evaluate(() => { close(); return izvoz12(doc); }); await page.waitForSelector('.izList12 input');
   for (const c of await page.locator('.izList12 input').all()) await c.check();
   assert.match(await page.locator('.izAi12').innerText(), /Uz crtež ide i upit za AI alat/);
-  assert.equal(await page.locator('#dialog').getByLabel('Uključi podatke (odgovori će biti vidljivi primatelju)').isChecked(), false);
+  assert.equal(await page.locator('#dialog').getByLabel('Uključi podatke (cijela tablica bit će vidljiva primatelju)').isChecked(), false);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Spremi paket' }).click()]), bytes = readFileSync(await dl.path());
   assert.equal(bytes.includes('73219.5'), false, 'podaci nisu u paketu');
   const paket = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return { ok: r.ok, errors: r.errors, ai: r.blocks.filter((q) => q.data.ai).map((q) => [q.title.includes('navedeno: iz AI alata'), q.data.ai[0].tool]), text: r.blocks.flatMap((q) => q.data.paragraphs?.map((p) => p.text) || []) }; }, [...bytes]);

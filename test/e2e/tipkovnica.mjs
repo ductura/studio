@@ -18,8 +18,8 @@ const POLJA = [
   ['mapa', () => editProject11(doc), '#contents input[placeholder="Postojeća ili nova mapa"]', 0],
   ['oznake', () => editProject11(doc), '#contents input[placeholder^="Odvoji zarezom"]', 0],
   ['mapa (dir11)', () => dir11(), '#contents input[type=text]', 0],
-  ['broj u studiju (zadnje polje)', () => startPro10('economy'), '#contents input[type=number]', -1],
-  ['broj u studiju (prvo polje)', () => startPro10('economy'), '#contents input[type=number]', 0],
+  ['broj u studiju (zadnje polje)', () => startPro10('economy'), '#contents input[data-broj]', -1],
+  ['broj u studiju (prvo polje)', () => startPro10('economy'), '#contents input[data-broj]', 0],
   ['kod prijenosa', () => receive7(), '#contents input[type=password]', 0],
   ['paleta naredbi', () => Ux13.openPalette(), '#palette13 input', 0],
 ];

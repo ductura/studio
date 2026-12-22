@@ -25,9 +25,9 @@ await page.evaluate(async () => {
   const b = note('Platno', 2); b.board = [{ id: 'a', op: 'add', at: 5, item: { kind: 'text', x: 0, y: 0, w: 10, h: 10, r: 0, k: 1, text: 'Ćirilo' } }]; storeDoc(b, false);
   await Ucitavanje.treba('veza');
 });
-const status = () => page.locator('#dialog [role=status]').innerText();
+const status = () => page.locator('#contents [role=status]').innerText();
 // Prekid: ništa se ne nudi za spremanje, a sljedeći izvoz radi.
-await page.evaluate(() => { window.percents = []; new MutationObserver(() => { const m = /(\d+) %/.exec(document.querySelector('#dialog [role=status]')?.textContent || ''); if (m) percents.push(+m[1]); }).observe(document.getElementById('dialog'), { subtree: true, childList: true, characterData: true }); Bilj13.exportAll(); });
+await page.evaluate(() => { window.percents = []; new MutationObserver(() => { const m = /(\d+) %/.exec(document.querySelector('#contents [role=status]')?.textContent || ''); if (m) percents.push(+m[1]); }).observe(document.getElementById('dialog'), { subtree: true, childList: true, characterData: true }); Bilj13.exportAll(); });
 await page.locator('#dialog').getByRole('button', { name: 'Prekini izvoz' }).click();
 assert.match(await status(), /prekinut/);
 await page.waitForTimeout(1500);
@@ -96,9 +96,9 @@ assert.deepEqual(errors, []); assert.deepEqual(other.errors, []);
   const stages = ['note', 'strokes', 'seal', 'join'];
   const run = async (plan) => {
     await page.evaluate((plan) => { window.plan = plan; Bilj13.exportAll(); }, plan);
-    await page.waitForFunction(() => /Spremno|prekinut|nije/.test(document.querySelector('#dialog [role=status]')?.textContent || ''), null, { timeout: 20000 })
-      .catch(async () => { throw Error(JSON.stringify(plan) + ' stoji na: ' + await page.locator('#dialog [role=status]').innerText()); });
-    return page.locator('#dialog [role=status]').innerText();
+    await page.waitForFunction(() => /Spremno|prekinut|nije/.test(document.querySelector('#contents [role=status]')?.textContent || ''), null, { timeout: 20000 })
+      .catch(async () => { throw Error(JSON.stringify(plan) + ' stoji na: ' + await page.locator('#contents [role=status]').innerText()); });
+    return page.locator('#contents [role=status]').innerText();
   };
   for (const at of ['load', ...stages]) for (const how of at === 'load' ? ['error'] : ['error', 'messageerror', 'reply', 'throw']) {
     assert.match(await run({ at, how, once: true }), /^Spremno · \d+ radova/, at + ' ' + how);
@@ -106,7 +106,7 @@ assert.deepEqual(errors, []); assert.deepEqual(other.errors, []);
   for (const at of stages) {
     assert.match(await run({ at, how: 'cancel', once: true }), /prekinut/, 'prekid: ' + at);
     await page.waitForTimeout(800);
-    assert.match(await page.locator('#dialog [role=status]').innerText(), /prekinut/, 'prekid ostaje: ' + at);
+    assert.match(await page.locator('#contents [role=status]').innerText(), /prekinut/, 'prekid ostaje: ' + at);
     assert.equal(await page.locator('#dialog').getByRole('button', { name: /^Izvezi/ }).count(), 0, at);
   }
   // Bez SHA-256 nema kopije s praznim otiscima.

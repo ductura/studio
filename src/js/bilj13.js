@@ -33,13 +33,13 @@ const Bilj13=(()=>{
    btn('Izvezi kopiju ovog rada',()=>lockedCopy8(d),'primary',area);
    const trimBtn=btn('Obriši stare kontrolne kopije',async()=>{
      trimBtn.disabled=true;
-     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.');}catch{toast('Brisanje kopija nije uspjelo.');}
+     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.',true);}catch{toast('Brisanje kopija nije uspjelo.');}
      retry();quota2(d);
    },'minor',area);
    const trash=[...docs.values()].filter(x=>x.trashed);
    if(trash.length)btn('Isprazni koš ('+trash.length+')',async()=>{
      let ok=0;for(const x of trash)if(await remove(x)==='ok')ok++;
-     toast('Izbrisano radova: '+ok+'.');retry();quota2(d);
+     toast('Izbrisano radova: '+ok+'.',true);retry();quota2(d);
    },'minor warn',area);
    if(imaZvuka())btn('Obriši snimljeni zvuk',()=>sviZvuk13(),'minor',area);
    btn('Pokušaj ponovno spremiti',()=>{retry();close();},'minor',area);
@@ -122,7 +122,7 @@ const Bilj13=(()=>{
  }
  async function quarantine(){
    const area=modal('Nečitljivi zapisi','karantena13');
-   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i upite za AI alat.',area);
+   el('p','Ovi se zapisi nisu mogli otvoriti. Ništa nije obrisano: možeš izvesti sirovi zapis i sačuvati ga. Sirovi zapis sadrži sve iz rada, i podatke iz Statistike i Tablice te upite za AI alat.',area);
    const list=el('div','',area,'rcList11');
    // Rad koji se u međuvremenu otvorio ne smije se odavde obrisati, ni ako mu je zapis ostao u karanteni.
    const rows=(await quarantineRows()).filter(q=>!docs.has(q.id));
@@ -211,7 +211,7 @@ const Bilj13=(()=>{
  }
  async function exportAll(){
    const area=modal('Izvoz cijele bilježnice','kopija13');
-   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću, podacima iz Statistike i upitima za AI alat. Kontrolne kopije nisu uključene.',area);
+   el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću, podacima iz Statistike i Tablice te upitima za AI alat. Kontrolne kopije nisu uključene.',area);
    bezZvuka(area);
    const step=el('div','',area,'copy8');
    el('strong','1. Spremi datoteku',step);
@@ -357,7 +357,7 @@ const Bilj13=(()=>{
        const go=btn('Uvezi',async()=>{
          go.disabled=true;
          const out=await apply(rows,settings,dirs,msg);
-         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.');home11();
+         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.',true);home11();
        },n('novo')+n('varijanta')?'primary':'minor',area);
        if(!(n('novo')+n('varijanta')))go.disabled=true;
        btn('Odustani',close,'minor',area);

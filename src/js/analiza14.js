@@ -7,11 +7,12 @@ const EPS=Number.EPSILON,I=()=>Izraz14;
 const near=(a,b,t=1e-9)=>Math.abs(a-b)<=t*Math.max(1,Math.abs(a),Math.abs(b));
 const uniq=(a,t)=>a.sort((x,y)=>x-y).filter((x,i)=>!i||x-a[i-1]>t);
 // Function with free letters fixed: raw tree, value and size of its rounding error.
+// value(x) is f(x) for showing: undefined when x is a pole to the last digits, as tan(π/2), where the double is a number.
 function bind(raw,values={}){
  for(const [k,v] of Object.entries(values))if(k!=='x')raw=I().substitute(raw,k,I().literal(v));
- const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);
+ const c=I().compile(raw),w=I().compile(raw,true),m=I().scale(raw);let strict=null;
  // unsure: the value may as well be undefined (a denominator inside its own rounding error) or both terms have underflowed
- return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300&&c({x})===0;}};
+ return {raw,f:x=>c({x}),wide:x=>w({x}),noise:x=>32*EPS*m({x}),value:x=>{const v=c({x});return Math.abs(v)>1e9&&(strict||=I().scale(raw,4*EPS))({x})===Infinity?NaN:v;},unsure:x=>{const k=m({x});return k===Infinity||k>0&&k<1e-300&&c({x})===0;}};
 }
 // Sign of g at x: ±1, 0 when the value is inside its rounding error, null when it is undefined or cannot be told from undefined.
 const signOf=(g,x)=>{const v=g.f(x);return Number.isNaN(v)?null:Math.abs(v)>g.noise(x)?Math.sign(v):g.unsure(x)?null:0;};
@@ -186,7 +187,9 @@ function study(raw,values,a,b){
  const rough=(d,l)=>d?l.filter(x=>{const q=rational(x,200);return q?!proved(d.raw,q):signOf(d,x)===0&&signOf(d,x*(1+1e-7))===0;}):[];
  out.rough=new Set([...rough(g,out.zeros),...rough(d1,turns.points),...rough(d2,bends.points)]);
  if(stops.some(q=>q.kind==='wild'))out.warnings.push('Oko x = '+number(stops.find(q=>q.kind==='wild').x)+' ponašanje funkcije ne mogu pouzdano odrediti, pa popisi ondje mogu biti nepotpuni.');
- const doubt=z.unsure.find(x=>!stops.some(q=>near(x,q.x,1e-4)));
+ // a turning point almost on the axis, but outside the rounding error, may be a multiple zero of an expanded polynomial
+ const touch=x=>{const v=Math.abs(g.f(x));return v>0&&v<=1e5*g.noise(x)&&!out.zeros.some(q=>near(x,q,1e-3));};
+ const doubt=[...z.unsure,...turns.points.filter(touch)].find(x=>!stops.some(q=>near(x,q.x,1e-4)));
  if(doubt!==undefined)out.warnings.push('Oko x = '+number(doubt)+' ne mogu razlikovati nultočku od pogreške zaokruživanja, pa popis nultočki ondje može biti nepotpun.');
  const walls=stops.filter(q=>q.kind!=='smooth').map(q=>q.x);
  // sign of d just left and right of x: the closest points where rounding does not hide it, well before the next special point
@@ -232,15 +235,78 @@ function study(raw,values,a,b){
  }
  return out;
 }
-// Lines the graph approaches: {x} vertical, {k,l,side} for x -> side·∞.
+// A rational function of x as two polynomials [P, Q] with integer coefficients, lowest power first; null when the expression
+// is something else or too long. Common factors may stay: they do not change the quotient of the division.
+const MAXDEG=200,MAXBITS=20000,big=a=>a.length>MAXDEG+1||a.some(v=>v.toString(16).length*4>MAXBITS);
+const trim=a=>{while(a.length&&!a.at(-1))a.pop();return a;};
+const pmul=(a,b)=>{if(!a.length||!b.length)return [];const o=Array(a.length+b.length-1).fill(0n);a.forEach((u,i)=>b.forEach((v,j)=>{o[i+j]+=u*v;}));return o;};
+const padd=(a,b)=>trim(Array.from({length:Math.max(a.length,b.length)},(_,i)=>(a[i]||0n)+(b[i]||0n)));
+function fraction(r){
+ const fits=(P,Q)=>!Q.length||big(P)||big(Q)?null:[P,Q];
+ if(r.t==='num'){const m=/^(\d*)[.,]?(\d*)$/.exec(r.s);return m&&m[1]+m[2]?fits(trim([BigInt(m[1]+m[2])]),[10n**BigInt(m[2].length)]):null;}
+ if(r.t==='sym')return r.n==='x'?[[0n,1n],[1n]]:null;
+ if(r.t==='par')return fraction(r.a);
+ // f'(x) is defined only where f is: ln x has no left side although 1/x has one
+ if(r.t==='mask')return fraction(r.m)&&fraction(r.a);
+ if(r.t==='call')return fraction(r.b);
+ if(r.t==='neg'){const u=fraction(r.a);return u&&[u[0].map(v=>-v),u[1]];}
+ if(!['add','sub','mul','div','pow'].includes(r.t))return null;
+ const u=fraction(r.a),v=fraction(r.b);if(!u||!v)return null;
+ const [a,b]=u,[c,d]=v;
+ if(r.t==='add'||r.t==='sub')return fits(padd(pmul(a,d),pmul(r.t==='sub'?c.map(q=>-q):c,b)),pmul(b,d));
+ if(r.t==='mul')return fits(pmul(a,c),pmul(b,d));
+ if(r.t==='div')return c.length?fits(pmul(a,d),pmul(b,c)):null;
+ // a whole constant power
+ if(c.length>1||d.length!==1||(c[0]||0n)%d[0])return null;
+ let n=Number((c[0]||0n)/d[0]),[P,Q]=u;
+ if(Math.abs(n)>MAXDEG||n<=0&&!a.length)return null;
+ if(n<0){[P,Q]=[Q,P];n=-n;}
+ let out=[[1n],[1n]];
+ for(let i=0;i<n&&out;i++)out=fits(pmul(out[0],P),pmul(out[1],Q));
+ return out;
+}
+// An exact ratio of two integers as {v: number, text}: a whole number, a short decimal or a fraction.
+function ratio(n,d){
+ if(d<0n){n=-n;d=-d;}
+ let x=n<0n?-n:n,y=d;while(y)[x,y]=[y,x%y];n/=x;d/=x;
+ const m=n<0n?-n:n,cut=Math.max(0,Math.max(m.toString(2).length,d.toString(2).length)-1000),v=Number(n>>BigInt(cut))/Number(d>>BigInt(cut));
+ let text=null;
+ if(d===1n){if(m<10n**15n)text=String(m);}
+ else{
+  let k=0,t=1n;while(k<=12&&t%d){t*=10n;k++;}
+  if(d>200n&&!(t%d)&&String(m*(t/d)).length<=15){const z=String(m*(t/d)).padStart(k+1,'0');text=z.slice(0,-k)+','+z.slice(-k);}
+  else if(m<10n**12n&&d<10n**12n)text=m+'/'+d;
+ }
+ const a=Math.abs(v),[digits,power]=a.toExponential(5).split('e'),tiny=a>0&&a<1e-12; // number() writes these as 0
+ return {v,neg:n<0n,approx:text===null,text:text!==null?text:tiny?number(+digits)+' · 10'+[...power].map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''):number(a)};
+}
+// The line y = kx + l of a rational function, found by dividing the polynomials: {} when there is none, null when not rational.
+function quotient(raw){
+ const f=fraction(raw);if(!f)return null;
+ const [P,Q]=f,n=P.length-1,m=Q.length-1,d=n-m,q=Q[m];
+ if(d>1)return {};
+ const k=d===1?ratio(P[n],q):ratio(0n,1n),l=d===1?ratio((P[n-1]||0n)*q-P[n]*(Q[m-1]||0n),q*q):ratio(d?0n:P[n],q);
+ return {k,l};
+}
+// Lines the graph approaches: {x} vertical, {k,l,side} for x -> side·∞. A rational function is divided exactly (kt and lt are
+// then its exact numbers as text). Otherwise the line comes from limits and is shown only if they settle.
 function asymptotes(s){
- const out=s.breaks.filter(q=>q.kind==='pole').map(q=>({x:q.x})),w=s.g.wide,clean=v=>+v.toPrecision(11);
+ const out=s.breaks.filter(q=>q.kind==='pole').map(q=>({x:q.x})),w=s.g.wide,exact=quotient(s.g.raw);
+ if(exact){
+  if(exact.k&&Number.isFinite(exact.k.v)&&Number.isFinite(exact.l.v))for(const side of [1,-1])out.push(Object.defineProperties({k:exact.k.v,l:exact.l.v,side},{kt:{value:exact.k},lt:{value:exact.l}}));
+  return out;
+ }
+ const clean=({v,err})=>{const q=rational(v,200,Math.min(1e-8,20*err+1e-11));return q?q[0]/q[1]:+v.toPrecision(11);};
  for(const side of [1,-1]){
   const at=(f,by=()=>1)=>limit0(h=>f(side/h),true,h=>s.g.noise(side/h)*by(h)),L=at(w);
-  if(L.v!==undefined)out.push({k:0,l:clean(L.v),side});
+  if(L.v!==undefined)out.push({k:0,l:clean(L),side});
   else if(L.inf){
    const k=at(x=>w(x)/x,h=>h);if(k.v===undefined||k.v===0)continue;
-   const m=clean(k.v),l=at(x=>w(x)-m*x);if(l.v!==undefined)out.push({k:m,l:clean(l.v),side});
+   // 2f(x) - f(2x), where kx cancels, is the more precise, but it can settle beside the true value (a far pole), so
+   // the rest must still shrink far out. Otherwise f(x) - kx, with the slope as computed or the fraction next to it.
+   const g=x=>2*w(x)-w(2*x),noise=x=>2*s.g.noise(x)+s.g.noise(2*x),B=limit0(h=>g(side/h),true,h=>noise(side/h)),off=x=>Math.abs(g(side*x)-B.v);
+   if(B.v!==undefined&&off(1e7)<=off(1e6)/5+noise(side*1e7)){out.push({k:clean(k),l:clean(B),side});continue;}
+   for(const m of [+k.v.toPrecision(11),clean(k)]){const l=at(x=>w(x)-m*x);if(l.v!==undefined){out.push({k:m,l:clean(l),side});break;}}
   }
  }
  return out;

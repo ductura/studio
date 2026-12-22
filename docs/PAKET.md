@@ -148,9 +148,11 @@ Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrije
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
-Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
+Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Tablica: isto pravilo, a `source.state` bez izbora je `{closed: 1, demo, late, pic, styles}` (slika lista kao mreža vidljivih tekstova, ili `pic.g` kad je slika grafikon: nacrtani natpisi i zaokružene vrijednosti). Format paketa nije promijenjen.
 
-Ostali studiji: `source.state` je cijelo stanje. Uz izbor „Izostavi ono što se ne vidi na slikama” iz njega su uklonjeni dijelovi koje slika ne pokazuje i koje Studio zna ukloniti (nije zajamčeno da su to svi), a stanje i dalje prolazi provjeru studija. Slika s platna iz studija koji nije 3D sada je blok vrste `image`, a ne `model`.
+Ostali studiji (osim Statistike i Tablice): `source.state` je cijelo stanje. Uz izbor „Izostavi ono što se ne vidi na slikama” iz njega su uklonjeni dijelovi koje slika ne pokazuje i koje Studio zna ukloniti (nije zajamčeno da su to svi), a stanje i dalje prolazi provjeru studija. Slika s platna iz studija koji nije 3D sada je blok vrste `image`, a ne `model`.
+
+Studio Stručni obrasci (`forms`) uz blok `image` nudi i blok `text` za svaki započeti dokument (npr. „Nacrt tužbe · list 1”), u istom formatu `ductura-tekst-1`. Tablica nema svoj stil: redak postaje odlomak `li` oblika „Č1. Činjenica: ... Datum: ...”, a par naziva i vrijednosti odlomak `p` „Naziv: vrijednost”. Nedovršena mjesta ostaju u tekstu kao „[upiši sud]”. Cijelo stanje obrasca s vezama je u `source` bloka `image`.
 
 ## Podrijetlo iz AI alata (`data.ai`)
 

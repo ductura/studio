@@ -37,7 +37,7 @@ function createSheet(){
  if(!Papers.valid(n))return;
  doc.pages=[...ids,n];
  showSheet(n);if(tool==='eraser'){Platno.tool='pen';applyTools();}
- storeDoc();toast('Otvorena je skica '+n+'.');
+ storeDoc();toast('Otvorena je skica '+n+'.',true);
 }
 function startOne(n){
  if(!Papers.strokes(doc,n).length)return;
@@ -151,7 +151,7 @@ function insertSketch(n){
  Platno.changed=true;Rich.insertHTML(editor,Draft.figure(n)+'<br>');
  recordText('figure');refreshArt(n);syncSheets();
  const fig=editor.querySelector('[data-fig="'+n+'"]');
- if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.');}
+ if(fig){editor.blur();reveal(fig);toast('Skica '+n+' prati tvoje izmjene.',true);}
  else toast('Postavi pokazivač u tekst i pokušaj ponovno.');
 }
 function decorateArt(root,t=null,only=null,force=false){

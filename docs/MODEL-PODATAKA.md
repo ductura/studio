@@ -35,7 +35,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams`, `diagrams`, `forms`, `calc` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
@@ -184,7 +184,7 @@ Dodatna polja za crteže uz AI alat (P-091), sva po izboru. Zapis ostaje v3, sta
 | `line`: `link` | `{from, to, a, b}`: predmeti koje crta spaja i njihov položaj `[x, y, k, r, w, h]` pri zapisu; ako se predmet pomakne, crta se pri prikazu računa ponovno, a dnevnik se ne mijenja |
 | `ai` | podrijetlo koje je naveo student: `{id, tool (do 60), at, prompt? (do 12.000), title? (do 100)}` |
 
-`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). To je izjava studenta, a ne nalaz Studija.
+`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). Isto polje ima svaki korak studija (`pro10`) na listu koji je počeo od takve sheme; `prompt` i `title` su samo na prvom, a `Board.fill` ih vraća ostalima. To je izjava studenta, a ne nalaz Studija.
 
 Primjer (predmet iz studija arhitekture, skraćeno):
 
@@ -271,6 +271,26 @@ Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri sl
 
 Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.
 
-## Statistika bez podataka
+## Statistika i Tablica bez podataka
 
 Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+
+Za `calc` je to `{closed: 1, demo, late, pic, styles}`: `pic` je slika lista (naziv, širine, visine i tekst svake vidljive ćelije, odrezan ondje gdje ga reže i slika), a `styles` samo izgled tih ćelija. Formula, drugih listova, skrivenih redaka, zapisa brojeva i točnih vrijednosti nema. `late` znači da u trenutku spremanja koraka neki rezultati još nisu bili izračunati.
+
+List u stanju `calc` može imati `charts` (najviše 10): `{k, t, x, y, l, s: [{n, v}], r, f}`, gdje je `k` vrsta, `l` raspon oznaka, `s` do šest nizova (ćelija s nazivom i raspon vrijednosti), `r: 1` pravac kroz točke, a `f: 1` označava jedini grafikon u knjizi koji je slika bilješke. `flt` je filtar `{a, c, o, v}` (tablica, stupac u njoj, usporedba, vrijednost). Kad je slika grafikon, `pic.g` ima natpise i brojeve za crtanje, a bez podataka brojevi su zaokruženi na razlučivost slike. Radovi bez tih polja vrijede kao i prije; starija verzija aplikacije tablicu s grafikonom ne može otvoriti.
+
+### Skriveni redci u stanju `calc`
+
+List ima tri popisa redaka (brojevi od 0, uzlazno, bez ponavljanja):
+
+| Polje | Značenje |
+| --- | --- |
+| `hide` | svi skriveni redci, bez obzira na razlog |
+| `fh` | oni iz `hide` koje skriva filtar |
+| `fm` | oni iz `fh` koji su skriveni i rukom |
+
+Redak iz `hide` koji nije u `fh` skriven je rukom. Uklanjanje filtra prikazuje retke iz `fh` koji nisu u `fm`. `SUBTOTAL` s kodovima 1 do 11 izostavlja samo retke iz `fh`, a sa 101 do 111 sve iz `hide`.
+
+Uz filtar `flt` popis `fh` postoji i kad je prazan. Stariji zapis s filtrom, a bez `fh`, ostaje valjan: skriveni redci unutar tablice filtra računaju se kao filtrirani. Stariji zapis bez filtra, a sa skrivenim redcima, računa ih kao skrivene rukom. Uvoz `.xlsx` s filtrom upisuje `fh` i kad uvjet filtra nije prenesen (tada nema `flt`). Takvi se redci pomiču s listom kao i ostali, a izvoz `.xlsx` zapisuje ih kao skrivene rukom, o čemu upozori prije spremanja. Starija verzija aplikacije ne može otvoriti tablicu s poljima `fh` ili `fm`.
+
+Stanje studija `forms` (Stručni obrasci, P-092) je `{v: 1, t, head, rows, next, light, demo}`. `t` je predložak (`law`, `care`, `lesson`, `support`, a prazno dok nije odabran), `head` ima pojedinačna polja, a `rows` popise stavki po dijelu: `{id, f: {polje: tekst}, l: {dio: [id]}}`. Zapisuju se samo ispunjena polja i postojeće veze, pa novo polje predloška ne mijenja stare radove. Oznake (Č1, D2) ne spremaju se nego se računaju iz redoslijeda. `Obrasci.valid` odbija nepoznata polja, veze na nepostojeće stavke i prekoračene granice (40 stavki po dijelu, 500 znakova u retku, 20 000 u duljem tekstu, 400 000 znakova cijelog zapisa).

@@ -30,7 +30,9 @@ test('radna knjiga iz LibreOfficea: vrijednosti, formule, izgled i popis onoga �
   assert.deepEqual(plain([s.merge, s.hide, s.fr, s.w[1], s.h[0]]), [['A1:E1'], [5], [2, 0], 173, 40]); assert.deepEqual(plain(book.names), { PDV: '0.25' });
   const m = new J.Model(book); assert.equal(m.get(0, 7, 4), 113.75); assert.equal(m.get(0, 8, 4), 28.4375); assert.equal(m.get(0, 11, 4).code, '#DIV/0!'); assert.equal(m.get(1, 0, 1), 49.95);
   assert.equal(X.tablformat.show(46027, look('A3').n).text, '05.01.2026.'); assert.equal(X.tablformat.show(1234.5, look('E3').n).text, '1.234,50 €');
-  assert.equal(lost.join('\n'), '1 formula koristi nešto što ovdje ne postoji, pa je upisan samo zadnji rezultat (Pregled!A3).\nSlike, oblici i grafikoni nisu preneseni.\nKomentari nisu preneseni.\nVrste i veličine slova nisu prenesene.');
+  assert.equal(lost.join('\n'), '1 formula koristi nešto što ovdje ne postoji, pa je upisan samo zadnji rezultat (Pregled!A3).\nKomentari nisu preneseni.\nVrste i veličine slova nisu prenesene.');
+  // crtež na drugom listu sadrži samo stupčasti grafikon, i on je prenesen
+  assert.deepEqual(plain(book.sheets.map((q) => q.charts ?? [])), [[], [{ k: 'col', t: '', x: '', y: '', l: '', s: [{ n: "'Prodaja 2026'!E2", v: "'Prodaja 2026'!E3:E7" }] }]]);
 });
 
 test('spremljena radna knjiga ponovno se otvara jednaka, s istim rezultatima', async () => {
@@ -89,7 +91,10 @@ test('CSV i zalijepljen tekst: hrvatski i engleski zapis, navodnici, formule sam
   assert.deepEqual(grid('=1+1;2', { formulas: false }), [["'=1+1", 2]], 'formula iz CSV-a ostaje tekst');
   const cp = Uint8Array.from([...'Ime;Grad\r\n', 0x8a, ...'ime;Zagreb'].map((q) => (typeof q === 'string' ? q.charCodeAt(0) : q))); assert.equal((await T.read(cp)).book.sheets[0].cells.A2, 'Šime');
   const { book } = await T.read(file), csv = T.writeCsv(book, 0); assert.match(csv, /^\ufeffIzmišljena prodaja papirnice\r\nDatum;Artikl;Količina;Cijena;Iznos\r\n05\.01\.2026\.;Bilježnica;12;1,35;16,2\r\n/); assert.match(csv, /\r\n;;;Ukupno;113,75\r\n/);
-  assert.match(T.writeCsv({ sheets: [{ name: 'a', cells: { A1: "'=1+1", B1: -2 } }], styles: [{}] }, 0), /'=1\+1;-2/, 'tekst nalik formuli u drugom programu ostaje tekst'); await fails(bytes(''), /prazna/); await fails(bytes('a\0b'), /tekstualna/);
+  assert.match(T.writeCsv({ sheets: [{ name: 'a', cells: { A1: "'=1+1", B1: -2 } }], styles: [{}] }, 0), /'=1\+1;-2/, 'tekst nalik formuli u drugom programu ostaje tekst'); 
+  const dated = { sheets: [{ name: 'a', cells: { A1: [46000, 1] } }], styles: [{}, { n: '"=cmd;" d.m.yyyy.' }] };
+  assert.equal(T.writeCsv(dated, 0), '\ufeff"\'=cmd; 9.12.2025."\r\n', 'tekst iz formata datuma ne postaje formula ni novi stupac');
+  await fails(bytes(''), /prazna/); await fails(bytes('a\0b'), /tekstualna/);
   const t = performance.now(); await T.read(bytes(' '.repeat(3e6) + 'x;1')); assert.ok(performance.now() - t < 3000);
 });
 
@@ -114,4 +119,16 @@ test('zlonamjerne datoteke završavaju brzo i s podacima unutar granica lista', 
   await go('jedno te isto na 20 listova', wb(f(Array(999).fill('<f>SUM(A1:IV9999)</f>')), Array.from({ length: 20 }, (_, i) => 'L' + i)));
   for (const [name, t] of [['novi redci', '\n'.repeat(5e6)], ['redci', 'a\n'.repeat(2e6)], ['stupci', ';'.repeat(5e6)], ['navodnici', '"'.repeat(5e6)], ['razmaci', ' '.repeat(2e6) + ';' + ' '.repeat(2e6) + 'x'], ['formula', '=' + 'a'.repeat(4e6)], ['minusi', ('-'.repeat(70) + ';').repeat(6e4)]]) await go('CSV ' + name, bytes(t));
   const t = performance.now(); T.readText('=' + '1+'.repeat(1e6) + '\t2'); assert.ok(performance.now() - t < 3000);
+});
+
+test('formula koju Studio ne zna izračunati ide u datoteku kao tekst, a ne kao formula', async () => {
+  const typed = ['=WEBSERVICE("https://example.com/")', '=SUM(1,NEPOZNATA(2))', '=-NEPOZNATA()%', "=cmd|'/c calc'!A1", '=1+'];
+  const cells = Object.fromEntries(typed.map((f, i) => ['A' + (i + 1), f]));
+  cells.B1 = '=SUM(1,2)';
+  const made = T.writeXlsx({ sheets: [{ name: 'List1', cells }], styles: [{}], names: { los: 'WEBSERVICE("https://example.com/")', dobar: 'List1!$B$1' } });
+  const text = new TextDecoder().decode(made);
+  assert.deepEqual([...text.matchAll(/<f[^>]*>([^<]*)<\/f>/g)].map((m) => m[1]), ['SUM(1,2)']);
+  assert.doesNotMatch(text, /name="los"/); assert.match(text, /name="dobar"/);
+  const { book } = await T.read(made);
+  typed.forEach((f, i) => assert.equal(book.sheets[0].cells['A' + (i + 1)], "'" + f));
 });
