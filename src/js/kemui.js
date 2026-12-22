@@ -321,13 +321,19 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  function cancel(){if(drag?.before)s.mol=drag.before;drag=null;v.ghost=null;}
  canvas.onpointerdown=e=>{
   if(e.button!==0||s.show===1||s.show===2)return;const p=point(e);
+  // The same palm rule as the main canvas (Ink.input): a hand never interrupts or joins a pen stroke, and after a pen a finger only moves the view.
+  const role=Ink.input.role(e),pen=e.pointerType==='pen';
+  if(role==='ignore'||e.pointerType==='touch'&&drag?.pen){e.preventDefault();return;}
+  // A hand that came down before the pen gives way to it; its later moves and lift belong to no gesture.
+  if(pen&&(drag||pinch)){cancel();pinch=null;down.clear();}
   try{canvas.setPointerCapture(e.pointerId);}catch{/* the pointer is already gone */}
-  if(s.show===3){drag={id:e.pointerId};probe(p[0]);return;}
+  if(s.show===3){drag={id:e.pointerId,pen};probe(p[0]);return;}
   down.set(e.pointerId,p);report('');
   if(down.size===2){cancel();const [a,b]=[...down.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,k:s.view.k,at:P.toModel(s.view,(a[0]+b[0])/2,(a[1]+b[1])/2)};repaint();return;}
   if(drag||pinch)return;
   const h=hit(...p),t=memo.tool,i=h.atom??-1,free=P.toModel(s.view,...p);
-  drag={id:e.pointerId,x:p[0],y:p[1],i,x0:i<0?free[0]:s.mol.atoms[i].x,y0:i<0?free[1]:s.mol.atoms[i].y,view:{...s.view},kind:t<2?'draw':t===6&&i>=0?'move':'pan'};
+  const nav=role==='navigate';
+  drag={id:e.pointerId,pen,nav,x:p[0],y:p[1],i,x0:i<0?free[0]:s.mol.atoms[i].x,y0:i<0?free[1]:s.mol.atoms[i].y,view:{...s.view},kind:nav?'pan':t<2?'draw':t===6&&i>=0?'move':'pan'};
  };
  canvas.onpointermove=e=>{
   const p=point(e);if(s.show===3){if(drag?.id===e.pointerId)probe(p[0]);return;}
@@ -343,7 +349,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   down.delete(e.pointerId);if(pinch){if(!down.size)pinch=null;return;}
   const d=drag;if(d?.id!==e.pointerId)return;if(s.show===3){drag=null;return;}
   const p=point(e);if(e.type!=='pointerup'){cancel();repaint();return;}
-  if(!d.on){drag=null;tap(...p);return;}pressed=false; // no click follows a drag
+  if(!d.on){drag=null;if(!d.nav)tap(...p);return;}pressed=false; // no click follows a drag
   if(d.kind==='pan'){drag=null;return;}
   if(d.kind==='move'){const next=s.mol;s.mol=d.before;drag=null;v.sel=['atom',d.i];change('Pomaknut atom',m=>{Object.assign(m,next);});return;}
   const q=target(d,...p),type=memo.tool?BONDS[memo.bond]:BONDS[0],e2=memo.tool?'C':memo.el;cancel();

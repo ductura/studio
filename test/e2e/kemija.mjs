@@ -127,6 +127,39 @@ for (const [width, height] of sizes) {
       }
     }
 
+    // Olovka i dlan (iPad): kao na platnu, dlan ne prekida potez, ne pomiče prikaz i ne crta. Događaji su sintetički.
+    await press('Očisti ploču'); await press('Veza'); await press('Jednostruka');
+    const pointer = async (type, id, kind, x, y) => { const p = await spot(x, y); await canvas.evaluate((c, [t, i, k, q]) => c.dispatchEvent(new PointerEvent(t, { pointerId: i, pointerType: k, isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: q[0], clientY: q[1], bubbles: true, cancelable: true })), [type, id, kind, p]); };
+    const picture = () => canvas.evaluate((c) => c.toDataURL());
+    const size = async () => { const m = await model(); return [m.atoms.length, m.bonds.length]; };
+    const forget = () => page.evaluate(() => { Ink.input.penSeen = false; Ink.input.lastPen = -Infinity; Ink.input.down.clear(); });
+    const stroke = async (y, during) => { await pointer('pointerdown', 31, 'pen', 150, y); await pointer('pointermove', 31, 'pen', 200, y); await during?.(); await pointer('pointermove', 31, 'pen', 260, y); await pointer('pointerup', 31, 'pen', 260, y); await page.waitForTimeout(60); };
+    // Dlan spušten prije olovke i pomiče se dok olovka piše, pa ostaje i nakon nje.
+    await forget();
+    await pointer('pointerdown', 41, 'touch', 450, 260); await pointer('pointermove', 41, 'touch', 452, 262);
+    await stroke(100, () => pointer('pointermove', 41, 'touch', 500, 290));
+    assert.deepEqual(await size(), [2, 1], 'dlan prije olovke prekinuo je potez');
+    let before = await picture();
+    await pointer('pointermove', 41, 'touch', 420, 200); await pointer('pointerup', 41, 'touch', 420, 200);
+    assert.deepEqual([await size(), await picture() === before], [[2, 1], true], 'dlan koji ostane nakon olovke ne smije ništa mijenjati');
+    // Dlan spušten dok olovka piše; drugi dodir odmah nakon podizanja olovke.
+    await stroke(220, async () => { await pointer('pointerdown', 42, 'touch', 450, 260); await pointer('pointermove', 42, 'touch', 520, 280); });
+    assert.deepEqual(await size(), [4, 2], 'dlan tijekom poteza prekinuo ga je');
+    before = await picture();
+    await pointer('pointerdown', 43, 'touch', 500, 100); await pointer('pointerup', 43, 'touch', 500, 100); await pointer('pointermove', 42, 'touch', 400, 200); await pointer('pointerup', 42, 'touch', 400, 200);
+    assert.deepEqual([await size(), await picture() === before], [[4, 2], true], 'dodir odmah nakon olovke ne smije crtati');
+    // Poslije olovke prst pomiče prikaz i ne crta; dva prsta i dalje uvećavaju.
+    await page.waitForTimeout(600);
+    await pointer('pointerdown', 44, 'touch', 500, 100); await pointer('pointerup', 44, 'touch', 500, 100);
+    assert.deepEqual(await size(), [4, 2], 'dodir prstom nakon olovke nacrtao je atom');
+    before = await picture();
+    await pointer('pointerdown', 45, 'touch', 450, 150); await pointer('pointermove', 45, 'touch', 480, 170); await pointer('pointerup', 45, 'touch', 480, 170);
+    assert.deepEqual([await size(), await picture() === before], [[4, 2], false], 'prst nakon olovke pomiče prikaz');
+    const pinch = async (what) => { const was = await picture(); await pointer('pointerdown', 51, 'touch', 250, 160); await pointer('pointerdown', 52, 'touch', 350, 160); await pointer('pointermove', 52, 'touch', 450, 160); await pointer('pointerup', 51, 'touch', 250, 160); await pointer('pointerup', 52, 'touch', 450, 160); assert.notEqual(await picture(), was, what); };
+    await pinch('štipanje nakon olovke');
+    await forget();
+    await pinch('štipanje bez olovke');
+    assert.deepEqual(await size(), [4, 2]);
     // 4. Primjer s prostornim vezama, izvoz i uvoz MOL-a, SVG i PNG.
     await field('Primjer').selectOption({ label: 'L-alanin' });
     assert.match(await area.textContent(), /M = 89,09 g\/mol/);
