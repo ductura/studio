@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Ono što se ne vidi na slici studija: piše prije izvoza, a uz kvačicu ne izlazi ni jednim putem. Oznaka se traži u bajtovima.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/skriveno-izvoz.mjs
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/skriveno-izvoz.mjs [širina]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +9,7 @@ import { file, launch, out, waitStorage } from './podaci-pomocno.mjs';
 const TRIM = 'Izostavi ono što se ne vidi na slikama', MARK = 'TajnaOznaka';
 mkdirSync(out, { recursive: true });
 const browser = await launch();
-for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
+for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w]) => !process.argv[2] || w === Number(process.argv[2]))) {
   const ctx = await browser.newContext({ viewport: { width, height }, acceptDownloads: true }), page = await ctx.newPage(), errors = [];
   page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
@@ -32,7 +32,10 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
       same[id] = canvas10(id, s).toDataURL() === canvas10(id, c).toDataURL();
       if (id === 'graphic') window.board = s;
     }
-    useDoc(d, 'ink'); storeDoc(d); await addProBoard10(d, canvas10('graphic', window.board), 'graphic', window.board); close(); storeDoc(d); window.work = d; return same;
+    useDoc(d, 'ink'); storeDoc(d); await addProBoard10(d, canvas10('graphic', window.board), 'graphic', window.board); close();
+    // Isti crtež nosi i podrijetlo iz AI alata: izostavljanje skrivenog ne smije ga ukloniti.
+    const ai = (id) => ({ id, tool: 'Izmišljeni alat', at: 1766400000000, prompt: 'Nacrtaj plakat' });
+    d.strokes[0].media.ai = [ai('ai-list')]; d.board.findLast((e) => e.item?.pro).item.ai = ai('ai-platno'); storeDoc(d); window.work = d; return same;
   }, MARK);
   assert.deepEqual(pictures, { graphic: true, anatomy: true, art: true, cinema: true, fashion: true, code: false, math: true, arch: true }, 'kod mijenja samo broj datoteka');
   const box = page.locator('#dialog'), button = (name) => box.getByRole('button', { name, exact: true }).first(), trim = box.getByLabel(TRIM);
@@ -51,7 +54,8 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]]) {
   check('paket', await saves('Spremi paket'), true);
   await trim.check(); assert.doesNotMatch(await box.innerText(), /TajnaOznaka/);
   const cut = await saves('Spremi paket'); check('paket uz izbor', cut, false);
-  const read = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.filter((q) => q.data.source?.mode).map((q) => [q.kind, q.data.source.mode, Pro10.valid(q.data.source.mode, q.data.source.state)]), r.blocks.find((q) => q.kind === 'code').data.files.length]; }, [...cut]);
+  const read = await page.evaluate(async (b) => { const r = await DucturaPaket.readPackage(new Uint8Array(b)); return [r.ok, r.blocks.filter((q) => q.data.source?.mode).map((q) => [q.kind, q.data.source.mode, Pro10.valid(q.data.source.mode, q.data.source.state)]), r.blocks.find((q) => q.kind === 'code').data.files.length, r.blocks.filter((q) => q.data.source?.mode === 'graphic').map((q) => [q.data.ai?.[0].tool, q.data.ai?.[0].prompt, /navedeno: iz AI alata/.test(q.title), q.data.source.state.pages.length])]; }, [...cut]);
+  assert.deepEqual(read[3], [1, 2].map(() => ['Izmišljeni alat', 'Nacrtaj plakat', true, 1]), 'skriveno je izostavljeno, a podrijetlo iz AI alata ostaje');
   assert.equal(read[0], true); assert.equal(read[2], 1); assert.equal(read[1].length, 8); assert.ok(read[1].every((q) => q[2] && (q[0] === 'model') === (q[1] === 'arch')), JSON.stringify(read[1]));
 
   for (const on of [false, true]) {
