@@ -47,7 +47,10 @@ const Broj13=(()=>{
   f.onkeydown=e=>{
    const d={ArrowUp:1,ArrowDown:-1}[e.key],r=read(f.value);if(!d||e.altKey||e.ctrlKey||e.metaKey||r.error)return;
    e.preventDefault();
-   const next=Math.min(max,Math.max(min,Number((r.value+d*(step||1)).toPrecision(12))));
+   // A value between two steps goes to the nearer one in that direction.
+   const q=step?r.value/step:0,off=step&&Math.abs(q-Math.round(q))>1e-6;
+   const to=off?(d>0?Math.ceil(q):Math.floor(q))*step:r.value+d*(step||1);
+   const next=Math.min(max,Math.max(min,Number(to.toPrecision(12))));
    if(next===r.value)return;
    f.value=show(next);f.oninput();f.onchange();
   };

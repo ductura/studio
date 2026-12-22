@@ -12,11 +12,11 @@ mkdirSync(out, { recursive: true });
 let failed = 0;
 for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-HR', { width: 390, height: 844 }]]) {
   // type=number followed the language of the browser itself, not only of the page, so each language gets its own browser.
+  // LANGUAGE sets that language; the context `locale` sets navigator.language, which headless Chrome otherwise leaves at en-US.
   const browser = await launch(null, PREGLEDNIK === 'chromium'
-    ? { args: ['--no-sandbox', '--lang=' + locale], env: { ...process.env, LANGUAGE: locale.replace('-', '_') } } : {});
-  // No `locale` on the context: it would set navigator.language whatever the browser speaks.
+    ? { args: ['--no-sandbox', '--lang=' + locale], env: { ...process.env, LANGUAGE: locale.replace('-', '_'), LANG: locale.replace('-', '_') + '.UTF-8' } } : {});
   const chromium = PREGLEDNIK === 'chromium';
-  const ctx = await browser.newContext({ ...(chromium ? {} : { locale }), viewport, hasTouch: viewport.width < 500 });
+  const ctx = await browser.newContext({ locale, viewport, hasTouch: viewport.width < 500 });
   try {
     const probe = await ctx.newPage();
     await probe.setContent('<input type="number" step="any">');
@@ -24,7 +24,7 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
     // The browser really speaks that language: its own number field reads the comma only in Croatian.
     if (chromium) {
       await probe.locator('input').click(); await probe.keyboard.type('0,5');
-      assert.equal(await probe.locator('input').inputValue(), locale === 'hr-HR' ? '0.5' : '5');
+      assert.equal(await probe.locator('input').evaluate((e) => e.valueAsNumber), locale === 'hr-HR' ? 0.5 : 5);
     }
     await probe.close();
     console.log('ok', locale, 'jezik preglednika');
@@ -147,14 +147,14 @@ for (const [locale, viewport] of [['en-US', { width: 1280, height: 800 }], ['hr-
       await h.type('Početno stanje', '12,345');
       await h.takes('1. mjesec · Cijena', '3', price, 3);
       assert.equal((await h.saved(start))[1], 7);
-      // Arrows step, one saved step per press.
+      // Arrows step, one saved step per press. From the refused "2,5" the first goes to 3, as in a number field.
       const [steps] = await h.saved(sold);
       await h.field('1. mjesec · Kom.').focus();
       await h.page.keyboard.press('ArrowUp'); await h.page.keyboard.press('ArrowUp'); await h.page.keyboard.press('ArrowDown');
-      assert.deepEqual(await h.saved(sold), [steps + 3, 19]);
+      assert.deepEqual(await h.saved(sold), [steps + 3, 3]);
       // One undo takes back one edit.
       await h.page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click();
-      assert.equal((await h.saved(sold))[1], 20);
+      assert.equal((await h.saved(sold))[1], 4);
       await h.close();
     },
   };
