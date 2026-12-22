@@ -269,6 +269,22 @@ await route('uz izostavljanje skrivenog', async () => {
   clean('Pristup nastavnika uz izostavljanje', await accept());
   await page.evaluate(() => { close(); useDoc(work); });
 });
+// Popis onoga što se ne vidi na slici imenuje Tablicu samo dok je kvačica za podatke označena.
+await route('popis skrivenog u Tablici', async () => {
+  const WHAT = /Još 1 list: „Biokovo”[\s\S]*1 skriveni redak s podacima[\s\S]*Formule iza prikazanih vrijednosti/;
+  const listed = async (name) => {
+    assert.doesNotMatch(await box(page).innerText(), /Biokovo|Formule iza/, name + ': bez kvačice');
+    await choice(page).check(); await page.waitForFunction(() => /Formule iza prikazanih vrijednosti/.test(document.getElementById('dialog').innerText), null, { timeout: 5000 });
+    assert.match(await box(page).innerText(), WHAT, name);
+  };
+  await page.evaluate(() => { close(); useDoc(work); izvoz12(work); }); await page.waitForSelector('.izList12 input'); for (const c of await page.locator('.izList12 input').all()) await c.check();
+  await listed('paket'); await shot(page, 'popis_paket');
+  await choice(page).uncheck(); assert.doesNotMatch(await box(page).innerText(), /Biokovo|Formule iza/);
+  await page.evaluate(() => { useDoc(work); return deviceMenu(); }); await button(page, 'Podijeli nešifrirani JSON').click(); await listed('dijeljenje');
+  await page.evaluate(() => { useDoc(work); return consent7(work); }); await listed('pristup nastavnika');
+  await page.evaluate(() => { localStorage.removeItem('req7.' + work.id); share11(work); }); await box(page).locator('.shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11'); await listed('puna povijest');
+  await page.evaluate(() => close());
+});
 await route('rad ostaje cijel', async () => {
   if (LIST) return;
   const left = await page.evaluate(() => { const j = JSON.stringify(payload(work)); return [work.strokes.filter((s) => s.media).every((s) => (s.media.state.sheets?.length === 2 || s.media.state.vars.length > 9) && !s.media.state.closed), j.includes('73219.5')]; });

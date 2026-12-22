@@ -97,7 +97,8 @@ const Pro10=(()=>{
  const loaded=(mode,state)=>modules.get(mode)?.loaded?.(state)??true;
  const TRIM='Izostavi ono što se ne vidi na slikama';
  // For a copy of the whole work: what goes along with each figure and the choice, or null when there is nothing to say.
- function review(d,parent,cls=''){
+ // `included`: whether the collected data go along; what exists only with them is named only then.
+ function review(d,parent,cls='',included=()=>false){
    const list=figures(d),any=holders(payload(d),spare).length>0;
    // Earlier steps can carry what the latest figures do not.
    const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
@@ -106,18 +107,21 @@ const Pro10=(()=>{
      if(!holders(payload(d),()=>true).length)return null;
      el('small',NOTE,el('div','',parent,'hid10'));return {box:null,update(){},checked:false};
    }
-   const box=el('div','',parent,'hid10');el('strong','Uz slike ide i ono što se na njima ne vidi',box);
+   const box=el('div','',parent,'hid10'),head=el('strong','Uz slike ide i ono što se na njima ne vidi',box);
    const lines=list.map(f=>[f,el('small','',box)]);let c=null;
-   if(!list.length){
-     const all=new Map();
-     for(const [at,mode] of earlier)for(const q of found(mode,(at.kind==='pro10'?at:at.pro).state))all.set(q.text,Studiji.name(mode));
-     if(all.size)el('small','Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.',box);
-   }
+   const old=list.length?null:el('small','',box),there=items=>items.filter(q=>!q.data||included());
    if(any)c=pick(TRIM,box,cls);
    const note=el('small','',box);
    const update=()=>{
-     for(const [f,line] of lines)line.textContent=f.name+': '+words(f.items,c?.checked);
-     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length?'Isto vrijedi za ranije korake. ':'')+NOTE;
+     let shown=0;
+     for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length)shown++;}
+     if(old){
+       const all=new Map();
+       for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state)))all.set(q.text,Studiji.name(mode));
+       old.hidden=!all.size;old.textContent='Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.';if(all.size)shown++;
+     }
+     head.hidden=!shown;
+     note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length&&shown?'Isto vrijedi za ranije korake. ':'')+NOTE;
    };
    update();return {box:c,update,get checked(){return !!c?.checked;}};
  }

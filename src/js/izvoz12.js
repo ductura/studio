@@ -298,7 +298,7 @@ function izvoz12(d=doc){
      for(const o of told){const more=el('details','',prompts);el('summary',(o.title||'Crtež')+' · '+o.tool,more);el('pre',o.prompt||'Upit nije sačuvan.',more);}
    }
    const spare=selected.some(r=>r.hidden?.some(q=>q.cut));trim.parentElement.hidden=!spare;if(!spare)trim.checked=false;
-   for(const r of rows)if(r.extra){const cut=trim.checked&&r.check.checked,t=Pro10.words(r.hidden,cut);r.extra.textContent=cut&&r.hidden.some(q=>q.cut)?t:'Ne vidi se na slici, a ide u paket: '+t;}
+   for(const r of rows)if(r.extra){const items=r.hidden.filter(q=>!q.data||data.checked),cut=trim.checked&&r.check.checked,t=Pro10.words(items,cut);r.extra.hidden=!items.length;r.extra.textContent=cut&&items.some(q=>q.cut)?t:'Ne vidi se na slici, a ide u paket: '+t;}
    partial.hidden=!selected.some(r=>r.hidden);
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
      ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';

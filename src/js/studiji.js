@@ -166,7 +166,29 @@ const Studiji=(()=>{
   const under=items.some((v,i)=>items.slice(i+1).some(q=>(q.type===1||q.type===2)&&!q.angle&&corners(v).every(p=>inside(q,p))));
   return {past,under};
  }
+ // A1 -> [row, column] of the cells that have something.
+ const filled=q=>Object.entries(q.cells).flatMap(([a,e])=>{const v=Array.isArray(e)?e[0]:e;if(v===null)return [];const [,c,r]=/^([A-Z]+)(\d+)$/.exec(a);return [[+r-1,[...c].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)-1,v]];});
+ // Cells of the shown sheet that do not fit its picture: the same top left part as TablUredi.picture takes.
+ function outside(q){
+  const cells=filled(q),R=Math.max(-1,...cells.map(v=>v[0])),C=Math.max(-1,...cells.map(v=>v[1])),off=new Set(q.hide||[]),rows=new Set();let x=0,y=0,cols=0;
+  for(let c=0;c<=C&&cols<40;c++){const v=q.w?.[c]??80;if(x+v>800&&cols)break;x+=v;cols++;}
+  for(let r=0;r<=R&&rows.size<40;r++){if(off.has(r))continue;const v=Math.max(20,q.h?.[r]??22);if(y+v>420&&rows.size)break;rows.add(r);y+=v;}
+  return cells.some(([r,c])=>!off.has(r)&&(!rows.has(r)||c>=cols));
+ }
+ // A table that goes with its data goes whole, so these are only named (`data`: not there at all without the data). Leaving
+ // them out would change what is shown, and without the data only the picture leaves anyway. Tablica has no hidden columns.
+ function calc(s){
+  if(s.closed)return [];
+  const face=s.sheets.find(q=>q.charts?.some(g=>g.f)),shown=face||s.sheets[s.active],others=s.sheets.filter(q=>q!==shown);
+  const rows=s.sheets.reduce((n,q)=>{const full=new Set(filled(q).map(v=>v[0]));return n+(q.hide||[]).filter(r=>full.has(r)).length;},0);
+  return [others.length&&'Još '+many(others.length,'list','lista','listova')+named(others.map(q=>q.name)),
+   rows&&many(rows,'skriveni redak s podacima','skrivena retka s podacima','skrivenih redaka s podacima'),
+   s.sheets.some(q=>filled(q).some(v=>typeof v[2]==='string'&&v[2][0]==='='))&&'Formule iza prikazanih vrijednosti',
+   face?filled(face).length&&'Cijela tablica (na slici je samo grafikon)':outside(shown)&&'Ćelije koje na sliku ne stanu']
+   .map(text=>text&&{text,data:true});
+ }
  const hidden={
+  calc,
   graphic:s=>[s.pages[s.page].items.some(v=>v.fill.toLowerCase()===s.pages[s.page].bg.toLowerCase())&&['Elementi u boji podloge, koji se možda ne vide'],unseen(s).past&&['Dijelovi elemenata izvan formata papira'],unseen(s).under&&['Elementi potpuno prekriveni drugim oblikom'],s.pages.length>1&&['Još '+many(s.pages.length-1,'stranica koja se ne vidi','stranice koje se ne vide','stranica koje se ne vide')+' na slici',c=>{c.pages=[c.pages[c.page]];c.page=0;}]],
   anatomy:s=>[
    s.hide&&s.points.some(p=>p.name)&&['Nazivi skrivenih oznaka'+named(s.points.map(p=>p.name)),c=>{for(const p of c.points)p.name='';}],

@@ -128,3 +128,16 @@ test('nosači: upozorenje ne tvrdi da opterećenja sigurno nisu nacrtana', () =>
 test('zapis koji se ne da provjeriti ne ruši izvoz, nego to kaže', () => {
   const q = S.hiddenIn({ kind: 'pro10', mode: 'math', state: { racun: {} } }); assert.match(q[0].text, /nije se mogao provjeriti/); assert.equal(q[0].cut, undefined);
 });
+
+test('Tablica: drugi listovi, skriveni redci, formule i ćelije izvan slike imenuju se, samo uz uključene podatke', () => {
+  const s = first('calc'); s.sheets[0].cells = { A1: 'Grad', A2: M, A3: '=1+1' }; s.sheets[0].hide = [1]; s.sheets.push({ name: 'Biokovo', cells: { A1: 5 } }); assert.ok(Pro10.valid('calc', s));
+  const items = plain(S.hidden('calc', s));
+  assert.deepEqual(items.map((q) => q.text), ['Još 1 list: „Biokovo”', '1 skriveni redak s podacima', 'Formule iza prikazanih vrijednosti']);
+  assert.ok(items.every((q) => q.data === true && q.cut === undefined), 'samo se imenuje: bez podataka tablica ionako izlazi kao slika');
+  const long = first('calc'); for (let r = 1; r <= 60; r++) long.sheets[0].cells['A' + r] = r; long.sheets[0].cells.Z1 = 1;
+  assert.deepEqual(plain(S.hidden('calc', long).map((q) => q.text)), ['Ćelije koje na sliku ne stanu']);
+  long.sheets[0].charts = [{ k: 'col', t: '', x: '', y: '', l: '', s: [{ n: '', v: 'A1:A5' }], f: 1 }]; assert.ok(Pro10.valid('calc', long));
+  assert.deepEqual(plain(S.hidden('calc', long).map((q) => q.text)), ['Cijela tablica (na slici je samo grafikon)']);
+  assert.deepEqual(plain(S.hidden('calc', first('calc'))), [], 'prazna tablica');
+  assert.deepEqual(plain(S.hidden('calc', { closed: 1, demo: false, late: false, pic: {}, styles: [{}] })), [], 'bez podataka nema ničega skrivenog');
+});

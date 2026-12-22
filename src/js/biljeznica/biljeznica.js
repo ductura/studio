@@ -425,7 +425,7 @@ function plainCopy8(d,back,run){
   el('span','Razumijem što datoteka sadrži i želim je izvesti nešifriranu.',label);
   const data=ask?Pro10.choose(b):null;
   if(ask)el('small',Pro10.without(payload(d)),b);else Pro10.tell(d,b);
-  const extra=run?Pro10.review(d,b):null;if(extra?.box)extra.box.onchange=extra.update;
+  const extra=run?Pro10.review(d,b,'',()=>!!data?.checked):null;if(extra?.box)extra.box.onchange=extra.update;if(data&&extra)data.onchange=extra.update;
   const go=btn('Izvezi nešifriranu kopiju',()=>{if(run)run(!data||data.checked,!!extra?.checked);else{close();backup(d);}},'minor',b);go.disabled=true;
   yes.onchange=()=>{go.disabled=!yes.checked;};
   btn('Natrag',back||close,'primary',b);

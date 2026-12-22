@@ -265,7 +265,7 @@ function share11(d=doc){
        const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,{data:data.checked,trim});
        el('small',Pro10.outcome(payload(d),included),controls);
      }
-     const extra=Pro10.review(d,controls,'shCheck11');
+     const extra=Pro10.review(d,controls,'shCheck11',()=>included);
      if(extra?.box){extra.box.checked=trim;extra.update();extra.box.onchange=()=>open(3,{data:included,trim:extra.box.checked});}
      screen.replaceChildren();
      const page=el('div','',screen,'shReview11');
