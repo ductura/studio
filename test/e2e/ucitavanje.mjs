@@ -22,7 +22,7 @@ const lazyScripts = (page) => page.evaluate(() => [...document.scripts].map((s) 
 // Every card must open its own studio from a cold session, in both distributions.
 const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
-  circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
+  circuit: 'signali', beams: 'nosaci', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
 };
 const families = [...new Set(Object.values(studioFamilies))];
