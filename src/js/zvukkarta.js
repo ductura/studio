@@ -80,6 +80,14 @@ const ZvukKarta=(()=>{
      while(q<m-p&&equal(oldC,a[a.length-1-q],newC,b[b.length-1-q])){q++;keep.push([b[b.length-q],a[a.length-q]]);}
      return {keep,fresh:b.slice(p,b.length-q)};
    }
+   const state=()=>({c:chars.slice(0,len),t:times.slice(0,len)});
+   // Zapis za vraćanje kad se s izmjenom na mjestu pos (dodano n znakova) promijenilo i vrijeme znakova oko nje.
+   function remember(kind,was,pos,n){
+     let lo=0,tail=0;const all=was.c.length;
+     while(lo<pos&&Object.is(was.t[lo],times[lo]))lo++;
+     while(tail<len-pos-n&&Object.is(was.t[all-1-tail],times[len-1-tail]))tail++;
+     log.push({kind,pos:lo,add:len-tail-lo,chars:was.c.slice(lo,all-tail),times:was.t.slice(lo,all-tail)});
+   }
    // Stanje od ranije koje je jednako tekstu nakon izmjene (Poništi/Ponovi): unatrag kroz zapis, na kopiji.
    function restore(target){
      const back={c:chars.slice(0,len),t:times.slice(0,len)};
@@ -138,15 +146,13 @@ const ZvukKarta=(()=>{
      const t=new Float64Array(add.length).fill(NONE);
      const own=['example','import'].includes(e.kind)?NONE:e.at;let whole=null;
      const removed={kind:e.kind,pos:e.pos,add:add.length,chars:chars.slice(e.pos,e.pos+e.del),times:times.slice(e.pos,e.pos+e.del)};
+     if(e.kind==='undo'||e.kind==='redo'){// i kad je „Poništi” samo obrisalo znak: vremena izvan izmjene mogu biti druga
+       const target=new Uint16Array(len-e.del+add.length);
+       target.set(chars.subarray(0,e.pos));target.set(add,e.pos);target.set(chars.subarray(e.pos+e.del,len),e.pos+add.length);
+       const old=restore(target);
+       if(old){const before=state();splice(e.pos,e.del,add,t);times.set(old,0);remember(e.kind,before,e.pos,add.length);return;}
+     }
      if(add.length){
-       if(e.kind==='undo'||e.kind==='redo'){
-         const target=new Uint16Array(len-e.del+add.length);
-         target.set(chars.subarray(0,e.pos));target.set(add,e.pos);target.set(chars.subarray(e.pos+e.del,len),e.pos+add.length);
-         const old=restore(target);
-         if(old){// cijelo ranije stanje, i izvan same izmjene
-           splice(e.pos,e.del,add,t);times.set(old,0);log.push(removed);return;
-         }
-       }
        // Razlika smije početi ili završiti usred oznake (<p> → <h1>), pa se obje strane šire do ruba oznake.
        const from=tagStart(e.pos),lead=chars.slice(from,e.pos);
        let to=e.pos+e.del,inside=false;
@@ -162,18 +168,13 @@ const ZvukKarta=(()=>{
        // Razlika 1200 → 1250 je jedan znak, a zalijepljena je cijela vrijednost: vrijeme lijepljenja ima cijela riječ.
        if(e.kind==='paste'&&!was&&fresh.length)whole=[from+fresh[0],from+fresh.at(-1)];
      }
-     const before=whole&&times.slice(0,len);
+     const before=whole&&state();
      splice(e.pos,e.del,add,t);
      if(whole){
        const solid=i=>i>=0&&i<len&&chars[i]!==LT&&chars[i]!==GT&&chars[i]>32&&chars[i]!==160,letter=i=>/[\p{L}\p{N}]/u.test(String.fromCharCode(chars[i]));
        let [a,b]=whole;if(letter(a))while(solid(a-1))a--;if(letter(b))while(solid(b+1))b++;
-       if(a<whole[0]||b>whole[1]){
-         times.fill(own,a,whole[0]);times.fill(own,whole[1]+1,b+1);
-         // Zapis za vraćanje pamti i vremena izvan same razlike.
-         const lo=Math.min(a,e.pos),hi=Math.max(b+1,e.pos+add.length),end=hi-add.length+e.del;
-         const old=new Uint16Array(end-lo);old.set(chars.subarray(lo,e.pos));old.set(removed.chars,e.pos-lo);old.set(chars.subarray(e.pos+add.length,hi),e.pos-lo+e.del);
-         log.push({kind:e.kind,pos:lo,add:hi-lo,chars:old,times:before.slice(lo,end)});return;
-       }
+       times.fill(own,a,whole[0]);times.fill(own,whole[1]+1,b+1);
+       remember(e.kind,before,e.pos,add.length);return;
      }
      log.push(removed);
    }

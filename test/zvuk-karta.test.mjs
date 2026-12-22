@@ -185,3 +185,10 @@ test('zalijepljena vrijednost koja dijeli znakove sa starom ima vrijeme lijeplje
   assert.deepEqual(pisi([...start, [90000, '<p>cijena 1250 kn</p>']]), { cijena: 1000, 1250: 1700, kn: 2200 }, 'ispravak znamenke tipkanjem ne seli riječ');
   assert.deepEqual(pisi([...start, [90000, '<p>cijena, novo 1200 kn</p>', 'paste']]), { 'cijena,': 1000, novo: 90000, 1200: 1700, kn: 2200 }, 'zalijepljeno iza riječi');
 });
+test('poništi pa ponovi lijepljenje: riječ opet ima vrijeme lijepljenja, i nakon više krugova', () => {
+  for (const [prije, poslije] of [['1200', '1250'], ['120', '1250'], ['1250', '120'], ['predavanje', 'predavaonica']]) {
+    const start = tipkaj(1000, '<p>', prije, ' kn</p>'), a = `<p>${prije} kn</p>`, b = `<p>${poslije} kn</p>`;
+    const krug = [...start, [90000, b, 'paste'], [91000, a, 'undo'], [92000, b, 'redo'], [93000, a, 'undo'], [94000, b, 'redo'], [95000, a, 'undo']];
+    for (let n = 1; n <= 6; n++) assert.equal(pisi(krug.slice(0, start.length + n))[n % 2 ? poslije : prije], n % 2 ? (poslije === '120' ? 1000 : 90000) : 1000, `${prije} → ${poslije}, ${n}`);
+  }
+});
