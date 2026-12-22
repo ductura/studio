@@ -148,6 +148,12 @@ const TablJezgra=(()=>{
   }
   return inside(a)&&(!b||inside(b))?{...q,a,b}:null;
  });
+ // Many rows removed at once, in one pass over the formula: before[i] is how many of the rows above row i are removed.
+ const drop=(f,own,target,before)=>rewrite(f,q=>{
+  if((q.s??own).toLowerCase()!==target.toLowerCase()||q.k==='cols')return q;
+  const a=[...q.a],b=q.b&&[...q.b],lo=b&&a[0]>b[0]?b:a,hi=lo===a?b||a:a,gone=i=>before[Math.min(i,before.length-1)],first=lo[0],last=hi[0],from=first-gone(first),end=last+1-gone(last+1);
+  if(from===end)return null;if(from===first&&end-1===last)return q;lo[0]=from;if(hi!==lo)hi[0]=end-1;return {...q,a,b};
+ });
  // A block [r1,c1,r2,c2] of sheet `from` was cut and pasted dr, dc away on sheet `to`: references into the block follow it.
  const follow=(f,own,from,block,dr,dc,to)=>rewrite(f,q=>{
   const [r1,c1,r2,c2]=box(q);if((q.s??own)!==from||r1<block[0]||c1<block[1]||r2>block[2]||c2>block[3])return q;
@@ -462,7 +468,7 @@ const TablJezgra=(()=>{
  function spread(x,c,pick){const a=scalar(pick(1)),b=scalar(pick(2));return table(x,[c,a,b].filter(isGrid),(i,j)=>{const q=cell(c,i,j);if(isErr(q))return q;try{return cell(bool(q)?a:b,i,j)??0;}catch(e){if(isErr(e))return e;throw e;}});}
  function rescue(n,x,bad){const v=scalar(ev(n[0],x));if(!isGrid(v))return bad(v)?ev(n[1],x)??0:v;const e=scalar(ev(n[1],x));return table(x,[v],(i,j)=>{const q=v.at(i,j);return bad(q)?cell(e,i,j)??0:q;});}
 
- return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,follow,renameSheet,
+ return {LIMITS,WORK,spend,MAXR,MAXC,ERR,CODES,XlError,FormulaError,isErr,FN,define,colName,colIndex,addr,parseAddr,readRef,writeRef,quoteSheet,box,lex,print,toFile,toUi,parse,usesUnknown,rewrite,shift,adjust,drop,follow,renameSheet,
   fromYmd,toYmd,weekday,toNumber,readDate,scalarNumber,general,num,str,bool,order,same,add,power,round,Area,Arr,isGrid,scalar,each,lift,ev,numbers,list,total,cell,table,rawOf,filteredRows,region,Model};
 })();
 if(typeof module!=='undefined')module.exports=TablJezgra;

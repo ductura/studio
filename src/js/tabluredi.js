@@ -308,11 +308,10 @@ const TablUredi=(()=>{
  }
  // Removes the visible rows from r1 to r2. Returns {gone, kept}: how many were removed and how many hidden rows stayed.
  function removeRows(s,si,r1,r2){
-  const q=s.sheets[si],list=visible(s,si,r1,r2),gone=new Set(list),runs=[];if(!list.length)stop(HIDDEN);
-  for(let i=list.length-1;i>=0;i--)if(runs.length&&runs.at(-1)[0]===list[i]+1){runs.at(-1)[0]--;runs.at(-1)[1]--;}else runs.push([list[i],-1]);
+  const q=s.sheets[si],list=visible(s,si,r1,r2),gone=new Set(list);if(!list.length)stop(HIDDEN);
   const before=new Int32Array(L.rows+1);for(let i=0;i<L.rows;i++)before[i+1]=before[i]+ +gone.has(i);
   const edge=i=>i-before[i];
-  remap(s,si,0,i=>gone.has(i)?-1:edge(i),edge,edge,(f,own)=>runs.reduce((t,[at,n])=>J.adjust(t,own,q.name,0,at,n),f));
+  remap(s,si,0,i=>gone.has(i)?-1:edge(i),edge,edge,(f,own)=>J.drop(f,own,q.name,before));
   return {gone:list.length,kept:r2-r1+1-list.length};
  }
  function size(s,si,axis,list,px){const q=s.sheets[si],k=axis?'w':'h',o=q[k]||={};for(const i of list)if(px)o[i]=Math.round(Math.max(axis?24:16,Math.min(axis?600:400,px)));else delete o[i];if(!Object.keys(o).length)delete q[k];}

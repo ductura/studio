@@ -134,3 +134,21 @@ test('„Zbroji” preko skrivenih redaka piše SUBTOTAL koji daje isti zbroj ka
   U.hideRows(s, 0, 5, 5); assert.equal(sum('B2:B6'), '=SUBTOTAL(109;B2:B6)'); assert.equal(calc(sum('B2:B6')), 4);
   U.unfilter(s, 0); assert.equal(sum('B2:B6'), '=SUBTOTAL(109;B2:B6)'); U.showRows(s, 0); assert.equal(sum('B2:B6'), '=SUM(B2:B6)');
 });
+
+test('uklanjanje mnogo razbacanih redaka daje isto što i uklanjanje jednog po jednog, i to brzo', () => {
+  // Formule koje čitaju pojedine retke, raspone preko uklonjenih, cijeli stupac, drugi list i nazive.
+  const make = () => {
+    const s = U.blank(), cells = s.sheets[0].cells;
+    for (let r = 1; r <= 40; r++) { cells['A' + r] = r; cells['B' + r] = '=A' + r + '*2+A' + (r % 7 + 1); cells['C' + r] = '=SUM(A' + Math.max(1, r - 3) + ':A' + r + ')+SUM($A$2:$A$3)+SUM(A:A)+SUM(4:5)'; }
+    Object.assign(s.sheets[0], { hide: [1, 2, 6, 9, 11, 12, 13, 20, 38], h: { 3: 40, 9: 50 }, merge: ['D2:D8', 'D12:E14'], fr: [5, 1] });
+    s.sheets.push({ name: 'Drugi', cells: { A1: '=SUM(List1!A2:A30)', A2: '=List1!A4', A3: '=List1!A2', A4: '=Zbroj', A5: '=A2' } }); s.names = { Zbroj: 'SUM(List1!A3:A9)' }; return U.tidy(s);
+  };
+  const fast = make(), slow = make(), off = new Set(slow.sheets[0].hide);
+  U.removeRows(fast, 0, 1, 34); for (let r = 34; r >= 1; r--) if (!off.has(r)) U.lines(slow, 0, 0, r, -1);
+  assert.deepEqual(plain(fast), plain(slow));
+  // 20.000 popunjenih ćelija, svaki drugi redak skriven.
+  const s = U.blank(), hide = [];
+  for (let r = 1; r <= 10000; r++) { s.sheets[0].cells['A' + r] = r; s.sheets[0].cells['B' + r] = '=A' + r + '*2'; if (r % 2 === 0) hide.push(r - 1); }
+  s.sheets[0].hide = hide; const from = performance.now(), got = U.removeRows(s, 0, 0, 9999), took = performance.now() - from;
+  assert.deepEqual(plain(got), { gone: 5000, kept: 5000 }); assert.equal(raw(s, 'B2'), '=A2*2'); assert.equal(raw(s, 'A2'), 4); assert.ok(took < 3000, took + ' ms');
+});
