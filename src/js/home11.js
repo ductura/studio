@@ -235,7 +235,7 @@ function cover11(host,d,wide=false){
      c.onlostpointercapture=c.onpointerup=c.onpointercancel=e=>{if(drag?.[4]===e.pointerId)drag=null;};
      return;
    }
-   host.appendChild(canvas10(m.mode,m.state,wide?960:600));return;
+   host.appendChild(canvas10(m.mode,m.state,wide?960:600,m.ai));return;
  }
  if(d.board?.length){
    warmBoard(d.board,true).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;

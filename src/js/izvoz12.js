@@ -46,7 +46,7 @@ const Izvoz12=(()=>{
  // The figure as it leaves: without collected data and, if chosen, without what the picture does not show.
  async function leaving(m,cut,trim){if(cut)m=await Pro10.withoutData(m);return trim&&m.kind==='pro10'?Pro10.withoutHidden(m):m;}
  // A card for a drawing that fails must not leave in a package as if it were the drawing.
- function redrawn(mode,state){const cv=canvas10(mode,state);if(cv.failed)throw Error('crtež');return cv.toDataURL('image/png');}
+ function redrawn(mode,state,ai){const cv=canvas10(mode,state,1200,ai);if(cv.failed)throw Error('crtež');return cv.toDataURL('image/png');}
  async function mediaShot(m){
    if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);
    const stamp=Media.stamp(m,0);await Media.load({strokes:[stamp]});
@@ -140,7 +140,7 @@ const Izvoz12=(()=>{
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
      const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
-     const files=codeFiles(media),own=Board.sheetOrigins(list);
+     const files=codeFiles(media),own=Board.fill(d,Board.sheetOrigins(list))||[];
      if(files){
        const bare=media.kind==='pro10'?[files[media.state.i]]:files;
        add('Skice, modeli i kôd','code','Kôd · '+files.map(f=>f.name).join(', '),
@@ -203,7 +203,7 @@ const Izvoz12=(()=>{
            // Drawn as on the board, so the same figure on a sheet and on the board stays two different blocks.
            const data={source:source(shown),...told(ai)},g=model?await geometry(shown):null;if(g)data.geometry=g;
            if(shown!==m)await Pro10.ready(m.mode,shown.state);
-           return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m?redrawn(m.mode,shown.state):p.src)]};
+           return {kind:model?'model':'image',title:mark(name10(p.pro.mode)+(model?' · model':' · platno')+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',shown!==m||ai?redrawn(m.mode,shown.state,ai):p.src)]};
          },ops(id),ai);
          rows.at(-1).data=Pro10.held(m.mode,m.state);rows.at(-1).hidden=Studiji.hiddenIn(m);carried(m.mode,m.state);
          const note=Pro10.notice(m.mode,m.state);if(note)rows.at(-1).note=note;

@@ -40,6 +40,7 @@ const SHELL = [
   'js/dxf.js',
   'js/crtezzapis.js',
   'js/crtezraspored.js',
+  'js/crtezstudio.js',
   'js/crtezai.js',
   'js/dxfuvoz.js',
   'js/stl.js',

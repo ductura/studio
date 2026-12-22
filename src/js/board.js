@@ -53,6 +53,16 @@ const Board=(()=>{
    for(const s of strokes)for(const o of s.media?.ai||[])if(!map.get(o.id)?.prompt)map.set(o.id,o);
    return [...map.values()];
  }
+ // Zapisi iz prikaza studija nose upit samo na prvom koraku; ovdje im se vraća iz platna ili skica istog rada.
+ function fill(d,list){
+   if(!list?.length)return null;
+   const board=promptMap(d.board);
+   return list.map(o=>{
+     if(o.prompt)return o;
+     const row=board.has(o.id)&&o.title?null:(d.strokes||[]).flatMap(s=>s.media?.ai||[]).find(q=>q.id===o.id&&q.prompt),prompt=row?.prompt||board.get(o.id),title=o.title||row?.title;
+     return {...o,...(prompt?{prompt}:{}),...(title?{title}:{})};
+   });
+ }
  // Slika smije nositi najviše 40 zapisa (Media.validate); višak se spaja u zadnji.
  const fit=list=>list.length>40?[...list.slice(0,39),mergeOrigin(list.slice(39),list[39].id)]:list;
  // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
@@ -210,7 +220,7 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,fill,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
@@ -316,11 +326,11 @@ function sampleBoard(){
  return d;
 }
 // The preview is frozen for replay. A second edit creates a new board event.
-async function addProBoard10(d,canvas,mode,state,boardId=''){
+async function addProBoard10(d,canvas,mode,state,boardId='',told=null){
  const log=d.board||[],live=Board.visible(log),old=live.get(boardId);
  if(!Pro10.valid(mode,state))throw Error('studio');
  const pos=old||Board.place(live);
- const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:{})};
+ const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:told?.length?{ai:told.length>1?Board.mergeOrigin(told,told[0].id):told[0]}:{})};
  const id=old?boardId:crypto.randomUUID?.()||String(Math.random());
  const entry={id,op:'add',at:Date.now(),item,...(old?{history:'edit'}:{})};
  Board.check([entry]);

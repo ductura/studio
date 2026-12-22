@@ -199,7 +199,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  }
  const editPro=button(brush,'Uredi u studiju','studios',()=>{
    const p=Board.visible(log).get(focus);
-   if(p?.pro)openPro10(p.pro.mode,d,structuredClone(p.pro.state),focus);
+   if(p?.pro)openPro10(p.pro.mode,d,structuredClone(p.pro.state),focus,p.ai?Board.withPrompt(log,new Map([[focus,p]])):null);
  },'iconOnly');
  button(brush,'Reproduciraj objekt','wave',()=>follow(focus,true),'iconOnly');
  const editText=button(brush,'Uredi tekst','letters',()=>{

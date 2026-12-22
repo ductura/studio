@@ -232,7 +232,7 @@ function tree11(d=doc,mode=''){
       if(!strokes.length)return blank(view,'Bez skice');
       const last=strokes.at(-1)?.media;
       if(last?.kind==='pro10'&&strokes.every(s=>s.media?.kind==='pro10')){
-        if(view.isConnected&&!(compact&&smallModel(view,last.mode,last.state)))art(view,canvas10(last.mode,last.state,1150));return;
+        if(view.isConnected&&!(compact&&smallModel(view,last.mode,last.state)))art(view,canvas10(last.mode,last.state,1150,last.ai));return;
       }
       await Media.load({strokes});if(view.isConnected)art(view,sketchCanvas(strokes,0,1150));return;
     }
