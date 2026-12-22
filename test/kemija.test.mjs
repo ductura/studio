@@ -107,6 +107,20 @@ test('titracija i pH: točni korijeni bilance naboja (mpmath) za slabe kiseline 
   for (const q of ref.strong) assert.equal(value(calc('jaka', { c: Number(q.c) })), F.fixed(q.pH), 'HCl ' + q.c);
 });
 
+test('pH otopina i pufera: točni korijeni bilance naboja (mpmath), i kad je pufer potrošen', () => {
+  for (const q of ref.weak) assert.equal(value(calc('slaba', { t: q.t, c: q.c, n: q.pk.length - 1, ...Object.fromEntries(q.pk.map((x, i) => ['p' + (i + 1), x])) })), F.fixed(q.pH), JSON.stringify(q));
+  for (const q of ref.buffer) assert.equal(value(calc('pufer', q)), F.fixed(q.pH), JSON.stringify(q));
+  // Harris, primjer s puferom tris: 12,43 g tris i 4,67 g tris-hidroklorida u 1 L, pKa 8,07, pH 8,61; uz 12,0 mL HCl 1,00 mol/L pH 8,41.
+  const tris = { p: 8.07, ca: 2 * 4.67 / 157.596, Va: 500, cb: 2 * 12.43 / 121.135, Vb: 500 };
+  assert.equal(value(calc('pufer', { ...tris, t: 0 })), '8,61'); assert.equal(value(calc('pufer', { ...tris, t: 1, m: 12 })), '8,41');
+});
+
+test('atomske mase: cijela tablica prema paketu periodictable', () => {
+  let n = 0;
+  for (const [e, m] of Object.entries(ref.masses)) if (F.MASS[e]) { n++; near(F.MASS[e], m, Math.max(m * 2e-4, 0.0011), e); }
+  assert.ok(n >= 80, String(n));
+});
+
 test('titracija: točke ekvivalencije i indikatori iz udžbenika', () => {
   const one = (t, pk) => O.titrate({ t, pk, c: 0.1, V: 25, ct: 0.1 });
   const a = one(1, [4.756]), b = one(3, [9.25]), c = one(1, [2.16, 7.21, 12.32]);
