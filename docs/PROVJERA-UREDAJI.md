@@ -89,7 +89,7 @@ Po sustavima:
 
 Ručni alat za provjeru da preuređenje CSS-a nije promijenilo izgled. Nije dio `npm run test:e2e` ni CI-ja.
 
-1. Prije promjene: `npm run snimci -- --snimi /tmp/prije` (gradi aplikaciju i snima početnu, bilježnicu, platno, svih 12 studija te dijaloge Postavke, Izvoz i Privatnost na širinama 320, 768, 1024 i 1366 px).
+1. Prije promjene: `npm run snimci -- --snimi /tmp/prije` (gradi aplikaciju i snima početnu, bilježnicu, platno, svih 13 studija te dijaloge Postavke, Izvoz i Privatnost na širinama 320, 768, 1024 i 1366 px).
 2. Napravi promjenu, pa: `npm run snimci -- --snimi /tmp/poslije`.
 3. Usporedi: `node test/e2e/snimci.mjs --usporedi /tmp/prije /tmp/poslije`. Izvještaj navodi broj i postotak različitih piksela po slici; izlaz je 1 ako neka slika prelazi prag.
 
