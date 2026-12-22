@@ -27,6 +27,12 @@ async function fits(page, what) {
   });
   assert.deepEqual(bad, [], what);
 }
+// Zip koji piše WordFile: bez sažimanja, pa se dijelovi čitaju izravno.
+function unzip(b) {
+  const out = {};
+  for (let i = 0; b.readUInt32LE(i) === 0x04034b50;) { const size = b.readUInt32LE(i + 18), name = b.readUInt16LE(i + 26), start = i + 30 + name + b.readUInt16LE(i + 28); out[b.toString('utf8', i + 30, i + 30 + name)] = b.subarray(start, start + size); i = start + size; }
+  return out;
+}
 const CASES = [
   { kind: 'Električna shema', mode: 'circuit', studio: 'Elektrotehnika', answer: krugovi.mjesovito, results: /V1: 12 V, 51,72 mA/, title: 'Izmišljeni krug',
     broken: krugovi.serija.replace(/"do": "0"(?![\s\S]*"do": "0")/, '"do": "D"'), why: /samo jedan priključak/ },
@@ -105,6 +111,57 @@ for (const [width, height] of SIZES) {
     return doc.strokes.filter((s) => s.media?.ai).map((s) => Board.fill(doc, s.media.ai)[0].prompt.length > 100);
   });
   assert.ok(kept.length >= 8 && kept.every(Boolean), at + ' nakon ponovnog učitavanja');
+
+  // Word: tekst rada i slika svake sheme, s oznakom u samoj slici, ispod granice od 2 MB.
+  await page.evaluate(() => { doc.body = '<p>Izmišljeni tekst uz sheme.</p>'; doc.edits = [Draft.delta('', doc.body, Date.now(), 'type')]; storeDoc(doc); useDoc(doc, 'ink'); transfer([]); });
+  const picks = page.locator('.exportDrawings input[type=checkbox]');
+  await picks.first().waitFor(); assert.equal(await picks.count(), CASES.length, at + ' dvije skice za Word');
+  for (let i = 0; i < CASES.length; i++) await picks.nth(i).check();
+  const [docx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi DOCX' }).click()]);
+  assert.match(docx.suggestedFilename(), /\.docx$/);
+  const parts = unzip(readFileSync(await docx.path()));
+  assert.match(parts['word/document.xml'].toString(), /Izmišljeni tekst uz sheme\./);
+  assert.equal(parts['word/document.xml'].toString().split('<w:drawing>').length - 1, CASES.length);
+  for (let i = 0; i < CASES.length; i++) {
+    const png = parts[`word/media/skica${i + 1}.png`]; assert.ok(png, at + ' slika u Wordu');
+    // Slika u datoteci je ona lista: ista kao skica s oznakom, a različita od skice bez nje.
+    const same = await page.evaluate(([i, data]) => {
+      const n = Papers.ids(doc)[i], list = Papers.strokes(doc, n), url = (rows) => sketchCanvas(rows, 1, 1500).toDataURL('image/png').split(',')[1];
+      return [url(list) === data, url(list.map((s) => ({ ...s, media: { ...s.media, ai: undefined } }))) === data, list.at(-1).media.ai[0].tool];
+    }, [i, png.toString('base64')]);
+    assert.deepEqual(same, [true, false, 'Izmišljeni alat'], at + ' slika ' + (i + 1));
+  }
+  await page.evaluate(() => close());
+
+  // Šifrirana kopija: izvoz kroz sučelje, uvoz u praznom pregledniku, ista shema, oznaka, upit i studiji koji je otvaraju.
+  const snapshot = () => [...Papers.ids(doc).map((n) => Papers.strokes(doc, n)).map((list) => list.map((q) => q.media && { mode: q.media.mode, op: q.media.op, state: q.media.state, ai: q.media.ai })),
+    Board.withPrompt(doc.board, Board.visible(doc.board)).map((o) => [o.tool, o.prompt])];
+  const before = JSON.stringify(await page.evaluate(snapshot));
+  await page.evaluate(() => lockedCopy8(doc));
+  const show = page.getByRole('button', { name: 'Prikaži kod' }); await show.waitFor();
+  await page.waitForFunction(() => ![...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Izvezi šifriranu kopiju').disabled, null, { timeout: 30000 });
+  await show.click(); const code = await page.locator('.secret8').textContent();
+  const [copy] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Izvezi šifriranu kopiju' }).click()]);
+  const path = join(out, `crtezi-${at}.dkopija`); await copy.saveAs(path);
+  assert.ok(!readFileSync(path).includes('Izmišljeni'), 'kopija je šifrirana');
+  const other = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+  const next = await other.newPage(); next.on('pageerror', (e) => { throw e; });
+  next.on('request', (r) => { if (/^(https?|wss?):/.test(r.url())) net.push(r.url()); });
+  await next.goto(file); await next.evaluate(() => localStorage.setItem('ductura.studio.ux13', '{"start":true}')); await next.reload(); await ready(next);
+  await next.evaluate(() => receive7());
+  await next.getByLabel('Šifrirana datoteka').setInputFiles(path); await next.getByLabel('Kod prijenosa').fill(code);
+  await next.getByRole('button', { name: 'Otvori na ovom uređaju' }).click();
+  const take = next.getByRole('button', { name: 'Uvezi na uređaj' }); await take.waitFor({ timeout: 30000 }); await take.click();
+  await next.waitForFunction(() => doc.board?.length && doc.strokes.length, null, { timeout: 20000 });
+  assert.equal(JSON.stringify(await next.evaluate(snapshot)), before, at + ' isto nakon uvoza');
+  for (const c of CASES) {
+    await next.evaluate((m) => { close(); const n = Papers.ids(doc).find((k) => Papers.strokes(doc, k).some((q) => q.media?.mode === m)); paperID = n; return openPro10(m, doc); }, c.mode);
+    await next.locator('.proAiKey').waitFor({ timeout: 15000 }); await next.locator('.proAiKey').click();
+    assert.match(await next.locator('.proAi').innerText(), /Alat: Izmišljeni alat/);
+    await next.locator('.proAi summary').click(); assert.match(await next.locator('.proAi pre').innerText(), new RegExp('Izmišljeni zadatak za ' + c.mode), at + ' upit nakon uvoza');
+    await settle(next); await next.screenshot({ path: join(out, `crtezi-uvoz-${c.mode}-${at}.png`) });
+  }
+  await other.close();
 
   // Paket: prikaz iz studija nosi oznaku u nazivu i upit u podacima, a student to vidi prije spremanja.
   await page.evaluate(() => izvoz12(doc));
