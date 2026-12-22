@@ -33,6 +33,14 @@ const Board=(()=>{
  }
  // Zapis podrijetla za sliku, skicu ili paket: svaki uz upit koji je Studio složio.
  const withPrompt=(log,items)=>origins(items).map(({origin:o})=>{const prompt=o.prompt||promptOf(log,o.id);return {...o,...(prompt?{prompt}:{})};});
+ // Zapisi iz prikaza studija nose upit samo na prvom koraku; ovdje im se vraća iz platna ili skica istog rada.
+ function fill(d,list){
+   return list?.length?list.map(o=>{
+     if(o.prompt)return o;
+     const row=promptOf(d.board,o.id)?null:(d.strokes||[]).flatMap(s=>s.media?.ai||[]).find(q=>q.id===o.id&&q.prompt),prompt=row?.prompt||promptOf(d.board,o.id),title=o.title||row?.title;
+     return {...o,...(prompt?{prompt}:{}),...(title?{title}:{})};
+   }):null;
+ }
  // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
  function prompts(d){
    const ids=new Set(),add=o=>{if(o?.prompt)ids.add(o.id);};
@@ -172,7 +180,7 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {linked,origin,originText,origins,notes,promptOf,mergeOrigin,withPrompt,fill,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
@@ -270,11 +278,11 @@ function sampleBoard(){
  return d;
 }
 // The preview is frozen for replay. A second edit creates a new board event.
-async function addProBoard10(d,canvas,mode,state,boardId=''){
+async function addProBoard10(d,canvas,mode,state,boardId='',told=null){
  const log=d.board||[],live=Board.visible(log),old=live.get(boardId);
  if(!Pro10.valid(mode,state))throw Error('studio');
  const pos=old||Board.place(live);
- const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:{})};
+ const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:told?.length?{ai:told.length>1?Board.mergeOrigin(told,told[0].id):told[0]}:{})};
  const id=old?boardId:crypto.randomUUID?.()||String(Math.random());
  const entry={id,op:'add',at:Date.now(),item,...(old?{history:'edit'}:{})};
  Board.check([entry]);

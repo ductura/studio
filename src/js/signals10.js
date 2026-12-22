@@ -834,7 +834,8 @@ function click(delay,accent){
    stop(false);if(audio)audio.close().catch(()=>{});
  };
 }
-const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC};
+// route i solve koristi i crtež uz AI alat: isti vodiči i isti proračun kao u studiju.
+const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC,route:wire,solve};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
 // The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
 Studiji.program('circuit',cProgram);

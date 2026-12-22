@@ -91,3 +91,60 @@ export const neispravni = [
   ['predug unos', 'a'.repeat(40001), 'dijagram-toka', /predug/],
   ['duboko gniježđenje', '{"ductura":' + '['.repeat(5000), 'dijagram-toka', /ugniježđenih/],
 ];
+
+// Dio 2: električna shema i nosač. Zadaci i vrijednosti su izmišljeni.
+const krug = (elementi) => JSON.stringify({ ductura: 'crtez-1', vrsta: 'elektricna-shema', naslov: 'Izmišljeni krug', elementi }, null, 2);
+const e = (id, vrsta, iznos, od, na) => vrsta === 'sklopka' ? { id, vrsta, stanje: iznos, od, do: na } : { id, vrsta, iznos, od, do: na };
+const nosac = (cvorovi, stapovi, opterecenja) => JSON.stringify({ ductura: 'crtez-1', vrsta: 'shema-nosaca', naslov: 'Izmišljeni nosač', cvorovi, stapovi, opterecenja }, null, 2);
+const c = (id, x, y, oslonac, more) => ({ id, x, y, ...(oslonac ? { oslonac } : {}), ...more });
+const s = (od, na, presjek) => ({ od, do: na, ...(presjek ? { presjek } : {}) });
+
+export const krugovi = {
+  serija: krug([e('V1', 'izvor', 9, 'A', '0'), e('R1', 'otpornik', 100, 'A', 'B'), e('R2', 'otpornik', 200, 'B', '0')]),
+  mjesovito: krug([e('V1', 'izvor', 12, 'A', '0'), e('R1', 'otpornik', 100, 'A', 'B'), e('R2', 'otpornik', 220, 'B', '0'), e('R3', 'otpornik', 330, 'B', '0')]),
+  most: krug([e('V1', 'izvor', 10, 'A', '0'), e('R1', 'otpornik', 100, 'A', 'B'), e('R2', 'otpornik', 200, 'B', '0'), e('R3', 'otpornik', 300, 'A', 'C'), e('R4', 'otpornik', 400, 'C', '0'), e('R5', 'otpornik', 500, 'B', 'C')]),
+  dvaIzvora: krug([e('V1', 'izvor', 12, 'A', '0'), e('V2', 'izvor', 6, 'C', '0'), e('R1', 'otpornik', 100, 'A', 'B'), e('R2', 'otpornik', 100, 'C', 'B'), e('R3', 'otpornik', 50, 'B', '0')]),
+  sklopka: krug([e('S1', 'sklopka', 'zatvorena', 'A', 'B'), e('Izvor', 'izvor', '9', 'A', 0), e('L1', 'zaruljica', 220, 'B', 0), e('C1', 'kondenzator', 0.000001, 'B', 0)]),
+  strujni: krug([e('V1', 'izvor', 5, 'A', '0'), e('R1', 'otpornik', 100, 'A', '0'), e('I1', 'strujni-izvor', 0.02, 'B', '0'), e('R2', 'otpornik', 50, 'B', '0')]),
+};
+export const nosaci = {
+  prosta: nosac([c('A', 0, 0, 'nepomicni'), c('F', 2, 0), c('B', 6, 0, 'pomicni')], [s('A', 'F'), s('B', 'F')],
+    [{ vrsta: 'kontinuirano', od: 'A', do: 'F', iznos: 10 }, { vrsta: 'kontinuirano', od: 'B', do: 'F', iznos: 10 }, { vrsta: 'sila', cvor: 'F', iznos: 12, smjer: 'dolje' }]),
+  konzola: nosac([c('A', 0, 0, 'uklijesteno'), c('B', 3, 0)], [s('B', 'A', 'IPE 200')], [{ vrsta: 'kontinuirano', od: 'A', do: 'B', iznos: 9, iznosKraj: 0 }]),
+  gerber: nosac([c('A', 0, 0, 'nepomicni'), c('B', 5, 0, 'pomicni'), c('G', 6.5, 0, null, { zglob: true }), c('F', 8.5, 0), c('C', 10.5, 0, 'pomicni')], [s('A', 'B'), s('B', 'G'), s('G', 'F'), s('F', 'C')],
+    [{ vrsta: 'sila', cvor: 'F', iznos: 24, smjer: 'dolje' }]),
+  moment: nosac([c('A', 0, 0, 'nepomicni'), c('B', 4, 0, 'pomicni')], [s('A', 'B')], [{ vrsta: 'moment', cvor: 'B', iznos: 8 }]),
+};
+const k = JSON.parse(krugovi.serija), n = JSON.parse(nosaci.prosta);
+const put2 = (o, fn) => { const q = structuredClone(o); fn(q); return JSON.stringify(q); };
+// [naziv, vrsta, tekst, poruka]; prvi dio odbija čitač, drugi proračun studija.
+export const neispravneSheme = [
+  ['jedinica u iznosu', 'elektricna-shema', put2(k, (q) => { q.elementi[1].iznos = '100 Ω'; }), /broj bez jedinice/],
+  ['decimalni zarez', 'elektricna-shema', put2(k, (q) => { q.elementi[1].iznos = '2,5'; }), /decimalnom točkom/],
+  ['iznos je objekt', 'elektricna-shema', put2(k, (q) => { q.elementi[1].iznos = { v: 1 }; }), /a piše objekt/],
+  ['napon izvan granice', 'elektricna-shema', put2(k, (q) => { q.elementi[0].iznos = 230; }), /od 0\.1 do 48/],
+  ['negativan otpor', 'elektricna-shema', put2(k, (q) => { q.elementi[1].iznos = -5; }), /dopušteno je od 1/],
+  ['nepoznata vrsta', 'elektricna-shema', put2(k, (q) => { q.elementi[1].vrsta = 'dioda'; }), /Dopušteno: izvor/],
+  ['vrsta iz prototipa', 'elektricna-shema', put2(k, (q) => { q.elementi[1].vrsta = 'constructor'; }), /Dopušteno: izvor/],
+  ['bez izvora', 'elektricna-shema', put2(k, (q) => { q.elementi.shift(); }), /nema naponski izvor/],
+  ['oba kraja u istom čvoru', 'elektricna-shema', put2(k, (q) => { q.elementi[1].do = 'A'; }), /kratko spojen/],
+  ['položaji nisu dio zapisa', 'elektricna-shema', put2(k, (q) => { q.elementi[1].x = 5; }), /nije dio zapisa/],
+  ['previše elemenata', 'elektricna-shema', put2(k, (q) => { for (let i = 0; i < 12; i++) q.elementi.push({ ...q.elementi[1], id: 'X' + i }); }), /od 2 do 10/],
+  ['stap bez čvora', 'shema-nosaca', put2(n, (q) => { q.stapovi[0].do = 'Z'; }), /takvog čvora nema/],
+  ['cvor je objekt', 'shema-nosaca', put2(n, (q) => { q.stapovi[0].do = { id: 'F' }; }), /mora biti "id" čvora/],
+  ['nepoznat oslonac', 'shema-nosaca', put2(n, (q) => { q.cvorovi[0].oslonac = 'lezaj'; }), /Dopušteno: uklijesteno/],
+  ['opterećenje preko dva štapa', 'shema-nosaca', put2(n, (q) => { q.opterecenja[0].do = 'B'; }), /nema štapa.*za svaki posebno/],
+  ['golema sila', 'shema-nosaca', put2(n, (q) => { q.opterecenja[2].iznos = 1e9; }), /dopušteno je od 0 do/],
+  ['HTML u presjeku', 'shema-nosaca', put2(n, (q) => { q.stapovi[0].presjek = '<b onclick=x>'; }), /HTML/],
+];
+export const neispravniProracuni = [
+  ['otvoren krug', 'elektricna-shema', put2(k, (q) => { q.elementi[2].do = 'D'; }), /samo jedan priključak/],
+  ['kratki spoj sklopkom', 'elektricna-shema', put2(k, (q) => { q.elementi.push({ id: 'S1', vrsta: 'sklopka', stanje: 'zatvorena', od: 'A', do: '0' }); }), /kratki spoj/],
+  ['dva različita izvora paralelno', 'elektricna-shema', put2(k, (q) => { q.elementi.push({ id: 'V2', vrsta: 'izvor', iznos: 5, od: 'A', do: '0' }); }), /kratki spoj ili izvore/],
+  ['odvojeni krug', 'elektricna-shema', put2(k, (q) => { q.elementi.push({ id: 'R8', vrsta: 'otpornik', iznos: 5, od: 'X', do: 'Y' }, { id: 'R9', vrsta: 'otpornik', iznos: 5, od: 'X', do: 'Y' }); }), /nije u jednom dijelu/],
+  ['labilan nosač', 'shema-nosaca', put2(n, (q) => { q.cvorovi[0].oslonac = 'pomicni'; }), /labilna/],
+  ['čvor na štapu', 'shema-nosaca', put2(n, (q) => { q.stapovi = [{ od: 'A', do: 'B' }]; q.opterecenja.splice(0, 2); }), /leži na štapu A-B/],
+  ['isti položaj', 'shema-nosaca', put2(n, (q) => { q.cvorovi[1].x = 0; }), /isti položaj/],
+  ['nepoznat presjek', 'shema-nosaca', put2(n, (q) => { q.stapovi[0].presjek = 'IPE 999'; }), /nije u studiju/],
+  ['moment u zglobu', 'shema-nosaca', put2(n, (q) => { q.cvorovi[1].zglob = true; q.opterecenja = [{ vrsta: 'moment', cvor: 'F', iznos: 5 }]; }), /Moment djeluje na zglob u čvoru „F”/],
+];

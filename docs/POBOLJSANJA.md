@@ -1130,7 +1130,13 @@ Dio 1 (zapis, raspored i prva skupina: dijagram toka, organigram, mentalna mapa,
 
 Podrijetlo: svaki element nosi `ai` (alat koji je student naveo, vrijeme), prvi događaj i upit. Oznaka „navedeno: iz AI alata” crta se ispod crteža na platnu i u svakoj slici platna. Granica: tko sve obriše i nacrta ponovno, ima crtež bez oznake, a umetanje i uklanjanje ostaju u povijesti platna; crtež napravljen drugdje i uvezen kao slika Studio ne prepoznaje i to ne tvrdi. Zadatak u Studiju ne nosi pravilo o AI alatima, pa dijalog upućuje studenta da ga provjeri.
 
-Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, slučajne strukture bez preklapanja) i `test/e2e/crtezi.mjs`. Upiti nisu isprobani u stvarnim AI alatima. Slijedi dio 2: električna shema i shema grede, koje se otvaraju u postojećim studijima. Tlocrti su ostavljeni za kasnije.
+Provjera: `test/crtezi.test.mjs` (izmišljeni ispravni i neispravni odgovori, slučajne strukture bez preklapanja) i `test/e2e/crtezi.mjs`. Upiti nisu isprobani u stvarnim AI alatima.
+
+Dio 2: električna shema i shema nosača. AI daje popis elemenata s čvorovima (netlista), odnosno čvorove, štapove i opterećenja, a `crtezstudio.js` iz toga složi stanje postojećeg studija Elektrotehnika ili Statika nosača. Prije pregleda ga provjeri proračun tog studija: otvoren krug, kratki spoj, odvojeni dijelovi, labilna konstrukcija, čvor koji leži na štapu ili nepoznat presjek vraćaju se kao poruka i upit za ispravak. Pregled pokazuje što je pročitano i što studio računa. Shema ide na novi list, a oznaka i upit ostaju na svakom koraku tog lista (upit je zapisan na prvom), u slici prikaza, na platnu i u paketu.
+
+Raspored počinje od najdulje petlje kroz izvor, uz rub crteža, a dorađuje se simuliranim hlađenjem na mreži od 15 mjesta: nijedan natpis ne smije biti ispod drugog elementa ili vodiča. Uobičajeni krugovi do osam elemenata izlaze uredni. Granica je 10 elemenata, a ako u šest sekundi nema uredne sheme, student dobiva najbolju i napomenu da elemente razmakne. Pretpostavljeni presjek nosača (IPE 300) uvijek je naveden. Tekstni izvozi studija (C, SPICE, CSV) ne nose oznaku. Tlocrti su ostavljeni za kasnije.
+
+Provjera dijela 2: `test/crtezi-studiji.test.mjs` (očekivane struje i reakcije izračunate su ručno, ne iz studija) i `test/e2e/crtezi-studiji.mjs`.
 
 ### F1: WebKit i Firefox u automatskim testovima
 

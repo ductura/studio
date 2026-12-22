@@ -47,7 +47,7 @@ const Media=(()=>{
  async function load(d){for(const s of d.strokes)if(s.media)await prepare(s.media);}
  const converted=new WeakMap();
  function draw(c,m){
-   if(m.kind==='pro10'){c.save();c.translate(-300,-180);Pro10.paint(c,m.mode,m.state);c.restore();return;}
+   if(m.kind==='pro10'){c.save();c.translate(-300,-180);Pro10.show(c,m.mode,m.state,m.ai);c.restore();return;}
    // Records of the studios that no longer have a dialog (all nine kinds) are painted by the studio itself, from the converted state.
    if(Studiji.migrated(m.kind)){
      let state=converted.get(m);if(!state)converted.set(m,state=Studiji.convert(m.kind,m));

@@ -127,7 +127,7 @@ const Izvoz12=(()=>{
    }
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
-     const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media;
+     const pdf=list.find(s=>Media.page(s)),media=list.filter(s=>s.media&&!Media.page(s)).at(-1)?.media,own=Board.fill(d,media?.ai);
      const events=()=>list.map(s=>({at:s.at,raw:s,sample:sample(s),group:'list-'+n,type:Media.page(s)?'import':s.media?'snapshot':'edit'}));
      const files=codeFiles(media);
      if(files){
@@ -137,10 +137,10 @@ const Izvoz12=(()=>{
        const model=isModel(media),label=(media.label||'').slice(0,80);
        add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(media.ai?' · navedeno: iz AI alata':''),
          async()=>{
-           const data={source:source(media),...told(media.ai)};
+           const data={source:source(media),...told(own)};
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n,media.ai),data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
-         },events,media.ai);
+           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n,own),data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
+         },events,own);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv,

@@ -16,6 +16,13 @@ const Pro10=(()=>{
    const prije=typeof Pristup13!=='undefined'?Pristup13.skalaTeksta(c.canvas):0;
    try{modules.get(key).paint(c,s);}finally{if(typeof Pristup13!=='undefined')Pristup13.skalaTeksta(null,prije);c.restore();}
  }
+ // Podrijetlo iz AI alata (P-091): popis zapisa kao media.ai. Slika prikaza nosi oznaku ispod crteža.
+ const signed=new WeakMap(),sign=(s,ai)=>{if(ai?.length)signed.set(s,ai);};
+ function show(c,key,s,ai=signed.get(s)){
+   if(!ai?.length)return paint(c,key,s);
+   c.save();c.fillStyle='#131517';c.fillRect(0,0,600,360);c.translate(18,0);c.scale(.94,.94);paint(c,key,s);c.restore();
+   c.save();c.fillStyle='#c9c2b3';c.font='11px Georgia, serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ai.map(Board.originText).join('; '),300,350,570);c.restore();
+ }
  function record(key,state,label,sheet,op='change'){
     if(!valid(key,state))throw Error('state');
     const copy=structuredClone(state);
@@ -44,28 +51,28 @@ const Pro10=(()=>{
    if(d.board)branch.board=d.board.filter(e=>e.at<=step.at);
    return structuredClone(branch);
  }
- return {get:key=>modules.get(key),register,valid,paint,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
+ return {get:key=>modules.get(key),register,valid,paint,show,sign,record,advance,stacks,fork,keys:()=>Array.from(modules.keys())};
 })();
 function registerStudio10(key,api){Pro10.register(key,api);}
 if(typeof module!=='undefined')module.exports={Pro10,registerStudio10};
 let stopPro10=null;
 function canvas10(key,s,width=1200){
  const cv=document.createElement('canvas');cv.width=width;cv.height=width*3/5;
- const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.paint(c,key,s);return cv;
+ const c=cv.getContext('2d');c.scale(width/600,width/600);Pro10.show(c,key,s);return cv;
 }
 function startPro10(key){
  if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
  const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
 }
-function openPro10(key,d=doc,seedState=null,boardId=''){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
+function openPro10(key,d=doc,seedState=null,boardId='',ai=null){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId,ai));
  const spec=Pro10.get(key);if(!spec)return;
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
  // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
  // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
- let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ let origin=null,firstLabel=seedState?ai&&!boardId?'Umetnuto uz AI alat':'S platna':'Početni prikaz';
  if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
    const old=latestItem(d,paperID);
    if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
@@ -74,6 +81,8 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  if(!Papers.valid(n))return toast('Nema slobodne skice u ovom radu.');
  const frames=prior.filter(s=>Papers.key(s)===n);
  const latest=()=>frames.at(-1)?.media.state;
+ // Podrijetlo ostaje na svakom koraku ovog lista, a upit je samo na prvom.
+ const told=Board.fill(d,ai||frames.at(-1)?.media.ai);
  const stack=Pro10.stacks(frames);
  let latestText=JSON.stringify(latest()),deadline=0;
  let state=structuredClone(seedState||latest()||spec.initial());
@@ -89,7 +98,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  symbol(undo,'Poništi promjenu','undo');symbol(redo,'Ponovi promjenu','redo');
  const toBoard=btn(boardId?'Ažuriraj na platnu':'Na platno',async()=>{
    if(!ensure())return;
-   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId);
+   const content=structuredClone(latest());await addProBoard10(d,canvas10(key,content),key,content,boardId,told);
  },'',toolsTop);
  const done=btn('U bilježnicu',()=>{if(!ensure())return;close();showSheet(n);},'go10',toolsTop);
  const left=el('div','',area,'proLeft10'),view=el('div','',left,'proView10');
@@ -101,6 +110,13 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  const fork=btn('Izdvoji korak',()=>branch(),'',info);
  if(typeof replay11==='function')btn('Cijeli tijek',()=>{if(reviewing||ensure()){halt();flush();replay11(d);}},'',info);
  const history=btn('Nastavi uređivanje',()=>live(),'',info);
+ if(told){
+   const about=el('div','',left,'proAi');about.hidden=true;
+   const tag=btn('navedeno: iz AI alata',()=>{
+     about.hidden=!about.hidden;tag.setAttribute('aria-expanded',String(!about.hidden));about.replaceChildren();
+     if(!about.hidden)aiPodrijetlo(about,told,null,'Ovo je izjava studenta. Studio ne vidi razgovor i ne može potvrditi koji je alat korišten. Oznaka ostaje uz ovaj list i nakon izmjena. Nova skica koju složiš ispočetka nema oznaku, a ovaj list ostaje u povijesti rada na uređaju.');
+   },'proAiKey',info);tag.setAttribute('aria-expanded','false');
+ }
  const alert=el('small','',left,'proAlert10');alert.setAttribute('role','status');
  const right=el('div','',area,'proRight10'),panel=el('div','',right,'proForm10');
  const editing=el('div','',right,'proRead10');editing.hidden=true;
@@ -136,6 +152,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
     if(!deadline)deadline=setTimeout(flush,2500);
  }
  function add(row,json=JSON.stringify(row.media.state)){
+    if(told)row.media.ai=frames.length?told.map(({id,tool,at})=>({id,tool,at})):structuredClone(told);
     const len=(typeof Compact11!=='undefined'?Compact11.size(row,json):new Blob([JSON.stringify(row)]).size)+(d.strokes.length?1:0);
     if(size+len>42000000||d.strokes.length>=49500){
       report('Ova izmjena nije spremljena. Studio čuva do 49 500 koraka skiciranja i 42 MB nekomprimirane povijesti za prijenos. Izvezi spremljeni rad i nastavi u novom dokumentu.');
@@ -166,7 +183,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
  }
  function mount(){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
-   const cv=canvas,model=state;
+   const cv=canvas,model=state;Pro10.sign(state,told);
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
    cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
    sync();repaint();
