@@ -256,3 +256,9 @@ test('velika izmjena ne rasteže ulomke: nađu se po svojim riječima ili se pri
   const x = K.edit(s, d, Array.from({ length: n }, (_, i) => 'sasvim drugi sadržaj ' + i * 7).join('\n'));
   assert.equal(s.marks.length, 0); assert.equal(x.lost, 134); assert.deepEqual(plain(x.gone), [['Posao', 134]]);
 });
+
+test('opis slike za čitač zaslona ima naslov, zaglavlje i retke', () => {
+  const s = UI.initial(), d = Pro10.get('coding').describe(s), m = K.model(s);
+  assert.ok(d.title.startsWith(m.title)); assert.deepEqual(plain(d.head), ['Kod', ...plain(m.cols)]); assert.equal(d.rows.length, m.rows.length);
+  assert.ok(d.rows.every((r) => r.length === d.head.length && r.every((v) => typeof v === 'string')));
+});

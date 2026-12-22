@@ -115,7 +115,7 @@ await route('studio', async () => {
   await button('Dodaj u bilješku').click(); check('Bilješka', Buffer.from(await page.evaluate(() => work.body)));
   await tick(); const b = await out2(files[0]); assert.ok(has(b, [NOW[0], NOW[1]]).length === 2); assert.deepEqual(has(b, OLD), []); check('Analiza teksta: Ulomci uz izbor', await out2('Ulomci'), 'now');
   await box.locator('.kodTabs').getByRole('button', { name: 'Matrica' }).click(); check('Analiza teksta: PNG', await saves('Izvezi PNG'));
-  assert.doesNotMatch(await page.evaluate(() => Pro10.get('coding').describe(work.strokes.at(-1).media.state)), /Kvarnerska bura/, 'opis slike za čitač zaslona ide i u izvoze');
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(Pro10.get('coding').describe(work.strokes.at(-1).media.state))), /Kvarnerska bura/, 'opis slike za čitač zaslona ide i u izvoze');
 });
 await route('rad ostaje cijel', async () => { const j = await page.evaluate(() => JSON.stringify(payload(work))); assert.deepEqual([has(j, NOW).length, has(j, OLD).length], [NOW.length, OLD.length]); assert.deepEqual(errors, []); });
 await ctx.close();

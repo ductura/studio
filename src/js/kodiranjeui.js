@@ -431,6 +431,6 @@ function mount(api){
  return ()=>{clearTimeout(waiting);document.removeEventListener('selectionchange',selected);tabs.remove();view.hidden=false;root.classList.remove('kod','kodWide');sel=null;draft=null;find=null;mode='';picked.clear();};
 }
 Studiji.exporter('coding',s=>{if(s.closed)return toast(CLOSED+' u ovaj prikaz.');csv(sheets(s,false,false).matrix,'Matrica kodova');});
-registerStudio10('coding',{initial,valid:s=>s?.closed!==undefined?K.validClosed(s):K.valid(s),mount,paint,closed:K.closed,lean:K.lean,whole:K.whole,settle:K.settle,example,describe:s=>{const m=K.model(s);return m.title+'. '+m.said.join(' ')+(s.closed?' '+CLOSED+'.':'');}});
+registerStudio10('coding',{initial,valid:s=>s?.closed!==undefined?K.validClosed(s):K.valid(s),mount,paint,closed:K.closed,lean:K.lean,whole:K.whole,settle:K.settle,example,describe:s=>{const m=K.model(s);return {title:m.title+'. '+m.said.join(' ')+(s.closed?' '+CLOSED+'.':''),head:['Kod',...m.cols],rows:m.rows.map((r,i)=>[r,...m.cells[i].map(String)])};}});
 if(typeof module!=='undefined')module.exports={initial,example,sheets,agreed,word,SWATCH,LINE};
 })();
