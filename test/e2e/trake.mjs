@@ -260,6 +260,13 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
+    // Stručni obrasci otvaraju se odabirom predloška, a slika (platno studija) je na kartici Veze: gumbi se provjeravaju na sva tri koraka.
+    if (key === 'forms') {
+      await page.tap('#dialog [aria-label="Primjer: Studija slučaja"]');
+      await buttons(page, `${size} ${key} obrazac`, '#dialog', min);
+      await page.tap('#dialog .obrTabs [data-tab=map]');
+      await buttons(page, `${size} ${key} veze`, '#dialog', min);
+    }
     await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
