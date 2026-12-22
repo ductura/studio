@@ -83,7 +83,8 @@ const EMPTY='Novi nosač',plainName=name=>name.replace(/ \(\d+\)$/,''),ours=name
 const views=new WeakMap();let openTab=0;
 function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  canvas.style.touchAction='none';
- if(openTab===4&&(!s.blind||s.show))openTab=0;let stopSteps=null,mounted='';
+ const own4=s.blind&&!s.show;if(openTab===4&&!own4)openTab=0;if(openTab===0&&own4&&s.steps)openTab=4; // a saved working opens where the student left it
+ let stopSteps=null,mounted='';
  const v={tool:s.nodes.length?0:1,sel:null,start:null,ghost:null,probe:null};views.set(s,v);
  const TOOLS=['Odaberi','Štap','Oslonac','Zglob','Sila','Moment','Opterećenje','Obriši'];
  const HINTS=['Dodirni čvor, štap ili opterećenje. Povuci čvor da ga pomakneš, praznu ploču da pomakneš prikaz.','Povuci od točke do točke, ili dodiruj točke redom. Isti čvor dvaput završava niz.','Dodirni čvor ili štap. Ponovni dodir mijenja vrstu oslonca.','Dodirni čvor ili štap za unutarnji zglob.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni štap za jednoliko opterećenje, zatim promijeni iznose.','Dodirni ono što želiš ukloniti.'];

@@ -17,7 +17,7 @@ const HELP={
 // Invented workings with one mistake each
 const EXAMPLES=[['Linearna jednadžba','jednadzba','5x − 3 = 2x + 9',['5x + 2x = 9 + 3','7x = 12','x = 12/7']],['Kvadratna jednadžba','jednadzba','x^2 = 6x',['x = 6']],['Kvadrat zbroja','izraz','(x+3)^2 − 9',['x^2 + 9 − 9','x^2']],
  ['Derivacija složene funkcije','derivacija','(3x + 1)^5',['5(3x + 1)^4']],['Određeni integral','odredeni','∫_1^3 (x^2 − 1) dx',['[x^3/3 − x]_1^3','(9 − 3) − 1/3 − 1','14/3']],['Eliminacija','matrica','1 2 | 5; 3 4 | 6',['1 2 | 5; 0 −2 | 9']]];
-const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['|x|','||'],['±','±'],['≤','≤'],['≥','≥'],['≠','≠'],['∈','∈'],['ili',' ili '],[';','; '],['π','π'],['∞','∞'],['→','→'],['∫','∫ '],['lim','lim ']];
+const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['|x|','||'],['±','±'],['≤','≤'],['≥','≥'],['≠','≠'],['∈','∈'],['⟨ ⟩','⟨⟩'],['∪',' ∪ '],['ili',' ili '],[';','; '],['π','π'],['∞','∞'],['→','→'],['∫','∫ '],['lim','lim ']];
 function mount(ui){
  const {r,panel,labelled,say,select,save,formula,keys}=ui,w=r.steps;let given=null;
  const kind=()=>K.KINDS[w.kind][0],conditional=()=>!['sustav','matrica'].includes(kind());
@@ -26,10 +26,11 @@ function mount(ui){
   lines:()=>w.lines,max:K.LINES,chars:K.CHARS,cores:CORES,name:'Koraci14',check:K.check,preview,
   args:()=>({kind:kind(),task:w.task,lines:[...w.lines],given:conditional()?w.given:''}),
   problem:out=>out.task&&'Zadatak ne mogu pročitati. '+out.task.text,
-  text:l=>l.after?'Korak slijedi iz prethodnog retka, ali raniji redak ne slijedi.':l.text.replace(/^Slijedi(?:: (.)|, (.)|\. ?)/,(_,a,b)=>(a||b||'').toUpperCase()),
+  text:l=>l.after?'Slijedi iz prethodnog retka, ali raniji redak ne slijedi.':l.text,
   before(box,{rebuild,stale}){
+   el('h3','Gdje sam pogriješio?',box);
    say(box,'Upiši zadatak i svoj postupak, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji ne slijedi iz prethodnog. Ne ocjenjuje i ništa ne šalje. Upisani reci spremaju se u rad, a rezultat provjere ne.','mat14hint');
-   const top=el('div','',box,'f10row mat14add');
+   const top=el('div','',box,'mat14kinds');
    select('Vrsta zadatka',K.KINDS.map(q=>q[1]),w.kind,v=>{w.kind=v;save('Vrsta zadatka');rebuild();},top);
    select('Primjer s pogreškom',['Odaberi',...EXAMPLES.map(q=>q[0])],0,v=>{if(!v)return;const [,k,t,l]=EXAMPLES[v-1];w.kind=K.KINDS.findIndex(q=>q[0]===k);w.task=t;w.given='';w.lines=[...l];save('Dodan primjer');rebuild();},top);
    const task=labelled(box,'Zadatak',w.task,v=>{w.task=v;preview(see,v);stale(0);},K.CHARS);task.placeholder='npr. '+HELP[kind()][0];

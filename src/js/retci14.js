@@ -34,7 +34,8 @@ function mount(ui,it){
   });
   it.middle?.(box);
   const bar=el('div','',box,'f10row mat14add'),plus=action(bar,'Dodaj redak',()=>add(lines().length));plus.disabled=lines().length>=it.max;
-  action(bar,'Provjeri postupak',check).classList.add('mat14main');
+  // the field keeps the focus until the click has arrived: saving on leaving a field must not move the button under the finger
+  const go=action(bar,'Provjeri postupak',()=>{go.focus({preventScroll:true});check();});go.classList.add('mat14main');go.onpointerdown=e=>e.preventDefault();
   lead=el('div','',box,'mat14result');lead.setAttribute('role','status');
   it.after(box);
  }
@@ -58,9 +59,10 @@ function mount(ui,it){
  }
  function verdict(box,l,i){
   const [mark,word]=it.mark?.(l)||MARK[l.state];box.dataset.state=l.state;if(l.after||l.waits)box.dataset.after='1';else delete box.dataset.after;
-  const p=el('p','',box),m=el('span',mark,p,'mat14mark');m.setAttribute('aria-hidden','true');el('strong',word+'. ',p);
-  if(l.later){p.append(it.later?.(out.first+1)||'I u ovom retku postoji korak koji ne slijedi. Riješi najprije '+(out.first+1)+'. redak.');return;}
-  p.append(it.text(l));
+  const p=el('p','',box),m=el('span',mark,p,'mat14mark');m.setAttribute('aria-hidden','true');el('strong',word,p);
+  if(l.later){p.append('. '+(it.later?.(out.first+1)||'I u ovom retku postoji korak koji ne slijedi. Riješi najprije '+(out.first+1)+'. redak.'));return;}
+  // the word stands once: "Slijedi iz prethodnog retka.", not "Slijedi. Slijedi iz prethodnog retka."
+  const said=it.text(l);p.append(said.startsWith(word)?said.slice(word.length):'. '+said);
   if(l.back)say(box,'Ovdje se postupak vraća na ispravan put.');
   if(l.proof)say(box,l.proof,'mat14proof');
   for(const t of l.warn||[])say(box,t,'mat14warn');
@@ -83,7 +85,7 @@ function keys(parent,list,insert){
  for(const [t,v] of list){const b=btn(t,()=>insert(v),'',box);b.onpointerdown=e=>e.preventDefault();}
 }
 function insert(f,v){
- const a=f.selectionStart??f.value.length,b=f.selectionEnd??a,part=f.value.slice(a,b),pair=v==='()'||v==='||',t=pair?v[0]+part+v[1]:v;
+ const a=f.selectionStart??f.value.length,b=f.selectionEnd??a,part=f.value.slice(a,b),pair=v==='()'||v==='||'||v==='⟨⟩',t=pair?v[0]+part+v[1]:v;
  f.focus();f.value=f.value.slice(0,a)+t+f.value.slice(b);const p=pair?a+1+part.length:a+t.length;f.setSelectionRange(p,p);f.oninput();
 }
 return {mount,keys,insert};

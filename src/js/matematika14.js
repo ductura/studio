@@ -257,7 +257,7 @@ function mount(ui){
  let stopSteps=null;
  function buildSteps(){
   const wait=say(panel,'Učitavam…');
-  Ucitavanje.treba('koraci').then(()=>{if(!alive||r.tab!==2||!wait.isConnected)return;wait.remove();stopSteps=Postupak14.mount({r,panel,input,labelled,say,select,action,save,formula,keys:keyRow,report});},()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
+  Ucitavanje.treba('koraci').then(()=>{if(!alive||r.tab!==2||!wait.isConnected)return;wait.remove();stopSteps=Postupak14.mount({r,panel,input,labelled,say,select,action,save:l=>{if(r.steps.task.trim()||r.steps.lines.some(q=>q.trim()))ui.rename?.('Moj postupak');save(l);},formula,keys:keyRow,report});},()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
  }
  function zoom(k,x=300,y=180){
   const [a,b,c,d]=r.view,u=a+(b-a)*x/600,v=d-(d-c)*y/360,w=[u-(u-a)*k,u+(b-u)*k,v-(v-c)*k,v+(d-v)*k];

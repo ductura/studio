@@ -50,7 +50,7 @@ function mount(ui){
   text:l=>l.text,mark:l=>l.after||l.waits?AFTER:MARK[l.state],
   first:'Prvi redak koji nije točan je ',none:'Nije pronađen redak koji nije točan.',later:n=>'Ni ovaj redak nije točan. Ispravi najprije '+n+'. redak.',
   before(box){
-   box.classList.add('mat14');
+   box.classList.add('mat14');el('h3','Gdje sam pogriješio?',box);
    say(box,'Upiši svoj račun za nosač na slici, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji nije točan. Ne ocjenjuje i ništa ne šalje. Reakcije su na shemi skrivene.','mat14hint');
    const names=K.check({s,lines:[]}).names,data=given(s);
    if(names?.length)say(box,'Reakcije piši kao '+names.join(', ')+'.','mat14hint');
