@@ -231,7 +231,7 @@ const Bilj13=(()=>{
          const rel=local().map(d=>[d,Devices8.match(row.page,d)]).find(x=>x[1]==='related');
          if(rel){row.state='varijanta';row.related=rel[0];}
        }
-     }catch{row.state='neispravno';}
+     }catch(e){row.state='neispravno';if(e.message==='markup')row.why='treba noviju inačicu Studija';}
      rows.push(row);status.textContent='Pregledavam '+rows.length+' od '+entries.length+'…';
      await Radnik13.yieldNow();
    }
@@ -282,7 +282,7 @@ const Bilj13=(()=>{
        el('p','Pregled kopije: '+rows.length+' radova.',area);
        const box=el('div','',area,'copy8');
        el('small','Novo: '+n('novo')+' · Varijante postojećih: '+n('varijanta')+' · Već na uređaju: '+n('isto')+' · Neispravno: '+n('neispravno'),box);
-       for(const r of rows.slice(0,12))el('small',(r.page?.name||'Neispravan zapis')+' · '+r.state+(r.page?' · '+noteSummary(r.page):''),box);
+       for(const r of rows.slice(0,12))el('small',(r.page?.name||r.why&&String(r.entry?.data?.name||'').slice(0,60)||'Neispravan zapis')+' · '+(r.why||r.state)+(r.page?' · '+noteSummary(r.page):''),box);
        if(rows.length>12)el('small','… i još '+(rows.length-12),box);
        const go=btn('Uvezi',async()=>{
          go.disabled=true;

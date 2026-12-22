@@ -43,6 +43,19 @@ mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .
 :is(.prose,#print13) :is(td,th){min-width:3.4em;padding:.4em .7em;border:1px solid var(--c-88888877);text-align:left;vertical-align:top}
 :is(.prose,#print13) th{background:var(--c-88888822);font-weight:600}
 :is(.prose,#print13) [data-box=definition]::before{content:"Definicija"}:is(.prose,#print13) [data-box=exam]::before{content:"Važno za ispit"}:is(.prose,#print13) [data-box=example]::before{content:"Primjer"}:is(.prose,#print13) [data-box=note]::before{content:"Napomena"}:is(.prose,#print13) [data-box=question]::before{content:"Pitanje"}
+:is(.prose,#print13) ul[data-check]{padding-left:0;list-style:none}
+:is(.prose,#print13) ul[data-check]>li{position:relative;min-height:1.7em;padding-left:2em}
+:is(.prose,#print13) ul[data-check]>li::before{content:"" / "Nije označeno:";position:absolute;left:.15em;top:.32em;box-sizing:border-box;width:1.15em;height:1.15em;border:1.5px solid currentColor;border-radius:.25em;font:700 .95em/1 DM,system-ui,sans-serif;text-align:center;opacity:.75}
+:is(.prose,#print13) ul[data-check]>li[data-done]::before{content:"✓" / "Označeno:";opacity:1}
+#editor ul[data-check]>li::before{cursor:pointer}
+@media(pointer:coarse){#editor ul[data-check]>li{min-height:44px;padding:8px 0 0 44px}#editor ul[data-check]>li::before{left:9px;top:12px}}
+.prose [data-math]{display:inline-block;max-width:100%;border-radius:6px}
+#editor [data-math]{cursor:pointer}#editor [data-math]:hover{box-shadow:0 0 0 2px var(--gold-24)}
+.prose [data-math].wide14{overflow-x:auto;overflow-y:hidden;vertical-align:middle}
+[data-math].plain14{font-family:ui-monospace,monospace;font-size:.88em}
+.formulaView14{min-height:64px;display:grid;align-items:center;overflow-x:auto;padding:8px 4px;font-size:22px;color:var(--text)}
+.formulaView14.old14{opacity:.45}
+.formulaKeys14{display:flex;flex-wrap:wrap;gap:6px}#contents .formulaKeys14 button{min-width:44px;min-height:44px;padding:0 8px}
 #colorMenu span,.swatch14 span{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;font:18px Literata,Georgia,serif}
 #format [aria-expanded=true]{background:var(--gold-24)}
 #colorMenu span::after{content:"";width:17px;height:3px;margin-top:-4px;border-radius:2px;background:var(--gold)}

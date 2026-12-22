@@ -7,28 +7,7 @@ const EXAMPLES=[['Kvadratna funkcija s klizačima','a x^2 + b x + c'],['Racional
  ['Kružnica (jednadžba)','x^2 + y^2 = 16'],['Ponuda i potražnja (izmišljene brojke)','6 - 0,5x'],['Normalna razdioba','e^(-(x-m)^2/(2s^2))/(s √(2π))'],['Cikloida (parametarska)','t - sin t',1,'1 - cos t','0','4π'],['Ruža (polarna)','4 cos(3t)',2,'','0','2π']];
 const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['|x|','||'],['π','π'],['e','e'],['sin','sin('],['cos','cos('],['tg','tg('],['ln','ln('],['log','log('],['t','t']];
 // ---------- formulas ----------
-const NS='http://www.w3.org/1998/Math/MathML';
-function math(tag,...kids){const n=document.createElementNS(NS,tag);n.append(...kids);return n;}
-const minus=s=>s.replace('.',',');
-function ml(v){
- if(typeof v==='string'){
-  if(!v.trim())return math('mspace');
-  const t=v.trim();if(/^[a-zčćžšđ ]{3,}$/i.test(t))return math('mtext',' '+t+' ');
-  return math(/^[A-Za-z]$/.test(t)?'mi':'mo',t);
- }
- if(v.num!==undefined)return math('mn',minus(v.num));
- if(v.sym)return math('mi',v.sym);
- if(v.row)return math('mrow',...v.row.map(ml));
- if(v.frac)return math('mfrac',...v.frac.map(ml));
- if(v.sup)return math('msup',...v.sup.map(ml));
- if(v.root)return v.n?math('mroot',ml(v.root),ml(v.n)):math('msqrt',ml(v.root));
- if(v.box)return math('mrow',math('mo',v.o),ml(v.box),math('mo',v.c));
- if(v.cases)return fenced('mat14cases',math('mtable',...v.cases.map(([a,b])=>math('mtr',math('mtd',ml(a)),math('mtd',b==='inače'?math('mtext','inače'):math('mrow',math('mtext','za\u00a0'),ml(b)))))));
- const head=math('mi',v.fn),h=v.sub&&v.power?math('msubsup',head,ml(v.sub),ml(v.power)):v.sub?math('msub',head,ml(v.sub)):v.power?math('msup',head,ml(v.power)):head;
- return math('mrow',h,math('mspace'),ml(v.arg));
-}
-// Brackets of a table are borders: without a mathematical font the browser cannot stretch a bracket.
-function fenced(cls,t){t.setAttribute('class',cls);return t;}
+const {math,ml,fenced}=Formula14;
 const grid=(m,bar=0)=>fenced('mat14grid',math('mtable',...m.map(r=>math('mtr',...r.map((c,j)=>{const d=math('mtd',math('mn',M.text(c)));if(bar&&j===bar)d.setAttribute('class','mat14bar');return d;})))));
 // Parts: a string is plain text of the formula ("f(x) = "), a tree from the engine is laid out.
 function formula(parent,...parts){
@@ -318,6 +297,6 @@ function mount(ui){
  bar();build();
  return ()=>{alive=false;R.setMoving(false);clearTimeout(timer);clearTimeout(busy);clearTimeout(still);cancelAnimationFrame(frame);cancelAnimationFrame(spin);canvas.removeEventListener('wheel',wheel);panel.classList.remove('mat14');};
 }
-return {mount,ml,EXAMPLES};
+return {mount,EXAMPLES};
 })();
 if(typeof module!=='undefined')module.exports=Matematika14;

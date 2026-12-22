@@ -15,15 +15,20 @@ export const Draft=(()=>{
  const any=list=>'(?:'+Object.keys(list).join('|')+')';
  // Every tag a stored note may contain, exactly as clean() writes it.
  const TOKEN=new RegExp('<span data-fig="[1-9]\\d{0,5}" contenteditable="false">&#8203;</span>|</?(?:p|div|h[123]|b|i|u|strong|em|ul|ol|li|blockquote|br|table|tbody|tr|t[dh])>'+
-   '|<span data-ink="'+any(INKS)+'">|</span>|<mark data-mark="'+any(MARKERS)+'">|</mark>|<div data-box="'+any(BOXES)+'">','g');
+   '|<span data-ink="'+any(INKS)+'">|</span>|<mark data-mark="'+any(MARKERS)+'">|</mark>|<div data-box="'+any(BOXES)+'">|<span data-math="">|<ul data-check="">|<li data-done="">','g');
  // Version of the text vocabulary a note needs. An older app must refuse the record, not open it (docs/MODEL-PODATAKA.md, 4.1).
  // 13: colours, highlighter and boxes; 14: tables. A table always enters the history as a whole, so its <tbody> is in one change.
- const VERSION=14,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/;
- const needs=s=>TABLE.test(s)?14:NEWER.test(s)?13:12;
+ // 15: formulas and checklists.
+ const VERSION=15,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/,FORMULA=/(?:math|check|done)="">/;
+ const needs=s=>FORMULA.test(s)?15:TABLE.test(s)?14:NEWER.test(s)?13:12;
  function version(d){
    const known=Number.isInteger(d.schemaVersion),list=known?[]:(d.edits||[]).map(e=>needs(e.add));
    return Math.min(VERSION,list.reduce((a,b)=>Math.max(a,b),Math.max(needs(d.body||''),known?d.schemaVersion:12)));
  }
+ // A formula is stored as the text the student typed; formula14.js draws it. MAX_MATH is also the limit of its dialog.
+ const MAX_MATH=400,isMath=n=>n.localName==='span'&&n.hasAttribute('data-math'),isCheck=n=>n?.localName==='ul'&&n.hasAttribute('data-check');
+ const mathText=n=>n.textContent.replace(/[\s\u200b\u0001]+/g,' ').trim().slice(0,MAX_MATH);
+ const math=source=>'<span data-math="">'+esc(source)+'</span>';
  // Rows of equal length with inline cells; only a first row made entirely of headers stays a header. BREAK marks a paragraph
  // inside a cell until it becomes a line break.
  const BREAK='\u0001',PART=/^(?:TR|TBODY|THEAD|TFOOT|TD|TH)$/,CELL=/^T[DH]$/;
@@ -58,6 +63,7 @@ export const Draft=(()=>{
       if(n.nodeType===3)return esc(flat?n.data.replaceAll(BREAK,''):n.data);
       if(n.nodeType!==1&&n.nodeType!==11)return '';
       if(n.nodeType===1&&n.hasAttribute('data-fig'))return flat?'':figure(Papers.valid(+n.dataset.fig)?+n.dataset.fig:1);
+      if(n.nodeType===1&&isMath(n)){const t=mathText(n);return t&&math(t);}
       const tag=(n.localName||'').toLowerCase();
       if(tag==='br')return '<br>';
       if(['img','svg','object','audio','video','script','style','iframe','source'].includes(tag))return '';
@@ -78,7 +84,7 @@ export const Draft=(()=>{
         if(n.style?.textDecorationLine==='underline')html='<u>'+html+'</u>';
         return html;
       }
-      return '<'+tag+'>'+html+'</'+tag+'>';
+      return '<'+tag+(isCheck(n)?' data-check=""':tag==='li'&&n.hasAttribute('data-done')&&isCheck(n.parentNode)?' data-done=""':'')+'>'+html+'</'+tag+'>';
     }
     // A selection inside a table arrives as bare rows or cells.
     const out=[];let run=[];
@@ -134,24 +140,27 @@ export const Draft=(()=>{
  }
  function words(text){return (text.replace(/\u200b/g,'').trim().match(/\S+/gu)||[]).length;}
  const cellTexts=row=>row.map(c=>c.runs.map(r=>r.text).join('').replace(/\n/g,' ').trim());
+ const OPEN='☐ ',DONE='☑ ';
  // Paragraphs for export. A table is one block with rows of cells; its runs hold the same text in one line. Runs carry c (text colour) and h (highlighter), blocks carry box, and boxStart on its first paragraph.
  function blocks(root){
-   const out=[];let current=[],style='p',box=null,cell=false;
+   const out=[];let current=[],style='p',box=null,cell=false,check='';
    const framed=b=>{if(!box)return b;b.box=box.kind;if(b.style!=='art'&&box.fresh){b.boxStart=true;box.fresh=false;}return b;};
    function end(){
-     if(current.some(r=>r.text.trim()))out.push(framed({style,runs:current}));
+     // A checklist item starts with its sign as text, so every target shows its state; an empty item is left out.
+     if(current.some((r,i)=>r.text.trim()&&!(check&&!i)))out.push(framed(check?{style,runs:current,check:check===DONE?'done':'open'}:{style,runs:current}));
      current=[];
    }
    function walk(n,f){
      if(n.nodeType===3){
        const text=n.data.replace(/[\u0000-\u0008\u000b-\u001f]/g,' ').replace(/\u200b/g,'');
        const last=current.at(-1);
-       if(last&&last.b===f.b&&last.i===f.i&&last.u===f.u&&last.c===f.c&&last.h===f.h)last.text+=text;else if(text)current.push({text,...f});
+       if(last&&!last.math&&last.b===f.b&&last.i===f.i&&last.u===f.u&&last.c===f.c&&last.h===f.h)last.text+=text;else if(text)current.push({text,...f});
        return;
      }
      if(n.nodeType!==1&&n.nodeType!==11)return;
      const tag=n.localName;
      if(n.hasAttribute?.('data-fig')){end();out.push(framed({style:'art',runs:[],sheet:+n.dataset.fig||1}));return;}
+     if(isMath(n)){const t=mathText(n);if(t)current.push({text:t,math:true,...f});return;}
      if(tag==='br'){if(cell)current.push({text:'\n',...f});else end();return;}
      if(tag==='table'){
        end();cell=true;
@@ -165,13 +174,14 @@ export const Draft=(()=>{
      if(isBlock){
        end();
        if(tag==='li'||tag==='blockquote'||/^h[1-3]$/.test(tag))style=tag;
+       if(tag==='li'&&isCheck(n.parentNode)){check=n.hasAttribute('data-done')?DONE:OPEN;current.push({text:check,b:false,i:false,u:false});}
        if(boxOf(n))box={kind:n.dataset.box,fresh:true};
      }
      const g={...f,b:f.b||tag==='b'||tag==='strong',i:f.i||tag==='i'||tag==='em',u:f.u||tag==='u'};
      if(tag==='span'&&inkOf(n))g.c=n.dataset.ink;
      if(tag==='mark'&&markerOf(n))g.h=n.dataset.mark;
      for(const c of n.childNodes)walk(c,g);
-     if(isBlock){end();style=prev;box=outer;}
+     if(isBlock){end();style=prev;box=outer;check='';}
    }
    walk(root,{b:false,i:false,u:false});end();return out;
  }
@@ -181,5 +191,5 @@ export const Draft=(()=>{
    return list.flatMap(b=>[...(b.boxStart?[p(BOXES[b.box][0],true)]:[]),...(b.rows?b.rows.map(r=>p(cellTexts(r).join(' | '),r.every(c=>c.head))):[b])]);
  }
  const plain=b=>b.rows?b.rows.map(r=>cellTexts(r).join('\t')).join('\n'):b.runs.map(r=>r.text).join('');
- return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,VERSION,INKS,MARKERS,BOXES};
+ return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,math,isMath,mathText,VERSION,MAX_MATH,INKS,MARKERS,BOXES};
 })();

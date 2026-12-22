@@ -29,7 +29,9 @@ const Rich=(()=>{
    return root.contains(r.startContainer)&&root.contains(r.endContainer)?r.cloneRange():null;
  }
  function select(r){const s=getSelection();s.removeAllRanges();s.addRange(r);}
- const inFig=n=>!!n.parentElement?.closest('[data-fig]');
+ const SOLID='[data-fig],[data-math]',inFig=n=>!!n.parentElement?.closest('[data-fig]');
+ // A formula takes marks and colours as one piece, from outside.
+ const whole=t=>t.parentElement?.closest('[data-math]')||t;
  function markOf(node,root,kind){
    for(let n=node;n&&n!==root;n=n.parentNode)if(n.nodeType===1&&kind.tags.includes(n.nodeName)&&(!kind.key||n.dataset[kind.key]))return n;
    return null;
@@ -60,12 +62,12 @@ const Rich=(()=>{
      cur=p;
    }
  }
- const sameMark=(a,b)=>a.nodeName===b.nodeName&&!b.hasAttribute('data-fig')&&a.attributes.length===b.attributes.length&&[...a.attributes].every(x=>b.getAttribute(x.name)===x.value);
+ const sameMark=(a,b)=>a.nodeName===b.nodeName&&!b.matches(SOLID)&&a.attributes.length===b.attributes.length&&[...a.attributes].every(x=>b.getAttribute(x.name)===x.value);
  function mergeInline(el){
    let c=el.firstChild;
    while(c){
      const n=c.nextSibling;
-     if(c.nodeType===1&&!c.hasAttribute('data-fig')){
+     if(c.nodeType===1&&!c.matches(SOLID)){
        if(INLINE.has(c.nodeName)){
          if(!c.firstChild){c.remove();c=n;continue;}
          if(n&&n.nodeType===1&&sameMark(c,n)){
@@ -88,12 +90,13 @@ const Rich=(()=>{
    const ok=t=>t.length&&!inFig(t)&&a.comparePoint(t,t.length)>0&&b.comparePoint(t,0)<0
      &&!(/^\s*$/.test(t.data)&&(t.parentNode===root||/^[UO]L$/.test(t.parentNode.nodeName)));
    const c=r.commonAncestorContainer,out=[];
-   if(c.nodeType===3)return ok(c)?[c]:[];
+   if(c.nodeType===3)return ok(c)?[whole(c)]:[];
    const w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT);
-   for(let t;t=w.nextNode();)if(ok(t))out.push(t);
-   return out;
+   for(let t;t=w.nextNode();)if(ok(t))out.push(whole(t));
+   return [...new Set(out)];
  }
 
+ function span(r,list){const a=list[0],z=list.at(-1);a.nodeType===3?r.setStart(a,0):r.setStartBefore(a);z.nodeType===3?r.setEnd(z,z.length):r.setEndAfter(z);}
  function toggleMark(root,kind){
    const r=rangeIn(root);if(!r)return false;
    if(r.collapsed){
@@ -112,7 +115,7 @@ const Rich=(()=>{
      const w=document.createElement(kind.make);t.parentNode.insertBefore(w,t);w.appendChild(t);
    }
    for(const b of new Set(list.map(t=>blockOf(t,root)||root)))mergeInline(b);
-   r.setStart(list[0],0);r.setEnd(list.at(-1),list.at(-1).length);select(r);return true;
+   span(r,list);select(r);return true;
  }
 
  const unwrap=m=>{while(m.firstChild)m.parentNode.insertBefore(m.firstChild,m);m.remove();};
@@ -132,7 +135,7 @@ const Rich=(()=>{
      if(name){const w=wrap();t.parentNode.insertBefore(w,t);w.appendChild(t);}
    }
    for(const b of new Set(list.map(t=>blockOf(t,root)||root)))mergeInline(b);
-   r.setStart(list[0],0);r.setEnd(list.at(-1),list.at(-1).length);select(r);return true;
+   span(r,list);select(r);return true;
  }
  // Colour of the caret or of the whole selection; '' when there is none or when it is mixed.
  function color(root,key){
@@ -206,25 +209,27 @@ const Rich=(()=>{
    const list=li.parentNode;splitOut(li,list);
    const n=convert(li,tag);list.parentNode.insertBefore(n,list);list.remove();
  }
+ const sameList=(a,b)=>a.nodeName===b.nodeName&&a.hasAttribute('data-check')===b.hasAttribute('data-check');
  function mergeLists(root){
    let c=root.firstElementChild;
    while(c){
      const n=c.nextElementSibling;
-     if(n&&/^[UO]L$/.test(c.nodeName)&&n.nodeName===c.nodeName){while(n.firstChild)c.appendChild(n.firstChild);n.remove();}
+     if(n&&/^[UO]L$/.test(c.nodeName)&&sameList(c,n)){while(n.firstChild)c.appendChild(n.firstChild);n.remove();}
      else c=n;
    }
  }
- function setList(root,tag){
+ function setList(root,tag,check=false){
+   const fresh=()=>{const l=document.createElement(tag);if(check)l.dataset.check='';return l;},like=fresh();
    return blockOp(root,units=>{
      if(!units.length)return;
-     if(units.every(u=>u.nodeName==='LI'&&u.parentNode.nodeName===tag)){for(const li of units)lift(li,'p');return;}
+     if(units.every(u=>u.nodeName==='LI'&&sameList(u.parentNode,like))){for(const li of units)lift(li,'p');return;}
      for(const u of units){
        if(u.nodeName==='LI'){
-         if(u.parentNode.nodeName===tag)continue;
-         const old=u.parentNode;splitOut(u,old);
-         const l=document.createElement(tag);old.parentNode.replaceChild(l,old);l.appendChild(u);
+         if(sameList(u.parentNode,like))continue;
+         const old=u.parentNode;splitOut(u,old);u.removeAttribute('data-done');
+         const l=fresh();old.parentNode.replaceChild(l,old);l.appendChild(u);
        }else{
-         const li=convert(u,'li'),l=document.createElement(tag);
+         const li=convert(u,'li'),l=fresh();
          li.parentNode.insertBefore(l,li);l.appendChild(li);
        }
      }
@@ -280,6 +285,7 @@ const Rich=(()=>{
    if(MARKS[cmd])return toggleMark(root,MARKS[cmd]);
    if(cmd==='insertUnorderedList')return setList(root,'UL');
    if(cmd==='insertOrderedList')return setList(root,'OL');
+   if(cmd==='checklist')return setList(root,'UL',true);
    if(cmd==='formatBlock')return setBlock(root,value);
    if(cmd==='box')return setBox(root,value);
    if(COLORS[cmd])return setColor(root,cmd,value);
@@ -287,9 +293,9 @@ const Rich=(()=>{
  }
  function state(root,cmd){
    const r=rangeIn(root);if(!r)return false;
-   if(cmd==='insertUnorderedList'||cmd==='insertOrderedList'){
-     const tag=cmd==='insertUnorderedList'?'UL':'OL';
-     for(let n=r.startContainer;n&&n!==root;n=n.parentNode)if(n.nodeName===tag)return true;
+   if(cmd==='insertUnorderedList'||cmd==='insertOrderedList'||cmd==='checklist'){
+     const tag=cmd==='insertOrderedList'?'OL':'UL';
+     for(let n=r.startContainer;n&&n!==root;n=n.parentNode)if(n.nodeName===tag&&n.hasAttribute('data-check')===(cmd==='checklist'))return true;
      return false;
    }
    const kind=MARKS[cmd];if(!kind)return false;
@@ -327,7 +333,7 @@ const Rich=(()=>{
      if(empty){if(!x.querySelector('br'))x.appendChild(document.createElement('br'));}
      else if(x.lastChild.nodeName==='BR'&&x.lastChild.previousSibling)x.lastChild.remove();
    }
-   let n=nb;while(n.firstChild&&n.firstChild.nodeType===1&&n.firstChild.nodeName!=='BR'&&!n.firstChild.hasAttribute('data-fig'))n=n.firstChild;
+   let n=nb;while(n.firstChild&&n.firstChild.nodeType===1&&n.firstChild.nodeName!=='BR'&&!n.firstChild.matches(SOLID))n=n.firstChild;
    r.setStart(n,0);r.collapse(true);
  }
  // Plain text at the caret or over the selection; line breaks become new paragraphs.
@@ -352,8 +358,8 @@ const Rich=(()=>{
  function insertHTML(root,html){
    const r=rangeIn(root);if(!r)return false;
    r.deleteContents();settle(r,root);
-   // A drawing does not fit into a cell: it goes below the table.
-   const table=blockOf(r.startContainer,root)?.closest('table');
+   // A drawing does not fit into a cell: it goes below the table. A formula does.
+   const table=!html.includes('data-math')&&blockOf(r.startContainer,root)?.closest('table');
    if(table){after(table);r.setStart(table.nextElementSibling,0);r.collapse(true);}
    const t=document.createElement('template');t.innerHTML=html;
    const last=t.content.lastChild;if(!last)return false;
@@ -368,6 +374,8 @@ const Rich=(()=>{
    for(const b of root.querySelectorAll(':scope>[data-box]'))wrapLoose(b);
    for(const el of [...root.querySelectorAll(':scope>div,:scope>blockquote>div,:scope>[data-box]>div')])if(!el.attributes.length)convert(el,'p');
    restore(r,p);select(r);moved.clear();
+   // Enter after a finished item starts an unfinished one.
+   const li=blockOf(r.startContainer,root);if(li?.hasAttribute('data-done')&&isEmpty(li))li.removeAttribute('data-done');
  }
  // Legacy fallback for copying text selected in a textarea when the async clipboard is unavailable.
  function copy(){try{return document.execCommand('copy');}catch{return false;}}

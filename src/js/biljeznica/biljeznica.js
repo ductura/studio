@@ -35,7 +35,7 @@ function loadWriting(d,mode){
  let saved=null;try{saved=localStorage.getItem(session+'.view.'+d.id);}catch{}
  if(!['ink','text','both'].includes(saved))saved=null;
  const chosen=mode||saved||(d.edits?.length?(d.strokes.length?'both':'text'):'ink');
- editor.innerHTML=Draft.safe(d.body||'')||'<p><br></p>';
+ editor.innerHTML=Draft.safe(d.body||'')||'<p><br></p>';showFormulas(editor);
  editor.hidden=false;textFrame.hidden=true;textFrame.replaceChildren();
  selection=null;undoWriting=[];redoWriting=[];idx=0;written='';lastInput=0;lastReplay=-1;
  scrollText.scrollTop=0;changeView(chosen);refreshArt();updateWriting();syncFormat();
@@ -80,7 +80,7 @@ function renderWriting(reset){
  if(lastReplay===idx&&!written.includes('data-fig='))return;
  if(lastReplay!==idx){
    try{textFrame.innerHTML=Draft.safe(written);}catch{textFrame.textContent='Preskočena je nečitljiva promjena.';}
-   lastReplay=idx;
+   lastReplay=idx;showFormulas(textFrame);
    const wc=Draft.words(textFrame.innerText||textFrame.textContent);$('words').textContent=countWords(wc);
    if(!idx)scrollText.scrollTop=0;
    else{
@@ -106,6 +106,7 @@ function renderWriting(reset){
 }
 import { setupColors, syncColors, boxOptions } from './oblik.js';
 import { setupInsert, syncTable, tableInput, pasteRich } from './umetni.js';
+import { showFormulas } from './zadaci.js';
 function keepRange(){
  const s=window.getSelection();
  if(!review&&s?.rangeCount&&editor.contains(s.anchorNode)&&editor.contains(s.focusNode)){
@@ -150,6 +151,7 @@ function recordText(kind='typing',history=true){
  doc.body=html;
  Kuke.plan();Kuke.storeDoc();keepRange();syncFormat();
  if(html.includes('data-fig='))decorateArt(editor);
+ if(html.includes('data-math'))showFormulas(editor);
 }
 function historyText(isRedo){
  if(review||doc===sample)return;
@@ -259,6 +261,7 @@ function selectedParagraphs(){
 }
 function runHtml(r){
  let t=Draft.esc(r.text).replace(/\n/g,'<br>');
+ if(r.math)t=Draft.math(r.text);
  if(r.c)t='<span data-ink="'+r.c+'" style="color:#'+Draft.INKS[r.c][1]+'">'+t+'</span>';
  if(r.h)t='<mark data-mark="'+r.h+'" style="background:#'+Draft.MARKERS[r.h][1]+'">'+t+'</mark>';
  if(r.u)t='<u>'+t+'</u>';
@@ -266,10 +269,10 @@ function runHtml(r){
  return r.b?'<strong>'+t+'</strong>':t;
 }
 function htmlOfBlocks(blocks){
- let list=false,box,out='';
+ let list='',box,out='';
  for(const b of blocks){
    const tag=['h1','h2','h3','li','blockquote'].includes(b.style)?b.style:'p';
-   if(list&&(b.rows||b.box!==box||b.boxStart)){out+='</ul>';list=false;}
+   if(list&&(b.rows||b.box!==box||b.boxStart)){out+='</ul>';list='';}
    if(b.box!==box||b.boxStart){
      if(box)out+='</div>';
      box=b.box;if(box){const [name,fill,edge]=Draft.BOXES[box];out+='<div data-box="'+box+'" style="background:#'+fill+';border-left:4px solid #'+edge+';padding:6px 12px"><p><strong>'+name+'</strong></p>';}
@@ -278,8 +281,9 @@ function htmlOfBlocks(blocks){
      out+='<table border="1" style="border-collapse:collapse"><tbody>'+b.rows.map(r=>'<tr>'+r.map(c=>{const t=c.head?'th':'td';return '<'+t+' style="padding:4px 8px">'+c.runs.map(runHtml).join('')+'</'+t+'>';}).join('')+'</tr>').join('')+'</tbody></table>';
      continue;
    }
-   if((tag==='li')!==list){out+=list?'</ul>':'<ul>';list=!list;}
-   out+='<'+tag+'>';
+   const kind=tag!=='li'?'':b.check?'<ul data-check="" style="list-style:none">':'<ul>';
+   if(kind!==list){out+=(list?'</ul>':'')+kind;list=kind;}
+   out+='<'+tag+(b.check==='done'?' data-done=""':'')+'>';
    out+=b.runs.map(runHtml).join('');
    out+='</'+tag+'>';
  }
@@ -303,6 +307,7 @@ async function copyBlocks(snapshot,tally,wrap){
 }
 function transfer(selected=selectedParagraphs(),source=visibleNote(),section=null){
  if(doc===sample){Kuke.exportNote();return;}
+ if(source.body?.includes('data-math'))Ucitavanje.treba('formula').catch(()=>{}); // Word dobiva jednadžbe
  const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
  const blocks=section?.pieces||Draft.blocks(root),all=blocks.filter(b=>b.style!=='art');
  const subset=!!selected.length;
@@ -452,7 +457,7 @@ function exportNote(){
 const requestedView=new URLSearchParams(location.search);
 const startBoth=requestedView.get('prikaz')==='oboje'||document.documentElement.hasAttribute('data-portable');
 function pokreni(){
-startStudio();setupColors(editor,format);setupInsert(editor,{record:recordText,focus:focusSaved});
+startStudio();setupColors(editor,format);setupInsert(editor,{record:recordText,focus:focusSaved,format});
 if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get('primjer')==='studio11'){
  home11(requestedView.get('primjer')==='studio11'?'examples':'all');
 }else if(['kuca','tijek','stablo','privatnost'].includes(requestedView.get('primjer'))){
@@ -511,5 +516,5 @@ document.body.classList.remove('boot11');
 // MOST_BILJEZNICA (osim kuka); test/moduli.test.mjs to provjerava.
 export {
  view,app,editor,textFrame,scrollText,countWords,noteSummary,changeView,createNote,loadWriting,showReplayView,updateWriting,
- renderWriting,focusSaved,recordText,sketchCanvas,refreshArt,transfer,backup,plainCopy8,requestedView,startBoth,pokreni
+ renderWriting,showFormulas,focusSaved,recordText,sketchCanvas,refreshArt,transfer,backup,plainCopy8,requestedView,startBoth,pokreni
 };

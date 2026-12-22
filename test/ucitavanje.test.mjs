@@ -56,7 +56,8 @@ test('svako globalno ime iz skupine koje ljuska koristi ima zamjenu ili je izri�
   //  Curate10: izvoz12.geometry čeka Ucitavanje.treba('pregled').
   //  study, modelFor (primjeri): ogledni rad crtaju boardOpen(true) i chooseStudy/studios tek nakon Ucitavanje.treba('primjeri');
   //  Labs (labs): media.js ga čita iza provjere typeof, a skupine koje ga trebaju (polja, veza, izvoz) ga povlače kao ovisnost.
-  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10', 'study', 'modelFor', 'Labs']);
+  //  Formula14 (formula): word.js ga čita iza provjere typeof; bez njega jednadžba ostaje upisani tekst.
+  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10', 'study', 'modelFor', 'Labs', 'Formula14']);
   const missing = [];
   for (const f of eager) {
     for (const name of refs.get(f) || []) {
@@ -239,12 +240,12 @@ test('Studiji.exportLegacy: izvoznik još nije registriran, skupina se učita pa
 });
 
 test('ovisnost se izvršava prije skupine koja je traži (obrana crta primjere, kod i izvoz trebaju Labs)', async () => {
-  const manifest = { obrana: ['js/o.js'], primjeri: ['js/p.js'], izvoz: ['js/i.js'], labs: ['js/l.js'], polja: ['js/f.js'], veza: [], pregled: [] };
-  const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/o.js': 'globalThis.RED=(globalThis.RED||"")+"o";', 'js/p.js': 'globalThis.RED=(globalThis.RED||"")+"p";', 'js/i.js': 'globalThis.RED=(globalThis.RED||"")+"i";', 'js/l.js': 'globalThis.RED=(globalThis.RED||"")+"l";', 'js/f.js': 'globalThis.RED=(globalThis.RED||"")+"f";' } });
+  const manifest = { obrana: ['js/o.js'], primjeri: ['js/p.js'], izvoz: ['js/i.js'], labs: ['js/l.js'], polja: ['js/f.js'], formula: ['js/m.js'], veza: [], pregled: [] };
+  const { ctx, executed } = fakeBrowser({ manifest, payloads: { 'js/o.js': 'globalThis.RED=(globalThis.RED||"")+"o";', 'js/p.js': 'globalThis.RED=(globalThis.RED||"")+"p";', 'js/i.js': 'globalThis.RED=(globalThis.RED||"")+"i";', 'js/l.js': 'globalThis.RED=(globalThis.RED||"")+"l";', 'js/f.js': 'globalThis.RED=(globalThis.RED||"")+"f";', 'js/m.js': 'globalThis.RED=(globalThis.RED||"")+"m";' } });
   vm.runInContext(read('js/ucitavanje.js').replace(/^'use strict';/, '') + ';globalThis.Ucitavanje=Ucitavanje;', ctx);
   await vm.runInContext("Ucitavanje.treba('obrana','izvoz','polja')", ctx);
-  assert.equal(vm.runInContext('RED', ctx), 'polif', 'primjeri prije obrane, labs prije izvoza i polja');
-  assert.equal(executed.length, 5);
+  assert.equal(vm.runInContext('RED', ctx), 'polimf', 'primjeri prije obrane, labs prije izvoza i polja, formula prije polja');
+  assert.equal(executed.length, 6);
   assert.equal(vm.runInContext("Ucitavanje.spremno('polja')", ctx), true);
 });
 

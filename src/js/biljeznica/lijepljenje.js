@@ -11,6 +11,7 @@ function inline(from, to) {
   for (const n of from.childNodes) {
     if (n.nodeType === 3) { to.append(n.data.replace(/[\s\u00a0]+/g, ' ')); continue; }
     if (n.nodeType !== 1) continue;
+    if (n.dataset?.math !== undefined && n.localName === 'span') { const m = make('span', n.textContent); m.dataset.math = ''; to.append(m); continue; }
     if (n.localName === 'br') { to.append(make('br')); continue; }
     const tag = INLINE[n.localName], weight = n.style?.fontWeight || '';
     let dest = to;
@@ -66,8 +67,11 @@ function build(from, to) {
     if (tag === 'table') { const t = tableFrom(n); if (t) to.append(t); continue; }
     if (n.dataset.box) { const b = make('div'); b.dataset.box = n.dataset.box; build(n, b); if (b.firstChild) to.append(b); continue; }
     if (!list && n.querySelector(BLOCKS)) { build(n, to); continue; }
+    const check = tag === 'ul' && n.dataset.check !== undefined;
     const box = make(list || tag === 'blockquote' ? tag : /^h[1-6]$/.test(tag) ? 'h' + Math.min(3, +tag[1]) : 'p');
-    if (list) for (const li of n.querySelectorAll('li')) { const one = make('li'); inline(li, one); if (!blank(tidy(one))) box.append(one); }
+    if (list) for (const li of n.querySelectorAll('li')) { const one = make('li'); inline(li, one);
+      if (check) { box.dataset.check = ''; one.toggleAttribute('data-done', li.dataset.done !== undefined); if (one.firstChild?.nodeType === 3) one.firstChild.data = one.firstChild.data.replace(/^\s*[☐☑]\s*/, ''); }
+      if (!blank(tidy(one))) box.append(one); }
     else { inline(n, box); tidy(box); }
     if (!blank(box)) to.append(box);
   }
@@ -81,7 +85,7 @@ export function parseTabs(text) {
 // Safe markup, or null when plain text is enough. Throws 'size' for a table over the limit.
 export function fromClipboard(html, plain) {
   const out = make('section');
-  if (html && html.length < 4000000 && /<table|data-(?:ink|mark|box)=/i.test(html)) {
+  if (html && html.length < 4000000 && /<table|data-(?:ink|mark|box|math|check)=/i.test(html)) {
     const dom = new DOMParser().parseFromString(html, 'text/html');
     for (const n of dom.querySelectorAll(DROP)) n.remove();
     build(dom.body, out);

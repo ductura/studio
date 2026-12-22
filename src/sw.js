@@ -70,6 +70,7 @@ const SHELL = [
   'js/nosaciplatno.js',
   'js/nosaciui.js',
   'js/izraz14.js',
+  'js/formula14.js',
   'js/analiza14.js',
   'js/matrice14.js',
   'js/racun14.js',

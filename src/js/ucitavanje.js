@@ -38,7 +38,7 @@ const Ucitavanje=(()=>{
  const STUDIJI={tech:'tehnicki',arch:'tehnicki',art:'likovni',graphic:'likovni',circuit:'signali',beams:'nosaci',music:'signali',math:'polja',code:'polja',cinema:'polja',fashion:'polja',anatomy:'polja',economy:'polja',stats:'statistika'};
  const ZBIRNE={studiji:['tehnicki','likovni','signali','nosaci','polja','statistika']};
  // Skupine koje druge skupine koriste pri radu (share11 zove Curate10, kod i izvoz zovu Labs.ipynb, obrana crta primjere). Ovisnost se izvršava prije skupine.
- const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs'],obrana:['primjeri'],statistika:['statjezgra'],tablica:['statjezgra']};
+ const OVISNOSTI={veza:['pregled','labs'],izvoz:['labs'],polja:['labs','formula'],obrana:['primjeri'],statistika:['statjezgra'],tablica:['statjezgra']};
  const hasDoc=typeof document!=='undefined';
  let popis={};
  if(hasDoc){

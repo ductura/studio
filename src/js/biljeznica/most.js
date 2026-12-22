@@ -10,7 +10,7 @@ export const MOST_BILJEZNICA = {
   app: 'vrijednost', editor: 'vrijednost', textFrame: 'vrijednost', scrollText: 'vrijednost', countWords: 'vrijednost',
   noteSummary: 'vrijednost', changeView: 'vrijednost', createNote: 'vrijednost', loadWriting: 'vrijednost',
   showReplayView: 'vrijednost', updateWriting: 'vrijednost', renderWriting: 'vrijednost', focusSaved: 'vrijednost',
-  recordText: 'vrijednost', sketchCanvas: 'vrijednost', refreshArt: 'vrijednost', transfer: 'vrijednost', backup: 'vrijednost',
+  recordText: 'vrijednost', sketchCanvas: 'vrijednost', refreshArt: 'vrijednost', showFormulas: 'vrijednost', transfer: 'vrijednost', backup: 'vrijednost',
   plainCopy8: 'vrijednost', requestedView: 'vrijednost', startBoth: 'vrijednost',
   exportNote: 'kuka',
 };

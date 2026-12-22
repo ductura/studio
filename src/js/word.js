@@ -29,7 +29,9 @@ const WordFile=(()=>{
    return '<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+edge+'"/></w:pBdr>'+shade(fill)+(b.style==='p'?'<w:ind w:left="240"/>':'');
  }
  const boxTitle=box=>paragraph({style:'p',box,runs:[{text:Draft.BOXES[box][0],b:true}]});
- const run=r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.c?'<w:color w:val="'+Draft.INKS[r.c][1]+'"/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.h?shade(Draft.MARKERS[r.h][1]):'')+'</w:rPr>'+r.text.split('\n').map(t=>'<w:t xml:space="preserve">'+xml(t)+'</w:t>').join('<w:br/>')+'</w:r>';
+ // A formula becomes a Word equation; when formula14.js is not loaded or cannot read it, the typed text stays.
+ const run=r=>r.math&&typeof Formula14!=='undefined'&&Formula14.omml(r.text)||plainRun(r);
+ const plainRun=r=>'<w:r><w:rPr>'+(r.b?'<w:b/>':'')+(r.i?'<w:i/>':'')+(r.c?'<w:color w:val="'+Draft.INKS[r.c][1]+'"/>':'')+(r.u?'<w:u w:val="single"/>':'')+(r.h?shade(Draft.MARKERS[r.h][1]):'')+'</w:rPr>'+r.text.split('\n').map(t=>'<w:t xml:space="preserve">'+xml(t)+'</w:t>').join('<w:br/>')+'</w:r>';
  // Full-width table with equal columns and a repeated header row. Word needs a paragraph between two tables and after the last one.
  function grid(b){
    const cols=b.rows[0].length,w=Math.floor(9000/cols),edge=['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:space="0" w:color="8C8C8C"/>').join('');
@@ -40,7 +42,7 @@ const WordFile=(()=>{
  function paragraph(b){
     if(b.rows)return grid(b);
     const id=style[b.style]||'Normal';
-    const pr='<w:pStyle w:val="'+id+'"/>'+(b.style==='li'?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'')+framed(b)+(/^h[1-3]$/.test(b.style)?'<w:outlineLvl w:val="'+(Number(b.style[1])-1)+'"/>':'');
+    const pr='<w:pStyle w:val="'+id+'"/>'+(b.style==='li'&&!b.check?'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>':'')+framed(b)+(b.check&&!b.box?'<w:ind w:left="720" w:hanging="360"/>':'')+(/^h[1-3]$/.test(b.style)?'<w:outlineLvl w:val="'+(Number(b.style[1])-1)+'"/>':'');
     return '<w:p><w:pPr>'+pr+'</w:pPr>'+b.runs.map(run).join('')+'</w:p>';
  }
  function picture({width,height},n){

@@ -47,6 +47,35 @@ test('tablica: rječnik, inačica 14, tekst za pretragu i Word', async () => {
   assert.match(xml, /<\/w:tbl><w:p>/, 'iza tablice mora biti odlomak');
 });
 
+test('formule i popisi za označavanje: rječnik, inačica 15, tekst za druge prikaze i Word', async () => {
+  const f = '<p>Brzina <span data-math="">v = v_0 + a t</span></p>', l = '<ul data-check=""><li>prvo</li><li data-done="">drugo</li></ul>';
+  assert.equal(Draft.safe(f + l), f + l);
+  for (const s of ['<span data-math="x">a</span>', '<span data-math>a</span>', '<ul data-check="1">', '<ol data-check="">', '<li data-done="no">', '<math></math>', '<span data-math="" onclick="x">a</span>']) assert.throws(() => Draft.safe(s), /markup/, s);
+  for (const body of [f, l]) assert.equal(Draft.version({ body, edits: [], schemaVersion: 14 }), 15);
+  assert.equal(Draft.version({ body: '<p>a</p>', edits: [{ add: 'math="">x</span>' }] }), 15, 'obrisana formula ostaje u povijesti');
+  assert.equal(Draft.math('a < b'), '<span data-math="">a &lt; b</span>');
+  assert.equal(X.versions.bodyText(f + l), 'Brzina v = v_0 + a t prvo ☑ drugo');
+  const word = async (b) => Buffer.from(await X.word.create([b]).arrayBuffer()).toString();
+  const item = await word({ style: 'li', check: 'done', runs: [{ text: '☑ ' }, { text: 'drugo' }] });
+  assert.match(item, /☑ <\/w:t>/); assert.ok(!item.includes('<w:numPr>'), 'znak zamjenjuje grafičku oznaku');
+  assert.match(await word({ style: 'p', runs: [{ text: 'a?/', math: true }] }), /a\?\//, 'nečitljiv zapis ostaje tekst');
+  // Modul se u aplikaciji učitava na zahtjev; ovdje je već u kontekstu.
+  run(ctx, 'globalThis.Formula14=Formula14');
+  const eq = await word({ style: 'p', runs: [{ text: 'v = s/t', math: true }] });
+  assert.match(eq, /<m:oMath xmlns:m="http:\/\/schemas.openxmlformats.org\/officeDocument\/2006\/math">.*<m:f><m:num>.*s<\/m:t>.*<m:den>.*t<\/m:t>.*<\/m:oMath><\/w:p>/s);
+});
+
+test('Formula14: zapis iz bilješke, čitanje naglas i razumljive pogreške', () => {
+  const F = X.formula14, cases = {
+    'E = mc^2': 'E = m c²', 'v = v_0 + a t': 'v = v_0 + a t', 'F_1 = 3,5 "kN"': 'F_1 = 3,5 kN', 'x_1,2 = (-b ± √(b^2 - 4a c))/(2a)': 'x_1,2 = (−b ± √(b² − 4a c))/(2a)',
+    'a ± b/c = ±5': 'a ± b/c = ±5', 'P(A) = 1/6': 'P(A) = 1/6', 'E(X) = μ': 'E(X) = μ', 'v(t) = v_0 e^(-k t)': 'v(t) = v_0 e^(−k t)', '2 H_2 + O_2 -> 2 H_2 O': '2H_2 + O_2 → 2H_2 O',
+    'NaOH + "HCl" -> NaCl + H_2 O': 'NaOH + HCl → NaCl + H_2 O', 'E_p = mgh': 'E_p = m g h', 'gustoća = masa/obujam': 'gustoća = masa/obujam', "f'(x) = 2x; y' <= 3": "f'(x) = 2x; y' ≤ 3", 'x → ∞': 'x → ∞', 'sin(30°) = 1/2': 'sin(30°) = 1/2', 'p = 101 325 "Pa"': 'p = 101 325 Pa',
+  };
+  for (const [s, say] of Object.entries(cases)) { assert.equal(F.say(s), say, s); assert.match(F.omml(s), /^<m:oMath /, s); }
+  for (const [s, m] of [['', /Upiši formulu/], ['a/', /nedovršen/], ['(a', /zagrada/], ['a'.repeat(401), /predugačka/], ['<img src=x>', /./], ['x_1 + (y_2', /zagrada/]]) { assert.throws(() => F.say(s), (e) => m.test(e.message) && !/[ξζηι]/.test(e.message), s); assert.equal(F.omml(s), ''); }
+  assert.ok(!/<(?!\/?[mw]:)/.test(F.omml('a <= "<b>x</b>"')), 'tekst iz zapisa nikad nije oznaka');
+});
+
 test('Rich.stored: ispražnjena boja i marker ne ostaju u zapisu', () => {
   const R = X.rich13;
   assert.equal(R.stored('<p>a<span data-ink="red">\u200b</span></p>'), '<p>a</p>');

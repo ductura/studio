@@ -1,16 +1,24 @@
 // Ploče „Umetni” i „Tablica” u traci za tekst (P-088) i tipke u tablici. Rad s tablicom je u tablica.js, lijepljenje u lijepljenje.js.
 import { panel } from './oblik.js';
 import { ACTIONS, MAX_COLS, MAX_ROWS, beforeInput, clearAcross, edit, hasHeader, inTable, insertTable, roomAbove, tab } from './tablica.js';
+import { currentItem, editFormula, setupTasks, toggleItem } from './zadaci.js';
 import { fromClipboard, paste } from './lijepljenje.js';
 
 let record, wasIn = false, leave = false;
 
 export function setupInsert(editor, host) {
   record = host.record;
-  const setInsert = panel('insertMenu', 'insert14'), setTable = panel('tableMenu', 'table14', () => syncTable(editor));
+  const setInsert = panel('insertMenu', 'insert14', () => {
+    const li = currentItem(editor);
+    list.setAttribute('aria-pressed', String(!!li)); tick.hidden = !li; tick.setAttribute('aria-pressed', String(!!li?.hasAttribute('data-done')));
+  }), setTable = panel('tableMenu', 'table14', () => syncTable(editor));
   const run = (fn) => { host.focus(); Platno.changed = true; const say = fn(); if (say) toast(say); record('format'); syncTable(editor); };
   const item = (box, glyph, label, fn) => { const b = btn('', fn, 'item14', $(box)); if (glyph) b.append(iconEl(glyph)); b.append(label); return b; };
   item('insert14', 'grid', 'Tablica', () => { setInsert(false); run(() => insertTable(editor)); });
+  item('insert14', 'math', 'Formula', () => { setInsert(false); editFormula(editor, host); });
+  const list = item('insert14', 'check', 'Popis za označavanje', () => { setInsert(false); host.format('checklist'); });
+  const tick = item('insert14', 'check', 'Označi stavku', () => { setInsert(false); host.focus(); const li = currentItem(editor); if (li) toggleItem(li, host); });
+  setupTasks(editor, host);
   for (const [action, label] of ACTIONS) {
     const b = item('table14', '', label, (e) => {
       run(() => edit(editor, action));
