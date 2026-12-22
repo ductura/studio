@@ -18,7 +18,7 @@ Jedan naziv za isti pojam kroz cijelo sučelje (P-037). Novi tekstovi koriste sa
 | Radnja | Naziv | Napomena |
 | --- | --- | --- |
 | Napraviti datoteku za izvan Studija | Izvezi | Izvezi PNG, Izvezi SVG, Izvezi MIDI, Izvezi IPYNB, Izvezi za Ducturu. Gdje preglednik zna dijeliti datoteke, nudi se i "Podijeli". |
-| Skinuti nešto s interneta | Preuzmi | Samo "Preuzmi aplikaciju (.html)" (rad bez interneta). |
+| Skinuti nešto s interneta | Preuzmi | "Preuzmi aplikaciju (.html)" (rad bez interneta) i "Preuzmi dodatak" (izvršavanje koda, uz veličinu). |
 | Dovesti datoteku u Studio | Uvezi | Uvezi datoteku, Uvezi kopiju. |
 
 ## Nazivi aplikacije
