@@ -30,7 +30,9 @@ test('radna knjiga iz LibreOfficea: vrijednosti, formule, izgled i popis onoga �
   assert.deepEqual(plain([s.merge, s.hide, s.fr, s.w[1], s.h[0]]), [['A1:E1'], [5], [2, 0], 173, 40]); assert.deepEqual(plain(book.names), { PDV: '0.25' });
   const m = new J.Model(book); assert.equal(m.get(0, 7, 4), 113.75); assert.equal(m.get(0, 8, 4), 28.4375); assert.equal(m.get(0, 11, 4).code, '#DIV/0!'); assert.equal(m.get(1, 0, 1), 49.95);
   assert.equal(X.tablformat.show(46027, look('A3').n).text, '05.01.2026.'); assert.equal(X.tablformat.show(1234.5, look('E3').n).text, '1.234,50 €');
-  assert.equal(lost.join('\n'), '1 formula koristi nešto što ovdje ne postoji, pa je upisan samo zadnji rezultat (Pregled!A3).\nSlike, oblici i grafikoni nisu preneseni.\nKomentari nisu preneseni.\nVrste i veličine slova nisu prenesene.');
+  assert.equal(lost.join('\n'), '1 formula koristi nešto što ovdje ne postoji, pa je upisan samo zadnji rezultat (Pregled!A3).\nKomentari nisu preneseni.\nVrste i veličine slova nisu prenesene.');
+  // crtež na drugom listu sadrži samo stupčasti grafikon, i on je prenesen
+  assert.deepEqual(plain(book.sheets.map((q) => q.charts ?? [])), [[], [{ k: 'col', t: '', x: '', y: '', l: '', s: [{ n: "'Prodaja 2026'!E2", v: "'Prodaja 2026'!E3:E7" }] }]]);
 });
 
 test('spremljena radna knjiga ponovno se otvara jednaka, s istim rezultatima', async () => {

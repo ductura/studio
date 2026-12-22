@@ -198,26 +198,29 @@ const TablGraf=(()=>{
   const body=pie?'<c:pieChart><c:varyColors val="1"/>'+series+'<c:firstSliceAng val="0"/></c:pieChart>':dot?'<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>'+series+axes+'</c:scatterChart>':lineKind?'<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>'+series+'<c:marker val="1"/>'+axes+'</c:lineChart>':
    '<c:barChart><c:barDir val="'+(across?'bar':'col')+'"/><c:grouping val="'+(g.k==='stack'?'stacked':'clustered')+'"/><c:varyColors val="0"/>'+series+'<c:gapWidth val="60"/>'+(g.k==='stack'?'<c:overlap val="100"/>':'')+axes+'</c:barChart>';
   const grid='<c:majorGridlines>'+faint+'</c:majorGridlines>',scales=pie?'':dot?axis('valAx',111,222,'b',g.x,'','<c:crossBetween val="midCat"/>')+axis('valAx',222,111,'l',g.y,grid,'<c:crossBetween val="midCat"/>'):axis('catAx',111,222,across?'l':'b',g.x,'','<c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/>')+axis('valAx',222,111,across?'b':'l',g.y,grid,'<c:crossBetween val="between"/>');
-  const head=g.t||(g.s.length===1||pie?d.p.s[0]?.n:'');
-  return HEAD+'<c:chartSpace xmlns:c="'+NS+'drawingml/2006/chart" xmlns:a="'+NS+'drawingml/2006/main" xmlns:r="'+NS+'officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>'+title(head,true)+'<c:autoTitleDeleted val="'+(head?0:1)+'"/><c:plotArea><c:layout/>'+body+scales+'</c:plotArea>'+(pie||g.s.length>1?'<c:legend><c:legendPos val="'+(pie?'r':'t')+'"/><c:overlay val="0"/></c:legend>':'')+'<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr>'+rgb(BG)+'<a:ln w="9525">'+rgb(LINES)+'</a:ln></c:spPr></c:chartSpace>';
+  // Without a title of its own a single series is titled by its name; the title is linked to that cell, so it stays automatic.
+  const auto=!g.t&&(g.s.length===1||pie)&&g.s[0].n,head=g.t?title(g.t,true):auto?'<c:title><c:tx>'+words(auto)+'</c:tx><c:overlay val="0"/><c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:endParaRPr lang="hr-HR"/></a:p></c:txPr></c:title>':'';
+  return HEAD+'<c:chartSpace xmlns:c="'+NS+'drawingml/2006/chart" xmlns:a="'+NS+'drawingml/2006/main" xmlns:r="'+NS+'officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>'+head+'<c:autoTitleDeleted val="'+(head?0:1)+'"/><c:plotArea><c:layout/>'+body+scales+'</c:plotArea>'+(pie||g.s.length>1?'<c:legend><c:legendPos val="'+(pie?'r':'t')+'"/><c:overlay val="0"/></c:legend>':'')+'<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr>'+rgb(BG)+'<a:ln w="9525">'+rgb(LINES)+'</a:ln></c:spPr></c:chartSpace>';
  }
  // Charts stand in a column to the right of the data. from: [row, column] of the first one.
  const drawing=(n,[row,col])=>HEAD+'<xdr:wsDr xmlns:xdr="'+NS+'drawingml/2006/spreadsheetDrawing" xmlns:a="'+NS+'drawingml/2006/main">'+Array.from({length:n},(_,i)=>'<xdr:oneCellAnchor><xdr:from><xdr:col>'+col+'</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>'+(row+i*20)+'</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="5760000" cy="3456000"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="'+(i+2)+'" name="Grafikon '+(i+1)+'"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="'+NS+'drawingml/2006/chart"><c:chart xmlns:c="'+NS+'drawingml/2006/chart" xmlns:r="'+NS+'officeDocument/2006/relationships" r:id="rId'+(i+1)+'"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>').join('')+'</xdr:wsDr>';
  // Reads a chart part; null when it is of a kind that is not drawn here. scan is the XML reader of TablXlsx, own the name of the sheet with the chart.
  function read(scan,own){
-  const path=[],kinds=[],s=[],g={k:'',t:'',x:'',y:'',l:'',s},axes=[];let cur=null,axis=null,dir='col',group='',ok=true,take=null,words='';
+  const path=[],kinds=[],s=[],g={k:'',t:'',x:'',y:'',l:'',s},axes=[];let cur=null,axis=null,dir='col',group='',ok=true,take=null,words='',link=null,linked='';
   scan({open(n,a){
    path.push(n);const up=path.at(-2);
    if(/Chart$/.test(n)&&up==='plotArea')kinds.push(n);else if(n==='barDir')dir=a.val;else if(n==='grouping')group=a.val;
    else if(n==='ser')s.push(cur={n:'',v:''});else if(/^(cat|val|date|ser)Ax$/.test(n))axes.push(axis={n,t:'',pos:''});else if(n==='axPos'&&axis)axis.pos=a.val;
-   else if(n==='trendlineType'){if(a.val==='linear')g.r=1;else ok=false;}else if(n==='f'||n==='t'){take=n;words='';}
+   else if(n==='trendlineType'){if(a.val==='linear')g.r=1;else ok=false;}else if(n==='f'||n==='t'||n==='v'&&!cur&&!axis&&path.includes('title')){take=n;words='';}
   },text(t){if(take&&words.length<1000)words+=t;},close(n){
    if(n==='f'&&take&&cur){const part=['tx','cat','val','xVal','yVal','bubbleSize'].find(q=>path.includes(q)),r=range(words,own,part==='tx');if(part==='tx')cur.n=r||'';else if(part==='val'||part==='yVal')cur.v=r||'';else if((part==='cat'||part==='xVal')&&!g.l)g.l=r||'';}
-   if(n==='t'&&take&&path.includes('title')){const t=clean(words);if(axis)axis.t+=t;else if(!cur)g.t+=t;}
-   if(n==='f'||n==='t')take=null;if(n==='ser')cur=null;if(/^(cat|val|date|ser)Ax$/.test(n))axis=null;path.pop();
+   else if(n==='f'&&take&&!axis&&path.includes('title'))link=range(words,own,true);
+   if(n==='v'&&take)linked+=clean(words);if(n==='t'&&take&&path.includes('title')){const t=clean(words);if(axis)axis.t+=t;else if(!cur)g.t+=t;}
+   if(n==='f'||n==='t'||n==='v')take=null;if(n==='ser')cur=null;if(/^(cat|val|date|ser)Ax$/.test(n))axis=null;path.pop();
   }});
   const k=kinds.length===1&&{barChart:dir==='bar'?group==='clustered'?'bar':'':group==='stacked'?'stack':group==='clustered'||!group?'col':'',lineChart:group==='standard'||!group?'line':'',pieChart:'pie',scatterChart:'dot'}[kinds[0]];
   if(!k||!ok||s.length>(k==='pie'?1:LIMIT.series)||s.some(q=>!q.v))return null;g.k=k;if(k!=='dot')delete g.r;
+  if(!g.t&&!(s.length===1&&link&&link===s[0].n))g.t=linked;
   const low=k==='dot'?axes.find(q=>q.pos==='b'||q.pos==='t'):axes.find(q=>q.n!=='valAx');g.x=(low?.t||'').slice(0,LIMIT.text);g.y=(axes.find(q=>q!==low)?.t||'').slice(0,LIMIT.text);g.t=g.t.slice(0,LIMIT.text);return valid(g)?g:null;
  }
  return {KINDS,LIMIT,SERIES,readOne,range,valid,validPicture,make,data,draw,under,closed,describe,write,drawing,read,ticks};

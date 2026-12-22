@@ -109,6 +109,23 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     await name('U bilježnicu').click(); const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page);
     assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);
     await page.evaluate(() => chooseStudy('calc', true)); await page.waitForFunction(() => doc.studio === 'calc' && doc.strokes.length === 3 && doc.name.includes('sladoled'), null, { timeout: 10000 });
+    // s početnog zaslona, gdje je i gumb Natrag: na tamnom i svijetlom papiru svaki se gumb i polje može dosegnuti, dovoljno je velik i čitljiv
+    for (const light of [false, true]) {
+      await page.evaluate(async (l) => { if (dialog.open) close(); options.light = l; applyTools(); home11(); await Studiji.open('calc'); }, light); await grid.waitFor(); assert.equal(await page.locator('#dialog .back13').isVisible(), true);
+      const bad = await page.evaluate((touch) => {
+        const d = document.getElementById('dialog'), list = [], rgb = (t) => (t.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number), lum = (c) => c.slice(0, 3).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+        for (const f of d.querySelectorAll('.tablFold')) f.open = true;
+        const back = (e) => { const layers = []; for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor), a = c[3] ?? 1; if (a) layers.push([c, a]); if (a === 1) break; } return layers.reverse().reduce((s, [c, a]) => s.map((v, i) => v * (1 - a) + c[i] * a), [0, 0, 0]); };
+        for (const e of d.querySelectorAll('button,select,input:not([type=file],[type=range]),summary,.tablBox small,.tablBox dt,.tablBox dd,.tablInfo')) {
+          if (!e.checkVisibility() || e.disabled) continue; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), n = (e.getAttribute('aria-label') || e.textContent || e.type).slice(0, 30), act = e.matches('button,select,input,summary');
+          if (act && (touch || e.closest('.tabl,.tablFold')) && (r.height < 39.5 || r.width < 39.5)) list.push(`${n}: ${Math.round(r.width)}x${Math.round(r.height)}`);
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (act && hit !== e && !e.contains(hit)) list.push(n + ': prekriva ga ' + (hit?.className || hit?.tagName));
+          if (e.textContent.trim() && getComputedStyle(e).fontSize !== '0px') { const g = back(e), c = rgb(getComputedStyle(e).color), a = c[3] ?? 1, [x, y] = [lum(g), lum(g.map((v, i) => v * (1 - a) + c[i] * a))].sort((p, q) => q - p); if ((x + 0.05) / (y + 0.05) < 4.5) list.push(`${n}: kontrast ${((x + 0.05) / (y + 0.05)).toFixed(2)}`); }
+        }
+        return list;
+      }, touch); // u zaglavlju svih studija na računalu gumbi su visoki 38 px, a klizač koraka zajednički je svim studijima
+      assert.deepEqual(bad, [], light ? 'svijetli papir' : 'tamni papir');
+    }
     assert.deepEqual(errors, []);
     console.log(`${width}x${height}: u redu`);
   } catch (e) { failed++; console.error(`${width}x${height}:`, e.stack || e, errors); await page.screenshot({ path: join(out, `tablica-pad-${width}.png`) }).catch(() => {}); }

@@ -3,9 +3,9 @@
 // zapisane grafikone otvara i openpyxl 3 (BarChart, LineChart, PieChart, ScatterChart). Podaci su izmišljeni.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadModules } from './pomocno/moduli.mjs';
+import { loadModules, run } from './pomocno/moduli.mjs';
 
-const { exports } = loadModules();
+const { exports, ctx } = loadModules();
 const J = exports.tabljezgra, U = exports.tabluredi, G = exports.tablgraf, X = exports.tablxlsx, S = exports.tablica;
 const plain = (x) => JSON.parse(JSON.stringify(x)), box = (a) => J.box(J.readRef(a)), at = (a) => J.parseAddr(a);
 const reader = (s) => { const m = new J.Model(s); return (...p) => m.get(...p); };
@@ -106,4 +106,15 @@ test('filtar: uvjeti, SUBTOTAL, novi uvjet zamjenjuje stari i zapis u .xlsx', as
   assert.equal(U.filter(s, 0, t(), 0, '*', 'PANJ', get), 2); assert.deepEqual(plain(s.sheets[0].hide), [6, 9, 10]); assert.deepEqual(plain((await X.read(X.writeXlsx(s, {}))).book.sheets[0].flt), { a: 'A6:F11', c: 0, o: '*', v: 'PANJ' });
   assert.equal(U.filter(s, 0, t(), 0, '=', 'Rujan', get), 1); assert.throws(() => U.filter(s, 0, t(), 0, '=', 'siječanj', get), /Nijedan/); assert.throws(() => U.filter(s, 0, t(), 0, '>', 'abc', get), /broj ili datum/);
   U.lines(s, 0, 0, 0, 1); assert.equal(s.sheets[0].flt.a, 'A7:F12'); U.lines(s, 0, 0, 6, -6); assert.equal(s.sheets[0].flt, undefined); assert.ok(U.valid(s));
+});
+
+test('.xlsx: slika uz grafikon i vrsta koje ovdje nema prijavljuju se, a naslov iz ćelije ostaje vezan uz nju', async () => {
+  const { s, get } = sample(), one = { ...G.make(s, 0, box('A6:B11'), get), x: '' }; U.addChart(s, 0, one); U.addChart(s, 0, { ...one, k: 'line' });
+// dijelovi zapisane datoteke nisu sažeti, pa se čitaju iz lokalnih zaglavlja
+  const all = Buffer.from(X.writeXlsx(s, {})), parts = []; for (let i = 0; all.readUInt32LE(i) === 0x04034b50;) { const n = all.readUInt16LE(i + 26), size = all.readUInt32LE(i + 18), at = i + 30 + n; parts.push({ name: all.toString('utf8', i + 30, at), bytes: new Uint8Array(all.subarray(at, at + size)) }); i = at + size; }
+  const edit = (name, fn) => { const q = parts.find((w) => w.name === name); q.bytes = new TextEncoder().encode(fn(new TextDecoder().decode(q.bytes))); }, read = () => { ctx.parts = parts; return X.read(run(ctx, 'DucturaPaket.zip(parts)')); };
+  const same = await read(); assert.deepEqual(plain(same.book.sheets[0].charts), plain(s.sheets[0].charts)); assert.ok(!same.lost.some((t) => /rafikon|Slike/.test(t)));
+  edit('xl/charts/chart1.xml', (t) => t.replace('$B$6</c:f>', '$C$6</c:f>')); assert.equal((await read()).book.sheets[0].charts[0].t, 'Kuglice', 'naslov iz druge ćelije ostaje kao tekst');
+  edit('xl/charts/chart2.xml', (t) => t.replaceAll('lineChart', 'radarChart')); edit('xl/drawings/drawing1.xml', (t) => t.replace('</xdr:wsDr>', '<xdr:oneCellAnchor><xdr:pic/></xdr:oneCellAnchor></xdr:wsDr>'));
+  const { book: b, lost } = await read(); assert.equal(b.sheets[0].charts.length, 1); assert.ok(lost.includes('Slike i oblici nisu preneseni.')); assert.ok(lost.includes('1 grafikon nije prenesen jer je vrste koje ovdje nema.'));
 });
