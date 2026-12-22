@@ -449,7 +449,7 @@ function solveTransient(s,{tEnd=.01,steps=400,only}={}){
   // Neprigušen titraj: vlastita vrijednost bez realnog dijela koja stvarno titra i na kraju grafa.
   const undamped=modes.filter(([re,w])=>w>0&&Math.abs(re)<=1e-9*w).some(([,w])=>{const l=ladder(A,b,Math.PI/w),half=l[l.length-1];return differs(x,advance(half,x))>.02;});
   let far=levels[K],final=advance(far,start);
-  const later=[];for(let k=1;k<=30&&h*2**k<=1e7;k++){far=twice(far);final=advance(far,start);later.push([h*2**k,final]);}
+  const later=[];for(let k=1;k<=60&&h*2**(k-1)<1e4;k++){far=twice(far);final=advance(far,start);later.push([h*2**k,final]);}
   const last2=later.at(-1)?.[1]||final;
   const range=states.map((_,j)=>Math.max(Math.abs(last2[j]),size[j])||1),off=v=>Math.max(...v.map((a,j)=>Math.abs(a-last2[j])/range[j]));
   // Rast se tvrdi samo kad ustaljenog stanja nema, što odlučuje spoj, a ne račun: petlja od izvora i zavojnica s ukupnim

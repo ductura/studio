@@ -202,3 +202,14 @@ test('uz otpor se ne tvrdi da titraj nema što prigušiti', () => {
   }
   assert.match(sig.solveTransient(series(p('V', 10), p('H', 1e-3), p('C', 1e-6)), { tEnd: 1e-3 }).notes.join(' '), none);
 });
+
+test('predloženo trajanje je dovoljno: na njemu se ne traži opet dulje', () => {
+  const slow = sig.solveTransient(series(p('V', 5), p('R', 1000), p('C', 1)), { tEnd: 1e-6 }).notes.join(' ');
+  assert.doesNotMatch(slow, /oko [\d,]+ (?:s|ms|µs)/, slow); assert.match(slow, /100 s/, slow); // τ = 1000 s
+  const s = {
+    parts: [p('V', 0.2846359674709677), p('S', 0), p('H', 3.6022070683251316e-7), p('R', 1000), p('R', 100), p('C', 0.059150063065436714), p('H', 7.842796861506954e-8), p('A', 2.6967307839847745)],
+    selected: 0, wires: [[1, 6], [2, 4], [2, 7], [2, 9], [2, 13], [3, 5], [3, 11], [3, 12], [0, 8], [0, 10], [0, 14]],
+  };
+  assert.match(sig.solveTransient(s, { tEnd: 0.015241119897651765 }).notes.join(' '), /oko 40 s/);
+  assert.doesNotMatch(sig.solveTransient(s, { tEnd: 40 }).notes.join(' '), /još nije završila/);
+});
