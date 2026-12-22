@@ -90,12 +90,14 @@ function aiCrtez(d=doc){
  }
  async function insert(){
    if(!result||!box.isConnected||d!==doc)return;
-   const log=d.board||[],live=Board.visible(log),{rows,ai}=result;result=null;ai.at=Date.now();
+   const log=d.board||[],live=Board.visible(log),{rows,ai}=result;ai.at=Date.now();
    const own=Board.bounds(new Map(rows.map(r=>[r.id,r.item]))),b=Board.bounds(live),x=live.size?b.x+b.w/2+80+own.w/2:0,y=live.size?b.y:0;
    const list=AiCrtez.events(rows,ai,x,y,'ai-'+ai.id,ai.at);
-   Board.check(list);
+   // Odgovor ostaje u polju i kad umetanje ne uspije, pa se ništa ne gubi.
+   try{Board.check(list);}
+   catch(e){console.error(e);clear();el('p','Crtež se ne može umetnuti na platno. Ništa nije umetnuto, a odgovor je ostao u polju. Zatraži od alata novi zapis i pokušaj ponovno.',view,'aiError');view.focus();return;}
    if(log.length+list.length>50000||new Blob([JSON.stringify(payload(d)),JSON.stringify(list)]).size>43000000){toast('Platno je preveliko za novi crtež.');return;}
-   d.board=log;log.push(...list);storeDoc(d);AiCrtez.save({kind,tool:tool.value,text:'',sent:''});
+   result=null;d.board=log;log.push(...list);storeDoc(d);AiCrtez.save({kind,tool:tool.value,text:'',sent:''});
    await boardOpen();toast('Crtež je na platnu. Svaki element možeš pomaknuti, ispraviti ili ukloniti.');
  }
  refresh();

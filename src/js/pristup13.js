@@ -25,8 +25,9 @@ var Pristup13=(()=>{
   if(!o||!o.isConnected){o=document.createElement('div');o.className='srOnly13';o.id='opis13_'+Math.random().toString(36).slice(2,8);canvas.after(o);canvas.__opis13=o;canvas.setAttribute('aria-describedby',o.id);}
   canvas.setAttribute('role','img');
   try{
-   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: {title, head, rows}
-   if(d){if(d.rows.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
+   const d=typeof Pro10==='undefined'?null:Pro10.get(key)?.describe?.(s); // studio koji sam opisuje sliku: rečenica ili {title, head, rows}
+   if(typeof d==='string')o.textContent=d;
+   else if(d){if(d.rows?.length)tablica(o,d.title,d.head,d.rows);else o.textContent=d.title;}
    else if(key==='economy'&&Array.isArray(s.rows)){
     let saldo=+s.start||0;
     const redovi=s.rows.map((r,i)=>{
@@ -42,7 +43,7 @@ var Pristup13=(()=>{
      for(let x=-10;x<=10;x+=2.5)red.push(['x = '+broj(x),'f(x) = '+(Number.isNaN(f(x))?'nije definirano':broj(f(x)))]);
      tablica(o,'Graf funkcije ('+ime+'), odabrani x = '+broj(s.x)+', f(x) = '+(Number.isNaN(f(s.x))?'nije definirano':broj(f(s.x))),['Točka','Vrijednost'],red);
     }
-   }else if(typeof Pro10!=='undefined'&&Pro10.get(key)?.describe)o.textContent=Pro10.get(key).describe(s);
+   }
    else o.textContent=(naslov||(typeof fields!=='undefined'&&fields[key]?.title)||key)+': '+sazetak(s);
   }catch{o.textContent='';}
  }
@@ -71,11 +72,13 @@ var Pristup13=(()=>{
   if(!bioOtvoren){const a=document.activeElement;pokretac=a&&a!==document.body?a:null;}
   const r=izvorni.apply(this,arguments);
   // Sadržaj se gradi nakon povratka iz modal(); fokus ide na naslov čim je gotov.
-  const korak=(dlg.__korak=(dlg.__korak||0)+1);
+  // Na sporom uređaju sličica zna kasniti: ako je korisnik dotad tipkovnicom već otišao dalje, fokus mu se ne otima.
+  const korak=(dlg.__korak=(dlg.__korak||0)+1);let polazni=null;
+  queueMicrotask(()=>{polazni=document.activeElement;});
   requestAnimationFrame(()=>{
    if(dlg.__korak!==korak||!dlg.open)return;
    const a=document.activeElement;
-   if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren)naslov.focus({preventScroll:true});
+   if(!a||a===document.body||!dlg.contains(a)||!a.isConnected||a.id==='close'||bioOtvoren&&a===polazni)naslov.focus({preventScroll:true});
   });
   return r;
  });

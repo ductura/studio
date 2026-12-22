@@ -7,8 +7,10 @@ import { pathToFileURL } from 'node:url';
 
 export const commands = (script) => script.split('&&').map((c) => c.trim()).filter((c) => c && c !== 'npm run build');
 
-// Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026. (kemija lokalno); služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
-const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50, kemija: 150 };
+// Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026.; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
+const SECONDS = { regresija: 135, trake: 90, povijest: 72, pdf: 56, ucitavanje: 55, preglednici: 50, tipkovnica: 48, ui13: 45, film: 40, ux13: 38, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50, kemija: 150,
+  // Izmjereno lokalno, ne u CI-ju (i kemija).
+  'pohrana-segmenti': 15, 'kartice-utrka': 11, 'pohrana-utrka': 8, 'python-safari': 10 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
 
 // Testovi koji se u CI-ju vrte i u WebKitu i u Firefoxu. Svaki dio je zaseban posao za svaki motor; novi dio treba upisati i u matricu
@@ -21,6 +23,10 @@ export const PREGLEDNICI = {
     'node test/e2e/ucitavanje.mjs',
     // Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
     'node test/e2e/povijest.mjs 20',
+    // Red transakcija i brava ovisi o motoru.
+    'node test/e2e/pohrana-utrka.mjs',
+    'node test/e2e/pohrana-segmenti.mjs',
+    'node test/e2e/kartice-utrka.mjs',
     // Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
     { samo: 'webkit', naredba: 'node test/e2e/trake.mjs --lezece' },
     { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },
@@ -30,7 +36,7 @@ export const PREGLEDNICI = {
     { samo: 'webkit', naredba: 'node test/e2e/kemija.mjs 390' },
   ],
   // Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
-  kod: ['node test/e2e/pokretanje.mjs', 'node test/e2e/python.mjs'],
+  kod: ['node test/e2e/pokretanje.mjs', 'node test/e2e/python.mjs', 'node test/e2e/python-safari.mjs'],
 };
 export const forBrowser = (part, engine) => PREGLEDNICI[part].filter((t) => !t.samo || t.samo === engine).map((t) => t.naredba ?? t);
 

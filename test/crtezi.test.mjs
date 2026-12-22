@@ -364,3 +364,11 @@ test('dodir pogađa okvir na kojem je prst, a ne vezu u blizini', () => {
   assert.equal(Board.hit(items, 0, 0, 20), 'a'); assert.equal(Board.hit(items, 0, 60, 20), 'b');
   assert.equal(Board.hit(items, 0, 30, 20), 'veza'); assert.equal(Board.hit(items, 8, 30, 10), 'veza'); assert.equal(Board.hit(items, 200, 30, 10), '');
 });
+
+test('naslov od 100 emojija prolazi i čitanje i platno, a 101 ne prolazi nigdje', () => {
+  const zapis = (n) => { const z = JSON.parse(valjani['dijagram-toka']); z.naslov = '\u{1F4D8}'.repeat(n); return JSON.stringify(z); };
+  const dodaj = (title) => Ai.events(layout(readOk(valjani['dijagram-toka'], 'dijagram-toka')), { id: 'n', tool: 'T', at: 1, prompt: 'x', title }, 0, 0, 'g', 1);
+  for (const n of [60, 100]) { const d = readOk(zapis(n), 'dijagram-toka'); assert.equal([...d.title].length, n); assert.doesNotThrow(() => Board.check(dodaj(d.title))); }
+  assert.equal(Zapis.read(zapis(101), 'dijagram-toka').ok, false);
+  assert.throws(() => Board.check(dodaj('\u{1F4D8}'.repeat(101)))); assert.throws(() => Board.check(dodaj('a'.repeat(101))));
+});
