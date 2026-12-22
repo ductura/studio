@@ -18,7 +18,7 @@ Tekst u aplikaciji i ovaj dokument drži usklađenima `test/sigurnost.test.mjs`.
 | IndexedDB ductura.skice.v1.recovery.v11 | Kontrolne kopije radova za Oporavak (najviše osam, do 128 MB). |
 | localStorage | Postavke prikaza, zadnji otvoreni rad, zadnji prikaz i stranica pojedinog rada, popis mapa te otvoreni zahtjevi za pristup nastavnika i postavke pojedinih alata, npr. kašnjenje zvuka i geste (ključevi koji počinju s ductura.skice.v1, req7. i studio13.). |
 | Predmemorija service workera (ductura-studio-…) | Samo datoteke same aplikacije, da radi bez mreže. Nema sadržaja korisnika. |
-| Dodaci za izvršavanje koda (ductura-dodatak-…) | Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite. Nema sadržaja korisnika i možeš je ukloniti. |
+| Dodaci za izvršavanje koda (ductura-dodatak-…) | Izvršna okolina koju preuzmeš klikom u studiju Programiranje, npr. SQLite ili Python. Nema sadržaja korisnika i možeš je ukloniti. |
 
 ## Što ide u koji izvoz
 

@@ -206,6 +206,12 @@ const PyPokretac=(()=>{
   return w;
  }
  const tekst=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+ // PNG u granicama: potpis i dimenzije čitaju se iz zaglavlja, da nepoznata slika ne potroši memoriju kartice.
+ function slikaValja(u){
+  if(typeof u!=='string'||u.length>400000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(u))return false;
+  const b=atob(u.slice(22,54)),n=i=>b.charCodeAt(i)*16777216+b.charCodeAt(i+1)*65536+b.charCodeAt(i+2)*256+b.charCodeAt(i+3);
+  return b.length===24&&n(16)>0&&n(16)<=2000&&n(20)>0&&n(20)<=2000;
+ }
  // Poruka radnika u poznatom obliku ili null.
  function poruka(m){
   if(!m||typeof m!=='object')return null;
@@ -217,19 +223,28 @@ const PyPokretac=(()=>{
     return {t:'tablica',s,r:m.r.slice(0,200).filter(Array.isArray).map(r=>s.map((_,i)=>tekst(r[i],500))),n:Number.isSafeInteger(m.n)&&m.n>=0?m.n:m.r.length};
    }
    case 'unos':return {t:'unos',s:tekst(m.s,300)};
+   case 'slika':return slikaValja(m.u)?{t:'slika',u:m.u,s:tekst(m.s,120)}:null;
    case 'greska':return {t:'greska',s:tekst(m.s,2000),l:Number.isSafeInteger(m.l)&&m.l>0?m.l:0};
    case 'izolacija':return {t:'izolacija',s:tekst(m.s,300)};
-   case 'gotovo':case 'skraceno':return {t:m.t};
+   case 'gotovo':case 'skraceno':case 'spremno':return {t:m.t};
   }
   return null;
  }
- // na(dogadaj): ispis, tablica, skraceno, unos, greska, izolacija, gotovo. Nakon unos, greska, izolacija i gotovo radnik je ugašen.
+ // Python se učitava nekoliko sekundi. Dok program čeka unos, sučelje ovako unaprijed pripremi radnik za ponavljanje.
+ function pripremiPython({dodatak,sjeme}){
+  const {'python.js':lib,...paket}=dodatak;
+  const w=radnik('('+PyPython.okolina+')('+JSON.stringify({dopusteno:DOPUSTENO,max:MAX,sjeme,brava:PyPython.BRAVA,pomoc:PyPython.POMOC,crtanje:PyPython.CRTANJE})+','+zastiti+');\n'+new TextDecoder().decode(lib)),red=[];
+  for(const vrsta of ['onmessage','onerror'])w[vrsta]=e=>{e.preventDefault();red.push([vrsta,e]);};
+  w.postMessage({paket},Object.values(paket));
+  return {w,red,zaustavi:()=>w.terminate()};
+ }
+ // na(dogadaj): spremno (samo Python), ispis, tablica, slika, skraceno, unos, greska, izolacija, gotovo. Nakon unos, greska, izolacija i gotovo radnik je ugašen.
  // Vraća {zaustavi}. Unos: pozovi ponovno s istim sjemenom i dopunjenim popisom unosi.
  // dodatak: {ime datoteke: ArrayBuffer} iz PyDodaci.citaj, samo za jezike koji ga traže.
- function pokreni({kod,jezik='js',dodatak,datoteke=[],unosi=[],sjeme=1,na}){
+ function pokreni({kod,ime='',jezik='js',dodatak,spreman,datoteke=[],unosi=[],sjeme=1,na}){
   let w=null,ziv=true,n=0,pomak=0;
   const ugasi=()=>{ziv=false;w?.terminate();w=null;};
-  const javi=d=>{if(!ziv)return;if(!['ispis','tablica','skraceno'].includes(d.t))ugasi();na(d);};
+  const javi=d=>{if(!ziv)return;if(!['ispis','tablica','slika','skraceno','spremno'].includes(d.t))ugasi();na(d);};
   const zadnji=kod.split('\n').length;
   function slusaj(){
    w.onmessage=e=>{
@@ -248,6 +263,12 @@ const PyPokretac=(()=>{
    // Imena knjižnice podižu se prije zaštite, pa su izričito dopuštena.
    w=radnik('('+okolinaSQL+')('+JSON.stringify({dopusteno:[...DOPUSTENO,'initSqlJs','initSqlJsPromise'],kod,tablice})+','+zastiti+');\n'+new TextDecoder().decode(dodatak['sql-wasm.js']));
    slusaj();w.postMessage(dodatak);
+   return {zaustavi:ugasi};
+  }
+  if(jezik==='python'){
+   const r=spreman||pripremiPython({dodatak,sjeme});w=r.w;slusaj();
+   for(const [vrsta,e] of r.red)if(ziv)w[vrsta](e);
+   if(ziv)w.postMessage({kod,ime,datoteke,unosi});
    return {zaustavi:ugasi};
   }
   const l=zabranjeno(kod);
@@ -297,9 +318,9 @@ const PyPokretac=(()=>{
   [/string|Invalid or unexpected token/i,()=>'Provjeri navodnike: tekst mora početi i završiti istim znakom u istom retku.'],
   [/SyntaxError/,()=>'Računalo ne razumije ovaj redak. Provjeri zagrade, zareze i navodnike u njemu i u retku iznad.'],
  ];
- function objasni(s){for(const [r,f] of OBJASNJENJA){const m=r.exec(s);if(m)return f(m);}return '';}
+ function objasni(s){for(const [r,f] of [...(typeof PyPython==='undefined'?[]:PyPython.OBJASNJENJA),...OBJASNJENJA]){const m=r.exec(s);if(m)return f(m);}return '';}
 
- const jezik=ime=>/\.m?js$/i.test(ime)?'js':/\.sql$/i.test(ime)?'sql':'';
- return {DOPUSTENO,MAX,zastiti,zabranjeno,csv,poruka,pokreni,objasni,jezik};
+ const jezik=ime=>/\.m?js$/i.test(ime)?'js':/\.sql$/i.test(ime)?'sql':/\.py$/i.test(ime)?'python':'';
+ return {DOPUSTENO,MAX,zastiti,zabranjeno,csv,poruka,slikaValja,pokreni,pripremiPython,objasni,jezik};
 })();
 if(typeof module!=='undefined')module.exports=PyPokretac;

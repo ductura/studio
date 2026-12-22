@@ -14,7 +14,7 @@ Odluka i dokaz za JavaScript, SQL i Python koji se pokreću na uređaju, bez pos
 | JavaScript | preglednik, Blob radnik | nema ovisnosti | nema | 0 | 0 |
 | SQL | sql.js (SQLite u WebAssemblyju) | 1.17.0 | MIT; SQLite je javno dobro | 2 | 0,75 MB (0,36 MB sažeto) |
 | Python, osnovno | Pyodide, CPython 3.14.2 | 314.0.8 | MPL-2.0 i PSF | 3 | 13,2 MB (oko 6,3 MB sažeto) |
-| Python, paketi | numpy 2.4.6, pandas 3.0.2, matplotlib 3.10.8 i 10 ovisnosti | iz `pyodide-lock.json` inačice 314.0.8 | BSD, MIT, PSF, MIT-CMU, Apache-2.0 | 13 | 17,3 MB (kotači su već sažeti) |
+| Python, paketi | numpy 2.4.6, pandas 3.0.2, matplotlib 3.10.8 i 10 ovisnosti | iz `pyodide-lock.json` inačice 314.0.8 | BSD, MIT, PSF, MIT-CMU, Apache-2.0 | 13 | 17,4 MB (kotači su već sažeti) |
 
 Veličine su stvarni bajtovi datoteka iz paketa npm-a i kotača s adrese izdanja Pyodidea, izmjereni pri preuzimanju. SQL i Python nisu dio ljuske ni samostalnog HTML-a. JavaScript radi svugdje, i u samostalnoj datoteci.
 
@@ -58,10 +58,21 @@ Kod je tekst Blob radnika, a ne niz predan `eval`-u. Beskonačna petlja ne bloki
 
 SQLite radi u istom, jednako zaštićenom radniku. Baza se gradi iznova pri svakom pokretanju: svaka datoteka `.csv` projekta postaje tablica istog imena, zatim se izvršavaju naredbe skripte. Tako je rezultat uvijek posljedica datoteka koje se vide i ništa se ne sprema sa strane. Vanjski ključevi se provjeravaju (`PRAGMA foreign_keys=ON`; SQLite ih inače ne provjerava). Uz tablicu se prikazuje najviše 200 redaka i stvarni ukupni broj. Razdjelnik CSV-a prepoznaje se iz zaglavlja, a decimalni zarez vrijedi kad zarez nije razdjelnik.
 
+## Python
+
+`src/js/py-python.js` priprema Pyodide u istom zaštićenom radniku. Zato nema `micropip`-a, `pyodide.http` ne radi, a `js` iz Pythona vidi samo ono što vidi i JavaScript učenika. `fetch` koji Pyodide traži zamijenjen je čitanjem datoteka dodatka iz memorije.
+
+- **Jedna skripta bez importa.** Pyodide se isporučuje kao ES modul, a `import()` u radniku ne smije postojati. Build dvije izvorne datoteke spoji u `python.js` i sve grane s `import()` pretvori u pogrešku. Rezultat ima svoj SHA-256: nova inačica esbuilda koja ga promijeni ruši build dok se otisak svjesno ne zamijeni.
+- **Dva dodatka.** Osnovni Python (13,2 MB) i paketi numpy, pandas i matplotlib (17,4 MB). U memoriju idu samo paketi koje kod uvozi.
+- **Unos.** `input()` radi kao `prompt()`: program se ponovi s dosadašnjim odgovorima i istim slučajnim brojevima. Dok student upisuje odgovor, sljedeći radnik se već učitava. Rješenje bez ponavljanja (JSPI) nije dostupno u svim preglednicima.
+- **Grafikoni.** `plt.show()`, ili kraj programa bez njega, daje PNG od najviše 80 kB. U bilježnicu idu najviše tri.
+- **IPYNB.** Bilježnica se otvara kao jedna datoteka `.py` s ćelijama `# %%`, a izvozi natrag u ćelije. Spremljeni ispisi iz datoteke se ne preuzimaju. Naredbe `%` i `!` postaju komentari. Pokreće se cijela datoteka, a ne pojedina ćelija.
+- **Datoteke.** Program vidi datoteke projekta. Što sam zapiše, nestaje na kraju pokretanja.
+
 ## iPhone i iPad
 
 Safari ne objavljuje granicu memorije po kartici i gasi karticu koja je prijeđe. JavaScript i SQL nemaju osjetan trošak. Python s paketima treba stotine megabajta, pa je na starijim uređajima rizičan i mora ostati neobavezan. Provjera na stvarnom iPhoneu i iPadu nije napravljena.
 
 ## Spremljeni ispis
 
-Ispis zadnjeg pokretanja sprema se u stanje studija kao `out: {f, ok, p}` (datoteka, uspjeh, dijelovi), skraćen na oko 6.000 znakova i 30 redaka po tablici. Briše se čim se kod promijeni, pa ne povećava svaki korak povijesti, a Poništi vraća kod zajedno s njegovim ispisom. Stanja bez `out` vrijede kao i prije. Spremljeni ispis se prikazuje, nikad ne pokreće kod.
+Ispis zadnjeg pokretanja sprema se u stanje studija kao `out: {f, ok, p}` (datoteka, uspjeh, dijelovi), skraćen na oko 6.000 znakova i 30 redaka po tablici, uz najviše tri grafikona. Briše se čim se kod promijeni, pa ne povećava svaki korak povijesti, a Poništi vraća kod zajedno s njegovim ispisom. Stanja bez `out` vrijede kao i prije. Spremljeni ispis se prikazuje, nikad ne pokreće kod.
