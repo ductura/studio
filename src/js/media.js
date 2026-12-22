@@ -72,21 +72,10 @@ const Media=(()=>{
  function stampPage(media,at,sheet){
    return {sheet,tool:'pen',w:1,c:1,input:'import',at,media,p:[[-media.w/2,-media.h/2,0,1],[media.w/2,media.h/2,0,1]]};
  }
- // A picture inside a drawing (own photo, plot of a code run) loads late, after the drawing was first painted.
+ // The picture inside a drawing that loads late: own photo (anatomy) or the plot of a code run.
  const picture=m=>m?.kind!=='pro10'?undefined:m.mode==='anatomy'&&m.state.layer===2?m.state.bg:
    m.mode==='code'?m.state.out?.p?.filter(q=>q?.[0]==='s').at(-1)?.[1]:undefined;
- // Canvases painted once (thumbnails) are painted again when their picture arrives. Weak, so that they can be dropped.
- const waiting=new Map();
- function repaintLater(src,canvas,paint){
-   const list=(waiting.get(src)||[]).filter(q=>q.ref.deref());
-   list.push({ref:new WeakRef(canvas),paint});waiting.set(src,list);
- }
- if(typeof window!=='undefined')window.addEventListener('studio13-repaint',e=>{
-   const list=waiting.get(e.detail);if(!list)return;
-   waiting.delete(e.detail);
-   for(const {ref,paint} of list)if(ref.deref())paint();
- });
- return {picture,repaintLater,fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
+ return {picture,fields,defaults,validate,draw,prepare,load,stamp,page,stampPage,image:m=>bitmap.get(m)};
 })();
 if(typeof module!=='undefined')module.exports=Media;
 // P-017: small helpers the shell calls synchronously (they used to live in desk.js, which is now loaded on demand).

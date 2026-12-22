@@ -60,7 +60,8 @@ const Curate10=(()=>{
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const media=list.findLast(a=>a.media)?.media;
-     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});return sketchCanvas(list,0,1600).toDataURL();});
+     // An earlier phase can end in a step whose picture was never loaded here.
+     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});if(media?.kind==='pro10')await Pro10.ready(media.mode,media.state);return sketchCanvas(list,0,1600).toDataURL();});
      extra(media,'Skica '+n);
    }
    if(d.board?.length){

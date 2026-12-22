@@ -163,13 +163,15 @@ function render(reset=false,writing=true){
  if(reset||(S.completed>0&&(!parts[S.completed-1]||t<parts[S.completed-1].end))){clear(ctx);S.completed=marks?marks.restore(ctx,parts,t):0;}
  else if(marks)S.completed=marks.ahead(ctx,parts,t,S.completed);
  const began=performance.now();
- // Ink.compose shows only the last drawing of a sheet, so the ones it replaces by time t are never painted.
+ // Ink.compose shows only the last drawing of a sheet, so the ones it replaces by time t need not be painted. A step with a
+ // picture inside it (own photo, plot) is still painted: that is what loads the picture before the replay or an export
+ // of an earlier step asks for it.
  let last=-1;
  for(let i=parts.length-1;i>=0;i--)if(parts[i].end<=t&&parts[i].s.media&&!Media.page(parts[i].s)){last=i;break;}
  while(S.completed<parts.length&&parts[S.completed].end<=t){
    const s=parts[S.completed++].s;
    if(Media.page(s))continue;// sliku stranice prikazuje Stranice.podloga() ispod platna
-   if(s.media){if(S.completed>last){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}}
+   if(s.media){if(S.completed>last||Media.picture(s.media)){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}}
    else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,S.completed);}
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
    if(marks&&S.completed%32===0)Snimke13.flush(ctx);
@@ -177,7 +179,6 @@ function render(reset=false,writing=true){
      Snimke13.continueLater(()=>render(false,false));Kuke.timeUI();return;
    }
  }
- if(S.playing)preload(parts,t);
  const next=parts[S.completed];
  if(next&&t>=next.start&&t>0&&next.s.media){
    resetActive();S.dirtyOverlay=true;surface.style.opacity='0';
@@ -185,22 +186,6 @@ function render(reset=false,writing=true){
  }else if(next&&t>=next.start&&t>0)Kuke.strokePreview(next.s,t-next.start);else resetActive();
  Kuke.timeUI();
 }
-// The picture of the next step is asked for while the replay is still before it.
-let asked='',scratch=null;
-function preload(parts,t){
- const m=parts.find(p=>p.end>t&&p.s.media)?.s.media,src=Media.picture(m);
- if(!src||src===asked)return;
- asked=src;scratch??=document.createElement('canvas').getContext('2d');Media.draw(scratch,m);
-}
-// A picture inside a drawing has arrived: paint again what shows that drawing (the sheet and its copies in the text).
-function pictureArrived(src){
- if(S.draft){setTimeout(()=>pictureArrived(src),300);return;}
- if(S.doc.studio==='art')return;
- const uses=parts=>parts.some(p=>Media.picture(p.s.media)===src);
- if(uses(bySheet.get(screenSheet())||[]))render(true,false);
- for(const [n,parts] of bySheet)if(uses(parts)){renderedSheets.delete(n);refreshArt(n);}
-}
-window.addEventListener('studio13-repaint',e=>pictureArrived(e.detail));
 function paintWave(){
  const w=wave.clientWidth,h=wave.clientHeight,end=S.timeline.end;
  if(!w||!h)return;
