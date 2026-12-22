@@ -158,7 +158,7 @@ const Kartice13=(()=>{
    const p=page();if(p===null)return;
    if(p==='board')board('osvjezi');
    else if(p==='pro10')openPro10(dialog.dataset.studij,doc);
-   else if(p==='rev10'||taken&&!GENERAL.includes(p)&&!FORMS.includes(p)&&!typed)close();
+   else if(p==='rev10'||taken&&!GENERAL.includes(p)&&!FORMS.includes(p)&&!typed?.isConnected)close();
  }
 
  // Poziva useDoc: rad koji se zatvara oslobađa se, novi se zauzima.
@@ -240,7 +240,9 @@ const Kartice13=(()=>{
      if(!force&&!head.result)return;
      if(head.result&&was!==head.result.revision8){
        fresh=Pohrana13.assemble(head.result,segs.result,Compact11.unpack);
-       await Media.load(fresh).catch(()=>{});
+       // Slika koja se nikad ne učita ne smije zauvijek zadržati preuzimanje.
+       const late=new Promise(ok=>setTimeout(ok,8000,true));
+       if(await Promise.race([Media.load(fresh).catch(()=>{}),late])&&force)toast('Neke se slike sporo učitavaju. Ako ih ne vidiš, ponovno otvori rad.');
      }
    }catch{}
    if(docs.get(id)!==d||doc===d&&draft)return;
@@ -278,7 +280,7 @@ const Kartice13=(()=>{
    if(label){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;node.append(b);}
  }
  function lock(){
-   if(current===doc.id&&!taking&&readOnly(doc)&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
+   if(current===doc.id&&taking!==doc.id&&readOnly(doc)&&!frozen(doc)&&docs.get(current)===doc&&!draft&&!pending.has(current)&&!memory.has(current)&&!waits.length)freeze(doc);
  }
  // Unutar tuđe radnje (within: updateInfo) rad se zamrzava tek kad ona završi, da ne stane između izmjene i spremanja.
  function refresh(within=false){

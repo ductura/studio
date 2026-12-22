@@ -68,6 +68,22 @@ async function izPopisa(ctx, otvaranje, pogled) {
   assert.equal(await b.evaluate(() => docs.get(prije13.id) === prije13), true, 'rad je i dalje isti objekt, ma tko ga držao');
   const r = await ponovno(b); assert.deepEqual(Object.keys(r), ['Zadaća']); assert.equal(r['Zadaća'].potezi, 4, 'rad se nakon preuzimanja uređuje');
 }
+// A piše u obrascu mentorstva, B preuzme rad (i po želji ga mijenja), A ga vrati pa sprema: upisano se mora spremiti u sadašnji rad.
+// zapis: ima li rad u bazi već zapise mentorstva (starija izdanja ih nemaju, pa se izvode pri otvaranju).
+async function mentorstvo(ctx, { zapis, uB = () => {} }, gumb, upisi) {
+  const [a, b] = await dvije(ctx); await a.evaluate(() => Ucitavanje.treba('obrana'));
+  await a.evaluate((z) => {
+    doc.editions = [{ id: 'i1', title: 'Staro', slides: [{ label: 'Uvod', text: 'Prvi tekst', png: '' }], comments: [{ id: 'k1', slide: 0, text: 'Izmišljeni komentar', x: null, y: null, done: false }] }, { id: 'i2', title: 'Novo', slides: [{ label: 'Uvod', text: 'Drugi tekst', png: '' }], comments: [] }];
+    if (z) Mentor9.adopt(doc); storeDoc(doc);
+  }, zapis); await mirno(a);
+  await a.evaluate(() => { const q = Mentor9.adopt(Kartice13.view(doc, Mentor9.adopt)).find((r) => r.kind === 'note'); showMentor9(doc, { topic: q.id, index: 1 }); });
+  await klik(a, gumb); await upisi(a);
+  await preuzmi(b); await slobodan(b); await cita(a); await b.evaluate(uB); await mirno(b); await a.waitForTimeout(300);
+  await preuzmi(a); await slobodan(a); return a;
+}
+const isprazni = async (ctx) => { for (const p of ctx.pages()) { assert.deepEqual(p.greske, [], 'pogreške u stranici'); await mirno(p); } const p = ctx.pages()[0]; await p.evaluate(async () => { const tx = db.transaction([...db.objectStoreNames], 'readwrite'); for (const n of db.objectStoreNames) tx.objectStore(n).clear(); await new Promise((ok) => { tx.oncomplete = ok; }); }); for (const x of ctx.pages()) await x.close(); };
+const mentorski = (p) => p.evaluate(() => { const d = [...docs.values()].find((x) => x.name === 'Zadaća'); return { izdanja: d.editions.map((v) => v.title), zapisi: (d.mentoring || []).filter((r) => ['reply', 'revision'].includes(r.kind)).map((r) => [r.kind, r.text || '', d.editions.findIndex((v) => v.id === r.edition), d.mentoring.find((q) => q.id === r.issue)?.text]), potezi: d.strokes.length }; });
+const potezB = () => { doc.strokes.push(structuredClone(doc.strokes[0])); storeDoc(doc); }, bezKomentara = () => { doc.editions[0].comments = []; storeDoc(doc); };
 const DIJAGRAM = valjani['dijagram-toka'];
 const SLUCAJEVI = {
   'novi studio u radu': async (ctx) => { const [a, b] = await dvije(ctx); await odbijeno(a, b, async () => { await b.evaluate(() => openPro10('circuit', doc)); await b.waitForTimeout(600); await klik(b, '+ Otpornik'); }); },
@@ -207,6 +223,47 @@ const SLUCAJEVI = {
     await a.evaluate(() => editItem(doc)); const ime = a.getByLabel('Naziv bilješke'); await ime.fill('Novo ime');
     await cita(b); await preuzmi(b); await slobodan(b); await cita(a); await preuzmi(a); await slobodan(a);
     assert.equal(await ime.isVisible(), true); assert.equal(await ime.inputValue(), 'Novo ime'); await klik(a, 'Spremi naziv'); await a.waitForTimeout(200); await mirno(a); assert.deepEqual(Object.keys(await ponovno(a)), ['Novo ime']);
+  },
+  'vraćen rad: odgovor na komentar': async (ctx) => {
+    const upisi = (a) => a.getByLabel('Odgovor na komentar').fill('Moj odgovor');
+    for (const [zapis, uB] of [[false, potezB], [true, potezB], [true, undefined]]) {
+      const a = await mentorstvo(ctx, { zapis, uB }, 'Odgovori', upisi); await a.getByRole('button', { name: 'Spremi odgovor' }).click(); await a.waitForTimeout(200); await mirno(a); await ponovno(a);
+      const r = await mentorski(a); assert.deepEqual(r.zapisi, [['reply', 'Moj odgovor', 0, 'Izmišljeni komentar']]); assert.equal(r.potezi, uB ? 2 : 1); await isprazni(ctx);
+    }
+    // Komentara više nema: poruka, upisano ostaje, u radu ništa.
+    const a = await mentorstvo(ctx, { zapis: true, uB: bezKomentara }, 'Odgovori', upisi); await a.getByRole('button', { name: 'Spremi odgovor' }).click(); await a.waitForTimeout(200);
+    assert.match(await poruka(a), /Komentar je u međuvremenu uklonjen/); assert.equal(await a.getByLabel('Odgovor na komentar').inputValue(), 'Moj odgovor'); assert.deepEqual((await mentorski(a)).zapisi, []); await slika(a, 'uklonjen-komentar');
+    await klik(a, 'Odustani'); await a.waitForTimeout(200); assert.match(await a.locator('#dialog').innerText(), /Privatna povijest/);
+  },
+  'vraćen rad: poveznica s doradom': async (ctx) => {
+    for (const [zapis, uB] of [[true, undefined], [true, potezB], [false, potezB]]) {
+      const a = await mentorstvo(ctx, { zapis, uB }, 'Poveži doradu', (p) => p.getByLabel('Opis dorade').fill('Što sam promijenio')); await a.getByRole('button', { name: 'Spremi poveznicu' }).click(); await a.waitForTimeout(200); await mirno(a); await ponovno(a);
+      const r = await mentorski(a); assert.deepEqual(r.zapisi, [['revision', 'Što sam promijenio', 1, 'Izmišljeni komentar']]); assert.deepEqual(r.izdanja, ['Staro', 'Novo']); await isprazni(ctx);
+    }
+  },
+  'vraćen rad: novo izdanje uz komentar': async (ctx) => {
+    const upisi = async (p) => { await klik(p, 'Izradi novo izdanje'); await p.getByLabel('Opis faze').fill('Dorađen tekst'); };
+    for (const [zapis, uB] of [[false, potezB], [true, undefined]]) {
+      const a = await mentorstvo(ctx, { zapis, uB }, 'Poveži doradu', upisi); await a.getByRole('button', { name: /Spremi i poveži/ }).click(); await a.waitForTimeout(200); await mirno(a); await ponovno(a);
+      const r = await mentorski(a); assert.equal(r.izdanja.length, 3); assert.deepEqual(r.zapisi, [['revision', '', 2, 'Izmišljeni komentar']]); await isprazni(ctx);
+    }
+    const a = await mentorstvo(ctx, { zapis: true, uB: bezKomentara }, 'Poveži doradu', upisi);
+    for (let i = 0; i < 2; i++) await a.getByRole('button', { name: /Spremi i poveži/ }).click();
+    assert.match(await a.locator('.result8').innerText(), /Komentar je u međuvremenu uklonjen/); assert.equal(await a.getByLabel('Opis faze').inputValue(), 'Dorađen tekst'); assert.deepEqual((await mentorski(a)).izdanja, ['Staro', 'Novo'], 'neuspio pokušaj ne ostavlja izdanje');
+  },
+  'izdanje prije učitanog mentorstva': async () => {
+    const ctx = await browser.newContext({ viewport: { width: sirina, height: visina }, serviceWorkers: 'block' });
+    try {
+      let mreza = false; await ctx.route('**/js/mentor.js*', async (r) => { if (!mreza) return r.abort(); await new Promise((ok) => setTimeout(ok, 800)); return r.continue(); });
+      const a = await otvori(ctx); await a.evaluate(() => Ucitavanje.treba('obrana').catch(() => {})); await a.waitForFunction(() => typeof present8 === 'function');
+      const otvoriIzdanje = () => a.evaluate(() => { modal('Izbornik', 'proba'); const d = newDoc(false); d.editions = [{ id: 'i1', title: 'Staro', slides: [{ label: 'Uvod', text: 'Tekst', png: '' }], comments: [] }]; window.ceka13 = present8(d.editions[0], d); });
+      await otvoriIzdanje(); await a.evaluate(() => ceka13); assert.match(await poruka(a), /nije mogao učitati/);
+      mreza = true; await otvoriIzdanje(); await a.evaluate(() => { close(); return ceka13; }); assert.equal(await a.evaluate(() => dialog.open), false, 'zatvoren dijalog ostaje zatvoren');
+    } finally { await ctx.close(); }
+  },
+  'slika koja se nikad ne učita ne zadržava preuzimanje': async (ctx) => {
+    const [a, b] = await dvije(ctx); await b.evaluate(() => { Media.load = () => new Promise(() => {}); }); await crta(a, 40); await mirno(a); await preuzmi(b);
+    await b.waitForFunction(() => !document.body.classList.contains('citanje13'), null, { timeout: 12000 }); await slobodan(b); assert.match(await poruka(b), /sporo učitavaju/); assert.equal(await b.evaluate(() => doc.strokes.length), 2);
   },
   // Potez koji je pod prstom ide u spremanje prije predaje, a tekst u ploči ostaje u polju dok ga student ne spremi.
   'gubitak brave uz potez i tekst na platnu': async (ctx) => {

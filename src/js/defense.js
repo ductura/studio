@@ -77,11 +77,16 @@ async function sampleDefense8(){
 }
 function present8(v,d,guest=false,demo=false){
  // Ova je skripta u skupini ispred mentor.js; dok se on učitava, prikaz bi ostao prazan dijalog.
- if(typeof Mentor9==='undefined')return Ucitavanje.treba('obrana').then(()=>present8(v,d,guest,demo));
+ if(typeof Mentor9==='undefined'){
+   const page=()=>dialog.open?dialog.dataset.page:null,from=page();
+   return Ucitavanje.treba('obrana').then(()=>{if(page()===from)present8(v,d,guest,demo);},()=>{
+     toast('Modul se nije mogao učitati. Provjeri jesi li izvan mreže pa pokušaj ponovno.');if(dialog.open)dialog.append($('toast'));
+   });
+ }
  const box=modal('Obrana rada','show8');dialog.scrollTop=0;
  const host=el('div','',box,'screen8');
  const exit=()=>{if(demo||guest)defenseMenu8();else defenseMenu8(own);};
- const own=Kartice13.own(d);if(d&&!demo&&!guest)d=Kartice13.view(d,Mentor9.adopt);
+ const own=Kartice13.own(d);if(d&&!demo&&!guest){d=Kartice13.view(d,Mentor9.adopt);v=Mentor9.lookup(d,v.id)||v;}
  // Prikaz otvoren samo za čitanje nakon preuzimanja nastavlja na samom radu, a ne na zamrznutoj kopiji.
  const live=()=>{if(d!==own&&!Kartice13.frozen(own))d=Kartice13.view(own,Mentor9.adopt);};
  // Rad se mogao osvježiti iz druge kartice dok je prikaz otvoren. Komentar se sprema samo na stanje koje student vidi.
@@ -146,12 +151,14 @@ async function compose8(d,old=null,demo=false,issue=null){
      if(old&&!demo&&v.title===old.title&&JSON.stringify(v.slides)===JSON.stringify(old.slides)){present8(old,d);return;}
      const size=new Blob([JSON.stringify(payload(d)),JSON.stringify(v)]).size;
      if(size>43500000){status.textContent='Kopija bi premašila kapacitet prijenosa. Smanji broj slika ili spremi prikaz uz novi rad.';return;}
-     if(demo&&!d.editions&&old)d.editions=[old];
-     Mentor9.adopt(d);
-     d.editions??=[];d.editions.push(v);Mentor9.sync(d,v,'created',Date.now());
-     if(issue)Mentor9.link(d,issue.id,v,idx);
-     storeDoc(d);if(demo)useDoc(d,'both');
-     if(issue)showMentor9(d,{topic:issue.id});else present8(v,d);
+     // Sve se pripremi na kopiji popisa, pa neuspio pokušaj u radu ne ostavlja ništa.
+     const next={editions:[...d.editions||(demo&&old?[old]:[])],mentoring:[...d.mentoring||[]]};
+     Mentor9.adopt(next);const now=issue&&Mentor9.current(next,issue);
+     if(issue&&!now){status.textContent='Komentar je u međuvremenu uklonjen, pa se dorada ne može povezati s njim. Ako trebaš tekst, kopiraj ga prije zatvaranja.';return;}
+     next.editions.push(v);Mentor9.sync(next,v,'created',Date.now());
+     if(now)Mentor9.link(next,now.id,v,idx);
+     Object.assign(d,next);storeDoc(d);if(demo)useDoc(d,'both');
+     if(now)showMentor9(d,{topic:now.id});else present8(v,d);
    }catch{status.textContent='Dodaj naslov i barem jednu fazu. Svaka faza treba svoj naslov i sliku ili tekst.';}
  },'primary',result);
  btn('Odustani',()=>issue?showMentor9(d,{topic:issue.id,example:demo}):old?present8(old,d,false,demo):defenseMenu8(d),'minor',result);
