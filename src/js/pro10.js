@@ -351,11 +351,13 @@ function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
    sync();repaint();return true;
  }
  function ensure(){
+   if(!reviewing)settle();
    if(reviewing||Broj13.refused(panel,report)||!commit('Stanje rada'))return false;
    flush();return true;
  }
  // A studio may save a step a little later (a large table waits for its results); whatever still waits is saved before the state changes hands.
- function settle(){if(typeof cleanup==='function')cleanup.settle?.();}
+ // `final`: the screen goes away, so an entry that cannot be taken as it is must still be kept.
+ function settle(final=true){if(typeof cleanup==='function')cleanup.settle?.(final);}
   function detach(){Ink.input.drop();if(typeof cleanup==='function')cleanup();cleanup=null;}
  function fresh(){
    view.replaceChildren();canvas=el('canvas','',view);canvas.width=1200;canvas.height=720;
@@ -412,7 +414,8 @@ function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
    copy.openSheet=n;close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
    toast('Varijanta je u portfelju. Izvornik je sačuvan.',true);
  }
- function leaving(){settle();flush();}
+ // A hidden tab comes back with its screen; a page that is being left does not.
+ function leaving(e){settle(e?.type==='pagehide');flush();}
  function hidden(){if(document.hidden)leaving();}
  if(!frames.length&&!add(Pro10.record(key,state,firstLabel,n,'start'))){close();return;}
  if(!d.studio)d.studio=key;

@@ -202,5 +202,36 @@ if (!only || only === '1280') {
   } catch (e) { failed++; console.error('skriveni redci i izračun:', e.stack || e, errors); await page.screenshot({ path: join(out, 'tablica-pad-skriveni.png') }).catch(() => {}); }
   await ctx.close();
 }
+// Upis koji nije potvrđen (u ćeliji ili u redu s formulom) ne gubi se kad se studio zatvori ili napusti bez klika mišem.
+if (!only || only === '1280') {
+  const errors = [], ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const ways = {
+    'X mišem': () => page.locator('#close').click(),
+    'zatvaranje bez pokazivača': () => page.evaluate(() => close()),
+    'drugi studij': () => page.evaluate(() => startPro10('stats')),
+    'U bilježnicu tipkovnicom': () => page.evaluate(() => [...document.querySelectorAll('#dialog button')].find((b) => b.textContent === 'U bilježnicu').click()),
+    'odlazak sa stranice': () => page.evaluate(() => window.dispatchEvent(new Event('pagehide'))),
+  };
+  try {
+    await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+    await page.evaluate(() => { if (dialog.open) close(); return startPro10('calc'); }); await page.locator('.tablGrid').waitFor(); await page.evaluate(() => close());
+    for (const [big, where, names] of [[false, 'ćelija', Object.keys(ways)], [false, 'red s formulom', Object.keys(ways)], [true, 'ćelija', ['zatvaranje bez pokazivača', 'odlazak sa stranice']]]) for (const name of names) for (const [text, want] of [['upisano', 'upisano'], ['=1+1', '=1+1'], ['=1+', "'=1+"]]) {
+      await page.evaluate((big) => { if (dialog.open) close(); const s = TablUredi.blank(); if (big) for (let r = 1; r <= 1600; r++) s.sheets[0].cells['B' + r] = r; const d = newDoc(false); useDoc(d, 'ink'); openPro10('calc', d, s); window.work = d; }, big);
+      await page.locator('.tablGrid').waitFor(); if (where === 'ćelija') await page.locator('.tablGrid').focus(); else await page.locator('.tablFx').click(); await page.keyboard.type(text);
+      await ways[name]();
+      // Nedovršena formula ostaje kao tekst, da upisano ne nestane.
+      await page.waitForFunction((v) => [work.strokes.filter((q) => q.media?.mode === 'calc').at(-1).media.state.sheets[0].cells.A1].flat()[0] === v, want, { timeout: 4000 })
+        .catch(() => assert.fail(`${big ? 'velika tablica, ' : ''}${where}, ${name}: ${text} je izgubljen`));
+    }
+    // Skrivanje kartice preglednika sprema dovršen upis, a nedovršenu formulu ostavlja u polju.
+    await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); useDoc(d, 'ink'); openPro10('calc', d, TablUredi.blank()); window.work = d; });
+    await page.locator('.tablGrid').focus(); await page.keyboard.type('=SUM(');
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await page.locator('.tablEdit').inputValue(), '=SUM(');
+    assert.deepEqual(errors, []); console.log('nepotvrđen upis: u redu');
+  } catch (e) { failed++; console.error('nepotvrđen upis:', e.stack || e, errors); }
+  await ctx.close();
+}
 await browser.close(); server.stop();
 if (failed) process.exit(1);

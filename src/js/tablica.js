@@ -251,6 +251,13 @@ function mount(api){
   if(bad){ed=old;twin(t,text);t.focus({preventScroll:true});if(bad.at!==undefined)t.setSelectionRange(bad.at,bad.at);draw();return false;}
   leave(back);follow();return true;
  }
+ // What is still being typed when the studio is closed or left. A formula that is not finished is kept as text; while only the
+ // tab is hidden it stays in its field.
+ function keep(final){
+  if(!ed)return;const t=target(),text=t.value,at=J.addr(ed.r,ed.c);
+  try{F.read(text);}catch{if(!final)return;}
+  if(finish(false)||!final)return;twin(t,"'"+text);if(finish(false))toast('Formula nije potpuna pa je u ćeliju '+at+' spremljena kao tekst.');
+ }
  const typed=e=>{const t=e.target;if(!ed){const p=t.selectionStart;begin(t.value,'edit',fx);fx.setSelectionRange(p,p);}twin(t,t.value);span=null;seat();suggest();};
  // A click or an arrow writes a reference when the formula expects one.
  const pointing=()=>{if(!ed)return false;const t=target(),v=t.value;return v[0]==='='&&(!!span||FORMULA_START.test(v.slice(0,t.selectionStart)));};
@@ -589,7 +596,7 @@ function mount(api){
   dead=true;shown=null;clearTimeout(saveTimer);clearTimeout(waitTimer);clearInterval(timer);cancelAnimationFrame(frame);cancelAnimationFrame(inkFrame);watch.disconnect();for(const f of undoers)f();view.hidden=false;
   // After undo the same calculation goes on, otherwise it ends.
   calc.onchange=()=>{};engineTimer=setTimeout(()=>{calc.close();if(engine===calc)engine=null;},1200);
- },{settle:()=>waiting?.()});
+ },{settle:final=>{keep(final);waiting?.();}});
 }
 Studiji.exporter('calc',s=>{
  if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');
