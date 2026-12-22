@@ -271,7 +271,7 @@ function izvoz12(d=doc){
  hnote.setAttribute('aria-live','polite');
  hnote.hidden=true;
  // Collected answers stay on the device unless the student includes them here.
- const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',foot,'izHint12');
+ const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike izlaze samo slika i nalaz, bez tablice s odgovorima. Točke na slici mogu pokazati pojedine odgovore.',foot,'izHint12');
  data.onchange=changed;
  const trim=Pro10.pick(Pro10.TRIM,foot,'izRow12');trim.onchange=changed;
  const partial=el('small',Pro10.NOTE,foot,'izHint12');partial.hidden=true;
