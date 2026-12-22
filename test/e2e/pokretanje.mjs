@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Studio Programiranje: izolacija pokrenutog koda, Pokreni i Zaustavi, unos, pogreške, spremljeni ispis i poništavanje.
-// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/pokretanje.mjs   (PORT, zadano 5297)
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/pokretanje.mjs   (PORT, inače slobodna vrata)
 // PREGLEDNIK=firefox ili webkit pokreće isto u drugom Playwrightovu pregledniku ako je instaliran.
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,8 +12,10 @@ import assert from 'node:assert/strict';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
 mkdirSync(out, { recursive: true });
+// Stalna vrata bi se sudarila kad test istodobno vrti više sesija.
+const slobodnaVrata = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(String(p))); }); });
 const pw = await import('playwright');
-const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || '5297';
+const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || await slobodnaVrata();
 const server = spawn('node', [join(root, 'scripts', 'serve.mjs'), '--dist'], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 700));
 const browser = await pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
@@ -134,27 +137,45 @@ try {
     // Previše ispisa ne ruši stranicu
     const mnogo = await izvrsi(page, 'for(let i=0;i<20000;i++)console.log(i)');
     assert.equal(mnogo.filter((x) => x.t === 'ispis').length, 5000); assert.ok(mnogo.some((x) => x.t === 'skraceno'));
+    const poplava = (await izvrsi(page, 'const r=Array.from({length:200},()=>Array(30).fill("x".repeat(50)));for(let i=0;i<300;i++)console.table(r)')).filter((x) => x.t === 'tablica' || x.t === 'skraceno');
+    assert.ok(poplava.filter((x) => x.t === 'tablica').reduce((n, x) => n + x.r.flat().join('').length, 0) <= 202000, 'tablice imaju granicu'); assert.equal(poplava.filter((x) => x.t === 'skraceno').length, 1);
     console.log('ok izvršavanje', naziv);
     await ctx.close();
   }
 
   for (const [oznaka, viewport] of [['mob', { width: 390, height: 844 }], ['desk', { width: 1280, height: 800 }]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    // U WebKitu se Python učeniku ne nudi (test/e2e/python-safari.mjs); ovdje se sklopka podiže da se i dalje provjerava.
+    await ctx.addInitScript(() => { globalThis.ducturaPythonUWebKitu = true; });
     const page = await ctx.newPage(), greske = [];
     page.on('pageerror', (e) => greske.push(String(e)));
     await page.goto(cilj['dist/app']); await page.waitForTimeout(1200);
+    // Provjera dodatka je zadržana: pokretanje se ne nudi ni dok se još ne zna je li dodatak na uređaju.
+    await page.evaluate(() => { const ima = caches.has.bind(caches), ceka = new Promise((r) => { window.pusti = r; }); caches.has = async (n) => { window.provjera = true; await ceka; return ima(n); }; });
     await page.evaluate(() => startPro10('code'));
     const gumb = (n) => page.locator('.proForm10').getByRole('button', { name: n, exact: true });
     const kod = page.getByLabel('Izvorni kod'), stanje = page.locator('.pyStanje'), ispis = page.locator('.pyIspis');
     await kod.waitFor();
     const zadnje = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
+    await page.waitForFunction(() => window.provjera); assert.ok(await gumb('Pokreni').isDisabled(), 'dok provjera traje');
+    assert.equal((await page.locator('.pyDodatak').innerText()).trim(), 'Provjeravam dodatak…'); // WebKit dodaje prazan redak na kraj
+    await page.evaluate(() => { window.pusti(); delete caches.has; }); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
     assert.ok(await gumb('Pokreni').isDisabled(), 'za .py bez dodatka se ne nudi pokretanje');
+    // Preuzimanje koje traje vidi se i nakon preimenovanja u .js i natrag.
+    const naziv = page.getByLabel('Naziv datoteke', { exact: true }), prije = await naziv.inputValue();
+    await page.evaluate(() => { window.pravi = window.fetch; window.fetch = (u, o) => (/dodaci/.test(String(u)) ? new Promise((_, no) => { o.signal.addEventListener('abort', () => no(Error('prekid'))); }) : window.pravi(u, o)); });
+    await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).click(); await gumb('Odustani').waitFor();
+    await naziv.fill('a.js'); await gumb('Odustani').waitFor({ state: 'hidden' }); assert.ok(await gumb('Pokreni').isEnabled());
+    await naziv.fill(prije); await gumb('Odustani').waitFor(); assert.ok(await page.locator('.pyDodatak progress').isVisible());
+    await gumb('Odustani').click(); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
+    assert.match(await stanje.innerText(), /prekinuto/); await page.evaluate(() => { window.fetch = window.pravi; });
     const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(100); };
 
     // Otvaranje tuđeg ili spremljenog koda nikad ne pokreće ništa.
     await page.evaluate(() => { const P = window.Worker; window.brojRadnika = 0; window.Worker = class extends P { constructor(...a) { super(...a); window.brojRadnika++; } }; });
     await primjer('Prosjek i najveća vrijednost');
     assert.equal(await page.evaluate(() => window.brojRadnika), 0);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.proForm10 .f10action')].filter((b) => { const h = b.getBoundingClientRect().height; return h && h < 39.5; }).map((b) => b.textContent)), [], 'gumbi su visoki najmanje 40 px');
     await gumb('Pokreni').click();
     await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent));
     // (18,2 + 19,5 + 21,1 + 20,4 + 17,8) / 5 = 97 / 5 = 19,40, ručni račun
@@ -205,6 +226,15 @@ try {
     await gumb('Prikaži redak 3').click();
     assert.equal(await page.evaluate(() => { const a = document.activeElement; return a.value.slice(a.selectionStart, a.selectionEnd); }), 'console.log(a.lenght.toFixed(1));');
 
+    // Novi kod koji ništa ne ispiše: Zaustavi ne smije spremiti ispis ni pogrešku prethodnog.
+    await kod.fill('while(true){}'); await gumb('Pokreni').click(); await page.waitForTimeout(300);
+    assert.equal(await ispis.isHidden(), true); assert.equal(await page.locator('.pyGreska').isHidden(), true);
+    await gumb('Zaustavi').click(); s = await zadnje(); assert.deepEqual(s.out.p, [], 'spremljen je tuđi ispis');
+    // Poruka o lošoj datoteci nestaje kad se program sljedeći put pokrene.
+    await page.locator('.proForm10 input[type=file]').setInputFiles({ name: 'x.ipynb', mimeType: 'application/json', buffer: Buffer.from('nije') });
+    await page.waitForFunction(() => /nije Jupyter bilježnica/.test(dialog.innerText)); await kod.fill('console.log(1)'); await gumb('Pokreni').click();
+    await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent)); assert.doesNotMatch(await page.locator('#dialog').innerText(), /nije Jupyter bilježnica/);
+
     // SQL: dodatak se preuzima samo na klik, s vlastite adrese; zatim radi bez mreže.
     // Očekivani redci izračunati su Pythonovim modulom sqlite3 (SQLite 3.53.1) nad istim podacima.
     const zahtjevi = []; page.on('request', (r) => { if (!r.url().startsWith('blob:')) zahtjevi.push(new URL(r.url()).pathname); });
@@ -221,7 +251,7 @@ try {
       await page.unroute('**/dodaci/**/*.js');
     }
     zahtjevi.length = 0;
-    await preuzmi.click(); await gumb('Ukloni dodatak').waitFor();
+    assert.equal(await preuzmi.evaluate((b) => { b.click(); return document.querySelector('.pyStanje').textContent; }), '', 'stara poruka uz novo preuzimanje'); await gumb('Ukloni dodatak').waitFor();
     assert.deepEqual(zahtjevi, ['/dodaci/sql/1.17.0/sql-wasm.js', '/dodaci/sql/1.17.0/sql-wasm.wasm']);
     // Playwrightov WebKit bez mreže ne učitava ni Blob radnik; tamo je dokaz prazan popis zahtjeva na kraju.
     if (ime !== 'webkit') await ctx.setOffline(true);
