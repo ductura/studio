@@ -12,7 +12,7 @@ header{position:relative;z-index:3}
 #writing{display:flex;flex-direction:column;background:var(--c-151617);--ink:#f3f1ea;--goldink:var(--gold);--sub:#939598}
 .light #writing{background:var(--c-fbfaf6);--ink:var(--c-222326);--sub:#666;--goldink:#815b1d}
 #app[data-view=both] #writing{border-right:1px solid var(--white-20)}
-#writingTools{display:flex;align-items:center;justify-content:center;flex:none;margin:23px 10px 0;z-index:1;height:62px}
+#writingTools{position:relative;display:flex;align-items:center;justify-content:center;flex:none;margin:23px 10px 0;z-index:1;height:62px}
 #format{height:56px;padding:0 8px;max-width:100%;gap:3px}
 #format button{width:41px;min-width:0;font:19px Literata,Georgia,serif;height:42px}
 #format .sep{margin:0 6px}
@@ -30,6 +30,28 @@ header{position:relative;z-index:3}
 .prose :first-child{margin-top:0}
 .prose blockquote{margin-left:0;padding:0 0 0 18px;font-style:italic;border-left:2px solid var(--goldink)}
 .prose ol,.prose ul{padding-left:1.5em}
+/* Boje, marker i okviri (P-088). Vrijede i za prikaz odlomaka u izvozu, gumbe s bojama i ispis. */
+mark[data-mark],span[data-mark]{color:inherit;border-radius:.2em;padding:.06em .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+[data-ink=red]{color:var(--ink-red)}[data-ink=orange]{color:var(--ink-orange)}[data-ink=green]{color:var(--ink-green)}[data-ink=blue]{color:var(--ink-blue)}[data-ink=purple]{color:var(--ink-purple)}
+[data-mark=yellow]{background-color:var(--mark-yellow)}[data-mark=green]{background-color:var(--mark-green)}[data-mark=blue]{background-color:var(--mark-blue)}[data-mark=pink]{background-color:var(--mark-pink)}[data-mark=orange]{background-color:var(--mark-orange)}
+[data-box=definition]{--fill:var(--box-definition);--edge:var(--ink-blue)}[data-box=exam]{--fill:var(--box-exam);--edge:var(--ink-red)}[data-box=example]{--fill:var(--box-example);--edge:var(--ink-green)}[data-box=note]{--fill:var(--box-note);--edge:var(--ink-orange)}[data-box=question]{--fill:var(--box-question);--edge:var(--ink-purple)}
+:is(.prose,#print13) [data-box]{margin:.9em 0;padding:.7em 1em .75em;background:var(--fill);border-left:4px solid var(--edge);border-radius:4px 14px 14px 4px}
+:is(.prose,#print13) [data-box]::before{display:block;margin-bottom:.35em;font:600 .72em/1.4 DM,system-ui,sans-serif;letter-spacing:.02em;color:var(--edge)}
+:is(.prose,#print13) [data-box]>:last-child{margin-bottom:0}
+:is(.prose,#print13) [data-box=definition]::before{content:"Definicija"}:is(.prose,#print13) [data-box=exam]::before{content:"Važno za ispit"}:is(.prose,#print13) [data-box=example]::before{content:"Primjer"}:is(.prose,#print13) [data-box=note]::before{content:"Napomena"}:is(.prose,#print13) [data-box=question]::before{content:"Pitanje"}
+#colorMenu span,.swatch14 span{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:7px;font:18px Literata,Georgia,serif}
+#format #colorMenu[aria-expanded=true]{background:var(--gold-24)}
+#colorMenu span::after{content:"";width:17px;height:3px;margin-top:-4px;border-radius:2px;background:var(--gold)}
+#colorMenu span:is([data-ink],[data-mark])::after{background:currentColor}
+#colors14{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;display:grid;gap:4px;padding:9px 12px 10px;background:var(--panel);border:1px solid var(--white-22);border-radius:16px;box-shadow:0 8px 24px var(--black-66)}
+#colors14 .row14{display:grid;grid-template-columns:repeat(6,minmax(40px,max-content));justify-content:center}
+#colors14 small{grid-column:1/-1;font-size:13px;color:var(--muted)}
+#colors14 .swatch14{min-width:0;width:40px;height:40px;padding:0;border-radius:10px;color:var(--text)}
+#colors14 .swatch14[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold)}
+.boxHead14{margin:10px 0 2px;font-size:15px;color:var(--muted)}
+#contents .option[data-box] .ic{color:var(--edge)}
+#contents .para[data-box]{padding-left:10px;border-left:3px solid var(--edge)}
+#contents .boxName14{display:block;color:var(--edge)}
 .prose li::marker{color:var(--goldink)}
 #editor[data-empty=true]::before{content:attr(data-placeholder);color:var(--sub);position:absolute;pointer-events:none;left:0;top:0;font-size:1em;font-style:italic}
 .prose [data-fig]{display:block;position:relative;width:100%;aspect-ratio:2.25;margin:1.2em auto;background-color:var(--paper);border:1px solid #8883;border-radius:16px;background-image:var(--figure);background-size:contain;background-position:center;background-repeat:no-repeat;user-select:all;-webkit-user-select:all}

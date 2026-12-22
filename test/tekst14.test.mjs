@@ -1,0 +1,107 @@
+// P-088: boje, marker i okviri u tekstu bilješke. Čisti dijelovi (rječnik, zapis, Word, boje); DOM pokriva test/e2e/tekst.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadModules, run } from './pomocno/moduli.mjs';
+import { parseCss } from './pomocno/css.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const css = (f) => parseCss(readFileSync(join(root, 'src/css', f), 'utf8'), f).filter((r) => r.selectors);
+const { ctx, exports: X } = loadModules();
+const { Draft, Pohrana13, Compact11 } = run(ctx, '({Draft,Pohrana13,Compact11})');
+
+test('Draft.safe: imena boja i okvira samo s popisa, bez ijednog drugog atributa', () => {
+  for (const s of ['<p><span data-ink="red">a</span></p>', '<p><mark data-mark="yellow">a</mark></p>', '<div data-box="exam"><p>a</p></div>',
+    '<p><span data-ink="blue"><mark data-mark="pink"><b>a</b></mark></span></p>', '<p>a</p><span data-fig="7" contenteditable="false">&#8203;</span>']) assert.equal(Draft.safe(s), s);
+  for (const s of ['<span data-ink="cyan">a</span>', '<span data-ink="toString">a</span>', '<span style="color:red">a</span>', '<span data-ink="red" onclick="x">a</span>', '<span>a</span>', '<mark>a</mark>',
+    '<mark data-mark="red">a</mark>', '<div data-box="definition" style="x"><p>a</p></div>', '<div data-box="">a</div>', "<span data-ink='red'>a</span>", '<SPAN data-ink="red">a</SPAN>',
+    '<<span data-ink="red">b>', '<img<span data-fig="1" contenteditable="false">&#8203;</span> src=x>', '<b <b>>']) assert.throws(() => Draft.safe(s), /markup/, s);
+});
+
+test('Draft.version: 13 samo kad tekst ili njegova povijest ima boju, marker ili okvir', () => {
+  const body = '<p>obično data-ink=&quot;red</p>';
+  assert.equal(Draft.version({ body, edits: [{ add: body }] }), 12);
+  assert.equal(Draft.version({ body: '<p><span data-ink="red">a</span></p>', edits: [], schemaVersion: 12 }), 13);
+  assert.equal(Draft.version({ body, edits: [{ add: 'ink="red">' }] }), 13, 'boja je u povijesti novog uvoza');
+  assert.equal(Draft.version({ body, edits: [], schemaVersion: 13 }), 13, 'jednom zapisana oznaka ostaje');
+  assert.equal(Draft.version({ body, edits: [], schemaVersion: 99 }), 13, 'uvoz ne može zadati broj koji ova inačica poslije ne bi otvorila');
+});
+
+test('Rich.stored: ispražnjena boja i marker ne ostaju u zapisu', () => {
+  const R = X.rich13;
+  assert.equal(R.stored('<p>a<span data-ink="red">\u200b</span></p>'), '<p>a</p>');
+  assert.equal(R.stored('<p>a<mark data-mark="pink"><b>\u200b</b></mark></p>'), '<p>a</p>');
+  assert.equal(R.stored('<p><span data-ink="red">x</span></p>'), '<p><span data-ink="red">x</span></p>');
+});
+
+// Zapis u bazi: starija inačica prihvaća samo _log13.v === 1 pa zapis s novim rječnikom odbija u assemble i ostavlja ga netaknutim.
+test('Pohrana13: bilješka s bojama nosi oznaku novije inačice, obična ostaje bajt po bajt kao prije', () => {
+  const store = () => { const rows = new Map(); return { rows, put: (v) => rows.set(JSON.stringify(v.id) + (v.start ?? ''), structuredClone(v)), delete() {}, get() {} }; };
+  const write = (extra) => {
+    const pages = store(), segs = store(), d = { id: 'a', name: 'N', strokes: [], body: '<p>a</p>', edits: [], ...extra };
+    run(ctx, 'globalThis.IDBKeyRange={bound:()=>0}');
+    Pohrana13.write({ objectStore: (n) => (n === 'pages' ? pages : segs) }, d, { ...d }, Compact11.pack, {});
+    return [...pages.rows.values()][0];
+  };
+  const old = write({ schemaVersion: 12 }), rich = write({ schemaVersion: 13 });
+  assert.equal(JSON.stringify(old._log13), '{"v":1,"n":0}');
+  assert.equal(rich._log13.v, 13);
+  assert.equal(Pohrana13.assemble(rich, [], Compact11.unpack).body, '<p>a</p>');
+  assert.throws(() => Pohrana13.assemble(rich, [], Compact11.unpack, 12), /novije/);
+  // rad likovnog studija sprema se cijeli, bez segmenata
+  const art = write({ schemaVersion: 13, studio: 'art' });
+  assert.equal(JSON.stringify(art._log13), '{"v":13,"whole":true}');
+  const back = Pohrana13.assemble(art, [], Compact11.unpack);
+  assert.equal(back.studio, 'art'); assert.ok(!('_log13' in back));
+  assert.ok(!('_log13' in write({ schemaVersion: 12, studio: 'art' })));
+});
+
+test('Devices8: kopija s bojama ima zaglavlje verzije 2 i otvara se, verzija prati rječnik', async () => {
+  const D = X.devices, rich = { body: '<p><span data-ink="red">a</span></p>', edits: [] };
+  assert.equal(D.versionOf({ body: '<p>a</p>', edits: [] }), 1);
+  assert.equal(D.versionOf(rich), 2);
+  const code = D.passcode(), f = new Uint8Array(await (await D.wrap(new TextEncoder().encode('{}'), code, { iterations: 100000, version: D.versionOf(rich) })).arrayBuffer());
+  assert.equal(f[8], 2); assert.equal(D.inspect(f), 'DUCTURA8');
+  assert.equal(new TextDecoder().decode(await D.unwrap(f, code)), '{}');
+  f[8] = Draft.VERSION - 10; assert.equal(D.inspect(f), 'novija', 'TOP8 u devices.js mora pratiti Draft.VERSION');
+});
+
+const tokens = css('tokens.css');
+const theme = (sel) => Object.fromEntries(tokens.filter((r) => r.selectors.includes(sel)).flatMap((r) => r.declarations).map((d) => [d.prop, d.value]));
+const DARK = theme(':root'), LIGHT = theme('.light .prose');
+
+test('boje: isti popis u Draftu i u CSS-u, heksadecimalna vrijednost za Word jednaka svijetloj', () => {
+  const names = (o, pre) => Object.keys(o).filter((k) => k.startsWith(`--${pre}-`)).map((k) => k.slice(pre.length + 3)).sort();
+  for (const [pre, list] of [['ink', Draft.INKS], ['mark', Draft.MARKERS], ['box', Draft.BOXES]]) {
+    for (const o of [DARK, LIGHT]) assert.deepEqual(names(o, pre), Object.keys(list).sort(), pre);
+    for (const [k, v] of Object.entries(list)) assert.equal(LIGHT[`--${pre}-${k}`], '#' + v[1].toLowerCase(), `${pre} ${k}`);
+  }
+  const rules = css('notebook.css');
+  for (const [k, [label]] of Object.entries(Draft.BOXES)) assert.ok(rules.some((r) => r.selectors.some((s) => s.endsWith(`[data-box=${k}]::before`)) && r.declarations.some((d) => d.value === `"${label}"`)), label);
+  for (const pre of ['ink', 'mark', 'box']) for (const k of names(DARK, pre)) assert.ok(rules.some((r) => r.selectors.includes(`[data-${pre}=${k}]`)), `${pre} ${k} nema pravilo`);
+});
+
+test('boje: svaka boja teksta na svakoj podlozi ima kontrast barem 4,5 : 1 (WCAG 2.1, relativna svjetlina)', () => {
+  const lum = (h) => { const f = (i) => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(1) + 0.7152 * f(3) + 0.0722 * f(5); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  assert.equal(ratio('#ffffff', '#000000').toFixed(0), '21'); assert.equal(ratio('#767676', '#ffffff').toFixed(2), '4.54'); // poznate vrijednosti
+  for (const [o, text, papers] of [[DARK, '#f3f1ea', ['#151617']], [LIGHT, '#222326', ['#fbfaf6', '#ffffff']]]) {
+    const of = (...pre) => Object.entries(o).filter(([k]) => pre.some((p) => k.startsWith(`--${p}-`))).map(([, v]) => v);
+    for (const ink of [text, ...of('ink')]) for (const back of [...papers, ...of('mark', 'box')]) assert.ok(ratio(ink, back) >= 4.5, `${ink} na ${back}: ${ratio(ink, back).toFixed(2)}`);
+  }
+});
+
+test('Word: boja, sjenčanje, okvir s naslovom i mjesto crteža', async () => {
+  const r = (text, more) => ({ text, b: false, i: false, u: false, ...more });
+  const png = new Uint8Array([137, 80, 78, 71]);
+  const blob = X.word.create([{ style: 'p', runs: [r('Uvod')] }, { style: 'p', box: 'definition', boxStart: true, runs: [r('Granica', { c: 'red', h: 'yellow', u: true })] },
+    { style: 'li', box: 'definition', runs: [r('stavka')] }, { style: 'p', runs: [r('Kraj')] }], [{ width: 10, height: 10, index: 3, png }]);
+  const all = Buffer.from(await blob.arrayBuffer()).toString('utf8'), xml = all.slice(all.indexOf('<w:body>'), all.indexOf('</w:body>'));
+  assert.match(xml, /<w:color w:val="A8261C"\/><w:u w:val="single"\/><w:shd w:val="clear" w:color="auto" w:fill="FFE98A"\/>/);
+  assert.equal(xml.match(/>Definicija</g).length, 1);
+  assert.equal(xml.match(/<w:pBdr>/g).length, 3, 'naslov, odlomak i stavka');
+  assert.deepEqual(['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)), ['Uvod', 'Definicija', 'Granica', 'stavka', '<w:drawing>', 'Kraj'].map((t) => xml.indexOf(t)).sort((a, b) => a - b));
+  assert.doesNotMatch(Buffer.from(await X.word.create([{ style: 'p', runs: [r('a')] }]).arrayBuffer()).toString(), /w:shd|w:pBdr|w:color/);
+});

@@ -118,6 +118,22 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   assert.equal(await page.evaluate(() => storage11.failed), 0);
 });
 
+// P-088: tekst se uređuje kroz Selection i Range, a motori različito dijele odlomak i spajaju oznake.
+await tok('tekst: boja, marker i okvir', async (page) => {
+  await open(page);
+  await page.evaluate(() => { const d = newDoc(false); d.name = 'Boje'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Niz teži broju');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
+  for (const name of ['Boja teksta: crvena', 'Marker: žuti']) { await page.locator('#colorMenu').click(); await page.locator('#colors14').getByRole('button', { name }).click(); }
+  await page.locator('#blockStyle').click(); await page.locator('#dialog').getByRole('button', { name: 'Definicija' }).click();
+  await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('van');
+  const r = await page.evaluate(() => { Draft.validate(doc.body, doc.edits); const t = new DOMParser().parseFromString(doc.body, 'text/html').body; return [t.querySelector('[data-box=definition]').textContent, t.querySelector('[data-ink=red]').textContent, t.querySelector('[data-mark=yellow]').textContent, [...t.children].at(-2).textContent, t.children[0].dataset.box]; });
+  assert.deepEqual(r, ['Niz teži broju', 'broju', 'broju', 'van', 'definition']);
+  await saved(page); const prije = await page.evaluate(() => doc.body);
+  await page.reload(); await waitStorage(page);
+  assert.equal(await page.evaluate(() => [...docs.values()].find((d) => d.name === 'Boje').body), prije);
+});
+
 await tok('dijalozi i tipka Natrag', async (page) => {
   await open(page);
   await page.evaluate(() => { if (dialog.open) close(); window.__oznaka = 1; });

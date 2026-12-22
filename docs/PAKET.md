@@ -135,6 +135,8 @@ Sadržaj `data` po vrsti, kako ga Studio 12 slaže:
 | `code` | `files: [{name, body}]` | `kod.ipynb` (Jupyter, nbformat 4) |
 | `image` | `source` ako je prikaz iz studija, inače prazan objekt | `snimka.png`, `platno.png` ili `slika.png` |
 
+Boje teksta, marker i okvir (P-088) ne ulaze u paket: ostaje sam tekst, a naslov okvira (npr. „Definicija”) je zaseban odlomak ispred njega.
+
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
 ## Oznaka bloka i duplikati

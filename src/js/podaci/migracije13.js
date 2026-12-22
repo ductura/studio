@@ -60,7 +60,7 @@ export const Migracije13=(()=>{
      if(!kept.result){expected.delete(id);return;}
      const again=Pohrana13.assemble(head.result,segs.result,Compact11.unpack);
      const after=await fingerprint(again);
-     if(again.schemaVersion===CURRENT&&same(kept.result.before,after)){
+     if(again.schemaVersion>=CURRENT&&same(kept.result.before,after)){
        const t=db.transaction('backup13','readwrite');t.objectStore('backup13').delete(id);
        await new Promise(ok=>{t.oncomplete=ok;t.onabort=ok;});
        expected.delete(id);

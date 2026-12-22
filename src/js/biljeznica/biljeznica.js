@@ -104,6 +104,7 @@ function renderWriting(reset){
  }
  if(written.includes('data-fig='))decorateArt(textFrame,position);
 }
+import { setupColors, syncColors, boxOptions } from './oblik.js';
 function keepRange(){
  const s=window.getSelection();
  if(!review&&s?.rangeCount&&editor.contains(s.anchorNode)&&editor.contains(s.focusNode)){
@@ -127,6 +128,7 @@ function syncFormat(){
  $('blockStyle').firstElementChild.textContent=({h1:'Naslov',h2:'Podnaslov',h3:'Naslov 3',blockquote:'Citat'})[style]||'Odlomak';
  for(const b of document.querySelectorAll('#format [data-cmd]'))b.setAttribute('aria-pressed',String(editor.contains(getSelection()?.anchorNode)&&Rich.state(editor,b.dataset.cmd)));
  $('quote').setAttribute('aria-pressed',String(style==='blockquote'));
+ syncColors(editor);
 }
 document.addEventListener('selectionchange',()=>{if(editor.contains(getSelection()?.anchorNode)){keepRange();syncFormat();}});
 function recordText(kind='typing',history=true){
@@ -158,6 +160,7 @@ function historyText(isRedo){
 $('undoText').onclick=()=>historyText(false);$('redoText').onclick=()=>historyText(true);
 editor.onbeforeinput=e=>{
  Platno.changed=true;
+ if(['insertParagraph','deleteContentBackward'].includes(e.inputType)&&e.cancelable&&Rich.leaveBox(editor,e.inputType)){e.preventDefault();recordText('format');return;}
  if(/^history(Undo|Redo)$/.test(e.inputType)&&e.cancelable){e.preventDefault();historyText(e.inputType==='historyRedo');}
 };
 editor.oninput=e=>{if(e.inputType==='insertParagraph')Rich.paragraphs(editor);if(!e.isComposing)recordText(pasting?'paste':e.inputType||'typing');};
@@ -193,6 +196,7 @@ $('blockStyle').onclick=()=>{
    const b=opt(key==='blockquote'?'quote':'letters',name,'',()=>{close();format('formatBlock',key);});
    b.firstElementChild.nextSibling.style.fontSize=({p:16,h1:24,h2:21,h3:18,blockquote:16})[key]+'px';
  }
+ boxOptions(editor,format);
 };
 $('embed').onclick=()=>{
  if(view==='text'&&Papers.ids(doc).length>1){openSheets(true);return;}
@@ -251,13 +255,20 @@ function selectedParagraphs(){
  return b;
 }
 function htmlOfBlocks(blocks){
- let list=false,out='';
+ let list=false,box,out='';
  for(const b of blocks){
    const tag=['h1','h2','h3','li','blockquote'].includes(b.style)?b.style:'p';
+   if(b.box!==box||b.boxStart){
+     if(list){out+='</ul>';list=false;}
+     if(box)out+='</div>';
+     box=b.box;if(box){const [name,fill,edge]=Draft.BOXES[box];out+='<div data-box="'+box+'" style="background:#'+fill+';border-left:4px solid #'+edge+';padding:6px 12px"><p><strong>'+name+'</strong></p>';}
+   }
    if((tag==='li')!==list){out+=list?'</ul>':'<ul>';list=!list;}
    out+='<'+tag+'>';
    for(const r of b.runs){
       let t=Draft.esc(r.text);
+      if(r.c)t='<span data-ink="'+r.c+'" style="color:#'+Draft.INKS[r.c][1]+'">'+t+'</span>';
+      if(r.h)t='<mark data-mark="'+r.h+'" style="background:#'+Draft.MARKERS[r.h][1]+'">'+t+'</mark>';
       if(r.u)t='<u>'+t+'</u>';
       if(r.i)t='<em>'+t+'</em>';
       if(r.b)t='<strong>'+t+'</strong>';
@@ -265,7 +276,7 @@ function htmlOfBlocks(blocks){
    }
    out+='</'+tag+'>';
  }
- return out+(list?'</ul>':'');
+ return out+(list?'</ul>':'')+(box?'</div>':'');
 }
 async function copyBlocks(snapshot,tally,wrap){
  const text=snapshot.map(Draft.plain).join('\n\n');
@@ -306,12 +317,15 @@ function transfer(selected=selectedParagraphs(),source=visibleNote(),section=nul
   for(const block of list){
     const row=el('label','',wrap,'para'),check=el('input','',row);
     check.type='checkbox';check.checked=subset||list.length===1;check.onchange=sync;flags.push(check);
-    const txt=el('span','',row);
+    const txt=el('span','',row);if(block.box)row.dataset.box=block.box;
+    if(block.boxStart)el('small',Draft.BOXES[block.box][0],txt,'boxName14');
     for(const run of block.runs){
       let t=el('span',run.text,txt);
       if(run.b||block.style.startsWith('h'))t.style.fontWeight=700;
       if(run.i||block.style==='blockquote')t.style.fontStyle='italic';
       if(run.u)t.style.textDecoration='underline';
+      if(run.c)t.dataset.ink=run.c;
+      if(run.h)t.dataset.mark=run.h;
     }
   }
   if(artIds.length){
@@ -431,7 +445,7 @@ function exportNote(){
 const requestedView=new URLSearchParams(location.search);
 const startBoth=requestedView.get('prikaz')==='oboje'||document.documentElement.hasAttribute('data-portable');
 function pokreni(){
-startStudio();
+startStudio();setupColors(editor,format);
 if(!location.search||requestedView.get('prikaz')==='projekti'||requestedView.get('primjer')==='studio11'){
  home11(requestedView.get('primjer')==='studio11'?'examples':'all');
 }else if(['kuca','tijek','stablo','privatnost'].includes(requestedView.get('primjer'))){

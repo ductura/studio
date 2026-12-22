@@ -117,6 +117,16 @@ Primjer faze glazbe:
 
 `body` je HTML iz zatvorenog rječnika: `p div h1 h2 h3 b i u strong em ul ol li blockquote br` i oznaka slike `<span data-fig="N" contenteditable="false">&#8203;</span>` (N od 1 do 999.999, upućuje na skicu). Sve ostalo (skripte, slike, atributi, poveznice) odbija `Draft.safe`.
 
+Od P-088 rječnik ima i tri oznake s imenom iz zatvorenog popisa (`Draft.INKS`, `Draft.MARKERS`, `Draft.BOXES`); boja se nikad ne sprema kao CSS:
+
+| Oznaka | Imena |
+| --- | --- |
+| `<span data-ink="…">` boja teksta | `red`, `orange`, `green`, `blue`, `purple` |
+| `<mark data-mark="…">` marker | `yellow`, `green`, `blue`, `pink`, `orange` |
+| `<div data-box="…">` okvir, samo na vrhu bilješke, sadrži cijele odlomke | `definition`, `exam`, `example`, `note`, `question` |
+
+Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
+
 Izmjena `edits[i]`:
 
 | Polje | Opis |
@@ -128,6 +138,18 @@ Izmjena `edits[i]`:
 | `kind` | vrsta: `typing`, `example` i druge |
 
 Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače greška `content`). Ukupno dodanih znakova najviše 14.000.000, tekst u svakom trenutku najviše 2.000.000.
+
+### 4.1. Inačica rječnika i starija aplikacija
+
+`Draft.version(d)` je 13 ako tekst ili njegova povijest sadrži oznaku iz P-088, inače 12. Taj se broj sprema kao `schemaVersion` zapisa. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+
+| Gdje | Što radi inačica koja ne poznaje oznaku |
+| --- | --- |
+| Ista baza (vraćena stara inačica, stara kartica) | `_log13.v` je 13 umjesto 1, pa `Pohrana13.assemble` baca prije otvaranja. Zapis ostaje netaknut u bazi i pojavljuje se u „Nečitljivi zapisi”; nova inačica ga opet otvara |
+| Šifrirana kopija jednog rada | zaglavlje ima verziju 2, pa stara inačica javlja da je kopiju izradila novija inačica Studija |
+| Nešifrirana kopija, kopija cijele bilježnice, usklađivanje | `Draft.validate` odbija tekst; ništa se ne uvozi, ostali radovi iz bilježnice se uvoze |
+
+Bez oznake u `_log13` stara bi inačica rad prihvatila, a zatim bi pri otvaranju pala s tekstom drugog rada na zaslonu i mogla bi ga spremiti preko novoga. Novi elementi rječnika zato uvijek podižu `Draft.VERSION`, a `TOP8` u `devices.js` ide s njim.
 
 ## 5. Platno (`board[]`)
 

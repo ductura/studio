@@ -6,7 +6,9 @@
 const Rich=(()=>{
  const BLOCK=new Set(['P','DIV','H1','H2','H3','LI','BLOCKQUOTE','UL','OL']);
  const MARKS={bold:{tags:['B','STRONG'],make:'b'},italic:{tags:['I','EM'],make:'i'},underline:{tags:['U'],make:'u'}};
- const INLINE=new Set(['B','I','U','STRONG','EM']);
+ const INLINE=new Set(['B','I','U','STRONG','EM','SPAN','MARK']);
+ // Colours (P-088): the element and the data attribute that holds a name from Draft.INKS or Draft.MARKERS.
+ const COLORS={ink:{tags:['SPAN'],make:'span',key:'ink'},mark:{tags:['MARK'],make:'mark',key:'mark'}};
  const ZW='\u200b';
  // Elements replaced during one operation, so saved selection points can follow their content.
  const moved=new Map();
@@ -15,7 +17,7 @@ const Rich=(()=>{
  function stored(html){
    html=String(html).replace(/\u200b/g,'');
    let prev;
-   do{prev=html;html=html.replace(/<(b|i|u|em|strong)><\/\1>/g,'');}while(html!==prev);
+   do{prev=html;html=html.replace(/<(b|i|u|em|strong)><\/\1>|<span data-ink="[a-z]+"><\/span>|<mark data-mark="[a-z]+"><\/mark>/g,'');}while(html!==prev);
    return html;
  }
 
@@ -28,7 +30,7 @@ const Rich=(()=>{
  function select(r){const s=getSelection();s.removeAllRanges();s.addRange(r);}
  const inFig=n=>!!n.parentElement?.closest('[data-fig]');
  function markOf(node,root,kind){
-   for(let n=node;n&&n!==root;n=n.parentNode)if(n.nodeType===1&&kind.tags.includes(n.nodeName))return n;
+   for(let n=node;n&&n!==root;n=n.parentNode)if(n.nodeType===1&&kind.tags.includes(n.nodeName)&&(!kind.key||n.dataset[kind.key]))return n;
    return null;
  }
  function blockOf(node,root){
@@ -57,6 +59,7 @@ const Rich=(()=>{
      cur=p;
    }
  }
+ const sameMark=(a,b)=>a.nodeName===b.nodeName&&!b.hasAttribute('data-fig')&&a.attributes.length===b.attributes.length&&[...a.attributes].every(x=>b.getAttribute(x.name)===x.value);
  function mergeInline(el){
    let c=el.firstChild;
    while(c){
@@ -64,7 +67,7 @@ const Rich=(()=>{
      if(c.nodeType===1&&!c.hasAttribute('data-fig')){
        if(INLINE.has(c.nodeName)){
          if(!c.firstChild){c.remove();c=n;continue;}
-         if(n&&n.nodeType===1&&n.nodeName===c.nodeName&&!c.attributes.length&&!n.attributes.length){
+         if(n&&n.nodeType===1&&sameMark(c,n)){
            while(n.firstChild)c.appendChild(n.firstChild);n.remove();continue;
          }
        }
@@ -111,6 +114,32 @@ const Rich=(()=>{
    r.setStart(list[0],0);r.setEnd(list.at(-1),list.at(-1).length);select(r);return true;
  }
 
+ const unwrap=m=>{while(m.firstChild)m.parentNode.insertBefore(m.firstChild,m);m.remove();};
+ // Text colour or highlighter: one name replaces whatever the text had, an empty name removes it.
+ function setColor(root,key,name){
+   const r=rangeIn(root),kind=COLORS[key];if(!r||!kind)return false;
+   const wrap=()=>{const w=document.createElement(kind.make);w.dataset[kind.key]=name;return w;};
+   if(r.collapsed){
+     const z=document.createTextNode(ZW);r.insertNode(z);
+     for(let m;m=markOf(z,root,kind);){splitOut(z,m);unwrap(m);}
+     if(name){const w=wrap();z.parentNode.insertBefore(w,z);w.appendChild(z);}
+     r.setStart(z,1);r.collapse(true);select(r);return true;
+   }
+   const list=texts(r,root,true);if(!list.length)return false;
+   for(const t of list){
+     for(let m;m=markOf(t,root,kind);){splitOut(t,m);unwrap(m);}
+     if(name){const w=wrap();t.parentNode.insertBefore(w,t);w.appendChild(t);}
+   }
+   for(const b of new Set(list.map(t=>blockOf(t,root)||root)))mergeInline(b);
+   r.setStart(list[0],0);r.setEnd(list.at(-1),list.at(-1).length);select(r);return true;
+ }
+ // Colour of the caret or of the whole selection; '' when there is none or when it is mixed.
+ function color(root,key){
+   const r=rangeIn(root),kind=COLORS[key];if(!r)return '';
+   const names=(r.collapsed?[r.startContainer]:texts(r,root,false)).map(t=>markOf(t,root,kind)?.dataset[key]||'');
+   return names.length&&names.every(n=>n===names[0])?names[0]:'';
+ }
+
  // Saved selection points that survive moving content between elements.
  function points(r){
    return [[r.startContainer,r.startOffset],[r.endContainer,r.endOffset]].map(([n,o])=>n.nodeType===3?{n,o}:{n,o,c:n.childNodes[o]||null});
@@ -144,16 +173,18 @@ const Rich=(()=>{
    return a.comparePoint(n,n.childNodes.length)>0&&b.comparePoint(n,0)<0;
  }
  // Top-level blocks (list items for lists) touched by the selection.
+ const isBox=n=>n?.nodeName==='DIV'&&!!n.dataset.box;
+ function touched(root,r){
+   if(!r.collapsed)return [...root.children].filter(c=>overlaps(r,c));
+   let n=r.startContainer===root?root.childNodes[Math.min(r.startOffset,root.childNodes.length-1)]:r.startContainer;
+   while(n&&n.parentNode!==root)n=n.parentNode;
+   return n&&n.nodeType===1?[n]:[];
+ }
  function unitsOf(root,r){
-   let hit;
-   if(r.collapsed){
-     let n=r.startContainer===root?root.childNodes[Math.min(r.startOffset,root.childNodes.length-1)]:r.startContainer;
-     while(n&&n.parentNode!==root)n=n.parentNode;
-     hit=n&&n.nodeType===1?[n]:[];
-   }else hit=[...root.children].filter(c=>overlaps(r,c));
    const out=[];
-   for(const c of hit){
-     if(c.nodeName==='UL'||c.nodeName==='OL'){
+   for(const c of touched(root,r)){
+     if(isBox(c)){wrapLoose(c);out.push(...unitsOf(c,r));}
+     else if(c.nodeName==='UL'||c.nodeName==='OL'){
        const items=[...c.children].filter(l=>l.nodeName==='LI');
        out.push(...items.filter(l=>r.collapsed?l.contains(r.startContainer):overlaps(r,l)));
      }else out.push(c);
@@ -166,7 +197,7 @@ const Rich=(()=>{
    moved.clear();
    const p=points(r);
    wrapLoose(root);restore(r,p);
-   fn(unitsOf(root,r));
+   fn(unitsOf(root,r),r);
    restore(r,p);select(r);moved.clear();return true;
  }
  // Takes one list item out of its list as a block with the given tag.
@@ -196,8 +227,41 @@ const Rich=(()=>{
          li.parentNode.insertBefore(l,li);l.appendChild(li);
        }
      }
-     mergeLists(root);
+     mergeLists(root);for(const b of root.querySelectorAll('[data-box]'))mergeLists(b);
    });
+ }
+ // Frames the touched top-level blocks, changes the kind of a frame, or removes it (empty name, or the same kind again).
+ const boxAt=(root,r)=>{for(let n=r.startContainer;n&&n!==root;n=n.parentNode)if(isBox(n))return n;return null;};
+ function box(root){const r=rangeIn(root);return r&&boxAt(root,r)?.dataset.box||'';}
+ function setBox(root,name){
+   return blockOp(root,(units,r)=>{
+     const tops=touched(root,r);if(!tops.length)return;
+     if(tops.every(isBox)&&(!name||tops.every(b=>b.dataset.box===name))){for(const b of tops)unwrap(b);return;}
+     if(!name){for(const b of tops)if(isBox(b))unwrap(b);return;}
+     if(tops.length===1&&isBox(tops[0])){tops[0].dataset.box=name;return;}
+     const b=document.createElement('div');b.dataset.box=name;tops[0].before(b);
+     for(const t of tops){if(isBox(t)){b.append(...t.childNodes);t.remove();}else b.append(t);}
+     after(b);
+   });
+ }
+ // There is always a paragraph below a frame at the end of the note, so the writer can get out of it.
+ function after(b){if(!b.nextElementSibling){const p=document.createElement('p');p.appendChild(document.createElement('br'));b.after(p);}}
+ const isEmpty=n=>!n.textContent.replace(/\u200b/g,'')&&!n.querySelector('[data-fig]');
+ // Enter on an empty last paragraph leaves the frame; Backspace at the start of a frame takes its first paragraph out.
+ // Returns true when the key was handled here.
+ function leaveBox(root,type){
+   const r=rangeIn(root);if(!r?.collapsed)return false;
+   const b=boxAt(root,r);if(!b)return false;
+   let p=r.startContainer;while(p!==b&&p.parentNode!==b)p=p.parentNode;
+   if(p===b||!/^(P|DIV|H[123]|BLOCKQUOTE)$/.test(p.nodeName))return false;
+   if(type==='insertParagraph'){if(p!==b.lastElementChild||!isEmpty(p))return false;b.after(p);}
+   else{
+     const head=document.createRange();head.setStart(b,0);head.setEnd(r.startContainer,r.startOffset);
+     if(head.toString().replace(/\u200b/g,'')||head.cloneContents().querySelector('[data-fig],br'))return false;
+     b.before(p);
+   }
+   if(!b.firstElementChild)b.remove();
+   r.setStart(p,0);r.collapse(true);select(r);reveal(r);return true;
  }
  function setBlock(root,value){
    const tag=String(value||'p').replace(/[<>]/g,'').toUpperCase();
@@ -216,6 +280,8 @@ const Rich=(()=>{
    if(cmd==='insertUnorderedList')return setList(root,'UL');
    if(cmd==='insertOrderedList')return setList(root,'OL');
    if(cmd==='formatBlock')return setBlock(root,value);
+   if(cmd==='box')return setBox(root,value);
+   if(COLORS[cmd])return setColor(root,cmd,value);
    return false;
  }
  function state(root,cmd){
@@ -267,6 +333,7 @@ const Rich=(()=>{
  function insertText(root,text){
    const r=rangeIn(root);if(!r)return false;
    r.deleteContents();settle(r,root);
+   const frame=blockOf(r.startContainer,root);if(isBox(frame)){moved.clear();const p=points(r);wrapLoose(frame);restore(r,p);}
    String(text).replace(/\r\n?/g,'\n').split('\n').forEach((line,i)=>{
      if(i)splitBlock(r,root);
      if(line){const t=document.createTextNode(line);r.insertNode(t);r.setStartAfter(t);r.collapse(true);}
@@ -289,12 +356,13 @@ const Rich=(()=>{
    const r=rangeIn(root);if(!r)return;
    moved.clear();const p=points(r);
    wrapLoose(root);
-   for(const el of [...root.querySelectorAll(':scope>div,:scope>blockquote>div')])if(!el.attributes.length)convert(el,'p');
+   for(const b of root.querySelectorAll(':scope>[data-box]'))wrapLoose(b);
+   for(const el of [...root.querySelectorAll(':scope>div,:scope>blockquote>div,:scope>[data-box]>div')])if(!el.attributes.length)convert(el,'p');
    restore(r,p);select(r);moved.clear();
  }
  // Legacy fallback for copying text selected in a textarea when the async clipboard is unavailable.
  function copy(){try{return document.execCommand('copy');}catch{return false;}}
 
- return {format,state,block,insertText,insertHTML,paragraphs,copy,stored};
+ return {format,state,block,color,box,leaveBox,insertText,insertHTML,paragraphs,copy,stored};
 })();
 if(typeof module!=='undefined')module.exports=Rich;
