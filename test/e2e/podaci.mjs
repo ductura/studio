@@ -188,6 +188,31 @@ for (const [label, url] of [['PWA', () => server.url], ['samostalni HTML', () =>
   });
 }
 
+// Druga kartica preuzme rad dok prvoj zapisivanje ne uspijeva: nespremljeno se i dalje vidi i može izvesti.
+for (const [label, url] of [['PWA', () => server.url], ['samostalni HTML', () => file]]) {
+  await scenario('P-010/P-011 dvije kartice, neuspjelo zapisivanje, ' + label, async () => {
+    const ctx = await newCtx({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+    const a = await open(ctx, url());
+    const add = (page, n) => page.evaluate((n) => { for (let i = 0; i < n; i++) doc.strokes.push({ sheet: 1, tool: 'pen', c: 0, w: 3, at: Date.now(), input: 'mouse', p: [[0, 0, 0, 1], [30 + i, 30, 90, 1]] }); storeDoc(doc); }, n);
+    const id = await a.evaluate(() => { const d = newDoc(false); d.name = 'Nespremljeno u dvije kartice'; useDoc(d); return d.id; });
+    await add(a, 1); await sleep(1200);
+    const b = await open(ctx, url());
+    await a.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new DOMException('puno', 'QuotaExceededError'); }; });
+    await add(a, 3); await sleep(900);
+    await a.evaluate(() => { if (dialog.open) close(); });
+    await b.evaluate((id) => useDoc(docs.get(id)), id); await sleep(600);
+    await b.locator('#kartica13 button').tap(); await sleep(1200);
+    await a.bringToFront(); await a.evaluate(() => { if (dialog.open) close(); }); await sleep(300);
+    assert.ok(await a.locator('#kartica13').isVisible(), 'prva kartica je samo za čitanje');
+    assert.ok(await a.locator('#nespremljeno13').isVisible(), 'oznaka nespremljenog ostaje vidljiva');
+    assert.equal(await a.evaluate(() => doc.strokes.length), 4);
+    await a.screenshot({ path: join(out, 'podaci_dvije_kartice_nespremljeno.png') });
+    await a.locator('#nespremljeno13 button', { hasText: 'Izvezi kopiju' }).tap({ timeout: 4000 });
+    await a.waitForFunction(() => dialog.open, null, { timeout: 5000 });
+    await ctx.close();
+  });
+}
+
 // 4. Kvota (P-011)
 await scenario('P-011 puna pohrana: poruka, rad u memoriji, izvoz, nastavak nakon oslobađanja', async () => {
   const ctx = await newCtx(); const page = await open(ctx);

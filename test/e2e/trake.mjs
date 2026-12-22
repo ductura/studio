@@ -312,27 +312,39 @@ for (const system of ['iPhone', 'Android']) {
   await ctx.close();
 }
 
-// ---- obavijesti: jedna po jedna ----
-// Obavijesti koje mogu stajati istodobno, redom važnosti. Prve dvije nemaju gumb za odgodu: nestaju kad se stanje riješi.
-const NOTICES = ['kartica13', 'nespremljeno13', 'podsjetnik13', 'update13'];
-const addNotices = (page) => page.evaluate(() => {
-  const fill = (id, text, ...keys) => {
+// ---- obavijesti ----
+// Dvije obavijesti o stanju (rad otvoren drugdje, nespremljeno) stoje zajedno; ostale čekaju i dolaze jedna po jedna.
+// Koraci: što se vidi i što se zatim zatvori ili riješi.
+const STEPS = [[['kartica13', 'nespremljeno13'], 'kartica13'], [['nespremljeno13'], 'nespremljeno13'], [['podsjetnik13'], 'podsjetnik13'], [['update13'], 'update13']];
+const TEXTS = {
+  kartica13: ['Ovaj je rad otvoren u drugoj kartici. Ovdje ga možeš samo čitati.', 'Uređuj ovdje'],
+  nespremljeno13: ['Nespremljeno na uređaju: 1 rad. Izvezi kopiju prije zatvaranja kartice.', 'Izvezi kopiju'],
+  podsjetnik13: ['Rad nije kopiran izvan uređaja već tjedan dana. Šifrirana kopija bilježnice čuva te od gubitka uređaja.', 'Izvezi kopiju', 'Kasnije'],
+  update13: ['Dostupna je nova verzija, osvježi.', 'Osvježi', 'Kasnije'],
+};
+const addNotices = (page, ids = Object.keys(TEXTS)) => page.evaluate((rows) => {
+  for (const [id, [text, ...keys]] of rows) {
     // Vlastiti element istog imena: aplikacija svoje trake sama skriva i prikazuje prema stanju, a ovdje se provjerava raspored.
     document.getElementById(id)?.remove();
     const n = Object.assign(document.createElement('div'), { id, className: 'traka13' }); document.body.append(n);
     n.innerHTML = `<span>${text}</span>` + keys.map((k) => `<button type="button">${k}</button>`).join('');
     if (id === 'update13' || id === 'podsjetnik13') for (const b of n.querySelectorAll('button')) b.onclick = () => n.remove();
-  };
-  fill('kartica13', 'Ovaj je rad otvoren u drugoj kartici. Ovdje ga možeš samo čitati.', 'Uređuj ovdje');
-  fill('nespremljeno13', 'Nespremljeno na uređaju: 1 rad. Izvezi kopiju prije zatvaranja kartice.', 'Izvezi kopiju');
-  fill('podsjetnik13', 'Rad nije kopiran izvan uređaja već tjedan dana. Šifrirana kopija bilježnice čuva te od gubitka uređaja.', 'Izvezi kopiju', 'Kasnije');
-  fill('update13', 'Dostupna je nova verzija, osvježi.', 'Osvježi', 'Kasnije');
-});
+  }
+}, ids.map((id) => [id, TEXTS[id]]));
 const shown = (page) => page.evaluate(() => [...document.querySelectorAll('body>.traka13')].filter((e) => e.checkVisibility()).map((e) => e.id));
 const height = (page, selector) => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().height), selector);
 const dismiss = async (page, id) => {
   if (id === 'kartica13' || id === 'nespremljeno13') return page.evaluate((i) => { document.getElementById(i).hidden = true; }, id);
   await page.tap(`#${id} button:last-of-type`, { timeout: 4000 }).catch(() => { problems.push(`${id}: obavijest se ne može zatvoriti dodirom`); return page.evaluate((i) => document.getElementById(i)?.remove(), id); });
+};
+// Na redu su točno `want`; dvije stoje jedna iznad druge („otvoreno drugdje” gore), a svaki gumb prima dodir.
+const stacked = async (page, label, want, min) => {
+  await settle(page);
+  const now = await shown(page);
+  if (now.join() !== want.join()) problems.push(`${label}: vidljive su obavijesti „${now.join(', ')}”, a na redu je ${want.join(', ')}`);
+  const boxes = await page.evaluate((ids) => ids.map((id) => document.getElementById(id)?.getBoundingClientRect()).filter((r) => r?.height).map((r) => [Math.round(r.top), Math.round(r.bottom), innerHeight]), want);
+  if (boxes.length !== want.length || boxes.some(([top, bottom, h]) => top < 0 || bottom > h) || boxes.length === 2 && boxes[0][1] > boxes[1][0]) problems.push(`${label}: obavijesti se preklapaju ili ne stanu ${JSON.stringify(boxes)}`);
+  for (const id of want) if (now.includes(id)) await buttons(page, `${label} ${id}`, `#${id}`, min);
 };
 
 // Uspravno: uz obavijest platno i tekst ostaju upotrebljivi, a svaka obavijest dođe na red.
@@ -343,17 +355,16 @@ for (const [width, height_] of [[320, 568], [390, 664], [390, 844], [768, 1024]]
   const views_ = [['ink', '#drawing', 200], ['text', '#scrollText', 100], ['both', '#drawing', 80]], before = {};
   for (const [view, part] of views_) { await page.evaluate((v) => changeView(v), view); await settle(page); before[view] = await height(page, part); }
   await addNotices(page);
-  for (const id of NOTICES) {
-    await settle(page);
-    const now = await shown(page);
-    if (now.join() !== id) problems.push(`${size}: vidljive su obavijesti „${now.join(', ')}”, a na redu je samo ${id}`);
+  for (const [want, gone] of STEPS) {
+    await stacked(page, `${size} ${want.join('+')}`, want, 36);
+    // Dvije obavijesti o stanju zauzimaju dvostruko: platnu i tekstu tada ostaje barem pola.
     for (const [view, part, least] of views_) {
       await page.evaluate((v) => changeView(v), view); await settle(page);
-      const left = await height(page, part);
-      if (left < Math.min(before[view], least)) problems.push(`${size} ${id}: ${part} u prikazu ${view} ima ${left} px (bez obavijesti ${before[view]} px)`);
-      await buttons(page, `${size} ${id} ${view}`, '#app', 40);
+      const left = await height(page, part), need = Math.min(before[view], least) / (want.length === 2 ? 2 : 1);
+      if (left < need) problems.push(`${size} ${want.join('+')}: ${part} u prikazu ${view} ima ${left} px (bez obavijesti ${before[view]} px)`);
+      if (want.length === 1) await buttons(page, `${size} ${want[0]} ${view}`, '#app', 40);
     }
-    await dismiss(page, id);
+    await dismiss(page, gone);
   }
   await settle(page);
   for (const [view, part] of views_) {
@@ -361,6 +372,41 @@ for (const [width, height_] of [[320, 568], [390, 664], [390, 844], [768, 1024]]
     if (await height(page, part) !== before[view]) problems.push(`${size}: nakon obavijesti ${part} nije iste visine`);
   }
   if (!await page.evaluate(() => document.getElementById('player').checkVisibility())) problems.push(`${size}: traka reprodukcije se ne vraća`);
+  await ctx.close();
+}
+
+// Traka reprodukcije ne skriva se dok se reproducira ili pregledava, ni zbog „otvoreno drugdje”.
+for (const [width, height_] of [[320, 568], [390, 664]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} reprodukcija uz obavijest`;
+  await page.evaluate(() => { if (dialog.open) close(); useDoc(newDoc(false), 'ink'); });
+  const box = await page.locator('#surface').boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 30); await page.mouse.down(); await page.waitForTimeout(400); await page.mouse.move(box.x + 120, box.y + 60, { steps: 8 }); await page.waitForTimeout(3000); await page.mouse.up();
+  const player = () => page.evaluate(() => document.getElementById('player').checkVisibility());
+  const drop = () => page.evaluate(() => document.querySelectorAll('body>.traka13').forEach((e) => e.remove()));
+  const want = async (step, visible) => { await settle(page); if (await player() !== visible) problems.push(`${size}: ${step}, traka reprodukcije ${visible ? 'je skrivena' : 'se vidi'}`); };
+  await addNotices(page, ['kartica13']); await want('uz „otvoreno drugdje”', true);
+  await addNotices(page, ['kartica13', 'podsjetnik13']); await want('uz „otvoreno drugdje” i podsjetnik koji čeka', true);
+  await drop();
+  for (const id of ['nespremljeno13', 'update13']) {
+    await page.tap('#play'); await addNotices(page, [id]); await want(`dok se reproducira (${id})`, true);
+    await page.tap('#play'); await want(`uz zaustavljeni pregled (${id})`, true);
+    await page.tap('#resume'); await want(`nakon povratka na pisanje (${id})`, false);
+    await drop(); await want(`bez obavijesti`, true);
+  }
+  await ctx.close();
+}
+
+// Mobitel na boku: dvije obavijesti o stanju u dva retka, rad iznad njih.
+for (const [width, height_] of [[667, 280], [844, 390], [932, 430]]) {
+  const { ctx, page } = await phone(width, height_), size = `${width}x${height_} dvije obavijesti`, min = height_ > 370 ? 44 : 40;
+  await page.evaluate(() => { if (dialog.open) close(); });
+  await addNotices(page);
+  for (const view of Object.keys(VIEWS)) {
+    await page.evaluate((v) => changeView(v), view);
+    await stacked(page, `${size} ${view}`, ['kartica13', 'nespremljeno13'], min);
+    await buttons(page, `${size} ${view}`, '#app', min);
+    for (const part of VIEWS[view]) await work(page, `${size} ${view}`, 'dvije obavijesti', part, 0.4);
+  }
   await ctx.close();
 }
 
@@ -385,19 +431,26 @@ for (const [width, height_] of [[1100, 480], [1366, 500]]) {
   const { ctx, page } = await phone(width, height_), size = `${width}x${height_} ladica uz obavijest`;
   await page.evaluate(() => { if (dialog.open) close(); });
   await addNotices(page);
-  for (const id of NOTICES) {
+  for (const [want, gone] of STEPS) {
+    const id = want.join('+');
+    await stacked(page, `${size} ${id}`, want, 36);
     for (const view of ['ink', 'both']) {
       await page.evaluate((v) => changeView(v), view);
       await page.tap('#traka13'); await settle(page);
-      const covered = await page.evaluate((id) => [`#${id}`, '#player', '#statusLine', '#sketchBar'].flatMap((scope) => [...document.querySelectorAll(scope + ' button')].filter((b) => b.checkVisibility()).map((b) => {
+      const covered = await page.evaluate((ids) => [...ids.map((i) => `#${i}`), '#player', '#statusLine', '#sketchBar'].flatMap((scope) => [...document.querySelectorAll(scope + ' button')].filter((b) => b.checkVisibility()).map((b) => {
         const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return b.contains(e) ? '' : `${scope} „${b.getAttribute('aria-label') || b.textContent}” prekriva #${e?.closest('[id]')?.id}`;
-      }).filter(Boolean)), id);
+      }).filter(Boolean)), want);
       for (const c of covered) problems.push(`${size} ${id} ${view}: ${c}`);
       await page.tap('#traka13');
     }
-    await dismiss(page, id);
+    await dismiss(page, gone);
   }
+  // „Otvoreno drugdje” stoji gore: obavijest koja čeka ne smije podići ladicu.
+  await addNotices(page, ['kartica13', 'podsjetnik13']);
+  await page.tap('#traka13'); await settle(page);
+  const gap = await page.evaluate(() => Math.round(innerHeight - document.getElementById('player').getBoundingClientRect().bottom));
+  if (gap) problems.push(`${size}: ladica lebdi ${gap} px iznad ruba uz obavijest koja čeka`);
   await ctx.close();
 }
 

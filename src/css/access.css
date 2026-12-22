@@ -78,7 +78,8 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 }
 /* Dodirni zaslon na boku širi od 1050 px: obavijest je jedan redak visine --traka, a gumb i otvorena ladica stoje iznad nje. */
 @media (orientation:landscape) and (max-height:500px) and (min-width:1051px) and (pointer:coarse){
- body:has(>.traka13:not([hidden],#kartica13)){--traka:var(--hit)}
+ /* „Otvoreno drugdje” je gore u tijeku stranice; uz nju donji redak zauzima samo „nespremljeno”, ostale čekaju. */
+ body:has(>#nespremljeno13:not([hidden])),body:not(:has(>#kartica13:not([hidden]))):has(>.traka13:not([hidden],#kartica13)){--traka:var(--hit)}
  body>.traka13:not(#kartica13){flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding-top:0;padding-bottom:env(safe-area-inset-bottom)}
  #traka13{bottom:calc(var(--traka,0px) + 8px + env(safe-area-inset-bottom))}
  body.ladica13 footer#player{bottom:var(--traka,0px)}
@@ -93,6 +94,9 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 @media (orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse){
  body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
+ /* Dvije obavijesti o stanju stoje zajedno, u dva retka: „otvoreno drugdje” iznad „nespremljeno”. */
+ body:has(>#kartica13:not([hidden])):has(>#nespremljeno13:not([hidden])){--traka:calc(2*var(--hit))}
+ body:has(>#nespremljeno13:not([hidden]))>#kartica13{bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
  #app{padding-bottom:var(--dno)}
  body>.traka13{position:fixed;z-index:60;left:0;right:0;bottom:0;flex-wrap:nowrap;box-sizing:border-box;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;line-height:1.2}
  body>.traka13 button{flex:none;border-color:transparent;background:none;color:var(--gold)}
@@ -328,11 +332,12 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 }
 /* Uz obavijest na niskom uspravnom zaslonu platno i alati trebaju mjesto trake reprodukcije. */
 @media (orientation:portrait) and (max-height:800px){
- body:has(>.traka13:not([hidden])) #player{display:none}
+ /* Traka reprodukcije ustupa mjesto obavijesti, ali ne dok se reproducira ili pregledava i nikad zbog „otvoreno drugdje”. */
+ body:not(.replay13):has(>#nespremljeno13:not([hidden])) #player,body:not(.replay13):not(:has(>#kartica13:not([hidden]))):has(>.traka13:not([hidden],#kartica13)) #player{display:none}
 }
-/* Vidi se jedna po jedna obavijest, redom važnosti; sljedeća dolazi na red kad se prethodna zatvori ili se stanje riješi.
-   Prva je „otvoreno drugdje”: rješava se jednim dodirom, a bez nje se ne zna zašto se ne može pisati. */
-body:has(>#kartica13:not([hidden]))>:is(#nespremljeno13,#podsjetnik13,#update13,#uputa14){display:none}
+/* Dvije obavijesti o stanju („otvoreno drugdje” i „nespremljeno”) vide se zajedno: preuzimanje uređivanja odbacuje nespremljeno,
+   pa se „Izvezi kopiju” ne smije skriti. Ostale se vide jedna po jedna; sljedeća dolazi na red kad se stanje riješi ili prethodna zatvori. */
+body:has(>#kartica13:not([hidden]))>:is(#podsjetnik13,#update13,#uputa14){display:none}
 body:has(>#nespremljeno13:not([hidden]))>:is(#podsjetnik13,#update13,#uputa14){display:none}
 body:has(>#podsjetnik13)>:is(#update13,#uputa14){display:none}
 body:has(>#update13)>#uputa14{display:none}

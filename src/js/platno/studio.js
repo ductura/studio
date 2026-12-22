@@ -58,6 +58,7 @@ function updateInfo(){
  if(watcher||mirror)$('saveState').textContent=watcher?'Connect · praćenje':'Connect · kopiranje';
  $('tip').hidden=S.doc!==sample||(S.review&&S.position<S.timeline.end)||S.playing||document.body.classList.contains('focus');
  $('reviewActions').hidden=!S.review||S.playing||S.doc===sample;
+ document.body.classList.toggle('replay13',S.playing||S.review);
  const past=S.review&&S.position<S.timeline.end;
  $('fork').hidden=!past;
  $('fork').disabled=S.position<=0;
