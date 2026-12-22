@@ -24,6 +24,7 @@ const studioFamilies = {
   tech: 'tehnicki', arch: 'tehnicki', art: 'likovni', graphic: 'likovni',
   circuit: 'signali', music: 'signali', math: 'polja', code: 'polja',
   cinema: 'polja', fashion: 'polja', anatomy: 'polja', economy: 'polja',
+  stats: 'statistika',
 };
 const families = [...new Set(Object.values(studioFamilies))];
 async function allColdStudios(name, url) {
