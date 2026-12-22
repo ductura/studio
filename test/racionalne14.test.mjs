@@ -128,3 +128,26 @@ test('kose i vodoravne asimptote: nagib koji nije konačan decimalni broj, obje 
   }
   assert.deepEqual(wrong, []);
 });
+
+const slanted = (s) => A.asymptotes(study(s)).filter((l) => l.x === undefined);
+test('asimptote racionalne funkcije su točne s obje strane', () => {
+  const signed = (t) => (t.neg ? '-' : '') + t.text;
+  const both = (s, k, l) => assert.equal(JSON.stringify([...slanted(s)].map((q) => [q.side, signed(q.kt), signed(q.lt)])), JSON.stringify([[1, k, l], [-1, k, l]]), s);
+  for (let k = 1; k <= 40; k++) both(`(${k}x^3+x^2)/(x^2+1)`, String(k), '1'); // limes 2f(x) - f(2x) pada od k = 17
+  both('60x-6,5/(x-11)', '60', '0');
+  both('-7x+1/2-4/(x-100000)', '-7', '1/2'); // daleki pol je limes pomicao na 0,50004
+  both('(100x^3+1)/(x^2-100)', '100', '0');
+  both('x/3+1/(x-1)', '1/3', '0');
+  both('x+1000000+1/x', '1', '1000000');
+  both('x+0,125+1/(x^2+1)', '1', '1/8');
+  both('(x^2-1)/(x-1)', '1', '1');
+  both('2x+x^-1', '2', '0');
+  both('(2x+1)/(x-3)', '0', '2');
+  for (const s of ['x^3/(x+1)', 'x^2']) assert.equal(slanted(s).length, 0, s);
+});
+test('asimptote ostalih funkcija nalaze se iz limesa', () => {
+  const near1 = (s, want) => { const got = slanted(s); assert.equal(got.length, want.length, s); got.forEach((q, i) => { assert.ok(Math.abs(q.k - want[i][0]) < 1e-8 && Math.abs(q.l - want[i][1]) < 1e-8 && q.side === want[i][2], s + JSON.stringify(q)); }); };
+  near1('sqrt(x^2+1)', [[1, 0, 1], [-1, 0, -1]]);
+  near1('sqrt(x^2+1)/3', [[1 / 3, 0, 1], [-1 / 3, 0, -1]]);
+  near1('x+e^(-x)', [[1, 0, 1]]);
+});

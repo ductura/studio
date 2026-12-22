@@ -162,7 +162,8 @@ function table(r){return safe(()=>{
  if(!list.length)throw new I.MathError('Nema vidljive funkcije za tablicu.');
  if(!(h>0)||!(b>=a))throw new I.MathError('Korak mora biti veći od 0, a kraj veći od početka.');
  const n=Math.floor((b-a)/h+1e-9);if(n>200)throw new I.MathError('Tablica bi imala više od 201 retka. Povećaj korak.');
- return {list,rows:Array.from({length:n+1},(_,i)=>{const t=a+i*h,x=+t.toPrecision(12);return [x,...list.map(q=>{const {value}=A.bind(q.raw,v),y=value(x);return Math.abs(y)>1e9?value(t)&&y:y;})];})};
+ // -0,3 + 3·0,1 is 0, not 5,6·10⁻¹⁷
+ return {list,rows:Array.from({length:n+1},(_,i)=>{const t=a+i*h,x=Math.abs(t)<1e-9*h?0:+t.toPrecision(12);return [x,...list.map(q=>{const {value}=A.bind(q.raw,v),y=value(x);return Math.abs(y)>1e9?value(t)&&y:y;})];})};
 });}
 const tour=r=>safe(()=>{const q=active(r);return {q,...study(q,values(r),r.view[0],r.view[1])};});
 // ---------- matrices ----------

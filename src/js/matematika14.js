@@ -133,6 +133,8 @@ function mount(ui){
   const other=first=>{const list=R.rows(r).filter(q=>q.kind==='fn'&&q.i!==r.sel);select('Druga funkcija',[first,...list.map(q=>q.name+'(x)')],Math.max(0,list.findIndex(q=>q.i===r.with)+1),v=>{r.with=v?list[v-1].i:-1;save('Druga funkcija');show();},form);};
   if(r.tool===0){
    xField=labelled(form,'x',N(r.x).replace('−','-'),v=>{const n=reading(v);if(Number.isFinite(n)&&Math.abs(n)<=1e8){r.x=n;show();paint();}});
+   // a value that cannot be read must not be ignored silently
+   xField.addEventListener('change',()=>{const t=xField.value;try{I.parse(t);}catch(e){if(!(e instanceof I.MathError))throw e;report('x = '+t+' nije pročitan. '+e.message);}});
    const near=(name,list)=>{const b=action(form,name,()=>{const o=R.tour(r);if(o.error)return report(o.error);const p=list(o).sort((a,b)=>a-b);if(!p.length)return report([o.warnings.length?'U ovom prikazu to nije nađeno.':'U ovom prikazu toga nema.',...o.warnings].join(' '));r.x=p.find(x=>x>r.x+1e-9*(1+Math.abs(x)))??p[0];xField.value=N(r.x,12).replace('−','-');save(name);show();});return b;};
    near('Nultočka',o=>[...o.zeros]);near('Ekstrem',o=>o.extrema.map(p=>p.x));near('Infleksija',o=>o.inflections.map(p=>p.x));
   }
@@ -172,7 +174,11 @@ function mount(ui){
  function showStudy(){
   const o=R.tour(r);if(o.error)return problem(o);const f=o.q.name,pt=p=>'('+at(p.x,o.rough.has(p.x))+'; '+at(p.y,o.rough.has(p.x))+')',or=(l,t)=>l.length?l:t,spans=(l,s)=>l.filter(q=>q.s===s).map(q=>range(q.l,q.r)).join(', ');
   const breaks=o.breaks.filter(q=>q.kind!=='smooth'&&q.kind!=='wild').map(q=>'x = '+exactly(q.x)+': '+({pole:'okomita asimptota',hole:'rupa, limes je '+N(q.y),jump:'skok'+(q.left.v!==undefined&&q.right.v!==undefined?' s '+N(q.left.v)+' na '+N(q.right.v):''),edge:'rub područja definicije',point:'izdvojena točka'})[q.kind]+(q.defined?'':' (nije u domeni)'));
-  const lines=o.lines.map(l=>l.x!==undefined?'x = '+exactly(l.x):'y = '+(l.k?(l.k<0?'−':'')+slope(Math.abs(l.k))+'x'+(l.l?(l.l<0?' − ':' + ')+short(Math.abs(l.l)):''):exactly(l.l))+(l.side>0?' (desno)':' (lijevo)'));
+  // exact numbers of a rational function come with their text; l = 0 and k = 1 are not written
+  const coef=t=>t.text==='1'?'':t.text.includes('/')?'('+t.text+')':t.text,level=t=>(t.neg?'−':'')+t.text+(t.text.includes('/')?' ≈ '+N(t.v):'');
+  const line=l=>{if(!l.kt)return l.k?(l.k<0?'−':'')+slope(Math.abs(l.k))+'x'+(l.l?(l.l<0?' − ':' + ')+short(Math.abs(l.l)):''):exactly(l.l);
+   return l.k?(l.kt.neg?'−':'')+coef(l.kt)+'x'+(l.lt.text==='0'?'':(l.lt.neg?' − ':' + ')+l.lt.text):level(l.lt);};
+  const lines=o.lines.map(l=>l.x!==undefined?'x = '+exactly(l.x):'y = '+line(l)+(l.side>0?' (desno)':' (lijevo)'));
   const rise=spans(o.monotone,1),fall=spans(o.monotone,-1),up=spans(o.bend,1),down=spans(o.bend,-1);
   for(const w of o.warnings)say(result,w,'mat14error');
   facts([['Prekidi i rubovi domene',or(breaks,'nema')],['Parnost',o.parity||'ni parna ni neparna'],['Nultočke',or([...o.zeros.map(x=>at(x,o.rough.has(x))),...o.zeroSpans.map(q=>'cijeli interval '+range(...q))],'nema')],

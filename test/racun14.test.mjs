@@ -159,3 +159,8 @@ test('vrijednost u polu nije broj, a velika stvarna vrijednost ostaje', () => {
   const r = calc(['1/(x^2-2)'], { lim: 'sqrt(2)', from: 'sqrt(2)', to: '3', by: '1' });
   assert.ok(Number.isNaN(R.limits(r).y)); assert.ok(Number.isNaN(R.table({ ...calc(['tg x']), from: 'π/2', to: '2', by: '1' }).rows[0][1]));
 });
+
+test('tablica: korak koji prolazi kroz 0 daje točno 0, pa 1/x ondje nije definirana', () => {
+  const t = R.table({ ...calc(['1/x']), from: '-0,3', to: '0,3', by: '0,1' });
+  assert.equal(t.rows[3][0], 0); assert.ok(Number.isNaN(t.rows[3][1]), String(t.rows[3][1]));
+});
