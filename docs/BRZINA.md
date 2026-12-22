@@ -79,6 +79,12 @@ Problem: `Pohrana13.write` segmentira samo poteze; `edits` se cijeli upisuje pri
 
 **Veličina:** M. **Rizik:** visok (pohrana). Radio bih to tek nakon #179.
 
+## Ostali prijedlozi koji čekaju (odluka vlasnika 22. 12.: dalji rad na Studiju zasad stoji)
+
+- **Provjera novije inačice pri učitavanju.** Danas je nema: rad s višom `schemaVersion` otvara se bez poruke, a rad sa slikom koju starija aplikacija ne zna (JPEG na platnu) ide u karantenu s razlogom "png". Provjera je uvjet za svaku promjenu formata. Rad koji traži noviju inačicu ne smije se staviti u karantenu, migrirati, popravljati ni prepisati; prikazuje se po imenu s porukom "Ovaj rad traži noviju inačicu Studija", ne uređuje se i izvozi se nepromijenjen. Provjeriti pokretanje, drugu karticu, Oporavak, koš, uvoz, paket i staru instaliranu aplikaciju uz novu karticu.
+- **Kontrolne kopije u Workeru.** Isti format i razmak od 15 s; samo se računanje seli iz glavne niti, upis ostaje ista transakcija. Testirati crtanje tijekom kopije, Worker koji padne, pun disk i ubijenu stranicu.
+- **Drugo izdanje za fotografije (pisanje JPEG-a).** Tek nakon što je čitanje neko vrijeme javno. Uvjeti su u `docs/PAKET.md`.
+
 ## Nije mjereno
 
 Pravi iPhone i Safari (P-022), prijenos 40 MB izravnom vezom, reprodukcija Platna s mnogo objekata, spora mreža pri prvom pokretanju, snimanje procesa tijekom nekoliko sati stvarnog rada.
