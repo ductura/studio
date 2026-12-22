@@ -30,19 +30,31 @@ const ZvukKarta=(()=>{
    for(const m of row.matchAll(/<t[hd]>(.*?)<\/t[hd]>/gs))list.push({at:at+m.index+4,text:m[1]});
    o.rows.push(list);o.at+=row.length+4;return o;
  },{rows:[],at:html.indexOf('<tr>')+4}).rows;
- function tableCut(old,now){
+ // Jedina tablica koja se promijenila, kad je sve izvan nje isto.
+ function changed(old,now){
    const find=h=>[...h.matchAll(/<table>.*?<\/table>/gs)],a=find(old),b=find(now);
    if(!a.length||a.length!==b.length)return null;
    const i=a.findIndex((m,k)=>m[0]!==b[k][0]);
    if(i<0||a[i].index!==b[i].index||old.slice(0,a[i].index)!==now.slice(0,b[i].index)||old.slice(a[i].index+a[i][0].length)!==now.slice(b[i].index+b[i][0].length))return null;
-   const was=cells(a[i][0]),is=cells(b[i][0]),row=was.length===is.length+1,n=row?was.length:was[0]?.length||0,ways=[];
+   return [a[i],b[i],cells(a[i][0]),cells(b[i][0])];
+ }
+ // Lijepljenje u više ćelija: ćelije ostaju na svom mjestu, a tablica može samo narasti dolje i desno. map: [mjesto u add, duljina,
+ // staro mjesto, stara duljina]. Bez ovoga bi razlika HTML-a i netaknute ćelije između zalijepljenih prikazala kao nov tekst.
+ function tableFill(old,now){
+   const c=changed(old,now);if(!c)return null;const [a,b,was,is]=c;
+   if(is.length<was.length||was.some((l,y)=>is[y].length<l.length))return null;
+   return {from:a.index,to:a.index+a[0].length,add:b[0],map:is.flatMap((l,y)=>l.map((q,x)=>{const o=was[y]?.[x];return [q.at,q.text.length,a.index+(o?.at??0),o?.text.length??0];}))};
+ }
+ function tableCut(old,now){
+   const c=changed(old,now);if(!c)return null;const [a,b,was,is]=c;
+   const row=was.length===is.length+1,n=row?was.length:was[0]?.length||0,ways=[];
    if(!row&&was.length!==is.length)return null;
    for(let k=0;k<n;k++){
      const left=row?was.filter((_,y)=>y!==k):was.map(l=>l.filter((_,x)=>x!==k));
      if(left.every((l,y)=>l.length===is[y].length&&l.every((c,x)=>c.text===is[y][x].text)))ways.push(left);
    }
    if(!ways.length)return null;
-   return {from:a[i].index,to:a[i].index+a[i][0].length,add:b[i][0],map:is.flatMap((l,y)=>l.map((c,x)=>[c.at,c.text.length,ways.map(w=>a[i].index+w[y][x].at)]))};
+   return {from:a.index,to:a.index+a[0].length,add:b[0],map:is.flatMap((l,y)=>l.map((c,x)=>[c.at,c.text.length,ways.map(w=>a.index+w[y][x].at)]))};
  }
  function trace(){
    let cap=4096,len=0,chars=new Uint16Array(cap),times=new Float64Array(cap);
@@ -61,6 +73,13 @@ const ZvukKarta=(()=>{
    function tagStart(pos){for(let i=pos-1;i>=0&&i>pos-90;i--){if(chars[i]===GT)return pos;if(chars[i]===LT)return i;}return pos;}
    function visible(c){const out=[];let tag=false;for(let i=0;i<c.length;i++){if(c[i]===LT)tag=true;else if(c[i]===GT)tag=false;else if(!tag)out.push(i);}return out;}
    const equal=(a,ai,b,bi)=>a[ai]===b[bi];
+   // Vidljivi znakovi kojima se početak i kraj ne mijenjaju: keep su parovi [novo mjesto, staro mjesto], fresh su nova mjesta između.
+   function carry(oldC,newC){
+     const a=visible(oldC),b=visible(newC),m=Math.min(a.length,b.length),keep=[];let p=0,q=0;
+     while(p<m&&equal(oldC,a[p],newC,b[p])){keep.push([b[p],a[p]]);p++;}
+     while(q<m-p&&equal(oldC,a[a.length-1-q],newC,b[b.length-1-q])){q++;keep.push([b[b.length-q],a[a.length-q]]);}
+     return {keep,fresh:b.slice(p,b.length-q)};
+   }
    // Stanje od ranije koje je jednako tekstu nakon izmjene (Poništi/Ponovi): unatrag kroz zapis, na kopiji.
    function restore(target){
      const back={c:chars.slice(0,len),t:times.slice(0,len)};
@@ -100,6 +119,20 @@ const ZvukKarta=(()=>{
          splice(cut.from,cut.to-cut.from,c,t);return;
        }
      }
+     if(!['format','undo','redo'].includes(e.kind)&&/<\/?t[hdr]>/.test(e.add)){
+       const old=text(),put=old.includes('<table>')&&tableFill(old,old.slice(0,e.pos)+e.add+old.slice(e.pos+e.del));
+       if(put){
+         const c=Uint16Array.from(put.add,x=>x.charCodeAt(0)),t=new Float64Array(c.length).fill(NONE),own=['example','import'].includes(e.kind)?NONE:e.at;
+         for(const [at,n,from,m] of put.map){
+           const now=c.slice(at,at+n),{keep,fresh}=carry(chars.subarray(from,from+m),now);
+           for(const [i,j] of keep)t[at+i]=times[from+j];
+           // Izrezane pa zalijepljene ćelije nisu tada napisane, a koja je koja ne zna se uvijek: vremena nema.
+           const v=e.kind==='paste'&&moved(fresh,now)?NONE:own;for(const i of fresh)t[at+i]=v;
+         }
+         log.push({kind:e.kind,pos:put.from,add:c.length,chars:chars.slice(put.from,put.to),times:times.slice(put.from,put.to)});
+         splice(put.from,put.to-put.from,c,t);return;
+       }
+     }
      const add=new Uint16Array(e.add.length);for(let i=0;i<add.length;i++)add[i]=e.add.charCodeAt(i);
      const t=new Float64Array(add.length).fill(NONE);
      const own=['example','import'].includes(e.kind)?NONE:e.at;
@@ -120,14 +153,9 @@ const ZvukKarta=(()=>{
        const stop=to;if(inside)while(to<len&&chars[to-1]!==GT)to++;
        const tail=chars.slice(stop,to),oldC=chars.slice(from,to),oldT=times.slice(from,to);
        const newC=new Uint16Array(lead.length+add.length+tail.length);newC.set(lead);newC.set(add,lead.length);newC.set(tail,lead.length+add.length);
-       const a=visible(oldC),b=visible(newC);
-       let p=0,q=0;const m=Math.min(a.length,b.length);
-       while(p<m&&equal(oldC,a[p],newC,b[p]))p++;
-       while(q<m-p&&equal(oldC,a[a.length-1-q],newC,b[b.length-1-q]))q++;
-       const put=(i,v)=>{const k=i-lead.length;if(k>=0&&k<t.length)t[k]=v;};
-       for(let i=0;i<p;i++)put(b[i],oldT[a[i]]);
-       for(let i=1;i<=q;i++)put(b[b.length-i],oldT[a[a.length-i]]);
-       const fresh=b.slice(p,b.length-q),undo=['undo','redo','format'].includes(e.kind);// oblikovanje ne piše nov tekst
+       const {keep,fresh}=carry(oldC,newC),put=(i,v)=>{const k=i-lead.length;if(k>=0&&k<t.length)t[k]=v;};
+       for(const [i,j] of keep)put(i,oldT[j]);
+       const undo=['undo','redo','format'].includes(e.kind);// oblikovanje ne piše nov tekst
        const was=fresh.length&&e.kind==='paste'?moved(fresh,newC):null;
        for(const i of fresh)put(i,was?.has(i)?was.get(i):undo?NONE:own);
      }
@@ -151,13 +179,20 @@ const ZvukKarta=(()=>{
    }
    return {push,read,get html(){return text();}};
  }
- // Riječi s vremenom: najraniji poznati znak, ako je poznata barem polovica riječi. Granice odlomaka daje `breaks` (indeksi u tekstu).
+ // Riječi s vremenom: početak pisanja većine znakova. Znakovi s razmakom do TOGETHER pisani su zajedno; jedno zajedničko slovo ne daje
+ // novoj riječi vrijeme one preko koje je napisana, a ispravak slova ne seli riječ. Kad nijedna skupina nema polovicu riječi ili ih
+ // dvije imaju jednako, vremena nema. Granice odlomaka daje `breaks` (indeksi u tekstu).
+ const TOGETHER=5000;
+ function origin(known,length){
+   const l=known.sort((a,b)=>a-b),groups=[];
+   for(const [i,v] of l.entries())if(i&&v-l[i-1]<=TOGETHER)groups.at(-1).n++;else groups.push({at:v,n:1});
+   const [a,b]=groups.sort((x,y)=>y.n-x.n);return a&&a.n*2>=length&&a.n!==b?.n?a.at:null;
+ }
  function words(text,at,breaks=new Set()){
    const out=[];let from=-1;
    const end=to=>{
      if(from<0)return;
-     const known=at.slice(from,to).filter(Number.isFinite);
-     out.push({from,to,at:known.length*2>=to-from?known.reduce((a,b)=>Math.min(a,b)):null});from=-1;
+     out.push({from,to,at:origin(at.slice(from,to).filter(Number.isFinite),to-from)});from=-1;
    };
    for(let i=0;i<=text.length;i++){
      if(breaks.has(i))end(i);

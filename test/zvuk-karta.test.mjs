@@ -153,3 +153,25 @@ test('tablica: brisanje i dodavanje redaka i stupaca ne seli vrijeme na drugu ć
 test('tablica: dva ista stupca ne otkrivaju koji je obrisan, pa vremena nema', () => {
   assert.deepEqual(celije([...upisi([['5', '5', '6'], ['7', '7', '8']]), [60000, tablica([['5', '6'], ['7', '8']]), 'format']]), [null, 3000, null, 6000]);
 });
+test('tablica: zalijepljen stupac ne mijenja vrijeme ćelija između, ni kad tablica naraste', () => {
+  const start = upisi([['alfa', '<br>'], ['beta', '<br>'], ['gama', '<br>']]).filter(([, h], i, a) => !i || h !== a[i - 1][1]);
+  const at = Object.fromEntries(['alfa', 'beta', 'gama'].map((w) => [w, start.find(([, h]) => h.includes(w))[0]]));
+  const nakon = [90000, tablica([['alfa', 'x1'], ['beta', 'x2'], ['gama', 'x3']]), 'paste'];
+  assert.deepEqual(celije([...start, nakon]), [at.alfa, 90000, at.beta, 90000, at.gama, 90000]);
+  assert.deepEqual(celije([...start, nakon, [91000, start.at(-1)[1], 'undo']]), [at.alfa, at.beta, at.gama]);
+  assert.deepEqual(celije([...start, [90000, tablica([['alfa', '<br>', '<br>'], ['beta', 'x1', 'y1'], ['gama', 'x2', 'y2'], ['<br>', 'x3', 'y3']]), 'paste']]), [at.alfa, at.beta, 90000, 90000, at.gama, 90000, 90000, 90000, 90000]);
+  const puno = upisi([['a1', 'b1'], ['a2', 'b2']]);
+  assert.deepEqual(celije([...puno, [90000, tablica([['a1', 'novo'], ['a2', 'b2']]), 'paste']]), [1000, 90000, 3000, 4000]);
+});
+test('tablica: izrezane ćelije zalijepljene kao nov stupac nemaju vrijeme lijepljenja', () => {
+  const start = [...tipkaj(1000, '<p>', 'xx', '</p>' + tablica([['a', '<br>'], ['b', '<br>']])), [40000, '<p><br></p>' + tablica([['a', '<br>'], ['b', '<br>']]), 'deleteByCut'], [50000, '<p><br></p>' + tablica([['a', 'xx'], ['b', 'novo']]), 'paste']];
+  assert.deepEqual(celije(start).slice(1), [null, 1000, 50000]);
+});
+test('riječ napisana preko druge ima svoje vrijeme, ispravak slova ostavlja staro, a pola-pola nema vremena', () => {
+  const petak = tipkaj(1000, '<p>', 'petak', '</p>');
+  assert.deepEqual(pisi([...petak, [90000, '<p>p</p>'], ...tipkaj(90100, '<p>p', 'onedjeljak', '</p>')]), { ponedjeljak: 90100 });
+  assert.deepEqual(pisi([...petak, [90000, '<p>ponedjeljak</p>', 'paste']]), { ponedjeljak: 90000 });
+  assert.deepEqual(pisi([...petak, [90000, '<p>pelak</p>']]), { pelak: 1000 });
+  assert.deepEqual(pisi([...tipkaj(1000, '<p>', 'medjian', '</p>'), [90000, '<p>medan</p>'], [90200, '<p>median</p>']]), { median: 1000 });
+  assert.deepEqual(pisi([...tipkaj(1000, '<p>', 'ne', '</p>'), [90000, '<p>na</p>']]), { na: null });
+});
