@@ -88,6 +88,8 @@ const HINTS=['Dodirni praznu ploču ili atom. Povuci iz atoma za novu vezu s tim
 const memo={tool:1,el:'C',bond:0,ring:0,group:0,snap:true};
 function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  const v={sel:null,ghost:null};views.set(s,v);
+ // Undo after "Očisti ploču" brings the molecule back, so its name comes back with it.
+ const c=memo.cleared;if(c&&doc.id===c.id&&doc.name===c.now&&s.mol.atoms.length){doc.name=c.was;memo.cleared=null;const t=document.querySelector('.proName10 strong');if(t)t.textContent=doc.name;}
  // A field that is being edited is saved before the button acts; Safari leaves the focus in it. `keep` is for keys that write into the field.
  const settle=()=>{const f=document.activeElement;if(f?.matches?.('input:not([type=file],[type=checkbox],[type=range])')&&panel.contains(f))f.blur();};
  const button=(parent,name,fn,on,keep)=>{const b=btn(name,()=>{if(!keep)settle();fn();},'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
@@ -104,8 +106,10 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   const bad=S.problems(m)[0];report(bad?.text||'');return save(label);
  }
  function number(parent,title,val,min,max,fn){
-  const l=el('label',title,parent,'sigValue10'),f=el('input','',l);f.type='number';f.step='any';f.min=min;f.max=max;f.value=val;f.setAttribute('aria-label',title);
-  f.onchange=()=>{const x=f.valueAsNumber;if(!fin(x,min,max)){report('Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');f.value=val;return;}report('');fn(x);};return f;
+  // A text field: a number field drops the decimal comma in a browser with an English interface and reads "0,5" as 5.
+  const l=el('label',title,parent,'sigValue10'),f=el('input','',l),shown=()=>String(val).replace('.',',');f.type='text';f.inputMode=min<0?'text':'decimal';f.autocomplete='off';f.value=shown();f.setAttribute('aria-label',title);
+  f.onkeydown=e=>{if(e.key==='Enter')f.blur();};
+  f.onchange=()=>{const t=f.value.trim().replace(/−/g,'-').replace(',','.'),x=/^-?(\d+(\.\d*)?|\.\d+)(e-?\d+)?$/i.test(t)?Number(t):NaN;if(!fin(x,min,max)){report((Number.isNaN(x)?'„'+f.value+'” nije broj. Upiši npr. 0,5. ':'')+'Dopušteno je od '+plain(fmt(min))+' do '+plain(fmt(max))+'.');f.value=shown();return;}report('');fn(x);};return f;
  }
  function select(parent,title,options,value,fn){const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;}
  let caret=null;
@@ -127,17 +131,18 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
  // ---- tools under the canvas ----
  function show(i){s.show=i;v.sel=null;v.probe=undefined;report('');save('Prikaz: '+SHOWS[i]);}
  function drawTools(){
+  const active=document.activeElement,label=tools.contains(active)?active.getAttribute('aria-label')||active.textContent:'',again=()=>{if(label)[...tools.querySelectorAll('button')].find(x=>(x.getAttribute('aria-label')||x.textContent)===label)?.focus({preventScroll:true});};
   tools.replaceChildren();canvas.style.touchAction=s.show===0||s.show===3?'none':'auto';canvas.style.cursor=s.show%3?'default':'';
   const a=line(tools,'stkRow stkTabs kemModes');SHOWS.forEach((n,i)=>button(a,n,()=>show(i),s.show===i));
-  if(s.show)return;
+  if(s.show)return again();
   const b=line(tools,'stkRow kemTools');TOOLS.forEach((n,i)=>button(b,n,()=>{memo.tool=i;refresh();repaint();},memo.tool===i));
   const c=line(tools,'stkRow'),pick=(list,key,name=x=>x)=>list.forEach((x,i)=>button(c,name(x),()=>{memo[key]=i;refresh();},memo[key]===i));
   if(memo.tool===0){for(const e of ELEMENTS)button(c,e,()=>{memo.el=e;refresh();},memo.el===e).setAttribute('aria-label','Element '+e);elementPick(c,memo.el,e=>{memo.el=e;refresh();});}
   if(memo.tool===1)pick(BONDS,'bond',x=>x[0]);if(memo.tool===2)pick(S.RINGS,'ring',x=>x[0]);if(memo.tool===3)pick(S.GROUPS,'group',x=>x[0]);
   const z=line(tools,'stkRow'),small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label),zoom=f=>{s.view.k=clamp(s.view.k*f,8,160);repaint();};
   small('−','Umanji prikaz',()=>zoom(.8));small('+','Uvećaj prikaz',()=>zoom(1.25));small('Uklopi','Uklopi cijelu molekulu',()=>{s.view=P.fit(s.mol);repaint();});
-  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;rename(EMPTY);s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];});});
-  el('small',HINTS[memo.tool],tools,'stkHint');
+  button(z,'Uredi crtež',tidyUp);button(z,'Očisti ploču',()=>{v.sel=null;const was=doc.name;rename(EMPTY);if(doc.name!==was)memo.cleared={id:doc.id,was,now:doc.name};s.view=P.fit({atoms:[]});change('Prazna ploča',m=>{m.atoms=[];m.bonds=[];});});
+  el('small',HINTS[memo.tool],tools,'stkHint');again();
  }
  function elementPick(parent,value,fn){const all=[...F.SYMBOLS].sort(),i=all.indexOf(value);return select(parent,'Element',all,i,k=>fn(all[k]));}
  function tidyUp(){const r=S.clean(s.mol);if(!r.ok)return report(r.text);change('Uređen crtež',m=>{Object.assign(m,r.mol);s.view=P.fit(r.mol);});}
@@ -196,9 +201,10 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
    const b=button(keys,'',()=>{clearTimeout(later);later=0;const f=caret?.isConnected?caret:panel.querySelector('input[type=text]');f.focus();f.setRangeText(ins,f.selectionStart,f.selectionEnd,'end');},undefined,true);b.textContent=plain(n.startsWith('^')?'X^{'+n.slice(1)+'}':n);b.setAttribute('aria-label',label);b.onpointerdown=e=>e.preventDefault();}
   button(line(panel),'Izjednači',()=>{document.activeElement?.blur?.();refresh();repaint();});
   el('small',q.mode?'Upiši samo tvari kojima se mijenja oksidacijski broj. H₂O, H⁺ ili OH⁻ i elektrone dodaje Studio.':'Naboj piši iza znaka ^, npr. SO4^2-. Agregacijsko stanje, npr. (aq), nije obvezno.',panel);
-  const e=solved(s);if(!e.ok){trouble('Jednadžba nije izjednačena',e.error);if(e.many)button(line(panel),'Prijeđi na polureakcije',()=>{q.mode=1;q.a=q.a||EQUATIONS[4][1].a;q.b=q.b||EQUATIONS[4][1].b;q.given=[];save('Dvije polureakcije');});return;}
+  const e=solved(s),read=()=>{if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Za drukčije čitanje naboj odvoji znakom ^.',panel);for(const h of new Set([...e.left||[],...e.right||[]].map(x=>x.hint).filter(Boolean)))el('small',h,panel);};
+  if(!e.ok){trouble('Jednadžba nije izjednačena',e.error);read();if(e.many)button(line(panel),'Prijeđi na polureakcije',()=>{q.mode=1;q.a=q.a||EQUATIONS[4][1].a;q.b=q.b||EQUATIONS[4][1].b;q.given=[];save('Dvije polureakcije');});return;}
   big(e.rich);
-  if(e.notes?.length)el('small','Pročitano kao '+[...new Set(e.notes)].join(', ')+'. Za drukčije čitanje naboj odvoji znakom ^.',panel);
+  read();
   if(e.typed)el('p',{ok:'Tvoji koeficijenti su točni.',multiple:'Omjer tvojih koeficijenata je točan, ali to nisu najmanji cijeli brojevi.',wrong:'Tvoji koeficijenti nisu točni; gore je izjednačena jednadžba.'}[e.typed],panel,e.typed==='wrong'?'kemWrong':'kemRight');
   el('h3','Količine',panel);const box=line(panel,'sigEdit10');
   e.left.forEach((x,i)=>{

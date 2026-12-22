@@ -254,5 +254,36 @@ for (const [width, height] of sizes) {
   } catch (e) { failed++; console.error(`kemija ${name}: PAD`, e, errors); await page.screenshot({ path: join(out, `kemija_${name}_pad.png`) }).catch(() => {}); }
   await ctx.close();
 }
+// Decimalni zarez i točka vrijede uz engleski i hrvatski jezik preglednika; fokus i naziv ostaju.
+for (const locale of ['en-US', 'hr-HR']) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(server ? server.url + 'index.html' : pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href);
+    await page.waitForFunction(() => typeof startPro10 === 'function');
+    await page.waitForTimeout(800);
+    await page.evaluate(() => startPro10('chem'));
+    await page.waitForSelector('.kemModes');
+    const area = page.locator('#contents'), press = async (t) => { await area.getByRole('button', { name: t, exact: true }).first().click(); await page.waitForTimeout(60); };
+    await press('Otopine');
+    const c = area.getByLabel('Koncentracija c (mol/L)', { exact: true }).first();
+    const enter = async (text) => { await c.fill(''); await c.pressSequentially(text); await c.press('Enter'); await page.waitForTimeout(150); return page.evaluate(() => doc.strokes.filter((s) => s.media?.kind === 'pro10').at(-1).media.state.lab.vals.krutina?.c); };
+    assert.equal(await enter('0,5'), 0.5, locale); assert.equal(await c.inputValue(), '0,5');
+    assert.equal(await enter('0,25'), 0.25, locale); assert.equal(await enter('0.2'), 0.2, locale);
+    assert.equal(await enter('1.000,5'), 0.2, 'nejasan broj se ne preuzima'); assert.match(await page.locator('.proAlert10').textContent(), /nije broj/);
+    const mode = area.getByRole('button', { name: 'Struktura', exact: true }).first();
+    await mode.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Struktura', 'fokus ostaje na gumbu prikaza');
+    await area.getByLabel('Primjer', { exact: true }).first().selectOption({ label: 'L-alanin' }); await page.waitForTimeout(150);
+    const name = () => page.evaluate(() => doc.name), was = await name();
+    await press('Očisti ploču'); assert.notEqual(await name(), was);
+    await page.getByRole('button', { name: 'Poništi promjenu', exact: true }).first().click(); await page.waitForTimeout(200);
+    assert.equal(await name(), was, 'poništavanje vraća i naziv');
+    assert.deepEqual(errors, []);
+    console.log(`kemija ${locale}: ok`);
+  } catch (e) { failed++; console.error(`kemija ${locale}: PAD`, e.message, errors); }
+  await ctx.close();
+}
 await browser.close();
 process.exit(failed ? 1 : 0);

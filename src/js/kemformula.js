@@ -19,7 +19,7 @@ function fmt(x,digits=4){
  if(a<1e-3||a>=1e6){const [m,e]=v.toExponential().split('e');return m.replace('.',',').replace('-','−')+' · 10^{'+String(Number(e)).replace('-','−')+'}';}
  return v.toLocaleString('hr-HR',{maximumSignificantDigits:digits,useGrouping:a>=10000}).replace(/[-\u2212]/,'−');
 }
-const fixed=(x,n=2)=>Number.isFinite(x)?(Object.is(Number(x.toFixed(n)),-0)?0:x).toLocaleString('hr-HR',{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:Math.abs(x)>=10000}).replace(/[-\u2212]/,'−'):'?';
+const fixed=(x,n=2)=>Number.isFinite(x)?(Number(x.toFixed(n))===0?0:x).toLocaleString('hr-HR',{minimumFractionDigits:n,maximumFractionDigits:n,useGrouping:Math.abs(x)>=10000}).replace(/[-\u2212]/,'−'):'?';
 function runs(t){const out=[];String(t).split(/([_^]\{[^}]*\})/).forEach(q=>{if(q)out.push(/^[_^]\{/.test(q)?{t:q.slice(2,-1),k:q[0]==='_'?-1:1}:{t:q,k:0});});return out;}
 // A character without a Unicode super- or subscript keeps the whole piece readable: "10^(−4,76)", "Ka".
 const RAISED={'+':'⁺','−':'⁻','-':'⁻'};
@@ -61,7 +61,11 @@ function species(input){
  if(/^e(\^?-)?$/.test(s))return {counts:{},charge:-1,rich:'e^{−}',state:'',coef,key:'e|-1',note};
  let state='';const st=/\s*\((s|l|g|aq)\)$/.exec(s);if(st){state=st[1];s=s.slice(0,st.index);}
  // A full stop before the water of a hydrate is the dot that a keyboard has.
- s=s.replace(/\s+/g,'').replace(/\.(?=\d*H2O$)/,'·');
+ // Only a space that cannot change the meaning is dropped: "CuSO4 5H2O" is the hydrate, "SO4 2-" a charge, any other space between
+ // numbers is refused.
+ s=s.replace(/\s*([·.])\s*(\d*)\s*(?=H2O$)/,'·$2').replace(/(\d*)\s+H2O$/,'$1H2O').replace(/(?<![·\s])\s+(?=\d*H2O$)/,'·').replace(/\s+(?=\^?[({]?\d*[+-]+[)}]?$)/,'').replace(/\.(?=\d*H2O$)/,'·');
+ if(/\d\s+[\dA-Za-z([{]/.test(s))fail('Razmak u formuli „'+s+'” nije jasan. Napiši formulu bez razmaka, a između dviju tvari stavi znak +.');
+ s=s.replace(/\s+/g,'');
  let charge=0,m;
  if(m=/\^?[({](\d*)([+-])[)}]$/.exec(s)||/\^(\d*)([+-])$/.exec(s)){charge=Number(m[1]||1)*(m[2]==='+'?1:-1);s=s.slice(0,m.index);}
  else if(m=/\^([+-])(\d*)$/.exec(s)){charge=Number(m[2]||1)*(m[1]==='+'?1:-1);s=s.slice(0,m.index);}
@@ -72,7 +76,9 @@ function species(input){
   const d=/\d+$/.exec(s)?.[0]||'',body=s.slice(0,s.length-d.length);
   if(!d||m[1].length>1)charge=q*m[1].length;
   else if(/[\]}]$/.test(body)){charge=q*Number(d);s=body;}
-  else if(d.length>1){charge=q*Number(d.at(-1));s=s.slice(0,-1);note='1';}
+  // 0 and 1 are never a charge, and a subscript 1 is never written: C4H10+ and C6H12+ keep their numbers.
+  else if(d.length>1&&d.at(-1)>='2'&&d.slice(0,-1)!=='1'){charge=q*Number(d.at(-1));s=s.slice(0,-1);note='1';}
+  else if(d.length>1)charge=q;
   // I3- is triiodide; Fe3+ and O2- are ions of one atom.
   else if(/^[A-Z][a-z]?$/.test(body)&&!(q<0&&/^(F|Cl|Br|I)$/.test(body))&&d!=='1'){charge=q*Number(d);s=body;note='1';}
   else charge=q;
@@ -87,7 +93,8 @@ function species(input){
  });
  if(charge)rich+='^{'+sign(charge)+'}';
  if(note)note=plain(rich);
- return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note};
+ const hint=counts.Co&&/[A-Za-z\d)\]]Co\d/.test(s)?'Co je kobalt. Za ugljik i kisik piši CO (veliko O).':'';
+ return {counts,charge,rich,state,coef,key:hill(counts)+'|'+charge,note,hint};
 }
 // C and H first, the rest alphabetically (Hill order; H stays first without C as well, so that HCl reads as HCl).
 function order(c){return [...['C','H'].filter(e=>c[e]),...Object.keys(c).filter(e=>e!=='C'&&e!=='H').sort()];}
@@ -114,6 +121,9 @@ function sides(text){
 }
 function parse(text){
  const t=String(text);if(!t.trim())fail('Upiši jednadžbu, npr. Fe + O2 -> Fe2O3.');if(t.length>600)fail('Jednadžba je preduga.');
+ // "Cl-->AgCl" may be "Cl- ->" or "Cl -->": with ions around, the minus is not guessed away.
+ const glued=/(\S*[A-Za-z\d)\]}])-->/.exec(t);
+ if(glued&&(/(^|\+)\s*e$/.test(t.slice(0,glued.index+glued[1].length))||/[A-Za-z\d)\]][+-]\s*\+/.test(t.slice(0,glued.index+glued[1].length))))fail('Nije jasno pripada li minus ionu ili strelici. Stavi razmak prije strelice, npr. Cl- -> ili AgCl ->.');
  const parts=t.split(ARROW);
  if(parts.length<2)fail('Između reaktanata i produkata upiši strelicu ->.');if(parts.length>2)fail('Jednadžba smije imati samo jednu strelicu.');
  if(!parts[0].trim()||!parts[1].trim())fail(parts[0].trim()?'Nedostaju produkti.':'Nedostaju reaktanti.');
@@ -148,6 +158,8 @@ function matrix(left,right){
  return rows;
 }
 const LETTERS='abcdefghijklmnopqrstuvwxyz';
+// A molar mass in a written step: enough decimals that the step gives the printed result.
+const molText=m=>m.toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:4});
 const side=(list,coef)=>list.map((q,i)=>(coef[i]>1?coef[i]+' ':'')+q.rich+(q.state?'('+q.state+')':'')).join(' + ');
 const join=(left,right,cl,cr)=>side(left,cl)+' → '+side(right,cr);
 // {ok, left, right, coef, rich, check:[[name,left,right]], steps} or {ok:false, error}
@@ -241,9 +253,9 @@ const UNITS=['u suvišku','g','mg','mol','mmol','mL otopine'];
 function amounts(eq,given,yieldOf=null){
  const n=eq.left.length,M=[...eq.left,...eq.right].map(q=>{try{return Object.keys(q.counts).length?molar(q.counts):null;}catch{return null;}}),lines=[],warn=[];
  const start=eq.left.map((q,i)=>{
-  const g=given[i];if(!g||!g.u||!(g.v>0))return null;const nm='n('+q.rich+')';let x=null;
-  if(g.u<3){if(M[i]===null){warn.push('Molarna masa za '+plain(q.rich)+' nije poznata; upiši množinu.');return null;}const m=g.u===2?g.v/1000:g.v;x=m/M[i];lines.push(nm+' = m / M = '+fmt(m)+' g / '+fixed(M[i])+' g/mol = '+fmt(x)+' mol');}
-  else if(g.u===5){if(!(g.c>0))return null;x=g.c*g.v/1000;lines.push(nm+' = c · V = '+fmt(g.c)+' mol/L · '+fmt(g.v/1000)+' L = '+fmt(x)+' mol');}
+  const g=given[i];if(!g||!g.u||!(g.v>=0))return null;const nm='n('+q.rich+')';let x=null;
+  if(g.u<3){if(M[i]===null){warn.push('Molarna masa za '+plain(q.rich)+' nije poznata; upiši množinu.');return null;}const m=g.u===2?g.v/1000:g.v;x=m/M[i];lines.push(nm+' = m / M = '+fmt(m)+' g / '+molText(M[i])+' g/mol = '+fmt(x)+' mol');}
+  else if(g.u===5){if(!(g.c>=0))return null;x=g.c*g.v/1000;lines.push(nm+' = c · V = '+fmt(g.c)+' mol/L · '+fmt(g.v/1000)+' L = '+fmt(x)+' mol');}
   else{x=g.u===4?g.v/1000:g.v;lines.push(nm+' = '+fmt(x)+' mol');}
   return x;
  });
@@ -256,12 +268,12 @@ function amounts(eq,given,yieldOf=null){
  let result=null;
  if(yieldOf&&yieldOf.m>0&&rows[n+yieldOf.p]){
   const r=rows[n+yieldOf.p];if(r.M===null)warn.push('Molarna masa produkta nije poznata, pa iskorištenje nije izračunato.');
-  else{const theory=r.end*r.M,pct=yieldOf.m/theory*100;result={i:n+yieldOf.p,theory,pct};
-   lines.push('m_{teor.}('+r.q.rich+') = '+fmt(r.end)+' mol · '+fixed(r.M)+' g/mol = '+fmt(theory)+' g','Iskorištenje = '+fmt(yieldOf.m)+' g / '+fmt(theory)+' g · 100 % = '+fmt(pct,3)+' %');
+  else if(r.end>0){const theory=r.end*r.M,pct=yieldOf.m/theory*100;result={i:n+yieldOf.p,theory,pct};
+   lines.push('m_{teor.}('+r.q.rich+') = '+fmt(r.end)+' mol · '+molText(r.M)+' g/mol = '+fmt(theory)+' g','Iskorištenje = '+fmt(yieldOf.m)+' g / '+fmt(theory)+' g · 100 % = '+fmt(pct,3)+' %');
    if(pct>100.5)warn.push('Iskorištenje je veće od 100 %. Provjeri masu: produkt je možda vlažan ili onečišćen, ili je krivo odabran.');}
  }
  return {ok:true,xi,limiting,rows,lines,warn,result};
 }
-return {VERSION,MASS,SYMBOLS,UNITS,known,fmt,fixed,runs,plain,sign,species,hill,order,molar,shares,parse,balance,half,redox,amounts,nullspace,side};
+return {VERSION,MASS,SYMBOLS,UNITS,known,fmt,fixed,runs,plain,sign,species,hill,order,molar,shares,parse,balance,half,redox,amounts,nullspace,side,molText};
 })();
 if(typeof module!=='undefined')module.exports=KemFormula;

@@ -33,6 +33,9 @@ function state(m,i){
  const a=m.atoms[i],sum=ordersum(m,i),un=[0,2,1,2][a.r],all=valences(a.e,a.q),name=a.e+(a.q?plain('^{'+sign(a.q)+'}'):'');
  if(a.h>=0){const t=sum+a.h+un,ok=!all||all.includes(t)||un>0&&all.some(v=>v>=t);return {h:a.h,sum,ok,text:ok?'':name+' ima '+(sum+a.h)+' veza, a uobičajeno je '+all.join(', ')+'.'};}
  if(!all)return {h:0,sum,ok:true,text:''};
+ // A lone hydrogen atom stays H. An ion with a full shell gets no hydrogen for a drawn bond.
+ if(a.e==='H'&&!a.q&&!sum)return {h:0,sum,ok:true,text:''};
+ if(all[0]===0&&sum+un>0){const ok=all.includes(sum+un);return {h:0,sum,ok,text:ok?'':name+' ima neuobičajen broj veza ('+sum+').'};}
  const need=sum+un,v=all.find(x=>x>=need);
  if(v===undefined)return {h:0,sum,ok:false,text:name+' ima '+sum+' '+(sum<5?'veze':'veza')+', a može najviše '+all.at(-1)+'.'+(a.e==='N'&&!a.q&&sum===5?' Nitroskupinu crtaj s N⁺ i O⁻.':a.e==='N'&&!a.q&&sum===4?' Dodaj naboj +.':'')};
  // Halogens with more than one bond get no hydrogens.
@@ -208,6 +211,7 @@ function readMol(text){
   // "A  n" (alias) and "V  n" (value) give an atom a label that the drawing cannot carry; the alias text is on the next line.
   if(skip){skip=false;continue;}
   if(/^M {2}END/.test(s))break;if(/^[AV] {2}/.test(s)){skip=s[0]==='A';notes.push('Skraćenice i druge oznake uz atome nisu prenesene. Provjeri te atome.');continue;}
+  if(/^M {2}S(TY|MT|AL|BL|CN|DI)/.test(s)){notes.push('Oznake polimera i drugih skupina nisu prenesene. Provjeri molekulu.');continue;}
   const t=/^M {2}(CHG|RAD|ISO)/.exec(s)?.[1];if(!t)continue;if(t==='ISO'){notes.push('Izotopske oznake nisu prenesene.');continue;}
   // The property lines replace the charges of the atom block.
   if(!charges&&!radicals)for(const a of raw){a.q=0;a.r=0;}if(t==='CHG')charges=true;else radicals=true;

@@ -3,7 +3,7 @@
 // Assumptions (also written in the UI): 25 °C, pKw = 14.00, activity coefficients are 1 (concentrations instead of activities),
 // volumes add up. pH always comes from the exact charge balance; the textbook approximation is shown next to it.
 const KemOtopina=(()=>{
-const {fmt,fixed,species,molar}=KemFormula;
+const {fmt,fixed,species,molar,molText}=KemFormula;
 const PKW=14,KW=1e-14,lg=x=>-Math.log10(x);
 // pKa at 25 °C and zero ionic strength: CRC Handbook of Chemistry and Physics, tables "Dissociation Constants" (Perrin; Serjeant and Dempsey).
 // For a base the values belong to its conjugate acid.
@@ -27,21 +27,21 @@ const warnStrong=c=>c>1?['Iznad 1 mol/L aktivnosti se jako razlikuju od koncentr
 
 // ---- calculators ---- fields: [key,label,default,min,max]; a text field has the kind 't', a select an array of options.
 // run(v) returns {out:[[label,value]], steps:[rich], warn:[text]} and throws an Error with a message for the student.
-const Mof=v=>{const q=species(v);if(q.charge)throw Error('Upiši formulu tvari bez naboja, npr. NaCl.');return [molar(q.counts),q.rich];};
+const Mof=v=>{const q=species(v);if(q.coef!==null)throw Error('Upiši formulu bez broja ispred, npr. CaSO4·2H2O.');if(q.charge)throw Error('Upiši formulu tvari bez naboja, npr. NaCl.');return [molar(q.counts),q.rich,q.hint?[q.hint]:[]];};
 const pks=v=>[v.p1,...(v.n>0?[v.p2]:[]),...(v.n>1?[v.p3]:[])];
 const ordered=pk=>{for(let i=1;i<pk.length;i++)if(pk[i]<pk[i-1])throw Error('pKa vrijednosti moraju rasti od prvog do zadnjeg stupnja.');return pk;};
 const CALCS=[
  {id:'krutina',name:'Otopina iz krutine',fields:[['f','Formula tvari','NaCl','t'],['c','Koncentracija c (mol/L)',.15,1e-9,100],['V','Volumen otopine V (mL)',250,1e-6,1e7],['w','Čistoća tvari (%)',100,.01,100]],
-  run(v){const [M,r]=Mof(v.f),n=v.c*v.V/1000,m=n*M,g=m/(v.w/100);
-   return {out:[['Odvaži',fmt(g)+' g '+r],['Dopuni otapalom do',fmt(v.V)+' mL']],steps:['M('+r+') = '+fixed(M)+' g/mol','n = c · V = '+fmt(v.c)+' mol/L · '+fmt(v.V/1000)+' L = '+fmt(n)+' mol','m = n · M = '+fmt(n)+' mol · '+fixed(M)+' g/mol = '+fmt(m)+' g',...(v.w<100?['m_{odvage} = m / w = '+fmt(m)+' g / '+fmt(v.w/100)+' = '+fmt(g)+' g']:[])],warn:/·/.test(r)?[]:['Ako je tvar hidrat, upiši ga cijelog, npr. CuSO4·5H2O.']};}},
+  run(v){const [M,r,hint]=Mof(v.f),n=v.c*v.V/1000,m=n*M,g=m/(v.w/100);
+   return {out:[['Odvaži',fmt(g)+' g '+r],['Dopuni otapalom do',fmt(v.V)+' mL']],steps:['M('+r+') = '+molText(M)+' g/mol','n = c · V = '+fmt(v.c)+' mol/L · '+fmt(v.V/1000)+' L = '+fmt(n)+' mol','m = n · M = '+fmt(n)+' mol · '+molText(M)+' g/mol = '+fmt(m)+' g',...(v.w<100?['m_{odvage} = m / w = '+fmt(m)+' g / '+fmt(v.w/100)+' = '+fmt(g)+' g']:[])],warn:[...hint,.../·/.test(r)?[]:['Ako je tvar hidrat, upiši ga cijelog, npr. CuSO4·5H2O.']]};}},
  {id:'razrjedivanje',name:'Razrjeđivanje',fields:[['x','Traži se',0,['Volumen početne otopine V₁','Početna koncentracija c₁','Konačni volumen V₂','Konačna koncentracija c₂']],['c1','Početna koncentracija c₁ (mol/L)',12,1e-12,100,1],['V1','Volumen početne otopine V₁ (mL)',10,1e-9,1e7,0],['c2','Konačna koncentracija c₂ (mol/L)',.1,1e-12,100,3],['V2','Konačni volumen V₂ (mL)',500,1e-9,1e7,2]],
   run(v){const q={...v},k=['V1','c1','V2','c2'][v.x],name={V1:'V_{1}',c1:'c_{1}',V2:'V_{2}',c2:'c_{2}'},u={V1:' mL',V2:' mL',c1:' mol/L',c2:' mol/L'};
    const [a,b,d]={V1:['c2','V2','c1'],c1:['c2','V2','V1'],V2:['c1','V1','c2'],c2:['c1','V1','V2']}[k];q[k]=q[a]*q[b]/q[d];
    if(q.V1>q.V2*(1+1e-9))throw Error('Razrjeđivanjem koncentracija ne može porasti: V₁ bi bio veći od V₂.');
    return {out:[[name[k],fmt(q[k])+u[k]],['Dodaj otapala',fmt(q.V2-q.V1)+' mL (do '+fmt(q.V2)+' mL)'],['Faktor razrjeđenja',fmt(q.V2/q.V1)]],steps:['c_{1} · V_{1} = c_{2} · V_{2}',name[k]+' = '+name[a]+' · '+name[b]+' / '+name[d]+' = '+fmt(q[a])+u[a]+' · '+fmt(q[b])+u[b]+' / ('+fmt(q[d])+u[d]+') = '+fmt(q[k])+u[k]],warn:[]};}},
  {id:'udio',name:'Maseni udio u koncentraciju',fields:[['f','Formula tvari','HCl','t'],['w','Maseni udio w (%)',37,1e-9,100],['d','Gustoća otopine ρ (g/mL)',1.19,.3,25]],
-  run(v){const [M,r]=Mof(v.f),g=v.d*1000*v.w/100,c=g/M,s=1000-10*v.w;
-   return {out:[['Množinska koncentracija c',fmt(c)+' mol/L'],['Masena koncentracija γ',fmt(g)+' g/L'],['Molalnost b',s>0?fmt(10*v.w/M/(s/1000))+' mol/kg':'nema otapala']],steps:['M('+r+') = '+fixed(M)+' g/mol','γ = w · ρ = '+fmt(v.w/100)+' · '+fmt(v.d*1000)+' g/L = '+fmt(g)+' g/L','c = γ / M = '+fmt(g)+' g/L / '+fixed(M)+' g/mol = '+fmt(c)+' mol/L',...(s>0?['b = n / m(otapala): u 1 kg otopine je '+fmt(10*v.w)+' g tvari i '+fmt(s)+' g otapala, b = '+fmt(10*v.w/M/(s/1000))+' mol/kg']:[])],warn:['Gustoću uzmi iz tablice za taj udio i temperaturu.']};}},
+  run(v){const [M,r,hint]=Mof(v.f),g=v.d*1000*v.w/100,c=g/M,s=1000-10*v.w;
+   return {out:[['Množinska koncentracija c',fmt(c)+' mol/L'],['Masena koncentracija γ',fmt(g)+' g/L'],['Molalnost b',s>0?fmt(10*v.w/M/(s/1000))+' mol/kg':'nema otapala']],steps:['M('+r+') = '+molText(M)+' g/mol','γ = w · ρ = '+fmt(v.w/100)+' · '+fmt(v.d*1000)+' g/L = '+fmt(g)+' g/L','c = γ / M = '+fmt(g)+' g/L / '+molText(M)+' g/mol = '+fmt(c)+' mol/L',...(s>0?['b = n / m(otapala): u 1 kg otopine je '+fmt(10*v.w)+' g tvari i '+fmt(s)+' g otapala, b = '+fmt(10*v.w/M/(s/1000))+' mol/kg']:[])],warn:[...hint,'Gustoću uzmi iz tablice za taj udio i temperaturu.']};}},
  {id:'jaka',name:'pH jake kiseline ili baze',fields:[['t','Otopina',0,['Jaka kiselina (npr. HCl, HNO₃)','Jaka baza (npr. NaOH, Ca(OH)₂)']],['c','Koncentracija c (mol/L)',.01,1e-12,10],['z','H⁺ ili OH⁻ po jedinki',1,1,3]],
   run(v){const x=v.c*v.z,p=solvePH(v.t?x:-x),ion=v.t?'OH^{−}':'H^{+}',s=['Potpuna disocijacija: ['+ion+'] = '+(v.z>1?fmt(v.z)+' · ':'')+'c = '+conc(x)],simple=v.t?PKW-lg(x):lg(x);
    s.push(v.t?'pOH = −log['+ion+'] = '+ph(lg(x))+',  pH = 14,00 − pOH = '+ph(simple):'pH = −log['+ion+'] = '+ph(simple));
@@ -49,7 +49,7 @@ const CALCS=[
    return {out:[['pH',ph(p)],['pOH',ph(PKW-p)],['[H^{+}]',conc(10**-p)]],steps:s,warn:[...warnStrong(x),...(!v.t&&v.z>1?['Druga ionizacija H₂SO₄ nije potpuna, pa je stvarni pH nešto viši.']:[])]};}},
  {id:'slaba',name:'pH slabe kiseline ili baze',fields:[['t','Otopina',0,['Slaba kiselina','Slaba baza']],['k','Tvar',0,'preset'],['c','Koncentracija c (mol/L)',.1,1e-10,10],['n','Broj stupnjeva',0,['1','2','3']],['p1','pKa1',4.756,-2,16],['p2','pKa2',7,-2,16,'n1'],['p3','pKa3',12,-2,16,'n2']],
   run(v){const pk=ordered(pks(v)),N=pk.length,p=solvePH(v.t?N*v.c:0,[{c:v.c,pk}]),h=10**-p,s=[],K=10**-(v.t?PKW-pk.at(-1):pk[0]),x=Math.sqrt(K*v.c),q=(-K+Math.sqrt(K*K+4*K*v.c))/2,ion=v.t?'OH^{−}':'H^{+}',k=v.t?'K_{b}':'K_{a}',toPH=y=>v.t?PKW-lg(y):lg(y),a=q/v.c*100;
-   s.push(v.t?'K_{b} = K_{w} / K_{a} = 10^{−('+fixed(PKW,2)+' − '+fixed(pk.at(-1),2)+')} = '+fmt(K,3)+(N>1?' (prvi stupanj baze)':''):'K_{a} = 10^{−'+fixed(pk[0],2)+'} = '+fmt(K,3)+(N>1?' (prvi stupanj)':''));
+   s.push(v.t?'K_{b} = K_{w} / K_{a} = 10^{−('+fixed(PKW,2)+' − '+fixed(pk.at(-1),2)+')} = '+fmt(K,3)+(N>1?' (prvi stupanj baze)':''):'K_{a} = 10^{'+fixed(-pk[0],2)+'} = '+fmt(K,3)+(N>1?' (prvi stupanj)':''));
    s.push('Približno: ['+ion+'] ≈ √('+k+' · c) = √('+fmt(K,3)+' · '+fmt(v.c)+') = '+conc(x)+',  pH ≈ '+ph(toPH(x)));
    s.push('Kvadratna jednadžba: x² + '+k+' · x − '+k+' · c = 0,  x = '+conc(q)+',  pH = '+ph(toPH(q))+',  α = '+fmt(a,3)+' %');
    s.push(a<=5?'α ≤ 5 %, pa je približna formula opravdana.':'α > 5 %, pa približna formula nije dovoljno točna.');
@@ -58,11 +58,12 @@ const CALCS=[
    return {out:[['pH',ph(p)],['[H^{+}]',conc(h)],...share.map((y,i)=>['Udio '+(names?names[i]:i?'nakon '+i+'. ionizacije':'potpuno protoniranog oblika'),fmt(y*100,3)+' %'])],steps:s,warn:v.c>.5?warnStrong(2):[]};}},
  {id:'pufer',name:'pH pufera',fields:[['p','pKa kiseline',4.756,-2,16],['ca','c(HA), slaba kiselina (mol/L)',.1,1e-9,10],['Va','V(HA) (mL)',50,0,1e6],['cb','c(A⁻), konjugirana baza (mol/L)',.1,1e-9,10],['Vb','V(A⁻) (mL)',50,0,1e6],['t','Dodatak',0,['Bez dodatka','Jaka kiselina','Jaka baza']],['m','Dodana množina H⁺ ili OH⁻ (mmol)',1,0,1e6,'t']],
   run(v){const V=(v.Va+v.Vb)/1000;if(!(V>0))throw Error('Barem jedan volumen mora biti veći od nule.');
-   const na=v.ca*v.Va/1000,nb=v.cb*v.Vb/1000,d=v.t?v.m/1000*(v.t===1?1:-1):0,A=na+d,B=nb-d,p=solvePH((nb-d)/V,[{c:(na+nb)/V,pk:[v.p]}]),before=solvePH(nb/V,[{c:(na+nb)/V,pk:[v.p]}]),s=['n(HA) = '+fmt(na*1000)+' mmol,  n(A^{−}) = '+fmt(nb*1000)+' mmol'],w=[];
-   if(d)s.push(d>0?'H^{+} + A^{−} → HA:  n(HA) = '+fmt(A*1000)+' mmol,  n(A^{−}) = '+fmt(B*1000)+' mmol':'OH^{−} + HA → A^{−} + H_{2}O:  n(HA) = '+fmt(A*1000)+' mmol,  n(A^{−}) = '+fmt(B*1000)+' mmol');
+   const na=v.ca*v.Va/1000,nb=v.cb*v.Vb/1000,d=v.t?v.m/1000*(v.t===1?1:-1):0,used=d>0?Math.min(d,nb):-Math.min(-d,na),over=Math.abs(d)-Math.abs(used),A=na+used,B=nb-used,p=solvePH((nb-d)/V,[{c:(na+nb)/V,pk:[v.p]}]),before=solvePH(nb/V,[{c:(na+nb)/V,pk:[v.p]}]),s=['n(HA) = '+fmt(na*1000)+' mmol,  n(A^{−}) = '+fmt(nb*1000)+' mmol'],w=[];
+   if(d)s.push((d>0?'H^{+} + A^{−} → HA':'OH^{−} + HA → A^{−} + H_{2}O')+':  n(HA) = '+fmt(A*1000)+' mmol,  n(A^{−}) = '+fmt(B*1000)+' mmol'+(over>1e-12?',  suvišak '+(d>0?'H^{+}':'OH^{−}')+' = '+fmt(over*1000)+' mmol':''),'Dodana kiselina ili baza računa se kao da nema volumen.');
    if(A>0&&B>0){const hh=v.p+Math.log10(B/A);s.push('pH = pK_{a} + log(n(A^{−}) / n(HA)) = '+ph(v.p)+' + log('+fmt(B*1000)+' / '+fmt(A*1000)+') = '+ph(hh));
     if(Math.abs(hh-p)>=.005)s.push('Točno, iz bilance naboja: pH = '+ph(p)+'. Razlika nastaje jer je dio pufera ioniziran ili je otopina razrijeđena.');
     if(B/A>10||A/B>10)w.push('Omjer je izvan raspona 1 : 10 do 10 : 1, pa je kapacitet pufera slab.');
+   }else if(!d){s.push('Prisutan je samo jedan oblik, pa Henderson-Hasselbalchova jednadžba ne vrijedi. Iz bilance naboja: pH = '+ph(p));w.push('Otopina sa samo jednim oblikom nije pufer.');
    }else{s.push('Jedan oblik je potrošen, pa Henderson-Hasselbalchova jednadžba ne vrijedi. Iz bilance naboja: pH = '+ph(p));w.push('Kapacitet pufera je premašen.');}
    return {out:[['pH',ph(p)],...(d?[['Promjena pH',(p>=before?'+':'')+ph(p-before)+' (prije '+ph(before)+')']]:[]),['c(HA) + c(A^{−})',conc((na+nb)/V)]],steps:s,warn:w};}},
  {id:'priprava',name:'Pufer zadanog pH',fields:[['p','pKa kiseline',4.756,-2,16],['h','Željeni pH',5,-1,15],['c','Ukupna koncentracija (mol/L)',.1,1e-6,10],['V','Volumen pufera (mL)',500,1e-3,1e7]],
@@ -102,7 +103,7 @@ function titrate(t){
 function titrationSteps(t,r){
  const what=['jake kiseline','slabe kiseline','jake baze','slabe baze'][t.t],titrant=t.t<2?'NaOH':'HCl',n=steps(t),s=['Titracija '+what+' otopinom '+titrant+'. V_{e} = c · V / c_{t} = '+fmt(t.c)+' · '+fmt(t.V)+' / '+fmt(t.ct)+' = '+fmt(r.Ve)+' mL'+(n>1?' po stupnju':'')];
  s.push('Početak: pH = '+ph(r.p0));
- r.points.forEach((q,i)=>{if(q.half)s.push('Polovica '+(n>1?(i+1)+'. stupnja':'puta do V_{e}')+' ('+fmt(q.half.v)+' mL): pH = '+ph(q.half.pH)+', približno pK_{a} = '+ph(q.half.pk));s.push((n>1?(i+1)+'. t':'T')+'očka ekvivalencije: V = '+fmt(q.v)+' mL, pH = '+ph(q.pH)+(q.clear?'':'. Skok nije izražen, pa se ta točka ne može dobro očitati.'));});
+ r.points.forEach((q,i)=>{if(q.half)s.push('Polovica '+(n>1?(i+1)+'. stupnja':'puta do V_{e}')+' ('+fmt(q.half.v)+' mL): pH = '+ph(q.half.pH)+(Math.abs(q.half.pH-q.half.pk)<.1?', približno pK_{a} = '+ph(q.half.pk):'. Ovdje se pH razlikuje od pK_{a} = '+ph(q.half.pk)+', pa se pK_{a} s te točke ne može očitati.'));s.push((n>1?(i+1)+'. t':'T')+'očka ekvivalencije: V = '+fmt(q.v)+' mL, pH = '+ph(q.pH)+(q.clear?'':'. Skok nije izražen, pa se ta točka ne može dobro očitati.'));});
  return s;
 }
 const okTitration=t=>!!t&&[0,1,2,3].includes(t.t)&&Array.isArray(t.pk)&&t.pk.length>=1&&t.pk.length<=3&&t.pk.every((p,i)=>Number.isFinite(p)&&p>=-2&&p<=16&&(!i||p>=t.pk[i-1]))&&[[t.c,1e-5,10],[t.V,.01,1e5],[t.ct,1e-5,10]].every(([x,a,b])=>Number.isFinite(x)&&x>=a&&x<=b)&&t.c/t.ct<=1000&&t.ct/t.c<=1000;

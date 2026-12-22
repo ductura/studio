@@ -168,3 +168,63 @@ test('slika: SVG je zatvoren, bez skripte i vanjskih poveznica; prazna ploča ne
   assert.match(svg, /^<svg[^]*<\/svg>\s*$/); assert.doesNotMatch(svg, /<script|href|on\w+=/i);
   assert.ok(!P.svg({ atoms: [], bonds: [] }, 1));
 });
+
+test('unos se ne čita prešutno krivo: razmak prije vode je hidrat, ostali razmaci između brojeva se odbijaju', () => {
+  // Ručno iz tablice IUPAC 2024.
+  for (const [text, M] of [['CuSO4 5H2O', 249.677], ['CaCl2 2H2O', 147.008], ['Na2CO3 10H2O', 286.138], ['CuSO4 · 5 H2O', 249.677], ['CuSO4 . 5H2O', 249.677]]) near(F.molar(F.species(text).counts), M, 0.01, text);
+  for (const text of ['(NH4)2 SO4', 'H2 O2', 'C2 H6']) assert.throws(() => F.species(text), /razmak/i, text);
+  for (const [text, charge] of [['SO4 2-', -2], ['Fe 3+', 3], ['SO4 ^2-', -2]]) assert.equal(F.species(text).charge, charge, text);
+});
+
+test('znamenka 0 i indeks iza kojeg bi ostalo 1 nisu naboj', () => {
+  for (const [text, key, charge] of [['C4H10+', { C: 4, H: 10 }, 1], ['C60-', { C: 60 }, -1], ['C6H12+', { C: 6, H: 12 }, 1], ['SO42-', { S: 1, O: 4 }, -2], ['PO43-', { P: 1, O: 4 }, -3]]) {
+    const q = F.species(text); assert.deepEqual({ ...q.counts }, key, text); assert.equal(q.charge, charge, text);
+  }
+});
+
+test('minus iona se ne gubi u strelici bez pitanja', () => {
+  for (const text of ['Ag++Cl-->AgCl', 'Fe^3++e-->Fe^2+']) { const r = F.balance(text); assert.equal(r.ok, false, text); assert.match(r.error, /razmak/i, text); }
+  assert.equal(F.balance('Ag+ + Cl- -> AgCl').ok, true);
+  assert.equal(F.balance('H2+O2-->H2O').ok, true);
+});
+
+test('molarna masa: broj ispred formule se odbija, Co dobiva napomenu', () => {
+  for (const f of ['2CaSO4·H2O', '14CO2']) assert.throws(() => calc('krutina', { f }), /bez broja ispred/, f);
+  assert.match(calc('krutina', { f: 'CaCo3' }).warn.join(' '), /kobalt/);
+  assert.doesNotMatch(calc('krutina', { f: 'Co3O4' }).warn.join(' '), /kobalt/);
+});
+
+test('pufer: potrošen oblik daje nulu i suvišak, nikad negativne množine', () => {
+  const step = (o) => calc('pufer', o).steps.map(F.plain).join(' | ');
+  // 5 mmol HA + 5 mmol A⁻ (100 mL) i 10 mmol OH⁻: 0 i 10 mmol, suvišak 5 mmol, c(OH⁻) = 0,05 mol/L, pH 12,70.
+  const base = calc('pufer', { t: 2, m: 10 });
+  assert.equal(value(base), '12,70');
+  assert.match(step({ t: 2, m: 10 }), /n\(HA\) = 0 mmol, +n\(A⁻\) = 10 mmol, +suvišak OH⁻ = 5 mmol/);
+  assert.match(step({ t: 1, m: 10 }), /n\(HA\) = 10 mmol, +n\(A⁻\) = 0 mmol, +suvišak H⁺ = 5 mmol/);
+  assert.doesNotMatch(step({ t: 2, m: 10 }), /−5/);
+  assert.match(step({ t: 2, m: 1 }), /nema volumen/);
+  const only = calc('pufer', { Vb: 0 });
+  assert.doesNotMatch(only.steps.join(' ') + only.warn.join(' '), /potrošen|premašen/);
+  assert.match(only.warn.join(' '), /nije pufer/);
+});
+
+test('količine, ispis brojeva i postupak', () => {
+  const eq = F.balance('H2 + O2 -> H2O');
+  const zero = F.amounts(eq, [{ u: 3, v: 0 }, { u: 3, v: 1 }]);
+  assert.equal(zero.rows[2].end, 0); assert.equal(zero.rows[1].end, 1);
+  // Ispisana M daje prikazani rezultat: 10 g / 2,016 g/mol = 4,96 mol (s 2,02 ispalo bi 4,95).
+  assert.match(F.amounts(eq, [{ u: 1, v: 10 }]).lines[0], /2,016 g\/mol = 4,96 mol/);
+  assert.equal(F.fixed(-0), '0,00'); assert.equal(F.fixed(-0.001), '0,00');
+  assert.doesNotMatch(calc('slaba', { p1: -2 }).steps.join(' '), /−−/);
+  // Oksalna kiselina: prvi stupanj je prejak da bi pH na polovici bio pKa.
+  const t = { t: 1, pk: [1.25, 3.81], c: 0.1, V: 25, ct: 0.1 }, lines = O.titrationSteps(t, O.titrate(t)).filter((x) => /^Polovica/.test(x));
+  assert.doesNotMatch(lines[0], /približno/);
+});
+
+test('strukture: ion s punom ljuskom ne dobiva vodik, sam atom H ostaje H, polimerne oznake se javljaju', () => {
+  const two = (a, b) => ({ atoms: [S.atom(0, 0, a[0], a[1] || 0), S.atom(1, 0, b[0])], bonds: [S.bond(0, 1)] });
+  assert.equal(S.state(two(['Cl', -1], ['C']), 0).h, 0); assert.equal(S.state(two(['Cl', -1], ['C']), 0).ok, false);
+  assert.equal(F.plain(S.formula({ atoms: [S.atom(0, 0, 'H')], bonds: [] })), 'H');
+  const mol = S.writeMol({ atoms: [S.atom(0, 0, 'C')], bonds: [] }).replace('M  END', 'M  STY  1   1 SRU\nM  END');
+  assert.match(S.readMol(mol).notes.join(' '), /polimer/i);
+});
