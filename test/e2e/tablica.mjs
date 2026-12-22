@@ -185,6 +185,14 @@ if (!only || only === '1280') {
     await start({ A1: 'Grad', B1: 2023, C1: 2024, A2: 'Zadar', B2: 2, C2: 3, A3: 'Osijek', B3: 9, C3: 1 }); await dialog.getByLabel('Prvi redak tablice').selectOption('ne'); await go('A2'); await name('Od manjeg prema većem (A do Ž)').click(); await says('Sortirano'); assert.deepEqual(await column('A', 3), ['Grad', 'Osijek', 'Zadar']);
     // „Poništi” ne vraća izbor za prvi redak na zadano
     await type('A5', '7'); await page.getByRole('button', { name: 'Poništi promjenu' }).click(); await grid.waitFor(); await open('Sortiraj i filtriraj'); assert.equal(await dialog.getByLabel('Prvi redak tablice').inputValue(), 'ne');
+    // Izbor pripada svom listu: novi list ga nema, a „Poništi” i povratak na prvi list ga ne prenose
+    const firstRow = () => dialog.getByLabel('Prvi redak tablice').inputValue(), undoStep = async () => { await page.getByRole('button', { name: 'Poništi promjenu' }).click(); await grid.waitFor(); await open('Sortiraj i filtriraj'); };
+    await start({ A1: 'Ime', B1: 'Bod', A2: 'b', B2: 2, A3: 'a', B3: 1 }); await dialog.getByLabel('Prvi redak tablice').selectOption('ne');
+    await name('Novi list').click(); assert.equal(await firstRow(), '', 'novi list'); await dialog.getByLabel('Prvi redak tablice').selectOption('da');
+    await undoStep(); assert.equal(await firstRow(), 'ne', 'nakon poništavanja novog lista vrijedi izbor prvog');
+    await name('Novi list').click(); assert.equal(await firstRow(), '', 'novi list istog naziva'); await name('List1').click(); assert.equal(await firstRow(), 'ne');
+    // izbor ide s listom i kad se list preimenuje
+    await open('List'); await dialog.getByLabel('Naziv lista').fill('Podaci o bodovima'); await dialog.getByLabel('Naziv lista').press('Enter'); await open('Sortiraj i filtriraj'); assert.equal(await firstRow(), 'ne', 'preimenovan list');
     // izmjena nakon koje se tablica ne bi mogla spremiti vraća se i to se vidi; sljedeća se sprema
     await start({ A1: 'a', A2: 'b' }); await open('Redci i stupci'); await page.evaluate(() => { window.pravi = TablUredi.hideRows; TablUredi.hideRows = (s, si) => { s.sheets[si].hide = [-1]; }; });
     const kept = await page.evaluate(() => doc.strokes.length); await go('A2'); await name('Sakrij retke').click(); await says('nije provedena'); assert.equal(await page.evaluate(() => doc.strokes.length), kept);

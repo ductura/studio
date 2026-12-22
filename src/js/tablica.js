@@ -9,8 +9,8 @@ const HELP={SUM:'(raspon) zbraja brojeve',AVERAGE:'(raspon) računa prosjek',MIN
 const clock=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString();};
 const FORMULA_START=/[=(;+\-*/^&<>:,]\s*$/;
 // Kept while the studio rebuilds its screen after undo; `owner` is the note they belong to.
-// headed: what the student said about the first row of a table; null: recognised from the table.
-let owner=null,sel={r:0,c:0,r2:0,c2:0},pos=[0,0],focusGrid=false,openChart=-1,clip=null,lost=null,headed=null,shown=null,engine=null,engineTimer=0;
+// headed: sheet name -> what the student said about the first row of its tables; without an entry it is recognised.
+let owner=null,sel={r:0,c:0,r2:0,c2:0},pos=[0,0],focusGrid=false,openChart=-1,clip=null,lost=null,headed=new Map(),shown=null,engine=null,engineTimer=0;
 const area=q=>[Math.min(q.r,q.r2),Math.min(q.c,q.c2),Math.max(q.r,q.r2),Math.max(q.c,q.c2)],name=([r1,c1,r2,c2])=>J.addr(r1,c1)+(r1===r2&&c1===c2?'':':'+J.addr(r2,c2));
 // A step keeps a picture of its results only when they cannot simply be calculated again.
 const many=s=>{let n=0;for(const q of s.sheets)for(const a in q.cells)if(a&&++n>1500)return true;return false;};
@@ -100,7 +100,7 @@ function mountClosed(s,panel){
 }
 function mount(api){
  const {state:s,canvas,panel,tools,commit,report:tell}=api,view=canvas.parentElement;if(s.closed)return mountClosed(s,panel);view.hidden=true;shown=s;
- const mine=typeof doc==='undefined'?null:doc.id;if(owner!==mine){owner=mine;sel={r:0,c:0,r2:0,c2:0};pos=[0,0];lost=null;openChart=-1;headed=null;}
+ const mine=typeof doc==='undefined'?null:doc.id;if(owner!==mine){owner=mine;sel={r:0,c:0,r2:0,c2:0};pos=[0,0];lost=null;openChart=-1;headed.clear();}
  clearTimeout(engineTimer);engine||=new TablRacun.Racun();const calc=engine;calc.onchange=()=>{version++;draw();state();ink();};
  const action=(parent,label,fn,cls='')=>btn(label,fn,'f10action '+cls,parent),row=(parent,cls='')=>el('div','',parent,'tablRow '+cls),undoers=[],on=(e,t,f,o)=>{e.addEventListener(t,f,o);undoers.push(()=>e.removeEventListener(t,f,o));};
  const coarse=matchMedia('(pointer:coarse)').matches,headW=44,headH=coarse?34:26,Z=coarse?32:22;
@@ -442,10 +442,10 @@ function mount(api){
  }
 
  // ----- sheets
- function show(i){if(ed&&!pointing()&&!finish())return;s.active=i;headed=null;if(!ed)sel={r:0,c:0,r2:0,c2:0};version++;measure();grid.scrollTo(0,0);if(!ed)openChart=-1;sheets();follow();if(ed)target().focus({preventScroll:true});}
+ function show(i){if(ed&&!pointing()&&!finish())return;s.active=i;if(!ed)sel={r:0,c:0,r2:0,c2:0};version++;measure();grid.scrollTo(0,0);if(!ed)openChart=-1;sheets();follow();if(ed)target().focus({preventScroll:true});}
  function sheets(){
   const at=tabs.scrollLeft;tabs.replaceChildren();s.sheets.forEach((q,i)=>{const b=action(tabs,q.name,()=>show(i));b.setAttribute('aria-pressed',String(i===s.active));b.onpointerdown=e=>{if(ed)e.preventDefault();};});
-  const add=action(tabs,'+',()=>{if(finish())change('Novi list',()=>{s.active=U.addSheet(s);sel={r:0,c:0,r2:0,c2:0};});});add.setAttribute('aria-label','Novi list');add.title='Novi list';tabs.scrollLeft=at;graphs();
+  const add=action(tabs,'+',()=>{if(finish())change('Novi list',()=>{s.active=U.addSheet(s);headed.delete(sheet().name);sel={r:0,c:0,r2:0,c2:0};});});add.setAttribute('aria-label','Novi list');add.title='Novi list';tabs.scrollLeft=at;graphs();
  }
 
  // ----- results
@@ -511,18 +511,18 @@ function mount(api){
  // ----- sort and filter
  const names={'=':'jednako','<>':'nije jednako','>':'veće od','>=':'veće ili jednako','<':'manje od','<=':'manje ili jednako','*':'sadrži'};
  async function order(down){
-  const c=sel.c,picked=every();if(!await fresh())return;let far=0,t=null;if(change('Sortirano po stupcu '+J.colName(c),()=>{t=U.table(s,s.active,picked,value,headed);far=U.sort(s,s.active,t,c,down,value);}))return;
+  const c=sel.c,picked=every(),said=headed.get(sheet().name)??null;if(!await fresh())return;let far=0,t=null;if(change('Sortirano po stupcu '+J.colName(c),()=>{t=U.table(s,s.active,picked,value,said);far=U.sort(s,s.active,t,c,down,value);}))return;
   sel={r:t.box[0],c,r2:t.box[0],c2:c};follow();tell('Sortirano '+name(t.box)+' po stupcu '+J.colName(c)+(t.head?', prvi redak su nazivi':'')+(t.foot?', redci sa zbrojevima na dnu ostali su na mjestu':'')+'.'+(far?' Provjeri formule koje čitaju druge retke: '+far+'.':''));
  }
  async function sieve(op,text){
-  const at={r:sel.r,c:sel.c},picked=every();if(!await fresh())return;let left=0,t=null;const b=U.filterArea(s,s.active),area=b&&at.r>=b[0]&&at.r<=b[2]&&at.c>=b[1]&&at.c<=b[3]?b:picked;
-  if(change('Filtar',()=>{t=U.table(s,s.active,area,value,headed);if(area===b){t.box=b;t.head=headed??true;}left=U.filter(s,s.active,t,at.c,op,text,value);}))return;
+  const at={r:sel.r,c:sel.c},picked=every();if(!await fresh())return;const said=headed.get(sheet().name)??null;let left=0,t=null;const b=U.filterArea(s,s.active),area=b&&at.r>=b[0]&&at.r<=b[2]&&at.c>=b[1]&&at.c<=b[3]?b:picked;
+  if(change('Filtar',()=>{t=U.table(s,s.active,area,value,said);if(area===b){t.box=b;t.head=said??true;}left=U.filter(s,s.active,t,at.c,op,text,value);}))return;
   sel={r:t.box[0],c:at.c,r2:t.box[0],c2:at.c};reveal(sel.r,sel.c);follow();tell('Vidi se '+left+' od '+(t.box[2]-t.box[0])+' redaka.');
  }
 
  // ----- files
  const file=el('input','',root);file.type='file';file.accept='.xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';file.hidden=true;file.setAttribute('aria-label','Tablica iz datoteke');
- const replace=(label,q)=>{const bad=change(label,()=>{Object.assign(s,{demo:q.demo,active:0,sheets:q.sheets,styles:q.styles,names:q.names});sel={r:0,c:0,r2:0,c2:0};clip=null;headed=null;});grid.scrollTo(0,0);return bad;};
+ const replace=(label,q)=>{const bad=change(label,()=>{Object.assign(s,{demo:q.demo,active:0,sheets:q.sheets,styles:q.styles,names:q.names});sel={r:0,c:0,r2:0,c2:0};clip=null;headed.clear();});grid.scrollTo(0,0);return bad;};
  file.onchange=async()=>{
   const f=file.files[0];file.value='';if(!f||!finish())return;if(f.size>TablXlsx.MAX.file)return tell('Datoteka je veća od '+TablXlsx.MAX.file/1e6+' MB.');tell('');
   try{
@@ -552,7 +552,7 @@ function mount(api){
   const f=part('Datoteka');let r=row(f);action(r,'Uvezi .xlsx ili .csv',()=>file.click(),'tablMain');action(r,'Izvezi .xlsx',()=>send(false),'tablMain');action(r,'Izvezi list kao CSV',()=>send(true));
   if(lost?.list.length){const q=el('div','',f,'tablLost');el('strong','Nije preneseno iz datoteke „'+lost.name+'”',q);const ul=el('ul','',q);for(const t of lost.list)el('li',t,ul);el('small','Izvorna datoteka na uređaju nije promijenjena.',q);action(q,'Sakrij popis',()=>{lost=null;build();});}
   r=row(f);action(r,'Primjer',guard(()=>replace('Primjer s izmišljenim podacima',sample())));action(r,'Prazna tablica',guard(()=>replace('Prazna tablica',U.blank())));
-  const o=part('Sortiraj i filtriraj');el('small','Vrijedi za tablicu oko odabrane ćelije, po njezinu stupcu.',o);r=row(o);const first=el('select','',el('label','Prvi redak tablice',r,'f10field'));first.setAttribute('aria-label','Prvi redak tablice');for(const [v,t] of [['','Studio prepoznaje'],['da','Nazivi stupaca'],['ne','Podaci']])el('option',t,first).value=v;first.onchange=()=>{headed=first.value?first.value==='da':null;};widgets.push(()=>{first.value=headed===null?'':headed?'da':'ne';});r=row(o);action(r,'Od manjeg prema većem (A do Ž)',guard(()=>order(false)));action(r,'Od većeg prema manjem (Ž do A)',guard(()=>order(true)));
+  const o=part('Sortiraj i filtriraj');el('small','Vrijedi za tablicu oko odabrane ćelije, po njezinu stupcu.',o);r=row(o);const first=el('select','',el('label','Prvi redak tablice',r,'f10field'));first.setAttribute('aria-label','Prvi redak tablice');for(const [v,t] of [['','Studio prepoznaje'],['da','Nazivi stupaca'],['ne','Podaci']])el('option',t,first).value=v;first.onchange=()=>{if(first.value)headed.set(sheet().name,first.value==='da');else headed.delete(sheet().name);};widgets.push(()=>{const v=headed.get(sheet().name);first.value=v===undefined?'':v?'da':'ne';});r=row(o);action(r,'Od manjeg prema većem (A do Ž)',guard(()=>order(false)));action(r,'Od većeg prema manjem (Ž do A)',guard(()=>order(true)));
   r=row(o,'tablTwo');const op=el('select','',el('label','Prikaži retke gdje je',r,'f10field'));for(const [v,t] of Object.entries(names))el('option',t,op).value=v;const than=el('input','',el('label','Vrijednost',r,'f10field'));than.type='text';than.maxLength=200;than.autocomplete='off';
   r=row(o);const go=guard(()=>sieve(op.value,than.value));action(r,'Filtriraj',go,'tablMain');than.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go();}};const off=action(r,'Ukloni filtar',guard(()=>change('Uklonjen filtar',()=>U.unfilter(s,s.active)))),note=el('small','',o);
   widgets.push(()=>{const f=sheet().flt,b=f&&U.boxOf(f.a);off.hidden=!f;note.textContent=f?'Filtar: „'+(U.raw(s,s.active,b[0],b[1]+f.c)??J.colName(b[1]+f.c))+'” '+names[f.o]+' '+(typeof f.v==='number'?F.edit(f.v,U.look(s,s.active,b[0]+1,b[1]+f.c).n):f.v)+'. Kad promijeniš podatke, filtriraj ponovno.':'';note.hidden=!f;});
@@ -570,8 +570,8 @@ function mount(api){
    const i=el('input','',el('label',t,r,'f10field'));i.type='number';i.inputMode='numeric';i.min=axis?24:16;i.max=axis?600:400;i.setAttribute('aria-label',t);widgets.push(()=>{i.value=axis?sheet().w?.[sel.c]??80:sheet().h?.[sel.r]??22;});
    i.onchange=()=>{const q=every(),v=+i.value;if(!(v>0)||!finish())return follow();change(t,()=>U.size(s,s.active,axis,Array.from({length:q[axis+2]-q[axis]+1},(_,k)=>q[axis]+k),v));};
   }
-  const h=part('List'),i=el('input','',el('label','Naziv lista',h,'f10field'));i.type='text';i.maxLength=L.name;i.setAttribute('aria-label','Naziv lista');widgets.push(()=>{if(document.activeElement!==i)i.value=sheet().name;});i.onchange=()=>{if(finish()&&change('Naziv lista',()=>U.rename(s,s.active,i.value)))i.value=sheet().name;};
-  r=row(h);action(r,'Kopija lista',guard(()=>change('Kopija lista',()=>{s.active=U.addSheet(s,s.active);})));action(r,'Pomakni lijevo',guard(()=>change('Poredak listova',()=>U.moveSheet(s,s.active,s.active-1))));action(r,'Pomakni desno',guard(()=>change('Poredak listova',()=>U.moveSheet(s,s.active,s.active+1))));action(r,'Ukloni list',guard(()=>change('Uklonjen list',()=>U.removeSheet(s,s.active))));
+  const h=part('List'),i=el('input','',el('label','Naziv lista',h,'f10field'));i.type='text';i.maxLength=L.name;i.setAttribute('aria-label','Naziv lista');widgets.push(()=>{if(document.activeElement!==i)i.value=sheet().name;});i.onchange=()=>{if(!finish())return;const old=sheet().name;if(change('Naziv lista',()=>U.rename(s,s.active,i.value))){i.value=old;return;}if(headed.has(old)){const v=headed.get(old);headed.delete(old);headed.set(sheet().name,v);follow();}};
+  r=row(h);action(r,'Kopija lista',guard(()=>change('Kopija lista',()=>{const v=headed.get(sheet().name);s.active=U.addSheet(s,s.active);if(v===undefined)headed.delete(sheet().name);else headed.set(sheet().name,v);})));action(r,'Pomakni lijevo',guard(()=>change('Poredak listova',()=>U.moveSheet(s,s.active,s.active-1))));action(r,'Pomakni desno',guard(()=>change('Poredak listova',()=>U.moveSheet(s,s.active,s.active+1))));action(r,'Ukloni list',guard(()=>change('Uklonjen list',()=>{const old=sheet().name;U.removeSheet(s,s.active);headed.delete(old);})));
   const z=part('Zalijepi posebno');r=row(z);for(const [k,t] of [['values','Samo vrijednosti'],['look','Samo izgled']])action(r,t,guard(()=>clip?paste(null,'',k):tell('Najprije kopiraj ćelije.')));el('small','Vrijedi za ono što je zadnje kopirano u ovoj tablici.',z);
   const dl=el('dl','',part('Tipkovnica'));for(const [k,t] of [['Strelice, Enter','kretanje po ćelijama'],['Shift i strelice','širi odabir'],['Ctrl i strelice','na kraj popunjenog dijela'],['F2','uređivanje ćelije'],['F4','$ u formuli (stalna adresa)'],['Alt i Enter','novi redak u ćeliji'],['Ctrl i C, X, V','kopiraj, izreži, zalijepi'],['Ctrl i D, R','ispuni dolje, desno'],['Ctrl i B, I, U','podebljano, kurziv, podcrtano'],['Ctrl i Z, Y','poništi, ponovi'],['Tab','izlaz iz tablice; tijekom upisa ćelija desno']]){el('dt',k,dl);el('dd',t,dl);}
   sheets();follow();
