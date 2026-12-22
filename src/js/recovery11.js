@@ -63,12 +63,14 @@ const Recovery11=(()=>{
    }
    return remove;
  }
- function forget(list,data,keys){
+ // Slike stranica koje više nijedna kopija ne treba brišu se; `cuvaj` su slike kopije koja se upravo sprema.
+ // Zahtjevi idu jedan za drugim: WebKit ne jamči redoslijed zahtjeva nad različitim spremištima.
+ function forget(list,data,keys,cuvaj){
    for(const key of keys){list.delete(key);data.delete(key);}
-   const ostaju=list.getAll(),sve=data.getAllKeys();
-   sve.onsuccess=()=>{
-     const treba=new Set(ostaju.result.map(r=>r.slike));
-     for(const k of sve.result)if(typeof k==='string'&&k.includes(SLIKE)&&!treba.has(k))data.delete(k);
+   const ostaju=list.getAll();
+   ostaju.onsuccess=()=>{
+     const treba=new Set(ostaju.result.map(r=>r.slike)).add(cuvaj),sve=data.getAllKeys();
+     sve.onsuccess=()=>{for(const k of sve.result)if(typeof k==='string'&&k.includes(SLIKE)&&!treba.has(k))data.delete(k);};
    };
  }
  function insert(row,body,slike){
@@ -79,7 +81,7 @@ const Recovery11=(()=>{
        const q=list.getAll();q.onsuccess=()=>{
          if(blocked.has(row.project))return done(false);
          if(!row.manual&&row.hash&&q.result.filter(r=>r.project===row.project).sort((a,b)=>b.at-a.at)[0]?.hash===row.hash)return done(true);
-         forget(list,data,eviction(q.result,row));
+         forget(list,data,eviction(q.result,row),row.slike);
          data.add(body,row.key);list.add(row);done(true);
          if(row.slike){const ima=data.getKey(row.slike);ima.onsuccess=()=>{if(ima.result===undefined)data.add(slike,row.slike);};}
        };

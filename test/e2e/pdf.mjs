@@ -140,6 +140,29 @@ await scenario('kopije: šifrirana, oporavak i paket .ductura; izvoz PDF-a s ruk
   await ctx.close();
 });
 
+// WebKit zahtjeve nad različitim spremištima dovršava drugim redom od Chromiuma. Ovdje getAll nad popisom kopija namjerno kasni,
+// a čitanje rezultata prije kraja baca kao u pregledniku, pa svaka pretpostavka o redoslijedu ruši test i u Chromiumu.
+await scenario('kontrolne kopije: popis koji stigne nakon ostalih zahtjeva', async () => {
+  const ctx = await context(), page = await open(ctx);
+  await page.evaluate(() => {
+    const getAll = IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll = function (...a) {
+      if (this.name !== 'list') return getAll.apply(this, a);
+      const q = getAll.apply(this, a), late = { onsuccess: null, get result() { if (!late.done) throw new DOMException('The request has not finished.', 'InvalidStateError'); return q.result; } };
+      const wait = (n) => { if (!n) { late.done = true; late.onsuccess?.(); return; } this.get('nema').onsuccess = () => wait(n - 1); };
+      q.onsuccess = () => wait(20);
+      return late;
+    };
+  });
+  const kopije = () => page.evaluate(async () => { const r = []; for (let i = 0; i < 3; i++) { doc.name = 'Kopija ' + i; r.push(await Recovery11.snapshot(doc).catch((e) => String(e))); } return [r, (await Recovery11.catalog()).filter((x) => x.project === doc.id && x.manual).length]; });
+  await page.evaluate(() => { useDoc(newDoc(false), 'ink'); doc.strokes.push({ sheet: 1, tool: 'pen', c: 0, w: 2, at: 1, input: 'pen', p: [[0, 0, 0, 1], [9, 9, 9, 1]] }); });
+  assert.deepEqual(await kopije(), [[true, true, true], 3], 'obična bilješka');
+  await importPdf(page, napraviPdf({ stranica: 2 }));
+  assert.deepEqual(await kopije(), [[true, true, true], 3], 'PDF');
+  assert.ok(await page.evaluate(async () => { const c = (await Recovery11.catalog()).filter((x) => x.project === doc.id); return (await Recovery11.read(c[0].key)).d.strokes.every((s) => s.media.src.startsWith('data:image/')); }), 'kopija vraća slike stranica');
+  await ctx.close();
+});
+
 await scenario('nepouzdane datoteke: oštećen, tuđi, zaključan, zlonamjerni, preširok, prevelik i predug PDF', async () => {
   const ctx = await context(), page = await open(ctx), one = napraviPdf({ stranica: 1 });
   const bad = async (buffer, re, name) => { await choose(page, buffer, name); await page.waitForFunction((s) => new RegExp(s).test(document.querySelector('#dialog small[role=status]')?.textContent), re.source, { timeout: 20000 }); await page.getByRole('button', { name: 'Odustani' }).click(); };
