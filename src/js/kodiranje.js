@@ -33,12 +33,18 @@ const KodJezgra=(()=>{
   for(const r of rows(text)){const m=LABEL.exec(r);if(m&&m[2].split(/\s+/).length<=3&&/^[\p{Lu}\d]/u.test(m[2]))seen.set(m[2],(seen.get(m[2])||0)+1);}
   return [...seen].filter(([n,k])=>all||k>1||ASKS.test(n)||KNOWN.test(n)).map(([n])=>n).slice(0,L.speakers);
  }
- // Pasted text -> {text,who}. A paragraph without a label belongs to the speaker before it.
+ const STAMP=/^(?:[[(]?\d{1,2}:\d{2}(?::\d{2})?[\])]?\s+)?/u;
+ // Pasted text -> {text,who}. A paragraph without a label belongs to the speaker before it. A label is one of `names` as it is
+ // written, so a speaker renamed to anything (a comma, a number sign) is still found when the text is edited.
  function parse(raw,names){
-  const list=[],who=[];let now=-1;
+  const list=[],who=[],known=names.map((n,i)=>[n,i]).sort((p,q)=>q[0].length-p[0].length);let now=-1;
   for(const r of rows(raw)){
-   const m=LABEL.exec(r),i=m?names.indexOf(m[2]):-1;let t=r;
-   if(i>=0){now=i;t=(m[1]+r.slice(m[0].length)).trim();if(!t)continue;}
+   const stamp=STAMP.exec(r)[0],rest=r.slice(stamp.length);let t=r;
+   for(const [n,i] of known){
+    const m=rest.startsWith(n)&&/^\s*:(?:\s+|$)/.exec(rest.slice(n.length));if(!m)continue;
+    now=i;t=(stamp+rest.slice(n.length+m[0].length)).trim();break;
+   }
+   if(!t)continue;
    list.push(t);who.push(now);
   }
   const text=list.join('\n');
@@ -131,6 +137,12 @@ const KodJezgra=(()=>{
   }
   return p+shift;
  }
+ // A new name of a speaker: as the text is read, and not the name of another speaker, or editing the text would mix the two.
+ function renameSpeaker(d,i,name){
+  name=tidy(name).replace(/\s+/g,' ').trim().slice(0,L.speaker);if(!name)stop('Upiši ime govornika.');
+  if(d.speakers.some((p,k)=>k!==i&&p.n===name))stop('Govornik „'+name+'” već postoji.');
+  d.speakers[i].n=name;
+ }
  // Moves the passages of one transcript to its new text. Returns what the student should look at.
  function remap(s,d,to,list){
   const from=d.text,lost=[],kept=[];let check=0;
@@ -138,6 +150,9 @@ const KodJezgra=(()=>{
   for(const m of s.marks){
    if(m.d!==d.id){kept.push(m);continue;}
    let [a,b]=trim(to,carry(list,m.a,false),carry(list,m.b,true));
+   // A passage that began and ended with a word still does, also when the punctuation next to it changed.
+   if(LETTER.test(from[m.a]))while(a<b&&!LETTER.test(to[a]))a++;
+   if(LETTER.test(from[m.b-1]))while(b>a&&!LETTER.test(to[b-1]))b--;
    if(a>=b||!LETTER.test(to.slice(a,b))){
     // The passage was cut and put elsewhere in the same transcript.
     const q=from.slice(m.a,m.b),i=q.length>7&&once(from,q)>=0?once(to,q):-1;if(i<0){lost.push(m);continue;}a=i;b=i+q.length;
@@ -196,7 +211,7 @@ const KodJezgra=(()=>{
  function rename(s,id,name){
   name=name.replace(/\s+/g,' ').trim().slice(0,L.name);if(!name)stop('Upiši naziv koda.');
   if(s.codes.some(c=>c.id!==id&&c.name.toLowerCase()===name.toLowerCase()))stop('Kod „'+name+'” već postoji. Za jedan zajednički kod koristi Spoji.');
-  code(s,id).name=name;
+  const c=code(s,id);if(c.name!==name)delete c.quote;c.name=name;
  }
  function dropCode(s,id){const c=code(s,id);for(const q of s.codes)if(q.up===id)q.up=c.up;s.codes=s.codes.filter(q=>q!==c);s.marks=s.marks.filter(m=>m.c!==id);}
  // Everything of one code goes to another: passages, subcodes and written notes.
@@ -221,17 +236,22 @@ const KodJezgra=(()=>{
   return g;
  }
  const CUT='[riječi ispitanika izostavljene]';
- // Four or more words in a row that stand in a transcript are a quotation, wherever the student wrote them.
- function hide(s,t){
+ // Four or more words in a row that stand in a transcript are a quotation, wherever the student wrote them. `old` are earlier
+ // states of the work: a quotation stays one after its interview is edited or removed.
+ // The texts are read once, for many pieces.
+ function hider(s,old=[]){const sets=[...kept([s,...old]).values()].map(runs);return t=>cut(sets,t);}
+ const hide=(s,t,old)=>hider(s,old)(t);
+ function cut(sets,t){
   if(!t)return t;
-  const w=[...t.matchAll(WORD)],low=w.map(m=>lower(m[0])),hit=w.map(()=>false),sets=s.docs.filter(d=>d.text!==undefined).map(runs);
+  const w=[...t.matchAll(WORD)],low=w.map(m=>lower(m[0])),hit=w.map(()=>false);
   for(let i=0;i+RUN<=w.length;i++)if(sets.some(g=>g.has(low.slice(i,i+RUN).join(' '))))hit.fill(true,i,i+RUN);
   let out='',at=0;
   for(let i=0;i<w.length;i++)if(hit[i]){let j=i;while(hit[j+1])j++;out+=t.slice(at,w[i].index)+CUT;at=w[j].index+w[j][0].length;i=j;}
   return out+t.slice(at);
  }
- // Marks the codes whose name is a quotation, so that pictures can leave it out. Without the texts the last answer stays.
- function flag(s){if(s.docs.every(d=>d.text!==undefined))for(const c of s.codes){if(hide(s,c.name)!==c.name)c.quote=1;else delete c.quote;}return s;}
+ // Marks the codes whose name is a quotation, so that pictures can leave it out. The mark stays until the code is renamed, also
+ // when the quoted words leave the transcripts.
+ function flag(s){for(const c of s.codes)if(hide(s,c.name)!==c.name)c.quote=1;return s;}
  const label=c=>c.quote?'Kod iz riječi ispitanika':c.name;
  // ---------- pseudonyms ----------
  const edge=list=>new RegExp('(?<![\\p{L}\\p{N}\\p{M}])(?:'+list.map(t=>t.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}\\p{M}])','gu');
@@ -393,6 +413,6 @@ const KodJezgra=(()=>{
   if(pair.length===1)out.push('Najčešće se preklapaju kodovi „'+label(t.rows[pair[0][0]].c)+'” i „'+label(t.rows[pair[0][1]].c)+'” ('+pl(best,'put','puta','puta')+').');
   return out;
  }
- return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,written,starts,para,words,word,nudge,changes,carry,setText,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,flag,label,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
+ return {L,COLOURS,Problem,CUT,pl,key,speakers,asks:n=>ASKS.test(n),parse,renameSpeaker,written,starts,para,words,word,nudge,changes,carry,setText,doc,code,blank,addDoc,dropDoc,trim,join,addMark,tree,below,parents,addCode,rename,dropCode,merge,move,hide,hider,flag,label,forms,replace:pseudonyms,mine,passages,matrix,together,kappa,agree,lean,whole,settle,valid,model,closed,validClosed,said};
 })();
 if(typeof module!=='undefined')module.exports=KodJezgra;

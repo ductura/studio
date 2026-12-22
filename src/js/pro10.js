@@ -221,7 +221,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
+   cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,history:saved});
    sync();repaint();
  }
  function restore(again){

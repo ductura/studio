@@ -178,3 +178,31 @@ test('boje: bijeli broj na oznaci i crta na podlozi imaju dovoljan kontrast', ()
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
   for (const c of UI.SWATCH) assert.ok(ratio('#ffffff', c) >= 4.5, c + ' ' + ratio('#ffffff', c)); for (const c of UI.LINE) assert.ok(ratio('#151618', c) >= 4.5, c);
 });
+
+test('preimenovan govornik ostaje govornik kad se tekst uredi', () => {
+  for (const name of ['Ispitanik #1', 'Ana, studentica', '„Ana”', 'Ivo: brat']) {
+    const { s, d } = work(), before = plain([d.text, d.who]);
+    K.renameSpeaker(d, 0, name);
+    const p = K.parse(K.written(d), d.speakers.map((q) => q.n));
+    assert.deepEqual(plain([p.text, p.who]), before, name); assert.ok(K.valid(s), name);
+  }
+  const { d } = work();
+  assert.throws(() => K.renameSpeaker(d, 0, d.speakers[1].n), /već postoji/);
+  assert.throws(() => K.renameSpeaker(d, 0, '  '), /ime govornika/);
+});
+
+test('ulomak koji počinje i završava riječju ne uzme susjednu interpunkciju', () => {
+  const { s, d, code } = work('Ana: jedan dva tri četiri'); mark(s, d, code('k'), 'dva tri');
+  K.setText(s, d, 'jedan, dvaa tri, četiri', [0]);
+  assert.deepEqual(shown(s), ['dvaa tri']); assert.ok(K.valid(s));
+});
+
+test('citat ostaje citat i kad njegov razgovor bude uklonjen', () => {
+  const { s, d, code } = work('Ana: Nikad nisam platila kaznu za brod.'), quote = 'Nikad nisam platila kaznu', id = code(quote);
+  K.code(s, id).def = 'Kaže: ' + quote + '.'; K.flag(s); const earlier = structuredClone(s);
+  K.dropDoc(s, d.id); K.flag(s);
+  assert.equal(K.label(K.code(s, id)), 'Kod iz riječi ispitanika', 'naziv koda ne smije u sliku');
+  assert.ok(!JSON.stringify(plain(K.model(s))).includes('kaznu'));
+  assert.ok(!JSON.stringify(plain(UI.sheets(s, false, true, [earlier]).book)).includes('kaznu'), 'definicija u datoteci bez podataka');
+  K.rename(s, id, 'Kazna'); K.flag(s); assert.equal(K.label(K.code(s, id)), 'Kazna');
+});

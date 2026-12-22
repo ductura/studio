@@ -81,8 +81,8 @@ const example=()=>[0,1,2].map(i=>{const s=initial();if(!i)s.marks=s.marks.filter
 // Words of respondents leave only with `open`. Without it transcripts are I1, I2 and so on, a passage is a place, and quotations that
 // the student wrote into a definition or a note are left out.
 const place=(q,open)=>(q.from===q.to?'odlomak '+q.from:'odlomci '+q.from+' do '+q.to)+(open&&q.who.length?', '+q.who.join(', '):'');
-function sheets(s,open,memos){
- const h=open?t=>t:t=>K.hide(s,t),name=c=>open?c.name:K.label(c),docs=s.docs.map((d,i)=>open?d.name:'I'+(i+1)),m=K.matrix(s),t=K.together(s),list=K.tree(s),at=new Map(list.map(q=>[q.c.id,q])),here=s.docs.every(d=>d.text!==undefined);
+function sheets(s,open,memos,old=[]){
+ const h=open?t=>t:K.hider(s,old),name=c=>open?c.name:K.label(c),docs=s.docs.map((d,i)=>open?d.name:'I'+(i+1)),m=K.matrix(s),t=K.together(s),list=K.tree(s),at=new Map(list.map(q=>[q.c.id,q])),here=s.docs.every(d=>d.text!==undefined);
  const passages=here?K.passages(s,new Set(s.codes.map(c=>c.id))):[];
  const book={head:['Broj','Kod','Definicija','Kad se koristi','Kad se ne koristi','Ulomaka',...(memos?['Bilješka']:[])],rows:list.map((q,i)=>[q.no,name(q.c),h(q.c.def),h(q.c.yes),h(q.c.no),t.n[i][i],...(memos?[h(q.c.memo)]:[])])};
  const matrix={head:['Kod',...docs,'Ukupno'],rows:[...m.rows.map(r=>[r.no+' '+name(r.c),...r.n,r.sum]),['Svi ulomci',...m.totals,m.sum]]};
@@ -97,8 +97,8 @@ function agreed(g,docs,s){
  return ['Jedinica usporedbe je '+UNIT[g.unit]+(g.unit?' (bez oznake kraja odlomka)':': kod je prisutan ako je kodiran bilo koji dio odlomka')+'. Uspoređeno je '+K.pl(g.units,'jedinica','jedinice','jedinica')+' u '+K.pl(g.docs.length,'prijepisu','prijepisa','prijepisa')+' ('+g.docs.map(d=>docs[s.docs.indexOf(d)]).join(', ')+')'+(g.skip?', bez odlomaka osobe koja postavlja pitanja':'')+'.',
   'Prosječno slaganje je '+num(100*g.po,1)+' %, a zajednička Cohenova kapa '+num(g.k,3)+'. Zajednička kapa računa se iz prosjeka opaženog i prosjeka očekivanog slaganja po kodovima (de Vries i sur., 2008). Kodovi koje nijedan koder nije koristio u tim prijepisima ne ulaze u račun.'];
 }
-function word(s,open,memos){
- const x=sheets(s,open,memos),out=[],p=(t,style='p')=>out.push({style,runs:[{text:t}]}),table=(q,wide)=>out.push({style:'table',...q,wide}),even=q=>[3,...Array(q.head.length-1).fill(1)];
+function word(s,open,memos,old){
+ const x=sheets(s,open,memos,old),out=[],p=(t,style='p')=>out.push({style,runs:[{text:t}]}),table=(q,wide)=>out.push({style:'table',...q,wide}),even=q=>[3,...Array(q.head.length-1).fill(1)];
  p('Analiza teksta','h1');if(s.demo)p('Primjer s izmišljenim razgovorima.');for(const t of x.said)p(t);if(!open)p('Prijepisi i ulomci nisu uključeni. Prijepisi su označeni s I1, I2 i tako dalje.');
  if(memos&&s.memo)p(x.h(s.memo));
  p('Knjiga kodova','h2');table(x.book,[.8,1.8,2.3,1.6,1.6,1.15,...(memos?[1.7]:[])]);
@@ -247,7 +247,7 @@ function mount(api){
  function docBox(){
   const d=D(),b=group('Ovaj prijepis',panel);
   input('Naziv',d.name,b,L.title,e=>{const t=e.value.trim();if(!t){e.value=d.name;return report('Prijepis mora imati naziv.');}d.name=t;save('Naziv prijepisa');build();});
-  if(d.speakers.length){el('p','Govornici',b,'kodHint');d.speakers.forEach((p,i)=>{const r=row(b,'kodSpeaker');input('Govornik '+(i+1),p.n,r,L.speaker,e=>{const t=e.value.trim();if(!t){e.value=p.n;return;}p.n=t;save('Naziv govornika');build();});check('postavlja pitanja',p.q,v=>{p.q=v;save('Uloga govornika');draw();},r);});}
+  if(d.speakers.length){el('p','Govornici',b,'kodHint');d.speakers.forEach((p,i)=>{const r=row(b,'kodSpeaker');input('Govornik '+(i+1),p.n,r,L.speaker,e=>{if(attempt(()=>K.renameSpeaker(d,i,e.value)))save('Naziv govornika');build();});check('postavlja pitanja',p.q,v=>{p.q=v;save('Uloga govornika');draw();},r);});}
   area('Bilješka uz prijepis',d.memo,b,L.memo,v=>{d.memo=v;save('Bilješka uz prijepis');});
   twice(row(b),'Ukloni prijepis','Ukloni ga i sve njegove oznake',()=>{K.dropDoc(s,d.id);sel=null;save('Uklonjen prijepis');build();});
   const m=group('Bilješka o istraživanju',panel);area('Zapažanja, odluke i pitanja',s.memo,m,L.memo,v=>{s.memo=v;save('Bilješka o istraživanju');});
@@ -391,8 +391,8 @@ function mount(api){
  function outTab(){
   if(missing()){el('p','Prijepisi ovog koraka nisu u datoteci, pa izvoz nije moguć.',tools);return;}
   const b=group('Izvoz',tools);demo(b);el('p','Datoteke sadrže kodove, brojeve i mjesta ulomaka. Bez izbora ispod u njima nema riječi ispitanika, a prijepisi su I1, I2 i tako dalje.',b);
-  const open=Pro10.choose(b,'statCheck kodCheck'),memos=check('Uključi moje bilješke',false,()=>{},b),x=()=>sheets(s,open.checked,memos.checked);
-  const w=group('Word i bilješka',tools),r=row(w);act(r,'Izvezi Word (.docx)',()=>download(word(s,open.checked,memos.checked),'Analiza teksta.docx'),'statMain');act(r,'Dodaj u bilješku',()=>insert(x(),open.checked));
+  const open=Pro10.choose(b,'statCheck kodCheck'),memos=check('Uključi moje bilješke',false,()=>{},b),x=()=>sheets(s,open.checked,memos.checked,api.history());
+  const w=group('Word i bilješka',tools),r=row(w);act(r,'Izvezi Word (.docx)',()=>download(word(s,open.checked,memos.checked,api.history()),'Analiza teksta.docx'),'statMain');act(r,'Dodaj u bilješku',()=>insert(x(),open.checked));
   el('p','U bilješku idu nalaz, knjiga kodova i slika. S uključenim podacima idu i ulomci, a tekst bilješke ulazi u svaki njezin izvoz i povijest.',w,'kodHint');
   const c=group('Tablice (CSV)',tools),q=row(c);act(q,'Knjiga kodova',()=>csv(x().book,'Knjiga kodova'));act(q,'Ulomci',()=>csv(x().cited,'Ulomci'));act(q,'Matrica',()=>csv(x().matrix,'Matrica kodova'));act(q,'Preklapanje',()=>csv(x().pairs,'Preklapanje kodova'));act(q,'Slaganje',()=>{const v=x();if(!v.g.rows.length)return report(agreed(v.g,v.docs,s)[0]);csv(v.agree,'Slaganje kodera');});
   const p=group('Prije slanja',panel);for(const t of ['Izvozi se rad kodera koji je odabran u Slaganju: '+s.coders[s.by]+'.','Nazivi kodova uvijek su vidljivi. Provjeri da ne otkrivaju osobu.','Citat od četiri ili više riječi u definiciji ili bilješci izostavlja se kad podaci nisu uključeni. Kraće citate i imena provjeri sam.'])el('p',t,p);
