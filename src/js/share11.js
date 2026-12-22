@@ -260,7 +260,7 @@ function share11(d=doc){
      if(!live(id))return;
      if(has){
        const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,data.checked);
-       el('small',included?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.':'Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.',controls);
+       el('small',included?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.':'Statistika ide bez tablice s odgovorima: primatelj vidi slike i nalaz. Točke na slici mogu pokazati pojedine odgovore.',controls);
      }
      screen.replaceChildren();
      const page=el('div','',screen,'shReview11');
