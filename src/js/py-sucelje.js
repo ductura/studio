@@ -61,7 +61,7 @@ const PySucelje=(()=>{
   const dodatak=el('div','',panel,'pyDodatak');dodatak.hidden=true;
   const ispis=el('div','',panel,'pyIspis');ispis.tabIndex=0;ispis.setAttribute('role','region');ispis.setAttribute('aria-label','Ispis programa');
   const greska=el('div','',panel,'pyGreska');greska.hidden=true;greska.setAttribute('role','alert');
-  let posao=null,p=[],cekaPrikaz=[],okvir=0,sat=0,pocetak=0,ulaz=null,ima=true,prijenos=null,ugasen=false,unaprijed=null;
+  let posao=null,p=[],cekaPrikaz=[],okvir=0,sat=0,pocetak=0,ulaz=null,ima=true,provjeren='',prijenos=null,ugasen=false,unaprijed=null;
   const radi=()=>!!posao;
   function gumbi(){
    const moze=!!PyPokretac.jezik(datoteka().name);
@@ -73,10 +73,18 @@ const PySucelje=(()=>{
   const TREBA={sql:['sql'],python:['python','paketi']};
   async function osvjezi(){
    const j=PyPokretac.jezik(datoteka().name),popis=TREBA[j];
-   if(!popis){ima=true;dodatak.hidden=true;dodatak.replaceChildren();gumbi();return;}
+   if(!popis){ima=true;provjeren=j;dodatak.hidden=true;if(!prijenos)dodatak.replaceChildren();gumbi();return;}
+   if(j==='python'&&!PyDodaci.pythonOvdje()){
+    ima=false;provjeren=j;dodatak.hidden=false;dodatak.replaceChildren();unos.after(dodatak);
+    el('p','Pokretanje Pythona još nije dostupno u Safariju ni u preglednicima na iPhoneu i iPadu. Datoteku i dalje možeš uređivati i ostaje spremljena. Python se pokreće u Chromeu, Edgeu ili Firefoxu na računalu.',dodatak);
+    gumbi();return;
+   }
+   if(provjeren!==j){ima=false;gumbi();}// dok se ne zna je li dodatak na uređaju, pokretanje se ne nudi
+   if(prijenos){dodatak.hidden=false;return;}// napredak preuzimanja ostaje i nakon preimenovanja datoteke
+   if(!ima){dodatak.hidden=false;dodatak.replaceChildren();el('small','Provjeravam dodatak…',dodatak);}
    const na=[];for(const k of popis){let x=false;try{x=await PyDodaci.preuzeto(k);}catch{}na.push(x);}
    if(ugasen||prijenos||PyPokretac.jezik(datoteka().name)!==j)return;
-   ima=na[0];dodatak.hidden=false;dodatak.replaceChildren();
+   ima=na[0];provjeren=j;dodatak.hidden=false;dodatak.replaceChildren();
    (ima?greska:unos).after(dodatak);// kad je dodatak na uređaju, ispis je važniji
    if(!ima&&!PyDodaci.dostupno())el('p',PyDodaci.POPIS[popis[0]].naziv+' se ne može pokrenuti iz samostalne datoteke. Otvori Studio na njegovoj adresi.',dodatak);
    else popis.forEach((k,i)=>{
@@ -145,7 +153,7 @@ const PySucelje=(()=>{
   // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
   const PREKID=/^Python je stao: .*null reference/;
   function kreni(unosi,sjeme,ponovno=false){
-   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k)return;
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||k==='python'&&!PyDodaci.pythonOvdje())return;
    // Dodatak je uklonjen dok je program radio ili čekao unos: nastavka nema, pa to piše umjesto da sat ostane stajati.
    if(!ima){if(ponovno||unosi.length){odbaci();pogreska({s:'Program se ne može nastaviti jer je dodatak uklonjen. Vrati dodatak pa pokreni ponovno.',l:0});}return;}
    ui.report?.('');

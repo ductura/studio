@@ -173,10 +173,25 @@ function validClosed(s){
  return s.closed===1&&Object.keys(s).length===6&&TEXT(s.title,200)&&typeof s.demo==='boolean'&&typeof s.light==='boolean'&&Array.isArray(s.said)&&s.said.length<=20&&s.said.every(t=>TEXT(t,20000))&&
   Array.isArray(s.ops)&&s.ops.length<=2*L.rows+3000&&s.ops.every(q=>Array.isArray(q)&&Object.hasOwn(SHAPE,q[0])&&SHAPE[q[0]](q.slice(1))&&(depth+=q[0]==='clip'?1:q[0]==='free'?-1:0)>=0&&depth<=1)&&depth===0;
 }
+// No more precision than the picture shows: whole points of the 600 x 360 canvas, and dots that cover each other exactly are one dot.
+// Points in the picture can still show single answers (docs/PRIVATNOST.md); this only keeps the file from saying more than the picture.
+function coarse(ops){
+ const at=v=>Math.round(v)+0,pair=(v,n)=>{const a=at(v);return [a,Math.max(n>0?1:0,at(v+n)-a)];},out=[];let run=new Map();
+ const flush=()=>{out.push(...[...run.values()].sort((a,b)=>a[1]-b[1]||a[2]-b[2]));run=new Map();};
+ for(const [op,...a] of ops){
+  if(op==='dot'){const q=[op,at(a[0]),at(a[1]),...a.slice(2)];run.set(q.join(),q);continue;}
+  flush();
+  if(op==='text')out.push([op,a[0],at(a[1]),at(a[2]),...a.slice(3)]);
+  else if(op==='line')out.push([op,a[0].map(p=>p.map(at)),...a.slice(1)]);
+  else if(op==='bar'||op==='clip'){const [x,w]=pair(a[0],a[2]),[y,h]=pair(a[1],a[3]);out.push([op,x,y,w,h,...a.slice(4)]);}
+  else out.push([op,...a]);
+ }
+ flush();return out;
+}
 function closed(s){
  if(s.closed)return s;
- const ops=[],r=result(s),out={closed:1,title:r.title,said:r.error?[r.error]:r.sentence.map(A.plain),demo:s.demo,light:s.light,ops};
- paint(document.createElement('canvas').getContext('2d'),s,ops);if(!validClosed(out))throw Error('closed');return out;
+ let ops=[];const r=result(s),out={closed:1,title:r.title,said:r.error?[r.error]:r.sentence.map(A.plain),demo:s.demo,light:s.light};
+ paint(document.createElement('canvas').getContext('2d'),s,ops);ops=coarse(ops);out.ops=ops;if(!validClosed(out))throw Error('closed');return out;
 }
 function paintClosed(c,s){
  const g=pen(c,s);c.lineCap='butt';c.fillStyle=g.t.bg;c.fillRect(0,0,600,360);
@@ -203,7 +218,7 @@ const PAGE=20,CELLS=String(L.cells).replace(/(?=(\d{3})$)/,' ');
 // A figure whose data stayed with its author: the picture, the finding and nothing to edit.
 function mountClosed(s,panel){
  const box=el('section','',panel,'statBox');el('h3','Podaci nisu uključeni',box);
- el('p','Ovdje su samo slika i nalaz. Tablica s odgovorima ostala je u izvornom radu, pa se analiza ovdje ne može mijenjati.',box);
+ el('p','Ovdje su samo slika i nalaz. Tablica s odgovorima ostala je u izvornom radu, pa se analiza ovdje ne može mijenjati. Točke na slici mogu pokazati pojedine odgovore.',box);
  const say=el('section','',panel,'statBox');el('h3','Nalaz za rad',say);const said=el('div','',say,'statSaid');for(const t of s.said)el('p',t,said);
  btn('Izvezi PNG',()=>canvas10('stats',s,2400).toBlob(b=>{if(b)download(b,'Grafikon.png');}),'f10action',el('div','',panel,'f10row'));
 }

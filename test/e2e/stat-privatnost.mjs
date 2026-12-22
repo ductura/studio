@@ -169,7 +169,7 @@ const full = async (data) => {
 };
 await route('puna povijest', async () => {
   const f = await full(false); check('Potpuna reprodukcija (.json)', f.bytes, false, 'nakon prihvata primatelja'); closedCopy = f.bytes.toString();
-  if (!LIST) assert.match(f.text, /bez podataka/); await shot(page, 'puna_1280');
+  if (!LIST) assert.match(f.text, /bez tablice s odgovorima[\s\S]*Točke na slici mogu pokazati pojedine odgovore/); await shot(page, 'puna_1280');
   const g = await full(true); if (g) check('Potpuna reprodukcija uz kvačicu', g.bytes, true);
 });
 await route('pristup nastavnika', async () => {
