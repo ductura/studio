@@ -274,12 +274,15 @@ test('deveta reakcija suprotnog smjera nije pogreška, a predugu provjeru prekid
 
 // Correct workings on eight kinds of structure, rounded at every step (test/pomocno/koracistatike-fuzz.mjs), and wrong ones
 test('sjemenom zadani postupci: nijedan točan redak nije pogrešan, nijedan pogrešan nije potvrđen', () => {
-  const r = total(measure(K.check, [...cases(1, 40), ...cases(4, 40)]));
+  const kinds = measure(K.check, [...cases(1, 40), ...cases(4, 40)]), r = total(kinds);
   assert.ok(r.lines > 500 && r.wrong > 700 && r.load > 100);
   assert.deepEqual(r.bad.concat(r.carried), []);
   assert.equal(r.loadAccepted, 0);
   assert.deepEqual(r.accepted.map((q) => q.line), []);
-  assert.ok(r.caught / r.wrong > 0.75, 'uhvaćeno ' + r.caught + ' od ' + r.wrong);
+  assert.ok(r.caught / r.wrong > 0.85, 'uhvaćeno ' + r.caught + ' od ' + r.wrong);
+  // and in every kind of structure on its own
+  const floor = { simple: 0.8, cantilever: 0.8, overhang: 0.75, inclined: 0.82, truss: 0.82, frame: 0.8, gerber: 0.95, continuous: 0.82 };
+  for (const [kind, k] of Object.entries(kinds)) assert.ok(k.caught / k.wrong >= floor[kind], kind + ': ' + k.caught + ' od ' + k.wrong);
 });
 
 const over44 = { nodes: [n(0, 0, 2), n(4.4, 0, 3), n(5.9, 0)], members: [b(0, 1), b(1, 2)], loads: [q(0, 0, 4.4, 7.6), q(1, 0, 1.5, 7.6), F(1, 1.5, 4.5)] };
@@ -349,3 +352,40 @@ test('već izmnožen moment u zaokruženoj jednadžbi mora odgovarati opterećen
   [span(6.5, [q(0, 0, 6.5, 6.2), F(0, 0.5, 10)]), ['ΣM_A = 0: 6,5B_y - 131 - 5 = 0'], 'o'],
   [span(6.5, [q(0, 0, 6.5, 6.2), F(0, 0.5, 10)]), ['ΣM_A = 0: 6,5B_y - 131 - 4,6 = 0'], 'u'],
 ]));
+
+// Fifth review
+const slant = { nodes: [n(0, 0, 2), n(6, 0, 3)], members: [b(0, 1)], loads: [F(0, 2, 20, -60)] };
+
+test('kosa sila: točne reakcije ne opravdavaju pogrešan redak iza njih', () => {
+  const r = K.check({ s: slant, lines: ['B_y = 5,77', 'A_y = 11,55', 'M(2) = 50'] });
+  assert.equal(states(r), 'oob');
+});
+
+test('broj u stupnjevima u sinusu i kosinusu, sa znakom ° ili bez njega', block([
+  [slant, ['A_x = -20*cos(60) = -10', 'A_x = -20 cos 60° = -10', 'ΣM_A = 0: 6B_y - 20*sin60*2 = 0', 'A_x = -20*cos(π/3) = -10', 'A_x = -20*cos(1,0472) = -10'], 'ooooo'],
+  [slant, ['A_x = -20*cos(30) = -10'], 'b'],
+]));
+
+test('upisani rezultat nije zadani podatak ni kad se s njim poklapa', block([
+  [span(5.5, [F(0, 0.5, 6)]), ['B_y = 3/5,5 = 0,5'], 'o'], // 0,5 is also the place of the load
+  [span(5.5, [F(0, 0.5, 6)]), ['B_y = 3/5,5 = 0,9'], 'b'],
+]));
+
+// Truss A(0,0), B(4,0), C(1,2), 10 kN down at C: A_y = 7,5, S_AC = -7,5·√5/2 = -8,385, S_AB = 3,75
+const lean = { nodes: [n(0, 0, 2, { h: true }), n(4, 0, 3, { h: true }), n(1, 2, 0, { h: true })], members: [b(0, 1), b(0, 2), b(1, 2)], loads: [Fn(2, 10)] };
+test('sila u štapu sa sinusom na jednu decimalu nije pogreška, a gruba pogreška ostaje', block([
+  [lean, ['S_AC = -7,5/0,9 = -8,33', 'S_AB = 8,33*0,4 = 3,3'], 'ou'],
+  [lean, ['S_AC = -7,5/0,8 = -9,4'], 'u'], [lean, ['S_AC = -7,5/0,6 = -12,5'], 'b'],
+  [lean, ['S_AC = -9,4'], 'b'], [lean, ['S_AB = 8,33*0,4 = 3,3', 'S_AC = -9,4'], 'uu'], // the next force was worked out the same way
+]));
+
+test('član s q manji od zaokruživanja u retku M(broj) ne da se potvrditi', () => {
+  const s = { nodes: [n(0, 0, 1), n(3, 0)], members: [b(0, 1)], loads: [q(0, 0, 3, 2), Fn(1, 40)] };
+  assert.equal(states(K.check({ s, lines: ['M(0,5) = -129 + 46*0,5 = -106'] })), 'u');
+  assert.equal(states(K.check({ s, lines: ['M(0,5) = -129 + 46*0,5 - 2*0,5^2/2 = -106,25'] })), 'o');
+});
+
+test('redak iza retka koji nije ocijenjen ne kaže da ovisi o pogrešci', () => {
+  const r = K.check({ s: beam, lines: ['B_y = 4,1', 'M(2) = 50'] });
+  assert.equal(states(r), 'uu'); assert.ok(!r.lines[1].waits && !r.lines[1].after);
+});

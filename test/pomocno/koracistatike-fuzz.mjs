@@ -88,7 +88,7 @@ export function cases(seed, count, kinds = KINDS) {
       const L = pick([4, 5, 6, 8]), x = halfMetre(L), h = pick([1.5, 2, 2.5, 3]), F = tenth(5, 40);
       s = { nodes: [node(0, 0, 2, { h: true }), node(L, 0, 3, { h: true }), node(x, h, 0, { h: true })], members: [member(0, 1), member(0, 2), member(1, 2)], loads: [{ k: 'F', at: 'n', i: 2, v: F, g: -90 }] };
       const B = F * x / L, A = F - B, sin = h / Math.hypot(x, h), sin2 = h / Math.hypot(L - x, h), cot = x / h;
-      const B_ = R(R(F * x) / L), A_ = R(F - B_), k = +sin.toFixed(3), k2 = +sin2.toFixed(3), ct = +cot.toFixed(3), G = wrongLoad(F);
+      const B_ = R(R(F * x) / L), A_ = R(F - B_), places = pick([1, 2, 3]), k = +sin.toFixed(places), k2 = +sin2.toFixed(places), ct = +cot.toFixed(places), G = wrongLoad(F);
       add(`ΣM_A = 0: ${c(L)}B_y - ${t(R(F * x))} = 0`, far(F, G) && load(`ΣM_A = 0: ${c(L)}B_y - ${c(G)}*${c(x)} = 0`));
       value('B_y', B, B_); value('A_y', A, A_, `${c(F)} - ${t(B_)} = `);
       value('S_AB', A * cot, R(A_ * ct), `${t(A_)}*${c(ct)} = `);

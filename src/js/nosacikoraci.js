@@ -6,7 +6,7 @@ const NosaciKoraci=(()=>{
 const K=KoraciStatike,P=NosaciPostupak,{fmt}=P;
 const CORES=[['Izraz14',Izraz14Core],['Nosaci',NosaciCore],['NosaciPostupak',NosaciPostupakCore],['KoraciStatike',KoraciStatikeCore]];
 const MARK={ok:['✓','Točno'],bad:['✗','Nije točno'],unknown:['?','Ne može se provjeriti']},AFTER=['↳','Ovisi o ranijoj pogrešci'];
-const KEYS=[['Σ','Σ'],['_','_'],['·','·'],['/','/'],['x²','²'],['xⁿ','^'],['√','√('],['( )','()'],['=',' = '],['≤',' ≤ '],['σ','σ'],['cm³',' cm³'],['cm⁴',' cm⁴'],['kNm',' kNm'],['MPa',' MPa'],['mm',' mm']];
+const KEYS=[['Σ','Σ'],['_','_'],['·','·'],['/','/'],['x²','²'],['xⁿ','^'],['√','√('],['°','°'],['( )','()'],['=',' = '],['≤',' ≤ '],['σ','σ'],['cm³',' cm³'],['cm⁴',' cm⁴'],['kNm',' kNm'],['MPa',' MPa'],['mm',' mm']];
 // Invented tasks and workings with one mistake each
 const bar=(L,i,left,right,loads)=>{const {n,E,A,I}=P.PRESETS[i],node=(x,s)=>({x,y:0,s,g:0,h:false});return {nodes:[node(0,left),node(L,right)],members:[{a:0,b:1,ha:false,hb:false,n,E,A,I}],loads};};
 const even=(L,q)=>({k:'q',i:0,d1:0,d2:L,q1:q,q2:q,dir:0});
@@ -69,7 +69,7 @@ function mount(ui){
     'Unutarnje sile: V(x) = 30 − 10x za 0 ≤ x ≤ 3, M(2) = 40, M_max = 45. Na štapu BC piši M_BC(x). Udaljenost x mjeri se od lijevog kraja grede. N > 0 je vlak, V = dM/dx, a M > 0 rasteže donju stranu.',
     'Presjek i naprezanje: W = 557 cm³, σ_max = 45 kNm/557 cm³ = 80,8 MPa, σ_dolje, σ_gore, σ(2). Vlak je pozitivan. Napiši jedinicu.',
     'Progib ravne grede: w_max = 9,6 mm, w(3) = 9,6 mm ili w_C = 9,6 mm. Napiši jedinicu.',
-    'Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %. Kao pogrešan javlja se tek redak koji od točnog odstupa više od 4 % svog najvećeg člana (kod sila u štapovima rešetke 6 %). Manje razlike koje zaokruživanje ne objašnjava ne mogu se provjeriti.'])say(d,t);
+    'Kut uz sin i cos piši u stupnjevima, na primjer 20·cos 60°.','Dopušteno je zaokruživanje na zadnjoj napisanoj znamenci, a kod naprezanja i progiba još 0,5 %. Kao pogrešan javlja se tek redak koji od točnog odstupa više od 4 % svog najvećeg člana (kod sila u štapovima rešetke 6 %). Manje razlike koje zaokruživanje ne objašnjava ne mogu se provjeriti.'])say(d,t);
   },
  });
  return ()=>{clearTimeout(timer);stop();};
