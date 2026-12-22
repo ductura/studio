@@ -40,12 +40,34 @@ test('kemija: drugi prikazi idu uz sliku i mogu se izostaviti', () => {
   assert.match(texts(s), /„Jednadžba”: „TajnaOznaka.*„Otopine”.*titracije/); assert.doesNotMatch(texts(s), /Molekula/);
   for (const show of [0, 1, 2, 3]) {
     const state = structuredClone(s); state.show = show; assert.ok(Pro10.valid('chem', state), 'prikaz ' + show);
-    const c = structuredClone(state); for (const q of S.hidden('chem', state)) q.cut(c);
-    assert.ok(Pro10.valid('chem', c), 'studio otvara zapis ' + show); assert.ok(!S.hidden('chem', c).length, texts(c));
+    const c = structuredClone(state); for (const q of S.hidden('chem', state)) q.cut?.(c);
+    assert.ok(Pro10.valid('chem', c), 'studio otvara zapis ' + show); assert.ok(!S.hidden('chem', c).some((q) => q.cut), texts(c));
     assert.equal(c.mol.atoms.length > 0, show === 0); assert.equal(c.eq.text !== '', show === 1); assert.equal('krutina' in c.lab.vals, show === 2);
   }
   // Na prikazu „Otopine” ostaje samo odabrani račun, a popis računa prati kemotopina.js.
   for (const [k, calc] of exports.kemotopina.CALCS.entries()) { const state = first('chem'); state.show = 2; state.lab.k = k; state.mol = { atoms: [], bonds: [] }; state.lab.vals = { [calc.id]: Object.fromEntries(calc.fields.map((f) => [f[0], f[3] === 'preset' ? 1 : f[2]])) }; assert.deepEqual(plain(S.hidden('chem', state)), [], calc.id); }
+});
+test('kemija: neriješena jednadžba se imenuje, u oba načina unosa', () => {
+  const texts = (f) => { const s = first('chem'); s.show = 1; s.mol = { atoms: [], bonds: [] }; f(s.eq, s); assert.ok(Pro10.valid('chem', s)); const list = S.hidden('chem', s); return { text: list.map((q) => q.text).join('|'), cut: list.filter((q) => q.cut) }; };
+  assert.equal(texts(() => {}).text, '');
+  for (const f of [(e) => { e.text = `Fe + O2 -> FeCl3 + Cu${M}`; }, (e) => { e.text = M; }, (e) => { e.mode = 1; e.text = ''; e.a = `${M} -> Fe`; e.b = 'Cu -> Cu^2+'; }]) {
+    const q = texts(f); assert.match(q.text, /Upisana jednadžba, koju slika ne ispisuje: „.*TajnaOznaka/); assert.equal(q.cut.length, 0);
+  }
+  assert.doesNotMatch(texts((e) => { e.mode = 1; e.text = ''; e.a = 'Fe^2+ -> Fe^3+'; e.b = 'Cu^2+ -> Cu'; e.given = []; e.m = 0; }).text, /jednadžba/);
+});
+test('kemija: vrijednosti koje prikazana slika ne ispisuje javljaju se jednim retkom, bez reza', () => {
+  const line = /Upisane vrijednosti koje slika ne ispisuje/, { CALCS } = exports.kemotopina;
+  const texts = (f) => { const s = first('chem'); s.mol = { atoms: [], bonds: [] }; f(s); assert.ok(Pro10.valid('chem', s)); return S.hidden('chem', s).map((q) => q.text).join('|'); };
+  const calc = (id, o) => (s) => { const k = CALCS.findIndex((c) => c.id === id); s.show = 2; s.lab.k = k; s.lab.vals = { [id]: { ...Object.fromEntries(CALCS[k].fields.map((f) => [f[0], f[3] === 'preset' ? 1 : f[2]])), ...o } }; };
+  const eq = (f) => (s) => { s.show = 1; f(s.eq); };
+  for (const f of [calc('slaba', { p2: 8 }), calc('slaba', { n: 1, p3: 11 }), calc('krutina', { f: 'Xx', c: 0.2 }), calc('pufer', { m: 3 }), calc('razrjedivanje', { V1: 7 }),
+    eq((e) => { e.given[1] = { u: 0, v: 5, c: 0.1 }; }), eq((e) => { e.given[0].c = 0.3; }), eq((e) => { e.given = []; }), eq((e) => { e.text = 'H2 -> O2'; e.m = 4; }),
+    (s) => { s.title = M; }, (s) => { s.show = 3; s.lab.t = { ...s.lab.t, t: 0, pk: [3] }; }]) assert.match(texts(f), line, String(f));
+  for (const f of [calc('slaba', { n: 1, p2: 8 }), calc('pufer', { t: 1, m: 3 }), calc('krutina', { c: 0.2 }), calc('razrjedivanje', { c1: 6 }), eq((e) => { e.given[0] = { u: 5, v: 20, c: 0.3 }; }),
+    (s) => { s.title = 'Kofein'; }, (s) => { s.show = 3; s.lab.t = { ...s.lab.t, V: 30 }; }]) assert.doesNotMatch(texts(f), line, String(f));
+  // Popis naziva koje studio daje bilješci prati kemui.js.
+  const { MOLECULES, EQUATIONS } = exports.kemui;
+  for (const [name] of [...MOLECULES, ...EQUATIONS, ['Nova molekula']]) assert.doesNotMatch(texts((s) => { s.title = name; }), line, name);
 });
 test('ostali skriveni dijelovi: druga kartica, isključeni izraz, podloga i presjek', () => {
   const say = (id, f) => { const s = first(id); f(s); assert.ok(Pro10.valid(id, s)); const c = structuredClone(s); for (const q of S.hidden(id, s)) q.cut?.(c); assert.ok(Pro10.valid(id, c)); return [plain(S.hidden(id, s)).map((q) => q.text).join('|'), c]; };

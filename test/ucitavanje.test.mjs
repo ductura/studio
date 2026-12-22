@@ -56,7 +56,9 @@ test('svako globalno ime iz skupine koje ljuska koristi ima zamjenu ili je izri�
   //  Curate10: izvoz12.geometry čeka Ucitavanje.treba('pregled').
   //  study, modelFor (primjeri): ogledni rad crtaju boardOpen(true) i chooseStudy/studios tek nakon Ucitavanje.treba('primjeri');
   //  Labs (labs): media.js ga čita iza provjere typeof, a skupine koje ga trebaju (polja, veza, izvoz) ga povlače kao ovisnost.
-  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10', 'study', 'modelFor', 'Labs']);
+  //  KemFormula, KemOtopina (kemija): studiji.js ih čita iza provjere typeof kad popisuje što zapis kemije skriva; bez skupine
+  //  javlja više, a ne manje (test/skriveno.test.mjs).
+  const dopusteno = new Set(['Defense8', 'Mentor9', 'Revise10', 'Curate10', 'study', 'modelFor', 'Labs', 'KemFormula', 'KemOtopina']);
   const missing = [];
   for (const f of eager) {
     for (const name of refs.get(f) || []) {

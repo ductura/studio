@@ -169,12 +169,36 @@ const Studiji=(()=>{
  // Chemistry keeps four views in one state and its picture shows the chosen one. The defaults are those of kemui.js; the list of
  // calculators follows O.CALCS of kemotopina.js (test/skriveno.test.mjs compares both).
  const chemEq={mode:0,text:'BaCl2 + Na2SO4 -> BaSO4 + NaCl',a:'',b:'',base:false,given:[{u:1,v:2.5,c:.1},{u:1,v:2,c:.1}],p:0,m:2.6},chemTitr={t:1,pk:[4.756],c:.1,V:25,ct:.1},chemCalcs=['krutina','razrjedivanje','udio','jaka','slaba','pufer','priprava','uzorak'];
+ // Names the studio gives a chemistry note (MOLECULES and EQUATIONS of kemui.js, compared by test/skriveno.test.mjs).
+ const chemNames=['Nova molekula','Acetilsalicilna kiselina','Etanol','Octena kiselina','Paracetamol','Kofein','L-alanin','Glicin, zwitterion','Limunska kiselina','L-askorbinska kiselina','β-D-glukopiranoza','trans-but-2-en','Kolesterol','Taloženje barijeva sulfata','Izgaranje propana','Permanganat i željezo(II)','Dikromat i jodid','Permanganat i vodikov peroksid (polureakcije)','Permanganat i sulfit u lužnatom (polureakcije)','Fotosinteza'];
+ // The equation and calculator scripts load with the chemistry group; without them nothing is taken to be printed.
+ const chemSolved=e=>typeof KemFormula!=='undefined'&&(e.mode?KemFormula.redox(e.a,e.b,e.base):KemFormula.balance(e.text)).ok;
+ // Values of the chosen calculator that its picture does not print: all of them when there is no result, otherwise those it skips.
+ const chemLabUnseen=s=>{
+  if(typeof KemOtopina==='undefined')return Object.keys(s.lab.vals).length>0;
+  const c=KemOtopina.CALCS[s.lab.k],stored=s.lab.vals[c.id];if(!stored)return false;
+  const changed=key=>{const f=c.fields.find(q=>q[0]===key);return f[3]!=='preset'&&stored[key]!==f[2];};
+  try{c.run(stored);}catch{return c.fields.some(f=>changed(f[0]));}
+  if(c.id==='slaba')return stored.n<1&&changed('p2')||stored.n<2&&changed('p3');
+  if(c.id==='pufer')return !stored.t&&changed('m');
+  return c.id==='razrjedivanje'&&changed(['V1','c1','V2','c2'][stored.x]);
+ };
+ // Amounts and the weighed mass that the picture of the equation does not show.
+ const chemEqUnseen=(e,solved)=>{
+  const typed=e.given.some(g=>g.u===0&&g.v!==1||g.u!==5&&g.c!==.1),counted=e.given.some(g=>g.u&&g.v>0);
+  // Without a solved equation the picture shows no amounts at all.
+  return typed||(solved?e.m>0&&!counted:e.m>0||e.given.some(g=>g.u));
+ };
  const chem=s=>{
   const e=s.eq,noEq={mode:0,text:'',a:'',b:'',base:false,given:[],p:0,m:0},typed=e.mode?[e.a,e.b]:[e.text];
   const unused=e.mode?!!e.text:!!(e.a||e.b),others=Object.keys(s.lab.vals).filter(id=>s.show!==2||id!==chemCalcs[s.lab.k]);
   // The drawing area of the structure ends where the strip with the formula begins (FLOOR of kemplatno.js).
   const outside=s.show===0&&s.mol.atoms.some(a=>{const x=300+(a.x-s.view.x)*s.view.k,y=163+(a.y-s.view.y)*s.view.k;return x<0||x>600||y<0||y>326;});
+  const solved=s.show===1&&chemSolved(e),name=s.title?.replace(/ \(\d+\)$/,'');
+  const unseenValues=!!name&&!chemNames.includes(name)||s.show===1&&chemEqUnseen(e,solved)||s.show===2&&chemLabUnseen(s)||s.show===3&&s.lab.t.t%2===0&&!same(s.lab.t.pk,chemTitr.pk);
   return [
+   s.show===1&&!solved&&typed.some(Boolean)&&['Upisana jednadžba, koju slika ne ispisuje'+named(typed)],
+   unseenValues&&['Upisane vrijednosti koje slika ne ispisuje'],
    outside&&['Atomi izvan vidljivog dijela crteža'],
    s.show!==0&&s.mol.atoms.length&&['Molekula s prikaza „Struktura”',c=>{c.mol={atoms:[],bonds:[]};delete c.title;}],
    s.show!==1&&!same(e,chemEq)&&!same(e,noEq)&&['Upisi s prikaza „Jednadžba”'+named(typed),c=>{c.eq=structuredClone(noEq);delete c.title;}],
