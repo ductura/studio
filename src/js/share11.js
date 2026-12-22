@@ -76,8 +76,9 @@ const Share11=(()=>{
      ['Događaji mentorstva',d.mentoring?.length],['Dorade i nacrti',d.retakes?.length]
    ].filter(([,n])=>n>0);
  }
- async function snapshot(d){
-   const json=JSON.stringify(payload(d)),data=JSON.parse(json),sha=await digest(json);
+ // `json` is the live work (to notice a change); the file and its fingerprint are of the version for the recipient.
+ async function snapshot(d,included=false){
+   const json=JSON.stringify(payload(d)),data=await sharedNote(d,included),sha=await digest(JSON.stringify(data));
    if(!sha)throw Error('hash');
    const proof=await proof7(data);if(!proof)throw Error('hash');
    const raw=JSON.stringify({format:'ductura-note-3',data,sha256:sha,proof});
@@ -119,11 +120,11 @@ function share11(d=doc){
    el('div','',stage,'shIcon11').append(iconEl(glyph));
    el('h3',title,stage);el('p',body,stage);
  }
- function open(i){
+ function open(i,choice){
    renderId++;dialog.scrollTop=0;controls.replaceChildren();screen.replaceChildren();
    work.dataset.mode=String(i);tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
    note.textContent='Ništa se ne šalje automatski. Već podijeljene datoteke ne možeš opozvati.';
-   if(i===0)privateMode();else if(i===3)full();else filtered(i===2);
+   if(i===0)privateMode();else if(i===3)full(choice);else filtered(i===2);
  }
  function chooseFile(where,title,format,onValid){
    const f=el('input','',where);f.type='file';f.accept='.json,application/json';f.hidden=true;
@@ -245,15 +246,22 @@ function share11(d=doc){
       }catch{if(live(id))blank('Prikaz nije spreman','Provjeri odabrane faze i pokušaj ponovno.');}
    }
  }
- async function full(){
+ async function full(choice){
    const id=renderId;
    intro('Puna kopija rada','Najprije preuzmi zahtjev bez sadržaja rada. Nastavnik ga otvara pod „Privatno” i vraća datoteku prihvata.');
    el('p','Puna kopija može otkriti obrisani tekst, skrivene slojeve, komentare, privatne odgovore i nacrte, povijest promjena, vremena te nazive povezanih datoteka.',controls,'shCaution11');
    blank('Učitavam sadržaj kopije…','', 'wave');
    note.textContent='Zahtjev vrijedi sedam dana za jednu verziju rada. Datoteke ne provjeravaju identitet sudionika. Otisak sam ne dokazuje autorstvo ni vrijeme nastanka.';
    try{
-     const archive=await Share11.snapshot(d);
+     // A request that is still open keeps the choice it was made with.
+     const has=Pro10.hasData(payload(d)),before=pending();let archive=null,included=choice===true;
+     if(has&&choice===undefined&&before?.data===true){archive=await Share11.snapshot(d,true);included=Share11.requested(before,archive.sha);if(!included)archive=null;}
+     archive??=await Share11.snapshot(d,included);
      if(!live(id))return;
+     if(has){
+       const data=Pro10.choose(controls,'shCheck11');data.checked=included;data.onchange=()=>open(3,data.checked);
+       el('small',included?'Uključeni su podaci iz Statistike: primatelj vidi svaki odgovor iz tablice, i iz ranijih koraka.':'Statistika ide bez podataka: primatelj vidi slike i nalaz, a odgovori ostaju na uređaju.',controls);
+     }
      screen.replaceChildren();
      const page=el('div','',screen,'shReview11');
      el('h3','Sadržaj pune kopije',page);
@@ -270,7 +278,7 @@ function share11(d=doc){
      function stale(){
        actions.replaceChildren();
        el('p','Rad ili zahtjev promijenio se nakon pregleda. Izvoz je zaustavljen.',actions);
-       button(actions,'Osvježi pregled',()=>open(3));
+       button(actions,'Osvježi pregled',()=>open(3,included));
      }
      function current(){return JSON.stringify(payload(d))===archive.json;}
      function steps(){
@@ -284,11 +292,11 @@ function share11(d=doc){
            if(d.demo11===true){
              const savedDemo=materialize11(d);if(!savedDemo)throw Error('save');
              d=savedDemo;
-             if(!current()){open(3);note.textContent='Primjer je spremljen. Provjeri novu kopiju pa preuzmi zahtjev.';return;}
+             if(!current()){open(3,included);note.textContent='Primjer je spremljen. Provjeri novu kopiju pa preuzmi zahtjev.';return;}
            }
            const req=Share11.request(archive.sha);
            if(!d.id||d.demo11===true)throw Error('save');
-           localStorage.setItem('req7.'+d.id,JSON.stringify(req));
+           localStorage.setItem('req7.'+d.id,JSON.stringify({...req,data:included}));
            send(req,'Zahtjev.json');steps();
            state.textContent='Zahtjev sadrži samo identifikator, otisak i rok. Pošalji ga nastavniku.';
          }catch{state.textContent='Zahtjev nije spremljen. Provjeri lokalnu pohranu i podršku preglednika.';}

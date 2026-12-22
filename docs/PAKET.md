@@ -139,6 +139,8 @@ Crtež uz AI alat (P-091) izvozi se kao `image`, a u `data` tada stoji i podrije
 
 Za uvoz u editor dovoljno je: tekst iz `paragraphs`, slika iz PNG priloga, SVG ako postoji, IPYNB za kôd. `source` i `geometry` služe za kasniji interaktivni prikaz.
 
+Statistika: bez izričitog izbora studenta `source.state` ne sadrži podatke, nego `{closed: 1, title, said, demo, light, ops}` (naslov, rečenice nalaza i nacrtana slika), a naslov bloka završava s „(bez podataka)”. Uz izbor „Uključi podatke” `source.state` je cijelo stanje studija s odgovorima. Format paketa nije promijenjen.
+
 ## Podrijetlo iz AI alata (`data.ai`)
 
 Odluka vlasnika: nastavnik uz crtež vidi i upit koji je složio Studio, a student prije slanja vidi što je uključeno. Ovdje piše što sučelje Ducture čita i prikazuje te što ne smije zaključiti. Točke označene s „prijedlog Studija” nisu dio te odluke i o njima odlučuje repozitorij Ducture.

@@ -41,6 +41,7 @@ const Izvoz12=(()=>{
  }
  async function geometry(m){try{await Ucitavanje.treba('pregled');return Curate10.geometry(m);}catch{return null;}}
  function source(m){const {label,op,...rest}=structuredClone(m);return rest;}
+ const NODATA=' (bez podataka)';
  async function mediaShot(m){
    const stamp=Media.stamp(m,0);await Media.load({strokes:[stamp]});
    return sketchCanvas([stamp],0,1600).toDataURL('image/png');
@@ -136,11 +137,12 @@ const Izvoz12=(()=>{
      }else if(media){
        const model=isModel(media),label=(media.label||'').slice(0,80);
        add('Skice, modeli i kôd',model?'model':'image',(model?'Model · list '+n:'Studio · list '+n)+(label?' · „'+label+'”':'')+(model?' (snimka 3D prikaza)':'')+(media.ai?' · navedeno: iz AI alata':''),
-         async()=>{
-           const data={source:source(media),...told(own)};
+         async included=>{
+           const cut=!included&&Pro10.held(media.mode,media.state),shown=cut?await Pro10.withoutData(media):media,data={source:source(shown),...told(own)};
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
-           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n,own),data,assets:[pngAsset('snimka.png',await mediaShot(media))]};
+           return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),own),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
          },events,own);
+       rows.at(-1).data=Pro10.held(media.mode,media.state);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv,
@@ -179,10 +181,12 @@ const Izvoz12=(()=>{
          },ops(id));
        }else if(p.pro){
          const m={kind:'pro10',mode:p.pro.mode,state:p.pro.state};
-         add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async()=>{
-           const data={source:source(m),...told(ai)},g=await geometry(m);if(g)data.geometry=g;
-           return {kind:'model',title:mark(name10(p.pro.mode)+' · model',ai),data,assets:[pngAsset('snimka.png',p.src)]};
+         add('Platno','model','Model s platna · '+name10(p.pro.mode)+' (snimka 3D prikaza)',async included=>{
+           const cut=!included&&Pro10.held(m.mode,m.state),shown=cut?await Pro10.withoutData(m):m;
+           const data={source:source(shown),...told(ai)},g=await geometry(m);if(g)data.geometry=g;
+           return {kind:'model',title:mark(name10(p.pro.mode)+' · model'+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',cut?await mediaShot(shown):p.src)]};
          },ops(id),ai);
+         rows.at(-1).data=Pro10.held(m.mode,m.state);
        }else if(p.src){
          add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:mark(p.kind==='image'?'Fotografija':'Skica s platna',ai),data:told(ai),assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id),ai);
        }
@@ -219,10 +223,10 @@ const Izvoz12=(()=>{
    }
    return out;
  }
- async function build(d,rows,history){
+ async function build(d,rows,history,included=false){
    const fromVariant=await tag('var_',d.id),blocks=[];
    for(const row of rows){
-     const b=await row.build();b.fromVariant=fromVariant;
+     const b=await row.build(included);b.fromVariant=fromVariant;
      if(history){const h=await events(d,row);if(h.length)b.history=h;}
      blocks.push(b);
    }
@@ -252,6 +256,9 @@ function izvoz12(d=doc){
  const hnote=el('small','',foot,'izHint12');
  hnote.setAttribute('aria-live','polite');
  hnote.hidden=true;
+ // Collected answers stay on the device unless the student includes them here.
+ const data=Pro10.choose(foot,'izRow12'),dnote=el('small','Bez toga iz Statistike izlaze samo slika i nalaz, a tablica s odgovorima ostaje na uređaju.',foot,'izHint12');
+ data.onchange=changed;
  hc.onchange=()=>{hnote.hidden=!hc.checked;changed();};
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
@@ -265,7 +272,8 @@ function izvoz12(d=doc){
  const chosen=()=>rows.filter(r=>r.check.checked);
  function changed(){
    packed=null;preview.hidden=true;preview.replaceChildren();
-   const selected=chosen(),n=selected.length;
+   const selected=chosen(),n=selected.length,answers=selected.some(r=>r.data);
+   data.parentElement.hidden=dnote.hidden=!answers;if(!answers)data.checked=false;
    const told=[...new Map(selected.flatMap(r=>r.ai||[]).map(o=>[o.id,o])).values()];
    prompts.replaceChildren();prompts.hidden=!told.length;
    if(told.length){
@@ -280,18 +288,18 @@ function izvoz12(d=doc){
  }
  async function pack(){
    if(packed)return packed;
-   const bytes=await Izvoz12.build(d,chosen(),hc.checked);
+   const bytes=await Izvoz12.build(d,chosen(),hc.checked,data.checked);
    // The file name can itself reach the recipient. Keep the private project title local.
    packed={bytes,name:'studio-'+(await DucturaPaket.sha256(bytes)).slice(0,8)+'.ductura'};
    return packed;
  }
  let busy=false;
  async function run(step){
-   if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;hc.disabled=true;
+   if(busy)return;busy=true;look.disabled=save.disabled=true;list.inert=true;hc.disabled=data.disabled=true;
    status.textContent='Slažem paket…';
    try{const p=await pack();if(root.isConnected&&dialog.open)step(p);}
    catch(e){status.textContent=e?.code==='velicina'?e.message:'Paket nije složen. Provjeri odabir i pokušaj ponovno.';}
-   finally{busy=false;list.inert=false;hc.disabled=false;look.disabled=save.disabled=!chosen().length;}
+   finally{busy=false;list.inert=false;hc.disabled=data.disabled=false;look.disabled=save.disabled=!chosen().length;}
  }
  // Informativna granica pojedinog uvoza; Studio ne ograničava spremanje paketa na tu veličinu.
  function importLimitHint(p){

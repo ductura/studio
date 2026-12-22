@@ -29,9 +29,14 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: Preglednik (dimni test, olovka, regresija)
+    name: Preglednik (chromium ${{ matrix.dio }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      # Dijelove slaže scripts/e2e.mjs iz naredbe test:e2e; pad jednoga ne smije sakriti ostale.
+      fail-fast: false
+      matrix:
+        dio: [1, 2, 3]
     env:
       # ubuntu-latest već ima Google Chrome; Playwright ne preuzima vlastiti preglednik.
       CHROME: /usr/bin/google-chrome
@@ -44,7 +49,8 @@ jobs:
       - run: npm ci
       # film.mjs mjeri trajanje WebM-a pomoću ffprobe (dio paketa ffmpeg).
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: npm run test:e2e
+      - run: npm run build
+      - run: node scripts/e2e.mjs ${{ matrix.dio }}/3
 
   preglednici:
     name: Preglednik (${{ matrix.preglednik }})
@@ -80,6 +86,14 @@ jobs:
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         # Više sjemena nego u Chromiumu: rušenje WebKita na traverseTo pogađalo je oko jedno od deset.
         run: node test/e2e/povijest.mjs 20
+      # Izolacija učenikova koda ovisi o pregledniku, pa se dokazuje u svakom motoru.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/pokretanje.mjs
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node test/e2e/python.mjs
+      # Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.preglednik == 'webkit' }}
+        run: node test/e2e/trake.mjs --lezece
 
   ci-ok:
     if: ${{ always() }}

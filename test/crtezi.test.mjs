@@ -257,3 +257,16 @@ test('poništavanje: povijest platna vraća cijelu skupinu istim redom', () => {
   assert.equal(redos.length, log.length);
   assert.ok(redos.every((u) => u.entry.item.ai.tool === ai.tool), 'ponavljanje vraća oznaku');
 });
+
+test('podrijetlo i upit ostaju kad se iz istog rada izostave podaci iz Statistike', async () => {
+  const Pro10 = run(ctx, 'Pro10'), stats = exports.statizvjestaj.initial();
+  const pen = new Proxy({ measureText: (t) => ({ width: t.length * 7 }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+  ctx.document = { createElement: () => ({ getContext: () => pen, toDataURL: () => 'data:image/png;base64,AAAA' }) };
+  const ai = { id: 'crt', tool: 'Izmišljeni alat', at: 1700000000000 };
+  const d = { board: [{ op: 'add', id: 'a', at: 1, item: { kind: 'text', text: 'Korak', x: 1, y: 1, ai: { ...ai, prompt: 'Upit za dijagram' } } },
+    { op: 'add', id: 'b', at: 2, item: { kind: 'text', text: 'Drugi', x: 2, y: 2, ai } }],
+  strokes: [{ media: { kind: 'pro10', mode: 'stats', state: stats } }] };
+  const out = plain(await Pro10.withoutData(d));
+  assert.ok(Pro10.hasData(d)); assert.ok(!Pro10.hasData(out)); assert.doesNotMatch(JSON.stringify(out), /"vars"/);
+  assert.deepEqual(out.board, plain(d.board)); assert.equal(Board.prompts(out), Board.prompts(d)); assert.equal(Board.prompts(out), 1);
+});
