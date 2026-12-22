@@ -336,6 +336,7 @@ const KodJezgra=(()=>{
   for(const c of s.codes){long(c.memo,L.memo,'Bilješka uz kod „'+c.name+'”');for(const k of ['def','yes','no'])long(c[k],L.def,'Definicija ili uputa koda „'+c.name+'”');}
   s.coders=s.coders.map(t=>t.slice(0,L.speaker));for(const d of s.docs){d.name=d.name.slice(0,L.title);for(const p of d.speakers)p.n=p.n.slice(0,L.speaker);}
   for(const c of s.codes)c.name=c.name.slice(0,L.name);
+  for(const d of s.docs){const seen=new Set();for(const p of d.speakers){if(seen.has(p.n))stop('Dva govornika u istom prijepisu dobila bi isto ime „'+p.n+'”. Upiši različite zamjene.');seen.add(p.n);}}
   return n;
  }
 

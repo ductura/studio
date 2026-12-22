@@ -284,3 +284,8 @@ test('proširenje preko susjednog ulomka čuva obje bilješke', () => {
   K.resize(s, s.marks[0], 0, d.text.indexOf('posao') + 5);
   assert.deepEqual(shown(s), ['Volim svoj posao']); assert.equal(s.marks[0].memo, 'prva\ndruga');
 });
+
+test('dva govornika ne mogu dobiti isti pseudonim', () => {
+  const { s } = work(), was = JSON.stringify(s);
+  assert.throws(() => K.replace(s, [['Ana', 'Sudionik'], ['Ivo', 'Sudionik']]), /govornika/); assert.equal(JSON.stringify(s), was);
+});
