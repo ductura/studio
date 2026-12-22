@@ -1,11 +1,18 @@
 # Komponente trećih strana
 
-Ductura Studio ne koristi nikakve JavaScript biblioteke. Jedine ugrađene komponente su fontovi, pod licencom SIL Open Font License 1.1. Svaka nova komponenta mora se upisati ovdje i u `src/js/sigurnost12.js` (popis `fonts`), a build (`npm run build`) umeće licence u samostalni HTML.
+Aplikacija ne sadrži JavaScript biblioteke. Ugrađene komponente su fontovi, pod licencom SIL Open Font License 1.1. Svaka nova komponenta mora se upisati ovdje i u `src/js/sigurnost12.js` (popis `fonts`), a build (`npm run build`) umeće licence u samostalni HTML.
 
 | Komponenta | Autori | Licenca |
 | --- | --- | --- |
 | DM Sans | The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) | OFL 1.1 |
 | Literata | The Literata Project Authors (https://github.com/googlefonts/literata) | OFL 1.1 |
+
+Neobavezni dodaci za izvršavanje koda (`docs/IZVRSAVANJE.md`) nisu dio aplikacije, nego se preuzimaju na klik. Ova datoteka objavljuje se uz njih kao `dodaci/LICENCE.md`.
+
+| Dodatak | Autori | Licenca |
+| --- | --- | --- |
+| sql.js 1.17.0 | sql.js authors (https://github.com/sql-js/sql.js) | MIT |
+| SQLite | D. Richard Hipp i suradnici (https://sqlite.org/copyright.html) | javno dobro |
 
 Licenca same aplikacije još nije određena (odluka vlasnika, vidi `docs/POBOLJSANJA.md` P-085).
 
@@ -205,4 +212,53 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## sql.js
+
+```
+MIT license
+===========
+
+Copyright (c) 2017 sql.js authors (see AUTHORS)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+
+# Some portions of the Makefile taken from:
+Copyright 2017 Ryusei Yamaguchi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```

@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { transformSync, buildSync } from 'esbuild';
+import { spremne } from './dodaci.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
@@ -136,6 +137,10 @@ export function build({ debug = process.env.BUILD_DEBUG === '1' } = {}) {
     built.set(path, content);
     writeFileSync(join(app, path), content);
   }
+  // Dodaci (SQL) nisu u ljusci ni u samostalnom HTML-u; bez njih build prolazi, a aplikacija javlja da ih nema.
+  const dodaci = spremne();
+  if (dodaci.length) { mkdirSync(join(app, 'dodaci')); cpSync(join(root, 'THIRD-PARTY-NOTICES.md'), join(app, 'dodaci', 'LICENCE.md')); }
+  for (const [u, iz] of dodaci) { mkdirSync(dirname(join(app, u)), { recursive: true }); cpSync(iz, join(app, u)); }
   const hashes = new Map();
   const hashOf = (p) => {
     if (!hashes.has(p)) hashes.set(p, sha(built.has(p) ? built.get(p) : raw(p)));
