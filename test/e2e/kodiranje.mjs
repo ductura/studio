@@ -96,6 +96,17 @@ for (const [width, height] of sizes) {
     await tab('Izvoz'); await check('izvoz'); const [d] = await Promise.all([page.waitForEvent('download'), hit('Izvezi Word (.docx)')]); assert.equal(readFileSync(await d.path()).subarray(0, 2).toString(), 'PK');
     const [c] = await Promise.all([page.waitForEvent('download'), hit('Knjiga kodova')]); const csv = readFileSync(await c.path(), 'utf8'); assert.match(csv, /Broj;Kod;Definicija/); assert.match(csv, /Rad između 22 i 6 sati\./);
     await hit('Dodaj u bilješku'); assert.match(await page.evaluate(() => editor.innerText), /Analiza teksta[\s\S]*Knjiga kodova[\s\S]*Opterećenje/);
+    // Datoteke: Word dokument, stari .txt (windows-1250) i slika koja nije tekst; pa dug razgovor
+    if (!phone) {
+      await tab('Tekst'); await hit('Dodaj prijepis'); const input = box.locator('input[type=file][accept^=".txt"]'), paste = field('Zalijepi prijepis');
+      const word = await page.evaluate(async () => [...new Uint8Array(await WordFile.create([{ style: 'p', runs: [{ text: 'Ana: Žurim na smjenu.' }] }, { style: 'p', runs: [{ text: 'Ana: Čekam autobus.' }] }]).arrayBuffer())]);
+      await input.setInputFiles({ name: 'Ime Prezime.docx', mimeType: '', buffer: Buffer.from(word) }); await page.waitForFunction(() => /2 odlomka/.test(document.querySelector('.statPreview').textContent)); assert.match(await paste.inputValue(), /Ana: Žurim na smjenu\.\nAna: Čekam autobus\./); assert.equal(await field('Naziv prijepisa').inputValue(), '', 'naziv datoteke se ne preuzima');
+      await input.setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from([0x8e, 0x75, 0x72, 0x69, 0x6d, 0x20, 0x9a, 0xe8]) }); await page.waitForFunction(() => /1 odlomak/.test(document.querySelector('.statPreview').textContent)); assert.equal(await paste.inputValue(), 'Žurim šč');
+      await input.setInputFiles({ name: 'a.txt', mimeType: '', buffer: Buffer.from('%PDF-1.4') }); await page.waitForFunction(() => /Podržani su \.txt i \.docx/.test(document.getElementById('dialog').innerText));
+      await paste.fill(Array.from({ length: 900 }, (_, i) => (i % 2 ? 'Ana' : 'Pita') + ': Izmišljena rečenica broj ' + i + ' o radu u smjenama, putovanju i učenju za ispite tijekom semestra.').join('\n')); await page.waitForFunction(() => /900 odlomaka/.test(document.querySelector('.statPreview').textContent)); await hit('Dodaj prijepis');
+      assert.equal(await box.locator('.kodPara').count(), 60); await hit('Sljedeći odlomci'); const start = Date.now(); await press(box.getByRole('button', { name: 'Odlomak 61, odaberi cijeli' })); await code('Podrška'); await page.waitForFunction(() => document.querySelectorAll('.kodSeg').length === 1); const ms = Date.now() - start; console.log(`  dug prijepis: kodiranje ulomka ${ms} ms`); assert.ok(ms < 5000);
+      assert.equal((await state()).docs.at(-1).name, 'Intervju 2'); await field('Prijepis').selectOption({ label: 'Intervju 1' });
+    }
     // Ponovno otvaranje iz baze
     const before = await state(); await page.waitForTimeout(900); const id = await page.evaluate(() => doc.id); await page.reload(); await waitStorage(page);
     await page.evaluate(async (q) => { await Ucitavanje.treba('kodiranje'); window.reopened = docs.get(q); openPro10('coding', docs.get(q)); }, id); await page.waitForSelector('.kodTabs'); assert.deepEqual(await state(), before); await tab('Tekst'); assert.match(await box.locator('.kodText').innerText(), /noću uvijek smo/);

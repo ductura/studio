@@ -156,7 +156,7 @@ for (const [name, url] of targets) {
     korak('1 početak');
     // 1. početak: ništa nije učitano (Oporavak se učitava kad je stranica mirna: čišćenje oznaka brisanja i ograničenje kopija, vidi bilj13.afterLoad)
     let s = await page.evaluate(() => ({
-      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'kodiranje', 'obrana', 'veza', 'pregled', 'izvoz', 'tijek', 'primjeri', 'labs', 'platno'].filter((n) => Ucitavanje.spremno(n)),
       arch: typeof Pro10.get('arch'), mentor: typeof Mentor9, defense: typeof Defense8, stub: typeof defenseMenu8 + typeof deviceMenu + typeof izvoz12 + typeof curate10 + typeof replay11 + typeof tree11 + typeof recovery11 + typeof openDesk + typeof Recovery11.saved + typeof boardOpen,
     }));
     assert.deepEqual(s.skupine, [], `${name}: na početku ne smije biti učitana nijedna skupina`);
@@ -167,7 +167,7 @@ for (const [name, url] of targets) {
     // 2. otvaranje studija učita samo njegovu skupinu (i vrati obećanje)
     await page.evaluate(() => startPro10('arch'));
     await cekaElement(page, '.proTop10', { timeout: 10000 });
-    s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
+    s = await page.evaluate(() => ({ skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'kodiranje', 'obrana'].filter((n) => Ucitavanje.spremno(n)), keys: Pro10.keys() }));
     assert.deepEqual(s.skupine, ['tehnicki'], `${name}: otvoren je samo tehnički studio`);
     assert.deepEqual([...s.keys].sort(), ['arch', 'tech']);
     await page.keyboard.press('Escape');
@@ -202,7 +202,7 @@ for (const [name, url] of targets) {
     await ready(page);
     await waitStorage(page);
     s = await page.evaluate(() => ({
-      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'obrana'].filter((n) => Ucitavanje.spremno(n)), failed: storage11.failed,
+      skupine: ['tehnicki', 'likovni', 'signali', 'polja', 'statistika', 'kodiranje', 'obrana'].filter((n) => Ucitavanje.spremno(n)), failed: storage11.failed,
       imena: [...docs.values()].map((d) => d.name), music: typeof Pro10.get('music'), arch: typeof Pro10.get('arch'),
     }));
     assert.equal(s.failed, 0, `${name}: nijedan rad ne smije u karantenu`);
