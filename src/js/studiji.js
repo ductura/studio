@@ -135,6 +135,69 @@ const Studiji=(()=>{
   return {rows:[.75,1,1.25].map(f=>[Math.min(999999,Math.round(units*f)),price,cost,fixed]),start:0,volume:100,chart:0};
  }
  const converters={math,code,cinema,fashion,anatomy,economy,circuit,music,graphic};
+ // What a saved state carries that its picture does not show: hidden[id](state) -> [[words for the student, cut]].
+ // cut(state) changes a copy so that this part is gone, the picture stays the same (apart from a page or file count) and the
+ // studio still opens it. Without cut the part is needed for the picture or the result, so the student is only told.
+ const many=(n,one,few,more)=>n+' '+(n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?few:more);
+ const named=a=>{const n=a.filter(Boolean);return n.length?': '+n.slice(0,3).map(t=>'„'+t+'”').join(', ')+(n.length>3?' i još '+(n.length-3):''):'';};
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const plainMath=()=>({fns:[{s:'',k:0,on:true,y:'',t0:'0',t1:'2π'}],par:[],ink:[],sel:0,x:2,tool:0,a:'0',b:'2',with:-1,x0:'0',n:3,lim:'0',from:'-3',to:'3',by:'1',
+  mat:{op:10,A:[['1','2','-1'],['2','-1','1'],['1','1','1']],B:[['1','0','2'],['0','1','1'],['3','1','0']],b:['3','1','4'],k:'2',n:2,step:0}});
+ const firstMath=['a x^2 + b x + c',"f'(x)"],plainSection=()=>({parts:[{t:0,x:60,y:0,b:30,h:160,neg:false},{t:0,x:0,y:160,b:150,h:30,neg:false}],M:20,N:0,i:0});
+ // Fields of the calculator that the shown picture does not use, back to their defaults.
+ function idleMath(s){
+  const r=s.racun,d=plainMath(),use=r.tab?[]:[[],[],['a','b'],['x0'],['lim'],[],[]][r.tool];
+  for(const k of ['a','b','x0','lim','from','to','by'])if(!use.includes(k))r[k]=d[k];
+  for(const q of r.fns){if(q.k!==1)q.y='';if(!q.k){q.t0='0';q.t1='2π';}}
+  if(r.tab){const m=r.mat;if(m.op>2)m.B=d.mat.B;if(m.op!==10)m.b=d.mat.b;if(m.op!==3)m.k='2';}
+  Object.assign(s,{a:.5,b:-1,c:-2,fn:0,ink:[],x:2});
+ }
+ const hidden={
+  graphic:s=>[s.pages.length>1&&['Još '+many(s.pages.length-1,'stranica koja se ne vidi','stranice koje se ne vide','stranica koje se ne vide')+' na slici',c=>{c.pages=[c.pages[c.page]];c.page=0;}]],
+  anatomy:s=>[
+   s.hide&&s.points.some(p=>p.name)&&['Nazivi skrivenih oznaka'+named(s.points.map(p=>p.name)),c=>{for(const p of c.points)p.name='';}],
+   s.bg&&s.layer!==2&&['Vlastita slika koja sada nije prikazana',c=>{delete c.bg;}]],
+  art:s=>{
+   const off=l=>!l.visible||!l.alpha,gone=s.layers.filter(l=>off(l)&&(l.part||l.ink.length));
+   return [gone.length&&[many(gone.length,'skriveni sloj','skrivena sloja','skrivenih slojeva'),c=>{
+     const own=c.layers[c.idx],kept=c.layers.filter(l=>!off(l));if(!kept.length)kept.push({...own,part:0,ink:[]});
+     c.idx=Math.max(0,kept.indexOf(own));c.layers=kept;}],
+    s.layers.some((l,i)=>l.name!=='Sloj '+(i+1))&&['Nazivi slojeva'+named(s.layers.map(l=>l.name)),c=>{c.layers.forEach((l,i)=>{l.name='Sloj '+(i+1);});}]];
+  },
+  // The strip under the frame shows how long every shot lasts, so the other shots stay as empty frames of the same length.
+  cinema:s=>{
+   const bare=q=>({name:'',sec:q.sec,zoom:100,sky:0,motion:0,blank:true,ink:[]}),rest=s.shots.filter((q,i)=>i!==s.i&&!same(q,bare(q)));
+   return [rest.length&&['Još '+many(rest.length,'kadar','kadra','kadrova')+named(rest.map(q=>q.name)),c=>{c.shots=c.shots.map((q,i)=>i===c.i?q:bare(q));}]];
+  },
+  fashion:s=>{
+   const from=Math.min(Math.max(s.i-1,0),Math.max(0,s.pieces.length-3)),rest=s.pieces.filter((_,i)=>i<from||i>from+2);
+   return [rest.length&&['Još '+many(rest.length,'model','modela','modela')+named(rest.map(q=>q.name)),c=>{c.pieces=c.pieces.slice(from,from+3);c.i-=from;}]];
+  },
+  code:s=>{
+   const rest=s.files.filter((_,i)=>i!==s.i),f=s.files[s.i];
+   return [rest.length&&['Još '+many(rest.length,'datoteka koja nije otvorena','datoteke koje nisu otvorene','datoteka koje nisu otvorene')+named(rest.map(q=>q.name)),c=>{c.files=[c.files[c.i]];c.i=0;}],
+    f.body&&(s.out||f.body.split('\n').length>11||f.body.length>616)&&['Cijeli kod i ispis otvorene datoteke, i redci kojih nema na slici']];
+  },
+  math:s=>{
+   const r=s.racun;if(!r)return [];
+   const d=plainMath(),idle=structuredClone(s),typed=r.fns.filter(q=>q.s),shown=typed.filter(q=>q.on);idleMath(idle);
+   const other=r.tab?!same(typed.map(q=>q.s),firstMath)&&typed.length||r.ink.length:!same({...r.mat,step:0},d.mat);
+   return [other&&['Upisi na kartici „'+(r.tab?'Graf':'Matrice i sustavi')+'”',c=>{const {mat,...graph}=plainMath();if(r.tab)Object.assign(c.racun,graph);else c.racun.mat=mat;}],
+    !same(idle,s)&&['Upisi u poljima koja slika ne koristi',idleMath],
+    !r.tab&&(!r.names&&typed.length||shown.length<typed.length||shown.length>5)&&['Izrazi koji nisu ispisani na slici'+named(typed.filter(q=>!r.names||!q.on).map(q=>q.s))]];
+  },
+  beams:s=>s.show===6
+   ?[s.nodes.length&&['Nosač i opterećenja (na slici je samo presjek)',c=>{c.nodes=[];c.members=[];c.loads=[];}]]
+   :[!same(s.section,plainSection())&&['Presjek i njegove sile',c=>{c.section=plainSection();}],
+    s.members.length&&['Nazivi i svojstva presjeka štapova'+named([...new Set(s.members.map(m=>m.n))])]],
+  economy:()=>['Upisani iznosi za svaki mjesec: količina, cijena i troškovi'],
+  tech:s=>[s.mask!==7&&['Skriveni dijelovi sklopa'+named(['Osovina','Čahura','Prsten'].filter((_,i)=>!(s.mask&1<<i)))]],
+  // Floors keep their place, because the caption and the stairs depend on it; the furniture and finishes of the others go.
+  arch:s=>{
+   const bare={window:1900,wall:0,finish:0,seats:[]},rest=s.levels.filter((l,i)=>i!==s.level&&!same(l,bare));
+   return [(s.single||s.inside)&&rest.length&&['Još '+many(rest.length,'etaža','etaže','etaža')+' s namještajem',s.inside?undefined:c=>{c.levels=c.levels.map((l,i)=>i===c.level?l:structuredClone(bare));}]];
+  }
+ };
  // Studios whose dialog is gone: a record of this kind opens converted in Pro10 and keeps an ordinary export.
  const migrated=new Set(Object.keys(converters));
  // Only these three offer the export for an open Pro10 frame in the note menu (as they did before); the other studios have
@@ -187,6 +250,9 @@ const Studiji=(()=>{
   hasExporter:id=>exporters.has(id),
   exportState:(id,state)=>exporters.get(id)(state),
   convert:(kind,m)=>converters[kind]?.(m),
+  // [{text,cut}] for a studio state. An old record of code or film is only described: it is never rewritten.
+  hidden:(id,state)=>(state?hidden[id]?.(state)||[]:[]).filter(Boolean).map(q=>typeof q==='string'?{text:q}:{text:q[0],cut:q[1]}),
+  hiddenIn:m=>m?.kind==='pro10'?Studiji.hidden(m.mode,m.state):['code','cinema'].includes(m?.kind)?Studiji.hidden(m.kind,converters[m.kind](m)).map(({text})=>({text})):[],
   // Export of a legacy record: converted to the current state, then the single exporter of that studio.
   // The exporter belongs to a studio script that loads on demand (P-017): when it is not registered yet the group loads first, then the export runs (true means exported or started).
   exportLegacy:(kind,m)=>{
