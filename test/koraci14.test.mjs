@@ -25,6 +25,36 @@ test('SymPy: nijedan ispravan korak nije proglašen pogrešnim ni pogrešan ispr
   assert.ok(open.length <= rows.length * .01, `previše neprovjerenih: ${open.length}\n${open.slice(0, 10).join('\n')}`);
 });
 
+test('drugi generator: sudac je SymPy, a razredi su mjesta koja prvi nije pokrio', () => {
+  const wrong = [], open = {}, all = {};
+  for (const [name, kind, task, lines, first, given] of read('koraci14-drugi.json')) {
+    const s = states(check(kind, task, lines, given)), end = first < 0 ? lines.length : first;
+    if (s.startsWith('TASK') || s.slice(0, end).includes('b') || s[first] === 'o') wrong.push([name, kind, task, lines.join(' / '), given, s, first].join(' | '));
+    all[name] = (all[name] || 0) + 1; if (s.slice(0, end).includes('u')) open[name] = (open[name] || 0) + 1;
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(Object.keys(all).length === 12 && Object.values(all).every((n) => n >= 40));
+  for (const [k, n] of Object.entries(open)) assert.ok(n <= all[k] * .05, `${k}: ${n} neprovjerenih ispravnih`);
+});
+
+test('neovisna provjera: nijedan njezin primjer nema krivu presudu', () => {
+  const wrong = [];
+  for (const [kind, task, lines, truth, given] of read('koraci14-qa.json')) {
+    const s = states(check(kind, task, lines, given)).at(-1);
+    if (s === (truth ? 'b' : 'o')) wrong.push([kind, task, lines.join(' / '), given, s].join(' | '));
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('znak : u školskom zapisu mijenja samo provjeru postupka, a graf ga i dalje čita kao /', () => {
+  const v = (s, o) => I.compile(I.parse(s, o))({ x: 3 });
+  assert.equal(v('6:2/3'), 1); assert.equal(v('6:2/3', { colon: true }), 9);
+  assert.equal(v('3/4 : 1/2'), 3 / 8); assert.equal(v('3/4 : 1/2', { colon: true }), 1.5);
+  assert.equal(v('12:x', { colon: true }), 4);
+  assert.throws(() => I.parse('x/2 : x/4', { colon: true }), /dva načina/);
+  assert.doesNotThrow(() => I.parse('x/2 : x/4'));
+});
+
 test('ručno pisani postupci: presuda za svaki redak', () => {
   const bad = [];
   for (const [kind, task, lines, expected, given] of read('koraci14-rucno.json')) {
@@ -51,7 +81,9 @@ test('izgubljena i dodana rješenja, domena i slučajevi', () => {
   assert.ok(lost.spoils, 'protuprimjer otkriva rješenje, pa ga sučelje skriva');
   const sq = check('jednadzba', '√(x+3)=x+1', ['x+3=(x+1)^2', 'x=1 ili x=-2']);
   assert.match(sq.lines[0].warn[0], /x = −2/);
-  assert.match(sq.final, /ne zadovoljava zadatak/);
+  assert.equal(sq.lines[1].state, 'bad', 'mogućnost dobivena kvadriranjem nije konačno rješenje');
+  assert.match(sq.lines[1].counter, /x = −2/);
+  assert.equal(states(check('jednadzba', '√(x+3)=x+1', ['x+3=(x+1)^2', 'x=1 ili x=-2', 'x=1'])), 'ooo', 'provjera koja slijedi zadržava upozorenje');
   assert.match(check('izraz', '(x^2-4)/(x-2)', 'x+2').lines[0].warn[0], /x ≠ 2/);
   assert.match(check('neodredeni', '∫ 1/x dx', 'ln x+C').lines[0].warn[0], /Područje definicije/);
   assert.match(check('neodredeni', '∫ 2x dx', 'x^2').lines[0].warn[0], /\+ C/);

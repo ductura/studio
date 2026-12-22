@@ -122,6 +122,10 @@
 #contents .orbitBtns11 button.hBtn11{background:#131619ba;min-height:34px;width:35px;padding:0;border:1px solid var(--white-14);color:#e1e2e4}
 #contents .orbitBtns11 button .ic{width:16px;height:16px}
 #contents .orbitBtns11 button:hover{background:#393d41}
+.alati11{display:grid;gap:10px;margin-top:20px;justify-items:start}
+.alati11 h3{margin:0;font-size:18px}
+#contents .alati11 .hBtn11{display:flex;flex-wrap:wrap;gap:4px 10px;text-align:left;height:auto;padding:9px 16px}
+.alat11{flex-basis:100%;font-size:14px;color:var(--c-b9babc)}
 .cardsHead11{margin:32px 0 16px;justify-content:space-between}
 .cardsHead11 h3,#dialog h3.hGroup11{margin:0;font-size:21px;font-weight:600;letter-spacing:-.035em}
 .cardsToggle11{gap:3px}

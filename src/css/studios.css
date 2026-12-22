@@ -993,6 +993,13 @@
 #contents .mat14verdict p.mat14warn{color:var(--gold)}
 #contents .mat14verdict .f10row:empty{display:none}
 #contents .mat14mark{display:inline-block;width:1.3em;font-weight:700}
+/* Redak s nazivom koraka uvijek je visok jednako, a pomak stranice ne veže se uz dijelove ispod postupka (P-090). */
+#dialog[data-page=pro10] #contents:has(.mat14work) .proInfo10>span{flex:1 0 100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dialog[data-page=pro10] #contents:has(.mat14work) .proLeft10>*{overflow-anchor:none}
+#contents .mat14kinds{display:grid;gap:12px;min-width:0}
+#contents .mat14work .mat14keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));overflow:visible;padding:0}
+#contents .mat14work .mat14keys button{padding:0 2px}
+#contents .mat14work h3{margin:0;font-size:18px}
 #contents button.mat14main{color:var(--gold);border-color:var(--gold-66);font-weight:600}
 @media(pointer:coarse){#contents .mat14 button,#contents .mat14 select{min-height:44px}}
 @media(max-width:735px) and (orientation:portrait){

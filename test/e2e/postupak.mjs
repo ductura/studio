@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// "Moj postupak" u studiju Matematika: unos redaka, presude, upute po razinama, tipkovnica i dodir, bez mreže.
+// "Gdje sam pogriješio?" (Moj postupak) u studiju Matematika: unos redaka, presude, upute po razinama, tipkovnica i dodir, bez mreže.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/postupak.mjs (PREGLEDNIK=webkit ili firefox za drugi motor)
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { launch } from './preglednik.mjs';
+import { launch, PREGLEDNIK } from './preglednik.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const browser = await launch();
@@ -106,6 +106,56 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   await press(button('Graf')); await page.getByRole('textbox', { name: 'Izraz f', exact: true }).waitFor();
   await press(button('Moj postupak')); await line(3).waitFor(); assert.equal(await line(3).inputValue(), '14/3');
   assert.deepEqual(requests, [], 'nema mrežnih zahtjeva');
+  await page.close();
+}
+// put studenta na mobitelu, od početne stranice: pretraga nalazi alat, prvi dodir na „Provjeri postupak” radi i kad je polje još u žarištu
+// (gumb se pri izlasku iz polja ne smije pomaknuti), svi su znakovi na zaslonu, a ništa se ne ponavlja i nije odrezano
+const phone = PREGLEDNIK === 'firefox' ? {} : { isMobile: true };
+for (const [width, height, touch] of [[320, 640, true], [390, 844, true], [667, 280, true], [844, 390, true], [1280, 800, false]]) {
+  const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch ? phone : {}) })).newPage();
+  page.on('pageerror', (e) => errors.push(width + ': ' + e.stack));
+  await page.goto(pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href);
+  await page.waitForFunction(() => typeof home11 === 'function' && typeof startPro10 === 'function');
+  const press = (l) => (touch ? l.tap() : l.click()), line = (n) => page.getByRole('textbox', { name: 'Redak ' + n, exact: true }), task = page.getByRole('textbox', { name: 'Zadatak' });
+  const result = () => page.waitForFunction(() => { const t = document.querySelector('.mat14work [role=status]').innerText; return t && !/Provjeravam|ponovno/.test(t); });
+  await page.evaluate(() => home11());
+  const find = page.getByLabel('Pretraži projekte'), tool = page.getByRole('button', { name: 'Gdje sam pogriješio?', exact: true });
+  for (const word of ['pogriješio', 'postupak', 'provjera']) { await find.fill(word); await tool.waitFor(); }
+  await find.fill('vektor'); assert.equal(await tool.count(), 0);
+  await find.fill('pogriješio'); await press(tool); await task.waitFor();
+  assert.ok(await page.getByRole('heading', { name: 'Gdje sam pogriješio?' }).isVisible(), 'naziv je na zaslonu');
+
+  await press(task); await page.keyboard.type('5x - 3 = 2x + 9'); await press(line(1)); await page.keyboard.type('5x + 2x = 9 + 3');
+  const main = page.locator('.mat14main'), top = () => main.evaluate((e) => e.getBoundingClientRect().y);
+  for (const more of [false, true]) {
+    if (more) { await press(line(1)); await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('7x = 12'); await page.keyboard.press('Enter'); await page.keyboard.type('x = 12/7'); }
+    for (const block of ['center', 'end']) {
+      await line(1).evaluate((e) => e.focus()); await page.keyboard.press('End'); await page.keyboard.type(' ');
+      await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block);
+      const y = await top(); await page.evaluate(() => { document.activeElement.blur(); document.body.offsetHeight; }); await page.waitForTimeout(60);
+      assert.ok(Math.abs((await top()) - y) < 1, `${width}: gumb se pri izlasku iz polja pomaknuo za ${(await top()) - y}`);
+      await line(1).evaluate((e) => e.focus({ preventScroll: true })); await page.keyboard.type(' '); await main.evaluate((e, b) => e.scrollIntoView({ block: b }), block);
+      // jedan dodir na mjesto na kojem gumb jest, bez ponavljanja i pomicanja koje radi Playwright
+      const r = await main.boundingBox(); await (touch ? page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2) : page.mouse.click(r.x + r.width / 2, r.y + r.height / 2));
+      await result(); assert.match(await page.locator('.mat14work [role=status]').innerText(), /Prvi redak koji ne slijedi je 1\. redak/, `${width}: prvi dodir`);
+    }
+  }
+  assert.equal(await page.evaluate(() => doc.name), 'Moj postupak', 'spremljeni rad ima naziv');
+
+  // interval s tipkovnice i znakovi
+  await task.fill('2x > 6'); await line(1).fill('x > 3'); await line(2).fill('x ∈ <3, ∞>'); await line(3).fill('x ∈ '); await press(page.getByRole('button', { name: '⟨ ⟩', exact: true }));
+  await page.keyboard.type('3; '); await press(page.getByRole('button', { name: '∞', exact: true })); assert.equal(await line(3).inputValue(), 'x ∈ ⟨3; ∞⟩');
+  await press(main); await result();
+  assert.match(await page.locator('.mat14work [role=status]').innerText(), /Svi koraci slijede/);
+  assert.doesNotMatch(await page.locator('.mat14lines').innerText(), /Slijedi\W+Slijedi/, 'riječ se ne ponavlja');
+  const seen = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth, keys = [...document.querySelectorAll('.mat14work .mat14keys button')];
+    const s = [...document.querySelectorAll('.mat14work select')].map((e) => { const c = document.createElement('canvas').getContext('2d'), q = getComputedStyle(e); c.font = q.font; return Math.max(...[...e.options].map((o) => c.measureText(o.text).width)) + parseFloat(q.paddingLeft) + parseFloat(q.paddingRight) - e.clientWidth; });
+    return { keys: keys.length, off: keys.filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > w || r.width < 40 || r.height < 40; }).map((b) => b.textContent), cut: s.filter((d) => d > 0), wide: document.getElementById('dialog').scrollWidth - document.getElementById('dialog').clientWidth };
+  });
+  assert.deepEqual(seen, { keys: 20, off: [], cut: [], wide: 0 }, `${width}: znakovi i popisi`);
+  if (process.env.SNIMKE) for (const [i, sel] of ['.mat14work h3', '.mat14lines', '.mat14keys'].entries()) { await page.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: join(process.env.SNIMKE, `upis-${width}-${i}.png`) }); }
+  if (process.env.SNIMKE) { await page.evaluate(() => home11()); await find.fill('provjera'); await page.screenshot({ path: join(process.env.SNIMKE, `trazi-${width}.png`) }); }
   await page.close();
 }
 await browser.close();

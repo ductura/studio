@@ -367,6 +367,11 @@ function home11(page=desk11.view,filter=desk11.filter){
      hb11(row,'Odaberi studio','studios',studios,'quiet11');
      Bilj13.offerTransfer(none);
    }
+   const found=term.length>2?ALATI11.filter(a=>Versions.fold(a.words).split(' ').some(w=>w.startsWith(term))||Versions.fold(a.name).includes(term)):[];
+   if(found.length){
+     const box=el('section','',container,'alati11');el('h3','Alati',box);
+     for(const a of found){const b=hb11(box,a.name,'studios',a.open,'quiet11'),t=el('small',a.about,b);t.className='alat11';}
+   }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
    }
@@ -423,6 +428,9 @@ function home11(page=desk11.view,filter=desk11.filter){
  find.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();find.value='';desk11.word='';populate();}};
  rebuild();
 }
+// Parts of studios that a name of a project does not mention, found by the search on the start page
+const ALATI11=[{name:'Gdje sam pogriješio?',about:'Matematika: provjera tvog postupka redak po redak',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak matematika',
+ open:()=>startPro10('math',{label:'Gdje sam pogriješio?',edit:s=>{s.racun.tab=2;s.racun.steps=Racun14.working();}})}];
 function project11(d=doc){
  if(!d||d===sample)return home11('all');
  const root=modal('Projekt','project11'),path=el('div','',root,'hPath11');

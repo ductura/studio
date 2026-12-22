@@ -17,7 +17,7 @@ const HELP={
 // Invented workings with one mistake each
 const EXAMPLES=[['Linearna jednadžba','jednadzba','5x − 3 = 2x + 9',['5x + 2x = 9 + 3','7x = 12','x = 12/7']],['Kvadratna jednadžba','jednadzba','x^2 = 6x',['x = 6']],['Kvadrat zbroja','izraz','(x+3)^2 − 9',['x^2 + 9 − 9','x^2']],
  ['Derivacija složene funkcije','derivacija','(3x + 1)^5',['5(3x + 1)^4']],['Određeni integral','odredeni','∫_1^3 (x^2 − 1) dx',['[x^3/3 − x]_1^3','(9 − 3) − 1/3 − 1','14/3']],['Eliminacija','matrica','1 2 | 5; 3 4 | 6',['1 2 | 5; 0 −2 | 9']]];
-const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['|x|','||'],['±','±'],['≤','≤'],['≥','≥'],['≠','≠'],['∈','∈'],['ili',' ili '],[';','; '],['π','π'],['∞','∞'],['→','→'],['∫','∫ '],['lim','lim ']];
+const KEYS=[['x²','²'],['xⁿ','^'],['√','√('],['a/b','/'],['( )','()'],['|x|','||'],['±','±'],['≤','≤'],['≥','≥'],['≠','≠'],['∈','∈'],['⟨ ⟩','⟨⟩'],['∪',' ∪ '],['ili',' ili '],[';','; '],['π','π'],['∞','∞'],['→','→'],['∫','∫ '],['lim','lim ']];
 const MARK={ok:['✓','Slijedi'],bad:['✗','Ne slijedi'],unknown:['?','Ne može se provjeriti']};
 function mount(ui){
  const {r,panel,input,labelled,say,select,action,save,formula,keys,report}=ui,w=r.steps;
@@ -32,8 +32,9 @@ function mount(ui){
  function build(){
   turn++;panel.querySelector('.mat14work')?.remove();out=null;shown=[];
   const box=el('div','',panel,'mat14work');
+  el('h3','Gdje sam pogriješio?',box);
   say(box,'Upiši zadatak i svoj postupak, svaki korak u svoj redak. Studio računom pokazuje prvi redak koji ne slijedi iz prethodnog. Ne ocjenjuje i ništa ne šalje. Upisani reci spremaju se u rad, a rezultat provjere ne.','mat14hint');
-  const top=el('div','',box,'f10row mat14add');
+  const top=el('div','',box,'mat14kinds');
   select('Vrsta zadatka',K.KINDS.map(q=>q[1]),w.kind,v=>{w.kind=v;save('Vrsta zadatka');rebuild();},top);
   select('Primjer s pogreškom',['Odaberi',...EXAMPLES.map(q=>q[0])],0,v=>{if(!v)return;const [,k,t,l]=EXAMPLES[v-1];w.kind=K.KINDS.findIndex(q=>q[0]===k);w.task=t;w.given='';w.lines=[...l];save('Dodan primjer');rebuild();},top);
   const [hint,help]=HELP[kind()],task=labelled(box,'Zadatak',w.task,v=>{w.task=v;preview(see,v);stale(0);},K.CHARS);task.placeholder='npr. '+hint;
@@ -57,7 +58,8 @@ function mount(ui){
   keys(box,KEYS);
   const bar=el('div','',box,'f10row mat14add');
   const plus=action(bar,'Dodaj redak',()=>add(w.lines.length));plus.disabled=w.lines.length>=K.LINES;
-  action(bar,'Provjeri postupak',check).classList.add('mat14main');
+  // the field keeps the focus until the click has arrived: saving on leaving a field must not move the button under the finger
+  const go=action(bar,'Provjeri postupak',()=>{go.focus({preventScroll:true});check();});go.classList.add('mat14main');go.onpointerdown=e=>e.preventDefault();
   lead=el('div','',box,'mat14result');lead.setAttribute('role','status');
   say(box,help,'mat14hint');
  }
@@ -81,9 +83,11 @@ function mount(ui){
  }
  function verdict(box,l,i){
   const [mark,word]=MARK[l.state];box.dataset.state=l.state;
-  const p=el('p','',box);const m=el('span',mark,p,'mat14mark');m.setAttribute('aria-hidden','true');el('strong',word+'. ',p);
-  if(l.later){p.append('I u ovom retku postoji korak koji ne slijedi. Riješi najprije '+(out.first+1)+'. redak.');return;}
-  p.append(l.after?'Korak slijedi iz prethodnog retka, ali raniji redak ne slijedi.':l.text.replace(/^Slijedi(?:: (.)|, (.)|\. ?)/,(_,a,b)=>(a||b||'').toUpperCase()));
+  const p=el('p','',box);const m=el('span',mark,p,'mat14mark');m.setAttribute('aria-hidden','true');el('strong',word,p);
+  if(l.later){p.append('. I u ovom retku postoji korak koji ne slijedi. Riješi najprije '+(out.first+1)+'. redak.');return;}
+  // the word stands once: "Slijedi iz prethodnog retka.", not "Slijedi. Slijedi iz prethodnog retka."
+  const said=l.after?'Slijedi iz prethodnog retka, ali raniji redak ne slijedi.':l.text;
+  p.append(said.startsWith(word)?said.slice(word.length):'. '+said);
   if(l.back)say(box,'Ovdje se postupak vraća na ispravan put.');
   if(l.proof)say(box,l.proof,'mat14proof');
   for(const t of l.warn||[])say(box,t,'mat14warn');
