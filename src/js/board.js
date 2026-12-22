@@ -214,9 +214,13 @@ const Board=(()=>{
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
-async function warmBoard(list){
+// Pictures that could not be decoded; only a view shows their place, everything else is told.
+const brokenPictures=new Set();
+async function warmBoard(list,view=false){
  for(const e of list)if(e.op==='add'&&['image','studio'].includes(e.item?.kind)&&e.item.src&&!imageCache7.has(e.item.src)){
-   const img=new Image();img.src=e.item.src;await img.decode();if(img.width>2400||img.height>2400)throw Error('image');
+   const img=new Image();img.src=e.item.src;
+   try{await img.decode();if(img.width>2400||img.height>2400)throw Error('image');}
+   catch(error){if(!view)throw error;brokenPictures.add(e.item.src);continue;}
    if(imageCache7.size>150){const current=new Set(list.map(e=>e.item?.src));for(const key of imageCache7.keys())if(!current.has(key))imageCache7.delete(key);}
    imageCache7.set(e.item.src,img);
  }
@@ -243,6 +247,10 @@ function drawBoard(c,items,focus,zoom,partial=null){
        c.fillStyle='#f1eee8';c.fillText(p.label,p.at[0],p.at[1]);
      }
    }else if(imageCache7.has(p.src))c.drawImage(imageCache7.get(p.src),x,y,p.w,p.h);
+   else if(brokenPictures.has(p.src)){
+     c.fillStyle='#2a2d30';c.fillRect(x,y,p.w,p.h);c.fillStyle='#c9c4b8';c.textAlign='center';c.textBaseline='middle';
+     c.font=Math.max(12,Math.min(24,p.w/14))+'px Georgia, serif';c.fillText('Slika se ne može prikazati',0,0,p.w-10);
+   }
    if(focus===id){
      c.lineWidth=1.5/(p.k*zoom);c.strokeStyle='#e3c18b';c.strokeRect(x-4,y-4,p.w+8,p.h+8);
      c.fillStyle='#ffdc99';for(const a of [-1,1])for(const b of [-1,1]){c.beginPath();c.arc(a*(x-4),b*(y-4),4/(p.k*zoom),0,Math.PI*2);c.fill();}

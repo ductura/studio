@@ -49,7 +49,31 @@ assert.match(await page.evaluate(() => doc.board[0].item.src.slice(0, 22)), /^da
 // Puna bilješka: poruka to kaže prije nego student odabere sliku.
 await page.evaluate(() => { doc.body = '<p>' + 'x'.repeat(1900000) + '</p>'; const one = doc.board[0].item.src; for (let i = 0; i < 21; i++) doc.board.push({ id: 'p' + i, op: 'add', at: Date.now(), item: { ...doc.board[0].item, src: one + 'A'.repeat(2000000) } }); });
 await add(); await add().catch(() => {});
-assert.match(await hint.innerText(), /više nema mjesta/);
+assert.match(await hint.innerText(), /više ne stane u kopiju/);
 assert.deepEqual(errors, []);
+// Prekinuta slika (dobar početak, ostatak odsječen): platno se svejedno otvori, na njezinu mjestu stoji poruka, a izvoz je ne prešuti.
+{
+  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(), errs = [];
+  p.setDefaultTimeout(20000); p.on('pageerror', (e) => errs.push(String(e)));
+  await p.goto(file + '?prikaz=plan'); await waitStorage(p);
+  await p.evaluate(async () => {
+    if (dialog.open) close();
+    const c = document.createElement('canvas'); c.width = 200; c.height = 150; c.getContext('2d').fillRect(0, 0, 200, 150);
+    const d = newDoc(false); d.name = 'Prekinuta';
+    d.board = ['image/png', 'image/jpeg'].map((type, i) => ({ id: 'f' + i, op: 'add', at: Date.now(), item: { src: c.toDataURL(type).slice(0, type === 'image/png' ? 60 : 40), kind: 'image', x: i * 220, y: 0, r: 0, k: 1, w: 200, h: 150 } }));
+    useDoc(d, 'ink'); storeDoc(d); while (pending.has(d.id)) await new Promise((r) => setTimeout(r, 20));
+  });
+  await p.reload(); await waitStorage(p);
+  await p.evaluate(async () => { const d = [...docs.values()].find((q) => q.name === 'Prekinuta'); useDoc(d, 'ink'); await boardOpen(false); });
+  await p.locator('#dialog').getByRole('button', { name: 'Dodaj', exact: false }).first().click();
+  await p.locator('.boardPanel [data-mjesto]').waitFor();
+  assert.equal(await p.evaluate(async () => { try { await warmBoard(doc.board); return 'prošlo'; } catch { return 'javljeno'; } }), 'javljeno', 'izvoz i uvoz i dalje vide da slika ne valja');
+  // I pregled na polici i u portfelju crta takvu bilješku bez neuhvaćene pogreške.
+  await p.evaluate(() => { close(); refreshShelf?.(); portfolio(); });
+  await p.waitForTimeout(800);
+  assert.deepEqual(errs, []);
+  console.log('slike-citanje: prekinuta slika ne ruši platno');
+  await p.context().close();
+}
 await browser.close();
 console.log('slike-citanje: JPEG se čita, piše se PNG, broj fotografija je vidljiv');

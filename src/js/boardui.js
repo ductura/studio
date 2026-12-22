@@ -81,11 +81,11 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    button(head,'Zatvori alat','close',()=>p.remove(),'iconOnly');return p;
  }
  // A note with pictures has to fit into its copy. Said before the student picks a photo, not after.
- const ROOM=43000000,PHOTO=2600000;
+ const ROOM=43000000,COPY=39500000,PHOTO=2600000;
  function photosLeft(){
    const own=log.filter(e=>e.op==='add'&&e.item?.kind==='image'&&e.item.src),per=own.length?own.reduce((n,e)=>n+e.item.src.length,0)/own.length:PHOTO;
-   const n=Math.max(0,Math.floor((ROOM-new Blob([JSON.stringify(payload(d))]).size)/per)),few=n%10>=2&&n%10<=4&&(n%100<12||n%100>14);
-   return n?(few?'Stanu':'Stane')+' još otprilike '+n+' '+(few?'fotografije':'fotografija')+'.':'Za novu fotografiju u ovoj bilješci više nema mjesta.';
+   const n=Math.max(0,Math.floor((COPY-new Blob([JSON.stringify(payload(d))]).size)/per)),few=n%10>=2&&n%10<=4&&(n%100<12||n%100>14);
+   return n?(few?'Stanu':'Stane')+' još otprilike '+n+' '+(few?'fotografije':'fotografija')+'.':'S novom fotografijom ova bilješka više ne stane u kopiju cijele bilježnice.';
  }
  function addMenu(){
    const p=panelBox('Dodaj na platno');
@@ -655,7 +655,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  const cleanup=()=>{if(active()){dialog.addEventListener('close',cleanup,{once:true});return;}cancelAnimationFrame(raf);cancelAnimationFrame(moveFrame);obs.disconnect();};
  dialog.addEventListener('close',cleanup,{once:true});
 
- await warmBoard(log);
+ await warmBoard(log,true);
  if(!active())return;
  obs.observe(stage);layout(true);switchMode('select');focus=selectId;page=Infinity;updateLane();layout(true);
 }

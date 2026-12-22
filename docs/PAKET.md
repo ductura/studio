@@ -102,6 +102,13 @@ Studio u paket stavlja samo blokove koje je student označio. Nema imena student
 | `blocks[].history`, `historyHash` | `history/<id>.json` i njegov SHA-256, ili oba `null` |
 | `packageHash` | SHA-256 kanonskog manifesta bez ovog polja |
 
+Studio smije početi pisati JPEG tek kad vrijedi sve od sljedećeg:
+
+1. EXIF (i mjesto snimanja) uklanja se pri zapisu i pri izvozu.
+2. Pri učitavanju postoji provjera novije inačice. Danas je nema, pa starija aplikacija rad s JPEG-om stavlja u karantenu umjesto da kaže da treba noviju inačicu.
+3. Čitač u Ducturi prihvaća `image/jpeg`.
+4. Postoje testovi s CMYK, progresivnim i vrlo velikim slikama.
+
 Svi otisci su SHA-256, zapisani malim heksadecimalnim slovima.
 
 ## Kanonski JSON
