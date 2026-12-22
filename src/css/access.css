@@ -161,7 +161,15 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  /* Ladica: reci jedan iznad drugoga od dna: reprodukcija, stanje i studiji, skice i papir, a u Oboje i tekst. */
  body.ladica13 #app footer#player{bottom:var(--dno);height:var(--player);padding:0 calc(12px + var(--sr)) 0 calc(8px + var(--sl))}
  body.ladica13 #app :is(footer#player,#sketchBar,#statusLine){background:var(--base)}
+ /* Ladica je uvijek tamna, i kad je papir svijetao. */
+ body.ladica13 #app #statusLine{color:var(--c-a9aaaf)}
+ body.ladica13 #app #board7{color:var(--text)}
+ body.ladica13 #app :is(#studios,#insertSheet){color:var(--gold)}
  body.ladica13 #app .trackText{display:none}
+ /* Popis studija: pomiče se cijeli prozor, jer karticama na najnižem zaslonu ne ostane mjesta. */
+ #dialog[data-page=studios]{overflow-y:auto}
+ #dialog[data-page=studios] #contents{display:block}
+ #dialog[data-page=studios] #contents .studioCards{max-height:none;overflow:visible;margin:8px 0}
  body.ladica13 #app #journeySmall{display:flex}
  body.ladica13 #app[data-view] #statusLine{bottom:calc(var(--dno) + var(--player));height:var(--hit);min-height:0;padding:0 calc(12px + var(--sr)) 0 calc(12px + var(--sl));border-top:1px solid var(--border)}
  body.ladica13 #app[data-view] #sketchBar:not([hidden]){bottom:calc(var(--dno) + var(--player) + var(--hit));height:var(--hit);min-height:0;justify-content:flex-start;padding:0 calc(16px + 2*var(--hit) + var(--sr)) 0 calc(6px + var(--sl));color:var(--text);border-top:1px solid var(--border)}
@@ -180,6 +188,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] #close{margin:0;background:none}
  #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((100dvh - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
  #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:0;flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
+ /* Studio otvoren iz drugog prozora ima i Natrag: ovdje je samo ikona, a naredbe studija počinju iza nje. */
+ #dialog[data-page=pro10] .back13{justify-content:center;width:var(--hit);height:var(--hit);padding:0}
+ #dialog[data-page=pro10] .back13 span{display:none}
+ #dialog[data-page=pro10]:has(.back13:not([hidden])) .proTop10{padding-left:calc(var(--hit) + 4px)}
  #dialog[data-page=pro10] .proName10{flex:0 1 auto}
  #dialog[data-page=pro10] .proName10 strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  #dialog[data-page=pro10] .proButtons10{flex:none;flex-wrap:nowrap;gap:4px}
