@@ -1,0 +1,34 @@
+# Temporary: investigation of the WebKit page crash in trake.mjs. Removed when done.
+name: istraga
+on:
+  push: { branches: [claude/admiring-edison-0sgkqj] }
+permissions:
+  contents: read
+jobs:
+  istraga:
+    name: istraga (${{ matrix.variant }} ${{ matrix.n }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, fresh, cinema, only844]
+        n: [1, 2]
+    env:
+      PREGLEDNIK: webkit
+      VARIANT: ${{ matrix.variant }}
+      MINUTES: "15"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps "$PREGLEDNIK"
+      - run: sudo apt-get install -y --no-install-recommends gdb
+      - run: npm run build
+      - run: |
+          mkdir -p /tmp/cores && chmod 1777 /tmp/cores
+          sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
+          ulimit -c unlimited
+          node test/istraga/istraga.mjs
