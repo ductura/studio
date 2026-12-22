@@ -215,8 +215,10 @@ function editProject11(d=null){
    course.oninput=()=>{if(!touched)space.value=suggest7(course.value)||'both';};
  }
  const typed={name,course,folder,tags:tagsField},first=Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value]));
- const key=Nacrt.key(d,'projekt'),kept=Nacrt.read(key);
- const keep=()=>{const changed=Object.entries(typed).some(([k,f])=>f.value!==first[k]);if(changed&&d)Nacrt.hold(d);Nacrt.write(key,changed?Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value])):null);};
+ const key=Nacrt.key(d,'projekt');let kept=Nacrt.read(key);
+ // Nacrt pamti vrijednosti preko kojih je tipkan. Ako su se u međuvremenu promijenile, noviji zapis vrijedi i nacrt otpada.
+ if(kept&&d&&JSON.stringify(kept.base)!==JSON.stringify(first)){Nacrt.write(key,null);kept=null;}
+ const keep=()=>{const changed=Object.entries(typed).some(([k,f])=>f.value!==first[k]);if(changed&&d)Nacrt.hold(d);Nacrt.write(key,changed?{base:first,...Object.fromEntries(Object.entries(typed).map(([k,f])=>[k,f.value]))}:null);};
  for(const f of Object.values(typed))f.addEventListener('input',keep);
  if(kept){
    const discard=()=>{Nacrt.write(key,null);for(const [k,f] of Object.entries(typed))f.value=first[k];};

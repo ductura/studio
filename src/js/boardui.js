@@ -62,8 +62,11 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  button(top,'Izvezi','export',()=>output(),'end7');
  function promptBox(name,value,done){
    const panel=panelBox(name);const t=el('textarea','',panel);t.placeholder=name;t.setAttribute('aria-label',name);t.value=value;t.maxLength=1000;
-   const key=Nacrt.key(d,name+(value?'.'+focus:'')),kept=Nacrt.read(key);
-   t.oninput=()=>{const changed=t.value!==value;if(changed)Nacrt.hold(d);Nacrt.write(key,changed?t.value:null);};
+   const key=Nacrt.key(d,name+(value?'.'+focus:''));let kept=Nacrt.read(key);
+   // Tekst objekta promijenjen nakon nacrta: noviji vrijedi.
+   if(kept&&kept.base!==value){Nacrt.write(key,null);kept=null;}
+   kept=kept?.text;
+   t.oninput=()=>{const changed=t.value!==value;if(changed)Nacrt.hold(d);Nacrt.write(key,changed?{base:value,text:t.value}:null);};
    if(typeof kept==='string'){t.value=kept.slice(0,t.maxLength);Nacrt.told(panel,()=>{Nacrt.write(key,null);t.value=value;});}
    btn('Spremi',()=>{if(!t.value.trim())return;Nacrt.write(key,null);t.blur();panel.remove();done(t.value.trim());},'primary',panel);t.focus();
  }

@@ -172,6 +172,34 @@ try {
     assert.equal(await page.getByLabel('Naziv projekta').inputValue(), 'druga', 'not applied by itself');
     await holder.close();
 
+    // A draft typed over a value that has changed since is dropped, not offered and never saved over the newer one.
+    await page.evaluate(() => { close(); Kuke.useDoc(newDoc(false), 'both'); doc.name = 'Prvi naziv'; storeDoc(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => editProject11(doc));
+    await page.getByLabel('Naziv projekta').fill('Stari nacrt naziva');
+    await page.evaluate(() => { close(); editItem(doc); });
+    await page.getByLabel('Naziv bilješke').fill('Noviji naziv');
+    await page.getByRole('button', { name: 'Spremi naziv' }).click();
+    await page.evaluate(() => { close(); editProject11(doc); });
+    assert.equal(await page.getByLabel('Naziv projekta').inputValue(), 'Noviji naziv');
+    assert.equal(await page.locator('.nacrt13').count(), 0);
+    // The same for the text of an object on the canvas.
+    await page.evaluate(() => { close(); boardOpen(); });
+    await page.locator('.boardTop button', { hasText: 'Tekst' }).click();
+    await page.locator('.boardPanel textarea').fill('Prvi tekst');
+    await page.locator('.boardPanel button', { hasText: 'Spremi' }).click();
+    await page.waitForTimeout(400);
+    const edit = async () => { await page.evaluate(() => { const [id] = [...Board.visible(doc.board).keys()]; boardOpen(false, false, id); }); await page.locator('.editBar').getByRole('button', { name: 'Uredi tekst' }).click(); };
+    await edit();
+    await page.locator('.boardPanel textarea').fill('Stari nacrt teksta');
+    await page.evaluate(() => { close(); const [id, item] = [...Board.visible(doc.board)][0]; doc.board.push({ id, op: 'edit', at: Date.now(), item: { ...item, text: 'Noviji tekst' } }); storeDoc(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => boardOpen());
+    await edit();
+    assert.equal(await page.locator('.boardPanel textarea').inputValue(), 'Noviji tekst');
+    assert.equal(await page.locator('.nacrt13').count(), 0);
+    await page.evaluate(() => close());
+
     // A full or blocked localStorage does not get in the way of typing.
     await page.evaluate(() => { close(); Kuke.useDoc(newDoc(false), 'both'); storeDoc(); Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
     await DIALOGS['board text'].open(page);
