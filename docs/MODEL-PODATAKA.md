@@ -10,10 +10,12 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | --- | --- | --- |
 | IndexedDB `ductura.skice.v1`, verzija 2 | skladište `pages`, ključ `id` | jedan projekt po retku, spremljen kroz `Compact11.pack` |
 | IndexedDB `ductura.skice.v1.recovery.v11` | skladišta `list`, `data`, `removed` | kontrolne kopije projekata (odjeljak 9) |
+| IndexedDB `ductura.skice.v1.zvuk`, verzija 1 | skladišta `snimke`, `dijelovi`, `komadi` | zvuk uz bilješke (odjeljak 9.1); u zapisu projekta nema traga o njemu |
 | localStorage `ductura.skice.v1` | id zadnjeg otvorenog projekta ili `sample` | nastavak rada |
 | localStorage `ductura.skice.v1.settings` | `{grid, light, shorten, input}` | postavke papira i unosa |
 | localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
+| localStorage `ductura.skice.v1.zvuk` | `1` | na uređaju je snimano, pa ljuska provjerava prekinute snimke; ako nedostaje, pri pokretanju se vraća kad baza zvuka postoji |
 | localStorage `ductura.skice.v1.traka14` | `1` | uputa o Safarijevoj traci na iPhoneu već je viđena |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
@@ -118,6 +120,17 @@ Primjer faze glazbe:
 
 `body` je HTML iz zatvorenog rječnika: `p div h1 h2 h3 b i u strong em ul ol li blockquote br` i oznaka slike `<span data-fig="N" contenteditable="false">&#8203;</span>` (N od 1 do 999.999, upućuje na skicu). Sve ostalo (skripte, slike, atributi, poveznice) odbija `Draft.safe`.
 
+Od P-088 rječnik ima i tri oznake s imenom iz zatvorenog popisa (`Draft.INKS`, `Draft.MARKERS`, `Draft.BOXES`); boja se nikad ne sprema kao CSS:
+
+| Oznaka | Imena |
+| --- | --- |
+| `<span data-ink="…">` boja teksta | `red`, `orange`, `green`, `blue`, `purple` |
+| `<mark data-mark="…">` marker | `yellow`, `green`, `blue`, `pink`, `orange` |
+| `<div data-box="…">` okvir, samo na vrhu bilješke, sadrži cijele odlomke | `definition`, `exam`, `example`, `note`, `question` |
+| `<table><tbody><tr>` s ćelijama `<th>` i `<td>` | bez atributa; na vrhu bilješke ili u okviru, svi redci iste duljine, u ćeliji samo tekst, oznake i `<br>`, zaglavlje je samo cijeli prvi redak |
+
+Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
+
 Izmjena `edits[i]`:
 
 | Polje | Opis |
@@ -129,6 +142,18 @@ Izmjena `edits[i]`:
 | `kind` | vrsta: `typing`, `example` i druge |
 
 Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače greška `content`). Ukupno dodanih znakova najviše 14.000.000, tekst u svakom trenutku najviše 2.000.000.
+
+### 4.1. Inačica rječnika i starija aplikacija
+
+`Draft.version(d)` je 14 ako tekst ili njegova povijest sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa i nikad se ne smanjuje. Povijest se čita i kad je broj već zapisan, jer oznaka dodana i maknuta između dva spremanja ostaje samo u njoj. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+
+| Gdje | Što radi inačica koja ne poznaje oznaku |
+| --- | --- |
+| Ista baza (vraćena stara inačica, stara kartica) | `_log13.v` je 13 ili 14 umjesto 1, pa `Pohrana13.assemble` baca prije otvaranja. Zapis ostaje netaknut u bazi i pojavljuje se u „Nečitljivi zapisi”; nova inačica ga opet otvara |
+| Šifrirana kopija jednog rada | zaglavlje ima verziju 2 ili 3, pa stara inačica javlja da je kopiju izradila novija inačica Studija |
+| Nešifrirana kopija, kopija cijele bilježnice, usklađivanje | `Draft.validate` odbija tekst; ništa se ne uvozi, ostali radovi iz bilježnice se uvoze |
+
+Bez oznake u `_log13` stara bi inačica rad prihvatila, a zatim bi pri otvaranju pala s tekstom drugog rada na zaslonu i mogla bi ga spremiti preko novoga. Novi elementi rječnika zato uvijek podižu `Draft.VERSION`, a `TOP8` u `devices.js` ide s njim.
 
 ## 5. Platno (`board[]`)
 
@@ -221,6 +246,22 @@ Katalog (`list`) i sadržaj (`data`) su odvojeni, da popis ne dekodira sve verzi
 | `size` | veličina u bajtovima |
 
 Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestane mjesta uklanjaju se najstarije (`Recovery11.eviction`). Brisanje projekta ostavlja zapis u `removed` samo s id-om, bez naziva i sadržaja. Vraćanje stvara novi projekt s `lineage11.label = 'Oporavak'`; izvornik se ne dira.
+
+### 9.1. Zvuk uz bilješke (`ZvukSpremnik`, P-089)
+
+Zvuk je u zasebnoj bazi iz tri razloga: baza radova ostaje verzija 3 i stari se radovi otvaraju bez promjene; pokretanje aplikacije čita cijelu bazu radova u memoriju, a predavanje od dva sata ima oko 45 MB; kontrolne kopije, paket, šifrirana kopija i prijenos nastaju iz zapisa projekta, pa zvuk ne mogu ni sadržavati ni udvostručiti.
+
+| Skladište | Ključ | Sadržaj |
+| --- | --- | --- |
+| `snimke` (indeks `note`) | `id` | `{id, note, name, at, state}`; `note` je id projekta, `state` je `snima`, `gotova` ili `prekinuta` |
+| `dijelovi` | `[rec, n]` | neprekinut odsječak: `{rec, n, start, sure, end, bytes, count, mime}` |
+| `komadi` | `[rec, part, n]` | `{rec, part, n, data}`, `data` je `ArrayBuffer` |
+
+`start`, `sure` i `end` su po satu uređaja, isto kao `at` poteza i izmjena. `end` je zadnji primljeni komad, a `sure` trenutak do kojeg su komadi stizali na vrijeme, dakle dokle veza sata i mjesta u zvuku sigurno vrijedi. Stanka, prekid mikrofona, skok sata i svakih 20 minuta počinju novi dio.
+
+Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Redak snimke provjerava se u istoj transakciji: ako ga je obrisala druga kartica, komad se ne upisuje, snimanje staje i traka to kaže. Dok jedna kartica snima, druga za tu snimku ne nudi brisanje ni izvoz. Pri pokretanju se brišu dijelovi i komadi bez retka snimke. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
+
+Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri slušanju i izvozu slaže datoteku s trajanjem i kazalom. Trajno brisanje projekta briše i njegov zvuk; snimke bez projekta ne brišu se same.
 
 ## 10. Lokalni zapis pogrešaka
 

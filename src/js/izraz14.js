@@ -3,7 +3,7 @@
 // derivative, Taylor series and output as LaTeX or text. Pure functions, no DOM.
 //  raw tree   what the student typed; graphs and values always use it, so holes and the domain are never simplified away
 //  symbolic   canonical n-ary sums and products with exact rational coefficients; used for derivatives and series
-const Izraz14=(()=>{
+const Izraz14Core=()=>{ // its text also runs in the worker (radnik14.js), so it uses no other global than the cores before it
 // ---------- parser ----------
 const FN={sin:['sin'],cos:['cos'],tan:['tan','tg'],cot:['cot','ctg','cotg'],sec:['sec'],csc:['csc','cosec'],
  asin:['asin','arcsin'],acos:['acos','arccos'],atan:['atan','arctan','arctg'],acot:['acot','arccot','arcctg'],
@@ -54,14 +54,17 @@ function lex(src){
   const one={'·':'*','×':'*','∙':'*','÷':'/',':':'/','−':'-','–':'-','[':'(',']':')','{':'(','}':')','’':"'",'′':"'",',':';'}[c]||c;
   if(c==='√'){push('fn','sqrt',at,++i);out.at(-1).tight=true;}
   else if(c==='\\')fail('LaTeX naredbe ovdje ne rade. Piši običan zapis, na primjer (x+1)/(x-2).',at);
-  else if('+-*/^()|;<>≤≥=\'°'.includes(one))push('op',one,at,++i);
+  else if('+-*/^()|;<>≤≥=\'°'.includes(one)){push('op',one,at,++i);if(c===':'||c==='÷')out.at(-1).colon=true;}
   else fail('Znak „'+c+'” ne razumijem.',at);
  }
  push('end','',src.length,src.length);
  return out;
 }
-// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree.
-function parse(src,{funcs={}}={}){
+// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree. prime: (u)' is the derivative of u in x.
+// loose: the other reading of a line without brackets, 1/2x as 1/(2x) and e^2x as e^(2x).
+// colon: school notation, where a typed fraction of numbers belongs together after the sign :, 6 : 2/3 = 6 : (2/3). Without
+// this option : is the same as /. What can be read in two ways is then refused, and never guessed.
+function parse(src,{funcs={},prime=false,loose=false,colon=false}={}){
  if(typeof src!=='string'||!src.trim())fail('Upiši izraz, na primjer x^2 - 3x.',0);
  if(src.length>400)fail('Izraz je predug (najviše 400 znakova).',400);
  const T=lex(src);let p=0,bars=0,depth=0;
@@ -75,10 +78,17 @@ function parse(src,{funcs={}}={}){
   while(at('+')||at('-')){const t=T[p++].v==='+'?'add':'sub';a={t,a,b:product()};}
   depth--;return a;
  }
+ const twice=i=>fail('Ovo se može čitati na dva načina. Dodaj zagrade, na primjer (x/2) : (x/4) ili 6 : (2x).',T[i].at);
+ function divisor(i){ // what stands after the sign : at the token i
+  let b=unary();const number=r=>r.t==='num'||r.t==='neg'&&r.a.t==='num';
+  if(at('/')&&!T[p].colon){if(!number(b)||T[p+1].t!=='num')twice(i);p++;b={t:'div',a:b,b:unary()};if(b.b.t!=='num'||at('/')&&!T[p].colon)twice(i);}
+  if(starts())twice(i);return b;
+ }
  function product(){
-  let a=unary();
+  let a=unary(),slash=false;
   for(;;){
-   if(at('*')||at('/')){const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};}
+   if(colon&&at('/')){const i=p++,two=T[i].colon;if(slash&&!two)twice(i);a={t:'div',a,b:two?divisor(i):unary()};slash=!two;if(loose&&!two)while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
+   else if(at('*')||at('/')){slash=false;const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};if(loose&&t==='div')while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
    else if(starts()){
     if(T[p].t==='num'){
      const q=T[p-1],s=src.slice(q.at,q.end),v=src.slice(T[p].at,T[p].end);
@@ -96,7 +106,11 @@ function parse(src,{funcs={}}={}){
  function power(){
   let a=primary();
   while(eat('°'))a={t:'div',a:{t:'mul',a,b:{t:'sym',n:'π'}},b:{t:'num',s:'180'}};
-  return eat('^')?{t:'pow',a,b:unary()}:a;
+  let d=0;while(prime&&eat("'"))d++;
+  if(d)a={t:'mask',a:derivative(a,'x',Math.min(d,4)).raw,m:a};
+  if(!eat('^'))return a;
+  let b=unary();if(loose)while(starts()&&T[p].t!=='num')b={t:'mul',a:b,b:power()};
+  return {t:'pow',a,b};
  }
  function bare(){ // argument without brackets: sin 2x, ln x, sin x cos x
   const minus=eat('-');let a=power();
@@ -193,11 +207,17 @@ function symbols(r,set=new Set()){
 // ---------- numeric evaluation ----------
 const root=(n,x)=>x<0&&Number.isInteger(n)&&n%2!==0?-Math.pow(-x,1/n):Math.pow(x,1/n);
 const HALF=Math.PI/2;
+// A result too small for a double keeps its sign: e^(-800) is small, not 0. An infinity times such a number stays undefined.
+// Each operation returns an ordinary result at once and looks closer only at 0, ∞ and NaN.
+const TINY=Number.MIN_VALUE,MAX=Number.MAX_VALUE,sized=(v,s)=>v===0&&s?s*TINY:v,lost=(a,b)=>Math.abs(a)===Infinity&&Math.abs(b)===TINY;
+const times=(a,b)=>{const v=a*b;return v&&v-v===0?v:lost(a,b)||lost(b,a)?NaN:sized(v,Math.sign(a)*Math.sign(b));};
+const exp=x=>Math.exp(x)||sized(Math.exp(x),+(x>-Infinity));
+const power=(x,y)=>{const v=Math.pow(x,y);return v&&v-v===0?v:x===0&&y<0?NaN:x-x===0&&y-y===0&&x?sized(v,x<0&&y%2!==0?-1:1):v;};
 // Division by an exact zero is undefined at once; an infinity must not turn into a number later, as in 1/(1/0).
-const over=(a,b)=>b===0?NaN:a/b,ln=f=>x=>x===0?NaN:f(x);
+const over=(a,b)=>b===0?NaN:a/b||sized(a/b,Math.sign(a)*Math.sign(b)),ln=f=>x=>x===0?NaN:f(x);
 const NUM={sin:Math.sin,cos:Math.cos,tan:Math.tan,cot:x=>over(Math.cos(x),Math.sin(x)),sec:x=>1/Math.cos(x),csc:x=>over(1,Math.sin(x)),
  asin:Math.asin,acos:Math.acos,atan:Math.atan,acot:x=>HALF-Math.atan(x),sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,coth:x=>over(1,Math.tanh(x)),
- asinh:Math.asinh,acosh:Math.acosh,atanh:x=>Math.abs(x)===1?NaN:Math.atanh(x),exp:Math.exp,ln:ln(Math.log),log:ln(Math.log10),log2:ln(Math.log2),sqrt:Math.sqrt,cbrt:Math.cbrt,
+ asinh:Math.asinh,acosh:Math.acosh,atanh:x=>Math.abs(x)===1?NaN:Math.atanh(x),exp,ln:ln(Math.log),log:ln(Math.log10),log2:ln(Math.log2),sqrt:Math.sqrt,cbrt:Math.cbrt,
  abs:Math.abs,sgn:x=>x>0?1:x<0?-1:x===0?0:NaN,floor:Math.floor,ceil:Math.ceil};
 const CMP={'<':(a,b)=>a<b,'>':(a,b)=>a>b,'≤':(a,b)=>a<=b,'≥':(a,b)=>a>=b};
 const all=(o,v)=>o.every((q,i)=>CMP[q](v[i],v[i+1]));
@@ -213,9 +233,9 @@ function build(r){
   case 'neg':return o=>-a(o);
   case 'add':return o=>a(o)+b(o);
   case 'sub':return o=>a(o)-b(o);
-  case 'mul':return o=>a(o)*b(o);
+  case 'mul':return o=>times(a(o),b(o));
   case 'div':return o=>over(a(o),b(o));
-  case 'pow':return r.a.t==='sym'&&r.a.n==='e'?o=>Math.exp(b(o)):o=>{const x=a(o),y=b(o);return x===0&&y<0?NaN:Math.pow(x,y);};
+  case 'pow':return r.a.t==='sym'&&r.a.n==='e'?o=>exp(b(o)):o=>power(a(o),b(o));
   case 'call':return build(r.b);
   case 'mask':{const m=build(r.m);return o=>Number.isFinite(m(o))?a(o):NaN;}
   case 'ako':{
@@ -230,7 +250,9 @@ function build(r){
  const fn=NUM[r.n];return o=>fn(f(o));
 }
 // Size of the numbers whose rounding decides the result: value noise is about eps times this. A difference of two large
-// close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it.
+// close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it. It is infinite
+// where a denominator is inside its own rounding error, because there the value cannot be told from a pole.
+const BLUR=32*Number.EPSILON,most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
 function scale(r){
  const go=q=>{ // o => [value, scale]
   if(q.t==='num'||q.t==='sym'){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
@@ -240,18 +262,18 @@ function scale(r){
   if(q.t==='ako'||q.t==='fn'&&q.a.length>1){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='fn'){
    const a=go(q.a[0]),f=build({...q,a:[{t:'sym',n:'#'}]});
-   return o=>{const [x,u]=a(o),v=f({'#':x}),d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
+   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity)return [v,u];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
   }
   const a=go(q.a),b=go(q.b);
   return o=>{
    const [x,u]=a(o),[y,w]=b(o),X=Math.abs(x),Y=Math.abs(y);
    if(q.t==='add'||q.t==='sub')return [q.t==='add'?x+y:x-y,Math.max(u,w)];
-   if(q.t==='mul')return [x*y,Math.max(u*Y,w*X)];
-   if(q.t==='div'){const v=over(x,y);return [v,Math.max(u/Y,Math.abs(v)*w/Y)];}
-   const v=Math.pow(x,y),V=Math.abs(v);return [v,V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0)];
+   if(q.t==='mul')return [times(x,y),most(Math.max(u*Y,w*X),u,w)];
+   if(q.t==='div'){const v=over(x,y);return [v,Y<=BLUR*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
+   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=BLUR*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
   };
  };
- const f=go(r);return o=>{const [v,m]=f(o);return Number.isFinite(m)?m:Number.isFinite(v)?Math.abs(v):0;};
+ const f=go(r);return o=>{const [v,m]=f(o);return Number.isNaN(v)?0:Number.isNaN(m)?Infinity:m;};
 }
 // Expressions whose zeros are the only places where r can be undefined, jump or lose a derivative: {e, open}.
 // open means that r itself is undefined where e = 0 (denominator, logarithm), otherwise only the domain or the derivative ends there.
@@ -824,5 +846,5 @@ function literal(v){
 function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!c.k.includes('{')&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
 const latex=r=>tex(layout(r)),plain=r=>text(layout(r));
 return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,antiderivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
-})();
+},Izraz14=Izraz14Core();
 if(typeof module!=='undefined')module.exports=Izraz14;

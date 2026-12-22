@@ -160,19 +160,21 @@ async function toBoard10(d,key,content,boardId,report){
  if(cv.failed)return report('Ovaj prikaz nije moguće nacrtati, pa ne ide na platno. Rad je sačuvan.');
  await addProBoard10(d,cv,key,content,boardId);
 }
-function startPro10(key){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key));
- const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');openPro10(key,d);
+// `open` {label, edit}: a new work opened at one part of the studio, for example the student's own working
+function startPro10(key,open=null){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>startPro10(key,open));
+ const d=studioSheet(key);d.name=uniqueTitle(Studiji.get(key).start||fields[key].sample);useDoc(d,'ink');
+ const seed=open?Pro10.get(key).initial():null;if(open)open.edit(seed);openPro10(key,d,seed,'',open?.label);
 }
-function openPro10(key,d=doc,seedState=null,boardId=''){
- if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId));
+function openPro10(key,d=doc,seedState=null,boardId='',label='S platna'){
+ if(Ucitavanje.neucitan(key))return Ucitavanje.studio(key).then(()=>openPro10(key,d,seedState,boardId,label));
  const spec=Pro10.get(key);if(!spec)return;
  if(d===sample)return startPro10(key);
  if(d!==doc)useDoc(d,'ink');
  const prior=d.strokes.filter(s=>s.media?.kind==='pro10'&&s.media.mode===key);
  // P-049: a record saved by the old dialog (circuit, music, graphic) opens converted, as the first frame of the same
  // sheet. The saved record stays in the work untouched; it is only read, never rewritten or deleted.
- let origin=null,firstLabel=seedState?'S platna':'Početni prikaz';
+ let origin=null,firstLabel=seedState?label:'Početni prikaz';
  if(!seedState&&Studiji.migrated(key)&&!prior.some(s=>Papers.key(s)===paperID)){
    const old=latestItem(d,paperID);
    if(old?.kind===key){seedState=Studiji.convert(key,old);origin=paperID;firstLabel='Pretvoreno iz starog zapisa';}
@@ -276,7 +278,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    detach();fresh();panel.replaceChildren();controls.replaceChildren();report('');
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
-   try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});}
+   try{cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush,rename});}
    catch(e){console.error('Studio '+key+': radna površina nije složena ('+String(e?.message||e).slice(0,200)+')');report('Ovaj prikaz nije moguće nacrtati. '+(stack.kept.length>1?'Poništi zadnju izmjenu':'Raniju verziju rada otvori iz izbornika Oporavak')+'; rad je sačuvan.');}
    sync();repaint();
  }
@@ -286,6 +288,11 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    state=structuredClone(frames[j].media.state);
    if(!commit(again?'Ponovljena promjena':'Poništena promjena',again?'redo':'undo'))state=structuredClone(latest());
    mount();
+ }
+ // a name that says what the work holds, only while it still has the name it was created with
+ function rename(label){
+   const start=Studiji.get(key).start;if(!start||d.name.replace(/ \(\d+\)$/,'')!==start)return;
+   d.name=uniqueTitle(label);name.textContent=d.name;
  }
  function halt(){clearTimeout(tid);playingNow=false;if(!disposed)sync();}
  function seek(i){

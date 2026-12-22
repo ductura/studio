@@ -251,6 +251,7 @@ function share11(d=doc){
    const id=renderId;
    intro('Puna kopija rada','Najprije preuzmi zahtjev bez sadržaja rada. Nastavnik ga otvara pod „Privatno” i vraća datoteku prihvata.');
    el('p','Puna kopija može otkriti obrisani tekst, skrivene slojeve, komentare, privatne odgovore i nacrte, povijest promjena, vremena te nazive povezanih datoteka.',controls,'shCaution11');
+   Bilj13.bezZvuka(controls);
    blank('Učitavam sadržaj kopije…','', 'wave');
    note.textContent='Zahtjev vrijedi sedam dana za jednu verziju rada. Datoteke ne provjeravaju identitet sudionika. Otisak sam ne dokazuje autorstvo ni vrijeme nastanka.';
    try{

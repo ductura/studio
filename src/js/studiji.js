@@ -209,12 +209,17 @@ const Studiji=(()=>{
    const r=s.racun;if(!r)return [];
    const d=plainMath(),idle=structuredClone(s),typed=r.fns.filter(q=>q.s),shown=typed.filter(q=>q.on);idleMath(idle);
    const graphChanged=()=>!same(typed.map(q=>q.s),firstMath)&&typed.length||r.ink.length||r.par.length&&!same(r.par.map(p=>[p.n,p.v,p.lo,p.hi]),firstPar);
-   const other=r.tab?graphChanged():!same({...r.mat,step:0},d.mat);
+   const w=r.steps,written=w?w.lines.filter(q=>q.trim()):[],worked=w&&(w.task.trim()||w.given.trim()||written.length);
+   // What the other cards hold, by card; a cut card goes back to its start.
+   const cards=[['Graf',graphChanged,c=>{const {mat,...graph}=plainMath();Object.assign(c.racun,graph);}],['Matrice i sustavi',()=>!same({...r.mat,step:0},d.mat),c=>{c.racun.mat=plainMath().mat;}],['Moj postupak',()=>worked,c=>{delete c.racun.steps;}]];
    const [x0,x1,y0,y1]=r.view,outside=!r.tab&&r.ink.some(g=>g.pts.some(([x,y])=>x<x0||x>x1||y<y0||y>y1));
    return [
     // A row can be too long for the picture or impossible to draw; which ones is not checked here.
     !r.tab&&typed.length&&!same(typed.map(q=>q.s),firstMath)&&['Upisani izrazi, uključujući one koji na sliku ne stanu ili nisu nacrtani'],
-    other&&['Upisi na kartici „'+(r.tab?'Graf':'Matrice i sustavi')+'”',c=>{const {mat,...graph}=plainMath();if(r.tab)Object.assign(c.racun,graph);else c.racun.mat=mat;}],
+    ...cards.map(([name,changed,cut],i)=>i!==r.tab&&changed()&&['Upisi na kartici „'+name+'”',cut]),
+    // The picture of the working has the task and the rows, as many as fit.
+    r.tab===2&&w.given.trim()&&['Uvjeti upisani uz postupak',c=>{c.racun.steps.given='';}],
+    r.tab===2&&(written.length>12||[w.task,...written].some(q=>q.length>60))&&['Redci postupka koji na sliku možda ne stanu ili su na njoj sitni'],
     !same(idle,s)&&['Upisi u poljima koja slika ne koristi',idleMath],
     outside&&['Rukopis koji izlazi izvan vidljivog dijela grafa'],
     !r.tab&&(!r.names&&typed.length||shown.length<typed.length||shown.length>5)&&['Izrazi koji nisu ispisani na slici'+named(typed.filter(q=>!r.names||!q.on).map(q=>q.s))]];

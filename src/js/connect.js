@@ -169,7 +169,7 @@ function handoff7(loaded=false){
  }
  const box=modal('Prenesi u Ducturu','handoff');
  const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
- const blocks=Draft.blocks(root).filter(b=>b.style!=='art');
+ const blocks=Draft.titled(Draft.blocks(root)).filter(b=>b.style!=='art');
  el('small','U studentskom editoru otvori „Uvezi tekst iz datoteke”, odaberi IPYNB i pregledaj sadržaj. Odabrani tekst i kod prenose se bez privatne povijesti.');
  const list=el('div','',box,'review7');
  const flags=[];
@@ -255,6 +255,7 @@ async function consent7(d){
  const box=modal('Zahtjev za punu povijest','connect');
  Board.tell(d,box);
  el('p','Zahtjev sadrži samo identifikator, rok od sedam dana i otisak odabrane verzije. Nakon povratnog prihvata odlučuješ o izvozu.');
+ Bilj13.bezZvuka(box);
  const has=Pro10.hasData(payload(d)),data=has?Pro10.choose(box,'shCheck11'):null;let req=null,turn=0;
  if(data)el('small','Bez toga primatelj vidi sliku i nalaz iz Statistike, a ne i tablicu s odgovorima. Točke na slici mogu pokazati pojedine odgovore.',box);
  Pro10.warn(payload(d),box);

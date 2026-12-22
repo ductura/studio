@@ -55,6 +55,7 @@ html{background:#101112}
 <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 13h6m-6 4h4"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.4"/><path d="m4 18 5-5 3.5 3.5L17 12l4 4"/></symbol>
 <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 18V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="8.5" y="2.8" width="7" height="12" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4.5-7v10M12 3v18m4.5-14v10M21 10v4" stroke-width="2"/></symbol>
 <symbol id="i-letters" viewBox="0 0 24 24"><path d="M5 7V4h14v3M12 4v16M8 20h8"/></symbol>
 <symbol id="i-split" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/></symbol>
@@ -135,11 +136,17 @@ html{background:#101112}
    <button data-cmd="bold" title="Podebljano" aria-label="Podebljano"><b>B</b></button>
    <button data-cmd="italic" title="Kurziv" aria-label="Kurziv"><em>I</em></button>
    <button data-cmd="underline" title="Podcrtano" aria-label="Podcrtano"><u>U</u></button>
+   <button id="colorMenu" title="Boja i marker" aria-label="Boja i marker" aria-expanded="false" aria-controls="colors14"><span aria-hidden="true">A</span></button>
    <span class="sep"></span>
    <button data-cmd="insertUnorderedList" title="Popis" aria-label="Popis"><i data-icon="list"></i></button>
    <button id="quote" title="Citat" aria-label="Citat"><i data-icon="quote"></i></button>
+   <button id="insertMenu" title="Umetni" aria-label="Umetni" aria-expanded="false" aria-controls="insert14"><svg class="ic plus" aria-hidden="true"><use href="#i-plus"/></svg></button>
+   <button id="tableMenu" title="Uredi tablicu" aria-label="Uredi tablicu" aria-expanded="false" aria-controls="table14" hidden><svg class="ic grid" aria-hidden="true"><use href="#i-grid"/></svg></button>
    <button id="embed" title="Umetni prikaz skice" aria-label="Umetni prikaz skice"><i data-icon="image"></i></button>
   </div>
+  <div id="colors14" role="group" aria-label="Boja i marker" class="panel14" hidden></div>
+  <div id="insert14" role="group" aria-label="Umetni" class="panel14" hidden></div>
+  <div id="table14" role="group" aria-label="Uredi tablicu" class="panel14" hidden></div>
  </div>
  <div id="scrollText">
    <article id="writingPage">
@@ -192,7 +199,7 @@ html{background:#101112}
 </main>
 </div>
  <div id="statusLine">
-   <div id="saveState"></div><div id="work7"><button id="board7" aria-label="Otvori platno"><i data-icon="board7"></i><span>Platno</span></button><button id="studios" aria-label="Odaberi studio">Studiji</button></div>
+   <div id="saveState"></div><div id="work7"><button id="board7" aria-label="Otvori platno"><i data-icon="board7"></i><span>Platno</span></button><button id="studios" aria-label="Odaberi studio">Studiji</button><button id="zvuk" aria-label="Zvuk uz bilješku" title="Zvuk uz bilješku"><i data-icon="mic"></i><span>Zvuk</span></button></div>
    <div id="reviewActions" hidden>
     <button id="resume"><i data-icon="pen"></i><span>Nastavi pisati</span></button>
     <button id="fork"><i data-icon="copy"></i><span>Nova varijanta</span></button>
@@ -217,6 +224,6 @@ html{background:#101112}
 <input type="file" id="externalFile" hidden>
 <input type="file" id="upload" accept=".json,.dkopija,.ductura,application/json" hidden>
 <div id="toast" role="status" hidden></div>
-<script type="application/json" id="skupine17">{"tehnicki":["js/engineering10.js?v=12"],"likovni":["js/visualarts10.js?v=12"],"signali":["js/signals10.js?v=12"],"nosaci":["js/nosaci.js?v=12","js/nosacipostupak.js?v=12","js/nosaciplatno.js?v=12","js/nosaciui.js?v=12"],"dijagrami":["js/dijagrami.js?v=12","js/dijagramiraspored.js?v=12","js/dijagramiplatno.js?v=12","js/dijagramiui.js?v=12"],"obrasci":["js/obrasci.js?v=12","js/obrascipredlosci.js?v=12","js/obrasciizlaz.js?v=12","js/obrasciui.js?v=12"],"polja":["js/izraz14.js?v=12","js/analiza14.js?v=12","js/matrice14.js?v=12","js/racun14.js?v=12","js/matematika14.js?v=12","js/py-dodaci.js?v=12","js/py-pokretac.js?v=12","js/py-python.js?v=12","js/py-sucelje.js?v=12","js/fields10.js?v=12"],"obrana":["js/defense.js?v=12","js/viewer.js?v=12","js/mentor.js?v=12","js/revise.js?v=12"],"veza":["js/connect.js?v=12","js/bridge10.js?v=12","js/peer10.js?v=12","js/sync11.js?v=12","js/share11.js?v=12"],"pregled":["js/curate10.js?v=12"],"izvoz":["js/izvoz12.js?v=12"],"tijek":["js/tree11.js?v=12","js/replay11.js?v=12"],"oporavak":["js/recovery11.js?v=12"],"primjeri":["js/studies.js?v=12","js/desk.js?v=12"],"labs":["js/labs.js?v=12"],"statjezgra":["js/statjezgra.js?v=12"],"statistika":["js/statizvjestaj.js?v=12","js/statistika.js?v=12"],"tablica":["js/tabljezgra.js?v=12","js/tablformat.js?v=12","js/tablfunkcije.js?v=12","js/tablxlsx.js?v=12"],"platno":["js/boardui.js?v=12"],"nacrt":["js/dxf.js?v=12","js/dxfuvoz.js?v=12"],"stl":["js/stl.js?v=12"],"pdf":["js/pdfuvoz.js?v=12"],"pdfjs":["js/pdfjs.js?v=12"],"crtezi":["js/crtezzapis.js?v=12","js/crtezraspored.js?v=12","js/crtezai.js?v=12"]}</script>
+<script type="application/json" id="skupine17">{"tehnicki":["js/engineering10.js?v=12"],"likovni":["js/visualarts10.js?v=12"],"signali":["js/signals10.js?v=12"],"nosaci":["js/nosaci.js?v=12","js/nosacipostupak.js?v=12","js/nosaciplatno.js?v=12","js/nosaciui.js?v=12"],"dijagrami":["js/dijagrami.js?v=12","js/dijagramiraspored.js?v=12","js/dijagramiplatno.js?v=12","js/dijagramiui.js?v=12"],"obrasci":["js/obrasci.js?v=12","js/obrascipredlosci.js?v=12","js/obrasciizlaz.js?v=12","js/obrasciui.js?v=12"],"polja":["js/izraz14.js?v=12","js/analiza14.js?v=12","js/matrice14.js?v=12","js/racun14.js?v=12","js/matematika14.js?v=12","js/py-dodaci.js?v=12","js/py-pokretac.js?v=12","js/py-python.js?v=12","js/py-sucelje.js?v=12","js/fields10.js?v=12"],"obrana":["js/defense.js?v=12","js/viewer.js?v=12","js/mentor.js?v=12","js/revise.js?v=12"],"veza":["js/connect.js?v=12","js/bridge10.js?v=12","js/peer10.js?v=12","js/sync11.js?v=12","js/share11.js?v=12"],"pregled":["js/curate10.js?v=12"],"izvoz":["js/izvoz12.js?v=12"],"tijek":["js/tree11.js?v=12","js/replay11.js?v=12"],"oporavak":["js/recovery11.js?v=12"],"primjeri":["js/studies.js?v=12","js/desk.js?v=12"],"labs":["js/labs.js?v=12"],"statjezgra":["js/statjezgra.js?v=12"],"statistika":["js/statizvjestaj.js?v=12","js/statistika.js?v=12"],"tablica":["js/tabljezgra.js?v=12","js/tablformat.js?v=12","js/tablfunkcije.js?v=12","js/tablxlsx.js?v=12"],"platno":["js/boardui.js?v=12"],"nacrt":["js/dxf.js?v=12","js/dxfuvoz.js?v=12"],"stl":["js/stl.js?v=12"],"pdf":["js/pdfuvoz.js?v=12"],"pdfjs":["js/pdfjs.js?v=12"],"crtezi":["js/crtezzapis.js?v=12","js/crtezraspored.js?v=12","js/crtezai.js?v=12"],"koraci":["js/rjesenja14.js?v=12","js/koraci14.js?v=12","js/radnik14.js?v=12","js/postupak14.js?v=12"],"zvuk":["js/zvukkontejner.js?v=12","js/zvukspremnik.js?v=12","js/zvuksnimac.js?v=12","js/zvuksvirac.js?v=12","js/zvukkarta.js?v=12","js/zvukveza.js?v=12","js/zvuk.js?v=12"]}</script>
 <script src="js/main.js?v=12"></script><script src="js/ucitavanje.js?v=12"></script><script src="js/studiji.js?v=12"></script><script src="js/board.js?v=12"></script><script src="js/mesh.js?v=12"></script><script src="js/media.js?v=12"></script><script src="js/design.js?v=12"></script><script src="js/ink.js?v=12"></script><script src="js/example.js?v=12"></script><script src="js/word.js?v=12"></script><script src="js/versions.js?v=12"></script><script src="js/studio.js?v=12"></script><script src="js/shelf.js?v=12"></script><script src="js/rich13.js?v=12"></script><script src="js/sheets-ui.js?v=12"></script><script src="js/stranice.js?v=12"></script><script src="js/imports.js?v=12"></script><script src="js/profiles.js?v=12"></script><script src="js/moments.js?v=12"></script><script src="js/hub.js?v=12"></script><script src="js/devices.js?v=12"></script><script src="js/pro10.js?v=12"></script><script src="js/projects10.js?v=12"></script><script src="js/home11.js?v=12"></script><script src="js/snimke13.js?v=12"></script><script src="js/kartice13.js?v=12"></script><script src="js/bilj13.js?v=12"></script><script src="js/notebook.js?v=12"></script><script src="js/paket12.js?v=12"></script><script src="js/sigurnost12.js?v=12"></script><script src="js/pristup13.js?v=12"></script><script src="js/povijest13.js?v=12"></script><script src="js/ux13.js?v=12"></script><script src="js/pwa12.js?v=12"></script>
 </body></html>

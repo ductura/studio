@@ -79,7 +79,20 @@ dialog :is(input,textarea,select){scroll-margin:16px}
    u ladici koju otvara gumb #traka13 na kraju zaglavlja. Vrijedi do 1050 px širine (docs/PRIJELOMI.md).
    --dno: razmak od donjeg ruba do rada; --traka: visina obavijesti (.traka13), koja ovdje ne prekriva rad nego ga skraćuje. */
 @media (orientation:landscape) and (max-height:500px) and (max-width:1050px) and (pointer:coarse){
- body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px}
+ body{--rail:calc(var(--hit) + 4px);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--dno:calc(env(safe-area-inset-bottom) + var(--traka,0px));--player:56px;--zvuk:0px}
+ /* Traka snimanja (zvuk.js) je prvi redak zaslona ili otvorenog prozora; sve što je ovdje pričvršćeno uz vrh pomiče se ispod nje. */
+ body:has(#zvukTraka){--zvuk:var(--hit)}
+ body #zvukTraka{box-sizing:border-box;height:var(--zvuk);min-height:0;margin:0;border-radius:0;padding:0 8px}
+ body #zvukTraka button{height:var(--hit);min-height:0;border:2px solid transparent;border-radius:12px;background-clip:padding-box}
+ #dialog[data-page=home11]>#zvukTraka{padding:0 calc(8px + var(--sr)) 0 calc(8px + var(--sl))}
+ /* Player snimke u istoj je visini kao traka reprodukcije koju zamjenjuje, pa ladica stoji iznad njega. */
+ body #zvukPlayer{box-sizing:border-box;flex-wrap:nowrap;gap:0 8px;height:var(--player);padding:0 8px}
+ body #zvukPlayer .zvukTipke button{min-height:0;height:var(--hit)}
+ body #zvukPlayer small{flex:0 1 auto;font-size:12px;line-height:1.2}
+ body #zvukPlayer .zvukVrijeme{white-space:nowrap}
+ /* Dok piše poruka, vrijeme joj ustupa mjesto; položaj i dalje pokazuje klizač. */
+ body #zvukPlayer:has(small:not(:empty)) .zvukVrijeme{display:none}
+ body #zvukPlayer :is(input[type=range],.zvukStaza){min-width:80px}
  body:has(>.traka13:not([hidden])){--traka:var(--hit)}
  body:has(>.traka13:not([hidden])~.traka13:not([hidden])){--traka:calc(2*var(--hit))}
  #app{padding-bottom:var(--dno)}
@@ -120,7 +133,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  body #traka13[aria-expanded=true]{color:var(--gold);background:var(--gold-18)}
  #traka13 .long13{display:none}
  #app[data-view] #paper #view{display:contents}
- #app[data-view] #paper #focus,#app[data-view=ink] #paper #history{position:fixed;z-index:3;top:env(safe-area-inset-top);color:var(--text)}
+ #app[data-view] #paper #focus,#app[data-view=ink] #paper #history{position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + var(--zvuk));color:var(--text)}
  #app[data-view] #paper #focus{right:calc(4px + 3*var(--hit) + var(--sr))}
  #app[data-view=ink] #paper #history{left:auto;right:calc(4px + 4*var(--hit) + var(--sr))}
  .focus #app[data-view] #paper #focus{right:calc(4px + var(--sr));background:var(--panel);border-radius:50%}
@@ -165,6 +178,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #app[data-view] #writing #format #blockStyle{flex:none;justify-content:center;font-size:0}
  #format #blockStyle::before{content:'¶';font:19px Literata,Georgia,serif}
  #format #blockStyle :is(span,.ic){display:none}
+ /* Ploče „Boja i marker”, „Umetni” i „Uredi tablicu”: uz stupac umjesto ispod njega, najviše do dna rada. */
+ #app[data-view] #writing #writingTools .panel14{top:4px;left:calc(100% + 6px);transform:none;max-width:calc(100vw - 2*var(--rail) - var(--sl) - var(--sr) - 12px);max-height:calc(100% - 8px);overflow:hidden auto;overscroll-behavior:contain}
+ #app[data-view] #writing #writingTools .panel14 button{height:44px}
+ #app[data-view] #writing #writingTools .swatch14{width:44px;height:44px}
  #app #writing #writingPage{padding:14px 20px 12px}
  #app[data-view=text] #writing #writingFoot{flex-direction:column;justify-content:flex-start;gap:0;width:var(--rail);height:auto;padding:0;overflow:hidden auto;scrollbar-width:none;background:var(--base);border-left:1px solid var(--border)}
  #app #writing #writingFoot>*{flex:none}
@@ -200,12 +217,12 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  .keyboard #app header{display:none}
 
  /* Uređivač studija preko cijelog zaslona: crtež stane cijeli i ostaje na mjestu, a pomiče se samo stupac s kontrolama. */
- #dialog[data-page=pro10]{scroll-padding:calc(var(--hit) + 8px) 0 8px;width:100%;max-width:100%;height:var(--visina14,100dvh);max-height:var(--visina14,100dvh);margin:0;padding:0 calc(8px + var(--sr)) calc(6px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
- #dialog[data-page=pro10] .dialogHead{position:sticky;z-index:4;top:0;height:0;margin:0;justify-content:flex-end;align-items:flex-start}
+ #dialog[data-page=pro10]{scroll-padding:calc(var(--zvuk) + var(--hit) + 8px) 0 8px;width:100%;max-width:100%;height:var(--visina14,100dvh);max-height:var(--visina14,100dvh);margin:0;padding:0 calc(8px + var(--sr)) calc(6px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
+ #dialog[data-page=pro10] .dialogHead{position:sticky;z-index:4;top:var(--zvuk);height:0;margin:0;justify-content:flex-end;align-items:flex-start}
  #dialog[data-page=pro10] #modalName{position:absolute;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #dialog[data-page=pro10] #close{margin:0;background:none}
- #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((var(--visina14,100dvh) - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
- #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:0;flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
+ #dialog[data-page=pro10] #contents{grid-template-columns:minmax(0,calc((var(--visina14,100dvh) - var(--zvuk) - var(--hit) - 14px - env(safe-area-inset-bottom))*5/3)) minmax(236px,1fr);grid-auto-rows:max-content;gap:8px 12px;align-items:start}
+ #dialog[data-page=pro10] .proTop10{position:sticky;z-index:3;top:var(--zvuk);flex-wrap:nowrap;height:var(--hit);padding:0 calc(var(--hit) + 4px) 0 0;background:var(--c-151618)}
  /* Studio otvoren iz drugog prozora ima i Natrag: ovdje je samo ikona, a naredbe studija počinju iza nje. */
  #dialog[data-page=pro10] .back13{justify-content:center;width:var(--hit);height:var(--hit);padding:0}
  #dialog[data-page=pro10] .back13 span{display:none}
@@ -215,20 +232,24 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] .proButtons10{flex:none;flex-wrap:nowrap;gap:4px}
  #dialog[data-page=pro10] #contents .proTop10 button:not(.go10){border-color:transparent;background:none}
  #dialog[data-page=pro10] .proLeft10{display:contents}
- #dialog[data-page=pro10] .proView10{position:sticky;top:calc(var(--hit) + 8px);grid-area:2/1/span 9/2;width:100%;margin:0;border-radius:8px}
+ #dialog[data-page=pro10] .proView10{position:sticky;top:calc(var(--zvuk) + var(--hit) + 8px);grid-area:2/1/span 9/2;width:100%;margin:0;border-radius:8px}
  #dialog[data-page=pro10] :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:2;margin:0}
  #dialog[data-page=pro10] .proTools10{justify-content:flex-start}
  #dialog[data-page=pro10] .proRight10{max-height:none;padding:0;overflow:visible}
  #dialog[data-page=pro10] :is(.proReplay10,.proInfo10){order:1}
  #dialog[data-page=pro10] .sigRow10 .sigBtn10{flex-basis:40%}
+ /* „Moj postupak” nema crteža uz koji bi se radilo: reci dobivaju cijelu širinu, a slika postupka je na kraju. */
+ #dialog[data-page=pro10] #contents:has(.mat14work){grid-template-columns:minmax(0,1fr)}
+ #dialog[data-page=pro10] #contents:has(.mat14work) :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:1}
+ #dialog[data-page=pro10] #contents:has(.mat14work) .proView10{position:relative;z-index:0;grid-area:auto;order:2;width:min(100%,130dvh);margin:0 auto}
 
  /* Platno preko cijelog zaslona: Natrag, alati i Zatvori u istom retku. */
  #dialog[data-page=board]{width:100%;max-width:100%;height:var(--visina14,100dvh);max-height:var(--visina14,100dvh);margin:0;padding:0 calc(8px + var(--sr)) calc(4px + env(safe-area-inset-bottom)) calc(8px + var(--sl));border:0;border-radius:0;box-shadow:none}
- #dialog[data-page=board] .dialogHead{position:absolute;z-index:2;top:0;left:calc(4px + var(--sl));right:calc(4px + var(--sr));pointer-events:none}
+ #dialog[data-page=board] .dialogHead{position:absolute;z-index:2;top:var(--zvuk);left:calc(4px + var(--sl));right:calc(4px + var(--sr));pointer-events:none}
  #dialog[data-page=board] .dialogHead button{pointer-events:auto}
  #dialog[data-page=board] #modalName{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  #dialog[data-page=board] #close{margin:0 0 0 auto;background:none}
- #dialog[data-page=board] #contents{height:100%;gap:0}
+ #dialog[data-page=board] #contents{height:calc(100% - var(--zvuk));gap:0}
  #dialog[data-page=board] .boardTop{max-height:none;margin:0 var(--hit) 0 88px}
 
  /* Početni zaslon: niže zaglavlje i istaknuti rad koji stane cijeli. */
@@ -283,6 +304,10 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #print13 h2{font-size:14pt;margin:18pt 0 6pt}
  #print13 :is(h1,h2,h3){break-after:avoid}
  #print13 img{display:block;max-width:100%;max-height:22cm;margin:8pt 0;break-inside:avoid}
+ #print13 :is([data-ink],[data-mark],[data-box]){-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #print13 :is([data-box],tr){break-inside:avoid}
+ #print13 :is(td,th){min-width:0;overflow-wrap:anywhere}
+ #print13 table:has(tr>:nth-child(9)) :is(td,th){padding:.3em .25em}
  #print13 figure{margin:8pt 0;break-inside:avoid}
  #print13 figure img{max-height:min(22cm,84vh);margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #print13 figcaption{margin-top:4pt;font-size:10pt;overflow-wrap:anywhere;break-before:avoid}

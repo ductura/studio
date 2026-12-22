@@ -92,6 +92,21 @@ test('matematika: rukopis izvan pogleda i promijenjeni parametri grafa na kartic
   assert.match(texts('math', (s) => { s.racun.tab = 1; s.racun.par[0].v = 3; }), /kartici „Graf”/);
   assert.doesNotMatch(texts('math', (s) => { s.racun.tab = 1; }), /kartici „Graf”/);
 });
+test('matematika: postupak s kartice „Moj postupak” javlja se s drugih kartica, a s nje se javljaju druge', () => {
+  const steps = (o) => ({ kind: 1, task: '', given: '', lines: [''], ...o }), card = /kartici „Moj postupak”/;
+  const cut = (f) => { const s = first('math'); f(s.racun); assert.ok(Pro10.valid('math', s), 'polazno stanje'); const c = structuredClone(s); for (const q of S.hidden('math', s)) q.cut?.(c); assert.ok(Pro10.valid('math', c), 'studio otvara zapis'); return c; };
+  for (const tab of [0, 1]) for (const o of [{ task: M }, { given: M }, { lines: ['', M] }]) {
+    const f = (r) => { r.tab = tab; r.steps = steps(o); };
+    assert.match(texts('math', (s) => f(s.racun)), card); assert.equal(has(cut(f)), false);
+  }
+  assert.doesNotMatch(texts('math', (s) => { s.racun.steps = steps({}); }), card, 'prazan postupak');
+  const all = (r) => { r.tab = 2; r.steps = steps({ task: '2x=4', given: M, lines: ['x=2'] }); r.fns[0].s = M; r.mat.A[0][0] = M; };
+  assert.match(texts('math', (s) => all(s.racun)), /kartici „Graf”.*kartici „Matrice i sustavi”.*Uvjeti upisani uz postupak/);
+  assert.doesNotMatch(texts('math', (s) => all(s.racun)), card); const c = cut(all);
+  assert.equal(has(c), false); assert.deepEqual([c.racun.tab, c.racun.steps.task, c.racun.steps.lines], [2, '2x=4', ['x=2']], 'ono što slika pokazuje ostaje');
+  assert.match(texts('math', (s) => { s.racun.tab = 2; s.racun.steps = steps({ lines: Array(40).fill('x=2') }); }), /možda ne stanu/);
+  assert.equal(texts('math', (s) => { s.racun.tab = 2; s.racun.steps = steps({ task: '2x=4', lines: ['x=2'] }); }), '');
+});
 test('grafički dizajn: izvan papira i potpuno prekriveno', () => {
   const item = (o) => ({ type: 2, x: 300, y: 180, w: 40, h: 40, fill: '#000000', text: '', font: 0, angle: 0, ...o });
   const page = (items, format = 0) => (s) => { s.pages = [{ bg: '#ffffff', items }]; s.page = 0; s.sel = -1; s.format = format; };

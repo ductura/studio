@@ -25,7 +25,7 @@ const Izvoz12=(()=>{
  function sections(body){
    const root=document.createElement('section');root.innerHTML=Draft.safe(body||'');
    const out=[];let current=null;
-   for(const b of Draft.blocks(root)){
+   for(const b of Draft.titled(Draft.blocks(root))){
      if(b.style==='art')continue;
      const text=Draft.plain(b).trim();if(!text)continue;
      if(/^h[1-3]$/.test(b.style)||!current){current={title:/^h[1-3]$/.test(b.style)?text:'Tekst',paragraphs:[]};out.push(current);}
@@ -290,6 +290,7 @@ function izvoz12(d=doc){
  el('p','Ništa se ne šalje. Spremaš datoteku .ductura koju sam uvoziš u svoj rad.',foot,'izPromise12');
  Pro10.remind(d,foot);
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
+ Bilj13.bezZvuka(foot);
  // Što ide uz odabrani blok, a ne vidi se na njemu (npr. sav sadržaj stručnog obrasca).
  const notes=el('div','',root,'izNotes12');notes.hidden=true;notes.setAttribute('role','status');
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.

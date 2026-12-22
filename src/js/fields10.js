@@ -60,7 +60,7 @@ function register(key,initial,valid,paint,mount,describe){
     if(active!==e.pointerId)return;active=null;if(e.type==='pointerup')move(xy(e));end();
    };
   }
-  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,point:api.point,alive:()=>alive};
+  const ops={s,action,row,select,range,title,gestures,panel,tools,canvas,commit,refresh,report,save:api.save,rename:api.rename,point:api.point,alive:()=>alive};
   const dispose=mount(ops);
   return ()=>{alive=false;dispose?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;canvas.style.cursor='';canvas.style.touchAction='';};
  }});
@@ -179,7 +179,8 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undef
  writer(ui,()=>s.ink,()=>mode);
  return ()=>later?.();
 },s=>calculator(s)?Racun14.describe(s.racun):null);
-const codeStarter=()=>({i:0,files:[
+// Gdje se Python ne nudi (Safari, iPhone, iPad), novi projekt počinje JavaScript primjerom; postojeći ostaje kakav je.
+const codeStarter=()=>typeof PyDodaci!=='undefined'&&!PyDodaci.pythonOvdje()?{i:0,files:[{name:PySucelje.PRIMJERI[0].f,body:PySucelje.PRIMJERI[0].b,line:0}]}:({i:0,files:[
  {name:'radionica.py',body:'from troskovi import rezultat\n\nprijave = [24, 35, 42, 56]\ncijena = 35\n\nfor broj in prijave:\n    saldo = rezultat(broj, cijena)\n    print(broj, saldo)',line:6},
  {name:'troskovi.py',body:'def rezultat(broj, cijena):\n    prihod = broj * cijena\n    rashod = 630 + broj * 12\n    return prihod - rashod',line:3}
 ]});
