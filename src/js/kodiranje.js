@@ -402,7 +402,13 @@ const KodJezgra=(()=>{
  // pseudonym, a removed interview or a removed note does not leave with them.
  function settle(s,last){
   if(s.closed||last.includes(s))return s;
-  const keys=new Set(last.flatMap(q=>q.docs||[]).map(d=>d.key)),D=new Map(last.flatMap(q=>(q.docs||[]).map(d=>[d.id,d]))),C=new Map(last.flatMap(q=>(q.codes||[]).map(c=>[c.id,c])));
+  const keys=new Set(last.flatMap(q=>q.docs||[]).map(d=>d.key));
+  // Every sheet numbers its own transcripts and codes, so names come only from the sheet this step belongs to: the one whose
+  // last step shares the most with it. When that cannot be told, the step gets neutral names.
+  const score=q=>100*(q.docs||[]).filter(d=>s.docs.some(o=>o.key===d.key)).length+(q.codes||[]).filter(c=>s.codes.some(o=>o.id===c.id&&o.name===c.name)).length;
+  const marks=last.map(score),best=Math.max(0,...marks),own=last.length===1?last:best?last.filter((_,i)=>marks[i]===best):[];
+  const agreed=(field,say)=>{const m=new Map();for(const q of own)for(const v of q[field]||[]){const was=m.get(v.id);m.set(v.id,was===undefined||was&&say(was)===say(v)?v:null);}return m;};
+  const D=agreed('docs',d=>d.name+d.speakers.map(p=>p.n)),C=agreed('codes',c=>c.name+c.quote);
   return {...s,memo:'',coders:['Koder 1','Koder 2'],
    docs:s.docs.map((d,i)=>{const {text,who,...q}=d,z=D.get(d.id);return {...q,...(keys.has(d.key)&&text!==undefined?{text,who}:{}),name:z?z.name:'Prijepis '+(i+1),memo:'',speakers:d.speakers.map((p,k)=>({n:z?.speakers[k]?.n??'Govornik '+(k+1),q:p.q}))};}),
    codes:s.codes.map(c=>{const z=C.get(c.id),q={...c,name:z?z.name:'Kod '+c.id,def:'',yes:'',no:'',memo:''};if(z?.quote)q.quote=1;else delete q.quote;return q;}),

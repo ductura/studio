@@ -262,3 +262,13 @@ test('opis slike za čitač zaslona ima naslov, zaglavlje i retke', () => {
   assert.ok(d.title.startsWith(m.title)); assert.deepEqual(plain(d.head), ['Kod', ...plain(m.cols)]); assert.equal(d.rows.length, m.rows.length);
   assert.ok(d.rows.every((r) => r.length === d.head.length && r.every((v) => typeof v === 'string')));
 });
+
+test('raniji koraci dvaju listova ne miješaju nazive', () => {
+  const one = work('Ana: Prvi razgovor o školi.\nAna: Kraj.'), two = work('Iva: Drugi razgovor o poslu.\nIva: Kraj.');
+  one.code('Škola'); two.code('Posao');
+  const early = structuredClone(one.s); one.s.codes[0].name = 'Nastava'; K.addCode(one.s, 'Novo');
+  const out = K.settle(K.lean(early, []), [one.s, two.s]);
+  assert.equal(out.codes[0].name, 'Nastava'); assert.equal(out.docs[0].name, one.s.docs[0].name);
+  const other = structuredClone(two.s); other.codes[0].name = 'Radno mjesto';
+  assert.equal(K.settle(K.lean(structuredClone(two.s), []), [one.s, other]).codes[0].name, 'Radno mjesto');
+});
