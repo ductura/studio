@@ -140,7 +140,7 @@ await tok('pretraga, ispis, Word, paket i šifrirana kopija', async (page) => {
   assert.match(word, /Definicija<\/w:t>/); assert.match(word, /w:fill="FFE98A"/); assert.match(word, /<w:color w:val="A8261C"\/>/);
   await page.evaluate(() => close());
   // paket: bez boja, naslov okvira kao zaseban odlomak; oblik bloka isti kao dosad
-  const paket = await page.evaluate(async () => { const rows = Izvoz12.collect(doc); const p = await Izvoz12.build(doc, [rows[0]], true); const r = await DucturaPaket.readPackage(p.bytes || p); return [r.ok, r.errors, r.blocks?.[0].data]; });
+  const paket = await page.evaluate(async () => { await Ucitavanje.treba('izvoz'); const rows = Izvoz12.collect(doc); const p = await Izvoz12.build(doc, [rows[0]], true); const r = await DucturaPaket.readPackage(p.bytes || p); return [r.ok, r.errors, r.blocks?.[0].data]; });
   assert.deepEqual(paket, [true, [], { format: 'ductura-tekst-1', paragraphs: ['Granica niza', 'Definicija', 'Niz teži broju', 'Poslije okvira'].map((text) => ({ style: 'p', text })) }]);
   // šifrirana kopija i natrag
   const uvoz = await page.evaluate(async () => {
