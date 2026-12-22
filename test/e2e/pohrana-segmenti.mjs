@@ -26,10 +26,12 @@ async function slucaj(naziv, fn) {
 }
 
 await slucaj('stvarni potezi: 33, ponovno otvaranje, 31, ponovno otvaranje, 5, ponovno otvaranje', async (page) => {
-  await page.evaluate(() => { const d = newDoc(false); d.name = 'Skica'; storeDoc(d); });
+  // Rad se prvi put sprema tek s prvim potezom: tako nastaje mali prvi segment, uvjet za staru grešku.
+  await page.evaluate(() => { const d = newDoc(false); d.name = 'Skica'; useDoc(d, 'ink'); setInstrument('free'); if (dialog.open) close(); });
   let ukupno = 0;
   for (const niz of [33, 31, 5]) {
-    await otvori(page, 'Skica'); await page.waitForTimeout(400);
+    if (ukupno) await otvori(page, 'Skica');
+    await page.waitForTimeout(400);
     const box = await page.locator('#surface').boundingBox();
     for (let i = 0; i < niz; i++, ukupno++) {
       const x = box.x + box.width * .3 + (ukupno % 10) * 20, y = box.y + box.height * .3 + Math.floor(ukupno / 10) * 20;

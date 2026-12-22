@@ -48,7 +48,10 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     if (PREGLEDNIK === 'chromium') assert.equal(page.workers().length, 1, 'izračun je u Workeru');
     // neispravna formula ostaje u ćeliji s porukom i ne stvara korak
     const before = await steps(); await go('B1'); await page.keyboard.type('=1+*2'); await page.keyboard.press('Enter');
-    assert.match(await alert.textContent(), /Ovdje ne očekujem/); assert.equal(await steps(), before); await page.keyboard.press('Escape'); assert.equal(await raw('B1'), null);
+    assert.match(await alert.textContent(), /Ovdje ne očekujem/); assert.equal(await steps(), before);
+    // ni klik u polje adrese ne briše poruku: ostaje se u ćeliji dok se formula ne ispravi ili ne odbaci
+    await box.click(); assert.match(await alert.textContent(), /Ovdje ne očekujem/, 'poruka ostaje i nakon klika u polje adrese'); assert.equal(await box.evaluate((e) => e === document.activeElement), false); assert.deepEqual(errors, []);
+    await page.keyboard.press('Escape'); assert.equal(await raw('B1'), null); assert.equal(await steps(), before);
     // strelica u formuli upisuje adresu, F4 je čini stalnom; prijedlog funkcije s Tab
     await go('C2'); await page.keyboard.type('='); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('F4'); await page.keyboard.type('*2'); await page.keyboard.press('Enter');
     assert.equal(await raw('C2'), '=$A$2*2'); await go('C3'); await page.keyboard.type('=aver'); await page.keyboard.press('Tab'); assert.equal(await page.locator('.tablEdit').inputValue(), '=AVERAGE('); await page.keyboard.type('A2:A3)'); await page.keyboard.press('Enter'); await shows('C3', '1,875');

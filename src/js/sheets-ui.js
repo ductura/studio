@@ -32,6 +32,7 @@ function createSheet(){
  if(draft)finish(null);
  if(review||solo)toEdit();
  if(doc===sample){useDoc(newDoc(false),'ink');return;}
+ if(Kartice13.refuse(doc))return;
  const ids=Papers.ids(doc);
  const n=ids.at(-1)+1;
  if(!Papers.valid(n))return;
@@ -141,6 +142,7 @@ function insertSketch(n){
  if(!Papers.strokes(doc,n).length&&!existing){
    editor.blur();showSheet(n);toast('Nacrtaj skicu i odaberi „U tekst”.');return;
  }
+ if(!existing&&Kartice13.refuse(doc))return;
  selectPaper(n);
  if(view==='ink')changeView('both');
  resize();

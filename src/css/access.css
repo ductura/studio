@@ -98,7 +98,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #app{padding-bottom:var(--dno)}
  body>.traka13{left:0;right:0;bottom:0;transform:none;flex-wrap:nowrap;box-sizing:border-box;max-width:none;height:calc(var(--hit) + env(safe-area-inset-bottom));padding:0 calc(12px + var(--sr)) env(safe-area-inset-bottom) calc(12px + var(--sl));border-width:1px 0 0;border-radius:0;box-shadow:none;line-height:1.2}
  body>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14){bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
- body>#kartica13{top:auto}
+ body>#kartica13{top:auto;bottom:0}
  /* Uputa o Safarijevoj traci stoji iznad jedne druge obavijesti, a uz dvije se ne prikazuje. */
  body:has(>.traka13:not([hidden],#uputa14))>#uputa14{bottom:calc(var(--hit) + env(safe-area-inset-bottom));height:var(--hit);padding-bottom:0}
  body:has(>.traka13:not([hidden],#uputa14)~.traka13:not([hidden],#uputa14))>#uputa14{display:none}
@@ -333,4 +333,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
 #kartica13{top:max(8px,env(safe-area-inset-top));bottom:auto}
 .traka13--upozorenje{border-color:#e9c27c}
 .traka13 button{min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff40;background:var(--white-14);color:inherit;font:inherit;cursor:pointer}
-body.citanje13 #surface,body.citanje13 [contenteditable]{pointer-events:none;-webkit-user-modify:read-only}
+body.citanje13 #surface{pointer-events:none}
+#dialog>#kartica13{position:static;transform:none;max-width:none;margin:8px 0;box-shadow:none}
+/* Rad je u drugoj kartici: na platnu ostaju pregled i izvoz. */
+body.citanje13 .boardTop>:not(.end7),body.citanje13 .boardStage>.editBar{display:none}

@@ -144,6 +144,7 @@ function tree11(d=doc,mode=''){
    if(main.getBoundingClientRect?.().top<0)main.scrollIntoView({block:'start'});
  }
  function fav(p){
+   if(Kartice13.refuse(...list))return;
    for(const changed of Tree11.preferred(list,p))if(!changed.demo11)storeDoc(changed,false);
    for(const fn of nodeViews)fn();
    for(const b of main.querySelectorAll('[data-tr-fav]')){

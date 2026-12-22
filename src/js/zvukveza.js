@@ -172,7 +172,7 @@ const ZvukVeza=(()=>{
    return {
      update,ready,marks:drawMarks,get notes(){return notes;},get words(){return words;},get textOk(){return textOk;},
      stop(){
-       alive=false;layer.remove();halo.remove();editor.contentEditable='true';for(const n of quiet)n.inert=false;sized.disconnect();
+       alive=false;layer.remove();halo.remove();editor.contentEditable=Kartice13.readOnly(doc)?'false':'true';for(const n of quiet)n.inert=false;sized.disconnect();
        scrollText.removeEventListener('click',tapText,true);for(const t of events)window.removeEventListener(t,pointer,true);
        window.removeEventListener('keydown',key,true);for(const t of ['wheel','touchmove'])scrollText.removeEventListener(t,moved);
      }

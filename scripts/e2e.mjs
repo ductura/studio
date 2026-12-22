@@ -10,7 +10,7 @@ export const commands = (script) => script.split('&&').map((c) => c.trim()).filt
 // Trajanje u sekundama, izmjereno u CI-ju 22. 12. 2026.; služi samo za ravnomjernu podjelu. Nepoznat test računa se kao 30 s.
 const SECONDS = { regresija: 135, trake: 115, povijest: 72, pdf: 56, zvuk: 59, ucitavanje: 64, preglednici: 60, 'zvuk-veza': 45, 'zvuk-tekst': 32, tipkovnica: 48, pristup: 51, ui13: 45, film: 40, ux13: 47, smoke: 30, privatnost: 30, python: 180, crtezi: 64, pokretanje: 50, 'prijenos-connect': 2, 'izvoz-obrana': 2,
   // Izmjereno lokalno, ne u CI-ju.
-  'pohrana-segmenti': 15, 'kartice-utrka': 11, 'pohrana-utrka': 8, 'python-safari': 10,
+  'pohrana-segmenti': 15, 'kartice-utrka': 11, 'samo-citanje': 200, 'pohrana-utrka': 8, 'python-safari': 10,
   // Procjena, nije izmjereno.
   dijagrami: 90, obrasci: 45 };
 export const seconds = (command) => SECONDS[command.match(/([\w-]+)\.mjs/)?.[1]] ?? 30;
@@ -35,6 +35,7 @@ export const PREGLEDNICI = {
     'node test/e2e/pohrana-utrka.mjs',
     'node test/e2e/pohrana-segmenti.mjs',
     'node test/e2e/kartice-utrka.mjs',
+    'node test/e2e/samo-citanje.mjs',
     // Mobitel na boku; Firefox nema isMobile pa taj dio vrti samo WebKit.
     { samo: 'webkit', naredba: 'node test/e2e/trake.mjs --lezece' },
     { samo: 'webkit', naredba: 'node test/e2e/safari-traka.mjs' },

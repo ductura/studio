@@ -1,10 +1,10 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 20. 12. 2026. (nakon vala 2 i prvih koraka vala „Platno”, #120 do #129). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 22. 12. 2026. Tablica u nastavku opisuje PR-ove do #129; što je spojeno poslije i što je zaustavljeno piše u [NASTAVAK.md](NASTAVAK.md), odjeljak 1. Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
 
 ## Što je Studio
 
-Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
+Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 17 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
 
 ## Što je gotovo
 
@@ -36,6 +36,8 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 - Uvoz u Ducturu: ručno datotekom i gumb „Pošalji u Ducturu” s AAI prijavom (paket 3b), samo na klik.
 - Praćenje rada u drugim programima samo kroz dodatke unutar programa (Office, Canva, Google) i lokalni MCP za AI alate (zapisi „prijavio alat”). Nikad tipkovnica ni zaslon.
 - Povijest u paketu za Ducturu za sada nosi samo vremena i otiske koraka, bez sadržaja izmjena.
+- Stručni obrasci ostaju kako su izrađeni, a primjeri se zadano ispisuju s oznakom „Izmišljeni primjer” (22. 12. 2026.).
+- Prvo ostatak Ducture, a novi rad na Studiju tek kad cijela aplikacija stoji (22. 12. 2026.).
 - Agenti na Sonnetu ili Haikuu gdje je moguće; Opus za spajanje i provjeru.
 
 ## Otvorene odluke za vlasnika
@@ -83,6 +85,7 @@ npm run snimci -- --snimi <mapa>   # vizualne snimke; --usporedi <A> <B>
 - Nova JS ili CSS datoteka mora u `src/index.html` i u popis u `src/sw.js` (test to provjerava). `pwa12.js` je zadnja skripta; skripte podataka (`snimke13`, `kartice13`, `bilj13`) moraju biti prije `notebook.js`; `studiji.js` (registar studija) ide odmah nakon `js/main.js`, prije `labs.js`. Pogreške, format, pohranu, migracije i radnika (`src/js/podaci/`, ES moduli) build sklapa u `js/main.js`, koja je PRVA skripta (sinkrona, klasična, ne `type="module"`), pa vrijede prije svega ostalog; imena na `globalThis` postavlja jedino `src/js/podaci/most.js` (docs/MODULI.md). Nova datoteka modula ne ide u `index.html` ni `sw.js`, nego u import iz `main.mjs`. Skripte studija, obrane i mentorstva, veze s uređajima i sinkronizacije, pregleda izbora i izvoza paketa nisu u `<script>` redcima nego u popisu skupina `#skupine17` u `index.html`: učitava ih `src/js/ucitavanje.js` pri prvom otvaranju (P-017); `ucitavanje.js` ide odmah iza `js/main.js`. Ljuska ih zove samo kroz imena iz `GLOBALI` (zamjena učita skupinu pa pozove pravu funkciju); test `test/ucitavanje.test.mjs` ne dopušta novo takvo ime bez zamjene. Zapis rada koji koristi studio, obranu ili mentorstvo mora proći `Ucitavanje.zaDokument(d)` prije `Papers.validate` ili `Ink.validate`.
 - Kod nema mrežnih poziva (test P-084 u `test/sigurnost.test.mjs`). Jedina iznimka je jedan `fetch` u `visualarts10.js`: čita vlastitu datoteku fonta s adrese aplikacije (CSP `connect-src 'self'`) da bi je ugradio u izvezeni SVG (P-063, #112). Novi mrežni poziv ne dodavati.
 - CSP: bez inline skripti i `on*` atributa. Samostalni HTML dobiva hashove skripti u buildu; `worker-src blob:` je potreban za uvoz u Workeru.
+- Rad otvoren u drugoj kartici ovdje je zamrznut (`kartice13.js`; isti objekt, neupisiva polja, osvježava se na mjestu pa se u `docs` nikad ne zamjenjuje novim): svako pisanje u objekt rada baca `TypeError`, koji postaje poruka „Rad je otvoren u drugoj kartici”. Zato kod koji rad samo prikazuje ne smije pisati u njega (provjera: `Kartice13.frozen(d)`), a ulaz koji prije izmjene mijenja zaslon prvo zove `Kartice13.refuse(d)`. Test: `test/e2e/samo-citanje.mjs`.
 - Tekstovi sučelja prate `docs/RJECNIK.md` (npr. „Izvezi”, ne „Preuzmi”); test to provjerava, a `test/e2e/regresija.mjs` traži gumbe po tekstu.
 - Baza `ductura.skice.v1` je verzija 3. Migracije idu kroz `migracije13.js`; izvorni zapis se ne briše dok nova verzija nije potvrđena.
 - U tekstovima sučelja i dokumentaciji nema dugih crtica.

@@ -235,6 +235,8 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
  const n=origin??(!seedState&&prior.length?Papers.key(prior.findLast(s=>Papers.key(s)===paperID)||prior.at(-1)):d.strokes.length?Papers.ids(d).at(-1)+1:1);
  if(!Papers.valid(n))return toast('Nema slobodne skice u ovom radu.');
  const frames=prior.filter(s=>Papers.key(s)===n);
+ // Rad je u drugoj kartici: studio se otvara samo za pregled koraka, a novi zapis se odbija.
+ const locked=Kartice13.frozen(d);if((!frames.length||seedState)&&Kartice13.refuse(d))return;
  const latest=()=>frames.at(-1)?.media.state;
  // Podrijetlo ostaje na svakom koraku ovog lista, a upit je samo na prvom.
  const told=Board.fill(d,ai||frames.at(-1)?.media.ai);
@@ -242,7 +244,7 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
  let latestText=JSON.stringify(latest()),deadline=0;
  let state=structuredClone(seedState||latest()||spec.initial());
  if(!Pro10.valid(key,state))return toast('Nije moguće otvoriti podatke studija.');
- const area=modal(name10(key),'pro10');
+ const area=modal(name10(key),'pro10');dialog.dataset.studij=key;
  const top=el('div','',area,'proTop10');
  const ident=el('div','',top,'proName10');
  const back=btn('',studios,'proBack10',ident);back.replaceChildren(iconEl('studios'),'Studiji');
@@ -275,9 +277,9 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
  const alert=$('trakaPoruka');
  const right=el('div','',area,'proRight10'),panel=el('div','',right,'proForm10');
  const editing=el('div','',right,'proRead10');editing.hidden=true;
- el('strong','Raniji korak',editing);el('p','Za nastavak od ovog mjesta napravi varijantu. Izvorni rad zadržava sve korake.',editing);
+ el('strong',locked?'Samo za čitanje':'Raniji korak',editing);el('p','Za nastavak od ovog mjesta napravi varijantu. Izvorni rad zadržava sve korake.',editing);
  btn('Napravi varijantu',()=>branch(),'go10',editing);
- btn('Natrag na zadnji korak',()=>live(),'',editing);
+ if(!locked)btn('Natrag na zadnji korak',()=>live(),'',editing);
  let canvas,cleanup,playingNow=false,cursor=frames.length-1,tid=0,dirty=false,delay=0,reviewing=false,disposed=false;
  let size=new Blob([JSON.stringify(payload(d))]).size;
  // A message stays until the next saved change; one given in the same moment as that change stays.
@@ -340,7 +342,7 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
     counter.textContent=(cursor+1)+' / '+frames.length;
     const f=frames[cursor];event.textContent=f?f.media.label+' · '+new Date(f.at).toLocaleTimeString('hr-HR'):'Početni prikaz';
     event.title=f?new Date(f.at).toLocaleString('hr-HR'):'';
-    history.hidden=!reviewing;fork.hidden=!frames.length;
+    history.hidden=!reviewing||locked;fork.hidden=!frames.length;
     controls.hidden=panel.hidden=reviewing;editing.hidden=!reviewing;
     toBoard.disabled=done.disabled=reviewing;canvas.style.pointerEvents=reviewing?'none':'auto';
  }
@@ -449,7 +451,7 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
  function leaving(e){settle(e?.type==='pagehide');flush();}
  function hidden(){if(document.hidden)leaving();}
  if(!frames.length&&!add(Pro10.record(key,state,firstLabel,n,'start'))){close();return;}
- if(!d.studio)d.studio=key;
+ if(!d.studio&&!locked)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
    // A step still waiting is saved, then the studio is torn down, so that it can still save what was being typed.
@@ -459,6 +461,6 @@ function openPro10(key,d=doc,seedState=null,boardId='',ai=null,label='S platna')
    // Last, because redrawing a large work takes long and the message would be gone before it is seen.
    if(blocked())toast('Zadnje izmjene u studiju nisu spremljene. Otvori isti studio da ih spremiš ili kopiraš.');
  };
- window.addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',hidden);
- mount();
+  window.addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',hidden);
+  if(locked)seek(cursor);else mount();
 }

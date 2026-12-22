@@ -327,7 +327,8 @@ function mount(api){
  }
  on(grid,'keydown',moving);for(const t of [cell,fx]){on(t,'keydown',writing);on(t,'input',typed);on(t,'click',()=>{span=null;suggest();});}
  on(fx,'focus',()=>{if(!ed)begin(fx.value,'edit',fx);});
- on(where,'focus',()=>{if(ed)finish(false);where.select();});
+ // A refused formula keeps the focus in its cell; selecting the address would take it back and start the refusal again.
+ on(where,'focus',()=>{if(!ed||finish(false))where.select();});
  on(where,'keydown',e=>{
   if(e.key!=='Enter')return;e.preventDefault();e.stopPropagation();const q=J.readRef(where.value.trim());
   if(!q){tell('Upiši ćeliju ili raspon, na primjer B4 ili A1:C10.');return;}const b=J.box(q);if(b[0]>=L.rows||b[1]>=L.cols)return tell('List ima '+L.rows+' redaka i '+L.cols+' stupaca.');

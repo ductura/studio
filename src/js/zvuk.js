@@ -50,10 +50,12 @@ const Zvuk13=(()=>{
  async function begin(){
    errorText='';
    if(doc===sample)useDoc(newDoc(false));
-   if(typeof Kartice13!=='undefined'&&Kartice13.readOnly(doc)){errorText='Rad je otvoren u drugoj kartici. Uređuj ovdje pa snimaj.';return false;}
+   const taken=()=>Kartice13.readOnly(doc)&&(errorText='Rad je otvoren u drugoj kartici. Uređuj ovdje pa snimaj.');
+   if(taken())return false;
    stopListening();
    await recovering?.catch(()=>{});
    if(!await lock()){errorText='Druga kartica Studija već snima zvuk.';return false;}
+   if(taken()){unlock?.();unlock=null;return false;}// preuzet dok se čekala brava
    const note=doc;
    try{
      flag(true);storeDoc(note);rescued=null;
@@ -140,12 +142,14 @@ const Zvuk13=(()=>{
    for(const [i,p] of parts.entries())btn(parts.length>1?'Izvezi '+(i+1)+'. dio':'Izvezi',async()=>{try{save(await ZvukSpremnik.bytes(r.id,p.n),note?.name||r.name,p.start,parts.length>1?i:undefined);}catch{toast('Izvoz nije uspio.');}},'',keys);
    btn('Obriši zvuk',()=>{
      keys.replaceChildren();el('small','Zvuk se briše trajno. Bilješke i kontrolne kopije ostaju.',keys);
-     btn('Obriši',async()=>{
+     // Snimka pripada radu: ne briše se dok rad drži druga kartica.
+     const free=fn=>note?Kartice13.whenFree(note,fn):fn();
+     btn('Obriši',()=>free(async()=>{
        if(listening?.rec.id===r.id)stopListening();
        try{await ZvukSpremnik.remove(r.id);toast('Zvuk je obrisan. Oslobođeno '+mb(r.bytes)+'.',true);}catch{toast('Brisanje nije uspjelo.');}
        if(recorder.status().full)recorder.retry();
        if(named)all();else menu();
-     },'warn',keys).focus();
+     }),'warn',keys).focus();
      btn('Odustani',()=>named?all():menu(),'minor',keys);
    },'minor',keys);
  }

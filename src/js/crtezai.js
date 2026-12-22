@@ -128,7 +128,7 @@ function aiCrtez(d=doc){
    else{result={state,ai};toast('Shema nije otvorena. Opis i odgovor su sačuvani.');}
  }
  async function insert(){
-   if(!result||!box.isConnected||d!==doc)return;
+   if(!result||!box.isConnected||d!==doc||Kartice13.refuse(d))return;
    const log=d.board||[],live=Board.visible(log),{rows,ai}=result;ai.at=Date.now();
    const own=Board.bounds(new Map(rows.map(r=>[r.id,r.item]))),b=Board.bounds(live),x=live.size?b.x+b.w/2+80+own.w/2:0,y=live.size?b.y:0;
    const list=AiCrtez.events(rows,ai,x,y,'ai-'+ai.id,ai.at);

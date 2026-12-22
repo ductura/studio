@@ -66,7 +66,7 @@ const Bilj13=(()=>{
  // Redoslijed: oznaka u Oporavku, brisanje rada (s potezima), brisanje kopija. Prekid između
  // koraka čisti afterLoad(): oznaka bez rada briše kopije, oznaka s radom se skida.
  async function remove(d){
-   if(pending.has(d.id))return 'zauzeto';
+   if(pending.has(d.id)||await Kartice13.busy(d))return 'zauzeto';
    try{await Recovery11.mark(d.id);}catch{await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    if(hooks.prekid==='nakon-oznake')return 'prekinuto';
    if(!db){if(memory.has(d.id)){forget(d);if(imaZvuka())await zvukBrisi13(d.id).catch(()=>{});await Recovery11.purge(d.id).catch(()=>{});return 'ok';}await Recovery11.revive(d.id).catch(()=>{});return 'greška';}

@@ -5,7 +5,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  if(example){await Ucitavanje.treba('primjeri');const d=sampleBoard();useDoc(d,'ink');}
  if(doc===sample)useDoc(newDoc(false),'both');
  const d=doc;
- const log=d.board||[];
+ let log=d.board||[];
  const box=modal('Platno','board');
  const top=el('div','',box,'boardTop');
  const stage=el('div','',box,'boardStage'),canvas=el('canvas','',stage);
@@ -27,7 +27,8 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  },true);
  const deck=el('div','',box,'boardDeck');deck.hidden=!showTracks;
  const no=el('span','',playbar,'timeCount');
- const c=canvas.getContext('2d',{desynchronized:true}),pointers=new Map(),{undos,redos}=Board.history(log);
+ const c=canvas.getContext('2d',{desynchronized:true}),pointers=new Map();
+ let {undos,redos}=Board.history(log);
  let mode='select',focus='',w=0,h=0,z=1,cx=0,cy=0,drag=null,ghost=null,pts=null,measure=null,idx=log.length,filter='',raf=0,partial=null;
  let color='#e8ca90',fitNext=false,rate=1,held=null,page=0,visibleRange=null;
  let inspect=null,currentStep=-1,seekTrack=null,moveFrame=0,snap=null,pred=null;
@@ -73,7 +74,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  button(top,'Izvezi','export',()=>output(),'end7');
  function promptBox(name,value,done){
    const panel=panelBox(name);const t=el('textarea','',panel);t.placeholder=name;t.setAttribute('aria-label',name);t.value=value;t.maxLength=1000;
-   btn('Spremi',()=>{if(!t.value.trim())return;t.blur();panel.remove();done(t.value.trim());},'primary',panel);t.focus();
+   btn('Spremi',()=>{if(!t.value.trim()||Kartice13.refuse(d))return;t.blur();panel.remove();done(t.value.trim());},'primary',panel);t.focus();
  }
  function panelBox(name){
    stage.querySelector('.boardPanel')?.remove();const p=el('div','',stage,'boardPanel');
@@ -99,7 +100,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
        const im=new Image(),url=URL.createObjectURL(f);try{im.src=url;await im.decode();}finally{URL.revokeObjectURL(url);}
        const cap=Math.min(1,1400/Math.max(im.width,im.height));
        const cv=document.createElement('canvas');cv.width=im.width*cap;cv.height=im.height*cap;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-       if(!active()||!p.isConnected)return;
+       if(!active()||!p.isConnected||Kartice13.refuse(d))return;
        p.remove();add(boardItem(cv,cx,cy,Math.min(w*.55,450)/z,'image'));
      }catch{el('small','Odaberi PNG, JPEG ili WebP do 20 MB.',p);}
    };
@@ -147,7 +148,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  const act=(e,kind='')=>acts([e],kind);
  // Više događaja jedne radnje (umetanje ili pomak cijelog crteža) nosi isti `batch`, pa se zajedno poništavaju.
  function acts(list,kind=''){
-   if(!active()||idx!==log.length||raf||filter||held)return false;
+   if(!active()||idx!==log.length||raf||filter||held||Kartice13.refuse(d))return false;
    const e=list[0];
    if(log.length+list.length>50000||(e.item?.points?.length||0)>120000){status.textContent='Za nastavak otvori novo platno.';return false;}
    if(e.item?.src&&new Blob([JSON.stringify(payload(d)),JSON.stringify(e)]).size>ROOM){status.textContent='Za ovu sliku nema dovoljno mjesta u kopiji.';return false;}
@@ -545,7 +546,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
  canvas.onpointerdown=e=>{
    if(e.button!==0)return;
    const role=Ink.input.role(e);
-   if(role==='ignore'){e.preventDefault();return;}
+   if(role==='ignore'||mode==='draw'&&role==='draw'&&Kartice13.refuse(d)){e.preventDefault();return;}
    if(e.pointerType==='pen'&&pointers.size&&!drag?.pen){pointers.clear();measure=null;drag=pts=ghost=null;}
    if(pointers.size>=2)return;
    if(e.pointerType==='touch'&&drag?.type==='draw'&&drag.pen)return;
@@ -597,15 +598,23 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    soon();
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-   if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+   if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);letGo(e.type==='pointerup');
+ };
+ function letGo(keep){
    measure=null;cancelAnimationFrame(moveFrame);moveFrame=0;
    const line=pts,q=ghost;drag=pts=ghost=pred=null;if(q)reseat='pan';
-   if(e.type==='pointerup'){
+   if(keep){
      if(line){add(Board.pen(line,color));switchMode('draw');}
      if(q){const orig=Board.visible(log).get(focus);if(orig&&['x','y','k','r'].some(t=>Math.abs(q[t]-orig[t])>.0001))transform({x:q.x,y:q.y,k:q.k,r:q.r});}
    }
    redraw();
- };
+ }
+ // Rad prelazi u drugu karticu ili se vraća iz nje (kartice13.js). Ploča i tekst u njoj ostaju.
+ stage.addEventListener('rad13',e=>{
+   if(e.detail==='predaja'){if(pointers.size){pointers.clear();letGo(true);}return;}
+   stop();log=d.board||[];({undos,redos}=Board.history(log));idx=log.length;filter='';cache=null;eventSet=[];page=Infinity;replayFromStart=false;
+   switchMode(Kartice13.frozen(d)?'pan':'select');updateLane();warmBoard(log).then(()=>{if(active())redraw();}).catch(()=>{});
+ });
  // P-026: tipkovnica na platnu. Tab bira objekte, strelice pomiču, Shift+strelice mijenjaju veličinu, R rotira, Delete briše.
  const live=el('span','',stage,'srOnly13');live.setAttribute('role','status');live.setAttribute('aria-live','polite');
  const say=t=>{live.textContent='';setTimeout(()=>{live.textContent=t;},30);};
@@ -658,5 +667,5 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
 
  await warmBoard(log,true);
  if(!active())return;
- obs.observe(stage);layout(true);switchMode('select');focus=selectId;page=Infinity;updateLane();layout(true);
+ obs.observe(stage);layout(true);switchMode(Kartice13.frozen(d)?'pan':'select');focus=selectId;page=Infinity;updateLane();layout(true);
 }

@@ -49,28 +49,29 @@ function editItem(d){
    if(d.name!==name)d.name=uniqueTitle(name);
    storeDoc(d,false);library(true);
  };
- title.onkeydown=e=>{if(e.key==='Enter')save();};
- btn('Spremi naziv',save);
- opt('pin',d.pinned?'Otkvači':'Prikvači na vrh','',()=>{d.pinned=!d.pinned;storeDoc(d,false);library(true);});
+ const rename=()=>Kartice13.whenFree(d,save);
+ title.onkeydown=e=>{if(e.key==='Enter')rename();};
+ btn('Spremi naziv',rename);
+ opt('pin',d.pinned?'Otkvači':'Prikvači na vrh','',()=>Kartice13.whenFree(d,()=>{d.pinned=!d.pinned;storeDoc(d,false);library(true);}));
  opt('copy','Napravi kopiju','',()=>makeCopy(d.name.slice(0,49)+' · kopija',d));
  opt('lock','Šifrirana kopija (.dkopija)','Zadano: datoteka i odvojeni kod za drugi uređaj',()=>lockedCopy8(d),undefined,true);
  opt('wave','Nešifrirana kopija (.json)','Samo uz potvrdu: čitljiva bez koda',()=>plainCopy8(d));
- const remove=opt('trash','Premjesti u koš','Bilješku možeš vratiti iz koša.',()=>{
+ const remove=opt('trash','Premjesti u koš','Bilješku možeš vratiti iz koša.',()=>Kartice13.whenFree(d,()=>{
     if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);
     if(doc===d)useDoc(sample);
     library(true);
- });
+ }));
  remove.classList.add('warn');
  btn('Sve bilješke',()=>library(),'minor',cont);
 }
 function inTrash(d){
  modal('Bilješka u košu');
  el('p',d.name);
- btn('Vrati u bilježnicu',async()=>{await Recovery11.revive(d.id).catch(()=>{});delete d.trashed;storeDoc(d,false);library();});
+ btn('Vrati u bilježnicu',()=>Kartice13.whenFree(d,async()=>{await Recovery11.revive(d.id).catch(()=>{});delete d.trashed;storeDoc(d,false);library();}));
  btn('Trajno izbriši',()=>{
    modal('Trajno izbrisati bilješku?');
    el('p','Bilješka „'+d.name+'” i njezina reprodukcija, snimljeni zvuk te sve lokalne kontrolne kopije izbrisat će se iz ovog preglednika. Ovaj se korak ne može poništiti.');
-   const clear=btn('Trajno izbriši',async()=>{
+   const clear=btn('Trajno izbriši',()=>Kartice13.whenFree(d,async()=>{
      if(pending.has(d.id)){close();toast('Brisanje nije uspjelo. Bilješka je još u košu.');return;}
      clear.disabled=true;
      const result=await Bilj13.remove(d);
@@ -80,7 +81,7 @@ function inTrash(d){
        clear.disabled=false;clear.textContent='Pokušaj ponovno';
        el('p','Brisanje nije uspjelo. Rad ostaje u košu, a kontrolne kopije su sačuvane.');
      }
-   },'warn primary');btn('Odustani',()=>library(true),'minor');
+   }),'warn primary');btn('Odustani',()=>library(true),'minor');
  },'warn');btn('Natrag u koš',()=>library(true),'minor');
 }
 function makeThumb(d,holder){

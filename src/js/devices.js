@@ -122,9 +122,8 @@ function rememberRevision8(d){saved8.set(d,Devices8.stamp(d));}
 // tab receives its own version rather than replacing the first tab's record.
 function commit8(d){
  if(saving8.has(d))return;
- if(typeof Kartice13!=='undefined'&&Kartice13.readOnly(d)){pending.delete(d.id);updateInfo();return;}
  const mark=pending.get(d.id);if(!mark)return;
- const key=d.id;let target=key,previous=null,previousSegs=[],rev,record,plan,failure=null;
+ const key=d.id;let target=key,previous=null,previousSegs=[],rev,record,plan,failure=null,elsewhere=false;
  const done=ok=>{
    saving8.delete(d);
    if(ok){
@@ -133,8 +132,8 @@ function commit8(d){
        const event=pending.get(key);pending.delete(key);memory.delete(key);docs.delete(key);
        if(previous)try{previous=Pohrana13.assemble(previous,previousSegs,Compact11.unpack);docs.set(key,previous);rememberRevision8(previous);Media.load(previous).catch(()=>{});}catch{storage11.failed++;}
        d.id=target;d.name=record.name;d.family=record.family;docs.set(target,d);pending.set(target,event);
-       if(doc===d){stopConnect();remember();}
-       toast('Druga je kartica promijenila rad. Tvoje su izmjene u zasebnoj varijanti.');
+       if(doc===d){stopConnect();remember();Kartice13.open(d);}
+       toast((elsewhere?'Rad je otvoren u drugoj kartici.':'Druga je kartica promijenila rad.')+' Tvoje su izmjene u zasebnoj varijanti'+(d.trashed?' u košu.':'.'));
      }
      if(typeof Kartice13!=='undefined')Kartice13.saved(d);
    }
@@ -163,7 +162,9 @@ function commit8(d){
        previous=get.result;
        rev=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
        record={...d,revision8:rev,schemaVersion:d.schemaVersion=Draft.version(d)};
-       if(Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
+       // Rad drži druga kartica: izmjena koja je ipak stigla do spremanja ne smije ni nestati ni prepisati njezin zapis.
+       elsewhere=Kartice13.readOnly(d);
+       if(elsewhere||Devices8.conflict(saved8.has(d),saved8.get(d),previous)){
          target=crypto.randomUUID?.()||Date.now()+'-'+Math.random();
          record.id=target;record.family=d.family||key;
          record.name=uniqueTitle(d.name.slice(0,39)+' · druga kartica');
