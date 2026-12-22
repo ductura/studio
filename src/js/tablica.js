@@ -205,11 +205,13 @@ function mount(api){
  }
 
  // ----- changes
+ let waiting=null;// the step of a large table that is not saved yet
  function save(label){
-  clearTimeout(saveTimer);s.pic=null;if(!heavy(s)){commit(label);return;}
+  clearTimeout(saveTimer);waiting=null;s.pic=null;if(!heavy(s)){commit(label);return;}
   // The step of a large table waits a little for the results, so that its picture shows them; it is saved in any case.
-  let done=false;const shot=()=>{if(!calc.stopped&&!calc.busy)s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,(...a)=>calc.get(...a));},keep=()=>{if(done||dead)return;done=true;clearTimeout(saveTimer);commit(label);};
-  saveTimer=setTimeout(keep,400);calc.done().then(()=>{if(dead)return;shot();keep();});
+  const shot=()=>{if(!calc.stopped&&!calc.busy)s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,(...a)=>calc.get(...a));},keep=waiting=()=>{if(waiting!==keep||dead)return;waiting=null;clearTimeout(saveTimer);commit(label);};
+  saveTimer=setTimeout(keep,400);// Taking over the results and saving are two tasks, so that neither blocks the page for long.
+  calc.done().then(()=>setTimeout(()=>{if(waiting!==keep||dead)return;shot();keep();}));
  }
  // Returns the refusal, or null when the change was made. TablUredi checks before it writes, so a refused change leaves the book as it was.
  function change(label,fn){
@@ -480,7 +482,7 @@ function mount(api){
  }
  // The picture of the note becomes this chart and stands at the end of the text.
  async function insert(k){
-  if(!finish()||typeof editor==='undefined')return;await calc.done();if(dead)return;U.setFace(s,s.active,k);s.pic=null;clearTimeout(saveTimer);if(heavy(s))s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,value);if(!commit('Grafikon u tekstu'))return;
+  if(!finish()||typeof editor==='undefined')return;await calc.done();if(dead)return;U.setFace(s,s.active,k);s.pic=null;clearTimeout(saveTimer);waiting=null;if(heavy(s))s.pic=U.picture(s,s.active,(r,c)=>calc.get(s.active,r,c)??null,800,420,value);if(!commit('Grafikon u tekstu'))return;
   const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   if(!has){const fig=el('span','\u200b',editor.appendChild(document.createElement('p')));fig.dataset.fig=n;fig.contentEditable='false';el('br','',el('p','',editor));recordText('figure');}
   refreshArt(n);graphs();tell(has?'Slika u tekstu sada prikazuje ovaj grafikon.':'Grafikon je na kraju teksta u bilježnici.');
@@ -562,11 +564,11 @@ function mount(api){
  // ----- start
  const watch=new ResizeObserver(()=>{if(dead)return;measure();draw();ink();});watch.observe(grid);
  calc.sync(s);measure();build();grid.scrollTo(...pos);if(focusGrid)grid.focus({preventScroll:true});
- return ()=>{
+ return Object.assign(()=>{
   dead=true;shown=null;clearTimeout(saveTimer);clearTimeout(waitTimer);clearInterval(timer);cancelAnimationFrame(frame);cancelAnimationFrame(inkFrame);watch.disconnect();for(const f of undoers)f();view.hidden=false;
   // After undo the same calculation goes on, otherwise it ends.
   calc.onchange=()=>{};engineTimer=setTimeout(()=>{calc.close();if(engine===calc)engine=null;},1200);
- };
+ },{settle:()=>waiting?.()});
 }
 Studiji.exporter('calc',s=>{
  if(s.closed)return toast('Podaci nisu uključeni u ovaj prikaz.');
