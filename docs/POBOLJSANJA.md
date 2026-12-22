@@ -321,6 +321,8 @@ Dio A (sheets-ui.js, shelf.js, profiles.js): 25 mjesta innerHTML, outerHTML i in
 
 **Prihvat.** Cijeli tijek "dodaj tekst na platno, pomakni ga, obriši ga" moguć je samo tipkovnicom; čitač zaslona čita sadržaj grafa u ekonomiji kao tablicu.
 
+**Dopuna.** Studio svoj opis slike (`describe`) daje kao rečenicu ili kao tablicu; `ispis.mjs` provjerava svaki studio koji ga ima.
+
 **Veličina.** L
 
 ### P-027 · P2 · Reprodukcija nema tekstualni ekvivalent
@@ -889,6 +891,8 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Prihvat.** Ispis bilješke s dvije skice daje čitljiv dokument bez elemenata sučelja.
 
+**Dopuna.** Crteži studija ispisuju se kao slike (do 1.900 px) na svom mjestu u tekstu ili pod „Skice”, s naslovom i oznakom „navedeno: iz AI alata” gdje vrijedi. Upit i podaci iz kojih je slika nastala ne idu u ispis. Naredba „Ispiši bilješku” prije ispisa učita potrebne studije; ako ih ispis iz preglednika ne dočeka, na mjestu slike to piše. Crteži na platnu nisu dio ispisa bilješke.
+
 **Veličina.** M
 
 ### P-080 · P2 · Prečaci na tipkovnici
@@ -913,6 +917,7 @@ Izvedeno: formati zadano 5:3 (stari zapisi bez ključa `format`), A4 i A3 usprav
 
 **Stanje (riješeno u kodu, čeka probu na iPadu).** Uvezi datoteku, PDF predavanja: svaka stranica postaje list na kojem piše olovka, prst ili miš, najviše 100 stranica po bilješci (raspon se bira). Stranica je podloga: gumica i poništavanje diraju samo rukopis, a PDF rad uvijek ima svijetli papir. Izvoz: PDF s bilješkama, PNG po listu, ispis, paket `.ductura` (blok Slika po stranici) i šifrirana kopija.
 
+- *Pogled.* Uspravna stranica otvara se po širini (na računalu najviše 860 px) od vrha; vodoravni slajd ostaje cijeli ako je i tako dovoljno velik. Pomiču je dva prsta, kotačić, strelice gore i dolje te Page Up i Page Down. Traka na papiru ima prethodnu i sljedeću stranicu te prekidač cijela stranica ili širina, a povlačenje s dva prsta preko ruba okreće list. Zum ostaje na sljedećoj stranici. Obične skice otvaraju se kao i prije.
 - *Biblioteka.* pdf.js 6.5.438 (Apache 2.0, točna inačica u `package.json`, licence u THIRD-PARTY-NOTICES.md, u "O aplikaciji" i na početku `js/pdfjs.js`). Radi pod nepromijenjenim CSP-om: bez evala i bez wasma (JPEG 2000 i JBIG2 rade JS inačicama), Worker iz Blob URL-a, bez dohvata s mreže. Datoteka ima 2,34 MB (742 kB gzip), učitava se tek uz prvi PDF, a service worker je sprema pri instalaciji pa uvoz radi i bez mreže. Samostalni HTML je zato veći za 2,4 MB.
 - *Slike umjesto izvornog PDF-a.* Bilješka čuva sliku stranice (2.200 px po duljoj strani), ne PDF. Izmjereno na izmišljenim predavanjima od 20 stranica: tekst A4 135 kB, slajdovi sa slikama 117 kB po stranici, 100 stranica 18 MB. Izvorni PDF je manji (75 kB i 1,8 MB), ali bi svako otvaranje, sličica, kopija i izvoz tražili biblioteku od 2,3 MB, a paket i starije kopije ne bi se mogli prikazati bez nje. Tekst od 7 točaka čitljiv je na zumu 2x.
 - *Pohrana.* Baza ostaje v3. Svaka stranica je zaseban segment dnevnika poteza, pa novi potez i poništavanje ne prepisuju slike. Kontrolne kopije Oporavka dijele jedan skup slika po radu. Slike jedne bilješke su ograničene na 28 MB da stanu u kopiju bilježnice (40 MB po radu) i u šifriranu kopiju (48 MB); ostatak PDF-a korisnik na upit uvozi kao drugu bilješku.
@@ -1134,7 +1139,9 @@ Studio Statistika, drugi dio (studio i sučelje): trinaesti studio `stats`. `src
 
 Studio Statistika, treći dio: ANOVA za ponovljena mjerenja (Mauchly, Greenhouse-Geisser, Huynh-Feldt, parovi s Holmovom prilagodbom), Friedmanov test (Kendallov W, parovi Wilcoxonovim testom) i McNemarov točan test, provjereni prema statsmodelsu, pingouinu i scipyju; vodič sada vodi do njih, pa od navedenog nedostaje samo logistička regresija. Pri promjeni analize varijable se biraju po razini mjerenja (hi-kvadrat više ne nudi brojčanu varijablu dok postoji kategorija), a izbor korisnika ostaje ako odgovara. Ogledni podaci dobili su tri izmišljene varijable: Odgođeni test, Plan učenja prije i Plan učenja poslije.
 
-Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu. Drugi studiji i dalje u paket stavljaju cijelo stanje.
+Statistika i privatnost: u svemu što ide nekome drugome (paket, dijeljeni JSON, puna reprodukcija) stanje studija zamjenjuje se slikom i nalazom bez podataka, i u ranijim koracima i na platnu; podaci ulaze samo uz kvačicu koja nije unaprijed označena. Vlastite kopije sadrže podatke i to kažu.
+
+Skriveni sadržaj ostalih studija: prije izvoza za nekoga drugoga uz svaku sliku piše što ide s njom, a na slici se ne vidi (druge stranice, nazivi skrivenih oznaka, skriveni slojevi, ostali kadrovi, datoteke koje nisu otvorene, ispis pokretanja, potezi ispod gumice, opterećenja koja prikaz nosača ne crta, rukopis izvan grafa, elementi izvan papira ili potpuno prekriveni, tekst nalaza Statistike, 3D model sa svih strana, upisi na drugoj kartici). Izbor „Izostavi ono što se ne vidi na slikama” to uklanja gdje studio zapis i dalje može otvoriti; inače se samo kaže. Opis i rez po studiju su u `Studiji.hidden`.
 
 Pitanje „Imaš li radove u samostalnoj datoteci Studija?” stajalo je kao plutajuća traka preko rada (P-014 je tražio samo pitanje pri prvom pokretanju); sada je na početnom zaslonu bez radova, a prijenos ostaje i u „Kopija bilježnice”.
 
@@ -1181,3 +1188,10 @@ Studio Tablica, prvi dio (jezgra): `src/js/tabljezgra.js` čita i računa formul
 Studio Tablica, drugi dio (funkcije): `src/js/tablfunkcije.js` dodaje oko 200 naziva funkcija (računske, uvjetne, pretraživanje, tekst, datumi, statistika, financije). Raspodjele uzima iz `StatJezgra`, pa je `statjezgra.js` sada zasebna lijena skupina o kojoj ovise `statistika` i `tablica`. 413 formula uspoređeno je s LibreOfficeom 24.2.7; gdje se Excel razlikuje (uglavnom vrsta pogreške i logičke vrijednosti u rasponu), razlog je u `slucajevi.json`. `XLOOKUP` i `XMATCH` LibreOffice 24.2 nema, pa ih test uspoređuje s `VLOOKUP` i `MATCH`. `RAND` ovisi o sjemenu, da spremljeni korak uvijek prikazuje iste brojeve. Nema: `OFFSET`, `INDIRECT`, funkcija koje vraćaju više ćelija (`FILTER`, `SORT`, `UNIQUE`, `TRANSPOSE`, `FREQUENCY`) ni funkcija baze podataka. Računanje ima gornju granicu (`WORK` u jezgri): broji pročitane ćelije i korake, ne vrijeme, pa isti dokument svugdje daje isto. Jedna formula smije potrošiti trećinu, a ćelije preko granice pišu `#PREVIŠE!`. Zato ni upisana formula ni otvorena datoteka ne mogu zamrznuti stranicu. Zbroj binomne, Poissonove i hipergeometrijske razdiobe radi do varijance od milijun, a t, F i hi-kvadrat do milijun stupnjeva slobode; preko toga rezultat je `#NUM!`.
 
 Studio Tablica, treći dio (datoteke): `src/js/tablxlsx.js` čita i piše `.xlsx` i CSV, bez nove ovisnosti. Zapis koristi zip iz `paket12.js`, a za čitanje je dodan mali čitač koji raspakirava s `DecompressionStream`. Nepouzdana datoteka ima granice: 15 MB, 3000 dijelova, 45 MB po dijelu i 90 MB ukupno raspakirano, dubina XML-a 100, 20.000 ćelija. XML s `DOCTYPE` se odbija, vanjske se poveznice ne otvaraju, a makronaredbe se ne prenose. Popis onoga što nije preneseno vraća se uz podatke, i svaka se formula usporedi s rezultatom upisanim u datoteci. Vlastiti zapis ponovno je izračunao LibreOffice (`python3 test/fixtures/tablica/knjiga.py zapis.xlsx`). U stvarnom Excelu datoteke nisu otvorene.
+
+Otvoreno, SQL nad CSV datotekom (`src/js/py-pokretac.js`, funkcija `csv`): u datoteci odvojenoj znakom `;` stupac s brojevima poput „1.000,5” uvozi se kao tekst bez napomene, pa zbrajanje i usporedba na njemu daju krive rezultate. Nedovršen prijedlog s testom: grana `claude/trusting-galileo-6cc3g1-sitnice-2` (commit s porukom `fix(sql): ...`). Pregled prijedloga traži prije spajanja:
+
+1. U datoteci odvojenoj zarezom i usamljeno „1.250” mora dobiti istu napomenu kao u datoteci sa `;`; sad se `1.250` i `2.400` čitaju kao 1,25 i 2,4 bez riječi.
+2. Šifre i telefoni (`123.456.789`, `385.981.234.567`, `192.168.100.200`) ne smiju tiho postati brojevi: kad je stupac broj samo zbog više skupina znamenaka, to treba reći, a iznad 15 znamenaka stupac ostaje tekst.
+3. Za `a;b / 1.250;1,5 / 2.400;2,5` SQL kaže 1,25, a Statistika 1250: decimalni zarez u drugom stupcu treba odlučiti i ovdje, uz napomenu.
+4. Bez upozorenja za običan tekst: datumi `1.2.2026`, inačice `1.2.3`, brojevi sa znakom `+`, točke koje ne dijele skupine po tri znamenke, stupci s vodećom nulom.

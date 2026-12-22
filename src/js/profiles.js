@@ -25,7 +25,7 @@ function chooseStudy(mode,example=false){
  d.name=uniqueTitle(d.name);
  useDoc(d,mode?'ink':'both');
  if(!example&&Studiji.create(mode)==='pro10')openPro10(mode);
- else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka');
+ else if(!example)toast(mode?fields[mode].title+' · nova bilješka':'Nova bilješka',true);
 }
 function studios(){
  if(!Ucitavanje.spremno('studiji','primjeri'))return Ucitavanje.treba('studiji','primjeri').then(studios);
@@ -67,7 +67,7 @@ function setInstrument(name){
    opacity=name==='wash'?.62:name==='graphite'?.77:1;
  }
  applyTools();syncProfile();
- if(innerWidth<950||view==='both')toast(instrumentNames[name]);
+ if(innerWidth<950||view==='both')toast(instrumentNames[name],true);
 }
 function drawingMode(){
  return ['arch','tech'].includes(doc.studio)&&tool==='pen'&&instrument!=='free';
@@ -143,10 +143,10 @@ function syncProfile(){
    const mix=action('art','Paleta i neprozirnost',artMenu);mix.classList.add('paintSwatch');mix.style.setProperty('--swatch',pigment||colors()[options.colors.pen]);
    const stack=action('layers','Slojevi slike',layerMenu,layerNames[level]);stack.classList.add('activeLevel');stack.setAttribute('aria-pressed',String(isolated));
  }else{
-   const magnet=action('magnet','Hvatanje za mrežu',()=>{magnetic=!magnetic;syncProfile();toast(magnetic?'Hvatanje za mrežu uključeno':'Slobodan položaj');});
+   const magnet=action('magnet','Hvatanje za mrežu',()=>{magnetic=!magnetic;syncProfile();toast(magnetic?'Hvatanje za mrežu uključeno':'Slobodan položaj',true);});
    magnet.setAttribute('aria-pressed',String(magnetic));
    if(m==='tech'){
-     const point=action('pin','Hvatanje za krajeve i sjecišta (Alt isključuje)',()=>{snapPoints=!snapPoints;syncProfile();toast(snapPoints?'Hvatanje za krajeve i sjecišta uključeno':'Hvatanje za krajeve i sjecišta isključeno');});
+     const point=action('pin','Hvatanje za krajeve i sjecišta (Alt isključuje)',()=>{snapPoints=!snapPoints;syncProfile();toast(snapPoints?'Hvatanje za krajeve i sjecišta uključeno':'Hvatanje za krajeve i sjecišta isključeno',true);});
      point.setAttribute('aria-pressed',String(snapPoints));
    }
    const adjust=action('measureSet','Mjere i mjerilo',()=>measureMenu(),m==='arch'?'1 : '+(doc.ratio||50):'mm');adjust.classList.add('units');
@@ -219,7 +219,7 @@ function measureMenu(){
    const x=r*Math.cos(f)/2,y=-r*Math.sin(f)/2;
    const g=arch?'wall':'line';
    const s={at:Date.now(),sheet:paperID,p:Design.geometry(g,[-x,-y],[x,y],400),g,units:doc.studio,c:options.colors.pen,tool:'pen',w:arch?6:2.2};
-   close();doc.strokes.push(s);redo.length=0;plan();resize();refreshArt(paperID);storeDoc();toast(Design.details(s));
+   close();doc.strokes.push(s);redo.length=0;plan();resize();refreshArt(paperID);storeDoc();toast(Design.details(s),true);
  });
  el('small','Linija se umeće u sredinu papira. Na zaslonu se nacrt prilagođava prostoru.');
  if(Papers.strokes(doc,paperID).some(s=>s.tool==='eraser')){el('small','Nakon uporabe gumice spremi PNG. Tako obrisane linije ostaju izvan datoteke.');btn('Izvezi PNG',()=>{close();png();},'option');}

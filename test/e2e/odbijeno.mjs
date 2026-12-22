@@ -106,7 +106,11 @@ for (const [name, width, height] of [['390', 390, 844], ['844', 844, 390], ['128
       await full(); await area.fill('print("nespremljeni redak")'); await page.waitForTimeout(1200);
       assert.match(await bar.textContent(), /Nije spremljeno/);
       await bar.locator('summary').click(); assert.match(await bar.locator('textarea').inputValue(), /nespremljeni redak/);
-      await bar.getByRole('button', { name: 'Vrati na spremljeno' }).click(); await page.waitForTimeout(400); await free();
+      // Prvi dodir samo pita i kaže koliko odlazi; "Zadrži" ostavlja sve.
+      await bar.getByRole('button', { name: 'Vrati na spremljeno' }).click(); await page.waitForTimeout(200);
+      assert.match(await bar.textContent(), /Odbacit će se nespremljene izmjene \(\d+\)/); assert.match(await area.inputValue(), /nespremljeni redak/);
+      await bar.getByRole('button', { name: 'Zadrži' }).click(); assert.match(await area.inputValue(), /nespremljeni redak/);
+      await bar.getByRole('button', { name: 'Vrati na spremljeno' }).click(); await bar.getByRole('button', { name: 'Odbaci nespremljeno' }).click(); await page.waitForTimeout(400); await free();
       assert.equal(await area.inputValue().catch(async () => page.locator('#contents textarea').first().inputValue()), was);
       assert.equal(await bar.isVisible(), false);
     });
@@ -115,7 +119,7 @@ for (const [name, width, height] of [['390', 390, 844], ['844', 844, 390], ['128
       await press('Nova datoteka'); await page.waitForTimeout(600); await full(); await press('Nova datoteka'); await free();
       await page.locator('#contents input[aria-label="Korak rada"]').fill('0'); await page.waitForTimeout(300);
       assert.equal(await page.locator('#contents .proRead10').isVisible(), true);
-      await bar.getByRole('button', { name: 'Vrati na spremljeno' }).click(); await page.waitForTimeout(500);
+      await bar.getByRole('button', { name: 'Vrati na spremljeno' }).click(); await bar.getByRole('button', { name: 'Odbaci nespremljeno' }).click(); await page.waitForTimeout(500);
       assert.equal(await page.locator('#contents .proRead10').isVisible(), false, 'natrag na uređivanje');
       assert.equal(await bar.isVisible(), false);
     });
@@ -126,18 +130,44 @@ for (const [name, width, height] of [['390', 390, 844], ['844', 844, 390], ['128
       assert.equal((await saved()).files.length, 5);
     });
 
-    await step('upozorenje blizu granice samo jednom', async () => {
+    await step('upozorenje blizu granice stoji uz svaku izmjenu; potvrda ga ne zamjenjuje', async () => {
       const near = async () => {
         await page.waitForTimeout(900);
-        await page.evaluate(() => { window.__kept = doc.strokes.length; doc.strokes.length = 45000; document.querySelector('.proAlert10').textContent = ''; });
-        await press('Nova datoteka'); await page.waitForTimeout(100);
-        const said = await page.locator('#dialog .proAlert10').textContent();
+        await page.evaluate(() => { window.__kept = doc.strokes.length; doc.strokes.length = 45000; });
+        await press('Nova datoteka'); await page.waitForTimeout(150);
+        const said = await page.locator('#trakaPoruka').textContent();
         await page.evaluate(() => doc.strokes.splice(window.__kept, 45000 - window.__kept)); return said;
       };
-      assert.match(await near(), /Približavaš se granici/); assert.doesNotMatch(await near(), /Približavaš se granici/);
+      assert.match(await near(), /Približavaš se granici/); assert.match(await near(), /Približavaš se granici/);
+      await page.evaluate(() => toast('Spremljeno.', true));
+      assert.match(await page.locator('#trakaPoruka').textContent(), /Približavaš se granici/); assert.match(await page.locator('#trakaPotvrda').textContent(), /Spremljeno/);
+      await page.getByRole('button', { name: 'Zatvori poruku' }).click();
+      assert.equal(await page.locator('#trakaPoruka').textContent() + await page.locator('#trakaPotvrda').textContent(), '');
     });
+
     assert.deepEqual(errors, []); console.log('ok', name);
   } catch (e) { failed++; console.error('PAD', name, e.message.slice(0, 600), errors.slice(0, 3)); await page.screenshot({ path: join(out, `odbijeno_${name}.png`) }).catch(() => {}); }
+  await ctx.close();
+}
+// Tipkovnica na zaslonu (lažni visualViewport, 390 x 844, 336 px zauzeto): gumb s fokusom nije pod slikom studija.
+if (!process.argv[2] || process.argv[2] === '390') {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+  await page.addInitScript("(()=>{const t=new EventTarget();const vv=Object.assign(t,{height:innerHeight,offsetTop:0,width:innerWidth,scale:1,offsetLeft:0});Object.defineProperty(window,'visualViewport',{value:vv,configurable:true});window.__vv=vv;})()");
+  try {
+    await page.goto(pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href); await page.waitForFunction(() => typeof startPro10 === 'function'); await page.waitForTimeout(900);
+    for (const key of ['math', 'beams']) {
+      await page.evaluate((k) => { if (document.getElementById('dialog').open) close(); startPro10(k); }, key); await page.waitForSelector('#contents .proView10 canvas'); await page.waitForTimeout(700);
+      await page.evaluate(() => { __vv.height = 508; __vv.dispatchEvent(new Event('resize')); toast('Ova izmjena nije moguća. Provjeri položaj i vrijednost, pa pokušaj ponovno s drugim brojem.'); }); await page.waitForTimeout(300);
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press('Tab'); await page.waitForTimeout(40);
+        const hidden = await page.evaluate(() => { const f = document.activeElement; if (!f || !f.matches('button,select') || !document.getElementById('contents').contains(f)) return ''; const q = f.getBoundingClientRect(), top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return top && (top === f || f.contains(top)) ? '' : (f.getAttribute('aria-label') || f.textContent).slice(0, 30) + ' pod ' + top?.tagName + ' ' + JSON.stringify([dialog.className, Math.round(q.top), Math.round(q.bottom), getComputedStyle(document.querySelector('.proView10')).position, Math.round(document.querySelector('.proView10').getBoundingClientRect().top), Math.round(document.querySelector('.proView10').getBoundingClientRect().bottom), dialog.scrollTop, Math.round(dialog.getBoundingClientRect().bottom)]); });
+        assert.equal(hidden, '', key + ': korak ' + i);
+      }
+      await page.evaluate(() => { __vv.height = innerHeight; __vv.dispatchEvent(new Event('resize')); });
+    }
+    console.log('ok tipkovnica');
+  } catch (e) { failed++; console.error('PAD tipkovnica', e.message.slice(0, 400)); }
   await ctx.close();
 }
 await browser.close();

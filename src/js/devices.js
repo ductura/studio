@@ -259,7 +259,7 @@ async function inspectCopy8(file){
    btn(same?'Ipak stvori kopiju':local?'Uvezi kao varijantu':'Uvezi na uređaj',()=>{
      page.name=uniqueTitle(page.name);if(local)page.family=local.family||local.id;
      close();useDoc(page);storeDoc();if(page.board?.length&&!page.strokes.length&&!page.body)boardOpen();
-     else toast('Uvezeno · '+page.name);
+     else toast('Uvezeno · '+page.name,true);
    },same?'minor':'primary');
    btn('Odustani',close,'minor');
  }catch(e){

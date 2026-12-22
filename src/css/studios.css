@@ -744,9 +744,12 @@
 #dialog .traka14{position:fixed;left:0;top:0;z-index:30;box-sizing:border-box;overflow:auto;border-top:1px solid var(--white-15);background:var(--c-2c2d30);color:var(--text);font-size:.875rem;line-height:1.45}
 #dialog .traka14.prazna{height:0;overflow:hidden;border:0}
 #dialog .trakaRed14{display:flex;align-items:flex-start;gap:8px}
-#dialog #trakaPoruka{flex:1;min-width:0;margin:0;padding:10px 0 10px 14px;color:var(--gold);overflow-wrap:anywhere}
-#dialog #trakaPoruka:empty{padding:0}
+#dialog .trakaTekst14{flex:1;min-width:0;overflow-wrap:anywhere}
+#dialog #trakaPoruka{margin:0;padding:10px 0 10px 14px;color:var(--gold)}
+#dialog #trakaPotvrda{padding:10px 0 10px 14px}
+#dialog :is(#trakaPoruka,#trakaPotvrda):empty{padding:0}
 #dialog #trakaZatvori{flex:none;width:44px;min-height:44px;margin:0 4px 0 0;font-size:20px}
+#dialog.niska14[data-page] #contents[id] .proView10{position:relative;top:0}
 /* Nespremljena izmjena (pro10.js): trajno stanje u istoj traci. */
 #dialog .proUnsaved14[data-on]{padding:10px 14px;border-top:1px solid var(--gold)}
 #dialog .proUnsaved14 button{padding:0 14px;border:1px solid var(--white-15);border-radius:10px;background:var(--c-151618);color:var(--text);font-size:14px}

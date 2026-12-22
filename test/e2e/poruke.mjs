@@ -83,11 +83,11 @@ for (const [name, width, height] of [['320', 320, 640], ['390', 390, 844], ['844
     await page.evaluate(() => toast('Probna obavijest.')); await check('obavijest', /Probna/);
     const close44 = await page.getByRole('button', { name: 'Zatvori poruku' }).boundingBox(); assert.ok(close44.width >= 44 && close44.height >= 44);
     await page.getByRole('button', { name: 'Zatvori poruku' }).click(); assert.equal((await page.locator('#traka14').boundingBox())?.height || 0, 0);
-    await page.evaluate(() => toast('Pročitana obavijest.')); await page.waitForTimeout(500); await page.evaluate(() => close()); await page.waitForTimeout(100);
+    await page.evaluate(() => toast('Pročitana obavijest.', true)); await page.waitForTimeout(500); await page.evaluate(() => close()); await page.waitForTimeout(100);
     assert.equal(await page.locator('#toast').isVisible(), false, 'pročitana se ne ponavlja');
     // Potvrda odlazi sa sljedećom radnjom, odbijanje ostaje.
     await page.evaluate(() => startPro10('economy')); await page.waitForTimeout(600);
-    await page.evaluate(() => toast('Potvrda koja prolazi.')); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[type=number]').first().click(); await page.waitForTimeout(100);
+    await page.evaluate(() => toast('Potvrda koja prolazi.', true)); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[type=number]').first().click(); await page.waitForTimeout(100);
     assert.equal((await page.locator('#traka14').boundingBox())?.height || 0, 0, 'potvrda je otišla');
     await page.evaluate(() => toast('Datoteka nije uvezena.')); await page.waitForTimeout(600); await page.locator('#contents .proForm10 input[type=number]').first().click(); await page.waitForTimeout(100);
     assert.match(await page.locator('#traka14').textContent(), /nije uvezena/);

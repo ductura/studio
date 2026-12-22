@@ -193,11 +193,17 @@ function symbols(r,set=new Set()){
 // ---------- numeric evaluation ----------
 const root=(n,x)=>x<0&&Number.isInteger(n)&&n%2!==0?-Math.pow(-x,1/n):Math.pow(x,1/n);
 const HALF=Math.PI/2;
+// A result too small for a double keeps its sign: e^(-800) is small, not 0. An infinity times such a number stays undefined.
+// Each operation returns an ordinary result at once and looks closer only at 0, ∞ and NaN.
+const TINY=Number.MIN_VALUE,MAX=Number.MAX_VALUE,sized=(v,s)=>v===0&&s?s*TINY:v,lost=(a,b)=>Math.abs(a)===Infinity&&Math.abs(b)===TINY;
+const times=(a,b)=>{const v=a*b;return v&&v-v===0?v:lost(a,b)||lost(b,a)?NaN:sized(v,Math.sign(a)*Math.sign(b));};
+const exp=x=>Math.exp(x)||sized(Math.exp(x),+(x>-Infinity));
+const power=(x,y)=>{const v=Math.pow(x,y);return v&&v-v===0?v:x===0&&y<0?NaN:x-x===0&&y-y===0&&x?sized(v,x<0&&y%2!==0?-1:1):v;};
 // Division by an exact zero is undefined at once; an infinity must not turn into a number later, as in 1/(1/0).
-const over=(a,b)=>b===0?NaN:a/b,ln=f=>x=>x===0?NaN:f(x);
+const over=(a,b)=>b===0?NaN:a/b||sized(a/b,Math.sign(a)*Math.sign(b)),ln=f=>x=>x===0?NaN:f(x);
 const NUM={sin:Math.sin,cos:Math.cos,tan:Math.tan,cot:x=>over(Math.cos(x),Math.sin(x)),sec:x=>1/Math.cos(x),csc:x=>over(1,Math.sin(x)),
  asin:Math.asin,acos:Math.acos,atan:Math.atan,acot:x=>HALF-Math.atan(x),sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,coth:x=>over(1,Math.tanh(x)),
- asinh:Math.asinh,acosh:Math.acosh,atanh:x=>Math.abs(x)===1?NaN:Math.atanh(x),exp:Math.exp,ln:ln(Math.log),log:ln(Math.log10),log2:ln(Math.log2),sqrt:Math.sqrt,cbrt:Math.cbrt,
+ asinh:Math.asinh,acosh:Math.acosh,atanh:x=>Math.abs(x)===1?NaN:Math.atanh(x),exp,ln:ln(Math.log),log:ln(Math.log10),log2:ln(Math.log2),sqrt:Math.sqrt,cbrt:Math.cbrt,
  abs:Math.abs,sgn:x=>x>0?1:x<0?-1:x===0?0:NaN,floor:Math.floor,ceil:Math.ceil};
 const CMP={'<':(a,b)=>a<b,'>':(a,b)=>a>b,'≤':(a,b)=>a<=b,'≥':(a,b)=>a>=b};
 const all=(o,v)=>o.every((q,i)=>CMP[q](v[i],v[i+1]));
@@ -213,9 +219,9 @@ function build(r){
   case 'neg':return o=>-a(o);
   case 'add':return o=>a(o)+b(o);
   case 'sub':return o=>a(o)-b(o);
-  case 'mul':return o=>a(o)*b(o);
+  case 'mul':return o=>times(a(o),b(o));
   case 'div':return o=>over(a(o),b(o));
-  case 'pow':return r.a.t==='sym'&&r.a.n==='e'?o=>Math.exp(b(o)):o=>{const x=a(o),y=b(o);return x===0&&y<0?NaN:Math.pow(x,y);};
+  case 'pow':return r.a.t==='sym'&&r.a.n==='e'?o=>exp(b(o)):o=>power(a(o),b(o));
   case 'call':return build(r.b);
   case 'mask':{const m=build(r.m);return o=>Number.isFinite(m(o))?a(o):NaN;}
   case 'ako':{
@@ -230,7 +236,9 @@ function build(r){
  const fn=NUM[r.n];return o=>fn(f(o));
 }
 // Size of the numbers whose rounding decides the result: value noise is about eps times this. A difference of two large
-// close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it.
+// close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it. It is infinite
+// where a denominator is inside its own rounding error, because there the value cannot be told from a pole.
+const BLUR=32*Number.EPSILON,most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
 function scale(r){
  const go=q=>{ // o => [value, scale]
   if(q.t==='num'||q.t==='sym'){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
@@ -240,18 +248,18 @@ function scale(r){
   if(q.t==='ako'||q.t==='fn'&&q.a.length>1){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='fn'){
    const a=go(q.a[0]),f=build({...q,a:[{t:'sym',n:'#'}]});
-   return o=>{const [x,u]=a(o),v=f({'#':x}),d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
+   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity)return [v,u];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
   }
   const a=go(q.a),b=go(q.b);
   return o=>{
    const [x,u]=a(o),[y,w]=b(o),X=Math.abs(x),Y=Math.abs(y);
    if(q.t==='add'||q.t==='sub')return [q.t==='add'?x+y:x-y,Math.max(u,w)];
-   if(q.t==='mul')return [x*y,Math.max(u*Y,w*X)];
-   if(q.t==='div'){const v=over(x,y);return [v,Math.max(u/Y,Math.abs(v)*w/Y)];}
-   const v=Math.pow(x,y),V=Math.abs(v);return [v,V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0)];
+   if(q.t==='mul')return [times(x,y),most(Math.max(u*Y,w*X),u,w)];
+   if(q.t==='div'){const v=over(x,y);return [v,Y<=BLUR*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
+   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=BLUR*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
   };
  };
- const f=go(r);return o=>{const [v,m]=f(o);return Number.isFinite(m)?m:Number.isFinite(v)?Math.abs(v):0;};
+ const f=go(r);return o=>{const [v,m]=f(o);return Number.isNaN(v)?0:Number.isNaN(m)?Infinity:m;};
 }
 // Expressions whose zeros are the only places where r can be undefined, jump or lose a derivative: {e, open}.
 // open means that r itself is undefined where e = 0 (denominator, logarithm), otherwise only the domain or the derivative ends there.

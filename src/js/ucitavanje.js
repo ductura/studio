@@ -28,7 +28,7 @@ const Ucitavanje=(()=>{
   boardOpen:['platno','poziv'],
   saveDxf:['nacrt','poziv'],readDxf:['nacrt','poziv'],
   aiCrtez:['crtezi','poziv'],aiPodrijetlo:['crtezi','poziv'],
-  readStl:['stl','poziv'],saveStl:['stl','poziv'],
+  readStl:['stl','poziv'],saveStl:['stl','poziv'],saveObj:['stl','poziv'],
   pdfUvoz:['pdf','poziv'],pdfIzvoz:['pdf','poziv'],
   // Objekt iz skupine: svaka metoda učita skupinu pa zove pravu metodu (vraća Promise). Pohrana zove Oporavak pri brisanju i spremanju.
   Recovery11:['oporavak','objekt',['limit','trim','mark','sweep','saved','purge','revive','snapshot','catalog','read','discard','stillHere']],
@@ -96,7 +96,7 @@ const Ucitavanje=(()=>{
  // Kratka poruka samo ako učitavanje potraje; lokalno iz predmemorije obično traje manje.
  function obavijest(obecanje){
    if(!hasDoc||typeof toast!=='function')return obecanje;
-   const t=setTimeout(()=>toast('Učitavanje…'),250);
+   const t=setTimeout(()=>toast('Učitavanje…',true),250);
    const gotovo=()=>clearTimeout(t);
    obecanje.then(gotovo,gotovo);
    return obecanje;

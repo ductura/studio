@@ -7,30 +7,30 @@ import { iconEl } from '../podaci/jezgra.js';
 
 export const $=id=>document.getElementById(id);
 let toastTimer;
-export function toast(msg){
+export function toast(msg,potvrda=false){
  // Modalni dijalog prekriva sve izvan sebe (i čitaču zaslona), pa dok je otvoren obavijest ide u njegovu traku.
- if($('dialog')?.open&&$('trakaPoruka')){$('toast').hidden=true;poruka(msg);return;}
+ if($('dialog')?.open&&$('trakaPoruka')){$('toast').hidden=true;poruka(msg,potvrda);return;}
  $('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);
  toastTimer=setTimeout(()=>$('toast').hidden=true,2900);
 }
 // Traka poruka na donjem rubu dijaloga (iznad tipkovnice na zaslonu). Ne leži preko sadržaja: dijalogu se oduzima
-// njezina visina, pa sadržaj samo dobije niži prozor. Drži jednu poruku (#trakaPoruka, živo područje) i trajno stanje
-// studija (#trakaStalno). Odbijena radnja ostaje dok je korisnik ne zatvori ili se nešto ne spremi.
-const ODBIJENO=/(^|[\s(„])(nije|nisu|nema|ne|bez|odaberi|provjeri|najviše|najprije|već|dosegnut[ao]?|prevelik[ao]?|mora)([\s.,:;”)]|$)/i;
+// njezina visina, pa sadržaj samo dobije niži prozor. Dva živa područja i trajno stanje studija (#trakaStalno):
+// #trakaPoruka drži odbijanje dok ga korisnik ne zatvori ili se nešto ne spremi, #trakaPotvrda potvrdu koja odlazi
+// sama. Potvrda tako nikad ne zamijeni nepročitano odbijanje. Vrstu kaže poziv; sve neoznačeno je odbijanje.
 let porukaTimer,porukaU=0,crta=false,ceka=false,spremno=false,prije=null,prijeRadnje=0;
-export function poruka(text){
- const n=$('trakaPoruka');if(!n)return;pripremi();clearTimeout(porukaTimer);n.textContent=String(text||'');porukaU=Date.now();
- if(n.textContent&&!ODBIJENO.test(n.textContent))porukaTimer=setTimeout(()=>poruka(''),Math.max(7000,n.textContent.length*90));
+export function poruka(text,potvrda=false){
+ const n=$(potvrda?'trakaPotvrda':'trakaPoruka');if(!n)return;pripremi();n.textContent=String(text||'');if(n.textContent)porukaU=Date.now();
+ if(potvrda){clearTimeout(porukaTimer);if(n.textContent)porukaTimer=setTimeout(()=>poruka('',true),Math.max(7000,n.textContent.length*90));}
  slozi();
 }
 function pripremi(){
  if(spremno)return;spremno=true;const dialog=$('dialog');
- $('trakaZatvori').onclick=()=>poruka('');
+ $('trakaZatvori').onclick=()=>{poruka('');poruka('',true);};
  // Koja je poruka bila na zaslonu kad je radnja počela: ona koja stigne usred poteza ostaje.
  for(const t of ['pointerdown','keydown'])window.addEventListener(t,()=>{prijeRadnje=porukaU;},true);
- // Potvrda (nije odbijanje) odlazi i sa sljedećom radnjom, da ne zauzima mjesto na niskom zaslonu. Nakon klika, da se
- // gumb ne pomakne pod prstom; poruka koju je sam klik izrekao ostaje.
- dialog.addEventListener('click',e=>{const n=$('trakaPoruka'),kad=porukaU;if(prijeRadnje!==kad||!n.textContent||ODBIJENO.test(n.textContent)||$('traka14').contains(e.target))return;setTimeout(()=>{if(porukaU===kad)poruka('');},0);},true);
+ // Potvrda odlazi i sa sljedećom radnjom, da ne zauzima mjesto na niskom zaslonu. Nakon klika, da se gumb ne
+ // pomakne pod prstom; potvrda koju je sam klik izrekao ostaje.
+ dialog.addEventListener('click',e=>{const kad=porukaU;if(prijeRadnje!==kad||!$('trakaPotvrda').textContent||$('traka14').contains(e.target))return;setTimeout(()=>{if(porukaU===kad)poruka('',true);},0);},true);
  // Dok olovka crta, traka čeka: platno se ne smije pomaknuti pod njom.
  window.addEventListener('pointerdown',e=>{if(e.target.closest?.('canvas,[role="application"],.dgmBoard'))crta=true;},true);
  for(const t of ['pointerup','pointercancel'])window.addEventListener(t,()=>{if(crta){crta=false;if(ceka)setTimeout(slozi,0);}},true);
@@ -39,22 +39,26 @@ function pripremi(){
  if(typeof ResizeObserver!=='undefined')new ResizeObserver(slozi).observe($('trakaStalno'));
  new MutationObserver(slozi).observe($('trakaStalno'),{subtree:true,childList:true,attributes:true,attributeFilter:['data-on']});
  // Zatvaranje dijaloga: poruka izrečena u istom trenutku prelazi na stranicu; ona koja je već pročitana ne ponavlja se.
- dialog.addEventListener('close',()=>{const n=$('trakaPoruka'),t=n.textContent,nova=Date.now()-porukaU<300;if(dialog.open)return;poruka('');if(t&&nova)toast(t);});
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;const nova=Date.now()-porukaU<300,t=$('trakaPoruka').textContent||$('trakaPotvrda').textContent;poruka('');poruka('',true);if(t&&nova)toast(t);
+ });
  new MutationObserver(slozi).observe(dialog,{attributes:true,attributeFilter:['open','data-page']});
 }
 function slozi(){
  const dialog=$('dialog'),traka=$('traka14');if(!traka)return;
- const ima=dialog.open&&(!!$('trakaPoruka').textContent||[...$('trakaStalno').children].some(c=>c.hasAttribute('data-on')));
+ const rijec=!!($('trakaPoruka').textContent||$('trakaPotvrda').textContent),ima=dialog.open&&(rijec||[...$('trakaStalno').children].some(c=>c.hasAttribute('data-on')));
  if(ima&&crta){ceka=true;return;}ceka=false;
  // Vraća se samo ono što je traka sama postavila: visinu uz tipkovnicu postavljaju i druge skripte.
  if(prije){[dialog.style.bottom,dialog.style.maxHeight]=prije;prije=null;}
- traka.classList.toggle('prazna',!ima);$('trakaZatvori').hidden=!$('trakaPoruka').textContent;
- if(!ima)return;
+ traka.classList.toggle('prazna',!ima);$('trakaZatvori').hidden=!rijec;
+ if(!ima){dialog.classList.remove('niska14');return;}
  const vv=window.visualViewport,top=vv?vv.offsetTop:0,H=vv?vv.height:window.innerHeight,natural=dialog.getBoundingClientRect();
  traka.style.width=Math.round(natural.width)+'px';traka.style.left=Math.round(natural.left)+'px';traka.style.maxHeight=Math.floor(H/3)+'px';
  const h=Math.ceil(traka.getBoundingClientRect().height);
  // Dijalog preko cijelog zaslona skraćuje se za traku; manji dijalog pomiče se iznad nje.
  const full=natural.height>=H-1;
+ // Uz tipkovnicu na zaslonu prilijepljena slika studija prekrila bi gumbe iznad trake, pa se tada pomiče sa sadržajem.
+ dialog.classList.toggle('niska14',window.innerHeight-H>150&&window.innerWidth<window.innerHeight);
  prije=[dialog.style.bottom,dialog.style.maxHeight];
  dialog.style.maxHeight=Math.floor(H-h-(full?0:16))+'px';dialog.style.bottom=Math.max(0,Math.round(window.innerHeight-top-H)+h)+'px';
  traka.style.top=Math.round(Math.min(top+H-h,dialog.getBoundingClientRect().bottom))+'px';

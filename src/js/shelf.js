@@ -30,7 +30,7 @@ function makeCopy(suggestion,source,fromTime=false){
    if(fromTime&&solo)for(const s of copy.strokes)s.sheet=1;
    if(fromTime&&doc!==sample&&!docs.has(doc.id))storeDoc();
    await Media.load(copy);close();useDoc(copy,copy.edits.length&&copy.strokes.length?'both':copy.edits.length?'text':'ink');
-   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.');
+   storeDoc();toast('Otvorena je varijanta. Izvornik je sačuvan.',true);
  };
  title.onkeydown=e=>{if(e.key==='Enter')accept();};btn('Otvori varijantu',accept);
  btn('Odustani',close,'minor');
@@ -87,7 +87,7 @@ function makeThumb(d,holder){
  const thumb=el('span','',holder,'thumb');
  thumb.setAttribute('aria-hidden','true');
  if(!d.strokes.length){
-    if(d.board?.length){warmBoard(d.board).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
+    if(d.board?.length){warmBoard(d.board,true).then(()=>{if(thumb.isConnected)thumb.appendChild(boardShot(d.board,170));});return;}
     thumb.replaceChildren(iconEl('file'));return;
  }
  const draw=()=>{
