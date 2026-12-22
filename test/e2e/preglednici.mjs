@@ -162,6 +162,8 @@ await tok('izvoz: PNG, paket .ductura i šifrirana kopija', async (page) => {
   const kopija = await preuzmi(page, () => page.getByRole('button', { name: 'Izvezi šifriranu kopiju' }).click());
   await page.evaluate(() => receive7());
   await page.locator('input[aria-label="Šifrirana datoteka"]').setInputFiles({ name: kopija.name, mimeType: 'application/octet-stream', buffer: kopija.bytes });
+  // Odabir datoteke prazni polje s kodom; na opterećenom stroju Firefox javi change tek nakon upisa.
+  await page.getByText('Odabrana kopija · ' + kopija.name).waitFor();
   await page.locator('input[aria-label="Kod prijenosa"]').fill(kod);
   await page.getByRole('button', { name: 'Otvori na ovom uređaju' }).click();
   await page.waitForFunction(() => /Otisak i lanac promjena podudaraju se/.test(document.getElementById('dialog').textContent), null, { timeout: 20000 });
