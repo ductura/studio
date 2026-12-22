@@ -139,7 +139,7 @@ print(json.dumps(v))
     assert.ok(okvir.plavih > 50, 'točke mjerenja se vide'); assert.deepEqual(okvir.vrste, ['o', 's']); assert.ok(okvir.bajtova < 130000);
 
     // Font Humor Sans se ne objavljuje: kotač je potpun po svom popisu, a xkcd() crta drugim fontom.
-    assert.equal(await pokreni(`import importlib.metadata as m, os
+    const xkcd = (await pokreni(`import importlib.metadata as m, os
 import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 d = m.distribution('matplotlib')
@@ -148,7 +148,9 @@ with plt.xkcd():
     plt.plot([1, 2, 3], [2, 1, 3])
     plt.title('Skica')
     plt.show()
-`), '[] False False True');
+`)).split('\n');
+    // matplotlib sam javlja da nema nijednog fonta sa svog popisa za xkcd(); Humor Sans na tom popisu nije.
+    assert.deepEqual(xkcd.filter((r) => !/^findfont: Font family '(xkcd|xkcd Script|Comic Neue|Comic Sans MS)' not found\.$/.test(r)), ['[] False False True']);
     assert.equal(await img.count(), 1); await slika('xkcd');
 
     // Ćelije i pandas: srednje vrijednosti izračunate su modulom statistics: A 6.3, B 11.15.
