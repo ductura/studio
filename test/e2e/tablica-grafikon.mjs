@@ -71,7 +71,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
     await press(button('Ukloni filtar')); assert.equal((await state()).sheets[0].hide, undefined); await press(dialog.getByRole('button', { name: 'Poništi promjenu' })); assert.deepEqual((await state()).sheets[0].hide, [9, 10]);
 
     // bez podataka ostaje samo slika grafikona
-    const shut = await page.evaluate(() => { const v = structuredClone(doc.strokes.at(-1)); const w = Pro10.without(v); return JSON.stringify((w.media || w).state); }); assert.match(shut, /"closed":1/); assert.ok(shut.includes('"g":') && !/B7|SUM|Ukupno|svibanj/.test(shut), shut.slice(0, 400));
+    const shut = await page.evaluate(async () => { const v = structuredClone(doc.strokes.at(-1)); const w = await Pro10.withoutData(v); return JSON.stringify((w.media || w).state); }); assert.match(shut, /"closed":1/); assert.ok(shut.includes('"g":') && !/B7|SUM|Ukupno|svibanj/.test(shut), shut.slice(0, 400));
     // povratak u bilježnicu, ponovno otvaranje, uklanjanje
     await press(button('U bilježnicu')); await page.waitForTimeout(300); await page.evaluate(() => changeView('text')); await page.waitForTimeout(400); await page.screenshot({ path: join(out, `tablica-tekst-${width}.png`) });
     const [id, last] = await page.evaluate(() => [doc.id, JSON.stringify(doc.strokes.at(-1).media.state)]); await page.waitForTimeout(900); await page.reload(); await waitStorage(page); assert.equal(await page.evaluate((i) => JSON.stringify(docs.get(i).strokes.at(-1).media.state), id), last);
