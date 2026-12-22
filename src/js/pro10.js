@@ -171,7 +171,7 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    const cv=canvas,model=state;
    const point=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*360/r.height];};
    cleanup=spec.mount({state,canvas,panel,tools:controls,point,commit:label=>cv===canvas&&model===state&&commit(label),paint:()=>{if(cv===canvas)repaint();},report,save:flush});
-   sync();repaint();
+   sync();repaint();mounted=JSON.stringify(state);
  }
  function restore(again){
    const {kept,redo}=stack;const j=again?redo.at(-1):kept.at(-2);
@@ -208,14 +208,34 @@ function openPro10(key,d=doc,seedState=null,boardId=''){
    copy.openSheet=n;close();useDoc(copy,'ink');storeDoc(copy);openPro10(key,copy);
    toast('Varijanta je u portfelju. Izvornik je sačuvan.');
  }
- function hidden(){if(document.hidden)flush();}
+ // Leaving without leaving the field first (browser Back, app to background, reload) does what a blur would do: the
+ // field being typed in gets its change event, and anything the studio was still waiting to record is recorded now.
+ // A value the browser rejects (half-typed number) is left alone, so it never replaces a good one.
+ let typing=null,mounted='';
+ for(const part of [left,right]){
+   part.addEventListener('input',e=>{if(e.target.matches('input:not([type=checkbox]):not([type=file]),textarea'))typing=e.target;});
+   part.addEventListener('change',e=>{if(e.target===typing)typing=null;});
+ }
+ function settle(){
+   if(!disposed&&!reviewing&&!locked){
+     const field=typing;typing=null;
+     if(field?.isConnected&&field.validity.valid&&!(field.type==='number'&&field.value===''))field.dispatchEvent(new Event('change',{bubbles:true}));
+     const json=JSON.stringify(state);
+     if(json!==latestText&&(field||json!==mounted)&&Pro10.valid(key,state))commit();
+   }
+   flush();
+ }
+ function hidden(){if(document.hidden)settle();}
+ // A write that only starts at pagehide may never land, so a reload or a closed tab starts it here and, if it is still
+ // on its way, asks the student to wait, as the notebook already does for unsaved work.
+ function leaving(e){settle();if(pending.has(d.id)){e.preventDefault();e.returnValue='';}}
  if(!frames.length&&!add(Pro10.record(key,state,firstLabel,n,'start'))){close();return;}
  if(!d.studio&&!locked)d.studio=key;
  selectPaper(n);
  stopPro10=()=>{
-   disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hidden);
+   settle();disposed=true;clearTimeout(tid);detach();flush();window.removeEventListener('pagehide',settle);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);
    if(doc===d){paintedID=0;renderedSheets.clear();profileKey='';plan();resize();applyTools();}
  };
- window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hidden);
+ window.addEventListener('pagehide',settle);document.addEventListener('visibilitychange',hidden);window.addEventListener('beforeunload',leaving);
  if(locked)seek(cursor);else mount();
 }
