@@ -66,6 +66,7 @@ const TablJezgra=(()=>{
  const REF=/^(?:\$?[A-Z]{1,3}\$?\d{1,7}(?::\$?[A-Z]{1,3}\$?\d{1,7})?|\$?[A-Z]{1,3}:\$?[A-Z]{1,3}|\$?\d{1,7}:\$?\d{1,7})(?![\p{L}\p{N}_.(!$])/iu;
  const SHEET=/^(?:'((?:[^']|'')+)'|([\p{L}_][\p{L}\p{N}_.]*))!/u,ERRORS=/^#(?:N\/A|VALUE!|REF!|DIV\/0!|NUM!|NAME\?|NULL!|CIKLUS!)/i;
  function lex(src,mode='file',english=false){
+  if(src.length>2*LIMITS.formula)fail('Formula je preduga (najviše '+LIMITS.formula+' znakova).');
   const out=[];let i=0;
   const push=(t,v,n)=>{out.push({t,v,at:i});i+=n;};
   while(i<src.length){
