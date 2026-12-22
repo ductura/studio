@@ -19,7 +19,7 @@ assert.deepEqual(await values(0), [0.125, 0.25]);
 await type(2, 1, '2.718');
 assert.deepEqual(await values(1), [2.718]);
 assert.match(await box.innerText(), /„2\.718” pročitano je kao 2,718/);
-await press('Čitaj kao 2718'); assert.deepEqual(await values(1), [2718]);
+await press('Čitaj cijeli stupac kao tisuće (2718)'); assert.deepEqual(await values(1), [2718]);
 await type(2, 2, '1.500'); assert.deepEqual(await values(1), [2718, 1500], 'izbor vrijedi i za sljedeći upis u stupac');
 
 // Lijepljenje u tablicu.
@@ -33,11 +33,37 @@ assert.deepEqual([await values(0), await values(1)], [[0.125, 0.25], [1.5, 2.5]]
 // Uvoz bez traga: pregled kaže kako čita i mijenja cijeli stupac.
 await paste('vrijeme\n1.250\n2.400');
 assert.match(await box.innerText(), /„vrijeme”: „1\.250” čita se kao 1,25 \(i još 1\)/);
-await press('Čitaj kao 1250'); await page.waitForFunction(() => /čita se kao 1250/.test(document.getElementById('dialog').innerText));
+await press('Čitaj cijeli stupac kao tisuće (1250)'); await page.waitForFunction(() => /čita se kao 1250/.test(document.getElementById('dialog').innerText));
 await press('Zamijeni podatke'); assert.deepEqual(await values(0), [1250, 2400]);
 // I nakon uvoza izbor se može vratiti.
-await press('Čitaj kao 1,25'); assert.deepEqual(await values(0), [1.25, 2.4]);
+await press('Čitaj cijeli stupac kao decimalne brojeve (1,25)'); assert.deepEqual(await values(0), [1.25, 2.4]);
 assert.equal(await box.evaluate((d) => d.scrollWidth - d.clientWidth), 0, 'bez vodoravnog pomaka na 390 px');
+
+// #178: pregled zaboravlja izbor čim se promijeni tekst, pa siguran dokaz opet vrijedi.
+await paste('x\n1.250'); await press('Čitaj cijeli stupac kao tisuće (1250)'); await box.locator('.statPaste').fill('x\n1.250\n0.5'); await page.waitForTimeout(500); await press('Zamijeni podatke'); assert.deepEqual(await values(0), [1.25, 0.5]);
+// Zarez koji stupac ne odlučuje javlja se i mijenja; bez odgovora i razina mjerenja prate stupac.
+await paste('a\tb\n1,250\t0,125\n2,400\t0,5\n1,250\t1,5'); await press('Zamijeni podatke'); assert.deepEqual(await values(0), [1.25, 2.4, 1.25]);
+const miss = box.getByLabel(/bez odgovora/); await miss.fill('2,400'); await miss.press('Tab');
+const first = () => page.evaluate(() => doc.strokes.filter((s) => s.media?.mode === 'stats').at(-1).media.state.vars[0]);
+await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual([(await first()).x, (await first()).miss, (await first()).level], [[1250, 2400, 1250], [2400], 0]);
+assert.match(await page.evaluate(() => document.activeElement.textContent), /Čitaj cijeli stupac kao decimalne/, 'fokus ostaje na gumbu');
+// Poništavanje vraća i čitanje i gumb.
+await press('Poništi promjenu'); assert.deepEqual((await first()).x, [1.25, 2.4, 1.25]); await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual((await first()).x, [1250, 2400, 1250]);
+const put = async (text) => { const f = box.getByLabel('a, redak 2', { exact: true }); await f.fill(text); await f.press('Tab'); };
+// Upis u uvezeni stupac čita se kao stupac; odbijeni tekst ne briše zapamćeno.
+await put('2.500'); assert.deepEqual(await values(0), [1250, 2500, 1250]);
+await put('abc'); await press('Čitaj cijeli stupac kao decimalne brojeve (1,25)'); assert.deepEqual(await values(0), [1.25, 2.5, 1.25]);
+// Uklanjanje retka pomiče zapamćene tekstove.
+await press('Redak 1, ukloni'); await press('Potvrdi uklanjanje retka 1'); await press('Čitaj cijeli stupac kao tisuće (1250)'); assert.deepEqual(await values(0), [2500, 1250]);
+
+// Napomena za ranije unesene podatke: samo za vlastite, s cijelim brojevima od 100, i jednim zatvaranjem nestaje.
+const old = /neke brojeve s točkom i tri znamenke čitala pogrešno/;
+assert.doesNotMatch(await box.innerText(), old, 'nakon uvoza nema napomene');
+await page.evaluate(() => { close(); const d = studioSheet('stats'); d.name = 'Stari podaci'; useDoc(d, 'ink'); openPro10('stats', d, { ...StatIzvjestaj.initial(), demo: false, test: 'desc', g: -1, y: [0], vars: [{ name: 'v', level: 2, labels: [], miss: [], x: [125, 250] }] }); });
+await press('Podaci'); assert.match(await box.innerText(), old);
+assert.match(await box.innerText(), /Ako su brojevi upisani ili zalijepljeni s točkom, usporedi ih s izvornikom\./);
+await press('Zatvori napomenu'); assert.doesNotMatch(await box.innerText(), old); assert.deepEqual(await values(0), [125, 250], 'podaci se ne mijenjaju');
+await press('Analiza'); await press('Podaci'); assert.doesNotMatch(await box.innerText(), old, 'zatvaranje se pamti');
 assert.deepEqual(errors, []);
 await browser.close();
 console.log('stat-decimale: prošlo');

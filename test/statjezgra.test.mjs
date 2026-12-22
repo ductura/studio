@@ -234,14 +234,15 @@ test('brojevi s točkom i zarezom: tablica čitanja za oba zapisa', () => {
   // Dvosmisleno: zadano je decimalna točka, a tisuće na zahtjev.
   for (const t of ['1.234', '2.718', '-1.500', '999.000']) {
     assert.ok(S.ambiguous(t), t);
-    assert.equal(S.number(t), Number(t), t); assert.equal(S.number(t, false), Number(t), t); assert.equal(S.number(t, true, 'thousands'), Number(t.replace('.', '')), t);
+    assert.equal(S.number(t), Number(t), t); assert.equal(S.number(t, false), Number(t), t); assert.equal(S.number(t, 'thousands'), Number(t.replace('.', '')), t);
   }
-  for (const t of ['0.125', '1234.567', '12.5', '1.234,5', '1,234']) assert.ok(!S.ambiguous(t), t);
+  for (const t of ['0.125', '0,125', '1234.567', '12.5', '1.234,5']) assert.ok(!S.ambiguous(t), t);
+  assert.ok(S.ambiguous('1,234'), 'isto pravilo za zarez');
   assert.equal(S.number('1.234,5'), 1234.5); assert.equal(S.number('1,234', false), 1234); assert.equal(S.number('1,234'), 1.234);
 });
 
 test('uvoz: čitanje točke odlučuje stupac, zatim tablica, a inače se javlja', () => {
-  const read = (text, opt) => { const t = S.parseTable(text, opt); return { x: plain(t.vars.map((v) => v.x)), doubt: plain(t.ambiguous.map((a) => [a.name, a.point])), notes: plain(t.notes) }; };
+  const read = (text, opt) => { const t = S.parseTable(text, opt); return { x: plain(t.vars.map((v) => v.x)), doubt: plain(t.ambiguous.map((a) => [a.name, a.how])), notes: plain(t.notes) }; };
   // Bez ijednog traga: decimalna točka, uz javljanje; izbor mijenja cijeli stupac.
   assert.deepEqual(read('x\n1.234\n2.718'), { x: [[1.234, 2.718]], doubt: [['x', 'decimal']], notes: [] });
   assert.deepEqual(read('x\n1.234\n2.718', { point: { 0: 'thousands' } }).x, [[1234, 2718]]);
@@ -249,12 +250,40 @@ test('uvoz: čitanje točke odlučuje stupac, zatim tablica, a inače se javlja'
   assert.deepEqual(read('x\n1.234\n0.5'), { x: [[1.234, 0.5]], doubt: [], notes: [] });
   assert.deepEqual(read('x\n1.234\n1.234,5'), { x: [[1234, 1234.5]], doubt: [], notes: [] });
   assert.deepEqual(read('x\n1.250\n1.234.567'), { x: [[1250, 1234567]], doubt: [], notes: [] });
-  // Zarez samo nagovještava tisuće, pa se to i dalje javlja.
-  assert.deepEqual(read('x\n1.250\n12,5'), { x: [[1250, 12.5]], doubt: [['x', 'thousands']], notes: [] });
+  // Decimalni zarez u istom stupcu odlučuje, pa se ne javlja (#178).
+  assert.deepEqual(read('x\n1.250\n12,5'), { x: [[1250, 12.5]], doubt: [], notes: [] });
   // Stupac prije tablice, zatim tablica.
   assert.deepEqual(read('a;b\n0.125;1,5\n0.250;2,5'), { x: [[0.125, 0.25], [1.5, 2.5]], doubt: [], notes: [] });
-  assert.deepEqual(read('a;b\n1.250;0.5\n2.400;0.7'), { x: [[1.25, 2.4], [0.5, 0.7]], doubt: [], notes: [] });
-  assert.deepEqual(read('a;b\n1.250;1.234,5\n2.400;2,5'), { x: [[1250, 2400], [1234.5, 2.5]], doubt: [], notes: [] });
+  // Drugi stupac odlučuje, ali se javlja.
+  assert.deepEqual(read('a;b\n1.250;0.5\n2.400;0.7'), { x: [[1.25, 2.4], [0.5, 0.7]], doubt: [['a', 'point']], notes: [] });
+  assert.deepEqual(read('a;b\n1.250;1.234,5\n2.400;2,5'), { x: [[1250, 2400], [1234.5, 2.5]], doubt: [['a', 'comma']], notes: [] });
   const mixed = read('x\n1.250\n0.5\n1.234,5');
-  assert.deepEqual([mixed.x, mixed.doubt], [[[1.25, 0.5, 1234.5]], [['x', 'decimal']]]); assert.match(mixed.notes[0], /decimalne točke i točke za tisuće/);
+  assert.deepEqual([mixed.x, mixed.doubt], [[[1.25, 0.5, 1234.5]], [['x', 'decimal']]]); assert.match(mixed.notes[0], /decimalne točke i decimalne zareze/);
+});
+
+// Jedno pravilo (#178): čitanje koje odlučuje isti stupac je tiho; sve što odlučuje drugi stupac ili zadana vrijednost se javlja.
+const tableOf = (text, opt) => { const t = S.parseTable(text, opt); return { x: plain(t.vars.map((v) => v.x)), doubt: plain(t.ambiguous.map((a) => a.name)) }; };
+
+test('#178: zarezom odvojen CSV s "1,234" nije dokaz za susjedni stupac', () => {
+  assert.deepEqual(tableOf('income,rt\n"1,234",1.250\n"2,500",2.400\n"3,100",1.125'), { x: [[1234, 2500, 3100], [1.25, 2.4, 1.125]], doubt: ['income', 'rt'] });
+});
+
+test('#178: oznake i adrese s više točaka nisu dokaz za susjeda', () => {
+  for (const id of [['123.456.789', '223.456.789'], ['192.168.100.200', '192.168.100.201']]) assert.deepEqual(tableOf(`id;rt\n${id[0]};1.250\n${id[1]};2.400`).x[1], [1.25, 2.4], id[0]);
+});
+
+test('#178: "1,234" se ne čita tiho kad ga stupac ne odlučuje', () => {
+  assert.deepEqual(tableOf('a\tb\n1,250\t0,125\n2,400\t0,5'), { x: [[1.25, 2.4], [0.125, 0.5]], doubt: ['a'] });
+  assert.deepEqual(tableOf('a;b\n1,250;0.125\n2,400;0.5'), { x: [[1250, 2400], [0.125, 0.5]], doubt: ['a'] });
+  assert.deepEqual(tableOf('x\n1,250\n0,5'), { x: [[1.25, 0.5]], doubt: [] }, 'isti stupac: tiho');
+  assert.deepEqual(tableOf('x\t y\n"1,250"\t1\n12.5\t2').x[0], [1250, 12.5], 'točka u istom stupcu čini zarez tisućicom');
+  assert.equal(S.number('1,250', 'thousands'), 1250); assert.equal(S.number('1.250', 'comma'), 1250); assert.equal(S.number('1.250', 'point'), 1.25); assert.equal(S.number('1,250'), 1.25);
+});
+
+test('#178: izbor za stupac javlja se i kad nadjačava siguran dokaz', () => {
+  assert.deepEqual(tableOf('x\n1.250\n0.5', { point: { 0: 'thousands' } }), { x: [[1250, 0.5]], doubt: ['x'] });
+});
+
+test('razina mjerenja izvodi se iz vrijednosti', () => {
+  assert.deepEqual([S.levelOf([1, 2, 1]), S.levelOf([1, 2, 3, 1, 2, 3]), S.levelOf([1.5, 2, 3])], [0, 1, 2]);
 });
