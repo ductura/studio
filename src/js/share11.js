@@ -71,6 +71,7 @@ const Share11=(()=>{
      ['Izmjene teksta',d.edits?.length],['Potezi i stanja studija',d.strokes?.length],
      ['Radnje na platnu',d.board?.length],['Poništavanja i ponavljanja skica',d.audit?.length],
      ['Oznake',d.bookmarks?.length],['Zapisi datoteka',d.links?.length],['Obrane',d.editions?.length],
+     ['Upiti za AI alat, s nazivom alata i vremenom',Board.prompts(d)],
      ['Komentari uz obrane',d.editions?.reduce((n,v)=>n+(v.comments?.length||0),0)],
      ['Događaji mentorstva',d.mentoring?.length],['Dorade i nacrti',d.retakes?.length]
    ].filter(([,n])=>n>0);

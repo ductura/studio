@@ -388,6 +388,7 @@ async function backup(d=doc){
 function plainCopy8(d,back,run){
   const b=Kuke.modal('Nešifrirana kopija','plain8');
   el('strong',d.name,b,'name8');
+  Board.tell(d,b);
   el('p','Datoteka .json nije šifrirana. Svatko tko je dobije može je pročitati bez koda. Zadana je šifrirana kopija (.dkopija).',b);
   el('p','U nešifriranoj kopiji su i dijelovi koje si obrisao, nacrti, izmjene poslije pauze, privatni komentari i cijeli tijek mentorstva s nacrtima odgovora.',b);
   // Sharing goes to someone else, so it asks about collected answers; a copy for oneself has them and says so.
