@@ -84,6 +84,7 @@ function openSheets(inserting=false){
  if(!review)btn('Nova skica',()=>{close();createSheet();});
  if(!inserting&&Stranice.ima(source))btn('Izvezi PDF s bilješkama',()=>pdfIzvoz(source),'minor');
  const gallery=el('div','',container,'gallery');
+ const later=drawGradually(gallery);
  for(const n of Papers.ids(source)){
    const drawings=Papers.strokes(source,n);
    if(review&&!drawings.length)continue;
@@ -93,7 +94,7 @@ function openSheets(inserting=false){
    card.setAttribute('aria-label',(inserting?'Umetni skicu ':'Prikaži skicu ')+n);
    card.disabled=inserting&&!drawings.length;
    const windowBox=el('span','',card,'drawPreview');
-   if(drawings.length)windowBox.appendChild(sketchCanvas(drawings,0,500));
+   if(drawings.length)later(windowBox,()=>sketchCanvas(drawings,0,500));
    else windowBox.replaceChildren(iconEl('pen'));
    const desc=el('span','',card,'sketchDesc');
    const b=el('b','Skica '+n,desc);
@@ -111,6 +112,21 @@ function openSheets(inserting=false){
  }
  if(!gallery.children.length)el('p','U ovom trenutku još nema poteza.');
  if(review)btn('Natrag na bilješku',()=>{close();toEdit();},'minor');
+}
+// A thumbnail is drawn when its card comes near the view, one per frame, so a long note does not freeze the gallery.
+function drawGradually(root){
+ const jobs=new Map(),queue=[];let busy=false;
+ function next(){
+   const box=queue.shift();busy=!!box&&box.isConnected;
+   if(!busy){queue.length=0;return;}
+   box.appendChild(jobs.get(box)());
+   requestAnimationFrame(()=>setTimeout(next));
+ }
+ const seen=new IntersectionObserver(list=>{
+   for(const e of list)if(e.isIntersecting){seen.unobserve(e.target);queue.push(e.target);}
+   if(!busy&&queue.length){busy=true;requestAnimationFrame(()=>setTimeout(next));}
+ },{root,rootMargin:'160px 0px'});
+ return (box,draw)=>{jobs.set(box,draw);seen.observe(box);};
 }
 function insertSketch(n){
  if(review||doc===sample)return;

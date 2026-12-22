@@ -1,0 +1,59 @@
+# Studio na slabom telefonu: mjerenje 22. 12. 2026.
+
+**Ovo nije iPhone.** Headless Chrome na računalu s CPU usporenim 6 puta (CDP), profil 390x844, dsf 3, dodir. Crtanje po platnu je softversko, mreža lokalna, memorija je RSS procesa renderera i GPU-a. Brojke služe za usporedbu i pronalaženje uzroka.
+
+Izvor: `origin/main` b6e7a12, `npm ci && npm run build`, `dist/app` s lokalnog poslužitelja. Mjerne skripte bile su privremene i nisu u repou; nazivi u zagradama upućuju na njih. Sintetički potez ima 47 točaka (`synth` iz `test/e2e/podaci-pomocno.mjs`). "Zadatak" je jedan neprekinut blok glavne niti, tijekom kojeg dodir ne reagira.
+
+## Brojke (6x)
+
+| Što | Koraci | Rezultat |
+| --- | --- | --- |
+| Prvo pokretanje (`a_load`) | medijan od 5, prazan profil | upotrebljivo 1,97 s, DCL 2,5 s, najdulji zadatak 1,15 s; 1x: 0,38 s |
+| Ponovljeno pokretanje | isti profil, service worker | 1,98 s, najdulji 1,03 s (predmemorija ne pomaže, trošak je izvršavanje) |
+| Bilješka 1k / 5k / 10k poteza (`d_open`) | ponovno učitavanje | list potpuno nacrtan za 6 / 14-18 / 24 s od navigacije, u koracima; najdulji zadatak 1-1,7 s |
+| Jedan potez na već nacrtanom listu | 1k / 5k / 10k | oko 0,1-0,2 s; premotavanje do 0,6 s; reprodukcija medijan 17-33 ms po okviru |
+| Heap / platna | 1k, 5k, 10k, 20k | 6 / 22 / 42 / 81 MB; platna 20-70 MB |
+| Kontrolna kopija Oporavka (`f_scale`, `g_parts`) | 1k / 5k / 10k / 20k | 1,3 / 6 / 13 / 23 s ukupno; pri 5k zadaci od 0,7-0,9 s |
+| Šifrirana kopija jednog rada | 1k / 5k / 10k / 20k | 0,5 / 3,4 / 6 / 12 s; pri 5k jedan zadatak od 3 s |
+| Izvoz cijele bilježnice (`l_export`) | 10x500, 10x2000, 20x2000 | 3 / 10 / 24 s; blokirano 2 / 8,6 / 21 s; 6 / 24 / 49 MB; bez postotka i prekida |
+| Pokretanje s tim radovima | 5k, 20k, 40k poteza ukupno | pohrana spremna 5,6 / 5,2 / 7,3 s; najdulji zadatak do 3,5 s; heap 18 / 65 / 125 MB |
+| Tipkanje (`m_text`, `n_key`) | 5k / 20k / 80k znakova povijesti | upis jednog znaka 0,11 / 0,46 / 1,3 s (execCommand + kadar); pravom tipkovnicom pri 20k zadaci 80-220 ms po znaku |
+| Spremanje teksta | isto | 66 / 206 / 1114 ms |
+| Fotografije na Platnu (`h_photos`) | JPEG 4032x3024, 2,1 MB, jedna po jedna | **stane samo 16** ("nema dovoljno mjesta u kopiji"); svaka 2,6 MB u zapisu; RSS 384 -> 1013 MB; dodavanje 2-4 s; pomak objekta 1,2 s; kopija Oporavka 9,7 s; šifrirana kopija 8,7 s s jednim zadatkom od 7,4 s; ponovno otvaranje 9 s |
+| Galerija skica (`k_sheets`) | 30 listova x 200 poteza | 9,1 s, zadaci do 1,9 s |
+| List s koracima studija | 50 / 200 / 400 koraka | otvaranje 1,0 / 2,0 / 3,2 s; uz popravak 0,45 / 0,46 / 0,53 s |
+| 14 studija, 20x otvori i zatvori (`i_studios`, `j_listen`) | svaki studio | otvaranje 0,2-0,5 s (prvo do 0,9 s); heap, DOM i platna ne rastu (nađeno curenje: nijedno) |
+
+## Uzroci (dokazani mjerenjem ili čitanjem koda)
+
+1. Fotografija se ponovno kodira u PNG do 1400 px (`boardui.js` `addMenu`, `board.js` `boardItem`), a format traži PNG (`board.js` `check`). Cijelo platno sa slikama upisuje se pri svakoj radnji.
+2. Kontrolna kopija: `recovery11.js` `snapshot` radi pack+stringify, Blob i otisak bez predaha (pri 5k oko 0,75 s u komadu), zatim gzip. `delay` je pokreće svakih 15 s uz 40 ili više spremanja, inače nakon 90 s.
+3. Povijest teksta upisuje se cijela pri svakom spremanju (`pohrana13.js` `write`: segmentiraju se samo potezi). Uz to rad s medijem nije `eligible`, pa se i svaki korak studija sprema kao cijeli rad. Trošak po spremanju linearan, kroz sesiju kvadratan.
+4. `connect.js` `sealedNote` i `proof7`: isti se rad serijalizira više puta u jednom zadatku. `bilj13.js` `build` predaje nit samo između radova.
+5. Pokretanje: `initStorage` u `platno/studio.js` čita, raspakira i provjerava sve radove odjednom.
+6. Galerija skica crta sve minijature sinkrono (`sheets-ui.js` `openSheets`).
+7. (Popravljeno) `render` u `platno/studio.js` crtao je svaki korak studija, iako `Ink.compose` pokazuje zadnji.
+
+Kvadratnog rasta u jednoj radnji nisam našao: sve mjereno raste linearno, osim zbroja kroz sesiju (točka 3).
+
+## Prijedlog redoslijeda
+
+| # | Popravak | Korist za studenta | Veličina | Rizik |
+| --- | --- | --- | --- | --- |
+| 1 | Fotografije spremati kao JPEG | visoka: više slika, manje memorije i zastoja | M | srednji: format i provjere, paket |
+| 2 | Oporavak: predah između koraka ili Worker; rjeđe tijekom pisanja | visoka: nestaje zastoj od 1 s dok piše | S-M | srednji: podaci |
+| 3 | Povijest teksta u segmentima | visoka za duge radove | M | visok: pohrana |
+| 4 | Izvoz i kopija: Worker, postotak, prekid | srednja | M | srednji |
+| 5 | Galerija: minijature postupno | srednja | S | nizak |
+| 6 | Pokretanje: najprije zadnji rad, ostali poslije | srednja uz mnogo radova | M | srednji |
+| 7 | Početni JS i prvi zadatak od 1 s (P-017) | srednja, svima | M | nizak do srednji |
+
+## Što je nakon mjerenja napravljeno
+
+- Otvaranje lista s koracima studija (400 koraka: 3,2 s na 0,5 s): grana `claude/trusting-galileo-6cc3g1-brzina`, commit 4abd374, ide zasebnim PR-om.
+- Galerija skica (30 listova x 200 poteza): minijature se crtaju postupno, one na zaslonu najprije. Prva slika za 1,5 s umjesto čekanja od 9,1 s, najdulji zadatak 0,33 s umjesto 1,9 s (isti postupak mjerenja, 6x).
+- Fotografije kao JPEG: nije napravljeno. Objavljena aplikacija na Platnu prihvaća samo PNG (`board.js`, `check`), pa bi bilješku s JPEG-om starija inačica stavila u karantenu. Izmjereno za sliku 12 MP smanjenu na 1400x1050: PNG 2,56 MB, JPEG 0,92 = 0,22 MB, JPEG 0,85 = 0,13 MB. Čeka odluku.
+
+## Nije mjereno
+
+Pravi iPhone i Safari (P-022), prijenos 40 MB izravnom vezom, reprodukcija Platna s mnogo objekata, spora mreža pri prvom pokretanju, snimanje procesa tijekom nekoliko sati stvarnog rada.
