@@ -40,6 +40,7 @@ export const Radnik13=(()=>{
      if(m.t==='seal'){
        const data=note;note=null;
        const sha256=await digest(JSON.stringify(data));let at=0;
+       if(!sha256)return postMessage({t:'error',message:'crypto'});
        const chain=await proof(data,p=>{if(p-at>=.05){at=p;postMessage({t:'progress',p});}});
        const row=JSON.stringify({format:'ductura-note-3',data,sha256,proof:chain,meta:m.meta});
        if(row.length>m.part)return postMessage({t:'error',message:'limit'});
@@ -100,29 +101,39 @@ export const Radnik13=(()=>{
    return {imported,checks,worker:false};
  }
  // Slaganje kopije u Workeru. Zapis se šalje u dijelovima, pa glavna nit ne stoji dugo. stop() prekida sve.
+ // Svako čekanje završava: odgovorom, pogreškom, prekidom ili stop(). Kvar koji stigne dok nitko ne čeka pamti se,
+ // pa ga javi sljedeći korak; poruke za kvar su 'worker' (nastavi na glavnoj niti), 'limit', 'crypto' i 'stop'.
  function sealer(){
-   const worker=make();let waiting=null;
-   const fail=message=>{const w=waiting;waiting=null;w?.reject(Error(message));};
-   worker.onerror=()=>fail('worker');
+   const worker=make();let waiting=null,dead='';
+   const fail=message=>{dead||=message;const w=waiting;waiting=null;w?.reject(Error(dead));};
+   worker.onerror=worker.onmessageerror=()=>fail('worker');
    worker.onmessage=e=>{
      const m=e.data;
      if(m.t==='progress')return waiting?.progress?.(m.p);
-     if(m.t==='error')return fail(m.message);
+     if(m.t==='error')return fail(['limit','crypto'].includes(m.message)?m.message:'worker');
      const w=waiting;waiting=null;w?.resolve(m);
    };
-   const ask=(message,progress)=>new Promise((resolve,reject)=>{waiting={resolve,reject,progress};worker.postMessage(message);});
+   const send=message=>{
+     if(dead)throw Error(dead);
+     try{worker.postMessage(message);}catch{fail('worker');throw Error(dead);}
+   };
+   const ask=(message,progress)=>new Promise((resolve,reject)=>{
+     if(dead)return reject(Error(dead));
+     waiting={resolve,reject,progress};
+     try{send(message);}catch(e){waiting=null;reject(e);}
+   });
    return {
      async note(data,meta,part,progress){
        const strokes=Array.isArray(data.strokes)?data.strokes.slice():null;
-       worker.postMessage({t:'note',data:strokes?{...data,strokes:[]}:data});
+       send({t:'note',data:strokes?{...data,strokes:[]}:data});
        for(let a=0;strokes&&a<strokes.length;a+=300){
-         worker.postMessage({t:'strokes',list:strokes.slice(a,a+300)});
+         send({t:'strokes',list:strokes.slice(a,a+300)});
          progress(.4*a/strokes.length);await yieldNow();
        }
        await ask({t:'seal',meta,part},p=>progress(.4+.6*p));
      },
      join:options=>ask({t:'join',...options}),
-     stop(){worker.terminate();fail('stop');}
+     stop(){fail('stop');worker.terminate();}
    };
  }
  // source: File, Blob ili string. Vraća {imported, checks:[{sha,proofOk}], worker}.

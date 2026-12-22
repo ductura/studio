@@ -146,9 +146,9 @@ const Bilj13=(()=>{
        if(job){
          try{await job.note(data,meta,PART,part);}
          catch(e){
-           if(e.message!=='worker')throw e;
            // Worker se ne može pokrenuti ili je pao: sve ispočetka na glavnoj niti.
-           job.stop();job=stop.job=null;return await inline(list,settings,dirs,progress,check);
+           if(e.message!=='worker')throw e;
+           check();job.stop();job=stop.job=null;return await inline(list,settings,dirs,progress,check);
          }
        }else rows.push(await row(data,meta));
        done+=weight(d);progress(done/total);
@@ -156,12 +156,18 @@ const Bilj13=(()=>{
      }
      check();
      if(!job)return join(rows,settings,dirs);
-     const out=await job.join({format:FORMAT,at:new Date().toISOString(),settings,dirs,part:PART});
-     return {files:out.files,count:out.count};
+     try{
+       const out=await job.join({format:FORMAT,at:new Date().toISOString(),settings,dirs,part:PART});
+       return {files:out.files,count:out.count};
+     }catch(e){
+       if(e.message!=='worker')throw e;
+       check();job.stop();job=stop.job=null;return await inline(list,settings,dirs,progress,check);
+     }
    }finally{job?.stop();}
  }
  async function row(data,meta){
-   const r=JSON.stringify({format:'ductura-note-3',data,sha256:await digest(JSON.stringify(data)),proof:await proof7(data),meta});
+   const sha256=await digest(JSON.stringify(data));if(!sha256)throw Error('crypto');
+   const r=JSON.stringify({format:'ductura-note-3',data,sha256,proof:await proof7(data),meta});
    if(r.length>PART)throw Error('limit');
    return r;
  }
@@ -211,6 +217,7 @@ const Bilj13=(()=>{
    btn('Natrag',()=>{halt();menu();},'minor',area);
    let shown=0;
    const progress=p=>{
+     if(stop.done)return;
      if(gone())return halt();
      const n=Math.min(99,Math.floor(p*95));
      if(n>shown){shown=n;status.textContent='Pripremam kopiju… '+n+' %';}
@@ -233,7 +240,7 @@ const Bilj13=(()=>{
      status.textContent='Spremno · '+count+' radova · '+mb(blobs.reduce((n,f)=>n+f.size,0))+(blobs.length>1?' · '+blobs.length+' datoteke':'');
      show.disabled=false;
      for(const f of blobs)btn('Izvezi '+(blobs.length>1?f.name:'šifriranu kopiju'),()=>{download(f,f.name);},'primary',links);
-   }catch(e){if(stop.done)return;cancel.remove();status.textContent=e.message==='limit'?'Jedan rad prelazi 40 MB pa se ne može staviti u kopiju bilježnice. Izvezi ga zasebno.':'Ovaj preglednik ne podržava šifriranje. Koristi noviji preglednik.';}
+   }catch(e){if(stop.done)return;cancel.remove();status.textContent=e.message==='limit'?'Jedan rad prelazi 40 MB pa se ne može staviti u kopiju bilježnice. Izvezi ga zasebno.':e.message==='crypto'?'Kopija nije napravljena: ovaj preglednik ne daje otisak SHA-256.':'Ovaj preglednik ne podržava šifriranje. Koristi noviji preglednik.';}
  }
 
  // ----- uvoz cijele bilježnice -----
