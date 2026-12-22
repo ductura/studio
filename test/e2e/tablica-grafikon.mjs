@@ -26,8 +26,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], 
       const d = document.getElementById('dialog'), top = d.scrollTop, list = [];
       if (d.scrollWidth - d.clientWidth > 1) list.push('sadržaj je širi od zaslona');
       for (const e of d.querySelectorAll('button,select,input:not([type=file],[type=range]),summary')) {
-        if (!e.checkVisibility() || e.disabled) continue; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), n = (e.getAttribute('aria-label') || e.textContent || e.type).slice(0, 30);
-        if ((touch || e.closest('.tabl,.tablFold')) && (r.height < 39.5 || r.width < 39.5)) list.push(`${n}: ${Math.round(r.width)}x${Math.round(r.height)}`); if (r.left < -1 || r.right > innerWidth + 1) list.push(n + ': izvan zaslona');
+        if (!e.checkVisibility() || e.disabled) continue; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight, n = (e.getAttribute('aria-label') || e.textContent || e.type).slice(0, 30);
+        if ((touch || e.closest('.tabl,.tablFold')) && (h < 40 || w < 40)) list.push(`${n}: ${w}x${h}`); if (r.left < -1 || r.right > innerWidth + 1) list.push(n + ': izvan zaslona');
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (hit && hit !== e && !e.contains(hit) && !hit.contains(e)) list.push(n + ': prekriva ga ' + (hit.className || hit.tagName));
       }
       d.scrollTop = top; return list;

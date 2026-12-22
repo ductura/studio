@@ -87,7 +87,7 @@ const Pro10=(()=>{
  // What goes along and, with the choice ticked, what was taken out. It never says that nothing else is left.
  const words=(items,cut)=>{
    const list=q=>q.map(v=>v.text).join('; '),kept=items.filter(q=>!cut||!q.cut),gone=cut?items.filter(q=>q.cut):[];
-   if(!gone.length)return list(kept);
+   if(!gone.length)return list(kept)+(cut&&kept.some(q=>q.data)?' (ide i dalje; izostavlja se samo bez podataka)':'');
    return [kept.length?'Ide uz sliku: '+list(kept)+'.':'',gone.length?'Izostavljeno: '+list(gone).replace(/: „.*?”( i još \d+)?(?=;|$)/g,'')+'.':''].filter(Boolean).join(' ');
  };
  const NOTE='Popis ne mora biti potpun: u zapisu mogu ostati i drugi dijelovi koje slika ne pokazuje, npr. potezi ispod kasnijih poteza ili slojeva.';
@@ -101,7 +101,7 @@ const Pro10=(()=>{
  function review(d,parent,cls='',included=()=>false){
    const list=figures(d),any=holders(payload(d),spare).length>0;
    // Earlier steps can carry what the latest figures do not.
-   const earlier=list.length?[]:holders(payload(d),(mode,state)=>found(mode,state).length>0);
+   const earlier=holders(payload(d),(mode,state)=>found(mode,state).length>0);
    if(!list.length&&!any&&!earlier.length){
      // Nothing was detected, which is not the same as nothing being there.
      if(!holders(payload(d),()=>true).length)return null;
@@ -109,17 +109,15 @@ const Pro10=(()=>{
    }
    const box=el('div','',parent,'hid10'),head=el('strong','Uz slike ide i ono što se na njima ne vidi',box);
    const lines=list.map(f=>[f,el('small','',box)]);let c=null;
-   const old=list.length?null:el('small','',box),there=items=>items.filter(q=>!q.data||included());
+   const old=el('small','',box),there=items=>items.filter(q=>!q.data||included());
    if(any)c=pick(TRIM,box,cls);
    const note=el('small','',box);
    const update=()=>{
-     let shown=0;
-     for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length)shown++;}
-     if(old){
-       const all=new Map();
-       for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state)))all.set(q.text,Studiji.name(mode));
-       old.hidden=!all.size;old.textContent='Raniji koraci: '+Array.from(all,([text,name])=>name+': '+text).join('; ')+'.';if(all.size)shown++;
-     }
+     // What the lines above name is not repeated; decided by what is shown now, not by what the figures hold.
+     let shown=0;const named=new Set(),more=new Map();
+     for(const [f,line] of lines){const items=there(f.items);line.hidden=!items.length;line.textContent=f.name+': '+words(items,c?.checked);if(items.length){shown++;for(const q of items)named.add(f.name.slice(f.name.indexOf(' · ')+3)+': '+q.text);}}
+     for(const [at,mode] of earlier)for(const q of there(found(mode,(at.kind==='pro10'?at:at.pro).state))){const text=Studiji.name(mode)+': '+q.text;if(!named.has(text))more.set(text,{...q,text});}
+     old.hidden=!more.size;old.textContent='Raniji koraci: '+words([...more.values()],c?.checked);if(more.size)shown++;
      head.hidden=!shown;
      note.textContent=(c?.checked?'Isto se izostavlja i iz ranijih koraka. Što je na nekoj slici bilo vidljivo, vidi se i dalje. ':list.length&&shown?'Isto vrijedi za ranije korake. ':'')+NOTE;
    };

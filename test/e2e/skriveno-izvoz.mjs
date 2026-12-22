@@ -134,5 +134,26 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   console.log('neispravna slika: imenovan blok, izbor dohvatljiv; napomena i bez nalaza');
   await ctx.close();
 }
+// Tablica na istom listu ne smije sakriti obavijest o tuđem sadržaju u ranijim koracima, ni kad njezine stavke odu s kvačicom za podatke.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(20000); page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(file + '?prikaz=plan'); await waitStorage(page);
+  await page.evaluate(async (mark) => {
+    await Ucitavanje.treba('studiji', 'veza', 'izvoz', 'pregled'); await Ucitavanje.studio('anatomy'); await Ucitavanje.studio('calc');
+    const a = Pro10.get('anatomy').initial(); a.hide = true; a.points[0].name = mark;
+    const t = Pro10.get('calc').initial(); t.sheets[t.active].cells.A1 = '=1+1';
+    const d = newDoc(false); d.strokes.push(Pro10.record('anatomy', a, 'Korak', 1), Pro10.record('calc', t, 'Korak', 1)); useDoc(d, 'ink'); storeDoc(d); await consent7(d);
+  }, MARK);
+  const box = page.locator('#dialog'), data = box.getByLabel(/^Uključi podatke/), earlier = /Raniji koraci: [^\n]*Nazivi skrivenih oznaka: „TajnaOznaka/;
+  await box.getByText('Popis ne mora biti potpun').waitFor();
+  assert.equal(await data.isChecked(), false); assert.match(await box.innerText(), earlier, 'bez podataka'); assert.doesNotMatch(await box.innerText(), /Tablica: /);
+  await data.check(); assert.match(await box.innerText(), earlier, 'uz podatke'); assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*Formule iza prikazanih vrijednosti/);
+  await box.getByLabel(TRIM).check();
+  assert.doesNotMatch(await box.innerText(), /TajnaOznaka/); assert.match(await box.innerText(), /Raniji koraci: Izostavljeno: [^\n]*Nazivi skrivenih oznaka/);
+  assert.match(await box.innerText(), /List 1 · Tablica: [^\n]*\(ide i dalje; izostavlja se samo bez podataka\)/); assert.deepEqual(errors, []);
+  console.log('Tablica ne skriva raniji sadržaj drugog studija');
+  await ctx.close();
+}
 await browser.close();
 console.log('skriveno-izvoz: svi putovi provjereni');

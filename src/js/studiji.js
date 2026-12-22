@@ -184,7 +184,8 @@ const Studiji=(()=>{
   return [others.length&&'Još '+many(others.length,'list','lista','listova')+named(others.map(q=>q.name)),
    rows&&many(rows,'skriveni redak s podacima','skrivena retka s podacima','skrivenih redaka s podacima'),
    s.sheets.some(q=>filled(q).some(v=>typeof v[2]==='string'&&v[2][0]==='='))&&'Formule iza prikazanih vrijednosti',
-   face?filled(face).length&&'Cijela tablica (na slici je samo grafikon)':outside(shown)&&'Ćelije koje na sliku ne stanu']
+   face?filled(face).length&&'Cijela tablica (na slici je samo grafikon)':outside(shown)&&'Ćelije koje na sliku ne stanu',
+   s.sheets.some(q=>filled(q).length)&&'Točne vrijednosti i cijeli tekst, i gdje ih slika zaokružuje ili reže']
    .map(text=>text&&{text,data:true});
  }
  const hidden={
