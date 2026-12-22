@@ -173,7 +173,7 @@ register('math',()=>({a:.5,b:-1,c:-2,fn:0,ink:[],x:2,...(typeof Racun14==='undef
   el('small','Piši jednadžbe rukom po mreži ili povuci od središta do ruba za kružnicu. Rukopis ostaje skica. Graf se računa iz koeficijenata.',panel);
  }build();
  if(typeof Racun14!=='undefined')action(tools,'Otvori u novom računu',()=>{s.racun=Racun14.convert(s);commit('Novi račun');canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;panel.replaceChildren();later=Matematika14.mount(ui);});
- action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t),()=>report(t));});
+ action(tools,'Kopiraj LaTeX',()=>{const t=Format13.latex(s.fn,s.a,s.b,s.c,'f(x)');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran: '+t,true),()=>report(t));});
  action(tools,'Spremi .tex',()=>{if(s.fn===3){report('Samo mreža nema jednadžbe.');return;}download(new Blob(['\\begin{equation}\n  '+Format13.latex(s.fn,s.a,s.b,s.c,'f(x)')+'\n\\end{equation}\n'],{type:'application/x-tex'}),'Jednadzba.tex');});
  select('Alat',['Rukopis','Dužina','Kružnica','Trokut'],0,i=>mode=i,tools);
  writer(ui,()=>s.ink,()=>mode);
@@ -375,7 +375,7 @@ s=>list(s,'shots',16,q=>txt(q.name,55)&&integer(q.zoom,100,190)&&integer(q.sec,1
    stop();exp.disabled=true;
    try{
     const blob=await filmWebm(s,sound,(a,b)=>{exp.textContent='Snimam '+a.toFixed(1).replace('.',',')+' / '+b+' s';});
-    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.');
+    download(blob,'Film.webm');report('WebM izvezen: '+total+' s.',true);
    }catch{report('Ovaj preglednik ne podržava snimanje videa (MediaRecorder).');}
    exp.textContent='Izvezi WebM';exp.disabled=false;
   });
@@ -522,7 +522,7 @@ s=>list(s,'pieces',12,p=>txt(p.name,28)&&integer(p.d,146,265)&&integer(p.hem,54,
   action(tools,'Ispis na A4 listove',()=>{
    const sheets=patternPages(pattern(p),p.name);
    const html='<!doctype html><html lang="hr"><head><meta charset="utf-8"><title>Krojni arak</title><style>@page{size:210mm 297mm;margin:0}body{margin:0;background:#888}svg{display:block;width:210mm;height:297mm;margin:0 auto 6px;background:#fff;page-break-after:always}@media print{body{background:none}svg{margin:0}}</style></head><body>'+sheets.pages.map(q=>q.svg).join('')+'</body></html>';
-   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.');
+   download(new Blob([html],{type:'text/html;charset=utf-8'}),'Kroj-A4.html');report('Ispis: '+sheets.pages.length+' listova A4 ('+sheets.cols+' × '+sheets.rows+'), 100 % mjerilo.',true);
   });
   el('small','Dodirni model za odabir. Krojni arak je u stvarnom mjerilu: 1 jedinica skice = 4 mm, a na arku je kontrolni kvadrat 10 × 10 cm. Šavni dodatak dodaj sam.',panel);
  }

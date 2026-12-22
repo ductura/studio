@@ -284,7 +284,7 @@ function mount(ui){
   }
   action(tools,'Izvezi PNG',exportPng);
   if(r.tab===2)return;
-  action(tools,'Kopiraj LaTeX',()=>{const t=tex().join('\n');if(!t)return report('Nema ispravnog izraza za kopiranje.');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran.'),()=>report(t));if(!navigator.clipboard)report(t);});
+  action(tools,'Kopiraj LaTeX',()=>{const t=tex().join('\n');if(!t)return report('Nema ispravnog izraza za kopiranje.');navigator.clipboard?.writeText(t).then(()=>report('LaTeX kopiran.',true),()=>report(t));if(!navigator.clipboard)report(t);});
   action(tools,'Spremi .tex',()=>{const t=tex();if(!t.length)return report('Nema ispravnog izraza za spremanje.');download(new Blob([t.map(q=>'\\[\n  '+q+'\n\\]\n').join('')],{type:'application/x-tex'}),r.tab?'Matrica.tex':'Graf.tex');});
  }
  function settle(){R.setMoving(false);show();paint();}
@@ -311,7 +311,7 @@ function mount(ui){
   Ink.input.hold(e,give);
   if(!first){unmark();moved=false;act='pinch';start=pinch();R.setMoving(true);return;}
   moved=false;start={p,view:[...r.view]};
-  if(mode&&role==='navigate')report('Uz olovku prst pomiče graf, a ne piše.');
+  if(mode&&role==='navigate')report('Uz olovku prst pomiče graf, a ne piše.',true);
   if(e.pointerType==='pen'||mode&&role==='draw'){
    if(r.ink.length>=300){report('Na grafu je 300 poteza. Ukloni neki za nastavak.');act=null;return;}
    act='ink';r.ink.push(mark={color:ink,pts:[world(p)]});paint();

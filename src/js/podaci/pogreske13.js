@@ -63,7 +63,7 @@ export const Pogreske13=(()=>{
    paint();
    const row=el('div','',area,'row13');
    btn('Kopiraj izvještaj',async()=>{
-     try{await navigator.clipboard.writeText(report(env()));toast('Izvještaj je kopiran');}
+     try{await navigator.clipboard.writeText(report(env()));toast('Izvještaj je kopiran',true);}
      catch{const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('Označeno: kopiraj ručno');}
    },'primary',row);
    btn('Spremi kao datoteku',()=>{
@@ -71,7 +71,7 @@ export const Pogreske13=(()=>{
      const a=document.createElement('a');a.href=url;a.download='ductura-studio-pogreske.txt';document.body.appendChild(a);a.click();a.remove();
      setTimeout(()=>URL.revokeObjectURL(url),1000);
    },'minor',row);
-   btn('Obriši zapis',()=>{clear();paint();toast('Zapis je obrisan');},'minor',row);
+   btn('Obriši zapis',()=>{clear();paint();toast('Zapis je obrisan',true);},'minor',row);
  }
  const api={KEY,MAX,read,record,entry,fromError,fromRejection,clear,report,install,show};
  return api;

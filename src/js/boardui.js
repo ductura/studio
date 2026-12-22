@@ -139,7 +139,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      const s=Media.stamp(media,Date.now(),n,'board');s.phase=true;
      if(d.studio==='art')s.layer=0;
      d.strokes.push(s);d.pages=Papers.ids(d);
-     close();showSheet(n);plan();resize();storeDoc();toast('Platno je u skici '+n+'.');
+     close();showSheet(n);plan();resize();storeDoc();toast('Platno je u skici '+n+'.',true);
    },'minor',p);
    el('small','Izvezeni prikaz sadrži vidljive objekte bez povijesti.',p);
  }

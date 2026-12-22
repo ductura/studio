@@ -222,7 +222,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   for(const r of t.members)el('li','Štap '+r[0]+': '+(res.truss?'S = '+r[1]+' kN'+(r[2]?' ('+r[2]+')':''):'N = '+r[1]+' kN; V od '+r[3]+' do '+r[2]+' kN; M od '+r[5]+' do '+r[4]+' kNm; progib '+r[6]+' mm'),ul);
   if(!has){const f=document.createElement('template');f.innerHTML=Draft.figure(n)+'<p><br></p>';editor.append(f.content);}
   for(const x of editor.querySelectorAll('h3,ul,li'))if(!x.className)x.removeAttribute('class');
-  recordText('figure');refreshArt(n);refresh();paint();report('Rezultati'+(has?'':' i slika tablice')+' su na kraju teksta u bilježnici.');
+  recordText('figure');refreshArt(n);refresh();paint();report('Rezultati'+(has?'':' i slika tablice')+' su na kraju teksta u bilježnici.',true);
  }
  function working(){
   const res=solved(s);if(!res.ok)return trouble(res);
@@ -347,9 +347,9 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
    const [x,y]=done?point(e):[0,0],to=done?spot(x,y):d.from;v.ghost=null;
    if(!done){v.start=null;paint();return;}
    if(d.moved){v.start=null;if(!same(d.from,to))link(d.from,to);else paint();return;}
-   if(!v.start){v.start=d.from;v.ghost={from:d.from,to:d.from};paint();report('Početak je postavljen. Dodirni sljedeću točku, ili istu za kraj.');return;}
+   if(!v.start){v.start=d.from;v.ghost={from:d.from,to:d.from};paint();report('Početak je postavljen. Dodirni sljedeću točku, ili istu za kraj.',true);return;}
    const from=v.start;if(same(from,to)){v.start=null;report('');paint();return;}
-   if(link(from,to)){v.start=to;v.ghost={from:to,to};paint();report('Dodirni sljedeću točku, ili istu za kraj.');}return;
+   if(link(from,to)){v.start=to;v.ghost={from:to,to};paint();report('Dodirni sljedeću točku, ili istu za kraj.',true);}return;
   }
   if(!d.on)return;
   if(d.kind==='node'||d.kind==='load'){

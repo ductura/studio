@@ -33,13 +33,13 @@ const Bilj13=(()=>{
    btn('Izvezi kopiju ovog rada',()=>lockedCopy8(d),'primary',area);
    const trimBtn=btn('Obriši stare kontrolne kopije',async()=>{
      trimBtn.disabled=true;
-     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.');}catch{toast('Brisanje kopija nije uspjelo.');}
+     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.',true);}catch{toast('Brisanje kopija nije uspjelo.');}
      retry();quota2(d);
    },'minor',area);
    const trash=[...docs.values()].filter(x=>x.trashed);
    if(trash.length)btn('Isprazni koš ('+trash.length+')',async()=>{
      let ok=0;for(const x of trash)if(await remove(x)==='ok')ok++;
-     toast('Izbrisano radova: '+ok+'.');retry();quota2(d);
+     toast('Izbrisano radova: '+ok+'.',true);retry();quota2(d);
    },'minor warn',area);
    if(imaZvuka())btn('Obriši snimljeni zvuk',()=>sviZvuk13(),'minor',area);
    btn('Pokušaj ponovno spremiti',()=>{retry();close();},'minor',area);
@@ -357,7 +357,7 @@ const Bilj13=(()=>{
        const go=btn('Uvezi',async()=>{
          go.disabled=true;
          const out=await apply(rows,settings,dirs,msg);
-         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.');home11();
+         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.',true);home11();
        },n('novo')+n('varijanta')?'primary':'minor',area);
        if(!(n('novo')+n('varijanta')))go.disabled=true;
        btn('Odustani',close,'minor',area);

@@ -193,11 +193,11 @@ async function saveStl(m,{scale=1,name='Model'}={}){
  const file=Stl.write(mesh?mesh.faces.map(f=>f.map(i=>mesh.vertices[i])):m.faces,{scale,whole:m.shape==='obj'});
  download(new Blob([file.buffer],{type:'model/stl'}),name+'.stl');
  const text='STL je izvezen · '+Stl.sizeText(file.size)+(scale>1?' u mjerilu 1 : '+scale:'')+'. '+Stl.warning(file);
- toast(text.trim());return text.trim();
+ toast(text.trim(),!Stl.warning(file));return text.trim();
 }
 async function saveObj(m){
  const r=Stl.forObj(Mesh.create(m));
  download(new Blob([Mesh.obj(r.mesh)],{type:'text/plain'}),'Model.obj');
- const text=('OBJ je izvezen. '+r.warning).trim();toast(text);return text;
+ const text=('OBJ je izvezen. '+r.warning).trim();toast(text,!r.warning);return text;
 }
 if(typeof module!=='undefined')module.exports=Stl;

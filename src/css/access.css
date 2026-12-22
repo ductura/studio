@@ -233,7 +233,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=pro10] #contents .proTop10 button:not(.go10){border-color:transparent;background:none}
  #dialog[data-page=pro10] .proLeft10{display:contents}
  #dialog[data-page=pro10] .proView10{position:sticky;top:calc(var(--zvuk) + var(--hit) + 8px);grid-area:2/1/span 9/2;width:100%;margin:0;border-radius:8px}
- #dialog[data-page=pro10] :is(.proTools10,.proReplay10,.proInfo10,.proAlert10,.proRight10){grid-column:2;margin:0}
+ #dialog[data-page=pro10] :is(.proTools10,.proReplay10,.proInfo10,.proRight10){grid-column:2;margin:0}
  #dialog[data-page=pro10] .proTools10{justify-content:flex-start}
  #dialog[data-page=pro10] .proRight10{max-height:none;padding:0;overflow:visible}
  #dialog[data-page=pro10] :is(.proReplay10,.proInfo10){order:1}

@@ -30,7 +30,7 @@ function createNote(){
  const v=T.view;
  Kuke.useDoc(studioSheet(doc.studio),v);
  if(v==='text')focusAtEnd();
- else toast('Nova bilješka je spremna.');
+ else toast('Nova bilješka je spremna.',true);
 }
 function loadWriting(d,mode){
  let saved=null;try{saved=localStorage.getItem(session+'.view.'+d.id);}catch{}
