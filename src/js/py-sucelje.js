@@ -93,7 +93,7 @@ const PySucelje=(()=>{
    gumbi();
   }
   async function preuzmi(k){
-   prijenos=new AbortController();const p0=prijenos;dodatak.replaceChildren();
+   prijenos=new AbortController();const p0=prijenos;stanje.textContent='';dodatak.replaceChildren();
    const l=el('label','Preuzimanje dodatka '+PyDodaci.POPIS[k].naziv,dodatak),traka=el('progress','',l);traka.max=1;traka.value=0;
    btn('Odustani',()=>p0.abort(),'f10action',dodatak);
    let poruka='Dodatak je spreman';
@@ -141,15 +141,24 @@ const PySucelje=(()=>{
    const d=await PyDodaci.citaj('python'),t=PyPython.paketi([f.body,...s.files.filter(x=>x!==f&&/\.py$/i.test(x.name)).map(x=>x.body)].join('\n'));
    return t.length&&await PyDodaci.preuzeto('paketi')?{...d,...await PyDodaci.citaj('paketi',ime=>t.some(x=>ime.startsWith(x+'-')))}:d;
   }
-  function kreni(unosi,sjeme){
-   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||!ima)return;
+  // WebKit (Safari, iPhone) povremeno sam prekine Pyodide, najčešće dok uvozi pandas; kod učenika s tim nema veze. Program je
+  // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
+  const PREKID=/^Python je stao: .*null reference/;
+  function kreni(unosi,sjeme,ponovno=false){
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k)return;
+   // Dodatak je uklonjen dok je program radio ili čekao unos: nastavka nema, pa to piše umjesto da sat ostane stajati.
+   if(!ima){if(ponovno||unosi.length){odbaci();pogreska({s:'Program se ne može nastaviti jer je dodatak uklonjen. Vrati dodatak pa pokreni ponovno.',l:0});}return;}
+   ui.report?.('');
+   // Novo pokretanje počinje bez staroga ispisa, da ga Zaustavi ne spremi uz novi kod. Nakon unosa isti se program samo ponavlja.
+   if(!unosi.length){ocisti();delete s.out;}
    save?.();// spremi prije pokretanja: program može potrošiti memoriju kartice
-   unos.hidden=true;pocetak=performance.now();stanje.textContent='Radi…';
+   unos.hidden=true;if(!ponovno)pocetak=performance.now();stanje.textContent='Radi…';
    let prvo=true,ucitava=k==='python';const novo=()=>{if(prvo){prvo=false;ocisti();}};
    clearInterval(sat);sat=setInterval(()=>{stanje.textContent=(ucitava?'Učitavam Python ':'Radi ')+Math.round((performance.now()-pocetak)/1000)+' s…';},1000);
    const start=dodatak=>PyPokretac.pokreni({kod:f.body,ime:f.name||'kod.py',jezik:k,...dodatak,datoteke:s.files.map(x=>[x.name,x.body]),unosi,sjeme,na:d=>{
     if(!alive())return;
     if(d.t==='spremno'){ucitava=false;return;}
+    if(d.t==='greska'&&!ponovno&&k==='python'&&PREKID.test(d.s)){posao=null;kreni(unosi,sjeme,true);return;}
     novo();
     if(d.t==='ispis')dodaj([d.v,d.s]);
     else if(d.t==='tablica')dodaj(['t',d.s,d.r,d.n]);
@@ -158,7 +167,7 @@ const PySucelje=(()=>{
     else if(d.t==='unos'){
      clearInterval(sat);posao=null;prikazi();ulaz={unosi,sjeme};
      if(k==='python')unaprijed=citajPython(f).then(d=>PyPokretac.pripremiPython({dodatak:d,sjeme})).catch(()=>null);
-     pitanje.textContent=d.s||'Unos';upis.value='';unos.hidden=false;stanje.textContent='Program čeka unos';gumbi();upis.focus();
+     pitanje.textContent=d.s||'Unos';upis.value='';unos.hidden=false;stanje.textContent='Program čeka unos';gumbi();upis.focus();unos.scrollIntoView({block:'nearest'});
     }
     else if(d.t==='greska')pogreska(d);
     else if(d.t==='izolacija')pogreska({s:'Pokretanje nije dostupno u ovom pregledniku jer se kod ne može odvojiti od tvojih radova.',l:0});
