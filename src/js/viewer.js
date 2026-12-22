@@ -200,7 +200,7 @@ function viewDefense(host,story,config={}){
  button(tools,'Uvezi komentare','',()=>selectFile.click());
  const returnFile=button(tools,'Izvezi komentare','save',()=>{
    const comments=marks.map(({id,slide,text,x,y})=>({id,slide,text,x,y}));
-   unsaved=false;save({format:'ductura-feedback-1',edition:story.id,comments},'Komentari.json');report('Preuzeti su samo komentari i njihove oznake.');
+   unsaved=false;save({format:'ductura-feedback-1',edition:story.id,comments},'Komentari.json');report('Preuzeti su samo komentari i njihove oznake.',true);
  });
  tools.hidden=!!config.readOnly;
  const notice=add('div',shell,'message');notice.setAttribute('role','status');
@@ -226,7 +226,7 @@ function viewDefense(host,story,config={}){
      }
      if(!fresh.length){report('Nema novih komentara.');return;}
      if(marks.length+fresh.length>150)throw Error();
-     const wasDirty=unsaved;marks.push(...fresh);selected=fresh[0].id;commenting=true;comparing=false;go(fresh[0].slide);changed('imported');unsaved=wasDirty;report('Dodani komentari · '+fresh.length);
+     const wasDirty=unsaved;marks.push(...fresh);selected=fresh[0].id;commenting=true;comparing=false;go(fresh[0].slide);changed('imported');unsaved=wasDirty;report('Dodani komentari · '+fresh.length,true);
    }catch{report('Provjeri datoteku komentara. Uvoz nije uspio.');}
  };
  function setLayer(layer,s){

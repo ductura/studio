@@ -19,7 +19,8 @@ function preview() {
     download(blob) { files.push(blob); },
     Versions: { bodyText: text => text },
     Papers: { ids: d => d.pages || [], strokes: (_, page) => page },
-    sketchCanvas: page => ({ toDataURL: () => 'data:image/png;base64,' + page })
+    sketchCanvas: page => ({ toDataURL: () => 'data:image/png;base64,' + page }),
+    Pro10: { remind() {} }
   };
   runInNewContext(hub, ctx);
   return { ctx, inputs, buttons, files };

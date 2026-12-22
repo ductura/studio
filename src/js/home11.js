@@ -238,7 +238,7 @@ function cover11(host,d,wide=false){
    host.appendChild(canvas10(m.mode,m.state,wide?960:600));return;
  }
  if(d.board?.length){
-   warmBoard(d.board).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
+   warmBoard(d.board,true).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
  }
  if(d.strokes.length){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};
@@ -367,6 +367,12 @@ function home11(page=desk11.view,filter=desk11.filter){
      hb11(row,'Odaberi studio','studios',studios,'quiet11');
      Bilj13.offerTransfer(none);
    }
+   const found=term.length>2?ALATI11.filter(a=>Versions.fold(a.words).split(' ').some(w=>w.startsWith(term))||Versions.fold(a.name).includes(term)):[];
+   if(found.length){
+     const box=el('section','',container,'alati11');el('h3','Alati',box);
+     for(const a of found){const b=hb11(box,a.name,'studios',a.open,'quiet11'),t=el('small',a.about,b);t.className='alat11';}
+     if(!rows.length)return;
+   }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
    }
@@ -423,6 +429,11 @@ function home11(page=desk11.view,filter=desk11.filter){
  find.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();find.value='';desk11.word='';populate();}};
  rebuild();
 }
+// Parts of studios that a name of a project does not mention, found by the search on the start page
+const ALATI11=[{name:'Gdje sam pogriješio?',about:'Matematika: provjera tvog postupka redak po redak',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak matematika',
+ open:()=>startPro10('math',{label:'Gdje sam pogriješio?',edit:s=>{s.racun.tab=2;s.racun.steps={kind:1,task:'',given:'',lines:['']};}})},
+ {name:'Gdje sam pogriješio? Statika',about:'Statika nosača: provjera tvog računa za gredu ili okvir',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak statika nosač nosača greda grede reakcije',
+ open:()=>startPro10('beams',{label:'Gdje sam pogriješio?',edit:s=>{s.show=0;s.blind=true;s.steps=[''];}})}];
 function project11(d=doc){
  if(!d||d===sample)return home11('all');
  const root=modal('Projekt','project11'),path=el('div','',root,'hPath11');

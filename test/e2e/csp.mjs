@@ -17,7 +17,7 @@ await new Promise((r) => setTimeout(r, 700));
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
 const all = [['samostalni', pathToFileURL(join(root, 'dist', 'ductura-studio.html')).href], ['dist/app', `http://127.0.0.1:${port}/index.html`]];
 const targets = process.env.ONLY ? all.filter(([n]) => n.includes(process.env.ONLY)) : all;
-const studiji = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'chem', 'music', 'graphic'];
+const studiji = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'chem', 'music', 'graphic', 'diagrams','forms', 'calc'];
 let failed = 0;
 try {
   for (const [name, base] of targets) {

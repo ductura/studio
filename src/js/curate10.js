@@ -38,7 +38,7 @@ const Curate10=(()=>{
    return {vertices,faces};
  }
  async function bitmap(src){
-   if(typeof src!=='string'||!/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(src))throw Error('png');
+   if(typeof src!=='string'||!Board.RASTER.test(src))throw Error('png');
    const image=new Image();image.src=src;await image.decode();
    const w=image.naturalWidth,h=image.naturalHeight,ratio=Math.min(1,1800/Math.max(w,h));
    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*ratio));cv.height=Math.max(1,Math.round(h*ratio));
@@ -60,7 +60,8 @@ const Curate10=(()=>{
    for(const n of Papers.ids(d)){
      const list=Papers.strokes(d,n);if(!list.length)continue;
      const media=list.findLast(a=>a.media)?.media;
-     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});return sketchCanvas(list,0,1600).toDataURL();});
+     // An earlier phase can end in a step whose picture was never loaded here; one that cannot be read keeps its placeholder.
+     offer('Skica '+n,'image',async()=>{await Media.load({strokes:list});if(media?.kind==='pro10')await Pro10.ready(media.mode,media.state).catch(()=>{});return sketchCanvas(list,0,1600).toDataURL();});
      extra(media,'Skica '+n);
    }
    if(d.board?.length){
@@ -83,7 +84,7 @@ const Curate10=(()=>{
      const title=item.title.trim().slice(0,90)||'Rad';
      const data=await item.get();
      if(!['image','text','sound','mesh'].includes(kind))throw Error('type');
-     if(kind==='image'&&(typeof data!=='string'||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(data)))throw Error('picture');
+     if(kind==='image'&&(typeof data!=='string'||!Board.RASTER.test(data)))throw Error('picture');
      if(kind==='text'&&typeof data!=='string')throw Error('text');
      const row={title,kind,data};
      if(item.featured)output.unshift(row);else output.push(row);
@@ -205,6 +206,7 @@ function curate10(docs){
  const rows=[],bar=el('div','',box,'curateActions10');
  const back=btn('Portfelj',portfolio,'minor',bar),status=el('small','',bar);
  const preview=btn('Pregledaj izbor',build,'primary',bar);
+ Pro10.remind(docs,box);
  const zone=el('div','',box,'curateList10');
  el('p','Uključi samo ono što želiš pokazati. Nazive možeš urediti. Model uključuje geometriju sa svih strana, a skladba note za reprodukciju.',zone);
  const viewer=el('div','',box,'curatePreview10');viewer.hidden=true;

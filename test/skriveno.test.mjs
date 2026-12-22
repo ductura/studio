@@ -69,6 +69,14 @@ test('kemija: vrijednosti koje prikazana slika ne ispisuje javljaju se jednim re
   const { MOLECULES, EQUATIONS } = exports.kemui;
   for (const [name] of [...MOLECULES, ...EQUATIONS, ['Nova molekula']]) assert.doesNotMatch(texts((s) => { s.title = name; }), line, name);
 });
+test('dijagrami: dio velikog dijagrama nosi i ostale, a godine koje se ne crtaju mogu se izostaviti', () => {
+  assert.deepEqual(plain(S.hidden('diagrams', first('diagrams'))), []);
+  const s = first('diagrams'); s.part = [0, 0, 2, 1]; s.nodes[0].t = M;
+  let [item] = S.hidden('diagrams', s); assert.match(item.text, /^Cijeli dijagram, i elementi izvan ovog dijela: „TajnaOznaka”/); assert.equal(item.cut, undefined);
+  const g = first('diagrams'), n = g.nodes.find((q) => !q.x); n.d = '1999'; assert.ok(Pro10.valid('diagrams', g));
+  [item] = S.hidden('diagrams', g); assert.match(item.text, /^Upisane godine koje slika ne pokazuje$/);
+  item.cut(g); assert.ok(Pro10.valid('diagrams', g)); assert.equal(n.d, ''); assert.deepEqual(plain(S.hidden('diagrams', g)), []);
+});
 test('ostali skriveni dijelovi: druga kartica, isključeni izraz, podloga i presjek', () => {
   const say = (id, f) => { const s = first(id); f(s); assert.ok(Pro10.valid(id, s)); const c = structuredClone(s); for (const q of S.hidden(id, s)) q.cut?.(c); assert.ok(Pro10.valid(id, c)); return [plain(S.hidden(id, s)).map((q) => q.text).join('|'), c]; };
   let [t, c] = say('math', (s) => { s.racun.tab = 1; s.racun.fns[0].s = M; s.racun.mat.B[0][0] = M; }); assert.match(t, /kartici „Graf”.*slika ne koristi/); assert.equal(has(c), false);
@@ -121,6 +129,21 @@ test('matematika: rukopis izvan pogleda i promijenjeni parametri grafa na kartic
   assert.match(texts('math', (s) => { s.racun.tab = 1; s.racun.par[0].v = 3; }), /kartici „Graf”/);
   assert.doesNotMatch(texts('math', (s) => { s.racun.tab = 1; }), /kartici „Graf”/);
 });
+test('matematika: postupak s kartice „Moj postupak” javlja se s drugih kartica, a s nje se javljaju druge', () => {
+  const steps = (o) => ({ kind: 1, task: '', given: '', lines: [''], ...o }), card = /kartici „Moj postupak”/;
+  const cut = (f) => { const s = first('math'); f(s.racun); assert.ok(Pro10.valid('math', s), 'polazno stanje'); const c = structuredClone(s); for (const q of S.hidden('math', s)) q.cut?.(c); assert.ok(Pro10.valid('math', c), 'studio otvara zapis'); return c; };
+  for (const tab of [0, 1]) for (const o of [{ task: M }, { given: M }, { lines: ['', M] }]) {
+    const f = (r) => { r.tab = tab; r.steps = steps(o); };
+    assert.match(texts('math', (s) => f(s.racun)), card); assert.equal(has(cut(f)), false);
+  }
+  assert.doesNotMatch(texts('math', (s) => { s.racun.steps = steps({}); }), card, 'prazan postupak');
+  const all = (r) => { r.tab = 2; r.steps = steps({ task: '2x=4', given: M, lines: ['x=2'] }); r.fns[0].s = M; r.mat.A[0][0] = M; };
+  assert.match(texts('math', (s) => all(s.racun)), /kartici „Graf”.*kartici „Matrice i sustavi”.*Uvjeti upisani uz postupak/);
+  assert.doesNotMatch(texts('math', (s) => all(s.racun)), card); const c = cut(all);
+  assert.equal(has(c), false); assert.deepEqual([c.racun.tab, c.racun.steps.task, c.racun.steps.lines], [2, '2x=4', ['x=2']], 'ono što slika pokazuje ostaje');
+  assert.match(texts('math', (s) => { s.racun.tab = 2; s.racun.steps = steps({ lines: Array(40).fill('x=2') }); }), /možda ne stanu/);
+  assert.equal(texts('math', (s) => { s.racun.tab = 2; s.racun.steps = steps({ task: '2x=4', lines: ['x=2'] }); }), '');
+});
 test('grafički dizajn: izvan papira i potpuno prekriveno', () => {
   const item = (o) => ({ type: 2, x: 300, y: 180, w: 40, h: 40, fill: '#000000', text: '', font: 0, angle: 0, ...o });
   const page = (items, format = 0) => (s) => { s.pages = [{ bg: '#ffffff', items }]; s.page = 0; s.sel = -1; s.format = format; };
@@ -164,4 +187,25 @@ test('nosači: upozorenje ne tvrdi da opterećenja sigurno nisu nacrtana', () =>
 });
 test('zapis koji se ne da provjeriti ne ruši izvoz, nego to kaže', () => {
   const q = S.hiddenIn({ kind: 'pro10', mode: 'math', state: { racun: {} } }); assert.match(q[0].text, /nije se mogao provjeriti/); assert.equal(q[0].cut, undefined);
+});
+
+test('Tablica: drugi listovi, skriveni redci, formule i ćelije izvan slike imenuju se, samo uz uključene podatke', () => {
+  const s = first('calc'); s.sheets[0].cells = { A1: 'Grad', A2: M, A3: '=1+1' }; s.sheets[0].hide = [1]; s.sheets.push({ name: 'Biokovo', cells: { A1: 5 } }); assert.ok(Pro10.valid('calc', s));
+  const items = plain(S.hidden('calc', s));
+  assert.deepEqual(items.map((q) => q.text), ['Još 1 list: „Biokovo”', '1 skriveni redak s podacima', 'Formule iza prikazanih vrijednosti', 'Točne vrijednosti i cijeli tekst, i gdje ih slika zaokružuje ili reže']);
+  assert.ok(items.every((q) => q.data === true && q.cut === undefined), 'samo se imenuje: bez podataka tablica ionako izlazi kao slika');
+  const long = first('calc'); for (let r = 1; r <= 60; r++) long.sheets[0].cells['A' + r] = r; long.sheets[0].cells.Z1 = 1;
+  assert.deepEqual(plain(S.hidden('calc', long).map((q) => q.text)), ['Ćelije koje na sliku ne stanu', 'Točne vrijednosti i cijeli tekst, i gdje ih slika zaokružuje ili reže']);
+  long.sheets[0].charts = [{ k: 'col', t: '', x: '', y: '', l: '', s: [{ n: '', v: 'A1:A5' }], f: 1 }]; assert.ok(Pro10.valid('calc', long));
+  assert.deepEqual(plain(S.hidden('calc', long).map((q) => q.text)), ['Cijela tablica (na slici je samo grafikon)', 'Točne vrijednosti i cijeli tekst, i gdje ih slika zaokružuje ili reže']);
+  assert.deepEqual(plain(S.hidden('calc', first('calc'))), [], 'prazna tablica');
+  assert.deepEqual(plain(S.hidden('calc', { closed: 1, demo: false, late: false, pic: {}, styles: [{}] })), [], 'bez podataka nema ničega skrivenog');
+});
+
+test('popis ranijih koraka: bez ponavljanja, skraćen, a napomena o podacima samo uz stavke s podacima', () => {
+  const many = Array.from({ length: 40 }, (_, i) => ({ text: 'Stavka ' + (i % 20) }));
+  assert.equal(Pro10.words(many, false, 3), 'Stavka 0; Stavka 1; Stavka 2 i još 17');
+  const names = [{ text: 'Nazivi: „A”', cut: true }, { text: 'Nazivi: „B” i još 2', cut: true }, { text: 'Nalaz' }];
+  assert.equal(Pro10.words(names, true), 'Ide uz sliku: Nalaz. Izostavljeno: Nazivi.');
+  assert.equal(Pro10.words([{ text: 'Formule', data: true }, { text: 'Stari nazivi', cut: true }], true), 'Ide uz sliku: Formule (ide i dalje; izostavlja se samo bez podataka). Izostavljeno: Stari nazivi.');
 });

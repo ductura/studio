@@ -186,7 +186,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   const file=el('input','',e);file.type='file';file.accept='.mol,.sdf,.mdl';file.hidden=true;file.setAttribute('aria-label','MOL datoteka');button(e,'Uvezi MOL',()=>file.click());
   file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;try{if(f.size>1e6)throw Error('Datoteka je prevelika.');const r=S.readMol(await f.text());
    // While the file was read the studio may have been closed, or mounted again by undo, redo or the slider of the steps.
-   if(!panel.isConnected)return;if(!current)return report('Uvoz je prekinut jer se crtež u međuvremenu promijenio. Odaberi datoteku ponovno.');if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);},EMPTY)){report(['Molekula je uvezena.',...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' '));}}catch(x){report(x.message);}};
+   if(!panel.isConnected)return;if(!current)return report('Uvoz je prekinut jer se crtež u međuvremenu promijenio. Odaberi datoteku ponovno.');if(change('Uvezena MOL datoteka',m=>{Object.assign(m,r.mol);v.sel=null;s.view=P.fit(r.mol);},EMPTY)){report('Molekula je uvezena.',true);const extra=[...r.notes,S.problems(s.mol)[0]?.text||''].filter(Boolean).join(' ');if(extra)report(extra);}}catch(x){report(x.message);}};
   button(e,'Formula u bilježnicu',()=>insert());
   const d=more('Prikaz i sastav');select(d,'Natpisi na ugljiku',LABELS,s.labels,i=>{s.labels=i;save('Natpisi: '+LABELS[i]);});
   check(d,'Kutovi od 120° pri crtanju',memo.snap,x=>{memo.snap=x;});light(d);
@@ -301,7 +301,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint:repaint,report}){
   if(!commit(title))return;const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=plain(t);ul.append(li);}editor.append(h,ul);
   if(!has){const f=document.createElement('span'),q=document.createElement('p');f.dataset.fig=n;f.setAttribute('contenteditable','false');f.textContent='\u200b';q.append(document.createElement('br'));editor.append(f,q);}
-  recordText('figure');refreshArt(n);refresh();repaint();report('Zapis'+(has?'':' i slika')+' su na kraju teksta u bilježnici.');
+  recordText('figure');refreshArt(n);refresh();repaint();report('Zapis'+(has?'':' i slika')+' su na kraju teksta u bilježnici.',true);
  }
  // A press that takes the focus from a field changes the state between its start and its click. The controls are rebuilt only after
  // that click, so the press reaches the button it was aimed at and never one that has moved under the finger.

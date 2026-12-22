@@ -30,6 +30,26 @@ async function provjeri(naziv, viewport, ponudjen, init) {
   await kod.waitFor();
   const dodatak = page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ });
   const ime = page.getByLabel('Naziv datoteke', { exact: true });
+  // Novi projekt u WebKitu počinje JavaScript primjerom, da učenik ne krene od odbijanja.
+  assert.equal(await ime.inputValue(), ponudjen ? 'radionica.py' : 'prosjek.js', naziv);
+  if (!ponudjen) { assert.ok(await gumb('Pokreni').isEnabled(), naziv); assert.equal(await poruka.count(), 0, naziv); }
+  const stanje = page.locator('.pyStanje');
+  await ime.fill('biljeske.txt');
+  assert.equal(await stanje.innerText(), `Pokretanje radi za datoteke ${ponudjen ? '.py, .js' : '.js'} i .sql. Ostale možeš uređivati.`, naziv);
+  if (!ponudjen) {
+    // Preuzimanje SQL dodatka koje traje ostaje vidljivo i na .py datoteci, a poruka o Pythonu ne ostaje na .sql datoteci.
+    await ime.fill('upit.sql');
+    await page.evaluate(() => { window.pravi = window.fetch; window.fetch = (u, o) => (/dodaci/.test(String(u)) ? new Promise((_, no) => { o.signal.addEventListener('abort', () => no(Error('prekid'))); }) : window.pravi(u, o)); });
+    await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak SQL/ }).click(); await gumb('Odustani').waitFor();
+    await ime.fill('zadatak.py'); await poruka.waitFor();
+    assert.ok(await gumb('Odustani').isVisible() && await page.locator('.pyDodatak progress').isVisible(), naziv);
+    assert.ok(await gumb('Pokreni').isDisabled(), naziv);
+    await ime.fill('upit.sql');
+    assert.equal(await poruka.count(), 0, naziv);
+    assert.ok(await gumb('Odustani').isVisible(), naziv);
+    await gumb('Odustani').click(); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak SQL/ }).waitFor();
+    await page.evaluate(() => { window.fetch = window.pravi; });
+  }
   await ime.fill('zadatak.py');
   await page.evaluate(() => { const P = window.Worker; window.brojRadnika = 0; window.Worker = class extends P { constructor(...a) { super(...a); window.brojRadnika++; } }; });
   await kod.fill('print("moj kod")\n');
@@ -53,7 +73,7 @@ async function provjeri(naziv, viewport, ponudjen, init) {
   const spremljeno = await page.evaluate(() => [...docs.values()].flatMap((d) => d.strokes.filter((s) => s.media?.mode === 'code').slice(-1)).map((s) => s.media.state.files[s.media.state.i]).map((f) => [f.name, f.body]));
   assert.deepEqual(spremljeno, [['zadatak.py', 'print("moj kod")\n']], naziv);
   // JavaScript radi svugdje.
-  await page.evaluate(() => startPro10('code', [...docs.values()].find((d) => d.strokes.some((s) => s.media?.mode === 'code'))));
+  await page.evaluate(() => startPro10('code'));
   await kod.waitFor(); await ime.fill('zadatak.js'); await kod.fill('console.log(6*7)');
   await gumb('Pokreni').click();
   await page.waitForFunction(() => /^Gotovo/.test(document.querySelector('.pyStanje').textContent), null, { timeout: 30000 });

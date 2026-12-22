@@ -25,7 +25,7 @@ const images = (pdf) => pdf.toString('latin1').split('/Subtype /Image').length -
 await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (page) => {
   const keys = await page.evaluate(async () => {
     await Ucitavanje.treba('studiji');
-    const keys = Studiji.list.map((s) => s.id).filter((id) => Pro10.get(id)), d = newDoc(false); d.name = 'Predaja'; let n = 0;
+    const keys = Studiji.ids().filter((id) => Pro10.get(id)), d = newDoc(false); d.name = 'Predaja'; let n = 0;
     for (const id of keys) {
       const s = Pro10.get(id).initial();
       if (id === 'stats') s.vars.push({ ...structuredClone(s.vars[4]), name: 'Tajni stupac' });
@@ -38,7 +38,8 @@ await check('ispis: crtež svakog studija, slika iz AI alata i skica', async (pa
     useDoc(d, 'both'); window.print = () => { dispatchEvent(new Event('beforeprint')); window.shown = document.getElementById('print13').cloneNode(true); window.ready = [...document.querySelectorAll('#print13 img')].every((i) => i.complete && i.naturalWidth); };
     return keys;
   });
-  assert.equal(keys.length, 14);
+  assert.deepEqual(keys, await page.evaluate(() => Studiji.ids()), 'svaki studij iz registra ima modul i crtež');
+  assert.equal(keys.length, 18);
   await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.shown);
   const r = await page.evaluate(() => {
@@ -165,6 +166,20 @@ await check('ispis: poruka o učitavanju ostaje do kraja, a izmjena za čekanja 
   await page.waitForFunction(() => window.shown);
   assert.equal(await page.evaluate(() => shown[0] === expected), true, 'ispisuje se izmijenjeni list');
   await page.waitForFunction(() => document.getElementById('toast').hidden || !document.getElementById('toast').textContent.includes('Slike se učitavaju'), null, { timeout: 4000 });
+});
+
+await check('ispis: okvir, boje, marker i tablica s dvadeset stupaca stanu na stranicu', async (page) => {
+  await page.evaluate(() => {
+    const row = (tag) => '<tr>' + Array.from({ length: 20 }, (_, i) => `<${tag}>Izmjereno ${i + 1}</${tag}>`).join('') + '</tr>', d = newDoc(false); d.name = 'Tekst';
+    d.body = '<div data-box="exam"><p>Zapamti <span data-ink="red">crveno</span> i <mark data-mark="yellow">žuto</mark>.</p></div><table><tbody>' + row('th') + row('td') + '</tbody></table>';
+    useDoc(d, 'both'); window.print = () => { window.shown = true; };
+  });
+  await page.evaluate(() => Ux13.openPalette()); await page.locator('#palette13 input').fill('Ispiši'); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.shown);
+  // Širina ispisa na uspravnom listu A4 s rubom od 18 mm.
+  await page.setViewportSize({ width: 658, height: 900 }); await page.emulateMedia({ media: 'print' });
+  const r = await page.evaluate(() => { const h = document.getElementById('print13'), t = h.querySelector('table'); return { over: t.getBoundingClientRect().right - h.getBoundingClientRect().right, cells: t.rows[0].cells.length, box: !!h.querySelector('[data-box=exam] [data-ink=red]') && !!h.querySelector('[data-box=exam] [data-mark=yellow]') }; });
+  assert.ok(r.over <= 1, 'tablica izlazi s papira za ' + r.over + ' px'); assert.deepEqual([r.cells, r.box], [20, true]);
 });
 
 await check('opis slike za čitač zaslona: svaki studio koji ima describe()', async (page) => {

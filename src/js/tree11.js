@@ -391,7 +391,7 @@ function tree11(d=doc,mode=''){
        setParent11(draft,source,old?r.at:Date.now(),old?'Korak '+pos+' · '+ProjectReplay11.label(r):'Cijeli rad');
        storeDoc(draft);
        tree11(draft,{part:current});
-       toast('Nova je varijanta u portfelju.');
+       toast('Nova je varijanta u portfelju.',true);
      }catch{
        if(!create.isConnected)return;
        for(const e of busy)e.disabled=false;render();
