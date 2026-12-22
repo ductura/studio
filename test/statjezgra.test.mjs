@@ -255,7 +255,7 @@ test('uvoz: čitanje točke odlučuje stupac, zatim tablica, a inače se javlja'
   // Stupac prije tablice, zatim tablica.
   assert.deepEqual(read('a;b\n0.125;1,5\n0.250;2,5'), { x: [[0.125, 0.25], [1.5, 2.5]], doubt: [], notes: [] });
   // Drugi stupac odlučuje, ali se javlja.
-  assert.deepEqual(read('a;b\n1.250;0.5\n2.400;0.7'), { x: [[1.25, 2.4], [0.5, 0.7]], doubt: [['a', 'point']], notes: [] });
+  assert.deepEqual(read('a;b\n1.250;0.5\n2.400;0.7'), { x: [[1.25, 2.4], [0.5, 0.7]], doubt: [['a', 'decimal']], notes: [] });
   assert.deepEqual(read('a;b\n1.250;1.234,5\n2.400;2,5'), { x: [[1250, 2400], [1234.5, 2.5]], doubt: [['a', 'comma']], notes: [] });
   const mixed = read('x\n1.250\n0.5\n1.234,5');
   assert.deepEqual([mixed.x, mixed.doubt], [[[1.25, 0.5, 1234.5]], [['x', 'decimal']]]); assert.match(mixed.notes[0], /decimalne točke i decimalne zareze/);
@@ -274,7 +274,8 @@ test('#178: oznake i adrese s više točaka nisu dokaz za susjeda', () => {
 
 test('#178: "1,234" se ne čita tiho kad ga stupac ne odlučuje', () => {
   assert.deepEqual(tableOf('a\tb\n1,250\t0,125\n2,400\t0,5'), { x: [[1.25, 2.4], [0.125, 0.5]], doubt: ['a'] });
-  assert.deepEqual(tableOf('a;b\n1,250;0.125\n2,400;0.5'), { x: [[1250, 2400], [0.125, 0.5]], doubt: ['a'] });
+  // Pregled #178: točka u drugom stupcu ne čini zarez tisućicom (osim u datoteci odvojenoj zarezom), ali se javlja.
+  assert.deepEqual(tableOf('a;b\n1,250;0.125\n2,400;0.5'), { x: [[1.25, 2.4], [0.125, 0.5]], doubt: ['a'] });
   assert.deepEqual(tableOf('x\n1,250\n0,5'), { x: [[1.25, 0.5]], doubt: [] }, 'isti stupac: tiho');
   assert.deepEqual(tableOf('x\t y\n"1,250"\t1\n12.5\t2').x[0], [1250, 12.5], 'točka u istom stupcu čini zarez tisućicom');
   assert.equal(S.number('1,250', 'thousands'), 1250); assert.equal(S.number('1.250', 'comma'), 1250); assert.equal(S.number('1.250', 'point'), 1.25); assert.equal(S.number('1,250'), 1.25);
@@ -298,4 +299,47 @@ test('CSV izvoz: vlastiti podaci vraćaju se jednaki, a mali p i male veličine 
   assert.equal(S.parseTable(F.csv(['x'], [[1e300], [1], [2], [3], [4], [5]], null)).vars[0].x[0], null, 'preko granice od 1e12 odbija se kao i dosad');
   assert.equal(F.csv(['p', 'm'], [[2.0627382342017505e-12, 6.033336412829e-9]], -10), '\ufeffp;m\r\n2,062738234e-12;6,033336413e-9\r\n');
   assert.equal(F.csv(['x'], [[-14.696938456699]], -10), '\ufeffx\r\n-14,69693846\r\n');
+});
+
+// #178, upis u ćeliju: ono što aplikacija prikaže čita se natrag kao ista vrijednost, a "1,234" nije nikad tiho tisuću.
+const states = [];
+for (const choice of [null, 'decimal', 'thousands']) for (const proven of [null, 'point', 'comma']) for (const hint of [null, 'comma']) for (const mixed of [false, true]) states.push({ choice, proven, hint, mixed });
+
+test('#178: svaka prikazana vrijednost čita se natrag kao ista, u svakom stanju stupca', () => {
+  let seed = 11; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const values = [0, 1, -1.234, 1.234, 1.25, 20.578, 999.999, 1000, 1234, 0.125, 1e-7, 123456.789, 999999999999];
+  for (let i = 0; i < 400; i++) values.push(Math.round((rnd() - 0.5) * 10 ** (1 + Math.floor(rnd() * 6))) / 10 ** Math.floor(rnd() * 5) || 0);
+  for (const m of states) for (const v of values) {
+    const text = S.cellShow(v, m), read = S.cellRead(text, m);
+    assert.equal(read.value, v, `${text} u ${JSON.stringify(m)}`);
+  }
+});
+
+test('#178: upisani "1,234" tisuću je samo uz izbor, a siguran dokaz i izbor jedna ćelija ne mijenja', () => {
+  for (const m of states) {
+    const r = S.cellRead('1,235', m);
+    assert.equal(r.value, m.choice === 'thousands' ? 1235 : 1.235, JSON.stringify(m));
+    assert.equal(r.open, !(!m.choice && !m.mixed && m.proven === 'comma'), 'tiho samo kad je isti stupac siguran');
+    for (const text of ['0.5', '0,5', '1.234,5', '1,234.5', '7', 'abc']) {
+      const next = S.cellRead(text, m).state;
+      assert.equal(next.choice, m.choice, text);
+      if (m.proven) assert.equal(next.proven, m.proven, text);
+    }
+  }
+  const type = (texts) => texts.reduce((a, t) => { const r = S.cellRead(t, a.state); return { state: r.state, values: [...a.values, r.value], conflict: a.conflict || r.conflict }; }, { state: {}, values: [], conflict: false });
+  assert.deepEqual(type(['0.5', '1,234']).values, [0.5, 1.234]);
+  const thousands = type(['2.400,5', '0.5', '3.200']);
+  assert.deepEqual([thousands.values, thousands.conflict], [[2400.5, 0.5, 3200], true]);
+  assert.deepEqual(type(['0.875', '1,5']).conflict, false, 'zarez koji aplikacija sama prikazuje nije sukob');
+  const chosen = { choice: 'thousands' }, after = S.cellRead('1.5', chosen).state;
+  assert.equal(S.cellRead('2.500', after).value, 2500);
+  // Lijepljeni blok prvo daje dokaz, pa se čita; sukob unutar bloka ne daje siguran dokaz.
+  assert.equal(S.cellRead('2.400', S.cellProve({}, ['2.400', '1,5'])).value, 2400);
+  const both = S.cellProve({}, ['0.5', '0,5']);
+  assert.deepEqual([both.proven ?? null, both.mixed], [null, true]);
+});
+
+test('#178: hrvatska tablica s "3,361" i točkom u drugom stupcu čita zarez kao decimalni i to javlja', () => {
+  assert.deepEqual(tableOf('a\tb\n3,361\t0.5\n2,100\t12.5'), { x: [[3.361, 2.1], [0.5, 12.5]], doubt: ['a'] });
+  assert.deepEqual(tableOf('a;b\n3,361;20.578\n3,5;1.000'), { x: [[3.361, 3.5], [20578, 1000]], doubt: ['b'] });
 });

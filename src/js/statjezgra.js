@@ -498,6 +498,31 @@ const StatJezgra=(()=>{
   else s=s.replace(',','.');
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)&&Number.isFinite(+s)&&abs(+s)<=1e12?+s:null;
  }
+ // One typed or pasted cell. State of its column: choice ('decimal'|'thousands', the student's switch), proven ('point'|
+ // 'comma', a decimal sign the column itself showed), hint ('comma' from another column), mixed (both signs were seen).
+ // A comma before three digits is a decimal unless the student chose thousands, since that is how the app shows numbers.
+ // Proof is only ever added: one value never replaces a proven sign or a choice.
+ function cellProve(state,texts){
+  const next={choice:null,proven:null,hint:null,mixed:false,...state},e=evidence(texts),{point,comma}=e.strong;
+  if(!point&&!comma)return next;
+  if(!next.proven&&!next.mixed){if(point&&comma)next.mixed=true;else next.proven=point?'point':'comma';}
+  // A plain decimal comma in a point column is how the app itself writes it; only "1.234,5" contradicts the point.
+  else if(next.proven==='comma'?point:next.proven==='point'&&texts.some(t=>/\.\d{3},\d/.test(t)))next.mixed=true;
+  return next;
+ }
+ function cellRead(text,state){
+  const next=cellProve(state,[text]),conflict=next.mixed&&!state?.mixed,q=AMBIGUOUS.exec(tidyNumber(text));
+  if(!q)return {value:number(text),open:false,conflict,state:next};
+  const before={choice:null,proven:null,hint:null,mixed:false,...state},point=q[1]==='.';
+  const how=before.choice||(point&&(before.proven||before.hint)==='comma'?'thousands':'decimal');
+  const quiet=!before.choice&&!before.mixed&&(point?!!before.proven:before.proven==='comma');
+  return {value:number(text,how),open:!quiet,conflict,state:next};
+ }
+ // What the app shows: the decimal comma, with one more zero where the column would read it back differently.
+ function cellShow(value,state){
+  const text=String(value).replace('.',',');
+  return cellRead(text,state).value===value?text:text+'0';
+ }
  // Measurement level of a column of numbers: two kinds of whole numbers are categories, a few small ones an order.
  function levelOf(good){
   const kinds=new Set(good),whole=good.every(Number.isInteger);
@@ -546,13 +571,14 @@ const StatJezgra=(()=>{
   // What the other columns say, for a column that does not decide itself.
   const others=j=>{const sum={point:0,comma:0};owns.forEach((e,i)=>{if(i!==j){sum.point+=e.strong.point;sum.comma+=e.strong.comma;}});return sum.point&&!sum.comma?'point':sum.comma&&!sum.point?'comma':null;};
   for(const j of cols){
-   const c=body.map(r=>at(r,j)),own=owns[j],how=opt.point?.[j]||own.mark||(own.conflict?null:others(j))||(sep===','?'point':'decimal'),num=t=>number(t,how),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
+   // Outside a comma separated file a comma stays the decimal sign: a point in another column never turns "3,361" into thousands.
+   const c=body.map(r=>at(r,j)),own=owns[j],other=own.mark||own.conflict?null:others(j),how=opt.point?.[j]||own.mark||(other==='point'&&sep!==','?'decimal':other)||(sep===','?'point':'decimal'),num=t=>number(t,how),filled=c.filter(v=>!blank(v)),title=(header?at(raw[0],j):'').slice(0,LIMITS.name).trim();
    if(!filled.length){if(title)notes.push('Stupac „'+title+'” je prazan i nije uvezen.');continue;}
    const name=title||'Varijabla '+(j+1),nums=filled.map(num),good=nums.filter(v=>v!==null);
    let x,labels=[],level=2;
    if(good.length>=.8*filled.length){
     x=c.map(v=>blank(v)?null:num(v));
-    reading[vars.length]={how,sure:!!own.mark&&!opt.point?.[j]};
+    reading[vars.length]={choice:opt.point?.[j]||null,proven:own.mark,hint:other==='comma'?'comma':null,mixed:own.conflict};
     const cells=c.flatMap((t,i)=>ambiguous(t)?[[i,t]]:[]);
     if(cells.length&&(!own.mark||opt.point?.[j]))doubt.push({column:j,index:vars.length,name:unique(name,new Set(used)),how,cells});
     if(own.conflict)notes.push('Stupac „'+name+'” ima i decimalne točke i decimalne zareze. Provjeri pročitane vrijednosti.');
@@ -580,6 +606,6 @@ const StatJezgra=(()=>{
  }
  return {CODES,StatError,LIMITS,normCdf,normPpf,chiSf,fSf,fPpf,tTwo,tCdf,tPpf,lgamma,invert,nctCdf,nctLimits,tukeySf,tukeyPpf,
   mean,sd,variance,median,quantile,ranks,describe,frequencies,box,shapiro,levene,tOne,tPaired,tTwoGroups,anova,posthoc,rmAnova,rmPairs,mannWhitney,wilcoxon,holm,kruskal,friedman,
-  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,ambiguous,evidence,levelOf,cells,separator,parseTable,decode};
+  chiSquare,mcnemar,pearson,spearman,regression,breuschPagan,cronbach,column,complete,number,cellRead,cellShow,cellProve,ambiguous,evidence,levelOf,cells,separator,parseTable,decode};
 })();
 if(typeof module!=='undefined')module.exports=StatJezgra;
