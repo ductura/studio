@@ -69,7 +69,7 @@ await flow('otvaranje svih studija', async ({ page }) => {
     if (await page.evaluate('dialog.open')) assert.ok((await dialogTitle(page)).length > 0, `${key}: prazan naslov`);
     await page.evaluate('dialog.open&&close()');
   }
-  assert.equal(await page.evaluate('doc.studio'), 'graphic');
+  assert.equal(await page.evaluate('doc.studio'), STUDIOS.at(-1));
 });
 
 await flow('arhitektura: dodavanje i vraćanje kata, prijenos na platno, ponovno otvaranje modela', async ({ page }) => {

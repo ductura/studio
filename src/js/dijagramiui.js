@@ -245,7 +245,7 @@ function mount({state:s,canvas,panel,tools,commit,paint,report}){
    if(k*14*.67<5.5&&n*m>1){button(q,'U bilježnicu u '+n*m+' '+(n*m<5?'dijela':'dijelova'),()=>insert(n,m));el('small','Cijeli dijagram ima u tekstu i u Wordu slova visoka oko '+Math.max(1,Math.round(k*14*.67))+' pt. U dijelovima ostaju čitljiva.',box);}
   }
   el('strong','Znakovi i izvor',box);for(const t of SOURCE[s.kind])el('p',t,box,'dgmSource');
-  if(s.kind==='gen'||s.kind==='eko')el('p','Ne upisuj prava imena korisnika ni podatke po kojima ih se može prepoznati. Dijagram prikazuje ono što upišeš i nije stručna procjena.',box,'dgmSource');
+  if(s.kind==='gen'||s.kind==='eko')el('p','Ne upisuj prava imena korisnika ni podatke po kojima ih se može prepoznati. Dijagram prikazuje ono što upišeš i nije stručna procjena. Paket za Ducturu uz sliku nosi cijeli zapis dijagrama, i kad odabereš samo jedan njegov dio.',box,'dgmSource');
  }
  // The picture goes to the end of the note. Parts of a large diagram are separate sketches of the same note.
  function insert(n,m){

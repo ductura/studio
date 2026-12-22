@@ -110,6 +110,8 @@ const Izvoz12=(()=>{
  // Kandidati za izvoz. build() i events() računaju se tek kad su potrebni.
  function collect(d){
    const rows=[],add=(group,kind,label,build,events,ai)=>rows.push({group,kind,label,build,events,...(ai?.length?{ai}:{})});
+   // A diagram goes with its whole record, so the file holds names that its picture may not show (one part of a divided diagram).
+   const carried=(mode,state)=>{if(mode==='diagrams'&&state)rows.at(-1).whole={people:state.kind==='gen'||state.kind==='eko',part:!!state.part};};
    // Podrijetlo iz AI alata ide u podatke bloka (alat, vrijeme, upit), a naziv i slika nose oznaku i kad je primatelj ne poznaje.
    const mark=(title,ai)=>ai?.length?(title.slice(0,90)+' · navedeno: iz AI alata ('+[...new Set(ai.map(o=>o.tool))].join(', ')+')').slice(0,200):title;
    const told=ai=>ai?.length?{ai:ai.map(o=>({tool:o.tool,at:new Date(o.at).toISOString(),...(o.prompt?{prompt:o.prompt}:{})}))}:{};
@@ -142,7 +144,7 @@ const Izvoz12=(()=>{
            if(model){const g=await geometry(media);if(g)data.geometry=g;}
            return {kind:model?'model':'image',title:mark((model?'Model':'Studio')+' · list '+n+(cut?NODATA:''),own),data,assets:[pngAsset('snimka.png',await mediaShot(shown))]};
          },events,own);
-       rows.at(-1).data=Pro10.held(media.mode,media.state);
+       rows.at(-1).data=Pro10.held(media.mode,media.state);carried(media.mode,media.state);
      }else{
        const ink=list.every(s=>s.tool==='eraser'||!s.g),kind=pdf?'image':ink?'ink':'sketch',naziv=pdf?'PDF · stranica '+pdf.media.page+(list.length>1?' s bilješkama':''):(ink?'Rukopis · list ':'Skica ')+n;
        add('Skice, modeli i kôd',kind,naziv+(own.length?' · navedeno: iz AI alata':''),
@@ -187,7 +189,7 @@ const Izvoz12=(()=>{
            const data={source:source(shown),...told(ai)},g=await geometry(m);if(g)data.geometry=g;
            return {kind:'model',title:mark(name10(p.pro.mode)+' · model'+(cut?NODATA:''),ai),data,assets:[pngAsset('snimka.png',cut?await mediaShot(shown):p.src)]};
          },ops(id),ai);
-         rows.at(-1).data=Pro10.held(m.mode,m.state);
+         rows.at(-1).data=Pro10.held(m.mode,m.state);carried(m.mode,m.state);
        }else if(p.src){
          add('Platno',p.kind==='image'?'image':'sketch',p.kind==='image'?'Fotografija s platna':'Skica s platna',async()=>({kind:p.kind==='image'?'image':'sketch',title:mark(p.kind==='image'?'Fotografija':'Skica s platna',ai),data:told(ai),assets:[pngAsset(p.kind==='image'?'slika.png':'skica.png',p.src)]}),ops(id),ai);
        }
@@ -265,6 +267,8 @@ function izvoz12(d=doc){
  el('p','U Ducturi možeš uvesti do 2 MiB odabranog sadržaja odjednom; fakultet može imati manju granicu.',foot,'izPromise12');
  // Prije spremanja paketa student vidi da upit ide s crtežom i što u njemu piše.
  const prompts=el('div','',root,'izAi12');prompts.hidden=true;prompts.setAttribute('role','status');
+ // Prije spremanja student vidi da uz sliku dijagrama ide i sve što je u njega upisano.
+ const whole=el('div','',root,'izAi12');whole.hidden=true;whole.setAttribute('role','status');
  const preview=el('div','',root,'izPreview12');preview.hidden=true;
  const status=el('small','',root,'izStatus12');status.setAttribute('role','status');
  const bar=el('div','',root,'izActions12');
@@ -281,6 +285,12 @@ function izvoz12(d=doc){
      el('strong','Uz crtež ide i upit za AI alat',prompts);
      el('p','Primatelj, npr. nastavnik, uz crtež dobiva oznaku „navedeno: iz AI alata”, naziv alata, vrijeme i upit koji je složio Studio.',prompts);
      for(const o of told){const more=el('details','',prompts);el('summary',(o.title||'Crtež')+' · '+o.tool,more);el('pre',o.prompt||'Upit nije sačuvan.',more);}
+   }
+   const drawn=selected.map(r=>r.whole).filter(Boolean);whole.replaceChildren();whole.hidden=!drawn.length;
+   if(drawn.length){
+     el('strong','Uz sliku dijagrama ide i cijeli zapis',whole);
+     el('p','Primatelj uz sliku dobiva sve što je upisano u dijagram: nazive, godine i veze.'+(drawn.some(w=>w.part)?' To vrijedi i za dio velikog dijagrama: idu i nazivi koji se na odabranoj slici ne vide.':''),whole);
+     if(drawn.some(w=>w.people))el('p','U genogramu i ekomapi ne smiju biti prava imena korisnika ni podaci po kojima ih se može prepoznati. Provjeri prije spremanja.',whole);
    }
    hnote.textContent=hc.checked?'Dijeliš samo vremena i otiske izmjena.'+(selected.some(r=>r.textScope)?
      ' Izostavljamo brisanja, zamjene i unose koje ne možemo povezati s jednim poglavljem.':''):'';
