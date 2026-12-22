@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
 # Novi pokret istog PR-a otkazuje stari. Svaki commit na mainu ima svoju skupinu, pa se ondje ništa ne otkazuje ni ne istiskuje.
+# Stari pokret ne ponavljaj: pamti tadašnje stanje nacrta i otkazuje noviji. Umjesto toga vrati PR u nacrt pa ga opet označi spremnim.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

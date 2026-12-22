@@ -24,9 +24,11 @@ test('novi pokret istog PR-a otkazuje stari, a pokreti na mainu se ne otkazuju',
 });
 
 test('ci-ok na nacrtu nije zelen: preskočeni preglednici mu nisu dopušteni', () => {
-  const ok = job('ci-ok'), dopusteno = /allow-skipped: (.*)/.exec(ok)[1];
-  for (const name of BEZ_NACRTA) {
-    assert.match(ok, new RegExp(`needs: \\[[^\\]]*\\b${name}\\b`), name);
-    assert.doesNotMatch(dopusteno, new RegExp(`\\b${name}\\b`), name);
-  }
+  const ok = job('ci-ok');
+  // Preskočen ci-ok GitHub broji kao prolaz, pa se mora vrtjeti uvijek, a popis dopuštenih preskakanja mora ostati točno ovaj.
+  assert.deepEqual(ok.match(/^ {4}if:.*$/gm), ['    if: ${{ always() }}']);
+  assert.deepEqual(ok.match(/^ {6}allow-skipped:.*(\n {7,}.*)*$/gm), ["      allow-skipped: ${{ github.event_name != 'pull_request' && 'dependency-review' || '' }}"]);
+  assert.deepEqual(ok.match(/^ {6}results:.*$/gm), ['      results: ${{ toJSON(needs) }}']);
+  assert.match(ok, /^ {4}needs: \[secret-scan, dependency-review, test, e2e, preglednici\]$/m);
+  for (const name of BEZ_NACRTA) assert.doesNotMatch(job(name), /continue-on-error/, name);
 });
