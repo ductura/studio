@@ -164,7 +164,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #format #blockStyle :is(span,.ic){display:none}
  /* Ploče „Boja i marker”, „Umetni” i „Uredi tablicu”: uz stupac umjesto ispod njega, najviše do dna rada. */
  #app[data-view] #writing #writingTools .panel14{top:4px;left:calc(100% + 6px);transform:none;max-width:calc(100vw - 2*var(--rail) - var(--sl) - var(--sr) - 12px);max-height:calc(100% - 8px);overflow:hidden auto;overscroll-behavior:contain}
- #app[data-view] #writing #writingTools .panel14 button{min-height:44px}
+ #app[data-view] #writing #writingTools .panel14 button{height:44px}
  #app[data-view] #writing #writingTools .swatch14{width:44px;height:44px}
  #app #writing #writingPage{padding:14px 20px 12px}
  #app[data-view=text] #writing #writingFoot{flex-direction:column;justify-content:flex-start;gap:0;width:var(--rail);height:auto;padding:0;overflow:hidden auto;scrollbar-width:none;background:var(--base);border-left:1px solid var(--border)}
