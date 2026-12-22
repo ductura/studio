@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { valjani, omotani } from '../fixtures/ai/odgovori.mjs';
+import { valjani, omotani, gustiKrug } from '../fixtures/ai/odgovori.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = join(root, 'test', 'e2e', 'out');
@@ -292,6 +292,38 @@ for (const [width, height] of SIZES) {
     const placed = await page.evaluate(() => [doc.board[0].item.ai?.tool, /crtez-1/.test(doc.board[0].item.ai?.prompt), document.querySelector('.aiKey').hidden, Board.prompts(doc)]);
     assert.deepEqual(placed, ['Izmišljeni alat', true, false, 1], at + ' ' + cover);
   }
+  // Gusta električna shema: stvarne širine natpisa u pregledu i u studiju. Nijedan natpis preko simbola, drugog natpisa ni ruba.
+  await page.evaluate(() => { close(); useDoc(newDoc(false), 'ink'); return boardOpen(); });
+  await page.evaluate(() => aiCrtez()); await page.locator('.aiView').waitFor({ state: 'attached' });
+  await page.getByRole('button', { name: 'Električna shema', exact: true }).click();
+  await page.getByLabel('Što crtež treba prikazati').fill('Izmišljeni gusti krug'); await page.getByLabel('Naziv alata koji si koristio').fill('Izmišljeni alat');
+  await page.getByLabel('Odgovor AI alata').fill(gustiKrug); await page.getByRole('button', { name: 'Provjeri i prikaži' }).click();
+  await page.locator('.aiShot canvas').waitFor({ timeout: 30000 });
+  await page.locator('.aiShot').scrollIntoViewIfNeeded(); await settle(page); await page.screenshot({ path: join(out, `crtezi-krug-${at}.png`) });
+  await page.getByRole('button', { name: /Otvori u studiju/ }).click(); await page.locator('.proView10 canvas').waitFor(); await settle(page);
+  await page.screenshot({ path: join(out, `crtezi-krug-studio-${at}.png`) });
+  const labels = await page.evaluate(() => {
+    const state = doc.strokes.findLast((q) => q.media?.kind === 'pro10').media.state, seen = [], old = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, x, y, max) {
+      if (/^500 14px/.test(this.font) && y > 36 && y < 318) {
+        const natural = this.measureText(t).width, w = Math.min(natural, max ?? natural), x0 = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x;
+        seen.push({ t, box: [x0, y - 7, x0 + w, y + 7], squeezed: natural > (max ?? natural) + .5 });
+      }
+      return old.apply(this, arguments);
+    };
+    const c = document.createElement('canvas'); c.width = 600; c.height = 360; Pro10.paint(c.getContext('2d'), 'circuit', state);
+    CanvasRenderingContext2D.prototype.fillText = old;
+    const symbol = (p) => p.r % 2 ? [p.x - 21, p.y - 42, p.x + 21, p.y + 42] : [p.x - 42, p.y - 21, p.x + 42, p.y + 21];
+    const over = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1], bad = [];
+    for (const [i, a] of seen.entries()) {
+      if (a.squeezed) bad.push(a.t + ' stisnut');
+      if (a.box[0] < 0 || a.box[2] > 600 || a.box[1] < 36 || a.box[3] > 318) bad.push(a.t + ' izlazi');
+      if (state.parts.some((p) => over(a.box, symbol(p)))) bad.push(a.t + ' preko simbola');
+      for (const b of seen.slice(i + 1)) if (over(a.box, b.box)) bad.push(a.t + ' preko ' + b.t);
+    }
+    return { bad, count: seen.length, parts: state.parts.length };
+  });
+  assert.ok(labels.count >= labels.parts, at + ' svaki element ima natpis'); assert.deepEqual(labels.bad, [], at + ' natpisi sheme');
   assert.deepEqual(net, [], 'nema mrežnih poziva');
   console.log(at, 'u redu');
   await ctx.close();

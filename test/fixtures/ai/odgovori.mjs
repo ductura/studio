@@ -108,6 +108,8 @@ export const krugovi = {
   sklopka: krug([e('S1', 'sklopka', 'zatvorena', 'A', 'B'), e('Izvor', 'izvor', '9', 'A', 0), e('L1', 'zaruljica', 220, 'B', 0), e('C1', 'kondenzator', 0.000001, 'B', 0)]),
   strujni: krug([e('V1', 'izvor', 5, 'A', '0'), e('R1', 'otpornik', 100, 'A', '0'), e('I1', 'strujni-izvor', 0.02, 'B', '0'), e('R2', 'otpornik', 50, 'B', '0')]),
 };
+// Deset elemenata, svih vrsta: najgušće što zapis dopušta.
+export const gustiKrug = krug([e('V1', 'izvor', 12, 'A', '0'), e('R1', 'otpornik', 100, 'A', 'B'), e('R2', 'otpornik', 220, 'B', 'C'), e('R3', 'otpornik', 330, 'C', '0'), e('R4', 'otpornik', 470000, 'B', '0'), e('L1', 'zaruljica', 100, 'B', 'D'), e('S1', 'sklopka', 'zatvorena', 'D', '0'), e('C1', 'kondenzator', 0.000001, 'C', '0'), e('R5', 'otpornik', 1000, 'A', 'D'), e('I1', 'strujni-izvor', 0.02, 'C', '0')]);
 export const nosaci = {
   prosta: nosac([c('A', 0, 0, 'nepomicni'), c('F', 2, 0), c('B', 6, 0, 'pomicni')], [s('A', 'F'), s('B', 'F')],
     [{ vrsta: 'kontinuirano', od: 'A', do: 'F', iznos: 10 }, { vrsta: 'kontinuirano', od: 'B', do: 'F', iznos: 10 }, { vrsta: 'sila', cvor: 'F', iznos: 12, smjer: 'dolje' }]),

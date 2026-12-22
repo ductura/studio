@@ -358,15 +358,68 @@ function wire(s,[i,j]){
  }
  return [a,v?[a[0],b[1]]:[b[0],a[1]],b];
 }
+// Natpisi elemenata: mjesto se bira tako da natpis ne prekrije simbol, drugi natpis ni, ako se može, vodič. Prvo je uobičajeno mjesto
+// (iznad ili ispod vodoravnog, desno od okomitog elementa), zatim druga strana i oblik u dva retka. Isto pravilo koristi i crtež uz AI alat.
+const LABEL_FONT='500 14px DM, sans-serif';
+let ruler=null;
+function labelWidth(text,c){
+ if(!c?.measureText){ruler??=typeof document==='undefined'?false:document.createElement('canvas').getContext('2d');c=ruler;if(!c)return text.length*8;}
+ const font=c.font;c.font=LABEL_FONT;const w=c.measureText(text).width;c.font=font;return w;
+}
+function labelTexts(parts){
+ const seq={};
+ return parts.map(({type,n})=>[type+(seq[type]=(seq[type]||0)+1),type==='V'?fmt(n)+' V':type==='S'?(n?'Uklj.':'Isklj.'):quantity(n,spec[type][3])]);
+}
+// Simbol s priključcima (±36, točka polumjera 6); okomito na os ne seže dalje od 21.
+const symbolBox=o=>o.r%2?[o.x-21,o.y-42,o.x+21,o.y+42]:[o.x-42,o.y-21,o.x+42,o.y+21];
+const meet=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+// Vraća po elementu {rows:[[tekst,x,y]], align, box, hits}; hits je broj preklapanja sa simbolima, natpisima i rubom crteža.
+function placeLabels(parts,routes=[],c){
+ const symbols=parts.map(symbolBox),lines=[];
+ for(const pts of routes)for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k];if(a[0]!==b[0]||a[1]!==b[1])lines.push([Math.min(a[0],b[0])-1,Math.min(a[1],b[1])-1,Math.max(a[0],b[0])+1,Math.max(a[1],b[1])+1]);}
+ const options=labelTexts(parts).map(([code,value],i)=>{
+   const o=parts[i],one=[code+'   '+value],out=[];
+   for(const rows of [one,[code,value]]){
+     const w=Math.max(...rows.map(t=>labelWidth(t,c))),two=rows.length>1;
+     if(o.r%2){
+       for(const side of o.x>535?[-1,1]:[1,-1]){
+         const x=o.x+side*(two?27:30);
+         for(const dy of [0,-22,22]){
+           const ys=two?[o.y+dy-8,o.y+dy+8]:[o.y+dy];
+           out.push({rows:rows.map((t,k)=>[t,x,ys[k]]),align:side>0?'left':'right',box:[side>0?x:x-w,ys[0]-8,side>0?x+w:x,ys.at(-1)+8]});
+         }
+       }
+     }else{
+       for(const shift of [0,-28,28])for(const below of o.y<88?[true,false]:[false,true]){
+         const ys=two?(below?[o.y+31,o.y+47]:[o.y-47,o.y-31]):[o.y+(below?35:-32)],x=clamp(o.x+shift,w/2+2,598-w/2);
+         out.push({rows:rows.map((t,k)=>[t,x,ys[k]]),align:'center',box:[x-w/2,ys[0]-8,x+w/2,ys.at(-1)+8]});
+       }
+     }
+   }
+   return out;
+ });
+ const chosen=[];
+ const rate=(q,i)=>{
+   const b=q.box;// Odrezan natpis gori je od preklopljenog.
+   let hits=b[0]<0||b[2]>600||b[1]<36||b[3]>318?3:0;
+   for(const s of symbols)if(meet(b,s))hits++;
+   for(const [j,p] of chosen.entries())if(j!==i&&p&&meet(b,p.box))hits++;
+   return {...q,hits,score:hits*100+lines.filter(l=>meet(b,l)).length};
+ };
+ // Drugi prolaz: raniji natpis smije se maknuti kad vidi gdje su kasniji.
+ for(let pass=0;pass<2;pass++)for(const [i,list] of options.entries()){
+   let best=null;for(const q of list){const r=rate(q,i);if(!best||r.score<best.score)best=r;if(!r.score)break;}
+   chosen[i]=best;
+ }
+ return chosen.map((q,i)=>rate(q,i));
+}
 function paintDC(c,s){
  c.save();const {rect,dot,label,path}=brush(c),res=s.ac?solveAC(s,s.ac.f):solve(s),v=viewDC.get(s)||{};
  for(let y=42;y<=308;y+=16)for(let x=14;x<598;x+=16)dot(x,y,1,'#2a343c');
  const top=Math.max(...s.parts.filter(o=>o.type==='V').map(o=>o.n)),color=k=>res.short?coral:res.volts[k]==null?'#76808a':res.volts[k]<1e-8?blue:res.volts[k]>top-1e-8&&!s.ac?gold:mint;
  s.wires.forEach((w,i)=>{const a=wire(s,w);path(a,bg,6);path(a,i===v.wire?coral:color(w[0]),i===v.wire?4:2.5);});
- const seq={V:0,R:0,L:0,S:0,C:0,H:0,A:0};
  for(const [i,o] of s.parts.entries()){
-   const {x,y,r,type,n}=o,vertical=r%2,active=i===s.selected&&v.wire==null;
-   const text=type+(++seq[type])+'   '+(type==='V'?fmt(n)+' V':type==='S'?(n?'Uklj.':'Isklj.'):quantity(n,spec[type][3]));
+   const {x,y,r,type,n}=o,active=i===s.selected&&v.wire==null;
    c.save();c.translate(x,y);c.rotate(r*Math.PI/2);
    if(active)rect(-32,-26,64,52,'#344242',10);
    path([[-36,0],[-20,0]],paper);path([[20,0],[36,0]],paper);
@@ -390,8 +443,11 @@ function paintDC(c,s){
      dot(-20,0,4,paper);dot(20,0,4,paper);path([[-20,0],n?[20,0]:[13,-19]],paper,3);
    }else{rect(-21,-10,42,20,paper,3);rect(-19,-8,38,16,bg,2);}
    c.restore();
-   const side=x>535?-1:1;
-   label(text,vertical?x+side*30:x,vertical?y:y+(y<88?35:-32),14,active?mint:paper,vertical?(side===1?'left':'right'):'center',vertical?(side===1?568-x:x-34):116);
+
+ }
+ for(const [i,q] of placeLabels(s.parts,s.wires.map(w=>wire(s,w)),c).entries()){
+   const active=i===s.selected&&v.wire==null;
+   for(const [text,x,y] of q.rows)label(text,x,y,14,active?mint:paper,q.align,600);
  }
  for(let k=0;k<s.parts.length*2;k++){
    const [x,y]=pin(s,k);if(k===v.start)dot(x,y,13,'#ecce8d55');
@@ -834,8 +890,8 @@ function click(delay,accent){
    stop(false);if(audio)audio.close().catch(()=>{});
  };
 }
-// route i solve koristi i crtež uz AI alat: isti vodiči i isti proračun kao u studiju.
-const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC,route:wire,solve};
+// route, solve i labels koristi i crtež uz AI alat: isti vodiči, isti proračun i isti smještaj natpisa kao u studiju.
+const circuit={initial:dc,valid:validDC,paint:paintDC,mount:mountDC,route:wire,solve,labels:placeLabels};
 const keyboard={initial:music,valid:validMusic,paint:paintMusic,mount:mountMusic};
 // The single export of each studio: the buttons in the studio and "Prijenos i spremanje" of the note both end here.
 Studiji.program('circuit',cProgram);

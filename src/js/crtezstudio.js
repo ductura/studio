@@ -4,7 +4,7 @@
 const CrtezStudio=(()=>{
  // Priključak 2i+1 je plus naponskog izvora i izlaz strujnog; ostalima je redoslijed svejedno.
  const pins=(p,i)=>['V','A'].includes(p.type)?[[2*i+1,p.from],[2*i,p.to]]:[[2*i,p.from],[2*i+1,p.to]];
- const XS=[64,182,300,418,532],YS=[84,178,272];
+ const XS=[50,165,280,395,508],YS=[84,178,272];
  const SPOTS=YS.flatMap(y=>XS.map(x=>[x,y]));
  const at=(p,k)=>{const h=k%2?36:-36;return [p.x+[h,0,-h,0][p.r],p.y+[0,h,0,-h][p.r]];};
  // Vodiči jednog čvora: najkraće stablo preko njegovih priključaka.
@@ -20,35 +20,28 @@ const CrtezStudio=(()=>{
    }
    return out;
  }
- // Okvir natpisa elementa: iznad ili ispod vodoravnog, desno od okomitog, kao u studiju.
- const tag=p=>p.r%2?[p.x+28,p.y-8,p.x+32+p.wide,p.y+8]:[p.x-p.wide/2-2,p.y+(p.y<88?27:-40),p.x+p.wide/2+2,p.y+(p.y<88?43:-24)];
  // Cijena rasporeda: vodič kroz element ili tuđi priključak i preklopljeni vodiči su pogreške, križanje i duljina samo nered.
  // Ravna polja umjesto objekata: funkcija se poziva nekoliko tisuća puta.
  const X0=new Float64Array(400),Y0=new Float64Array(400),X1=new Float64Array(400),Y1=new Float64Array(400),NET=new Int32Array(400);
- function cost(parts,nets,net,route){
-   const wires=wiresOf(nets,parts),s={parts},P=parts.length,px=[],py=[];let bad=0,mess=0,n=0;
+ function cost(parts,nets,net,{route,labels}){
+   const wires=wiresOf(nets,parts),s={parts},P=parts.length,px=[],py=[],routes=[];let bad=0,mess=0,n=0;
    for(let k=0;k<2*P;k++){const [x,y]=at(parts[k>>1],k);px.push(x);py.push(y);}
    for(const w of wires){
-     const pts=route(s,w);
+     const pts=route(s,w);routes.push(pts);
      for(let k=1;k<pts.length;k++){
        const a=pts[k-1],b=pts[k];if(a[0]===b[0]&&a[1]===b[1])continue;
        X0[n]=Math.min(a[0],b[0]);X1[n]=Math.max(a[0],b[0]);Y0[n]=Math.min(a[1],b[1]);Y1[n]=Math.max(a[1],b[1]);NET[n++]=net[w[0]];
      }
    }
-   // Natpis je uvijek čitljiv: ne smije biti preko drugog elementa ni drugog natpisa.
-   const tags=parts.map(tag);
-   for(let i=0;i<P;i++)for(let j=0;j<P;j++){
-     if(i===j)continue;const t=tags[i],p=parts[j],up=p.r%2,w=up?19:38,h=up?38:19,o=tags[j];
-     if(t[0]<p.x+w&&t[2]>p.x-w&&t[1]<p.y+h&&t[3]>p.y-h)bad+=2;
-     if(j>i&&t[0]<o[2]&&t[2]>o[0]&&t[1]<o[3]&&t[3]>o[1])bad+=2;
-   }
+   // Natpis je uvijek čitljiv: studio bira mjesto, a raspored mora ostaviti barem jedno slobodno.
+   const tags=labels(parts,routes);for(const q of tags)bad+=4*q.hits;
    for(let q=0;q<n;q++){
      const x0=X0[q],x1=X1[q],y0=Y0[q],y1=Y1[q];
      mess+=(x1-x0+y1-y0)/200;if(y0<44||y1>314||x0<8||x1>592)bad+=2;
      for(let i=0;i<P;i++){
        const p=parts[i],up=p.r%2,w=up?17:30,h=up?30:17;
        if(x0<p.x+w&&x1>p.x-w&&y0<p.y+h&&y1>p.y-h)bad+=3;
-       const t=tags[i];if(x0<t[2]&&x1>t[0]&&y0<t[3]&&y1>t[1])bad++;
+       const t=tags[i].box;if(x0<t[2]&&x1>t[0]&&y0<t[3]&&y1>t[1])bad++;
        for(let k=2*i;k<2*i+2;k++)if(net[k]!==NET[q]&&px[k]>x0-7&&px[k]<x1+7&&py[k]>y0-7&&py[k]<y1+7)bad+=3;
      }
      for(let j=q+1;j<n;j++){
@@ -119,23 +112,22 @@ const CrtezStudio=(()=>{
      const order=SPOTS.map((_,i)=>i);for(let i=order.length-1;i;i--){const j=Math.floor(rnd()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
      const drawn=run%2?null:ring(list,net);
      if(drawn)order.splice(0,order.length,...drawn.map(q=>q[0]),...order.filter(q=>!drawn.some(o=>o[0]===q)));
-     const parts=list.map((p,i)=>({type:p.type,x:SPOTS[order[i]][0],y:SPOTS[order[i]][1],r:drawn?drawn[i][1]:Math.floor(rnd()*4),n:p.n,wide:wide(p)}));
-     let now=cost(parts,nets,net,api.route);if(!best||now.total<best.total)best={...now,parts:parts.map(q=>({...q}))};
+     const parts=list.map((p,i)=>({type:p.type,x:SPOTS[order[i]][0],y:SPOTS[order[i]][1],r:drawn?drawn[i][1]:Math.floor(rnd()*4),n:p.n}));
+     let now=cost(parts,nets,net,api);if(!best||now.total<best.total)best={...now,parts:parts.map(q=>({...q}))};
      for(let step=0,N=1500+list.length*350;step<N;step++){
        if(step%50===0&&performance.now()-slice>40){if(!await pause())return null;slice=performance.now();if(best&&slice-start>budget)break;}
        const heat=(drawn?6+3*run:40)*Math.pow(drawn?.05:.008,step/N),i=Math.floor(rnd()*parts.length),p=parts[i],j=Math.floor(rnd()*order.length),turn=rnd()<.4,r=p.r;
        const swap=()=>{[order[i],order[j]]=[order[j],order[i]];for(const k of [i,j])if(k<parts.length)[parts[k].x,parts[k].y]=SPOTS[order[k]];};
        if(turn)p.r=Math.floor(rnd()*4);else swap();
-       const next=cost(parts,nets,net,api.route);
+       const next=cost(parts,nets,net,api);
        if(next.total<=now.total||rnd()<Math.exp((now.total-next.total)/heat))now=next;else if(turn)p.r=r;else swap();
        if(!best||now.total<best.total)best={...now,parts:parts.map(q=>({...q}))};
      }
    }
-   const state={parts:best.parts.map(({wide:_,...p})=>p),wires:best.wires,selected:0};
+   const state={parts:best.parts,wires:best.wires,selected:0};
    if(!api.valid(state))return {errors:['Studio Elektrotehnika ne prihvaća ovu shemu. Provjeri vrijednosti elemenata.']};
    return {state,clean:!best.bad,...circuitText(list,api.solve(state))};
  }
- const wide=p=>6*(6+(p.type==='S'?6:si(p.n,UNIT[p.type]).length));
  const UNIT={V:'V',A:'A',R:'Ω',L:'Ω',C:'F',H:'H'},NAME={V:'izvor',A:'strujni izvor',R:'otpornik',L:'žaruljica',C:'kondenzator',H:'zavojnica',S:'sklopka'};
  function si(n,unit){
    if(!n||Math.abs(n)<1e-12)return '0 '+unit;
