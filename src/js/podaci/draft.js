@@ -159,7 +159,8 @@ export const Draft=(()=>{
      }
      if(n.nodeType!==1&&n.nodeType!==11)return;
      const tag=n.localName;
-     if(n.hasAttribute?.('data-fig')){end();out.push(framed({style:'art',runs:[],sheet:+n.dataset.fig||1}));return;}
+     // A drawing that opens a box gets the box title in front of it, so a box with only a drawing keeps its name.
+     if(n.hasAttribute?.('data-fig')){end();if(box?.fresh)out.push(framed({style:'p',runs:[]}));out.push(framed({style:'art',runs:[],sheet:+n.dataset.fig||1}));return;}
      if(isMath(n)){const t=mathText(n);if(t)current.push({text:t,math:true,...f});return;}
      if(tag==='br'){if(cell)current.push({text:'\n',...f});else end();return;}
      if(tag==='table'){
@@ -188,8 +189,13 @@ export const Draft=(()=>{
  // For targets without boxes and tables (package, IPYNB): the box title and every table row become paragraphs of their own.
  function titled(list){
    const p=(text,b=false)=>({style:'p',runs:[{text,b,i:false,u:false}]});
-   return list.flatMap(b=>[...(b.boxStart?[p(BOXES[b.box][0],true)]:[]),...(b.rows?b.rows.map(r=>p(cellTexts(r).join(' | '),r.every(c=>c.head))):[b])]);
+   return list.flatMap(b=>[...(b.boxStart?[{...p(BOXES[b.box][0],true),boxTitle:true}]:[]),...(b.rows?b.rows.map(r=>p(cellTexts(r).join(' | '),r.every(c=>c.head))):[b])]);
  }
  const plain=b=>b.rows?b.rows.map(r=>cellTexts(r).join('\t')).join('\n'):b.runs.map(r=>r.text).join('');
- return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,version,math,isMath,mathText,VERSION,MAX_BODY,MAX_MATH,INKS,MARKERS,BOXES};
+ // Plain text of the chosen blocks: a box is named where it starts, or where the choice enters it.
+ function plainText(list){
+   const items=list.filter(b=>b.style!=='art');
+   return items.flatMap((b,i)=>[b.box&&(b.boxStart||items[i-1]?.box!==b.box)?BOXES[b.box][0]:'',plain(b)]).filter(Boolean).join('\n\n');
+ }
+ return {fig,figure,esc,clean,safe,delta,apply,validate,timing,blocks,titled,words,plain,plainText,version,math,isMath,mathText,VERSION,MAX_BODY,MAX_MATH,INKS,MARKERS,BOXES};
 })();

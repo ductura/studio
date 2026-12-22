@@ -336,6 +336,29 @@ await tok('predugačko lijepljenje: odbija se, a bilješka se i dalje otvara', a
   assert.equal(await page.locator('#editor').textContent(), 'Ostaje i dalje'); await provjeri(page);
 });
 
+await tok('izvoz svakog elementa: običan tekst, odabir u popisu, paket, dijeljenje, okvir samo s crtežom', async (page) => {
+  await page.evaluate(() => {
+    const h = '<h1>Uvod</h1><div data-box="exam"><h2>Cilj</h2><p>Sadržaj</p><ul data-check=""><li>otvoreno</li><li data-done="">gotovo</li></ul></div><div data-box="example">' + Draft.fig.replace('<span', '<p><span').replace('</span>', '</span></p>') + '</div><p>Kraj</p>';
+    doc.edits = [Draft.delta('', h, Date.now())]; doc.body = h; useDoc(doc, 'text');
+    window.kopija = []; navigator.clipboard.write = async (list) => { window.kopija.push(await (await list[0].getType('text/plain')).text()); };
+  });
+  const kopiraj = async () => { await page.locator('#transfer').click(); if (await page.getByRole('button', { name: 'Odaberi sve' }).count()) await page.getByRole('button', { name: 'Odaberi sve' }).click(); await page.getByRole('button', { name: 'Kopiraj tekst' }).click(); await page.waitForFunction(() => window.kopija.length); const t = await page.evaluate(() => window.kopija.pop()); await page.evaluate(() => close()); return t; };
+  const sve = await kopiraj();
+  assert.equal(sve, 'Uvod\n\nVažno za ispit\n\nCilj\n\nSadržaj\n\n☐ otvoreno\n\n☑ gotovo\n\nPrimjer\n\n\n\nKraj'.replace('\n\n\n\n', '\n\n'));
+  // dvije stavke odabrane u popisu zadržavaju stanje
+  await page.evaluate(() => { const ul = editor.querySelector('ul[data-check]'), r = document.createRange(); editor.focus(); r.setStart(ul.firstChild.firstChild, 0); r.setEnd(ul.lastChild.firstChild, 6); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  assert.equal(await kopiraj(), '☐ otvoreno\n\n☑ gotovo');
+  const r = await page.evaluate(async () => {
+    await Ucitavanje.treba('izvoz'); await Ucitavanje.treba('pregled');
+    const rows = Izvoz12.collect(doc).filter((x) => x.kind === 'text' || !x.kind), dijelovi = [];
+    for (const row of rows) { const p = await Izvoz12.build(doc, [row], false); const read = await DucturaPaket.readPackage(p.bytes || p); const data = read.blocks?.[0]?.data; if (data?.paragraphs) dijelovi.push(data.paragraphs.map((x) => x.text)); }
+    return { dijelovi, dijeli: await Curate10.choices(doc).find((x) => x.name === 'Završni tekst').get() };
+  });
+  // naslov okvira ide uz okvir, i kad okvir počinje naslovom
+  assert.deepEqual(r.dijelovi, [['Uvod'], ['Važno za ispit', 'Cilj', 'Sadržaj', '☐ otvoreno', '☑ gotovo', 'Primjer', 'Kraj']]);
+  assert.equal(r.dijeli, sve);
+});
+
 await tok('stara bilješka: otvara se i sprema nepromijenjena', async (page) => {
   const stara = '<h1>Naslov</h1><ul><li>prvo</li><li><span data-ink="red">drugo</span></li></ul><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><div data-box="note"><p>c</p></div><p>kraj</p>';
   await page.evaluate((h) => { const d = doc; d.name = 'Stara'; d.edits.push(Draft.delta('', h, 1000, 'typing')); d.body = h; d.schemaVersion = 14; storeDoc(d); useDoc(d, 'text'); }, stara); await saved(page);

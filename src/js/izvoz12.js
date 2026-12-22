@@ -23,13 +23,18 @@ const Izvoz12=(()=>{
  async function tag(prefix,value){return prefix+(await DucturaPaket.sha256(String(value))).slice(0,20);}
  function sections(body){
    const root=document.createElement('section');root.innerHTML=Draft.safe(body||'');
-   const out=[];let current=null;
+   const out=[];let current=null,held=[];
+   const add=(style,text)=>{
+     if(/^h[1-3]$/.test(style)||!current){current={title:/^h[1-3]$/.test(style)?text:'Tekst',paragraphs:[]};out.push(current);}
+     current.paragraphs.push(...held,{style,text});held=[];
+   };
    for(const b of Draft.titled(Draft.blocks(root))){
      if(b.style==='art')continue;
      const text=Draft.plain(b).trim();if(!text)continue;
-     if(/^h[1-3]$/.test(b.style)||!current){current={title:/^h[1-3]$/.test(b.style)?text:'Tekst',paragraphs:[]};out.push(current);}
-     current.paragraphs.push({style:b.style,text});
+     // A box title goes into the section of what follows it, also when the box starts with a heading.
+     if(b.boxTitle)held.push({style:b.style,text});else add(b.style,text);
    }
+   for(const t of held.splice(0))add(t.style,t.text);
    return out;
  }
  function isModel(m){return m&&(m.kind==='model'||m.kind==='pro10'&&['arch','tech'].includes(m.mode)&&!!Pro10.get(m.mode)?.faces);}

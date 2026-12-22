@@ -47,8 +47,8 @@ const Curate10=(()=>{
  }
  function choices(d){
    const rows=[],offer=(name,kind,get)=>rows.push({name,kind,get});
-   const content=plain7(d);
-   if(content)offer('Završni tekst','text',()=>content);
+   // Redci, naslovi okvira i kućice ostaju kao u kopiranom tekstu.
+   if(plain7(d))offer('Završni tekst','text',()=>{const root=document.createElement('section');root.innerHTML=Draft.safe(d.body);return Draft.plainText(Draft.blocks(root));});
    function extra(m,label){
      if(!m)return;
      if(m.kind==='music'||(m.kind==='pro10'&&m.mode==='music')){

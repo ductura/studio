@@ -167,7 +167,7 @@ function handoff7(loaded=false){
  }
  const box=modal('Prenesi u Ducturu','handoff');
  const root=document.createElement('section');root.innerHTML=Draft.safe(source.body||'');
- const blocks=Draft.titled(Draft.blocks(root)).filter(b=>b.style!=='art');
+ const blocks=Draft.titled(Draft.blocks(root)).filter(b=>b.style!=='art'&&Draft.plain(b));
  el('small','U studentskom editoru otvori „Uvezi tekst iz datoteke”, odaberi IPYNB i pregledaj sadržaj. Odabrani tekst i kod prenose se bez privatne povijesti.');
  const list=el('div','',box,'review7');
  const flags=[];

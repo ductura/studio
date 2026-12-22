@@ -250,17 +250,22 @@ function blocksOf(html){
  const root=document.createElement('section');root.innerHTML=Draft.safe(html);
  return Draft.blocks(root).filter(b=>b.style!=='art');
 }
+// Stavke odabrane unutar popisa ostaju u popisu, da izvoz zna jesu li za označavanje i jesu li označene.
+function inList(range,root){
+ const part=range.cloneContents(),at=range.commonAncestorContainer;
+ if(!/^[UO]L$/.test(at.nodeName)||!root.contains(at))return part;
+ const list=at.cloneNode(false),outer=document.createDocumentFragment();list.append(part);outer.append(list);return outer;
+}
 function selectedParagraphs(){
  if(review){
    const s=getSelection();
    if(s?.rangeCount&&!s.isCollapsed&&textFrame.contains(s.anchorNode)&&textFrame.contains(s.focusNode))
-     return blocksOf(Draft.clean(s.getRangeAt(0).cloneContents()));
+     return blocksOf(Draft.clean(inList(s.getRangeAt(0),textFrame)));
    return [];
  }
  keepRange();
  if(!selection||selection.collapsed||!editor.contains(selection.commonAncestorContainer))return [];
- const part=selection.cloneContents();
- const b=blocksOf(Draft.clean(part));
+ const b=blocksOf(Draft.clean(inList(selection,editor)));
  if(b.length===1){
    const container=selection.startContainer.parentElement?.closest('p,h1,h2,h3,blockquote,li');
    if(container&&editor.contains(container))b[0].style=container.localName;
@@ -298,7 +303,7 @@ function htmlOfBlocks(blocks){
  return out+(list?'</ul>':'')+(box?'</div>':'');
 }
 async function copyBlocks(snapshot,tally,wrap){
- const text=snapshot.map(Draft.plain).join('\n\n');
+ const text=Draft.plainText(snapshot);
  try{
    if(typeof ClipboardItem!=='undefined'&&navigator.clipboard?.write){
      const formatted=new Blob([htmlOfBlocks(snapshot)],{type:'text/html'});
