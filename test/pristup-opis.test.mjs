@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 // Samo prvi omot datoteke: ostatak pri učitavanju dira DOM.
 const source = readFileSync(new URL('../src/js/pristup13.js', import.meta.url), 'utf8');
-const P = vm.runInNewContext(source.slice(source.indexOf('var Pristup13='), source.indexOf('\n})();') + 7) + '\nPristup13');
+const P = vm.runInNewContext(source.slice(source.indexOf('var Pristup13='), source.indexOf('\n})();') + 7) + '\nPristup13', { hemWidth: (p) => (p.d < 150 ? 76 : p.hem) });
 const raw = /\b(yaw|pitch|zoom|true|false|da cut|single|inside|selected|mask|tolH|idx|vp|sel|cols|step|bpm|points|parts|wires|notes|layers|levels|shots|files|pieces|hide|kind|shape|seq)\b/;
 const say = (key, state) => {
   const t = P.sazetak(key, state);
@@ -36,7 +36,7 @@ test('ostali studiji: rečenice, a skriveni nazivi iz anatomije ostaju skriveni'
   assert.equal(say('art', { idx: 0, texture: 2, grid: 0, layers: [{ name: 'Nebo', visible: true }, { name: 'Riva', visible: false }] }),
     'Likovni atelje: slojevi Nebo, Riva (skriven). Odabran je Nebo. Podloga lan, bez vodilica.');
   assert.equal(say('circuit', { selected: 0, wires: [[1, 2]], parts: [{ type: 'V', n: 9 }, { type: 'S', n: 1 }, { type: 'C', n: 1e-6 }] }),
-    'Elektrotehnika: Izvor 9 V, Sklopka zatvorena, Kondenzator 0,000001 F. Vodova 1.');
+    'Elektrotehnika: Izvor 9 V, Sklopka zatvorena, Kondenzator 0,000001 F. Vodiča: 1.');
   assert.equal(say('music', { bpm: 98, instrument: 1, notes: [[], []] }), 'Glazba: tempo 98, instrument Flauta, nota 2.');
   assert.equal(say('graphic', { page: 0, sel: 0, grid: false, pages: [{ items: [{ text: 'Ritam' }, { text: '' }] }, { items: [] }] }),
     'Grafički dizajn: stranica 1 od 2, objekata 2. Tekst: Ritam.');
@@ -48,4 +48,8 @@ test('stari zapisi i nepoznate vrste ne ispisuju ključeve', () => {
   assert.equal(say('graphic', { kind: 'graphic', heading: 'Ritam', sub: 'Jesen', date: '' }), 'Grafički dizajn: tekst Ritam, Jesen.');
   assert.equal(say('model', { kind: 'model', shape: 'gear', size: 50, depth: 18, turn: -32 }), '3D model: zupčanik.');
   assert.equal(say('nesto', { kind: 'nesto', yaw: 3 }, 'x'), 'nesto.');
+});
+
+test('modni dizajn: čita se nacrtana širina ruba i kaže da je ograničena', () => {
+  assert.match(say('fashion', { i: 0, pieces: [{ name: 'Val', d: 146, sleeve: 135, hem: 104, waist: 47, print: 0, neck: 0 }] }), /širina ruba 76 \(ograničena, upisano 104\)/);
 });
