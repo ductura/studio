@@ -19,7 +19,7 @@ export const Draft=(()=>{
  // Version of the text vocabulary a note needs. An older app must refuse the record, not open it (docs/MODEL-PODATAKA.md, 4.1).
  // 13: colours, highlighter and boxes; 14: tables. A table always enters the history as a whole, so its <tbody> is in one change.
  // 15: formulas and checklists.
- const VERSION=15,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/,FORMULA=/(?:math|check|done)="">/;
+ const VERSION=15,NEWER=/(?:ink|mark|box)="[a-z]+">/,TABLE=/tbody>/,FORMULA=/math="">|data-(?:check|done)=""/; // a changed attribute enters the history without the ">" of its tag
  const needs=s=>FORMULA.test(s)?15:TABLE.test(s)?14:NEWER.test(s)?13:12;
  function version(d){
    const known=Number.isInteger(d.schemaVersion),list=known?[]:(d.edits||[]).map(e=>needs(e.add));

@@ -53,6 +53,10 @@ test('formule i popisi za označavanje: rječnik, inačica 15, tekst za druge pr
   for (const s of ['<span data-math="x">a</span>', '<span data-math>a</span>', '<ul data-check="1">', '<ol data-check="">', '<li data-done="no">', '<math></math>', '<span data-math="" onclick="x">a</span>']) assert.throws(() => Draft.safe(s), /markup/, s);
   for (const body of [f, l]) assert.equal(Draft.version({ body, edits: [], schemaVersion: 14 }), 15);
   assert.equal(Draft.version({ body: '<p>a</p>', edits: [{ add: 'math="">x</span>' }] }), 15, 'obrisana formula ostaje u povijesti');
+  // popis pretvoren u popis za označavanje pa vraćen: u povijesti ostaje samo atribut, bez „>” oznake
+  const obican = '<ul><li>a</li></ul>', edits = [Draft.delta('', obican, 1), Draft.delta(obican, '<ul data-check=""><li>a</li></ul>', 2), Draft.delta('<ul data-check=""><li>a</li></ul>', obican, 3)];
+  assert.equal(edits[1].add, ' data-check=""'); assert.equal(Draft.version({ body: obican, edits }), 15);
+  assert.equal(Draft.version({ body: obican, edits: [Draft.delta('', obican, 1)] }), 12, 'običan popis ostaje stara inačica');
   assert.equal(Draft.math('a < b'), '<span data-math="">a &lt; b</span>');
   assert.equal(X.versions.bodyText(f + l), 'Brzina v = v_0 + a t prvo ☑ drugo');
   assert.equal(Draft.words('☐ prvo ☑ drugo'), 2, 'znakovi kućica nisu riječi');
