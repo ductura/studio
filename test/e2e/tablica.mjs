@@ -181,6 +181,11 @@ if (!only || only === '1280') {
     await start({ A1: 10, B1: 20, A2: 3, B2: 4, A3: 1, B3: 2 }); const first = dialog.getByLabel('Prvi redak tablice'); assert.equal(await first.inputValue(), ''); await first.selectOption('da'); await go('A2'); await name('Od manjeg prema većem (A do Ž)').click(); await says('Sortirano'); assert.deepEqual(await column('A', 3), [10, 1, 3]);
     // i obrnuto: nazivi s godinama mogu biti podaci
     await start({ A1: 'Grad', B1: 2023, C1: 2024, A2: 'Zadar', B2: 2, C2: 3, A3: 'Osijek', B3: 9, C3: 1 }); await dialog.getByLabel('Prvi redak tablice').selectOption('ne'); await go('A2'); await name('Od manjeg prema većem (A do Ž)').click(); await says('Sortirano'); assert.deepEqual(await column('A', 3), ['Grad', 'Osijek', 'Zadar']);
+    // izmjena nakon koje se tablica ne bi mogla spremiti vraća se i to se vidi; sljedeća se sprema
+    await start({ A1: 'a', A2: 'b' }); await open('Redci i stupci'); await page.evaluate(() => { window.pravi = TablUredi.hideRows; TablUredi.hideRows = (s, si) => { s.sheets[si].hide = [-1]; }; });
+    const kept = await page.evaluate(() => doc.strokes.length); await go('A2'); await name('Sakrij retke').click(); await says('nije provedena'); assert.equal(await page.evaluate(() => doc.strokes.length), kept);
+    await page.waitForFunction(() => document.getElementById('tabl-1-0')?.textContent === 'b'); await page.evaluate(() => { TablUredi.hideRows = window.pravi; });
+    await type('A3', 'c'); assert.deepEqual(await column('A', 3), ['a', 'b', 'c']); assert.equal((await state()).sheets[0].hide, undefined);
     assert.deepEqual(errors, []); console.log('skriveni redci i izračun: u redu');
   } catch (e) { failed++; console.error('skriveni redci i izračun:', e.stack || e, errors); await page.screenshot({ path: join(out, 'tablica-pad-skriveni.png') }).catch(() => {}); }
   await ctx.close();

@@ -290,11 +290,12 @@ const TablUredi=(()=>{
   for(const [a,e] of Object.entries(q.cells)){const p=parseAddr(a);p[axis]=go(p[axis]);if(p[axis]>=0&&p[axis]<most)cells[key(...p)]=e;}
   q.cells=cells;const k=axis?'w':'h';if(q[k]){q[k]=Object.fromEntries(Object.entries(q[k]).map(([i,v])=>[go(+i),v]).filter(([i])=>i>=0&&i<most));if(!Object.keys(q[k]).length)delete q[k];}
   let column;
-  if(q.flt){
-   if(!axis){q.fh=[...J.filteredRows(q)];for(const k of ['fh','fm'])if(q[k])q[k]=q[k].map(go).filter(i=>i>=0&&i<most);}
-   // The column of the filter is counted from the left side of its table; without that column there is no filter.
-   else{const p=go(boxOf(q.flt.a)[1]+q.flt.c);if(p<0)release(q);else{column=p;q.flt.c=0;}}
+  if(!axis){// filtered rows move also when the file they came from brought no filter
+   if(q.flt)q.fh=[...J.filteredRows(q)];for(const k of ['fh','fm'])if(q[k])q[k]=q[k].map(go).filter(i=>i>=0&&i<most);
+   if(!q.flt&&!q.fh?.length)delete q.fh;if(!q.fm?.length)delete q.fm;
   }
+  // The column of the filter is counted from the left side of its table; without that column there is no filter.
+  else if(q.flt){const p=go(boxOf(q.flt.a)[1]+q.flt.c);if(p<0)release(q);else{column=p;q.flt.c=0;}}
   if(!axis&&q.hide){q.hide=q.hide.map(go).filter(i=>i>=0&&i<most);if(!q.hide.length)delete q.hide;}
   if(q.merge){const list=[];for(const m of q.merge){const b=boxOf(m),lo=go(b[axis]),hi=go(b[axis+2]);const x=lo<0?edge(b[axis]):lo,y=hi<0?edge(b[axis+2])-1:Math.min(hi,most-1);if(y<x)continue;b[axis]=x;b[axis+2]=y;if(b[0]!==b[2]||b[1]!==b[3])list.push(key(b[0],b[1])+':'+key(b[2],b[3]));}if(list.length)q.merge=list;else delete q.merge;}
   if(q.fr){q.fr[axis]=Math.min(axis?8:20,frozen(q.fr[axis]));if(!q.fr[0]&&!q.fr[1])delete q.fr;}

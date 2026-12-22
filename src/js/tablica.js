@@ -219,8 +219,11 @@ function mount(api){
  // `one` is [sheet, row, column] when nothing but that cell was written: a large table is then not read through again.
  function change(label,fn,one){
   const known=!!one&&Object.hasOwn(s.sheets[one[0]].cells,J.addr(one[1],one[2]));
-  tell('');try{fn();}catch(e){if(e instanceof J.FormulaError||e instanceof U.TableLimit||e?.name==='TableFileError'){tell(e.message);return e;}throw e;}
-  if(!known)U.tidy(s);if(s.styles.length>L.styles*.8)U.cleanStyles(s);calc.sync(s,one);version++;measure();sheets();save(label);follow();return null;
+  const before=U.clone(s);tell('');try{fn();}catch(e){if(e instanceof J.FormulaError||e instanceof U.TableLimit||e?.name==='TableFileError'){tell(e.message);return e;}throw e;}
+  if(!known)U.tidy(s);if(s.styles.length>L.styles*.8)U.cleanStyles(s);
+  // A book that could not be saved must not stay on the screen as if it were.
+  if(!U.valid(s)){Object.assign(s,before);s.active=Math.min(s.active,s.sheets.length-1);version++;measure();sheets();follow();const bad=Error('Promjena nije provedena jer se tablica nakon nje ne bi mogla spremiti.');tell(bad.message);return bad;}
+  calc.sync(s,one);version++;measure();sheets();save(label);follow();return null;
  }
  // A change of an area that passes over hidden rows says so.
  function around(label,b,fn){const off=skips(b),bad=change(label,fn);if(!bad&&off)tell('Skriveni redci nisu mijenjani.');return bad;}
