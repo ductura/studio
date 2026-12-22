@@ -24,6 +24,8 @@ function lex(src){
   if(/\s/.test(c)){i++;continue;}
   const n=/^(\d+(?:[.,]\d+)?|\.\d+)/.exec(src.slice(i));
   if(n){
+   const p=/^e([-+−–]?)(\d+)/i.exec(src.slice(i+n[0].length)); // 1e-3 is a power of ten to one reader and e - 3 to another
+   if(p){const [t,s,k]=p,a=n[0],minus=/[-−–]/.test(s);fail('Zapis „'+a+t+'” nije jednoznačan. Za potenciju broja 10 piši '+a+'·10^'+(minus?'(-'+k+')':k)+', a za broj e piši '+a+'·e'+(s?minus?' − ':' + ':'·')+k+'.',i,i+a.length+t.length);}
    i+=n[0].length;push('num',n[0].replace(',','.'),at,i);out.at(-1).comma=n[0].includes(',');continue;
   }
   if(SUPER.includes(c)||c==='⁻'){
