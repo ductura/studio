@@ -239,6 +239,8 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #dialog[data-page=board] #close{margin:0 0 0 auto;background:none}
  #dialog[data-page=board] #contents{height:100%;gap:0}
  #dialog[data-page=board] .boardTop{max-height:none;margin:0 var(--hit) 0 88px}
+ /* Zatvori dijaloga leži u istom retku: Natrag na platno ne smije ostati ispod njega. */
+ #dialog[data-page=board] .headB10{padding-right:var(--hit)}
 
  /* Početni zaslon: niže zaglavlje i istaknuti rad koji stane cijeli. */
  #contents .homeMain11{padding-top:max(8px,env(safe-area-inset-top))}

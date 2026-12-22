@@ -367,7 +367,7 @@ header{position:relative;z-index:3}
  .gallery{gap:8px;max-height:calc(100dvh - 220px)}
  .sketchDesc{padding:9px 10px}
  .miniAct span{display:none}
- #contents .miniAct:first-child{width:42px}
+ #contents .miniAct:first-child{min-width:42px}
  .exportDrawings{max-height:130px}
  #contents .exportDrawings .thumb{width:53px}
  #contents .exportDrawings .artPick{gap:7px}

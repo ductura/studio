@@ -479,7 +479,7 @@
 #contents .slides8 .subbtn[aria-pressed=true]{color:var(--gold);background:var(--gold-14)}
 #contents .result8{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 #contents .result8 small{flex-basis:100%}
-#contents .reviewHome8{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:60dvh;overflow:auto}
+#contents .reviewHome8{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:5px;max-height:60dvh;overflow:auto}
 #contents .reviewHome8 .option{min-height:64px;background:var(--white-11)}
 #contents .reviewHome8 .option small,#dialog[data-page=defense] #contents .option small{white-space:normal;line-height:1.4}
 .name8{font-size:16px;margin:9px 0;overflow-wrap:anywhere}

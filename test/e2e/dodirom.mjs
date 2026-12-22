@@ -18,8 +18,9 @@ const unknown = args.filter((a) => !PARTS.includes(a) && !SIZES.includes(a));
 if (unknown.length) throw Error('Nepoznat dio ili veličina: ' + unknown.join(', '));
 // Zasloni s vlastitim alatima: provjeri se zaslon, a njihovi se gumbi u obilasku ne dodiruju redom.
 const LEAF = ['pro10', 'board', 'replay11', 'rev10', 'show8'];
-// Kartica projekta je gumb s malim gumbom u kutu; dohvat obaju provjerava `reachable`.
-const CARD = /preklapanje 44x44: "Otvori projekt · .*" i "(Uredi|Reproduciraj) · /;
+// Kartica projekta je gumb s malim gumbom u kutu; dohvat obaju provjerava `reachable`. Kad je kartica djelomično
+// pomaknuta izvan vidljivog dijela, preklop je manji od 44x44.
+const CARD = /preklapanje \d+x\d+: "Otvori projekt · .*" i "(Uredi|Reproduciraj) · /;
 // Nepovratno ili vodi iz aplikacije.
 const SKIP = /^(Nova bilješka$|Više alata|Obriši|Izbriši|Trajno|Isprazni|Ukloni|Premjesti u koš)|Natrag|^Zatvori|Preskoči|^Sakrij navigaciju/;
 
@@ -129,7 +130,10 @@ class Student {
       if (fresh) await this.walk(async () => { await enter(); await this.tap(next.name); }, depth - 1, this.trail); else await this.look();
       this.trail = [...path, next.name];
       const at = await this.screen();
-      let again = at.id === now.id && at.top === '#dialog' && (at.back || at.menu) ? await this.back(here.id) : null;
+      // Izbornik se zatvara odabirom stavke: Natrag s nje vodi na zaslon ispod izbornika, a izbornik se zatim ponovno otvara.
+      const under = here.id.replace(/ \| izbornik$/, '');
+      let again = at.id === now.id && at.top === '#dialog' && (at.back || at.menu) ? await this.back(at.menu ? here.id : under) : null;
+      if (here.menu && !at.menu && again?.id === under) { await this.tap('Navigacija'); again = await this.screen(); }
       if (again?.id !== here.id) {
         if (now.top === '#dialog' && at.id === now.id && !again) this.left.push(`${this.trail.join(' > ')} [${now.id}]`);
         await this.closeAll();
@@ -149,7 +153,8 @@ async function start(size, url = file) {
   const page = await ctx.newPage(), s = student = new Student(page, size);
   page.on('pageerror', (e) => s.problem(`${s.trail.join(' > ')}: pogreška stranice ${e.message}`));
   page.on('dialog', (d) => d.dismiss()); page.on('filechooser', () => {}); ctx.on('page', (p) => { if (p !== page) p.close(); });
-  await page.goto(url); await page.waitForFunction(() => document.getElementById('dialog').open); await s.quiet();
+  // Uvod se otvara tek nakon početnog zaslona: bez čekanja bi prvi dodiri pogodili zaslon koji upravo nestaje.
+  await page.goto(url); await page.waitForFunction(() => document.getElementById('dialog').open && document.getElementById('dialog').dataset.page === 'start13'); await s.quiet();
   return s;
 }
 const parts = {

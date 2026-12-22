@@ -85,7 +85,8 @@
  #contents .rCtrl11 .rPlay11{width:37px;height:37px}
  #contents .rRate11{width:36px;min-height:34px;font-size:13px}
  .rTracks11{grid-template-columns:71px minmax(0,1fr);gap:4px;--height:26px}
- #contents .rLane11{font-size:12px;padding:0}
+ #contents .rLane11{font-size:12px}
+ #contents button.rLane11{padding:0}
  #contents .rLane11 .ic{display:none}
  #contents .rRail11 .rSymbol11{min-width:30px;width:30px}
  .rDeck11{gap:2px}

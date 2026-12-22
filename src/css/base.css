@@ -88,7 +88,7 @@ footer{position:relative;background:var(--base);padding:21px var(--margin) 24px;
 #head:before{content:"";display:block;width:10px;position:absolute;height:8px;left:-4px;top:-1px;border-radius:3px 3px 5px 5px;background:var(--gold)}
 #head.off{display:none}
 body.light{--paper:var(--c-fbfaf6);--dot:#d5d3ca;--rule:#e2e0d9;--ink:#242629}
-.light #statusLine,.light #tip{color:#66666b}.light #try{color:#825318;text-decoration-color:currentColor}
+.light #statusLine,.light #tip,.light:not(.ladica13) #sketchBar .sheetDot:not([aria-pressed=true]){color:#66666b}.light #try{color:#825318;text-decoration-color:currentColor}
 .focus header,.focus #history,.focus #tools,.focus #settings,.focus #statusLine,.focus footer{display:none}
 .focus #toptools{position:absolute;right:0;margin:12px 14px;height:48px}
 .focus #view{border-radius:50%;padding:0}

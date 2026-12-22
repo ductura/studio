@@ -149,6 +149,8 @@
 .homeCards11.rows11{grid-template-columns:minmax(0,1fr);gap:8px}
 #contents .rows11 button.openCard11{flex-direction:row;align-items:center;justify-content:start;padding:9px 12px}
 .rows11 .homePic11{flex:none;width:86px;border-radius:8px}
+/* U popisu naziv stoji uz sličicu: u uskoj sličici lomio bi se slovo po slovo. */
+.rows11 .textCover11 span{display:none}
 .rows11 .homeDesc11{flex:1;padding-block:0;min-width:0}
 .empty11{display:grid;justify-items:center;gap:8px;border:1px dashed var(--white-22);border-radius:16px;padding:44px 20px}
 .empty11 h3{margin:8px 0 12px;font-size:19px}
@@ -253,6 +255,7 @@
  .homeCards11{grid-template-columns:minmax(0,1fr)}
  #contents .homeCard11 button.openCard11{flex-direction:row;align-items:center;justify-content:flex-start;padding:8px}
  .homePic11{width:93px;flex:none;border-radius:8px}
+ .homePic11 .textCover11 span{display:none}
  .homeDesc11{min-width:0;flex:1}
  #contents .homeCard11 .float11{right:9px;bottom:21px}
  .homeCard11 .homePinned11{display:none}

@@ -1,6 +1,10 @@
 /* ==== canvas10 ==== */
 #dialog[data-page=board] #contents{position:relative}
 #dialog[data-page=board] .boardDeck{grid-template-columns:minmax(0,1fr);padding:0 3px 4px;max-height:min(41dvh,310px);scrollbar-width:thin}
+/* Redci trake tragova zadrže svoju visinu i traka se pomiče: inače grid stisne red alata na 0 px (mobitel na boku). */
+#dialog[data-page=board] .boardDeck{grid-auto-rows:max-content}
+/* Otvorena ploča alata prekriva traku objekta: skrivena je da ne viri iza ploče s gumbima koji ne primaju dodir. */
+.boardStage:has(>.boardPanel)>.editBar{visibility:hidden}
 #contents .boardDeck .tools7{gap:4px}
 #contents .boardDeck .tools7 select{height:38px;padding:0 10px;flex:auto;min-width:72px;margin-right:auto;appearance:none;padding-right:24px;background:var(--c-202123) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='14' height='14'%3E%3Cpath fill='none' stroke='%23eee' stroke-width='1.5' d='m3 6 5 5 5-5'/%3E%3C/svg%3E") right 8px center no-repeat}
 #contents .boardDeck .boardBtn{min-width:35px;min-height:34px;padding:0 9px}
