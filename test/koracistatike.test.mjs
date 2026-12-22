@@ -150,6 +150,11 @@ test('jednadžbe kompatibilnosti, oznake smjera i mjesto x = 2 nisu pogreške', 
   [prop, ['↺+ ΣM_A: M_A + 4B_y - 64 = 0', 'ΣF_y ↑+: A_y + B_y - 32 = 0', '→+ ΣF_x = 0: A_x = 0', 'ΣM_A (↺+) = 0: M_A + 48 - 64 = 0', 'M(x=2) = 8'], 'ooooo'],
 ]));
 
+test('uz neprovjerljiv predznak nijedan redak ne tvrdi da su raniji netočni', () => {
+  const r = K.check({ s: beam, lines: ['ΣM_A: -12*2 - 6B_y = 0', 'B_y = -4', 'A_y = 8'] });
+  assert.equal(states(r), 'uuo'); assert.equal(r.first, null); assert.deepEqual(Array.from(r.lines[2].warn), []);
+});
+
 test('jedna pogreška javlja se jednom, a neispravan unos ne ruši provjeru', () => {
   const r = K.check({ s: beam, lines: ['B_y prema gore', 'ΣM_A = 0: 12*2 + B_y*6 = 0', 'B_y = -4', 'ΣF_y = 0: A_y - 4 - 12 = 0', 'A_y = 16'] });
   assert.equal(r.first, 1); assert.deepEqual(Array.from(r.lines, (l) => !!l.after), [false, false, true, true, true]);

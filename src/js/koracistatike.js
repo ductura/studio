@@ -34,7 +34,7 @@ const RULES={
  other:['Usporedi jednadžbu sa slikom konstrukcije, silu po silu.',''],
 };
 const ok=(text,o={})=>({state:'ok',text,...o}),bad=(kind,text,o={})=>({state:'bad',kind,text,hint:RULES[kind][0],rule:RULES[kind][1],...o}),unknown=(text,o={})=>({state:'unknown',text,...o});
-const EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
+const EARLIER='Raniji reci s drugom reakcijom ipak nisu točni.',EXACT='Uspoređeno s proračunom konstrukcije.',ROUND='Jednako do na zaokruživanje.';
 const num=x=>P.fmt(x),kids=t=>t.t==='fn'?t.a:[t.a,t.b].filter(Boolean),count=t=>kids(t).reduce((a,q)=>a+count(q),1);
 const tidy=s=>s.replace(/[−–—]/g,'-').replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/∑/g,'Σ').replace(/(?<![A-Za-z_])(?:kNm|kN\/m|kN|m)(?![A-Za-z_])/g,'').replace(/\s+/g,' ').trim();
 
@@ -80,7 +80,7 @@ function check({s,lines,dirs={}}){
   }
   if(l.state==='bad'){const q={...l};delete q.later;if(first===null)first=i;else q.later=true;return q;}
   if(first===null&&(l.after||l.waits))return unknown('Redak ovisi o ranijem retku koji se ne može provjeriti dok smjer reakcije nije napisan.',{sign:true});
-  return l;
+  return first===null&&l.warn?.includes(EARLIER)?{...l,warn:l.warn.filter(q=>q!==EARLIER)}:l;
  });
  base.first=first;base.final='';return nameEnd(base);
 }
@@ -182,7 +182,7 @@ function judgeAll(s,lines,dirs,res){
   own.set(u.j,{...v,i:out.lines.length});
   if(split)return bad('arithmetic','Dvije strane ovog retka nisu jednake.',{counter:num(split[0])+' nije jednako '+num(split[1])+'.'});
   if(short&&digits(int)<2)return unknown('Zaokruženo na jednu znamenku ne mogu provjeriti. Napiši barem dvije značajne znamenke.');
-  if(Math.abs(v.v-T)<=v.tol+eps)return ok('Vrijednost je točna.',{proof:Math.abs(v.v-T)>10*eps?ROUND:EXACT,warn:wrong?['Raniji reci s drugom reakcijom ipak nisu točni.']:[]});
+  if(Math.abs(v.v-T)<=v.tol+eps)return ok('Vrijednost je točna.',{proof:Math.abs(v.v-T)>10*eps?ROUND:EXACT,warn:wrong?[EARLIER]:[]});
   // does it solve one of the equations above, with the student's other values?
   const from=equations.filter(q=>q.e.has[u.j]&&q.e.has.every((h,j)=>!h||j===u.j||before.has(j))).map(({e,state,i})=>{
    let k=e.k.v,room=e.k.tol+e.c[u.j].tol*Math.abs(v.v);for(const [j,w] of before)if(j!==u.j&&e.has[j]){k+=e.c[j].v*w.v;room+=Math.abs(e.c[j].v)*w.tol+e.c[j].tol*Math.abs(w.v);}
