@@ -75,8 +75,8 @@ for (const [width, height] of sizes) {
     let m = await marked(); assert.ok(m.some((q) => q[0] === 'Opterećenje' && q[1] === 'dvije na trideset pacijenata') && m.some((q) => q[0] === 'Noćni rad' && q[1] === 'smo dvije na trideset'), JSON.stringify(m));
     // Novi govornici u uređenom tekstu vide se prije spremanja; običan tekst s dvotočkom može se odbiti. Zatim se poništi.
     await hit('Uredi tekst'); const written = await field('Tekst prijepisa').inputValue();
-    await field('Tekst prijepisa').fill(written + '\nPrvo: smjene.\nPrvo: ljudi.\nMarko: Bok.\nMarko: Hej.'); await press(box.getByLabel('Prvo', { exact: true })); await check('govornici'); await hit('Spremi tekst');
-    let got = (await state()).docs[0]; assert.deepEqual(got.speakers.map((q) => q.n), ['Ispitivač', 'Petra', 'Marko']); assert.match(got.text, /\nPrvo: smjene\.\nPrvo: ljudi\./);
+    await field('Tekst prijepisa').fill(written + '\nZaključak: smjene.\nZaključak: ljudi.\nMarko: Bok.\nMarko: Hej.'); await press(box.getByLabel('Zaključak', { exact: true })); await check('govornici'); await hit('Spremi tekst');
+    let got = (await state()).docs[0]; assert.deepEqual(got.speakers.map((q) => q.n), ['Ispitivač', 'Petra', 'Marko']); assert.match(got.text, /\nZaključak: smjene\.\nZaključak: ljudi\./);
     await press(box.getByRole('button', { name: 'Poništi promjenu', exact: true })); got = (await state()).docs[0]; assert.equal(got.speakers.length, 2);
     await tab('Tekst');
     // Pseudonim po padežima
