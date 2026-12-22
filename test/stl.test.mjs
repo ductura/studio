@@ -95,3 +95,33 @@ test('OBJ uvezenog modela: naopako okrenut se ispravlja, a upozorenja su ista ka
   assert.match(one.warning, /okrenut je prema unutra/);
   assert.match(S.forObj({ vertices, faces: out.slice(1) }).warning, /nije zatvoren \(otvorenih bridova: 4\)/);
 });
+
+test('uvezen model: tijela se okreću svako za sebe, šupljina ostaje, a nejasno se ne mijenja nego javlja', () => {
+  const cube = (at, size, inward = false) => {
+    const v = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].map((p) => p.map((x, j) => at[j] + x * size));
+    const f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+    return { v, f: inward ? f.map((q) => [...q].reverse()) : f };
+  };
+  const join = (...parts) => parts.reduce((m, p) => ({ vertices: [...m.vertices, ...p.v], faces: [...m.faces, ...p.f.map((q) => q.map((i) => i + m.vertices.length))] }), { vertices: [], faces: [] });
+  // Obujam svakog tijela (po osam vrhova), iz ploha OBJ izvoza.
+  const volumes = (mesh) => {
+    const out = [];
+    mesh.faces.forEach((face) => {
+      const k = Math.floor(face[0] / 8), [a, ...rest] = face.map((i) => mesh.vertices[i]);
+      for (let i = 0; i + 1 < rest.length; i++) { const b = rest[i], c = rest[i + 1]; out[k] = (out[k] || 0) + (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; }
+    });
+    return out.map((x) => Math.round(x));
+  };
+  const run = (...parts) => { const r = S.forObj(join(...parts)); return [volumes(r.mesh), /ne može se pouzdano/.test(r.warning)]; };
+  assert.deepEqual(run(cube([0, 0, 0], 10, true), cube([20, 0, 0], 4)), [[1000, 64], false]);
+  assert.deepEqual(run(cube([0, 0, 0], 10, true), cube([20, 0, 0], 4, true)), [[1000, 64], false]);
+  assert.deepEqual(run(cube([0, 0, 0], 10), cube([3, 3, 3], 4, true)), [[1000, -64], false], 'ispravna šupljina');
+  assert.deepEqual(run(cube([0, 0, 0], 10, true), cube([3, 3, 3], 4)), [[1000, -64], false], 'cijeli šuplji model naopako');
+  assert.deepEqual(run(cube([0, 0, 0], 10), cube([3, 3, 3], 4)), [[1000, 64], true], 'tijelo u tijelu istog smjera: ostaje');
+  assert.deepEqual(run(cube([0, 0, 0], 10, true), cube([3, 3, 3], 4, true)), [[1000, -64], false], 'naopak vanjski uz već ispravnu šupljinu');
+  assert.deepEqual(run(cube([0, 0, 0], 10), cube([3, 3, 3], 4, true), cube([4, 4, 4], 1)), [[1000, -64, 1], false]);
+  // STL: isto pravilo.
+  const stl = join(cube([0, 0, 0], 10, true), cube([20, 0, 0], 4));
+  const written = S.write(stl.faces.map((f) => f.map((i) => stl.vertices[i])), { whole: true });
+  near(parse(written.buffer).volume, 1064);
+});
