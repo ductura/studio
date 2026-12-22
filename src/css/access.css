@@ -307,6 +307,7 @@ dialog :is(input,textarea,select){scroll-margin:16px}
  #print13 :is([data-ink],[data-mark],[data-box]){-webkit-print-color-adjust:exact;print-color-adjust:exact}
  #print13 :is([data-box],tr){break-inside:avoid}
  #print13 :is(td,th){min-width:0;overflow-wrap:anywhere}
+ #print13 table:has(tr>:nth-child(9)) :is(td,th){padding:.3em .25em}
  #print13 figure{margin:8pt 0;break-inside:avoid}
  #print13 figure img{max-height:min(22cm,84vh);margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #print13 figcaption{margin-top:4pt;font-size:10pt;overflow-wrap:anywhere;break-before:avoid}
