@@ -39,10 +39,12 @@ export function endShow8(){if(typeof stopReplay11==='function')stopReplay11();if
 export function close(){endShow8();$('dialog').close();}
 export function modal(title,page=''){
  const dialog=$('dialog');
- endShow8();dialog.scrollTop=0;dialog.dataset.page=page;dialog.classList.remove('finding');
+ endShow8();dialog.dataset.page=page;dialog.classList.remove('finding');
  for(const fn of prijeOtvaranja)fn();
  $('modalName').textContent=title;
  $('contents').replaceChildren();if(!dialog.open)dialog.showModal();
+ // Tek nakon otvaranja: Safari zatvorenom dijalogu pamti stari pomak i vraća ga kad se ponovno prikaže.
+ dialog.scrollTop=0;
  return $('contents');
 }
 export function preuzmi(blob,name){

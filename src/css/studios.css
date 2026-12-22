@@ -915,6 +915,7 @@
 #contents .pyRed{margin:0;font:inherit;color:inherit}
 #contents :is(.py-e,.pyGreska strong){color:#f8a595}
 #contents .py-u{color:#a8c8f5}
+#contents .pySlika{display:block;max-width:100%;height:auto;margin:6px 0;border-radius:6px;background:white}
 #contents .pyTablica{overflow-x:auto;margin:4px 0 8px;white-space:normal}
 #contents .pyTablica table{border-collapse:collapse;font-variant-numeric:tabular-nums}
 #contents .pyTablica :is(th,td){padding:4px 10px;border:1px solid var(--white-22);text-align:left;white-space:pre;overflow-wrap:normal}
@@ -1078,8 +1079,7 @@
 /* ==== tablica ==== */
 #dialog[data-page=pro10] #contents .tabl{width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
 #contents .tablRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
-#contents :is(.tablBar,.tablTabs){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:2px}
-#contents :is(.tablBar,.tablTabs)>*{flex:0 0 auto}
+#contents :is(.tablBar,.tablTabs){padding:2px}
 #dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action{min-height:40px;min-width:40px;padding:5px 11px;margin:0;font-size:14px;white-space:nowrap}
 #dialog[data-page=pro10] #contents :is(.tabl,.tablBox) .f10action[aria-pressed=true]{color:var(--gold);background:var(--gold-14);border-color:var(--gold-66)}
 #dialog[data-page=pro10] #contents button.tablMain{color:var(--gold);border-color:var(--gold-66);font-weight:600}
@@ -1142,6 +1142,8 @@
 .tablBox dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 10px;margin:0;font-size:13px}
 .tablBox dd{margin:0;color:var(--muted)}
 @media(min-width:736px) and (min-height:501px){#dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr) minmax(230px,280px)}}
+/* Na telefonu je mreža odmah ispod reda s formulom, a alati ispod nje, svi vidljivi. */
+@media(max-width:735px){#contents .tabl :is(.tablBar,.tablPaste){order:1}}
 /* Nizak zaslon (položeni mobitel): tablica preko cijele širine, red s formulom i mreža ispunjavaju visinu ispod zaglavlja, a alati su ispod mreže. */
 @media(max-height:500px){
  #dialog[data-page=pro10] #contents:has(.proTools10:not([hidden]) .tabl){grid-template-columns:minmax(0,1fr)}

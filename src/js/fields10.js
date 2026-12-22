@@ -209,6 +209,14 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
   }
  }
  if(!out)return;
+ // Grafikon treba mjesta, pa zauzima cijeli list ispod zaglavlja; kod ostaje u ranijim koracima.
+ const slike=PySucelje.slike(s.out),grafikon=backdrop(slike.at(-1));
+ if(slike.length){
+  rect(0,41,600,319,'#ffffff');
+  if(grafikon){const k=Math.min(588/grafikon.width,311/grafikon.height);c.drawImage(grafikon,(600-grafikon.width*k)/2,45+(311-grafikon.height*k)/2,grafikon.width*k,grafikon.height*k);}
+  else label('Grafikon se učitava',300,200,15,'#4a5058','center');
+  return;
+ }
  // Pogreška je na kraju ispisa, zato se tada pokazuje kraj.
  const od=s.out.ok?0:Math.max(0,out.length-5),ostalo=out.length-5;
  rect(0,194,600,166,'#0e1217');rect(0,194,600,1,'#3a444f');
@@ -251,21 +259,27 @@ register('code',codeStarter,s=>list(s,'files',12,validFile)&&PySucelje.valjan(s.
     area.setRangeText('    ',area.selectionStart,area.selectionEnd,'end');sync();syncScroll();
    }
   };
-  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.js,.mjs,.csv,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
+  const entry=el('input','',panel);entry.type='file';entry.hidden=true;entry.accept='.py,.ipynb,.js,.mjs,.csv,.ts,.c,.h,.cpp,.java,.css,.html,.json,.txt,.md,.sql,.rs,.go,.r';
   entry.onchange=async()=>{
-   try{const file=entry.files[0];if(!file)return;if(file.size>200000)throw Error();
+   try{const file=entry.files[0];if(!file)return;const biljeznica=/\.ipynb$/i.test(file.name);if(file.size>(biljeznica?2e7:200000))throw Error();
+    if(biljeznica){
+     let b;try{b=PyPython.izBiljeznice(await file.text(),file.name);}catch(e){report(e.message);return;}
+     if(b.body.length>50000){report('Kod bilježnice ima više od 50 000 znakova.');return;}
+     if(alive()&&entry.isConnected)add({name:slobodno(b.name),body:b.body,line:0});return;
+    }
     const body=(await file.text()).replace(/\r\n?/g,'\n');
     if(body.includes('\0')||body.length>50000)throw Error();
     if(alive()&&entry.isConnected)add({name:file.name.slice(0,55),body,line:0});
    }catch{report('Odaberi tekstualnu datoteku do 50 000 znakova.');}
   };
-  const controls=row();action(controls,'Uvezi kod',()=>entry.click()).disabled=s.files.length>=12;
+  const controls=row();action(controls,'Uvezi kod ili IPYNB',()=>entry.click()).disabled=s.files.length>=12;
   action(controls,'Ukloni datoteku',()=>{delete s.out;s.files.splice(s.i,1);s.i=Math.min(s.i,s.files.length-1);commit('Uklonjena datoteka');build();}).disabled=s.files.length===1;
   action(tools,'Izvezi kod',()=>download(new Blob([f.body],{type:'text/plain'}),f.name.replace(/[^\w.-]/g,'_')||'kod.txt'));
   action(tools,'IPYNB',()=>Studiji.exportState('code',s));
   el('small','Kod se pokreće samo na Pokreni (Ctrl+Enter), na ovom uređaju i odvojeno od tvojih radova. Uvezena datoteka nikad se ne pokreće sama. Reprodukcija prati izmjene u ovom editoru.',panel);
  }build();
- return ()=>ploca?.ugasi();
+ const onRepaint=()=>refresh();window.addEventListener('studio13-repaint',onRepaint);// grafikon se učitava kasnije
+ return ()=>{ploca?.ugasi();window.removeEventListener('studio13-repaint',onRepaint);};
 });
 const filmTime=s=>s.shots.reduce((t,q)=>t+q.sec,0);
 // Izvoz animatika u WebM: kadrovi se crtaju u stvarnom vremenu na skriveno platno, a MediaRecorder
@@ -505,6 +519,7 @@ function backdrop(src){
  if(!src)return null;
  let e=bgPictures.get(src);
  if(!e){
+  if(bgPictures.size>=60)bgPictures.delete(bgPictures.keys().next().value);
   const img=new Image();e={img,ok:false};bgPictures.set(src,e);
   img.onload=()=>{e.ok=true;if(typeof window!=='undefined')window.dispatchEvent(new Event('studio13-repaint'));};img.src=src;
  }

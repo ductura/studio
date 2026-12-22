@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+// Python u studiju Programiranje: preuzimanje dodatka na klik, rad bez mreže, izolacija, unos, grafikon, IPYNB i Zaustavi.
+// Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/python.mjs   (PORT, zadano 5298)
+// PREGLEDNIK=firefox ili webkit pokreće isto u drugom pregledniku. Bez dodataka u dist/app (build bez mreže) test pada.
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const out = join(root, 'test', 'e2e', 'out');
+mkdirSync(out, { recursive: true });
+const pw = await import('playwright');
+const ime = process.env.PREGLEDNIK || 'chromium', port = process.env.PORT || '5298';
+const server = spawn('node', [join(root, 'scripts', 'serve.mjs'), '--dist'], { env: { ...process.env, PORT: port }, stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 700));
+const browser = await pw[ime].launch(ime === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+
+try {
+  for (const [oznaka, viewport] of [['mob', { width: 390, height: 844 }], ['desk', { width: 1280, height: 800 }]]) {
+    const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    const page = await ctx.newPage(), greske = [], zahtjevi = [];
+    page.on('pageerror', (e) => greske.push(String(e)));
+    await page.goto(`http://127.0.0.1:${port}/index.html`); await page.waitForTimeout(1500);
+    await page.evaluate(() => startPro10('code'));
+    const gumb = (n) => page.locator('.proForm10').getByRole('button', { name: n, exact: true });
+    const kod = page.getByLabel('Izvorni kod'), stanje = page.locator('.pyStanje'), ispis = page.locator('.pyIspis'), greska = page.locator('.pyGreska');
+    await kod.waitFor();
+    ctx.on('request', (r) => { if (!/^(blob|data):/.test(r.url())) zahtjevi.push(new URL(r.url()).pathname); });
+    const primjer = async (n) => { await page.getByLabel('Primjer', { exact: true }).selectOption({ label: n }); await page.waitForTimeout(150); };
+    const kraj = (uzorak = /^(Gotovo|Prekinuto|Pogreška)/) => page.waitForFunction((u) => new RegExp(u).test(document.querySelector('.pyStanje').textContent), uzorak.source, { timeout: 120000 });
+    const pokreni = async (tekst) => { if (tekst !== undefined) await kod.fill(tekst); await gumb('Pokreni').click(); await kraj(); return (await ispis.innerText()).trim(); };
+    const slika = async (n) => {
+      if (oznaka === 'mob') await page.locator('.pyPokreni').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(out, `python_${oznaka}_${n}.png`) });
+    };
+
+    // Bez klika nema preuzimanja; gumb pokazuje veličinu.
+    await primjer('Python: prosjek ocjena (unos)');
+    await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor();
+    assert.ok(await gumb('Pokreni').isDisabled()); assert.deepEqual(zahtjevi, []);
+    await slika('dodatak');
+    await gumb('Preuzmi dodatak Python (13,2 MB)').click();
+    await gumb('Preuzmi dodatak s paketima (17,4 MB)').waitFor({ timeout: 60000 });
+    assert.deepEqual(zahtjevi.splice(0), ['python.js', 'pyodide.asm.wasm', 'python_stdlib.zip'].map((f) => '/dodaci/python/314.0.8/' + f));
+
+    // Unos: (5 + 4 + 3) / 3 = 4, ručni račun. Program se nakon svakog unosa ponavlja.
+    await gumb('Pokreni').click();
+    for (const v of ['5', '4', '3', '']) {
+      await kraj(/^Program čeka unos/); await page.locator('.pyUnos input').fill(v);
+      if (v === '3') await slika('unos');
+      await gumb('Unesi').click(); await page.waitForFunction(() => document.querySelector('.pyUnos').hidden);
+    }
+    await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/);
+
+    // Pogreške: redak i objašnjenje; paket kojeg nema na uređaju upućuje na dodatak.
+    await pokreni('x = 1\n\ndef f(a):\n    return a / 0\n\nf(x)\n');
+    assert.match(await greska.innerText(), /^Redak 4: Python: ZeroDivisionError: division by zero\s+Dijeli se s nulom/);
+    await slika('pogreska');
+    await pokreni('for i in range(3)\n    print(i)\n'); assert.match(await greska.innerText(), /^Redak 1: Python: SyntaxError: expected ':'\s+Na kraju retka/);
+    await pokreni('print(1)\nimport numpy\n'); assert.match(await greska.innerText(), /^Redak 2: .*numpy'\s+Paket numpy je u dodatku/);
+    await pokreni('def f(): return f()\nf()\n'); assert.match(await greska.innerText(), /RecursionError/);
+    assert.equal(await pokreni('import sys\nprint("ž", end="")\nprint("€")\nsys.stderr.write("upozorenje")\nsys.exit()\n'), 'ž€\nupozorenje');
+
+    // Izolacija: iz Pythona se ne vide radovi, predmemorija, mreža ni stranica.
+    zahtjevi.length = 0;
+    const vidi = JSON.parse(await pokreni(`import js, json, pyodide_js
+from pyodide.code import run_js
+v = {}
+for n in ['indexedDB','caches','XMLHttpRequest','WebSocket','importScripts','Worker','navigator','postMessage','BroadcastChannel','Blob','Response','FontFace']:
+    v[n] = hasattr(js, n)
+def proba(n, f):
+    try:
+        f(); v[n] = True
+    except BaseException as e:
+        v[n] = False
+proba('eval', lambda: run_js('1+1'))
+proba('Function', lambda: js.Function.new('return 1'))
+proba('konstruktor', lambda: js.Object.getPrototypeOf(js.Object).constructor('return 1'))
+proba('blob', lambda: js.URL.createObjectURL)
+def url():
+    import urllib.request
+    urllib.request.urlopen('http://127.0.0.1:${port}/index.html', timeout=2)
+proba('urllib', url)
+from pyodide.http import open_url
+proba('open_url', lambda: open_url('http://127.0.0.1:${port}/index.html'))
+js.fetch('http://127.0.0.1:${port}/index.html')
+js.fetch('http://127.0.0.1:${port}/sw.js')
+print(json.dumps(v))
+`));
+    assert.deepEqual(Object.entries(vidi).filter(([, x]) => x), []); assert.equal(Object.keys(vidi).length, 18);
+    assert.deepEqual(zahtjevi, [], 'Python ne može poslati zahtjev');
+
+    // Paketi, zatim sve bez mreže.
+    await gumb('Preuzmi dodatak s paketima (17,4 MB)').click(); await gumb('Ukloni dodatak s paketima').waitFor({ timeout: 60000 });
+    zahtjevi.length = 0;
+    if (ime !== 'webkit') await ctx.setOffline(true); // vidi pokretanje.mjs
+    // Pravac: statistics.linear_regression (Python 3) nad istim podacima daje nagib 1.93143 i odsječak 0.12.
+    await primjer('Python: pravac kroz mjerenja');
+    assert.equal(await pokreni(), 'Nagib: 1.931 cm/N\nOdsječak: 0.120 cm');
+    const img = page.locator('.pySlika'); assert.equal(await img.count(), 1); assert.equal(await img.getAttribute('alt'), 'Grafikon: Produljenje opruge');
+    const mjere = await img.evaluate(async (i) => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
+    assert.ok(mjere[0] >= 600 && mjere[1] >= 450, String(mjere));
+    await slika('grafikon');
+    // Grafikon je spremljen u okviru i vidi se na slici koja ide u bilježnicu.
+    const okvir = await page.evaluate(async () => {
+      const s = doc.strokes.at(-1).media.state, c = document.createElement('canvas'); c.width = 600; c.height = 360;
+      const g = c.getContext('2d'); let plavih = 0;
+      for (let k = 0; k < 20 && !plavih; k++) {
+        Pro10.paint(g, 'code', s); await new Promise((r) => setTimeout(r, 100));
+        const d = g.getImageData(0, 41, 600, 319).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 80 && d[i + 2] > 140) plavih++;
+      }
+      return { plavih, vrste: s.out.p.map((x) => x[0]), bajtova: JSON.stringify(s.out).length };
+    });
+    assert.ok(okvir.plavih > 50, 'točke mjerenja se vide'); assert.deepEqual(okvir.vrste, ['o', 's']); assert.ok(okvir.bajtova < 130000);
+
+    // Ćelije i pandas: srednje vrijednosti izračunate su modulom statistics: A 6.3, B 11.15.
+    await primjer('Python: tablica iz CSV datoteke'); await pokreni();
+    const tablice = await page.evaluate(() => [...document.querySelectorAll('.pyTablica table')].map((t) => [...t.rows].map((r) => [...r.cells].map((c) => c.textContent).join('|'))));
+    assert.equal(tablice.length, 2); assert.equal(tablice[0].length, 9); assert.equal(tablice[0][1], '0|1|Grad A|1.5');
+    assert.deepEqual(tablice[1], ['|mean|min|max', 'Grad A|6.3|1.5|12.4', 'Grad B|11.15|8.9|14.8']); assert.equal(await img.count(), 1);
+    await slika('tablica');
+
+    // IPYNB: otvaranje ne pokreće ništa, a ćelije rade.
+    await page.evaluate(() => { const P = window.Worker; window.brojRadnika = 0; window.Worker = class extends P { constructor(...a) { super(...a); window.brojRadnika++; } }; });
+    const nb = { nbformat: 4, nbformat_minor: 5, metadata: { language_info: { name: 'python' } }, cells: [
+      { cell_type: 'markdown', source: 'Vježba' }, { cell_type: 'code', source: '%matplotlib inline\nimport numpy as np\na = np.arange(4)\na.sum()', outputs: [] }, { cell_type: 'code', source: 'a * 2' }] };
+    await page.locator('.proForm10 input[type=file]').first().setInputFiles({ name: 'vjezba.ipynb', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(nb)) });
+    await page.waitForFunction(() => /arange/.test(document.querySelector('.f10code').value));
+    assert.equal(await page.evaluate(() => window.brojRadnika), 0);
+    assert.match(await pokreni(), /^(np\.int(32|64)\(6\)|6)\narray\(\[0, 2, 4, 6\]\)$/);
+
+    // Beskonačna petlja se zaustavi; sljedeće pokretanje radi.
+    await kod.fill('print("start")\nwhile True:\n    pass\n'); await gumb('Pokreni').click();
+    await page.waitForFunction(() => /start/.test(document.querySelector('.pyIspis').textContent), null, { timeout: 60000 });
+    await gumb('Zaustavi').click(); assert.equal(await stanje.innerText(), 'Zaustavljeno');
+    assert.equal(await pokreni('print(sum(range(101)))'), '5050');
+    assert.deepEqual(zahtjevi, [], 'nakon preuzimanja nema mreže'); await ctx.setOffline(false);
+
+    await gumb('Ukloni dodatak s paketima').click(); await gumb('Preuzmi dodatak s paketima (17,4 MB)').waitFor();
+    await gumb('Ukloni dodatak').click(); await gumb('Preuzmi dodatak Python (13,2 MB)').waitFor();
+    assert.deepEqual(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ductura-dodatak-'))), []);
+    assert.deepEqual(greske, []);
+    console.log('ok python', oznaka);
+    await ctx.close();
+  }
+} finally { await browser.close(); server.kill(); }

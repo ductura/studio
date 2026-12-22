@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Studio Tablica u pregledniku: unos tipkovnicom, formule, mišem upisane adrese, ispunjavanje, kopiranje i izrezivanje, lijepljenje iz drugog
 // programa, uvoz radne knjige iz LibreOfficea s popisom onoga što nije preneseno, izvoz i ponovno čitanje, listovi, poništavanje, dodir, olovka,
-// povratak u bilježnicu i ponovno otvaranje. Na 1280, 390, 320 i 740 × 330 px provjerava i da ništa ne izlazi iz zaslona.
+// povratak u bilježnicu i ponovno otvaranje. Na 1280, 390, 320 i položeno 667 × 280, 740 × 330 i 844 × 390 px provjerava i da ništa ne izlazi iz zaslona.
 // Pokretanje: npm run build && CHROME=/usr/bin/google-chrome node test/e2e/tablica.mjs
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -11,8 +11,9 @@ import { launch, file, out, root, serve, waitStorage, obavijestMotora, PREGLEDNI
 mkdirSync(out, { recursive: true });
 const browser = await launch(), server = await serve();
 let failed = 0;
-for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]]) {
-  const touch = width < 800, errors = [], ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch && PREGLEDNIK !== 'firefox' ? { isMobile: true } : {}), acceptDownloads: true });
+const only = process.argv[2]; // jedna širina, npr. 390
+for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [667, 280], [740, 330], [844, 390]].filter(([w]) => !only || w === +only)) {
+  const touch = width < 900, errors = [], ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, ...(touch && PREGLEDNIK !== 'firefox' ? { isMobile: true } : {}), acceptDownloads: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !obavijestMotora(m.text())) errors.push(m.text()); });
@@ -26,7 +27,9 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 640], [740, 330]])
   const middle = async (a) => { await grid.evaluate((e) => e.scrollIntoView({ block: 'center' })); const b = await page.locator(`#tabl-${+a.slice(1) - 1}-${a.charCodeAt(0) - 65}`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const type = async (a, ...rows) => { await go(a); for (const t of rows) { await page.keyboard.type(t); await page.keyboard.press('Enter'); } };
   const open = async (part) => { const d = page.locator('.tablFold', { has: page.locator('summary', { hasText: new RegExp('^' + part + '$') }) }); if (!await d.evaluate((e) => e.open)) await d.locator('summary').click(); };
-  const fits = async (where) => assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth - d.clientWidth; }) <= 1, `${where}: sadržaj izlazi iz zaslona na ${width} px`);
+  const fits = async (where) => { // ništa ne izlazi iz zaslona, nijedan alat nije skriven u traci koja se pomiče, a mete su dovoljno velike
+    const bad = await page.evaluate(() => [...document.querySelectorAll('.tablBar,.tablTabs')].flatMap((b) => [b.scrollWidth > b.clientWidth + 1 ? 'traka se pomiče' : '', ...[...b.querySelectorAll('button,select')].filter((e) => e.getBoundingClientRect().height < 40 || e.getBoundingClientRect().width < 40).map((e) => e.textContent.slice(0, 20) + ' je premalen')]).filter(Boolean)); assert.deepEqual(bad, [], where);
+    assert.ok(await page.evaluate(() => { const d = document.getElementById('dialog'); return d.scrollWidth - d.clientWidth; }) <= 1, `${where}: sadržaj izlazi iz zaslona na ${width} px`); };
   const paste = (text, html = '') => grid.evaluate((e, [t, h]) => { const d = new DataTransfer(); d.setData('text/plain', t); if (h) d.setData('text/html', h); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, [text, html]);
   // Kopiranje i lijepljenje događajima, jer preglednik u testu nema pristup sustavskom međuspremniku.
   const copy = (kind = 'copy') => grid.evaluate((e, k) => { const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent(k, { clipboardData: d, bubbles: true, cancelable: true })); return [d.getData('text/plain'), d.getData('text/html')]; }, kind);

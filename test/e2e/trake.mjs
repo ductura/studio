@@ -162,6 +162,20 @@ const reachable = ({ scope, min }) => {
   }
   return { found, ids };
 };
+// Omjer kontrasta gumba prema prvoj neprozirnoj podlozi iza njega (WCAG); isključeni gumbi se ne mjere.
+const contrast = (scope) => {
+  const rgba = (v) => { const n = v.match(/[\d.]+/g).map(Number); return [...n.slice(0, 3), n[3] ?? 1]; };
+  const lum = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
+  const back = (e) => { const c = rgba(getComputedStyle(e).backgroundColor); return c[3] === 1 || !e.parentElement ? c.slice(0, 3) : over(c, back(e.parentElement)); };
+  const found = [];
+  for (const b of document.querySelectorAll(`${scope} :is(button,#words)`)) {
+    if (b.disabled || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const bg = back(b), [x, y] = [lum(over(rgba(getComputedStyle(b).color), bg)), lum(bg)].sort((p, q) => q - p), ratio = (x + 0.05) / (y + 0.05);
+    if (ratio < 4.5) found.push(`kontrast ${ratio.toFixed(2)}: "${b.id || b.textContent.trim()}"`);
+  }
+  return found;
+};
 // Udio visine zaslona koji ima rad (platno ili tekst) i je li nešto preko njega.
 const workArea = (selector) => {
   const e = document.querySelector(selector), r = e.getBoundingClientRect(), top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom), over = new Set();
@@ -241,10 +255,44 @@ for (const [width, height] of LANDSCAPE) {
     }
     await page.evaluate((k) => { changeView('ink'); return startPro10(k); }, key);
     await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas'));
+    // Prethodni uređivač ostao je pomaknut do dna: novi se svejedno mora otvoriti na vrhu (Safari pamti pomak zatvorenog dijaloga).
+    await settle(page);
+    const from = await page.evaluate(() => dialog.scrollTop);
+    if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
     await work(page, `${size} ${key} uređivač`, 'uređivač', key === 'calc' ? '.tablGrid' : '.proView10', 0.7); // u Tablici se radi u mreži, a slika je skrivena
-    await page.evaluate(() => close());
+    await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
+  // Studio otvoren s početnog zaslona ima i gumb Natrag, koji ne smije prekriti ostale naredbe.
+  await page.evaluate(async () => { home11(); await Studiji.open('tech'); });
+  await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas')); await settle(page);
+  if (!await page.evaluate(() => document.querySelector('#dialog .back13').checkVisibility())) problems.push(`${size} uređivač s početnog zaslona: nema gumba Natrag`);
+  await buttons(page, `${size} uređivač s početnog zaslona`, '#dialog', min);
+  await page.evaluate(() => close());
+  // Popis studija: na otvorenom prozoru mora se vidjeti barem dio kartica.
+  await page.evaluate(() => studios()); await page.waitForSelector('#dialog[open] .studioCard'); await settle(page);
+  const card = await page.evaluate(() => { const r = document.querySelector('.studioCard').getBoundingClientRect(); return Math.round(Math.min(r.bottom, dialog.getBoundingClientRect().bottom) - r.top); });
+  if (card < 60) problems.push(`${size} popis studija: vidi se samo ${card} px prve kartice`);
+  await buttons(page, `${size} popis studija`, '#dialog', min);
+  await page.evaluate(() => { close(); useDoc(newDoc(false), 'ink'); options.light = true; applyTools(); });
+  await settle(page);
+  // Dodir papira uz otvoren redak boja samo ga zatvara; sljedeći crta.
+  const paper = await page.locator('#surface').boundingBox(), dot = () => page.touchscreen.tap(paper.x + paper.width * 0.7, paper.y + paper.height / 2), count = () => page.evaluate(() => doc.strokes.length);
+  await page.tap('#colors .swatch[aria-pressed=true]'); await dot();
+  if (await page.evaluate(() => document.querySelector('#colors').classList.contains('open')) || await count()) problems.push(`${size}: dodir papira uz otvorene boje (potezi ${await count()})`);
+  await dot(); await page.waitForTimeout(100);
+  if (await count() !== 1) problems.push(`${size}: dodir papira nakon zatvaranja boja ne crta`);
+  // Natpisi i ikone moraju se vidjeti na svijetlom i tamnom papiru, u svakom prikazu, sa zatvorenom i otvorenom ladicom.
+  for (const light of [true, false]) for (const view of Object.keys(VIEWS)) {
+    await page.evaluate(([l, v]) => { options.light = l; changeView(v); applyTools(); }, [light, view]);
+    for (const drawer of ['', ' s ladicom']) {
+      if (drawer) await page.tap('#traka13');
+      await settle(page);
+      problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${size} ${view}${drawer}, ${light ? 'svijetli' : 'tamni'} papir: ${x}`));
+    }
+    await page.tap('#traka13');
+  }
+  await page.evaluate(() => { options.light = false; applyTools(); });
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
   await page.tap('#focus'); await work(page, `${size} bez ometanja`, 'bez ometanja', '#surface', 0.9);
   await page.tap('#focus');

@@ -17,6 +17,17 @@ Neobavezni dodaci za izvršavanje koda (`docs/IZVRSAVANJE.md`) nisu dio aplikaci
 | --- | --- | --- |
 | sql.js 1.17.0 | sql.js authors (https://github.com/sql-js/sql.js) | MIT |
 | SQLite | D. Richard Hipp i suradnici (https://sqlite.org/copyright.html) | javno dobro |
+| Pyodide 314.0.8 | Pyodide contributors; izvorni kod: https://github.com/pyodide/pyodide/tree/314.0.8 | MPL 2.0 (https://www.mozilla.org/MPL/2.0/) |
+| CPython 3.14.2 | Python Software Foundation (https://docs.python.org/3.14/license.html) | PSF License 2 |
+| numpy 2.4.6 | NumPy Developers (https://numpy.org) | BSD 3-Clause i druge |
+| pandas 3.0.2 | The pandas development team (https://pandas.pydata.org) | BSD 3-Clause |
+| matplotlib 3.10.8 | The Matplotlib development team (https://matplotlib.org) | licenca matplotliba (PSF) |
+| contourpy 1.3.3, cycler 0.12.1, kiwisolver 1.5.0 | ContourPy, Matplotlib i Nucleic developers | BSD 3-Clause |
+| fonttools 4.62.1, pyparsing 3.3.2, pytz 2026.1, six 1.17.0 | autori navedeni u paketima | MIT |
+| packaging 26.1, python-dateutil 2.9.0 | autori navedeni u paketima | Apache 2.0 ili BSD |
+| pillow 12.2.0 | Jeffrey A. Clark i suradnici (https://python-pillow.github.io) | MIT-CMU |
+
+Paketi za Python objavljuju se nepromijenjeni, kao izvorni kotači. Pyodide je nepromijenjen osim što su njegove dvije skripte spojene u jednu (`scripts/dodaci.mjs`).
 
 Licenca same aplikacije još nije određena (odluka vlasnika, vidi `docs/POBOLJSANJA.md` P-085).
 
