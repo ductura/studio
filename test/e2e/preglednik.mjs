@@ -9,7 +9,7 @@ export async function launch(profil, options = {}) {
   if (!['chromium', 'webkit', 'firefox'].includes(PREGLEDNIK)) throw new Error(`Nepoznat PREGLEDNIK: ${PREGLEDNIK} (chromium, webkit ili firefox)`);
   const chrome = PREGLEDNIK === 'chromium' && process.env.CHROME;
   const base = chrome ? { executablePath: chrome, args: ['--no-sandbox'] } : {};
-  return profil ? playwright[PREGLEDNIK].launchPersistentContext(profil, { ...base, ...options }) : playwright[PREGLEDNIK].launch(base);
+  return profil ? playwright[PREGLEDNIK].launchPersistentContext(profil, { ...base, ...options }) : playwright[PREGLEDNIK].launch({ ...base, ...options });
 }
 
 // Obavijesti motora koje nisu pogreška aplikacije. WebKit kao pogrešku konzole javlja da ne poznaje interactive-widget

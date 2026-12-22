@@ -61,6 +61,8 @@ test('nultočke: nesiguran rezultat se navodi kao nesiguran', () => {
   const q = study('e^(-x)-e^(-2x)', [-1, 1000]); // iznad x = 745 oba su člana premala za double
   assert.deepEqual([...q.zeros], [0]); assert.equal(q.zeroSpans.length, 0);
   assert.match(q.warnings.join(' '), /ne mogu razlikovati nultočku/);
+  // dvostruke nultočke 53/12 i 30/7 razvijenog polinoma 8. stupnja ne nalazi, ali to kaže
+  assert.match(study('10754021376x^8-317883750912x^7+3984799287168x^6-27256637497824x^5+108062046749520x^4-236891058019200x^3+213765229872000x^2+107466497280000x-260475199200000').warnings.join(' '), /ne mogu razlikovati nultočku/);
   assert.match(study('1/(1+e^x)', [-1000, 1000]).warnings.join(' '), /Derivacija je na dijelu prikaza/);
   for (const s of ['1/(3x-1)', '(9x^2-6x+1)/(3x-1)', 'x^x', 'tg x', 'e^x-2']) assert.equal(study(s).warnings.length, 0, s);
   const m = study('e^(-x^2)', [-100, 100]); assert.deepEqual([m.monotone, m.bend].map((l) => [...l].map((p) => p.s)), [[1, -1], [1, -1, 1]]);
@@ -105,4 +107,53 @@ test(`${ALL ? 540 : 120} racionalnih funkcija: nultočke, polovi, rupe, ekstremi
   }
   assert.deepEqual(wrong, []);
   assert.ok(warned < rows.length / 6, `${warned} funkcija bez utvrđenog pola`);
+});
+
+test('kose i vodoravne asimptote: nagib koji nije konačan decimalni broj, obje strane, točan odsječak', () => {
+  const lines = (s) => [...A.asymptotes({ breaks: [], g: A.bind(I.parse(s)) })].filter((l) => l.x === undefined).map((l) => [l.side, l.k, l.l]);
+  const both = (k, l) => [[1, k, l], [-1, k, l]];
+  for (const [s, k, l] of [['(x^2+5x-5)/(-3x-5)', -1 / 3, -10 / 9], ['(2x^3-4x^2-5x+4)/(3x^2+5x-4)', 2 / 3, -22 / 9], ['(-5x^3+4x^2-4x)/(3x^2-3x+2)', -5 / 3, -1 / 3], ['x^2/(3x-1)', 1 / 3, 1 / 9],
+    ['(π x^2+x)/(x-2)', Math.PI, 1 + 2 * Math.PI], ['sqrt(x^2+1)/(3x)+x/7', 1 / 7, null], ['x·|x|/(3x-1)·sgn x', 1 / 3, 1 / 9]]) {
+    const got = lines(s), want = l === null ? [[1, k, 1 / 3], [-1, k, -1 / 3]] : both(k, l);
+    assert.ok(near(got.flat(), want.flat(), 1e-10), `${s}: ${JSON.stringify(got)}`);
+    if (l !== null && k !== Math.PI) assert.deepEqual(got, want, s); // točan razlomak, pa se tako i ispisuje
+  }
+  // 400 slučajnih: P/Q sa stupnjevima n + d i n; k = p0/q0, l = (p1 - k q1)/q0
+  let seed = 7; const int = (lo, hi) => { seed = (seed * 48271) % 2147483647; return lo + seed % (hi - lo + 1); }, lead = () => int(1, 9) * (int(0, 1) ? 1 : -1);
+  const poly = (c) => c.map((a, i) => `${a < 0 ? '-' : '+'}${Math.abs(a)}x^${c.length - 1 - i}`).join('').replace(/^\+/, ''), wrong = [];
+  for (let i = 0; i < 400; i++) {
+    const n = int(1, 3), d = [1, 1, 1, 0, 2][i % 5], q = [lead(), ...Array.from({ length: n }, () => int(-9, 9))], p = [lead(), ...Array.from({ length: n + d }, () => int(-9, 9))];
+    const k = p[0] / q[0], want = d === 2 ? [] : d ? both(k, (p[1] * q[0] - p[0] * q[1]) / q[0] ** 2) : both(0, k), s = `(${poly(p)})/(${poly(q)})`;
+    const got = lines(s); if (!near(got.flat(), want.flat(), 1e-9)) wrong.push(`${s}: ${JSON.stringify(got)} umjesto ${JSON.stringify(want)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+const slanted = (s) => A.asymptotes(study(s)).filter((l) => l.x === undefined);
+test('asimptote racionalne funkcije su točne s obje strane', () => {
+  const signed = (t) => (t.neg ? '-' : '') + t.text;
+  const both = (s, k, l) => assert.equal(JSON.stringify([...slanted(s)].map((q) => [q.side, signed(q.kt), signed(q.lt)])), JSON.stringify([[1, k, l], [-1, k, l]]), s);
+  for (let k = 1; k <= 40; k++) both(`(${k}x^3+x^2)/(x^2+1)`, String(k), '1'); // limes 2f(x) - f(2x) pada od k = 17
+  both('60x-6,5/(x-11)', '60', '0');
+  both('-7x+1/2-4/(x-100000)', '-7', '1/2'); // daleki pol je limes pomicao na 0,50004
+  both('(100x^3+1)/(x^2-100)', '100', '0');
+  both('x/3+1/(x-1)', '1/3', '0');
+  both('x+1000000+1/x', '1', '1000000');
+  both('x+0,125+1/(x^2+1)', '1', '1/8');
+  both('(x^2-1)/(x-1)', '1', '1');
+  both('2x+x^-1', '2', '0');
+  both('(2x+1)/(x-3)', '0', '2');
+  for (const s of ['x^3/(x+1)', 'x^2']) assert.equal(slanted(s).length, 0, s);
+});
+test('asimptote ostalih funkcija nalaze se iz limesa', () => {
+  const near1 = (s, want) => { const got = slanted(s); assert.equal(got.length, want.length, s); got.forEach((q, i) => { assert.ok(Math.abs(q.k - want[i][0]) < 1e-8 && Math.abs(q.l - want[i][1]) < 1e-8 && q.side === want[i][2], s + JSON.stringify(q)); }); };
+  near1('sqrt(x^2+1)', [[1, 0, 1], [-1, 0, -1]]);
+  near1('sqrt(x^2+1)/3', [[1 / 3, 0, 1], [-1 / 3, 0, -1]]);
+  near1('x+e^(-x)', [[1, 0, 1]]);
+});
+
+test('derivacija nema asimptotu na strani na kojoj funkcija nije definirana', () => {
+  const lines = (f) => [...A.asymptotes(A.study(I.parse("f'(x)", { funcs: { f: I.parse(f) } }), {}, -10, 10))].filter((l) => l.x === undefined);
+  for (const f of ['ln x', 'x^2/2+ln x', 'x^2/2+ln(x-3)', 'x+ln(x)']) assert.deepEqual([...lines(f)].map((l) => l.side), [1], f);
+  assert.equal(lines('x^3/(x^2+1)').length, 2, 'racionalna funkcija zadržava obje strane');
 });

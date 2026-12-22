@@ -13,6 +13,9 @@ const Bilj13=(()=>{
  const today=()=>new Date().toISOString().slice(0,10);
  const local=()=>[...docs.values()].filter(d=>!d.demo11&&d!==sample);
  let hooks={prekid:''};
+ // Zvuk uz bilješke (P-089) je odgođena skupina s vlastitom bazom; ljuska je dira samo ako je na uređaju ikad snimano.
+ const imaZvuka=()=>!!lsGet('zvuk');
+ const bezZvuka=parent=>{if(imaZvuka())el('small','Snimljeni zvuk nije uključen. Ostaje samo na ovom uređaju, a izvozi se zasebno iz prozora Zvuk uz bilješku.',parent);};
 
  // ----- prostor i kvota -----
  async function estimate(){
@@ -30,14 +33,15 @@ const Bilj13=(()=>{
    btn('Izvezi kopiju ovog rada',()=>lockedCopy8(d),'primary',area);
    const trimBtn=btn('Obriši stare kontrolne kopije',async()=>{
      trimBtn.disabled=true;
-     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.');}catch{toast('Brisanje kopija nije uspjelo.');}
+     try{const freed=await Recovery11.trim();toast('Oslobođeno '+mb(freed)+'.',true);}catch{toast('Brisanje kopija nije uspjelo.');}
      retry();quota2(d);
    },'minor',area);
    const trash=[...docs.values()].filter(x=>x.trashed);
    if(trash.length)btn('Isprazni koš ('+trash.length+')',async()=>{
      let ok=0;for(const x of trash)if(await remove(x)==='ok')ok++;
-     toast('Izbrisano radova: '+ok+'.');retry();quota2(d);
+     toast('Izbrisano radova: '+ok+'.',true);retry();quota2(d);
    },'minor warn',area);
+   if(imaZvuka())btn('Obriši snimljeni zvuk',()=>sviZvuk13(),'minor',area);
    btn('Pokušaj ponovno spremiti',()=>{retry();close();},'minor',area);
    btn('Zatvori',close,'minor',area);
    const e=await estimate();
@@ -65,7 +69,7 @@ const Bilj13=(()=>{
    if(pending.has(d.id))return 'zauzeto';
    try{await Recovery11.mark(d.id);}catch{await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    if(hooks.prekid==='nakon-oznake')return 'prekinuto';
-   if(!db){if(memory.has(d.id)){forget(d);await Recovery11.purge(d.id).catch(()=>{});return 'ok';}await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
+   if(!db){if(memory.has(d.id)){forget(d);if(imaZvuka())await zvukBrisi13(d.id).catch(()=>{});await Recovery11.purge(d.id).catch(()=>{});return 'ok';}await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    const gone=await new Promise(resolve=>{
      try{
        const t=db.transaction(['pages','strokes13'],'readwrite'),get=t.objectStore('pages').get(d.id);
@@ -78,6 +82,7 @@ const Bilj13=(()=>{
    });
    if(!gone){await Recovery11.revive(d.id).catch(()=>{});return 'greška';}
    forget(d);
+   if(imaZvuka())await zvukBrisi13(d.id).catch(()=>{});
    if(hooks.prekid==='nakon-brisanja')return 'prekinuto';
    await Recovery11.purge(d.id).catch(()=>{});
    return 'ok';
@@ -86,9 +91,18 @@ const Bilj13=(()=>{
    docs.delete(d.id);pending.delete(d.id);memory.delete(d.id);
    try{localStorage.removeItem(session+'.view.'+d.id);localStorage.removeItem(session+'.sheet.'+d.id);localStorage.removeItem('req7.'+d.id);}catch{}
  }
+ // Oznaka u localStorageu zna zaostati za bazom kad preglednik padne odmah nakon početka snimanja (Firefox), pa se tada pita baza.
+ async function zvukNakonPada(){
+   if(!imaZvuka()){
+     if(!(await indexedDB.databases?.())?.some(d=>d.name===session+'.zvuk'))return;
+     try{localStorage.setItem(session+'.zvuk','1');}catch{}
+   }
+   await Ucitavanje.kasnije();await zvukOporavi13();
+ }
  function afterLoad(){
    // P-017: Oporavak je odgođena skupina; čisti se kad je stranica učitana i nit mirna.
    Ucitavanje.kasnije().then(()=>{adaptLimits();return Recovery11.sweep(id=>docs.has(id));}).catch(()=>{});
+   zvukNakonPada().catch(()=>{});
    setTimeout(remind,1500);
  }
 
@@ -198,6 +212,7 @@ const Bilj13=(()=>{
  async function exportAll(){
    const area=modal('Izvoz cijele bilježnice','kopija13');
    el('p','Svi radovi, mape, prikvačeni radovi i postavke idu u jednu šifriranu datoteku (.dkopija), s cijelom poviješću, podacima iz Statistike i upitima za AI alat. Kontrolne kopije nisu uključene.',area);
+   bezZvuka(area);
    const step=el('div','',area,'copy8');
    el('strong','1. Spremi datoteku',step);
    const status=el('small','Pripremam kopiju…',step);status.setAttribute('role','status');
@@ -342,7 +357,7 @@ const Bilj13=(()=>{
        const go=btn('Uvezi',async()=>{
          go.disabled=true;
          const out=await apply(rows,settings,dirs,msg);
-         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.');home11();
+         close();toast('Uvezeno: '+out.added+(out.variants?' (+'+out.variants+' varijanti)':'')+'.',true);home11();
        },n('novo')+n('varijanta')?'primary':'minor',area);
        if(!(n('novo')+n('varijanta')))go.disabled=true;
        btn('Odustani',close,'minor',area);
@@ -412,5 +427,5 @@ const Bilj13=(()=>{
      return original.apply(this,arguments);
    });
  }
- return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry};
+ return {rawJson,quota,estimate,remove,afterLoad,quarantine,exportAll,importDialog,wizard,menu,build,docFrom,reminderNeeded,remind,offerTransfer,hooks,adaptLimits,retry,bezZvuka};
 })();

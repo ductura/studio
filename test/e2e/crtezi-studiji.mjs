@@ -124,7 +124,7 @@ for (const [width, height] of SIZES) {
     await settle(page); await fits(page, what + ' studio'); await page.screenshot({ path: join(out, `crtezi-studio-${c.mode}-${at}.png`) }); await press(tag);
 
     // Izmjena, poništavanje i ponavljanje zadržavaju oznaku; upit je zapisan jednom.
-    if (c.mode === 'circuit') { const edited = page.locator('.proForm10 input[type=number]:visible').first(); await edited.scrollIntoViewIfNeeded(); await edited.fill('7'); await edited.press('Tab'); }
+    if (c.mode === 'circuit') { const edited = page.locator('.proForm10 input[data-broj]:visible').first(); await edited.scrollIntoViewIfNeeded(); await edited.fill('7'); await edited.press('Tab'); }
     else await press(page.locator('.proTools10').getByRole('button', { name: 'M', exact: true }));
     const frames = () => page.evaluate((m) => doc.strokes.filter((s) => s.media?.mode === m).map((s) => ({ op: s.media.op, ai: s.media.ai })), c.mode);
     await page.waitForFunction((m) => doc.strokes.filter((s) => s.media?.mode === m).length > 1, c.mode, { timeout: 5000 });

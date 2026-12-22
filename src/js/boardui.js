@@ -131,6 +131,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
    const frame=el('div','',p,'thumb');frame.appendChild(cv);
    if(idx===log.length&&!filter)btn('Sastavi obranu',()=>compose8(d),'minor',p);
    if(idx===log.length&&!filter)btn('Spremi u portfelj',()=>{storeDoc(d);p.remove();close();portfolio();},'minor',p);
+   Pro10.remind(d,p);
    btn('Izvezi PNG',()=>cv.toBlob(b=>{if(b)download(b,'Platno.png');}),'primary',p);
    btn('Umetni kao novu skicu',async()=>{
      const media={kind:'image',src:cv.toDataURL()},ai=Board.fit(aiOrigins(filter));if(ai.length)media.ai=ai;await Media.prepare(media);
@@ -139,7 +140,7 @@ async function boardOpen(example=false,showTracks=false,selectId=''){
      const s=Media.stamp(media,Date.now(),n,'board');s.phase=true;
      if(d.studio==='art')s.layer=0;
      d.strokes.push(s);d.pages=Papers.ids(d);
-     close();showSheet(n);plan();resize();storeDoc();toast('Platno je u skici '+n+'.');
+     close();showSheet(n);plan();resize();storeDoc();toast('Platno je u skici '+n+'.',true);
    },'minor',p);
    el('small','Izvezeni prikaz sadrži vidljive objekte bez povijesti.',p);
  }

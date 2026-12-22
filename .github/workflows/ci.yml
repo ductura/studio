@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         preglednik: [webkit, firefox]
-        dio: [osnovno, kod]
+        dio: [osnovno, kod, postupak]
     env:
       PREGLEDNIK: ${{ matrix.preglednik }}
       # WebKit na Linuxu crta platna Skijom preko programskog OpenGL-a (Mesa llvmpipe) i u toj se putanji nasumično rušio

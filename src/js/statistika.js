@@ -365,7 +365,7 @@ const shown=(v,a,m=memo(v))=>{if(a===null)return '';const label=words&&v.labels.
       rows.forEach((r,a)=>r.forEach((q,b)=>{const to=vars()[j+b];if(!to){out++;return;}const note=setCell(to,read[b],i+a,q);if(note===false)bad++;}));
       read.forEach((m,b)=>keep(vars()[j+b],m));
       save('Zalijepljeni podaci');build();
-      const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean),clash=said.size?' Provjeri decimalni znak u: '+[...said].join(', ')+'.':'';if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.'+clash);else if(clash)report('Zalijepljeno.'+clash);
+      const lost=[bad&&bad+' ćelija nije bilo broj i nije upisano',out&&out+' ćelija nema svoju varijablu'].filter(Boolean),clash=said.size?' Provjeri decimalni znak u: '+[...said].join(', ')+'.':'';if(lost.length)report('Zalijepljeno. '+lost.join('; ')+'. Za cijelu tablicu koristi Uvezi ili zalijepi.'+clash);else if(clash)report('Zalijepljeno.'+clash,!clash);
      });
     };
    });
@@ -513,7 +513,7 @@ const shown=(v,a,m=memo(v))=>{if(a===null)return '';const label=words&&v.labels.
   const n=paperID,has=!!editor.querySelector('[data-fig="'+n+'"]');if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
   rich(r.sentence.join(' '),editor.appendChild(document.createElement('p')));
   if(!has){const fig=el('span','\u200b',editor);fig.dataset.fig=n;fig.contentEditable='false';el('br','',el('p','',editor));}
-  recordText('figure');refreshArt(n);report('Nalaz'+(has?'':' i slika')+' su na kraju teksta u bilježnici.');
+  recordText('figure');refreshArt(n);report('Nalaz'+(has?'':' i slika')+' su na kraju teksta u bilježnici.',true);
  }
  async function copy(r,parent){
   const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;'),em=t=>esc(t).replace(/\u0001/g,'<em>').replace(/\u0002/g,'</em>'),line='border-bottom:1px solid #000;padding:2px 8px;';
@@ -522,7 +522,7 @@ const shown=(v,a,m=memo(v))=>{if(a===null)return '';const label=words&&v.labels.
   try{
    if(typeof ClipboardItem!=='undefined'&&navigator.clipboard?.write)await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);
    else await navigator.clipboard.writeText(text);
-   report('Kopirano. Zalijepi u svoj rad.');
+   report('Kopirano. Zalijepi u svoj rad.',true);
   }catch{
    parent.querySelector('textarea')?.remove();const box=el('textarea','',parent);box.className='statPaste';box.readOnly=true;box.value=text;box.setAttribute('aria-label','Tekst za kopiranje');box.select();report('Preglednik ne dopušta kopiranje. Kopiraj označeni tekst.');
   }

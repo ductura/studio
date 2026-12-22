@@ -53,6 +53,12 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   const marks = await canvasText(async () => { await field('Izraz f').fill('(x+1)/(5x-3)'); await field('Izraz f').blur(); await page.waitForFunction(() => /x = 3\/5/.test(document.querySelector('.mat14result').innerText)); });
   assert.match(await result.innerText(), /Nultočke\s+−1\s+Ekstremi/, 'popis nultočki');
   assert.ok(marks.includes('x = −1') && !marks.includes('x = 0,6'), 'oznake na grafu: ' + marks.join(' | '));
+  await field('Izraz f').fill('(x^2+5x-5)/(-3x-5)'); await field('Izraz f').blur();
+  await page.waitForFunction(() => /y = −\(1\/3\)x − 10\/9 \(desno\)[\s\S]*y = −\(1\/3\)x − 10\/9 \(lijevo\)/.test(document.querySelector('.mat14result').innerText));
+  await field('Izraz f').fill('-7x+1/2-4/(x-100000)'); await field('Izraz f').blur(); // daleki pol ne pomiče odsječak
+  await page.waitForFunction(() => /y = −7x \+ 1\/2 \(desno\)[\s\S]*y = −7x \+ 1\/2 \(lijevo\)/.test(document.querySelector('.mat14result').innerText));
+  await field('Izraz f').fill('x/10^30+1'); await field('Izraz f').blur();
+  await page.waitForFunction(() => /y ≈ \(1 · 10⁻³⁰\)x \+ 1 \(desno\)/.test(document.querySelector('.mat14result').innerText));
   await field('Izraz f').fill('279841x^4+5110140x^3+34993350x^2+106501500x+121550625'); await field('Izraz f').blur(); // (23x+105)^4
   await page.waitForFunction(() => /Nultočke\s+−105\/23 ≈ −4,56522\s+Ekstremi/.test(document.querySelector('.mat14result').innerText));
   await field('Izraz f').fill('3x-7,0000000000003'); await field('Izraz f').blur();
@@ -60,6 +66,9 @@ for (const [width, height, hasTouch] of [[1280, 900, false], [390, 844, true], [
   await field('Izraz f').fill('(x+1)/(5x-3)'); await field('Izraz f').blur();
   await page.getByLabel('Račun za f').selectOption({ label: 'Točka i tangenta' });
   for (const start of ['-5', '0']) { await field('x').fill(start); await field('x').blur(); await page.getByRole('button', { name: 'Nultočka', exact: true }).click(); await until((r) => r.x === -1, 'gumb Nultočka'); }
+  await field('x').fill('1e-3'); await field('x').blur();
+  await page.getByText(/x = 1e-3 nije pročitan/).waitFor();
+  await field('x').fill('-1'); await field('x').blur();
   const second = (await saved()).fns[1].s; await field('Izraz g').fill('2'); await field('Izraz g').blur();
   await page.getByLabel('Račun za f').selectOption({ label: 'Sjecišta grafova' });
   await page.waitForFunction(() => /\(7\/9 ≈ 0,777778; 2\)/.test(document.querySelector('.mat14result').innerText));

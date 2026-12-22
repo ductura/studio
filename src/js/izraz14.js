@@ -3,7 +3,7 @@
 // derivative, Taylor series and output as LaTeX or text. Pure functions, no DOM.
 //  raw tree   what the student typed; graphs and values always use it, so holes and the domain are never simplified away
 //  symbolic   canonical n-ary sums and products with exact rational coefficients; used for derivatives and series
-const Izraz14=(()=>{
+const Izraz14Core=()=>{ // its text also runs in the worker (radnik14.js), so it uses no other global than the cores before it
 // ---------- parser ----------
 const FN={sin:['sin'],cos:['cos'],tan:['tan','tg'],cot:['cot','ctg','cotg'],sec:['sec'],csc:['csc','cosec'],
  asin:['asin','arcsin'],acos:['acos','arccos'],atan:['atan','arctan','arctg'],acot:['acot','arccot','arcctg'],
@@ -24,6 +24,8 @@ function lex(src){
   if(/\s/.test(c)){i++;continue;}
   const n=/^(\d+(?:[.,]\d+)?|\.\d+)/.exec(src.slice(i));
   if(n){
+   const p=/^e([-+−–]?)(\d+)/i.exec(src.slice(i+n[0].length)); // 1e-3 is a power of ten to one reader and e - 3 to another
+   if(p){const [t,s,k]=p,a=n[0],minus=/[-−–]/.test(s);fail('Zapis „'+a+t+'” nije jednoznačan. Za potenciju broja 10 piši '+a+'·10^'+(minus?'(-'+k+')':k)+', a za broj e piši '+a+'·e'+(s?minus?' − ':' + ':'·')+k+'.',i,i+a.length+t.length);}
    i+=n[0].length;push('num',n[0].replace(',','.'),at,i);out.at(-1).comma=n[0].includes(',');continue;
   }
   if(SUPER.includes(c)||c==='⁻'){
@@ -54,14 +56,17 @@ function lex(src){
   const one={'·':'*','×':'*','∙':'*','÷':'/',':':'/','−':'-','–':'-','[':'(',']':')','{':'(','}':')','’':"'",'′':"'",',':';'}[c]||c;
   if(c==='√'){push('fn','sqrt',at,++i);out.at(-1).tight=true;}
   else if(c==='\\')fail('LaTeX naredbe ovdje ne rade. Piši običan zapis, na primjer (x+1)/(x-2).',at);
-  else if('+-*/^()|;<>≤≥=\'°'.includes(one))push('op',one,at,++i);
+  else if('+-*/^()|;<>≤≥=\'°'.includes(one)){push('op',one,at,++i);if(c===':'||c==='÷')out.at(-1).colon=true;}
   else fail('Znak „'+c+'” ne razumijem.',at);
  }
  push('end','',src.length,src.length);
  return out;
 }
-// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree.
-function parse(src,{funcs={}}={}){
+// funcs: {f: raw tree of f in x}; f(x+1) and f'(x) are replaced by that tree. prime: (u)' is the derivative of u in x.
+// loose: the other reading of a line without brackets, 1/2x as 1/(2x) and e^2x as e^(2x).
+// colon: school notation, where a typed fraction of numbers belongs together after the sign :, 6 : 2/3 = 6 : (2/3). Without
+// this option : is the same as /. What can be read in two ways is then refused, and never guessed.
+function parse(src,{funcs={},prime=false,loose=false,colon=false}={}){
  if(typeof src!=='string'||!src.trim())fail('Upiši izraz, na primjer x^2 - 3x.',0);
  if(src.length>400)fail('Izraz je predug (najviše 400 znakova).',400);
  const T=lex(src);let p=0,bars=0,depth=0;
@@ -75,10 +80,17 @@ function parse(src,{funcs={}}={}){
   while(at('+')||at('-')){const t=T[p++].v==='+'?'add':'sub';a={t,a,b:product()};}
   depth--;return a;
  }
+ const twice=i=>fail('Ovo se može čitati na dva načina. Dodaj zagrade, na primjer (x/2) : (x/4) ili 6 : (2x).',T[i].at);
+ function divisor(i){ // what stands after the sign : at the token i
+  let b=unary();const number=r=>r.t==='num'||r.t==='neg'&&r.a.t==='num';
+  if(at('/')&&!T[p].colon){if(!number(b)||T[p+1].t!=='num')twice(i);p++;b={t:'div',a:b,b:unary()};if(b.b.t!=='num'||at('/')&&!T[p].colon)twice(i);}
+  if(starts())twice(i);return b;
+ }
  function product(){
-  let a=unary();
+  let a=unary(),slash=false;
   for(;;){
-   if(at('*')||at('/')){const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};}
+   if(colon&&at('/')){const i=p++,two=T[i].colon;if(slash&&!two)twice(i);a={t:'div',a,b:two?divisor(i):unary()};slash=!two;if(loose&&!two)while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
+   else if(at('*')||at('/')){slash=false;const t=T[p++].v==='*'?'mul':'div';a={t,a,b:unary()};if(loose&&t==='div')while(starts()&&T[p].t!=='num')a.b={t:'mul',a:a.b,b:power()};}
    else if(starts()){
     if(T[p].t==='num'){
      const q=T[p-1],s=src.slice(q.at,q.end),v=src.slice(T[p].at,T[p].end);
@@ -96,7 +108,11 @@ function parse(src,{funcs={}}={}){
  function power(){
   let a=primary();
   while(eat('°'))a={t:'div',a:{t:'mul',a,b:{t:'sym',n:'π'}},b:{t:'num',s:'180'}};
-  return eat('^')?{t:'pow',a,b:unary()}:a;
+  let d=0;while(prime&&eat("'"))d++;
+  if(d)a={t:'mask',a:derivative(a,'x',Math.min(d,4)).raw,m:a};
+  if(!eat('^'))return a;
+  let b=unary();if(loose)while(starts()&&T[p].t!=='num')b={t:'mul',a:b,b:power()};
+  return {t:'pow',a,b};
  }
  function bare(){ // argument without brackets: sin 2x, ln x, sin x cos x
   const minus=eat('-');let a=power();
@@ -237,9 +253,10 @@ function build(r){
 }
 // Size of the numbers whose rounding decides the result: value noise is about eps times this. A difference of two large
 // close numbers, a quotient with such a numerator or a steep function of an inexact argument all raise it. It is infinite
-// where a denominator is inside its own rounding error, because there the value cannot be told from a pole.
-const BLUR=32*Number.EPSILON,most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
-function scale(r){
+// where a denominator is inside blur × its own size (by default the rounding error), because there the value cannot be
+// told from a pole.
+const most=(x,u,w)=>x<=MAX?x:u===Infinity||w===Infinity?Infinity:MAX; // an overflow alone is not a pole
+function scale(r,blur=32*Number.EPSILON){
  const go=q=>{ // o => [value, scale]
   if(q.t==='num'||q.t==='sym'){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='call')return go(q.b);
@@ -248,15 +265,16 @@ function scale(r){
   if(q.t==='ako'||q.t==='fn'&&q.a.length>1){const f=build(q);return o=>{const v=f(o);return [v,Math.abs(v)];};}
   if(q.t==='fn'){
    const a=go(q.a[0]),f=build({...q,a:[{t:'sym',n:'#'}]});
-   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity)return [v,u];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
+   const open=['tan','sec','cot','csc','coth'].includes(q.n);
+   return o=>{const [x,u]=a(o),v=f({'#':x});if(u===Infinity||open&&Math.abs(v)*blur*u>=1)return [v,Infinity];const d=u*1e-9+1e-300,p=Math.abs(f({'#':x+d})-v),m=Math.abs(f({'#':x-d})-v),w=Math.max(p||0,m||0)*1e9;return [v,Math.max(Math.abs(v),Number.isFinite(w)?w:0)];};
   }
   const a=go(q.a),b=go(q.b);
   return o=>{
    const [x,u]=a(o),[y,w]=b(o),X=Math.abs(x),Y=Math.abs(y);
    if(q.t==='add'||q.t==='sub')return [q.t==='add'?x+y:x-y,Math.max(u,w)];
    if(q.t==='mul')return [times(x,y),most(Math.max(u*Y,w*X),u,w)];
-   if(q.t==='div'){const v=over(x,y);return [v,Y<=BLUR*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
-   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=BLUR*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
+   if(q.t==='div'){const v=over(x,y);return [v,Y<=blur*w?Infinity:most(Math.max(u/Y,Math.abs(v)*w/Y),u,w)];}
+   const v=q.a.t==='sym'&&q.a.n==='e'?exp(y):power(x,y),V=Math.abs(v);return [v,y<0&&X<=blur*u?Infinity:most(V*Math.max(1,X?Y*u/X:0,X?w*Math.abs(Math.log(X)):0),u,w)];
   };
  };
  const f=go(r);return o=>{const [v,m]=f(o);return Number.isNaN(v)?0:Number.isNaN(m)?Infinity:m;};
@@ -832,5 +850,5 @@ function literal(v){
 function exact(r){try{const c=simplify(symbolic(r));return size(c)<=9&&!c.k.includes('{')&&!symbols(toRaw(c)).size?toRaw(c):null;}catch{return null;}}
 const latex=r=>tex(layout(r)),plain=r=>text(layout(r));
 return {MathError,parse,symbols,substitute,compile,scale,singular,symbolic,simplify,diff,derivative,antiderivative,toRaw,layout,latex,plain,taylor,literal,exact,poly:r=>{const p=poly(expand(symbolic(r)),'x');return p&&p.map(toNum);},FUNCTIONS:FN};
-})();
+},Izraz14=Izraz14Core();
 if(typeof module!=='undefined')module.exports=Izraz14;

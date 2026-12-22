@@ -175,5 +175,9 @@ test('slike sheme izvan studija dobivaju podrijetlo spremljenog zapisa', () => {
   const read = (name) => readFileSync(new URL('../src/js/' + name, import.meta.url), 'utf8');
   assert.match(read('tree11.js'), /canvas10\(last\.mode,last\.state,1150,last\.ai\)/);
   assert.match(read('home11.js'), /canvas10\(m\.mode,m\.state,wide\?960:600,m\.ai\)/);
-  assert.match(read('izvoz12.js'), /canvas10\(m\.mode,shown\.state,1200,ai\)/);
+  assert.match(read('izvoz12.js'), /redrawn\(m\.mode,shown\.state,ai\)/);
+  assert.match(read('izvoz12.js'), /canvas10\(mode,state,1200,ai\)/);
+  // „Na platno” i nastavak u novoj bilješci nose podrijetlo lista.
+  assert.match(read('pro10.js'), /toBoard10\(d,key,structuredClone\(latest\(\)\),boardId,report,told\)/);
+  assert.match(read('pro10.js'), /if\(told\)first\.media\.ai=structuredClone\(told\)/);
 });

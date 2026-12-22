@@ -137,7 +137,7 @@ function aiCrtez(d=doc){
    catch(e){console.error(e);clear();el('p','Crtež se ne može umetnuti na platno. Ništa nije umetnuto, a odgovor je ostao u polju. Zatraži od alata novi zapis i pokušaj ponovno.',view,'aiError');view.focus();return;}
    if(log.length+list.length>50000||new Blob([JSON.stringify(payload(d)),JSON.stringify(list)]).size>43000000){toast('Platno je preveliko za novi crtež.');return;}
    result=null;d.board=log;log.push(...list);storeDoc(d);AiCrtez.save({kind,tool:tool.value,text:'',sent:''});
-   await boardOpen();toast('Crtež je na platnu. Svaki element možeš pomaknuti, ispraviti ili ukloniti.');
+   await boardOpen();toast('Crtež je na platnu. Svaki element možeš pomaknuti, ispraviti ili ukloniti.',true);
  }
  refresh();
 }

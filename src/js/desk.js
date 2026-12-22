@@ -178,7 +178,7 @@ function openDesk(){
    doc.strokes.push(...additions);
    if(base){doc.pages=Papers.ids(doc);selectPaper(n);}
    redo.length=0;plan();resize();refreshArt(paperID);storeDoc();
-   toast('Spremljeno u povijest · skica '+n);
+   toast('Spremljeno u povijest · skica '+n,true);
  },'primary',footer);
  const marked=existing&&Papers.strokes(doc,paperID).some(s=>!s.media);
  el('small',marked?'Izvoz iz alata uključuje izvorni sadržaj bez rukopisa i brisanja. Za završni prikaz koristi PNG.':kind==='model'?'U povijest se sprema potvrđeni prikaz.':'Potvrdom se lokalno spremaju i promjene unutar faze.',footer);

@@ -92,7 +92,7 @@ function pickFile(kind){
           if(kind==='obj')d.studio='tech';
           d.strokes=[step];
        }
-       close();useDoc(d,body?'text':'ink');storeDoc();toast('Uvezeno · povijest počinje ovdje.');
+       close();useDoc(d,body?'text':'ink');storeDoc();toast('Uvezeno · povijest počinje ovdje.',true);
      });
      btn('Odustani',close,'minor');
    }catch(error){
