@@ -114,6 +114,24 @@ for (const [width, height] of [[1280, 900], [390, 844], [320, 640]].filter(([w])
   await page.locator('#dialog [role=alert]', { hasText: 'Zahtjev nije pripremljen' }).waitFor();
   assert.equal(await page.locator('#dialog').getByRole('button', { name: 'Izvezi zahtjev' }).isDisabled(), true); assert.deepEqual(errors, []);
   console.log('slike u crtežu: pričekane, a neispravna javljena');
+  // Isti kvar javlja se i u paketu i u punoj kopiji: kaže se koji je blok, a izbor ostaje dohvatljiv.
+  await page.evaluate(async () => {
+    const s = Pro10.get('anatomy').initial(); s.layer = 2; s.bg = 'data:image/jpeg;base64,AAAA'; s.hide = true;
+    const d = newDoc(false); d.strokes.push(Pro10.record('anatomy', s, 'Korak', 1)); useDoc(d, 'ink'); storeDoc(d); window.bad = d; izvoz12(d);
+  });
+  await page.waitForSelector('.izList12 input'); await page.locator('.izList12 input').first().check();
+  await page.locator('#dialog').getByRole('button', { name: 'Spremi paket' }).click();
+  await page.locator('#dialog [role=status]', { hasText: /blok „Studio · list 1.*” ne da se pripremiti/ }).waitFor();
+  await page.evaluate(async () => { const blank = document.createElement('canvas'); blank.width = 600; blank.height = 360; await addProBoard10(bad, blank, 'anatomy', bad.strokes[0].media.state); close(); storeDoc(bad); });
+  await page.evaluate(() => share11(bad)); await page.locator('#dialog .shChoice11', { hasText: 'Potpuna reprodukcija' }).click(); await page.waitForSelector('#dialog .shReview11');
+  await page.locator('#dialog').getByLabel(TRIM).click();
+  await page.locator('#dialog', { hasText: 'jedan se crtež ne da pripremiti' }).waitFor(); assert.doesNotMatch(await page.locator('#dialog').innerText(), /SHA-256/);
+  await page.locator('#dialog').getByRole('button', { name: 'Nastavi bez izostavljanja' }).click(); await page.waitForSelector('#dialog .shReview11');
+  // Rad bez ijednog prepoznatog skrivenog dijela i dalje ne tvrdi da je popis potpun.
+  await page.evaluate(async () => { const d = newDoc(false); d.strokes.push(Pro10.record('circuit', Pro10.get('circuit').initial(), 'Korak', 1)); useDoc(d, 'ink'); storeDoc(d); window.plain = d; await consent7(d); });
+  await page.locator('#dialog', { hasText: 'Popis ne mora biti potpun' }).waitFor();
+  assert.doesNotMatch(await page.locator('#dialog').innerText(), /Uz slike ide i ono što se na njima ne vidi/);
+  console.log('neispravna slika: imenovan blok, izbor dohvatljiv; napomena i bez nalaza');
   await ctx.close();
 }
 await browser.close();
