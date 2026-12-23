@@ -146,6 +146,7 @@ function example10(){
 }
 async function openRetake10(d,q,example=false,previous=null){
  const origin=Revise10.slide(d,q),r=previous||Revise10.find(d,q)||Revise10.initial(q),readonly=!!previous;
+ if(!readonly&&!example&&Kartice13.refuse(d))return;
  const area=modal(readonly?'Reprodukcija dorade':'Dorada uz komentar','rev10');
  const banner=el('div','',area,'revTop10');
  const back=()=>showMentor9(d,{topic:q.id,example});
@@ -256,8 +257,9 @@ async function openRetake10(d,q,example=false,previous=null){
    p.push(next);
  }
  cv.onpointerdown=e=>{
-   if(!loaded||!working||drag||e.button!==0||!Ink.input.accept(e))return;
+   if(!loaded||!working||drag||e.button!==0||!Ink.input.accept(e,t=>status.textContent=t))return;
    e.preventDefault();cv.setPointerCapture(e.pointerId);drag={id:e.pointerId,t:e.timeStamp};
+   Ink.input.hold(e,()=>{brush=drag=null;draw();});
    brush={op:mode,c:Revise10.colors[tone],w:width,p:[],at:Date.now()};addPt(e);draw();
  };
  cv.onpointermove=e=>{if(e.pointerId!==drag?.id)return;e.preventDefault();for(const m of Ink.samples(e))addPt(m);if(!drag.frame)drag.frame=requestAnimationFrame(()=>{if(drag)drag.frame=0;draw();});};

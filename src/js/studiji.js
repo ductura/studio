@@ -9,6 +9,7 @@
 // `create` says what "Nova bilješka" opens for new work ('pro10' or 'ink' for drawing studios).
 // No studio has a dialog any more (P-049): the legacy records of all nine kinds are converted to the Pro10 state
 // by the pure functions in `converters` (the saved record stays untouched, the converted state is a new frame).
+// `notice(state)` is what the student is told before the work goes to someone else; "" when there is nothing to tell.
 // `data` marks a studio whose state holds collected answers: an export leaves them out unless the student includes them (Pro10.withoutData).
 // Only the 3D view of drawings still has a dialog; it is not a studio.
 const Studiji=(()=>{
@@ -21,6 +22,9 @@ const Studiji=(()=>{
   {id:'anatomy',group:'Ostali',title:'Anatomija',name:'Medicina',summary:'Označavanje struktura na shemi tijela.',copy:'Ilustracije i oznake struktura',sample:'Anatomske regije',task:'Označi strukture',out:'PNG',fresh:'Anatomija',legacy:'labs',create:'pro10',texts:['Na shemi određujem položaj glave.','Uspoređujem lijevu i desnu stranu slike.','Dodajem oznake za ponavljanje gradiva.']},
   {id:'economy',group:'Ostali',title:'Ekonomija',summary:'Tablični izračuni, scenariji i grafikoni.',copy:'Troškovi, prihodi i scenariji',sample:'Plan radionice',task:'Tablica i graf',out:'CSV',fresh:'Ekonomija',legacy:'labs',create:'pro10',texts:['Procjenjujem broj sudionika radionice.','Mijenjam cijenu i trošak po sudioniku.','Uspoređujem tri scenarija prihoda i rashoda.']},
   {id:'stats',group:'Ostali',title:'Statistika',summary:'Statistički testovi, grafikoni i nalaz za rad.',copy:'Podaci, testovi i nalaz za rad',sample:'Učenje i uspjeh',task:'Analiza podataka',out:'CSV',fresh:'Statistika',legacy:null,create:'pro10',data:true,texts:['Prvo opisujem rezultate završnog testa.','Uspoređujem prosjeke triju skupina.','Provjeravam koliko rezultat objašnjavaju učenje i početni test.']},
+  {id:'diagrams',group:'Ostali',title:'Dijagrami',summary:'Genogram, ekomapa, mapa argumenata i sintaktičko stablo.',copy:'Crtanje dodirom ili upisom teksta',sample:'Genogram',task:'Izrada dijagrama',out:'SVG',fresh:'Novi dijagram',legacy:null,create:'pro10',texts:['Upisujem prvi naraštaj izmišljene obitelji.','Dodajem djecu redom rođenja.','Označavam odnose i kućanstvo; legenda se slaže sama.']},
+  {id:'forms',group:'Ostali',title:'Stručni obrasci',summary:'Studija slučaja, plan njege, priprema za sat i plan intervencije.',copy:'Obrasci s vezama i provjerom',sample:'Kupnja rabljenog računala',start:'Stručni obrazac',task:'Obrazac struke',out:'DOCX',fresh:'Stručni obrasci',legacy:null,create:'pro10',notice:s=>s?.t?'S radom ide sve što je upisano u stručni obrazac, i imena i opisi osoba, i iz ranijih koraka, a ne samo ono što se vidi na slici. Provjeri da su izmišljeni ili anonimizirani. Izbor „Izostavi ono što se ne vidi na slikama”, gdje se nudi, ne uklanja tekst stavki na slici ni imena u njemu.':'',texts:['Izdvajam činjenice i označavam koje su sporne.','Povezujem činjenice s uvjetima iz norme.','Pišem zaključke i provjeravam na čemu se temelje.']},
+  {id:'calc',group:'Ostali',title:'Tablica',summary:'Tablični izračuni s formulama, uvoz i izvoz .xlsx.',copy:'Formule, izračuni i radne knjige',sample:'Štand sa sladoledom',start:'Nova tablica',task:'Tablica s formulama',out:'XLSX',fresh:'Tablica',legacy:null,create:'pro10',data:true,texts:['Unosim cijenu, trošak i broj prodanih kuglica.','Formulama računam prihod, trošak i dobit po mjesecu.','Uspoređujem udio svakog mjeseca u ukupnoj dobiti.']},
   {id:'tech',group:'Tehnički',title:'Tehničko crtanje',name:'Strojarstvo',summary:'Pravci, kutovi, kružnice i kote u milimetrima.',copy:'Sklop, presjeci i tolerancije',sample:'Spojna ploča',fresh:'Tehnički nacrt',legacy:null,create:'ink',tools:tools.tech},
   {id:'arch',group:'Tehnički',title:'Arhitektura',summary:'Zidovi, prostorije, vrata i površine u m².',copy:'Etaže, oprema i obilazak prostora',sample:'Stan uz more',fresh:'Novi tlocrt',legacy:null,create:'ink',tools:tools.arch},
   {id:'art',group:'Umjetnički',title:'Likovni atelje',name:'Likovna umjetnost',summary:'Četiri kista, paleta boja i tri sloja slike.',copy:'Pigmenti, teksture i slojevi',sample:'Zadnje svjetlo',fresh:'Nova slika',legacy:null,create:'ink',tools:tools.art},
@@ -135,6 +139,153 @@ const Studiji=(()=>{
   return {rows:[.75,1,1.25].map(f=>[Math.min(999999,Math.round(units*f)),price,cost,fixed]),start:0,volume:100,chart:0};
  }
  const converters={math,code,cinema,fashion,anatomy,economy,circuit,music,graphic};
+ // What a saved state carries that its picture does not show: hidden[id](state) -> [[words for the student, cut]].
+ // cut(state) changes a copy so that this part is gone, the picture stays the same (apart from a page or file count) and the
+ // studio still opens it. Without cut the part is needed for the picture or the result, so the student is only told.
+ const many=(n,one,few,more)=>n+' '+(n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?few:more);
+ const named=a=>{const n=a.filter(Boolean);return n.length?': '+n.slice(0,3).map(t=>'„'+t+'”').join(', ')+(n.length>3?' i još '+(n.length-3):''):'';};
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const plainMath=()=>({fns:[{s:'',k:0,on:true,y:'',t0:'0',t1:'2π'}],par:[],ink:[],sel:0,x:2,tool:0,a:'0',b:'2',with:-1,x0:'0',n:3,lim:'0',from:'-3',to:'3',by:'1',
+  mat:{op:10,A:[['1','2','-1'],['2','-1','1'],['1','1','1']],B:[['1','0','2'],['0','1','1'],['3','1','0']],b:['3','1','4'],k:'2',n:2,step:0}});
+ // The rows the code preview draws: long lines wrap at 56 characters (codeRows in fields10.js).
+ const codeRows=body=>body.split('\n').reduce((n,l)=>n+Math.max(1,Math.ceil(l.replaceAll('\t','    ').length/56)),0);
+ const firstMath=['a x^2 + b x + c',"f'(x)"],firstPar=[['a',.5,-5,5],['b',-1,-5,5],['c',-2,-5,5]],plainSection=()=>({parts:[{t:0,x:60,y:0,b:30,h:160,neg:false},{t:0,x:0,y:160,b:150,h:30,neg:false}],M:20,N:0,i:0});
+ // Fields of the calculator that the shown picture does not use, back to their defaults.
+ function idleMath(s){
+  const r=s.racun,d=plainMath(),use=r.tab?[]:[[],[],['a','b'],['x0'],['lim'],[],[]][r.tool];
+  for(const k of ['a','b','x0','lim','from','to','by'])if(!use.includes(k))r[k]=d[k];
+  for(const q of r.fns){if(q.k!==1)q.y='';if(!q.k){q.t0='0';q.t1='2π';}}
+  if(r.tab){const m=r.mat;if(m.op>2)m.B=d.mat.B;if(m.op!==10)m.b=d.mat.b;if(m.op!==3)m.k='2';}
+  Object.assign(s,{a:.5,b:-1,c:-2,fn:0,ink:[],x:2});
+ }
+ // Paper ratios of the graphic studio, the same as `formats` and `board` in visualarts10.js.
+ const papers=[[5,3],[210,297],[297,210],[297,420],[420,297],[1,1],[16,9]];
+ const corners=v=>{const c=Math.cos(v.angle*Math.PI/180),n=Math.sin(v.angle*Math.PI/180);return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,k])=>{const x=i*v.w/2,y=k*v.h/2;return [v.x+x*c-y*n,v.y+x*n+y*c];});};
+ // Items of the shown page that reach past the paper, or lie wholly under a later upright rectangle or ellipse (types 2 and 1).
+ function unseen(s){
+  const [rw,rh]=papers[s.format||0]||papers[0],k=Math.min(600/rw,360/rh),w=rw*k,h=rh*k,x=(600-w)/2,y=(360-h)/2,items=s.pages[s.page].items;
+  const past=items.some(v=>corners(v).some(([a,b])=>a<x-.5||a>x+w+.5||b<y-.5||b>y+h+.5));
+  const inside=(q,[a,b])=>q.type===2?Math.abs(a-q.x)<=q.w/2&&Math.abs(b-q.y)<=q.h/2:((a-q.x)*2/q.w)**2+((b-q.y)*2/q.h)**2<=1;
+  const under=items.some((v,i)=>items.slice(i+1).some(q=>(q.type===1||q.type===2)&&!q.angle&&corners(v).every(p=>inside(q,p))));
+  return {past,under};
+ }
+ // A1 -> [row, column] of the cells that have something.
+ const filled=q=>Object.entries(q.cells).flatMap(([a,e])=>{const v=Array.isArray(e)?e[0]:e;if(v===null)return [];const [,c,r]=/^([A-Z]+)(\d+)$/.exec(a);return [[+r-1,[...c].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)-1,v]];});
+ // Cells of the shown sheet that do not fit its picture: the same top left part as TablUredi.picture takes.
+ function outside(q){
+  const cells=filled(q),R=Math.max(-1,...cells.map(v=>v[0])),C=Math.max(-1,...cells.map(v=>v[1])),off=new Set(q.hide||[]),rows=new Set();let x=0,y=0,cols=0;
+  for(let c=0;c<=C&&cols<40;c++){const v=q.w?.[c]??80;if(x+v>800&&cols)break;x+=v;cols++;}
+  for(let r=0;r<=R&&rows.size<40;r++){if(off.has(r))continue;const v=Math.max(20,q.h?.[r]??22);if(y+v>420&&rows.size)break;rows.add(r);y+=v;}
+  return cells.some(([r,c])=>!off.has(r)&&(!rows.has(r)||c>=cols));
+ }
+ // A table that goes with its data goes whole, so these are only named (`data`: not there at all without the data). Leaving
+ // them out would change what is shown, and without the data only the picture leaves anyway. Tablica has no hidden columns.
+ function calc(s){
+  if(s.closed)return [];
+  const face=s.sheets.find(q=>q.charts?.some(g=>g.f)),shown=face||s.sheets[s.active],others=s.sheets.filter(q=>q!==shown);
+  const rows=s.sheets.reduce((n,q)=>{const full=new Set(filled(q).map(v=>v[0]));return n+(q.hide||[]).filter(r=>full.has(r)).length;},0);
+  return [others.length&&'Još '+many(others.length,'list','lista','listova')+named(others.map(q=>q.name)),
+   rows&&many(rows,'skriveni redak s podacima','skrivena retka s podacima','skrivenih redaka s podacima'),
+   s.sheets.some(q=>filled(q).some(v=>typeof v[2]==='string'&&v[2][0]==='='))&&'Formule iza prikazanih vrijednosti',
+   face?filled(face).length&&'Cijela tablica (na slici je samo grafikon)':outside(shown)&&'Ćelije koje na sliku ne stanu',
+   s.sheets.some(q=>filled(q).length)&&'Točne vrijednosti i cijeli tekst, i gdje ih slika zaokružuje ili reže']
+   .map(text=>text&&{text,data:true});
+ }
+ const hidden={
+  calc,
+  graphic:s=>[s.pages[s.page].items.some(v=>v.fill.toLowerCase()===s.pages[s.page].bg.toLowerCase())&&['Elementi u boji podloge, koji se možda ne vide'],unseen(s).past&&['Dijelovi elemenata izvan formata papira'],unseen(s).under&&['Elementi potpuno prekriveni drugim oblikom'],s.pages.length>1&&['Još '+many(s.pages.length-1,'stranica koja se ne vidi','stranice koje se ne vide','stranica koje se ne vide')+' na slici',c=>{c.pages=[c.pages[c.page]];c.page=0;}]],
+  anatomy:s=>[
+   s.hide&&s.points.some(p=>p.name)&&['Nazivi skrivenih oznaka'+named(s.points.map(p=>p.name)),c=>{for(const p of c.points)p.name='';}],
+   s.bg&&s.layer!==2&&['Vlastita slika koja sada nije prikazana',c=>{delete c.bg;}]],
+  art:s=>{
+   const off=l=>!l.visible||!l.alpha,gone=s.layers.filter(l=>off(l)&&(l.part||l.ink.length));
+   return [gone.length&&[many(gone.length,'skriveni sloj','skrivena sloja','skrivenih slojeva'),c=>{
+     const own=c.layers[c.idx],kept=c.layers.filter(l=>!off(l));if(!kept.length)kept.push({...own,part:0,ink:[]});
+     c.idx=Math.max(0,kept.indexOf(own));c.layers=kept;}],
+    s.layers.some((l,i)=>l.name!=='Sloj '+(i+1))&&['Nazivi slojeva'+named(s.layers.map(l=>l.name)),c=>{c.layers.forEach((l,i)=>{l.name='Sloj '+(i+1);});}],
+    // The eraser (tool 2) only paints over: the strokes under it stay in the state.
+    s.layers.some(l=>l.visible&&l.alpha>0&&l.alpha<10&&(l.part||l.ink.length))&&['Jedva vidljivi slojevi'],
+    s.layers.some(l=>{const first=l.ink.findIndex(a=>a.tool!==2);return first>=0&&l.ink.slice(first).some(a=>a.tool===2);})&&['Potezi ispod gumice, koji ostaju zapisani']];
+  },
+  // The strip under the frame shows how long every shot lasts, so the other shots stay as empty frames of the same length.
+  cinema:s=>{
+   const bare=q=>({name:'',sec:q.sec,zoom:100,sky:0,motion:0,blank:true,ink:[]}),rest=s.shots.filter((q,i)=>i!==s.i&&!same(q,bare(q)));
+   return [rest.length&&['Još '+many(rest.length,'kadar','kadra','kadrova')+named(rest.map(q=>q.name)),c=>{c.shots=c.shots.map((q,i)=>i===c.i?q:bare(q));}],
+    // The title band is drawn over the frame from y 298 down.
+    s.shots[s.i].ink.some(g=>g.pts.some(p=>p[1]>298))&&['Rukopis u kadru ispod trake s naslovom']];
+  },
+  fashion:s=>{
+   // The picture numbers the models, so the others stay in their places as blank ones.
+   const from=Math.min(Math.max(s.i-1,0),Math.max(0,s.pieces.length-3)),out=i=>i<from||i>from+2,bare={name:'',d:199,sleeve:68,hem:94,waist:47,theme:0,print:0,neck:0};
+   const rest=s.pieces.filter((q,i)=>out(i)&&!same(q,bare));
+   return [rest.length&&['Još '+many(rest.length,'model','modela','modela')+named(rest.map(q=>q.name)),c=>{c.pieces=c.pieces.map((q,i)=>out(i)?{...bare}:q);}]];
+  },
+  code:s=>{
+   const rest=s.files.filter((_,i)=>i!==s.i),f=s.files[s.i];
+   // With saved output the preview keeps five rows of code, and a plot takes the whole sheet.
+   const graph=!!s.out?.p?.some(x=>x?.[0]==='s');
+   return [rest.length&&['Još '+many(rest.length,'datoteka koja nije otvorena','datoteke koje nisu otvorene','datoteka koje nisu otvorene')+named(rest.map(q=>q.name)),c=>{c.files=[c.files[c.i]];c.i=0;}],
+    f.body&&(graph||codeRows(f.body)>(s.out?5:11))&&['Cijeli kod otvorene datoteke, i redci kojih nema na slici'],
+    // Marked, because an export that sends only the files does not carry it.
+    s.out&&{text:'Cijeli ispis pokretanja, i redci kojih možda nema na slici',out:true}];
+  },
+  math:s=>{
+   const r=s.racun;if(!r)return [];
+   const d=plainMath(),idle=structuredClone(s),typed=r.fns.filter(q=>q.s),shown=typed.filter(q=>q.on);idleMath(idle);
+   const graphChanged=()=>!same(typed.map(q=>q.s),firstMath)&&typed.length||r.ink.length||r.par.length&&!same(r.par.map(p=>[p.n,p.v,p.lo,p.hi]),firstPar);
+   const w=r.steps,written=w?w.lines.filter(q=>q.trim()):[],worked=w&&(w.task.trim()||w.given.trim()||written.length);
+   // What the other cards hold, by card; a cut card goes back to its start.
+   const cards=[['Graf',graphChanged,c=>{const {mat,...graph}=plainMath();Object.assign(c.racun,graph);}],['Matrice i sustavi',()=>!same({...r.mat,step:0},d.mat),c=>{c.racun.mat=plainMath().mat;}],['Moj postupak',()=>worked,c=>{delete c.racun.steps;}]];
+   const [x0,x1,y0,y1]=r.view,outside=!r.tab&&r.ink.some(g=>g.pts.some(([x,y])=>x<x0||x>x1||y<y0||y>y1));
+   return [
+    // A row can be too long for the picture or impossible to draw; which ones is not checked here.
+    !r.tab&&typed.length&&!same(typed.map(q=>q.s),firstMath)&&['Upisani izrazi, uključujući one koji na sliku ne stanu ili nisu nacrtani'],
+    ...cards.map(([name,changed,cut],i)=>i!==r.tab&&changed()&&['Upisi na kartici „'+name+'”',cut]),
+    // The picture of the working has the task and the rows, as many as fit.
+    r.tab===2&&w.given.trim()&&['Uvjeti upisani uz postupak',c=>{c.racun.steps.given='';}],
+    r.tab===2&&(written.length>12||[w.task,...written].some(q=>q.length>60))&&['Redci postupka koji na sliku možda ne stanu ili su na njoj sitni'],
+    !same(idle,s)&&['Upisi u poljima koja slika ne koristi',idleMath],
+    outside&&['Rukopis koji izlazi izvan vidljivog dijela grafa'],
+    !r.tab&&(!r.names&&typed.length||shown.length<typed.length||shown.length>5)&&['Izrazi koji nisu ispisani na slici'+named(typed.filter(q=>!r.names||!q.on).map(q=>q.s))]];
+  },
+  // The record goes whole: a sheet with one part of a large diagram still names everyone, and a year of death or the years of
+  // a couple with one partner can be written where nothing draws them.
+  diagrams:s=>{
+   const dead=s.kind==='gen'&&s.nodes.some(n=>!n.x&&n.d),lone=s.kind==='gen'&&s.links.some(l=>l.k==='par'&&!l.b&&(l.y||l.z));
+   return [s.part&&['Cijeli dijagram, i elementi izvan ovog dijela'+named(s.nodes.map(n=>n.t))],
+    (dead||lone)&&['Upisane godine koje slika ne pokazuje',c=>{for(const n of c.nodes)if(!n.x)n.d='';for(const l of c.links)if(l.k==='par'&&!l.b)l.y=l.z='';}]];
+  },
+  // The map shows the code of each entry, its first text and a short mark. Detection reads the state alone, because the
+  // export asks before the group is loaded; the cut runs after, in the studio itself.
+  forms:s=>{
+   if(!s.t)return [];
+   const marks=['role','status','met','min','result','phase','state',...(s.t==='lesson'?[]:['kind'])],lists=Object.values(s.rows);
+   // The parties of a law case are never drawn, and no date is.
+   const parties=(s.t==='law'&&s.rows.parties)||[],drawn=lists.filter(l=>l!==parties);
+   const rest=Object.keys(s.head).length||parties.some(r=>Object.keys(r.f).length)||drawn.some(l=>l.some(r=>{
+    const own=Object.entries(r.f).filter(([k])=>!marks.includes(k));
+    return own.length>1||own.some(([,v])=>/^\d{4}-\d{2}-\d{2}$/.test(v));
+   }));
+   return [rest&&['Polja obrasca kojih nema na slici (naslov, sud, stranke, datumi, adrese, opisi, obrazloženja i slično)',c=>Studiji.module('forms').trim(c)],
+    drawn.some(l=>l.length)&&['Tekst stavki sa slike, i s imenima u njemu, cijeli i kad na sliku ne stane']];
+  },
+  beams:s=>s.show===6
+   ?[s.nodes.length&&['Nosač i opterećenja (na slici je samo presjek)',c=>{c.nodes=[];c.members=[];c.loads=[];}]]
+   :[!same(s.section,plainSection())&&['Presjek i njegove sile',c=>{c.section=plainSection();}],
+    s.members.length&&['Nazivi i svojstva presjeka štapova'+named([...new Set(s.members.map(m=>m.n))])],
+    // Diagrams and the table (views 1 to 5) leave the loads out, but an unstable structure is drawn with them.
+    s.show>0&&s.loads.length&&['Upisana opterećenja, koja na ovom prikazu možda nisu nacrtana'],
+    s.nodes.some(n=>{const k=600/s.view.w,x=(n.x-s.view.x)*k,y=334-(n.y-s.view.y)*k;return x<0||x>600||y<34||y>334;})&&['Čvorovi i opterećenja izvan vidljivog dijela crteža']],
+  economy:()=>['Upisani iznosi za svaki mjesec: količina, cijena i troškovi'],
+  // The picture prints at most a short form of the finding.
+  stats:s=>[!!(s.closed?s.said?.length:true)&&['Tekst nalaza za rad, koji slika ne mora prikazati cijeli']],
+  tech:s=>['Cijeli 3D model, i strane koje se na slici ne vide',s.mask!==7&&['Skriveni dijelovi sklopa'+named(['Osovina','Čahura','Prsten'].filter((_,i)=>!(s.mask&1<<i)))]],
+  // Floors keep their place, because the caption and the stairs depend on it; the furniture and finishes of the others go.
+  arch:s=>{
+   const bare={window:1900,wall:0,finish:0,seats:[]},rest=s.levels.filter((l,i)=>i!==s.level&&!same(l,bare));
+   return ['Cijeli 3D model, i strane koje se na slici ne vide',(s.single||s.inside)&&rest.length&&['Još '+many(rest.length,'etaža','etaže','etaža')+' s namještajem',s.inside?undefined:c=>{c.levels=c.levels.map((l,i)=>i===c.level?l:structuredClone(bare));}]];
+  }
+ };
  // Studios whose dialog is gone: a record of this kind opens converted in Pro10 and keeps an ordinary export.
  const migrated=new Set(Object.keys(converters));
  // Only these three offer the export for an open Pro10 frame in the note menu (as they did before); the other studios have
@@ -187,6 +338,15 @@ const Studiji=(()=>{
   hasExporter:id=>exporters.has(id),
   exportState:(id,state)=>exporters.get(id)(state),
   convert:(kind,m)=>converters[kind]?.(m),
+  // [{text,cut}] for a studio state. An old record of code or film is only described: it is never rewritten.
+  hidden:(id,state)=>(state?hidden[id]?.(state)||[]:[]).filter(Boolean).map(q=>typeof q==='string'?{text:q}:Array.isArray(q)?{text:q[0],cut:q[1]}:q),
+  // Old records are only described. An old economy record has its own four numbers, and a 3D model is sent whole.
+  // A record that cannot be checked must not stop an export; the student is told instead.
+  hiddenIn:m=>{try{return Studiji.hiddenOf(m);}catch{return [{text:'Sadržaj ovog zapisa nije se mogao provjeriti'}];}},
+  hiddenOf:m=>m?.kind==='pro10'?Studiji.hidden(m.mode,m.state):
+   ['code','cinema'].includes(m?.kind)?Studiji.hidden(m.kind,converters[m.kind](m)).map(({text})=>({text})):
+   m?.kind==='economy'?[{text:'Upisani iznosi: količina, cijena i troškovi'}]:
+   m?.kind==='model'?[{text:'Cijeli 3D model, i strane koje se s ovog kuta ne vide'}]:[],
   // Export of a legacy record: converted to the current state, then the single exporter of that studio.
   // The exporter belongs to a studio script that loads on demand (P-017): when it is not registered yet the group loads first, then the export runs (true means exported or started).
   exportLegacy:(kind,m)=>{
@@ -202,7 +362,7 @@ const Studiji=(()=>{
   exportRecord:m=>{
    const id=m?.kind==='pro10'?m.mode:m?.kind;
    if(!(m?.kind==='pro10'?framed:migrated).has(id))return false;
-   const state=m.kind==='pro10'?m.state:converters[id](m);
+   const state=m.kind==='pro10'?m.state:converters[id](m);if(m.ai)Pro10.sign(state,m.ai);
    return runExport(id,state);
   }
  };

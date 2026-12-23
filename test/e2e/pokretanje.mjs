@@ -145,6 +145,8 @@ try {
 
   for (const [oznaka, viewport] of [['mob', { width: 390, height: 844 }], ['desk', { width: 1280, height: 800 }]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    // U WebKitu se Python učeniku ne nudi (test/e2e/python-safari.mjs); ovdje se sklopka podiže da se i dalje provjerava.
+    await ctx.addInitScript(() => { globalThis.ducturaPythonUWebKitu = true; });
     const page = await ctx.newPage(), greske = [];
     page.on('pageerror', (e) => greske.push(String(e)));
     await page.goto(cilj['dist/app']); await page.waitForTimeout(1200);
@@ -156,7 +158,7 @@ try {
     await kod.waitFor();
     const zadnje = () => page.evaluate(() => structuredClone(doc.strokes.at(-1).media.state));
     await page.waitForFunction(() => window.provjera); assert.ok(await gumb('Pokreni').isDisabled(), 'dok provjera traje');
-    assert.equal(await page.locator('.pyDodatak').innerText(), 'Provjeravam dodatak…');
+    assert.equal((await page.locator('.pyDodatak').innerText()).trim(), 'Provjeravam dodatak…'); // WebKit dodaje prazan redak na kraj
     await page.evaluate(() => { window.pusti(); delete caches.has; }); await page.locator('.pyDodatak').getByRole('button', { name: /^Preuzmi dodatak Python/ }).waitFor();
     assert.ok(await gumb('Pokreni').isDisabled(), 'za .py bez dodatka se ne nudi pokretanje');
     // Preuzimanje koje traje vidi se i nakon preimenovanja u .js i natrag.

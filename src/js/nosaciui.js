@@ -30,7 +30,7 @@ function build(model,show=0){const s={...model,view:{x:0,y:0,w:12},grid:.5,show,
 const initial=()=>build(EXAMPLES[0][1](),3);
 function valid(s){
  const q=s?.section,v=s?.view;
- return Nosaci.valid(s)&&!!v&&fin(v.x,-1e4,1e4)&&fin(v.y,-1e4,1e4)&&fin(v.w,.5,4000)&&GRIDS.includes(s.grid)&&Number.isInteger(s.show)&&s.show>=0&&s.show<SHOWS.length&&!!q&&NosaciPostupak.validSection(q.parts)&&Number.isInteger(q.i)&&q.i>=0&&q.i<q.parts.length&&fin(q.M,-1e6,1e6)&&fin(q.N,-1e6,1e6);
+ return (s?.blind===undefined||typeof s.blind==='boolean')&&(s?.steps===undefined||Array.isArray(s.steps)&&s.steps.length>0&&s.steps.length<=40&&s.steps.every(t=>typeof t==='string'&&t.length<=400))&&Nosaci.valid(s)&&!!v&&fin(v.x,-1e4,1e4)&&fin(v.y,-1e4,1e4)&&fin(v.w,.5,4000)&&GRIDS.includes(s.grid)&&Number.isInteger(s.show)&&s.show>=0&&s.show<SHOWS.length&&!!q&&NosaciPostupak.validSection(q.parts)&&Number.isInteger(q.i)&&q.i>=0&&q.i<q.parts.length&&fin(q.M,-1e6,1e6)&&fin(q.N,-1e6,1e6);
 }
 function example(){
  const simple={nodes:[N(0,0,2),N(6,0,3)],members:[B(0,1,beam)],loads:[Q(0,6,12)]};
@@ -39,6 +39,7 @@ function example(){
 function describe(s){
  if(s.show===6){const q=NosaciPostupak.section(s.section.parts);return q?'Presjek: ploština '+fmt(q.A/100)+' cm², I y '+fmt(q.Iy/1e4)+' cm⁴, I z '+fmt(q.Iz/1e4)+' cm⁴.':'Presjek nema pozitivnu ploštinu.';}
  const res=solved(s);if(!res.ok)return 'Statika nosača. '+res.message;
+ if(s.blind&&!s.show)return 'Statika nosača, '+NosaciPlatno.status(res)+'. Shema bez reakcija.';
  const t=rows(s,res);return 'Statika nosača, '+NosaciPlatno.status(res)+'. Reakcije: '+t.reactions.map(r=>r.join(' ').replace('_','')).join(', ')+'. '+t.members.map(r=>r.map((v,i)=>i?(t.head[i]+' '+v).trim():'štap '+v).join(', ')).join('; ')+'.';
 }
 // Moves of loads with their member: positions keep their share of the length.
@@ -82,9 +83,13 @@ const EMPTY='Novi nosač',plainName=name=>name.replace(/ \(\d+\)$/,''),ours=name
 const views=new WeakMap();let openTab=0;
 function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  canvas.style.touchAction='none';
+ const own4=s.blind&&!s.show;if(openTab===4&&!own4)openTab=0;if(openTab===0&&own4&&s.steps)openTab=4; // a saved working opens where the student left it
+ let stopSteps=null,mounted='';
  const v={tool:s.nodes.length?0:1,sel:null,start:null,ghost:null,probe:null};views.set(s,v);
  const TOOLS=['Odaberi','Štap','Oslonac','Zglob','Sila','Moment','Opterećenje','Obriši'];
  const HINTS=['Dodirni čvor, štap ili opterećenje. Povuci čvor da ga pomakneš, praznu ploču da pomakneš prikaz.','Povuci od točke do točke, ili dodiruj točke redom. Isti čvor dvaput završava niz.','Dodirni čvor ili štap. Ponovni dodir mijenja vrstu oslonca.','Dodirni čvor ili štap za unutarnji zglob.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni čvor ili mjesto na štapu, zatim upiši iznos.','Dodirni štap za jednoliko opterećenje, zatim promijeni iznose.','Dodirni ono što želiš ukloniti.'];
+ // As on the main canvas, a finger only moves the view of the scheme once a pen is in use. Diagrams are only read.
+ const fingerPans=()=>Ink.decide({type:'touch',mode:Ink.input.mode,penSeen:Ink.input.penSeen})==='navigate';let penHint=false;
  const button=(parent,name,fn,on)=>{const b=btn(name,fn,'sigBtn10',parent);if(on!==undefined)b.setAttribute('aria-pressed',String(on));return b;};
  const line=(parent,cls='sigRow10')=>el('div','',parent,cls);
  const save=label=>{v.ghost=null;const ok=commit(label);refresh();return ok;};
@@ -99,8 +104,8 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  }
  function clean(){if(v.sel&&!({node:s.nodes,member:s.members,load:s.loads}[v.sel[0]][v.sel[1]]))v.sel=null;if(v.probe&&!s.members[v.probe.k])v.probe=null;}
  function number(parent,title,val,min,max,fn){
-  const l=el('label',title,parent,'sigValue10'),f=el('input','',l);f.type='number';f.step='any';f.min=min;f.max=max;f.value=r6(val);f.setAttribute('aria-label',title);
-  f.onchange=()=>{const x=f.valueAsNumber;if(!fin(x,min,max)){report('Dopušteno je od '+fmt(min)+' do '+fmt(max)+'.');f.value=r6(val);return;}if(fn(x)===false)f.value=r6(val);};return f;
+  const l=el('label',title,parent,'sigValue10'),f=el('input','',l);f.setAttribute('aria-label',title);
+  return Broj13.field(f,{value:r6(val),min,max,change:fn});
  }
  function select(parent,title,options,value,fn){
   const l=el('label',title,parent,'f10field'),q=el('select','',l);options.forEach((t,i)=>{const o=el('option',t,q);o.value=i;});q.value=value;q.setAttribute('aria-label',title);q.onchange=()=>fn(+q.value);return q;
@@ -116,18 +121,38 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const zoom=f=>{const c=toWorld(s,300,184),w=clamp(s.view.w*f,.5,2000);s.view.w=w;s.view.x=c[0]-w/2;s.view.y=c[1]-150*w/600;paint();};
   const small=(t,label,fn)=>button(z,t,fn).setAttribute('aria-label',label);
   small('−','Umanji prikaz',()=>zoom(1.25));small('+','Uvećaj prikaz',()=>zoom(.8));small('Uklopi','Uklopi cijelu konstrukciju',()=>{NosaciPlatno.fit(s);paint();});
+  if(!s.show)button(z,'Reakcije',()=>{s.blind=!s.blind;save(s.blind?'Shema bez reakcija':'Shema s reakcijama');},!s.blind);
   button(z,'Očisti ploču',()=>{v.sel=null;v.tool=1;s.show=0;rename(EMPTY);change('Prazna ploča',n=>{n.nodes=[];n.members=[];n.loads=[];});});
-  el('small',HINTS[v.tool],tools,'stkHint');
+  penHint=fingerPans();
+  el('small',s.show===5?'':s.show?'Dodirni štap da očitaš vrijednost na tom mjestu. Povuci praznu ploču da pomakneš prikaz.':HINTS[v.tool]+(penHint?' Uz olovku prst samo pomiče prikaz.':''),tools,'stkHint');
  }
  // ---- panel ----
  function drawPanel(){
   // The same field gets the focus back after its panel is rebuilt, so Tab goes on from there.
+  const model=openTab===4&&s.show!==6&&JSON.stringify([s.nodes,s.members,s.loads,s.section]);if(model&&model===mounted&&panel.querySelector('.mat14work'))return; // the lines and their verdicts stay
+  stopSteps?.();stopSteps=null;mounted='';
   const active=document.activeElement,label=panel.contains(active)?active.getAttribute('aria-label')||active.textContent:'',kind=active?.tagName;
   panel.replaceChildren();
   if(s.show===6)openTab=3;else if(openTab===3)openTab=0;
-  const tabs=line(panel,'stkRow stkTabs');['Elementi','Rezultati','Postupak','Presjek'].forEach((n,i)=>button(tabs,n,()=>{openTab=i;if(i===3&&s.show!==6)show(6);else if(i!==3&&s.show===6)show(0);else refresh();},openTab===i));
-  [elements,results,working,section][openTab]();
+  const tabs=line(panel,'stkRow stkTabs');['Elementi','Rezultati','Postupak','Presjek','Moj postupak'].forEach((n,i)=>button(tabs,n,()=>{openTab=i;if(i===4&&(s.show||!s.blind)){s.show=0;s.blind=true;v.probe=null;save('Moj postupak');}else if(i===3&&s.show!==6)show(6);else if(i!==3&&s.show===6)show(0);else refresh();},openTab===i));
+  if(openTab===4)own(model);else [elements,results,working,section][openTab]();
   if(label)[...panel.querySelectorAll(kind)].find(x=>(x.getAttribute('aria-label')||x.textContent)===label)?.focus({preventScroll:true});
+ }
+ // The student's own working (group `koracistatike`, loaded on first use)
+ function own(model){
+  const wait=el('p','Učitavam…',panel);
+  Ucitavanje.treba('koracistatike').then(()=>{
+   if(!wait.isConnected||openTab!==4)return;wait.remove();mounted=model;
+   stopSteps=NosaciKoraci.mount({s,panel,button,rich,select,commit,report,note:noteSteps,load(name,model,lines){assign(s,model);NosaciPlatno.fit(s);s.steps=[...lines];s.show=0;s.blind=true;v.sel=v.probe=v.start=null;v.tool=0;mounted='';rename(name);save('Primjer: '+name);}});
+  },()=>{wait.textContent='Provjera postupka nije učitana. Otvori ovaj dio ponovno.';});
+ }
+ function noteSteps(lines){
+  if(typeof editor==='undefined'||doc===sample)return;
+  if(!commit('Moj postupak'))return;
+  if(!editor.textContent.trim()&&!editor.querySelector('[data-fig]'))editor.replaceChildren();
+  el('h3','Statika nosača: moj postupak',editor);const ol=el('ol','',editor);for(const t of lines)el('li',t,ol);el('p','',editor).append(document.createElement('br'));
+  for(const x of editor.querySelectorAll('h3,ol,li,p'))if(!x.className)x.removeAttribute('class');
+  recordText('figure');report('Postupak je na kraju teksta u bilježnici.',true);
  }
  function elements(){
   const all=[...s.nodes.map((n,i)=>['node',i,'Čvor '+letter(i)]),...s.members.map((m,i)=>['member',i,'Štap '+memberName(s,i)]),...s.loads.map((l,i)=>['load',i,loadName(s,i)])];
@@ -137,8 +162,9 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   if(v.sel)({node:nodeForm,member:memberForm,load:loadForm})[v.sel[0]](box,v.sel[1]);
   const more=el('details','',panel,'stkMore');el('summary','Unos brojevima i mreža',more);const form=line(more,'sigEdit10');
   let nx=0,ny=0,a=0,b=Math.min(1,s.nodes.length-1);
-  number(form,'x novog čvora (m)',0,-500,500,x=>{nx=x;});number(form,'y novog čvora (m)',0,-500,500,x=>{ny=x;});
-  button(form,'Dodaj čvor',()=>{if(s.nodes.some(n=>Math.hypot(n.x-nx,n.y-ny)<1e-6))return report('Na tom mjestu već je čvor.');v.sel=['node',s.nodes.length];if(change('Dodan čvor',n=>{n.nodes.push(N(nx,ny));}))NosaciPlatno.fit(s);paint();});
+  const fx=number(form,'x novog čvora (m)',0,-500,500,x=>{nx=x;}),fy=number(form,'y novog čvora (m)',0,-500,500,x=>{ny=x;});
+  fx.dataset.brojLocal=fy.dataset.brojLocal='';// guarded by the button below, not part of the work
+  button(form,'Dodaj čvor',()=>{if([fx,fy].some(f=>f.hasAttribute('aria-invalid')))return report('Ispravi koordinate novog čvora.');if(s.nodes.some(n=>Math.hypot(n.x-nx,n.y-ny)<1e-6))return report('Na tom mjestu već je čvor.');v.sel=['node',s.nodes.length];if(change('Dodan čvor',n=>{n.nodes.push(N(nx,ny));}))NosaciPlatno.fit(s);paint();});
   if(s.nodes.length>1){
    const names=s.nodes.map((_,i)=>letter(i));select(form,'Štap od čvora',names,a,i=>{a=i;});select(form,'Štap do čvora',names,b,i=>{b=i;});
    button(form,'Dodaj štap',()=>{if(a===b||joined(s,a,b))return report('Odaberi dva različita čvora koji još nisu spojeni.');v.sel=null;addMember(a,b);});
@@ -205,7 +231,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const read=el('output','',box,'sigRead10'),sync=()=>{const x=L*q.value/200,m=res.members[k],z=1e-7*res.scale,f=key=>{const a=at(m,key,x,true),b=at(m,key,x),n=y=>fmt(Math.abs(y)<z?0:y);return Math.abs(a-b)>1e-6*res.scale?n(a)+' | '+n(b):n(b);};
    txt.textContent='x = '+fmt(x)+' m od čvora '+letter(m.a);read.textContent='N = '+f('N')+' kN\nV = '+f('V')+' kN\nM = '+f('M')+' kNm\nprogib = '+fmt(at(m,'w',x)*1000,3)+' mm';};
   q.oninput=()=>{v.probe={k,x:L*q.value/200};sync();paint();};sync();
-  const r=line(box);button(r,'Izvezi PNG',()=>canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Statika.png');}));button(r,'Izvezi CSV',()=>Studiji.exportState('beams',s));button(r,'Tablica u bilježnicu',()=>insert(t,res));
+  const r=line(box);button(r,'Izvezi PNG',()=>{if(!Broj13.refused(panel,report))canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Statika.png');});});button(r,'Izvezi CSV',()=>{if(!Broj13.refused(panel,report))Studiji.exportState('beams',s);});button(r,'Tablica u bilježnicu',()=>{if(!Broj13.refused(panel,report))insert(t,res);});
   el('small','Predznaci: N > 0 je vlak. V > 0 zakreće odrezani dio u smjeru kazaljke na satu. M > 0 rasteže donju (iscrtkanu) stranu, a dijagram M crta se na vlačnoj strani. Reakcije: desno, gore i suprotno od kazaljke su pozitivne. U tablici je w progib okomito na štap, negativan prema dolje.',panel);note();
  }
  function note(){el('small','Rezultati služe za učenje i nisu dokaz nosivosti. Vrijede teorija malih pomaka i linearno elastičan materijal, bez utjecaja posmika, izvijanja i vlastite težine.',panel,'stkNote');}
@@ -219,7 +245,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   for(const r of t.members)el('li','Štap '+r[0]+': '+(res.truss?'S = '+r[1]+' kN'+(r[2]?' ('+r[2]+')':''):'N = '+r[1]+' kN; V od '+r[3]+' do '+r[2]+' kN; M od '+r[5]+' do '+r[4]+' kNm; progib '+r[6]+' mm'),ul);
   if(!has){const f=document.createElement('template');f.innerHTML=Draft.figure(n)+'<p><br></p>';editor.append(f.content);}
   for(const x of editor.querySelectorAll('h3,ul,li'))if(!x.className)x.removeAttribute('class');
-  recordText('figure');refreshArt(n);refresh();paint();report('Rezultati'+(has?'':' i slika tablice')+' su na kraju teksta u bilježnici.');
+  recordText('figure');refreshArt(n);refresh();paint();report('Rezultati'+(has?'':' i slika tablice')+' su na kraju teksta u bilježnici.',true);
  }
  function working(){
   const res=solved(s);if(!res.ok)return trouble(res);
@@ -244,7 +270,7 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   const res=solved(s),w=line(box);
   if(res.ok)button(w,'Uzmi najveći M s nosača',()=>{let best=0;for(const m of res.members){const e=Nosaci.extremes(m,'M');for(const x of [e.max.v,e.min.v])if(Math.abs(x)>Math.abs(best))best=x;}set('Moment s nosača',()=>{q.M=Math.abs(best)<1e-7*res.scale?0:r6(best);});});
   if(sec&&s.members.length)button(w,'Presjek na sve štapove',()=>change('Vlastiti presjek na štapovima',x=>{for(const m of x.members)Object.assign(m,{n:'Vlastiti',A:sec.A/100,I:sec.Iy/1e4});}));
-  if(sec)button(w,'Izvezi PNG',()=>canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Presjek.png');}));
+  if(sec)button(w,'Izvezi PNG',()=>{if(!Broj13.refused(panel,report))canvas10('beams',s,2400).toBlob(b=>{if(b)download(b,'Presjek.png');});});
   if(!sec)return;
   table(panel,'Težište i Steinerov poučak',['Dio','A (cm²)','z_i (mm)','I_0 (cm⁴)','A·d² (cm⁴)'],sec.rows.map((x,i)=>[i+1,fmt(x.A/100),fmt(x.z),fmt(x.Iy/1e4),fmt(x.A*x.dz*x.dz/1e4)]));
   const st=NosaciPostupak.stress(sec,q.M,q.N),b=el('section','',panel,'stkWork'),p=t=>rich(t,el('p','',b));el('h3','Postupak',b);
@@ -303,14 +329,25 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  // change() with a label that is known only after the edit.
  function change2(fn,label){const q=structuredClone({nodes:s.nodes,members:s.members,loads:s.loads});if(fn(q)===false)return false;return change(label(),n=>{assign(n,q);});}
  canvas.onpointerdown=e=>{
-  if(drag||e.button!==0||s.show===6)return;const [x,y]=point(e);report('');
-  if(v.tool>1&&!s.show){e.preventDefault();use(x,y);return;}
+  const role=Ink.input.role(e);if(drag||e.button!==0||s.show===6||role==='ignore')return;const [x,y]=point(e);report('');
+  if(penHint!==fingerPans())drawTools();
+  Ink.input.hold(e,pen=>{
+   const d=drag;drag=null;if(!pen||!d)return;
+   if(d.on&&d.kind==='pan')Object.assign(s.view,{x:d.view.x,y:d.view.y});else if(d.on&&d.before)assign(s,d.before);
+   v.ghost=v.start&&{from:v.start,to:v.start};paint();
+  });
+  if(role==='navigate'&&!s.show){canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x,y,kind:'pan',view:{...s.view}};return;}
+  if(v.tool>1&&!s.show){
+   e.preventDefault();if(e.pointerType!=='touch')return use(x,y);
+   // A touch acts when it lifts: until then it may be a palm, which a pen takes over.
+   canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x,y,kind:'tap'};return;
+  }
   canvas.setPointerCapture(e.pointerId);
   if(v.tool===1&&!s.show){const from=spot(x,y);drag={id:e.pointerId,kind:'link',from,moved:false};v.ghost={from:v.start||from,to:from};paint();return;}
   const n=nodeAt(x,y),l=n===null?loadAt(x,y):null,m=n===null&&l===null?memberAt(x,y):null;
   v.sel=n!==null?['node',n]:l!==null?['load',l]:m?['member',m.i]:null;
   if(m&&s.show)v.probe={k:m.i,x:m.d};
-  if(v.sel&&!s.show)openTab=0;else if(m&&openTab!==2)openTab=1;
+  if(openTab!==4)if(v.sel&&!s.show)openTab=0;else if(m&&openTab!==2)openTab=1;
   drag={id:e.pointerId,x,y,kind:n!==null&&!s.show?'node':l!==null&&s.loads[l].k!=='q'&&s.loads[l].at==='m'?'load':v.sel?'none':'pan',i:n??l,view:{...s.view},before:structuredClone({nodes:s.nodes,members:s.members,loads:s.loads})};
   refresh();paint();
  };
@@ -328,13 +365,14 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
  };
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
   if(drag?.id!==e.pointerId)return;const d=drag,done=e.type==='pointerup';drag=null;
+  if(d.kind==='tap'){if(done)use(d.x,d.y);return;}
   if(d.kind==='link'){
    const [x,y]=done?point(e):[0,0],to=done?spot(x,y):d.from;v.ghost=null;
    if(!done){v.start=null;paint();return;}
    if(d.moved){v.start=null;if(!same(d.from,to))link(d.from,to);else paint();return;}
-   if(!v.start){v.start=d.from;v.ghost={from:d.from,to:d.from};paint();report('Početak je postavljen. Dodirni sljedeću točku, ili istu za kraj.');return;}
+   if(!v.start){v.start=d.from;v.ghost={from:d.from,to:d.from};paint();report('Početak je postavljen. Dodirni sljedeću točku, ili istu za kraj.',true);return;}
    const from=v.start;if(same(from,to)){v.start=null;report('');paint();return;}
-   if(link(from,to)){v.start=to;v.ghost={from:to,to};paint();report('Dodirni sljedeću točku, ili istu za kraj.');}return;
+   if(link(from,to)){v.start=to;v.ghost={from:to,to};paint();report('Dodirni sljedeću točku, ili istu za kraj.',true);}return;
   }
   if(!d.on)return;
   if(d.kind==='node'||d.kind==='load'){
@@ -343,9 +381,9 @@ function mount({state:s,canvas,panel,tools,point,commit,paint,report}){
   }
  };
  refresh();paint();
- return ()=>{canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
+ return ()=>{stopSteps?.();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;views.delete(s);};
 }
-registerStudio10('beams',{initial,valid,mount,example,describe,paint(c,s){NosaciPlatno.paint(c,s,views.get(s)||{});}});
-Studiji.exporter('beams',s=>{const t=csv(s);if(!t){alert(solve(s).message);return;}download(new Blob([t],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
+registerStudio10('beams',{initial,valid,mount,example,describe,build,paint(c,s){NosaciPlatno.paint(c,s,views.get(s)||{});}});
+Studiji.exporter('beams',s=>{const t=csv(s),mark=Pro10.remark(s);if(!t){alert(solve(s).message);return;}download(new Blob([t+(mark?'\r\n'+mark+'\r\n':'')],{type:'text/csv;charset=utf-8'}),'Statika.csv');});
 if(typeof module!=='undefined')module.exports={EXAMPLES,SHAPES,build,initial,valid,example,describe,rescale,weld,ours,dropNode,dropMember,csv};
 })();

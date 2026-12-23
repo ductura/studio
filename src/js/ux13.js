@@ -199,7 +199,7 @@ const Ux13=(()=>{
     el('small',/iPad|iPhone|iPod/.test(navigator.userAgent)?'Na iPhoneu: Dijeli, pa Dodaj na početni zaslon.':'Za instalaciju koristi izbornik preglednika (Instaliraj aplikaciju).',box);
    }],
    ['Odaberi početak',box=>{
-    btn('Nova bilješka',()=>{close();useDoc(studioSheet(null),'ink');toast('Nova bilješka je spremna. Počni crtati.');},'primary',box);
+    btn('Nova bilješka',()=>{close();useDoc(studioSheet(null),'ink');toast('Nova bilješka je spremna. Počni crtati.',true);},'primary',box);
     btn('Odaberi studio',()=>studios(),'minor',box);
     btn('Pogledaj primjere',()=>home11('examples'),'minor',box);
    }],
@@ -248,6 +248,7 @@ const Ux13=(()=>{
    ['Studiji','studio odaberi',()=>studios()],
    ['Platno','beskonačno platno ploča',()=>boardOpen()],
    ['Crtež uz AI alat','dijagram toka organigram mentalna mapa vremenska crta ai upit',()=>aiCrtez()],
+   ['Zvuk uz bilješku','snimi snimanje predavanje mikrofon audio slušaj',()=>zvuk13()],
    ['Izvezi ili prenesi','izvoz prijenos spremi',()=>exportNote()],
    ['Izvezi za Ducturu','paket ductura',()=>izvoz12(doc)],
    ['Šifrirana kopija','kopija šifra sigurnost',()=>lockedCopy8(doc)],
@@ -264,7 +265,7 @@ const Ux13=(()=>{
    ['O aplikaciji','verzija o aplikaciji',()=>aboutApp()],
   ];
   if(faculty())list.splice(10,0,['Obrana rada','obrana prezentacija',()=>defenseMenu8()],['Mentorstvo','mentor komentari',()=>mentorIntro9()],['Predlošci','predložak zadatak',()=>templates()]);
-  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','tech','arch','art','circuit','beams','music','graphic']){
+  for(const key of ['math','code','cinema','fashion','anatomy','economy','stats','diagrams','forms','calc','tech','arch','art','circuit','beams','music','graphic']){
    if(typeof fields==='undefined'||!fields[key])continue;
    list.push(['Novi studio: '+name10(key),'studio nova bilješka '+key,()=>chooseStudy(key)]);
   }
@@ -303,7 +304,8 @@ const Ux13=(()=>{
  $('view').appendChild(palBtn);
 
  // ---------- P-079: ispis bilješke ----------
- function buildPrint(){
+ // `shots` holds the pictures the print command has already drawn, by sheet.
+ function buildPrint(shots){
   let host=$('print13');
   if(!host){host=document.createElement('div');host.id='print13';document.body.appendChild(host);}
   host.replaceChildren();
@@ -314,9 +316,18 @@ const Ux13=(()=>{
   text.innerHTML=html;
   const used=new Set();
   const sketch=n=>{
-   const strokes=Papers.strokes(doc,n).filter(x=>!x.media||Media.page(x));
+   const strokes=Papers.strokes(doc,n),m=latestItem(doc,n);
    if(!strokes.length)return null;
-   const img=document.createElement('img');img.alt='Skica '+n;img.src=sketchCanvas(strokes,1,1200).toDataURL();return img;
+   const shot=fresh(shots,n,strokes)?.src;
+   const picture=(alt,max)=>{const img=document.createElement('img');img.alt=alt;img.src=shot??sketchCanvas(strokes,1,max).toDataURL();return img;};
+   if(!m)return picture('Skica '+n,1200);
+   // Crtež studija: slika, naslov i podrijetlo iz AI alata. Podaci iz kojih je nastao ne idu u ispis.
+   const fig=document.createElement('figure'),title='Skica '+n+' · '+(m.ai?.[0].title||(m.kind==='image'?'Slika':Studiji.get(printKey(m))?.title||'Model'));
+   if(shot||printReady(painted(n)))fig.appendChild(picture(title,1900));
+   else{const p=document.createElement('p');// The print from the browser menu cannot wait, so repeating it does not help; the command does.
+    p.textContent='Slika u crtežu nije se učitala pa crteža nema u ovom ispisu.'+(shots?'':' Ispiši naredbom „Ispiši bilješku”.');fig.appendChild(p);}
+   const cap=document.createElement('figcaption');cap.textContent=[title,...new Set(Board.sheetOrigins(strokes).map(Board.originText))].join(' · ');fig.appendChild(cap);
+   return fig;
   };
   for(const fig of [...text.querySelectorAll('[data-fig]')]){
    const n=Number(fig.dataset.fig),img=sketch(n);used.add(n);
@@ -328,15 +339,56 @@ const Ux13=(()=>{
   if(rest.length){const sec=document.createElement('section');const t=document.createElement('h2');t.textContent='Skice';sec.appendChild(t);for(const img of rest)sec.appendChild(img);host.appendChild(sec);}
   return host;
  }
- function printNote(){buildPrint();window.print();}
- on(window,'beforeprint',buildPrint);
+ const printKey=m=>m.kind==='pro10'?m.mode:m.kind;
+ // A sheet shows only its last drawing (Ink.compose), so only that one has to be ready.
+ const painted=n=>Papers.strokes(doc,n).filter(s=>s.media).at(-1)?.media;
+ const printReady=m=>m.kind==='image'?!!Media.image(m):!Ucitavanje.neucitan(printKey(m))&&(m.kind!=='pro10'||Pro10.loaded(m.mode,m.state));
+ // Skripte studija i slike učitavaju se odgođeno, a preglednik na ispis ne čeka: naredba ih najprije učita, pa tek onda ispisuje.
+ let printed=false,preparing=false;
+ // A picture drawn ahead holds only while the strokes of its sheet are the same ones.
+ const fresh=(shots,n,strokes)=>{const q=shots?.get(n);return q&&q.strokes.length===strokes.length&&q.strokes.every((s,i)=>s===strokes[i])?q:null;};
+ const sendPrint=()=>{printed=true;try{window.print();}finally{printed=false;}};
+ async function printNote(){
+  if(preparing)return;preparing=true;
+  const d=doc,started=performance.now(),shots=new Map(),note='Slike se učitavaju…';let keep=0;
+  try{
+   if(Papers.ids(d).map(painted).some(m=>m&&!printReady(m))){
+    // A toast hides itself after a few seconds, the wait can be longer.
+    toast(note,true);keep=setInterval(()=>toast(note,true),2000);
+   }
+   // Sheet by sheet, and drawn at once: the picture cache is small and would drop the first ones of a long note.
+   // A sheet edited while others were waited for is drawn again.
+   for(let pass=0,again=true;again&&pass<3;pass++){
+    again=false;
+    for(const n of Papers.ids(d)){
+     const m=painted(n);if(!m||fresh(shots,n,Papers.strokes(d,n)))continue;
+     again=true;
+     try{
+      if(m.kind==='image')await Media.prepare(m);
+      else{if(Ucitavanje.neucitan(printKey(m)))await Ucitavanje.studio(printKey(m));if(m.kind==='pro10')await Pro10.ready(m.mode,m.state);}
+     }catch{}// buildPrint says which drawing is missing.
+     if(doc!==d)return;
+     const strokes=Papers.strokes(d,n),now=painted(n);
+     shots.set(n,{strokes,src:now&&printReady(now)?sketchCanvas(strokes,1,latestItem(d,n)?1900:1200).toDataURL():undefined});
+    }
+   }
+   if(doc!==d)return;
+   await Promise.allSettled([...buildPrint(shots).querySelectorAll('img')].map(img=>img.decode()));
+   // After a long wait the browser no longer counts the request as the student's own, and may block printing.
+   if(navigator.userActivation?navigator.userActivation.isActive:performance.now()-started<1000)return sendPrint();
+   const box=modal('Ispis je spreman');el('p','Priprema je potrajala pa ispis pokreni gumbom.',box);
+   btn('Ispiši',()=>{close();if(doc!==d)return;if(!$('print13')?.childElementCount)buildPrint(shots);sendPrint();},'primary',box);
+   btn('Odustani',close,'minor',box);
+  }finally{preparing=false;if(keep){clearInterval(keep);if($('toast').textContent===note)$('toast').hidden=true;}}
+ }
+ on(window,'beforeprint',()=>{if(!printed)buildPrint();});
  on(window,'afterprint',()=>$('print13')?.replaceChildren());
 
  // ---------- P-080: prečaci na tipkovnici ----------
  const KEYS=[
-  ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],
+  ['Ctrl+K','Naredbe i pretraga radnji'],['Ctrl+N','Nova bilješka'],['Ctrl+Z','Poništi'],['Ctrl+Shift+Z','Ponovi'],['Ctrl+Shift+H','Marker na označenom tekstu'],['Tab','Sljedeća ćelija tablice'],['Escape pa Tab','Izlaz iz tablice'],
   ['P','Olovka'],['M','Marker'],['E','Gumica'],['[','Tanji potez'],[']','Deblji potez'],
-  ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
+  ['Razmak','Pokreni ili zaustavi reprodukciju'],['Strelice','Pomak kroz reprodukciju'],['Page Up i Page Down','Pomak po stranici PDF-a i na susjednu stranicu'],['Escape','Zatvori dijalog ili vrati se u uređivanje'],['?','Ovaj popis'],
  ];
  function shortcuts(){
   const box=modal('Prečaci na tipkovnici','keys13');
@@ -349,7 +401,7 @@ const Ux13=(()=>{
   const small=tool==='pen';
   const lo=small?1:4,hi={pen:12,marker:48,eraser:68}[tool],step=small?.5:2;
   options.widths[tool]=Math.min(hi,Math.max(lo,Math.round((options.widths[tool]+dir*step)*10)/10));
-  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px');
+  applyTools();toast(toolNames[tool]+' · '+String(options.widths[tool]).replace('.',',')+' px',true);
  }
  on(document,'keydown',e=>{
   const mod=e.ctrlKey||e.metaKey;
@@ -412,7 +464,7 @@ const Ux13=(()=>{
   if(text){
    close();useDoc(studioSheet(null),'text');
    const ed=$('editor');ed.focus();Platno.changed=true;Rich.insertText(ed,text);recordText('paste');
-   toast('Podijeljeni tekst je u novoj bilješci.');
+   toast('Podijeljeni tekst je u novoj bilješci.',true);
   }
  }
  if('launchQueue' in window)launchQueue.setConsumer(async params=>{

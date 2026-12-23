@@ -184,22 +184,25 @@ function editProject11(d=null){
    let touched=false;space.onchange=()=>touched=true;
    course.oninput=()=>{if(!touched)space.value=suggest7(course.value)||'both';};
  }
+ // Postojećem radu upisuju se samo promijenjena polja: ostala su se u međuvremenu mogla promijeniti u drugoj kartici.
+ const start=new Map([name,course,folder,tagsField].map(f=>[f,f.value])),edited=f=>!d||f.value!==start.get(f);
  const error=el('small','',area);error.setAttribute('role','status');
  const submit=()=>{
+   if(!edited(name))name.value=d.name;
    if(!name.value.trim()){error.textContent='Upiši naziv projekta.';name.focus();return;}
    const mode=space?.value;
    if(Ucitavanje.neucitan(mode))return Ucitavanje.studio(mode).then(submit);
    const row=d||studioSheet(Pro10.get(mode)?mode:null);if(name.value.trim()!==row.name)row.name=uniqueTitle(name.value.trim());
-   row.folder11=folder.value.trim();row.course11=course.value.trim();
-   const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(parsed.length)row.tags13=parsed;else delete row.tags13;
+   if(edited(folder))row.folder11=folder.value.trim();if(edited(course))row.course11=course.value.trim();
+   const parsed=typeof parseTags13==='function'?parseTags13(tagsField.value):[];if(!edited(tagsField));else if(parsed.length)row.tags13=parsed;else delete row.tags13;
    if(d){storeDoc(row);project11(row);return;}
    leaveDemo11();desk11.word='';desk11.view='all';close();useDoc(row,mode==='both'?'both':'ink');storeDoc(row);
    if(mode==='board')boardOpen();else if(Pro10.get(mode))openPro10(mode,row);
  };
- btn(d?'Spremi promjene':'Otvori projekt',submit,'primary',area);
+ btn(d?'Spremi promjene':'Otvori projekt',()=>d?Kartice13.whenFree(d,submit):submit(),'primary',area);
  if(d){
-   opt('pin',d.pinned?'Otkvači projekt':'Prikvači projekt','',()=>{d.pinned=!d.pinned;storeDoc(d,false);home11('all');},area);
-   opt('trash','Premjesti u koš','Možeš ga vratiti iz koša.',()=>{if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);if(doc===d)useDoc(sample);home11('all');},area);
+   opt('pin',d.pinned?'Otkvači projekt':'Prikvači projekt','',()=>Kartice13.whenFree(d,()=>{d.pinned=!d.pinned;storeDoc(d,false);home11('all');}),area);
+   opt('trash','Premjesti u koš','Možeš ga vratiti iz koša.',()=>Kartice13.whenFree(d,()=>{if(d===doc)stopConnect();d.trashed=Date.now();storeDoc(d,false);if(doc===d)useDoc(sample);home11('all');}),area);
  }else btn('Upotrijebi predložak zadatka',()=>templates(),'minor',area);
  btn('Odustani',()=>d?project11(d):home11(),'minor',area);name.focus();
 }
@@ -235,10 +238,10 @@ function cover11(host,d,wide=false){
      c.onlostpointercapture=c.onpointerup=c.onpointercancel=e=>{if(drag?.[4]===e.pointerId)drag=null;};
      return;
    }
-   host.appendChild(canvas10(m.mode,m.state,wide?960:600));return;
+   host.appendChild(canvas10(m.mode,m.state,wide?960:600,m.ai));return;
  }
  if(d.board?.length){
-   warmBoard(d.board).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
+   warmBoard(d.board,true).then(()=>{if(host.isConnected)host.appendChild(boardShot(d.board,wide?1000:570));}).catch(()=>{el('span','Platno',host);});return;
  }
  if(d.strokes.length){
    const image=()=>{if(host.isConnected)host.appendChild(sketchCanvas(Papers.strokes(d,Papers.firstWithInk(d)),0,wide?1100:580));};
@@ -367,6 +370,12 @@ function home11(page=desk11.view,filter=desk11.filter){
      hb11(row,'Odaberi studio','studios',studios,'quiet11');
      Bilj13.offerTransfer(none);
    }
+   const found=term.length>2?ALATI11.filter(a=>Versions.fold(a.words).split(' ').some(w=>w.startsWith(term))||Versions.fold(a.name).includes(term)):[];
+   if(found.length){
+     const box=el('section','',container,'alati11');el('h3','Alati',box);
+     for(const a of found){const b=hb11(box,a.name,'studios',a.open,'quiet11'),t=el('small',a.about,b);t.className='alat11';}
+     if(!rows.length)return;
+   }
    if(!term&&rows.length&&(view==='examples'||view==='all')){
      feature11(container,rows[0]);
    }
@@ -423,6 +432,11 @@ function home11(page=desk11.view,filter=desk11.filter){
  find.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();find.value='';desk11.word='';populate();}};
  rebuild();
 }
+// Parts of studios that a name of a project does not mention, found by the search on the start page
+const ALATI11=[{name:'Gdje sam pogriješio?',about:'Matematika: provjera tvog postupka redak po redak',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak matematika',
+ open:()=>startPro10('math',{label:'Gdje sam pogriješio?',edit:s=>{s.racun.tab=2;s.racun.steps={kind:1,task:'',given:'',lines:['']};}})},
+ {name:'Gdje sam pogriješio? Statika',about:'Statika nosača: provjera tvog računa za gredu ili okvir',words:'pogrešio pogriješio pogreška greška postupak postupka moj provjera provjeri korak koraci zadatak statika nosač nosača greda grede reakcije',
+ open:()=>startPro10('beams',{label:'Gdje sam pogriješio?',edit:s=>{s.show=0;s.blind=true;s.steps=[''];}})}];
 function project11(d=doc){
  if(!d||d===sample)return home11('all');
  const root=modal('Projekt','project11'),path=el('div','',root,'hPath11');

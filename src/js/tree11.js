@@ -144,6 +144,7 @@ function tree11(d=doc,mode=''){
    if(main.getBoundingClientRect?.().top<0)main.scrollIntoView({block:'start'});
  }
  function fav(p){
+   if(Kartice13.refuse(...list))return;
    for(const changed of Tree11.preferred(list,p))if(!changed.demo11)storeDoc(changed,false);
    for(const fn of nodeViews)fn();
    for(const b of main.querySelectorAll('[data-tr-fav]')){
@@ -232,7 +233,7 @@ function tree11(d=doc,mode=''){
       if(!strokes.length)return blank(view,'Bez skice');
       const last=strokes.at(-1)?.media;
       if(last?.kind==='pro10'&&strokes.every(s=>s.media?.kind==='pro10')){
-        if(view.isConnected&&!(compact&&smallModel(view,last.mode,last.state)))art(view,canvas10(last.mode,last.state,1150));return;
+        if(view.isConnected&&!(compact&&smallModel(view,last.mode,last.state)))art(view,canvas10(last.mode,last.state,1150,last.ai));return;
       }
       await Media.load({strokes});if(view.isConnected)art(view,sketchCanvas(strokes,0,1150));return;
     }
@@ -391,7 +392,7 @@ function tree11(d=doc,mode=''){
        setParent11(draft,source,old?r.at:Date.now(),old?'Korak '+pos+' · '+ProjectReplay11.label(r):'Cijeli rad');
        storeDoc(draft);
        tree11(draft,{part:current});
-       toast('Nova je varijanta u portfelju.');
+       toast('Nova je varijanta u portfelju.',true);
      }catch{
        if(!create.isConnected)return;
        for(const e of busy)e.disabled=false;render();

@@ -86,7 +86,7 @@ function applyTools(){
  }
  document.documentElement.style.setProperty('--selectedInk',pigment||colors()[options.colors.pen]);
  document.documentElement.style.setProperty('--markInk',colors()[options.colors.marker]);
- $('width').title=toolNames[S.tool]+' · '+options.widths[S.tool]+' px';
+ $('width').title=toolNames[S.tool]+' · '+String(options.widths[S.tool]).replace('.',',')+' px';
  $('speed').firstChild.textContent=speedLabel(S.rate);
  $('speed').setAttribute('aria-label','Brzina reprodukcije '+speedLabel(S.rate));
  $('loop').setAttribute('aria-pressed',String(S.repeat));
@@ -145,6 +145,7 @@ function useScale(id){
  else if(!S.doc.studio&&S.doc.edits?.[0]?.kind==='example'&&id===1&&Papers.strokes(S.doc,1).length<=sample.strokes.length)S.scale=Math.min(S.scale,S.width*.84/820);
  S.offset=isSample?(small?-9:-Math.min(32,S.height*.06)):0;
  if(kept?.doc===S.doc&&kept.id===id)S.sheetView={k:kept.k,x:kept.x*S.scale,y:kept.y*S.scale};
+ Stranice.smjesti(id);// PDF stranica otvara se po širini (P-081)
  $('tip').style.top=Math.min(S.height-40,S.height/2+S.offset+S.scale*112+Math.min(38,S.height*.09))+'px';
  prepare(ctx);prepare(live);showGrid();
 }
@@ -162,10 +163,15 @@ function render(reset=false,writing=true){
  if(reset||(S.completed>0&&(!parts[S.completed-1]||t<parts[S.completed-1].end))){clear(ctx);S.completed=marks?marks.restore(ctx,parts,t):0;}
  else if(marks)S.completed=marks.ahead(ctx,parts,t,S.completed);
  const began=performance.now();
+ // Ink.compose shows only the last drawing of a sheet, so the ones it replaces by time t need not be painted. A step with a
+ // picture inside it (own photo, plot) is still painted: that is what loads the picture before the replay or an export
+ // of an earlier step asks for it.
+ let last=-1;
+ for(let i=parts.length-1;i>=0;i--)if(parts[i].end<=t&&parts[i].s.media&&!Media.page(parts[i].s)){last=i;break;}
  while(S.completed<parts.length&&parts[S.completed].end<=t){
    const s=parts[S.completed++].s;
    if(Media.page(s))continue;// sliku stranice prikazuje Stranice.podloga() ispod platna
-   if(s.media){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}
+   if(s.media){if(S.completed>last||Media.picture(s.media)){clear(ctx);Ink.compose(ctx,parts.slice(0,S.completed).map(p=>p.s),colors());}}
    else{Ink.paint(ctx,s,colors());if(marks)marks.after(ctx,parts,S.completed);}
    // Dugo crtanje razbija se po okvirima: ostatak se dovršava u sljedećem rAF-u.
    if(marks&&S.completed%32===0)Snimke13.flush(ctx);
@@ -288,7 +294,7 @@ $('play').onclick=$('try').onclick=play;
 $('back').onclick=()=>{pause();seekTo(0);};
 $('next').onclick=()=>{pause();seekTo(S.timeline.end);};
 $('resume').onclick=toEdit;
-$('loop').onclick=()=>{S.repeat=!S.repeat;applyTools();toast(S.repeat?'Ponavljanje uključeno':'Ponavljanje isključeno');};
+$('loop').onclick=()=>{S.repeat=!S.repeat;applyTools();toast(S.repeat?'Ponavljanje uključeno':'Ponavljanje isključeno',true);};
 $('seek').onpointerdown=()=>{S.seekPointer=true;S.wasPlaying=S.playing;pause();};
 $('seek').oninput=e=>{if(S.playing)pause();seekTo(Number(e.target.value));};
 for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,()=>{
@@ -322,7 +328,7 @@ function remember(){
  try{localStorage.setItem(session,S.doc===sample?'sample':S.doc.id);}catch{}
 }
 function storeDoc(d=S.doc,stamp=true){
- if(d===sample)return;
+ if(d===sample||Kartice13.refuse(d))return;
  if(!docs.has(d.id)&&[...docs.values()].some(note=>note.name===d.name))d.name=uniqueTitle(d.name);
  if(stamp){d.last=Date.now();mirrorChange(d);if(typeof syncChanged11==='function')syncChanged11(d);}docs.set(d.id,d);if(d===S.doc&&!d.trashed)remember();
  pending.set(d.id,Symbol());commit8(d);

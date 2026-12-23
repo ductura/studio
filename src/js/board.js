@@ -53,6 +53,16 @@ const Board=(()=>{
    for(const s of strokes)for(const o of s.media?.ai||[])if(!map.get(o.id)?.prompt)map.set(o.id,o);
    return [...map.values()];
  }
+ // Zapisi iz prikaza studija nose upit samo na prvom koraku; ovdje im se vraća iz platna ili skica istog rada.
+ function fill(d,list){
+   if(!list?.length)return null;
+   const board=promptMap(d.board);
+   return list.map(o=>{
+     if(o.prompt)return o;
+     const row=board.has(o.id)&&o.title?null:(d.strokes||[]).flatMap(s=>s.media?.ai||[]).find(q=>q.id===o.id&&q.prompt),prompt=row?.prompt||board.get(o.id),title=o.title||row?.title;
+     return {...o,...(prompt?{prompt}:{}),...(title?{title}:{})};
+   });
+ }
  // Slika smije nositi najviše 40 zapisa (Media.validate); višak se spaja u zadnji.
  const fit=list=>list.length>40?[...list.slice(0,39),mergeOrigin(list.slice(39),list[39].id)]:list;
  // Upiti za AI alat u cijelom radu, i oni uz crteže koji su poslije uklonjeni: idu u svaku punu kopiju.
@@ -109,6 +119,9 @@ const Board=(()=>{
    if(e.op==='drop')return {id:e.id,op:'add',item:old};
    return {id:e.id,op:'move',item:{x:old.x,y:old.y,k:old.k,r:old.r}};
  }
+ // A picture that may be read: PNG as always, or JPEG with its signature (FF D8 FF is "/9j/" in base64).
+ // Nothing writes JPEG yet; readers come first, so that a later release can.
+ const RASTER=/^data:image\/(png;base64,[A-Za-z0-9+/]+=*|jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*)$/;
  function check(list){
    if(!Array.isArray(list)||list.length>50000)throw Error('board');
    for(const e of list){
@@ -127,7 +140,7 @@ const Board=(()=>{
      if(p.link!==undefined&&(p.kind!=='line'||![p.link?.from,p.link?.to].every(t=>typeof t==='string'&&t.length<=120)||![p.link.a,p.link.b].every(q=>Array.isArray(q)&&q.length===6&&q.every(Number.isFinite))))throw Error('link');
      if(p.label!==undefined&&(p.kind!=='line'||typeof p.label!=='string'||p.label.length>60||!Array.isArray(p.at)||p.at.length!==2||!p.at.every(Number.isFinite)))throw Error('label');
      if(p.src!==undefined&&!['image','studio'].includes(p.kind))throw Error('src');
-     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.src))throw Error('png');}
+     if(p.kind==='image'||p.kind==='studio'){if(typeof p.src!=='string'||p.src.length>16000000||!RASTER.test(p.src))throw Error('png');}
      if(p.kind==='text'&&(typeof p.text!=='string'||p.text.length>2000))throw Error('message');
      if(p.kind==='line'&&(!Array.isArray(p.points)||!p.points.length||p.points.length>120000||!p.points.every(q=>Array.isArray(q)&&q.length>=2&&q.every(Number.isFinite))))throw Error('points');
    }
@@ -207,13 +220,17 @@ const Board=(()=>{
    const fit=bounds(new Map([...first.values(),...second.values()].map((item,i)=>[i,item])));
    return {first,second,fit};
  }
- return {linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
+ return {RASTER,linked,origin,originText,origins,notes,promptOf,promptMap,toolName,sheetOrigins,fit,mergeOrigin,withPrompt,fill,prompts,tell,visible,inverse,hit,bounds,check,pen,history,around,formula,place,split};
 })();
 if(typeof module!=='undefined')module.exports=Board;
 const imageCache7=new Map();
-async function warmBoard(list){
+// Pictures that could not be decoded; only a view shows their place, everything else is told.
+const brokenPictures=new Set();
+async function warmBoard(list,view=false){
  for(const e of list)if(e.op==='add'&&['image','studio'].includes(e.item?.kind)&&e.item.src&&!imageCache7.has(e.item.src)){
-   const img=new Image();img.src=e.item.src;await img.decode();if(img.width>2400||img.height>2400)throw Error('image');
+   const img=new Image();img.src=e.item.src;
+   try{await img.decode();if(img.width>2400||img.height>2400)throw Error('image');}
+   catch(error){if(!view)throw error;brokenPictures.add(e.item.src);continue;}
    if(imageCache7.size>150){const current=new Set(list.map(e=>e.item?.src));for(const key of imageCache7.keys())if(!current.has(key))imageCache7.delete(key);}
    imageCache7.set(e.item.src,img);
  }
@@ -240,6 +257,10 @@ function drawBoard(c,items,focus,zoom,partial=null){
        c.fillStyle='#f1eee8';c.fillText(p.label,p.at[0],p.at[1]);
      }
    }else if(imageCache7.has(p.src))c.drawImage(imageCache7.get(p.src),x,y,p.w,p.h);
+   else if(brokenPictures.has(p.src)){
+     c.fillStyle='#2a2d30';c.fillRect(x,y,p.w,p.h);c.fillStyle='#c9c4b8';c.textAlign='center';c.textBaseline='middle';
+     c.font=Math.max(12,Math.min(24,p.w/14))+'px Georgia, serif';c.fillText('Slika se ne može prikazati',0,0,p.w-10);
+   }
    if(focus===id){
      c.lineWidth=1.5/(p.k*zoom);c.strokeStyle='#e3c18b';c.strokeRect(x-4,y-4,p.w+8,p.h+8);
      c.fillStyle='#ffdc99';for(const a of [-1,1])for(const b of [-1,1]){c.beginPath();c.arc(a*(x-4),b*(y-4),4/(p.k*zoom),0,Math.PI*2);c.fill();}
@@ -305,11 +326,11 @@ function sampleBoard(){
  return d;
 }
 // The preview is frozen for replay. A second edit creates a new board event.
-async function addProBoard10(d,canvas,mode,state,boardId=''){
+async function addProBoard10(d,canvas,mode,state,boardId='',told=null){
  const log=d.board||[],live=Board.visible(log),old=live.get(boardId);
  if(!Pro10.valid(mode,state))throw Error('studio');
  const pos=old||Board.place(live);
- const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:{})};
+ const item={...boardItem(canvas,pos.x,pos.y,old?.w||480),k:old?.k||1,r:old?.r||0,pro:{mode,state:structuredClone(state)},...(old?.ai?{ai:old.ai}:told?.length?{ai:told.length>1?Board.mergeOrigin(told,told[0].id):told[0]}:{})};
  const id=old?boardId:crypto.randomUUID?.()||String(Math.random());
  const entry={id,op:'add',at:Date.now(),item,...(old?{history:'edit'}:{})};
  Board.check([entry]);

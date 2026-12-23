@@ -60,6 +60,10 @@ SQLite radi u istom, jednako zaštićenom radniku. Baza se gradi iznova pri svak
 
 ## Python
 
+### Python i Safari
+
+U WebKitu (Safari, svi preglednici i instalirana aplikacija na iPhoneu i iPadu) Python se zasad ne nudi: nema preuzimanja dodatka ni pokretanja, piše zašto, a datoteka se i dalje uređuje i sprema. JavaScript i SQL rade kao i prije. Razlog: WebKit je u CI-ju više puta izgubio stranicu dok je Python radio, a jednom je sam prekinuo Pyodide. Događa li se to na stvarnom Safariju, nije provjereno na uređaju. Sklopka je `PYTHON_U_WEBKITU` u `src/js/py-dodaci.js`; `test/e2e/python.mjs` i `pokretanje.mjs` je podižu pa se Python u WebKitu i dalje provjerava. Dok je sklopka `false`, `python.mjs` se u WebKitu vrti noću (`e2e-sporo.yml`), a ne na PR-u (`scripts/e2e.mjs`).
+
 `src/js/py-python.js` priprema Pyodide u istom zaštićenom radniku. Zato nema `micropip`-a, `pyodide.http` ne radi, a `js` iz Pythona vidi samo ono što vidi i JavaScript učenika. `fetch` koji Pyodide traži zamijenjen je čitanjem datoteka dodatka iz memorije.
 
 - **Jedna skripta bez importa.** Pyodide se isporučuje kao ES modul, a `import()` u radniku ne smije postojati. Datoteke Pyodidea (MPL 2.0) objavljuju se i spremaju nepromijenjene, svaka sa svojim SHA-256. Tek pri pokretanju `PyPython.skripta` u tekstu radnika od njih složi jednu skriptu i svaki `import()` pretvori u pogrešku.

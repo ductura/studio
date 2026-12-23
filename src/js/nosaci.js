@@ -17,7 +17,7 @@
 // Method: a rank check of the equilibrium matrix decides whether the structure is a mechanism and how many times it is
 // indeterminate (geometry only, independent of stiffness). Then the displacement method (Euler-Bernoulli, small
 // displacements, no shear deformation) gives end forces, and every diagram is an exact piecewise polynomial.
-const Nosaci=(()=>{
+const NosaciCore=()=>{
 const LIMIT={nodes:40,members:60,loads:60,coord:500,force:1e6};
 const fin=(x,a,b)=>typeof x==='number'&&Number.isFinite(x)&&x>=a&&x<=b;
 const int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
@@ -309,5 +309,5 @@ function split(s,i,d){
  return out;
 }
 return {LIMIT,valid,solve,split,at,extremes,value,roots,length,letter,cis,prepare,linear};
-})();
+},Nosaci=NosaciCore();
 if(typeof module!=='undefined')module.exports=Nosaci;

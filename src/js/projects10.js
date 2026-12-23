@@ -27,7 +27,7 @@ function triple10(d,rows){
    for(const [i,s] of choices.entries())el('option',s.name,sel).value=i;
    const content=el('div','',col,'triInside10'),actions=el('div','',col,'proButtons10');
    btn('Otvori',()=>{const p=selected[k];close();useDoc(p);if(p.board?.length)boardOpen();},'',actions);
-   const prefer=btn('Odaberi',()=>{const f=selected[k];for(const s of selected){s.preferred10=s===f;storeDoc(s,false);}refresh.forEach(fn=>fn());},'',actions);
+   const prefer=btn('Odaberi',()=>{if(Kartice13.refuse(...selected))return;const f=selected[k];for(const s of selected){s.preferred10=s===f;storeDoc(s,false);}refresh.forEach(fn=>fn());},'',actions);
    let turn=0;
    refresh.push(async()=>{
      const step=++turn,p=selected[k];sel.value=choices.indexOf(p);content.replaceChildren();
@@ -53,7 +53,7 @@ function roadmap10(){
  };
  row('Crtanje','Beskonačno platno','Prstima pomakni i povećaj prikaz. Rotiraj i spoji tekst, rukopis, fotografije, formule i modele.',[['Otvori platno',()=>boardOpen(true)]]);
  row('Povijest','Reprodukcija i varijante','Istraži zapise pojedinog objekta, četiri trake, brisanje, poništavanje, oznake i usporedbu. U portfelju usporedi tri varijante.',[['Tragovi',()=>boardOpen(true,true)],['Portfelj',portfolio]]);
- for(const [group,title,keys] of [['Studiji','Specijalizirani alati',['tech','arch','art','circuit','beams','music','graphic']],['Studiji','Dodatni studiji',['math','code','cinema','fashion','anatomy','economy','stats']]]){
+ for(const [group,title,keys] of [['Studiji','Specijalizirani alati',['tech','arch','art','circuit','beams','music','graphic']],['Studiji','Dodatni studiji',['math','code','cinema','fashion','anatomy','economy','stats','diagrams','forms','calc']]]){
    row(group,title,'Otvori ogledni projekt, promijeni parametre i reproduciraj promjene.',keys.map(key=>[name10(key),()=>startPro10(key)]));
  }
  row('Fakultet','Dorada uz komentar','Na izvornoj fazi dodaj oznake, promijeni tekst i spremi novo izdanje. Potezi ostaju u privatnoj povijesti.',[['Isprobaj doradu',example10],['Mentorstvo',mentorIntro9.bind(null,doc)]]);

@@ -1,10 +1,10 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 20. 12. 2026. (nakon vala 2 i prvih koraka vala „Platno”, #120 do #129). Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 22. 12. 2026. Tablica u nastavku opisuje PR-ove do #129; što je spojeno poslije i što je zaustavljeno piše u [NASTAVAK.md](NASTAVAK.md), odjeljak 1. Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
 
 ## Što je Studio
 
-Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 12 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
+Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 17 specijaliziranih studija. Sve se sprema na studentovu uređaju, bez prijave i poslužitelja. S glavnom Ducturom spaja se samo kad student izveze paket `.ductura` i uveze ga u svoj rad.
 
 ## Što je gotovo
 
@@ -36,6 +36,8 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 - Uvoz u Ducturu: ručno datotekom i gumb „Pošalji u Ducturu” s AAI prijavom (paket 3b), samo na klik.
 - Praćenje rada u drugim programima samo kroz dodatke unutar programa (Office, Canva, Google) i lokalni MCP za AI alate (zapisi „prijavio alat”). Nikad tipkovnica ni zaslon.
 - Povijest u paketu za Ducturu za sada nosi samo vremena i otiske koraka, bez sadržaja izmjena.
+- Stručni obrasci ostaju kako su izrađeni, a primjeri se zadano ispisuju s oznakom „Izmišljeni primjer” (22. 12. 2026.).
+- Prvo ostatak Ducture, a novi rad na Studiju tek kad cijela aplikacija stoji (22. 12. 2026.).
 - Agenti na Sonnetu ili Haikuu gdje je moguće; Opus za spajanje i provjeru.
 
 ## Otvorene odluke za vlasnika
@@ -50,12 +52,14 @@ Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vreme
 
 ## Sljedeći koraci, redom
 
+Od 22. 12. 2026. dovršava se samo započeto, a novi rad na Studiju čeka da glavna Ductura bude gotova. Redoslijed nastavka je u [NASTAVAK.md](NASTAVAK.md) i ima prednost pred popisom u nastavku.
+
 1. Ručna provjera na uređajima po `docs/PROVJERA-UREDAJI.md` (iPad s Apple Pencilom, iPhone, Android tablet, prijenos između uređaja, Excel CSV, zvuk na iOS-u). Novo uz val 2: prijelomi P-031 na iPadu (Split View, Stage Manager; zapisati model i inačicu iOS-a) i oblikovanje teksta bez `execCommand` (P-054) na iOS Safariju i Androidu, uključujući IME. Uz to virtualna tipkovnica u dijalozima (P-032) na iOS-u i Androidu. Nakon K6 (#133, `studio.js` kao paket) provjera olovke i reprodukcije na iPadu s Apple Pencilom (koraci 1 do 10 za iPad) još nije napravljena jer uređaj nije bio dostupan; K6 je spojen uz zelene automatske provjere, a revert #133 vraća klasični `studio.js`.
 2. Nastavak vala 2, jedan PR po koraku, uz `npm run snimci` za promjene izgleda:
    - P-048 i P-052: `studio.js` i `notebook.js` ne mogu u module dok stanje platna nije izričit objekt (druge skripte dodjeljuju `db`, `changed`, `tool`, `redo` ...; vidi „Nisu preseljeni” u `docs/MODULI.md`). Plan vala „Platno” je u `docs/PLAN-PLATNO.md` (#109): koraci K1 do K17 kao mali PR-ovi; pitanja 1 do 3 iz §7.1 odlučena su 20. 12. 2026. (vlasnik ih je prepustio Claudeu; odluke su zapisane u §7.1). K1 do K6 su spojeni (#120, #123, #125, #127, #131, #133; K6: `studio.js` je paket `js/platno.mjs`, most `platno/most.js`), sljedeći su K7 i K8 (`studio.js` i `notebook.js` kao paketi, stanje prikaza u `S`). `boardOpen` je već lijen (#118). `paket12.js` čeka odluku o ugovoru s Connectom,
    - P-017, nastavak: tree11, replay11, recovery11, labs, desk, studies i `boardOpen` su odgođeni (početni JS 322 KB po mjerenju iz #118, cilj 250 KB, mjeri se nakon valova Ljuska i Dijeljenje); ostatak (`studio`, `home11`, `notebook`, `ux13`, `paket12`) čeka module iz P-048; izmjeriti DCL uz 4x usporen CPU na referentnom računalu,
    - P-050 je u praksi gotov: `test/css.test.mjs` čuva da nema nadjačavanja istog svojstva istog selektora u dva pravila i da `!important` ima samo na popisu iznimki. Stanje je 27 `!important` (13 u ispisu i uz smanjeno kretanje, 1 za `[hidden]` i 13 obrazloženih iznimki), pa je prihvat „samo `[hidden]` i smanjeno kretanje” zamijenjen tim popisom,
-   - e2e u CI-ju: spori testovi (`csp`, `rasporedi`, `podaci`) nisu u `ci.yml`; vrte se u zasebnom workflowu `.github/workflows/e2e-sporo.yml` svake noći u 02:17 UTC i ručno (`workflow_dispatch`), ne na PR-ovima, s ograničenjem 30 min (`npm run test:e2e` pokriva brze datoteke, posao ima ograničenje 25 min).
+   - e2e u CI-ju: spori testovi (`csp`, `rasporedi`, `podaci`) i `python.mjs` u WebKitu (dok je Python ondje isključen) nisu u `ci.yml`; vrte se u zasebnom workflowu `.github/workflows/e2e-sporo.yml` svake noći u 02:17 UTC i ručno (`workflow_dispatch`), ne na PR-ovima, s ograničenjem 30 min (`npm run test:e2e` pokriva brze datoteke, posao ima ograničenje 25 min).
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
 4. Preostali zadaci: ostatak P-003 (90 mjesta s `innerHTML`, `insertAdjacentHTML` i `outerHTML` prepisati na sigurnu gradnju, zatim upozorenje lintera u pogrešku; Trusted Types), P-061 (preostaju prijelazne pojave, ovisni izvori i stvarna žaruljica; AC analiza je gotova, #124). P-058 i P-075 su gotovi (#122, #126).
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
@@ -81,6 +85,7 @@ npm run snimci -- --snimi <mapa>   # vizualne snimke; --usporedi <A> <B>
 - Nova JS ili CSS datoteka mora u `src/index.html` i u popis u `src/sw.js` (test to provjerava). `pwa12.js` je zadnja skripta; skripte podataka (`snimke13`, `kartice13`, `bilj13`) moraju biti prije `notebook.js`; `studiji.js` (registar studija) ide odmah nakon `js/main.js`, prije `labs.js`. Pogreške, format, pohranu, migracije i radnika (`src/js/podaci/`, ES moduli) build sklapa u `js/main.js`, koja je PRVA skripta (sinkrona, klasična, ne `type="module"`), pa vrijede prije svega ostalog; imena na `globalThis` postavlja jedino `src/js/podaci/most.js` (docs/MODULI.md). Nova datoteka modula ne ide u `index.html` ni `sw.js`, nego u import iz `main.mjs`. Skripte studija, obrane i mentorstva, veze s uređajima i sinkronizacije, pregleda izbora i izvoza paketa nisu u `<script>` redcima nego u popisu skupina `#skupine17` u `index.html`: učitava ih `src/js/ucitavanje.js` pri prvom otvaranju (P-017); `ucitavanje.js` ide odmah iza `js/main.js`. Ljuska ih zove samo kroz imena iz `GLOBALI` (zamjena učita skupinu pa pozove pravu funkciju); test `test/ucitavanje.test.mjs` ne dopušta novo takvo ime bez zamjene. Zapis rada koji koristi studio, obranu ili mentorstvo mora proći `Ucitavanje.zaDokument(d)` prije `Papers.validate` ili `Ink.validate`.
 - Kod nema mrežnih poziva (test P-084 u `test/sigurnost.test.mjs`). Jedina iznimka je jedan `fetch` u `visualarts10.js`: čita vlastitu datoteku fonta s adrese aplikacije (CSP `connect-src 'self'`) da bi je ugradio u izvezeni SVG (P-063, #112). Novi mrežni poziv ne dodavati.
 - CSP: bez inline skripti i `on*` atributa. Samostalni HTML dobiva hashove skripti u buildu; `worker-src blob:` je potreban za uvoz u Workeru.
+- Rad otvoren u drugoj kartici ovdje je zamrznut (`kartice13.js`; isti objekt, neupisiva polja, osvježava se na mjestu pa se u `docs` nikad ne zamjenjuje novim): svako pisanje u objekt rada baca `TypeError`, koji postaje poruka „Rad je otvoren u drugoj kartici”. Zato kod koji rad samo prikazuje ne smije pisati u njega (provjera: `Kartice13.frozen(d)`), a ulaz koji prije izmjene mijenja zaslon prvo zove `Kartice13.refuse(d)`. Test: `test/e2e/samo-citanje.mjs`.
 - Tekstovi sučelja prate `docs/RJECNIK.md` (npr. „Izvezi”, ne „Preuzmi”); test to provjerava, a `test/e2e/regresija.mjs` traži gumbe po tekstu.
 - Baza `ductura.skice.v1` je verzija 3. Migracije idu kroz `migracije13.js`; izvorni zapis se ne briše dok nova verzija nije potvrđena.
 - U tekstovima sučelja i dokumentaciji nema dugih crtica.

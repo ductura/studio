@@ -361,6 +361,7 @@
 .izRow12:has(input:checked){color:#f1e3c4}
 .izFoot12{display:grid;gap:6px}
 .izHint12{color:var(--c-b9bec0);line-height:1.5;padding-left:36px}
+.hid10{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
 #contents .izPromise12{margin:4px 0 0;font-size:15px;line-height:1.5;color:var(--c-e3c891)}
 .izStatus12{color:var(--c-b9bec0);min-height:1.4em;line-height:1.45}
 .izPreview12{display:grid;gap:8px;background:var(--c-111314);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
@@ -384,3 +385,51 @@
 [data-page=privatnost12] .priv12Actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 [data-page=privatnost12] label{display:grid;gap:6px;margin:12px 0}
 [data-page=privatnost12] label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+/* ==== zvuk (P-089) ==== */
+/* Traka snimanja stoji iznad zaglavlja, a u otvorenom prozoru na njegovu vrhu. Player zamjenjuje traku povijesti dok se sluša. */
+#zvuk{font-size:14px;min-height:34px;gap:6px;padding:0 10px}
+#zvuk .ic{width:18px}
+#zvukTraka{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:2px 12px;background:#3a1d1b;color:var(--c-fbfaf6);font-size:14px}
+#zvukTraka i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c-ff867c)}
+#zvukTraka[data-phase=snima] i{animation:zvukDot 1.6s infinite}
+#zvukTraka:is([data-phase=stanka],[data-phase=trazi],[data-phase=mir]){background:#2b2618}
+#zvukTraka:is([data-phase=stanka],[data-phase=trazi],[data-phase=mir]) i{background:none;border:2px solid var(--gold)}
+#zvukTraka>span:not(.srOnly13){min-width:0;flex:0 1 auto;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#zvukTraka time{font-variant-numeric:tabular-nums;font-weight:700}
+#zvukTraka div{display:flex;gap:6px;margin-left:auto;flex:none}
+#zvukTraka button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;background:var(--white-14);font-size:14px}
+#zvukTraka .stop{background:var(--c-f79e94);color:var(--c-31100d);font-weight:700}
+dialog>#zvukTraka{position:sticky;top:0;z-index:20;margin:0 0 10px;border-radius:12px}
+/* Početni zaslon je visok točno kao prozor: traka mu skraćuje sadržaj umjesto da mu odreže dno. */
+#dialog[data-page=home11][open]:has(>#zvukTraka){display:flex;flex-direction:column}
+#dialog[data-page=home11]>#zvukTraka{margin:0;border-radius:0}
+#dialog[data-page=home11]:has(>#zvukTraka) #contents{flex:1;min-height:0}
+@keyframes zvukDot{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){#zvukTraka[data-phase=snima] i{animation:none}}
+.zvukPopis{display:grid;gap:10px}
+.zvukPopis:empty{display:none}
+.zvukVrh{display:grid;gap:8px}
+#contents .zvukRed .group{flex-wrap:wrap;gap:8px}
+#contents .zvukRed .group button{min-height:44px;border-radius:10px;background:var(--white-11);font-size:14px}
+#contents .zvukRed .group small{flex-basis:100%}
+#contents .zvukRed .group .warn{background:var(--c-f79e94);color:var(--c-31100d)}
+#zvukPlayer{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px var(--margin);border-top:1px solid var(--border);background:var(--base)}
+body.zvukSlusa footer#player{display:none}
+.zvukStaza{position:relative;flex:1 1 160px;min-width:120px}
+#zvukPlayer input[type=range]{display:block;width:100%;height:44px;margin:0;accent-color:var(--gold)}
+.zvukOznake{position:absolute;inset:auto 8px 4px;height:6px;pointer-events:none}
+.zvukOznake i{position:absolute;width:2px;height:6px;border-radius:1px;background:var(--gold);opacity:.75}
+body.zvukSlusa :is(#format,#undoText,#redoText){opacity:.35}
+.zvukTekst{position:absolute;left:0;top:0;pointer-events:none}
+.zvukTekst i{position:absolute;border-radius:4px;background:var(--gold);opacity:.3}
+.zvukPotezi{position:absolute;left:0;top:0;pointer-events:none}
+.zvukSkok{min-width:0;max-width:100%}
+.zvukSkok .zvukSada{display:block;min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.zvukTipke{display:flex;gap:4px;align-items:center}
+.zvukTipke button{min-height:44px;min-width:44px;justify-content:center;font-size:14px;font-variant-numeric:tabular-nums}
+.zvukTipke .zvukPlay{border-radius:50%;background:var(--gold);color:#19150e}
+.zvukVrijeme{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+#zvukPlayer small{flex-basis:100%;font-size:13px;color:var(--c-e1c592)}
+#zvukPlayer small:empty{display:none}
+@media(max-width:735px){#zvuk{padding:0 5px;min-width:35px}#zvuk span{display:none}#zvukPlayer{padding:4px 12px}}
+@media(max-width:380px){#zvukTraka{padding:2px 8px;gap:6px}#zvukTraka button{padding:0 8px}}

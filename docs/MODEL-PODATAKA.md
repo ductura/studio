@@ -10,10 +10,12 @@ Granice su one koje kôd stvarno provjerava pri uvozu i otvaranju. Zapis koji ih
 | --- | --- | --- |
 | IndexedDB `ductura.skice.v1`, verzija 2 | skladište `pages`, ključ `id` | jedan projekt po retku, spremljen kroz `Compact11.pack` |
 | IndexedDB `ductura.skice.v1.recovery.v11` | skladišta `list`, `data`, `removed` | kontrolne kopije projekata (odjeljak 9) |
+| IndexedDB `ductura.skice.v1.zvuk`, verzija 1 | skladišta `snimke`, `dijelovi`, `komadi` | zvuk uz bilješke (odjeljak 9.1); u zapisu projekta nema traga o njemu |
 | localStorage `ductura.skice.v1` | id zadnjeg otvorenog projekta ili `sample` | nastavak rada |
 | localStorage `ductura.skice.v1.settings` | `{grid, light, shorten, input}` | postavke papira i unosa |
 | localStorage `ductura.skice.v1.view.<id>` | `text`, `ink` ili `both` | prikaz po projektu |
 | localStorage `ductura.skice.v1.sheet.<id>` | broj skice | zadnja otvorena skica |
+| localStorage `ductura.skice.v1.zvuk` | `1` | na uređaju je snimano, pa ljuska provjerava prekinute snimke; ako nedostaje, pri pokretanju se vraća kad baza zvuka postoji |
 | localStorage `ductura.skice.v1.traka14` | `1` | uputa o Safarijevoj traci na iPhoneu već je viđena |
 | localStorage `ductura.skice.v1.dirs11` | popis naziva mapa | prazne mape |
 | localStorage `req7.<id>` | zahtjev nastavnika | zahtjev za potpunu reprodukciju |
@@ -33,7 +35,7 @@ Projekt je jedan objekt. Obavezna polja ima svaki, ostala se pojavljuju samo kad
 | `edits` | niz izmjena | da | povijest tipkanja (odjeljak 4); najviše 250.000 |
 | `strokes` | niz poteza | da | potezi na skicama (odjeljak 3); najviše 50.000, ukupno najviše 1.200.000 točaka |
 | `last` | broj (ms) | ne | zadnja izmjena, lokalno |
-| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams` |
+| `studio` | niz | da | `tech`, `arch`, `art` ili jedan od studija s medijem: `circuit`, `music`, `graphic`, `math`, `code`, `cinema`, `fashion`, `anatomy`, `economy`, `stats`, `beams`, `diagrams`, `forms`, `calc` |
 | `ratio` | broj | da | mjerilo crteža: 20, 50, 100 ili 200 |
 | `pages` | niz brojeva | da | brojevi skica, svaki cijeli broj od 1 do 999.999 |
 | `board` | niz događaja | da | platno (odjeljak 5); najviše 50.000 |
@@ -118,6 +120,17 @@ Primjer faze glazbe:
 
 `body` je HTML iz zatvorenog rječnika: `p div h1 h2 h3 b i u strong em ul ol li blockquote br` i oznaka slike `<span data-fig="N" contenteditable="false">&#8203;</span>` (N od 1 do 999.999, upućuje na skicu). Sve ostalo (skripte, slike, atributi, poveznice) odbija `Draft.safe`.
 
+Od P-088 rječnik ima i tri oznake s imenom iz zatvorenog popisa (`Draft.INKS`, `Draft.MARKERS`, `Draft.BOXES`); boja se nikad ne sprema kao CSS:
+
+| Oznaka | Imena |
+| --- | --- |
+| `<span data-ink="…">` boja teksta | `red`, `orange`, `green`, `blue`, `purple` |
+| `<mark data-mark="…">` marker | `yellow`, `green`, `blue`, `pink`, `orange` |
+| `<div data-box="…">` okvir, samo na vrhu bilješke, sadrži cijele odlomke | `definition`, `exam`, `example`, `note`, `question` |
+| `<table><tbody><tr>` s ćelijama `<th>` i `<td>` | bez atributa; na vrhu bilješke ili u okviru, svi redci iste duljine, u ćeliji samo tekst, oznake i `<br>`, zaglavlje je samo cijeli prvi redak |
+
+Naslov okvira („Definicija”) nije u zapisu: ispisuje ga CSS, a Word i paket dobivaju ga kao zaseban odlomak. Prave boje za tamni i svijetli papir i ispis su u `tokens.css`.
+
 Izmjena `edits[i]`:
 
 | Polje | Opis |
@@ -129,6 +142,18 @@ Izmjena `edits[i]`:
 | `kind` | vrsta: `typing`, `example` i druge |
 
 Primjena svih izmjena redom na prazan niz mora dati točno `body` (inače greška `content`). Ukupno dodanih znakova najviše 14.000.000, tekst u svakom trenutku najviše 2.000.000.
+
+### 4.1. Inačica rječnika i starija aplikacija
+
+`Draft.version(d)` je 14 ako tekst ili njegova povijest sadrži tablicu, 13 ako sadrži boju, marker ili okvir, inače 12. Taj se broj sprema kao `schemaVersion` zapisa i nikad se ne smanjuje. Povijest se čita i kad je broj već zapisan, jer oznaka dodana i maknuta između dva spremanja ostaje samo u njoj. Baza ostaje verzija 3, a obična bilješka sprema se bajt po bajt kao prije.
+
+| Gdje | Što radi inačica koja ne poznaje oznaku |
+| --- | --- |
+| Ista baza (vraćena stara inačica, stara kartica) | `_log13.v` je 13 ili 14 umjesto 1, pa `Pohrana13.assemble` baca prije otvaranja. Zapis ostaje netaknut u bazi i pojavljuje se u „Nečitljivi zapisi”; nova inačica ga opet otvara |
+| Šifrirana kopija jednog rada | zaglavlje ima verziju 2 ili 3, pa stara inačica javlja da je kopiju izradila novija inačica Studija |
+| Nešifrirana kopija, kopija cijele bilježnice, usklađivanje | `Draft.validate` odbija tekst; ništa se ne uvozi, ostali radovi iz bilježnice se uvoze |
+
+Bez oznake u `_log13` stara bi inačica rad prihvatila, a zatim bi pri otvaranju pala s tekstom drugog rada na zaslonu i mogla bi ga spremiti preko novoga. Novi elementi rječnika zato uvijek podižu `Draft.VERSION`, a `TOP8` u `devices.js` ide s njim.
 
 ## 5. Platno (`board[]`)
 
@@ -159,7 +184,7 @@ Dodatna polja za crteže uz AI alat (P-091), sva po izboru. Zapis ostaje v3, sta
 | `line`: `link` | `{from, to, a, b}`: predmeti koje crta spaja i njihov položaj `[x, y, k, r, w, h]` pri zapisu; ako se predmet pomakne, crta se pri prikazu računa ponovno, a dnevnik se ne mijenja |
 | `ai` | podrijetlo koje je naveo student: `{id, tool (do 60), at, prompt? (do 12.000), title? (do 100)}` |
 
-`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). To je izjava studenta, a ne nalaz Studija.
+`ai` je na svakom elementu crteža, a `prompt` i `title` samo na prvom događaju umetanja (`Board.promptOf` ih traži po `id`). Dnevnik se samo dopunjuje, pa upit ostaje i kad se taj element ukloni. Oznaka „navedeno: iz AI alata” računa se iz `ai` pri svakom crtanju platna. Skica nastala od platna nosi `media.ai`, niz istih zapisa. Pri provjeri uvezenog zapisa naziv alata i naslov čiste se od nevidljivih i usmjerivačkih znakova; ako u nazivu ne ostane nijedno slovo ni broj, piše „alat bez čitljivog naziva”. List s AI crtežom čuva podrijetlo i kad se preko njega crta, briše ili dodaje nova slika (`Board.sheetOrigins`). Isto polje ima svaki korak studija (`pro10`) na listu koji je počeo od takve sheme; `prompt` i `title` su samo na prvom, a `Board.fill` ih vraća ostalima. To je izjava studenta, a ne nalaz Studija.
 
 Primjer (predmet iz studija arhitekture, skraćeno):
 
@@ -222,6 +247,22 @@ Katalog (`list`) i sadržaj (`data`) su odvojeni, da popis ne dekodira sve verzi
 
 Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestane mjesta uklanjaju se najstarije (`Recovery11.eviction`). Brisanje projekta ostavlja zapis u `removed` samo s id-om, bez naziva i sadržaja. Vraćanje stvara novi projekt s `lineage11.label = 'Oporavak'`; izvornik se ne dira.
 
+### 9.1. Zvuk uz bilješke (`ZvukSpremnik`, P-089)
+
+Zvuk je u zasebnoj bazi iz tri razloga: baza radova ostaje verzija 3 i stari se radovi otvaraju bez promjene; pokretanje aplikacije čita cijelu bazu radova u memoriju, a predavanje od dva sata ima oko 45 MB; kontrolne kopije, paket, šifrirana kopija i prijenos nastaju iz zapisa projekta, pa zvuk ne mogu ni sadržavati ni udvostručiti.
+
+| Skladište | Ključ | Sadržaj |
+| --- | --- | --- |
+| `snimke` (indeks `note`) | `id` | `{id, note, name, at, state}`; `note` je id projekta, `state` je `snima`, `gotova` ili `prekinuta` |
+| `dijelovi` | `[rec, n]` | neprekinut odsječak: `{rec, n, start, sure, end, bytes, count, mime}` |
+| `komadi` | `[rec, part, n]` | `{rec, part, n, data}`, `data` je `ArrayBuffer` |
+
+`start`, `sure` i `end` su po satu uređaja, isto kao `at` poteza i izmjena. `end` je zadnji primljeni komad, a `sure` trenutak do kojeg su komadi stizali na vrijeme, dakle dokle veza sata i mjesta u zvuku sigurno vrijedi. Stanka, prekid mikrofona, skok sata i svakih 20 minuta počinju novi dio.
+
+Komad (oko 3 s) i stanje njegova dijela pišu se u istoj transakciji čim komad stigne. Redak snimke provjerava se u istoj transakciji: ako ga je obrisala druga kartica, komad se ne upisuje, snimanje staje i traka to kaže. Dok jedna kartica snima, druga za tu snimku ne nudi brisanje ni izvoz. Pri pokretanju se brišu dijelovi i komadi bez retka snimke. Snimka koja je pri pokretanju još u stanju `snima`, a nijedna kartica ne drži bravu `ductura-studio:zvuk`, dobiva stanje `prekinuta`. Upis staje kad je slobodno manje od 25 MB, da bilješke imaju mjesta; zvuk tada čeka u memoriji kartice.
+
+Komadi se čuvaju onako kako ih je dao preglednik. `ZvukKontejner.dovrsi` pri slušanju i izvozu slaže datoteku s trajanjem i kazalom. Trajno brisanje projekta briše i njegov zvuk; snimke bez projekta ne brišu se same.
+
 ## 10. Lokalni zapis pogrešaka
 
 `ductura.studio.pogreske13` je niz od najviše 50 zapisa: `{t (ISO vrijeme), kind ('pogreška' | 'obećanje'), message (do 200), source (naziv datoteke), line, col, stack (do 600), n (broj uzastopnih ponavljanja)}`. Adrese se svode na naziv datoteke, a ne spremaju se tekst ni potezi iz radova. Student izvještaj sam kopira ili sprema u "O aplikaciji".
@@ -230,6 +271,26 @@ Granice: najviše 8 kopija po projektu, ukupno 128.000.000 bajtova; kad ponestan
 
 Paket `.ductura` (docs/PAKET.md, `src/js/paket12.js`) ne prenosi gornji zapis doslovno, nego događaje s otiscima: tekst, skice, platno i mentorstvo prevode se u `events`, a datoteke u `assets`. Shema paketa v12 nalazi se u `schema/` ovog repozitorija i u ductura/.github. Lokalni zapis ovdje ostaje privatan izvor; jedina promjena granice prema glavnoj Ducturi je izričiti izvoz paketa.
 
-## Statistika bez podataka
+## Statistika i Tablica bez podataka
 
 Stanje studija `stats` ima dva oblika. Cijelo ima `vars` (podaci) i postavke analize. Oblik za nekoga drugoga je `{closed: 1, title, said, demo, light, ops}`: naslov, rečenice nalaza i slika kao popis nacrtanih elemenata. Položaji u `ops` su cijele točke platna 600 x 360, a točke koje se posve prekrivaju zapisane su jednom; točke na slici i dalje mogu pokazati pojedine odgovore. Nastaje samo pri izvozu (`Pro10.withoutData`); rad na uređaju uvijek ima cijelo stanje.
+
+Za `calc` je to `{closed: 1, demo, late, pic, styles}`: `pic` je slika lista (naziv, širine, visine i tekst svake vidljive ćelije, odrezan ondje gdje ga reže i slika), a `styles` samo izgled tih ćelija. Formula, drugih listova, skrivenih redaka, zapisa brojeva i točnih vrijednosti nema. `late` znači da u trenutku spremanja koraka neki rezultati još nisu bili izračunati.
+
+List u stanju `calc` može imati `charts` (najviše 10): `{k, t, x, y, l, s: [{n, v}], r, f}`, gdje je `k` vrsta, `l` raspon oznaka, `s` do šest nizova (ćelija s nazivom i raspon vrijednosti), `r: 1` pravac kroz točke, a `f: 1` označava jedini grafikon u knjizi koji je slika bilješke. `flt` je filtar `{a, c, o, v}` (tablica, stupac u njoj, usporedba, vrijednost). Kad je slika grafikon, `pic.g` ima natpise i brojeve za crtanje, a bez podataka brojevi su zaokruženi na razlučivost slike. Radovi bez tih polja vrijede kao i prije; starija verzija aplikacije tablicu s grafikonom ne može otvoriti.
+
+### Skriveni redci u stanju `calc`
+
+List ima tri popisa redaka (brojevi od 0, uzlazno, bez ponavljanja):
+
+| Polje | Značenje |
+| --- | --- |
+| `hide` | svi skriveni redci, bez obzira na razlog |
+| `fh` | oni iz `hide` koje skriva filtar |
+| `fm` | oni iz `fh` koji su skriveni i rukom |
+
+Redak iz `hide` koji nije u `fh` skriven je rukom. Uklanjanje filtra prikazuje retke iz `fh` koji nisu u `fm`. `SUBTOTAL` s kodovima 1 do 11 izostavlja samo retke iz `fh`, a sa 101 do 111 sve iz `hide`.
+
+Uz filtar `flt` popis `fh` postoji i kad je prazan. Stariji zapis s filtrom, a bez `fh`, ostaje valjan: skriveni redci unutar tablice filtra računaju se kao filtrirani. Stariji zapis bez filtra, a sa skrivenim redcima, računa ih kao skrivene rukom. Uvoz `.xlsx` s filtrom upisuje `fh` i kad uvjet filtra nije prenesen (tada nema `flt`). Takvi se redci pomiču s listom kao i ostali, a izvoz `.xlsx` zapisuje ih kao skrivene rukom, o čemu upozori prije spremanja. Starija verzija aplikacije ne može otvoriti tablicu s poljima `fh` ili `fm`.
+
+Stanje studija `forms` (Stručni obrasci, P-092) je `{v: 1, t, head, rows, next, light, demo}`. `t` je predložak (`law`, `care`, `lesson`, `support`, a prazno dok nije odabran), `head` ima pojedinačna polja, a `rows` popise stavki po dijelu: `{id, f: {polje: tekst}, l: {dio: [id]}}`. Zapisuju se samo ispunjena polja i postojeće veze, pa novo polje predloška ne mijenja stare radove. Oznake (Č1, D2) ne spremaju se nego se računaju iz redoslijeda. `Obrasci.valid` odbija nepoznata polja, veze na nepostojeće stavke i prekoračene granice (40 stavki po dijelu, 500 znakova u retku, 20 000 u duljem tekstu, 400 000 znakova cijelog zapisa).

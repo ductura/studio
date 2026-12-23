@@ -52,8 +52,10 @@
 .aiShot canvas{position:static;display:block;width:100%;height:auto;max-height:62dvh;object-fit:contain;background:var(--c-111314);border-radius:12px}
 .aiOrigin p{white-space:pre-line;margin:6px 0}
 .aiOrigin pre,.izAi12 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 DM,sans-serif;max-height:30dvh;overflow:auto;margin:6px 0}
-.izAi12{border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
-.izAi12 p{margin:6px 0}
+.izAi12,.izNotes12,.izWhole12{border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0}
+.izAi12 p,.izNotes12 p,.izWhole12 p{margin:6px 0}
+#contents .proAiKey{min-height:40px;margin:0;padding:0 10px;font-size:13px}
+.proAi{max-height:46dvh;overflow:auto;margin-top:8px;padding:12px;border:1px solid var(--white-14);border-radius:12px}
 #contents .aiKey{position:absolute;left:10px;top:10px;min-height:40px;margin:0;padding:0 10px;font-size:13px;background:var(--c-202123);border:1px solid var(--white-14);border-radius:12px}
 #contents :is(.editBar,.zoomBar) .boardBtn{min-width:40px;min-height:40px}
 .boardPanel>textarea{flex:0 1 auto;min-height:48px}

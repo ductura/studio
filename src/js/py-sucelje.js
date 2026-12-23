@@ -66,14 +66,20 @@ const PySucelje=(()=>{
   function gumbi(){
    const moze=!!PyPokretac.jezik(datoteka().name);
    pokreni.disabled=!moze||radi()||!ima;stani.disabled=!radi()&&unos.hidden;
-   if(!radi()&&unos.hidden&&!moze)stanje.textContent='Pokretanje radi za datoteke .py, .js i .sql. Ostale možeš uređivati.';
+   if(!radi()&&unos.hidden&&!moze)stanje.textContent='Pokretanje radi za datoteke '+(PyDodaci.pythonOvdje()?'.py, .js':'.js')+' i .sql. Ostale možeš uređivati.';
    else if(!radi()&&unos.hidden&&/^Pokretanje/.test(stanje.textContent))stanje.textContent='';
   }
   // Jezik koji traži dodatak: ponudi preuzimanje s veličinom, a kad je na uređaju, uklanjanje.
   const TREBA={sql:['sql'],python:['python','paketi']};
   async function osvjezi(){
    const j=PyPokretac.jezik(datoteka().name),popis=TREBA[j];
+   dodatak.querySelector('.pyBezPythona')?.remove();
    if(!popis){ima=true;provjeren=j;dodatak.hidden=true;if(!prijenos)dodatak.replaceChildren();gumbi();return;}
+   if(j==='python'&&!PyDodaci.pythonOvdje()){
+    ima=false;provjeren=j;dodatak.hidden=false;if(!prijenos)dodatak.replaceChildren();unos.after(dodatak);// preuzimanje SQL-a ostaje vidljivo
+    el('p','Pokretanje Pythona još nije dostupno u Safariju ni u preglednicima na iPhoneu i iPadu. Datoteku i dalje možeš uređivati i ostaje spremljena. Python se pokreće u Chromeu, Edgeu ili Firefoxu na računalu.',dodatak,'pyBezPythona');
+    gumbi();return;
+   }
    if(provjeren!==j){ima=false;gumbi();}// dok se ne zna je li dodatak na uređaju, pokretanje se ne nudi
    if(prijenos){dodatak.hidden=false;return;}// napredak preuzimanja ostaje i nakon preimenovanja datoteke
    if(!ima){dodatak.hidden=false;dodatak.replaceChildren();el('small','Provjeravam dodatak…',dodatak);}
@@ -148,7 +154,7 @@ const PySucelje=(()=>{
   // izoliran i ima isto sjeme, pa se tada jednom pokrene iznova. Drugi put pogreška se prikazuje.
   const PREKID=/^Python je stao: .*null reference/;
   function kreni(unosi,sjeme,ponovno=false){
-   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k)return;
+   const f=datoteka(),k=PyPokretac.jezik(f.name);if(radi()||!k||k==='python'&&!PyDodaci.pythonOvdje())return;
    // Dodatak je uklonjen dok je program radio ili čekao unos: nastavka nema, pa to piše umjesto da sat ostane stajati.
    if(!ima){if(ponovno||unosi.length){odbaci();pogreska({s:'Program se ne može nastaviti jer je dodatak uklonjen. Vrati dodatak pa pokreni ponovno.',l:0});}return;}
    ui.report?.('');

@@ -10,6 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, PREGLEDNIK } from './preglednik.mjs';
+import { KONTRAST } from './kontrast.mjs';
 import { napraviPdf } from '../pomocno/pdf.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -22,7 +23,7 @@ const browser = await launch();
 let stage = 'pokretanje', closing = false;
 browser.on('disconnected', () => { if (!closing) console.error(`PAD preglednika (${PREGLEDNIK}) kod: ${stage}`); });
 const chromium = PREGLEDNIK === 'chromium';
-const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic'];
+const STUDIOS = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'stats', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'diagrams','forms', 'calc'];
 const SIZES = !chromium || process.argv.includes('--lezece') ? [] : [[320, 700], [360, 740], [390, 844], [768, 1024], [1024, 768]];
 const LANDSCAPE = chromium ? [[667, 280], [740, 330], [844, 300], [844, 390], [932, 430]] : [[667, 280], [844, 300], [844, 390]];
 
@@ -82,7 +83,17 @@ const check = (scope) => {
 
 const problems = [];
 let views = 0;
-const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+// Privremeni WebKit ne sprema Blob u IndexedDB, pa studio jednom po stranici opravdano upozori da nema kontrolne kopije.
+// Zatvara se samo to upozorenje, i to gumbom kao kod studenta; svaka druga poruka ostaje i ulazi u mjerenje
+// (gumb usput zatvara i kratku potvrdu ako je u istom trenutku otvorena).
+const settle = async (page) => {
+  await frames(page);
+  if (PREGLEDNIK === 'webkit' && await page.evaluate(() => {
+    const said = document.getElementById('trakaPoruka').textContent === 'Nema nove kontrolne kopije. Izvezi rad na svoj uređaj.';
+    if (said) document.getElementById('trakaZatvori').click(); return said;
+  })) await frames(page);
+};
 for (const [width, height] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(() => { try { localStorage.setItem('ductura.studio.ux13', '{"start":true}'); } catch { /* bez pohrane */ } });
@@ -186,12 +197,14 @@ const workArea = (selector) => {
     const y = r.top + r.height * j / 20, hit = y < innerHeight && document.elementFromPoint(r.left + r.width * i / 20, y);
     if (hit && !e.contains(hit) && !(document.body.classList.contains('focus') && hit.closest('#focus'))) over.add('#' + (hit.closest('[id]')?.id || hit.tagName));
   }
+  const said = document.getElementById('traka14')?.innerText.trim();
+  if (over.size && said) over.add('poruka „' + said + '”');
   return { share: (bottom - top) / innerHeight, whole: r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1, over: [...over] };
 };
 const VIEWS = { ink: ['#drawing'], text: ['#scrollText'], both: ['#drawing', '#scrollText'] };
-const SHARED = ['homeKey11', 'library', 'modeText', 'modeInk', 'modeBoth', 'private', 'export', 'new', 'traka13', 'board7', 'studios', 'back', 'play', 'next', 'journeySmall', 'speed', 'loop'];
+const SHARED = ['homeKey11', 'library', 'modeText', 'modeInk', 'modeBoth', 'private', 'export', 'new', 'traka13', 'board7', 'studios', 'zvuk', 'back', 'play', 'next', 'journeySmall', 'speed', 'loop'];
 const SKETCH = ['undo', 'redo', 'pen', 'marker', 'eraser', 'width', 'settings', 'focus', 'paletteBtn13', 'sketchMenu', 'newSheet', 'insertSheet'];
-const WRITING = ['blockStyle', 'quote', 'embed', 'undoText', 'redoText', 'findHere', 'transfer'];
+const WRITING = ['blockStyle', 'colorMenu', 'quote', 'insertMenu', 'embed', 'undoText', 'redoText', 'findHere', 'transfer'];
 const NEEDED = { ink: [...SHARED, ...SKETCH], text: [...SHARED, ...WRITING], both: [...SHARED, ...SKETCH, ...WRITING] };
 const shares = {};
 
@@ -266,7 +279,17 @@ for (const [width, height] of LANDSCAPE) {
     const from = await page.evaluate(() => dialog.scrollTop);
     if (from) problems.push(`${size} ${key} uređivač: otvara se pomaknut za ${Math.round(from)} px`);
     await buttons(page, `${size} ${key} uređivač`, '#dialog', min);
-    await work(page, `${size} ${key} uređivač`, 'uređivač', '.proView10', 0.7);
+    // Stručni obrasci otvaraju se odabirom predloška, a slika (platno studija) je na kartici Veze: gumbi se provjeravaju na sva tri koraka.
+    if (key === 'forms') {
+      await page.tap('#dialog [aria-label="Primjer: Studija slučaja"]');
+      await buttons(page, `${size} ${key} obrazac`, '#dialog', min);
+      await page.tap('#dialog .obrTabs [data-tab=map]');
+      await page.evaluate(() => { dialog.scrollTop = 0; });
+      await buttons(page, `${size} ${key} veze`, '#dialog', min);
+    }
+    // Slika drugih studija ostaje na zaslonu dok se alati pomiču; mreža Tablice pomiče se s njima, pa se mjeri na vrhu, gdje se uređivač otvara.
+    if (key === 'calc') await page.evaluate(() => { dialog.scrollTop = 0; });
+    await work(page, `${size} ${key} uređivač`, 'uređivač', key === 'calc' ? '.tablGrid' : '.proView10', 0.7); // u Tablici se radi u mreži, a slika je skrivena
     await page.evaluate(() => { dialog.scrollTop = dialog.scrollHeight; close(); });
   }
   // Studio otvoren s početnog zaslona ima i gumb Natrag, koji ne smije prekriti ostale naredbe.
@@ -275,6 +298,59 @@ for (const [width, height] of LANDSCAPE) {
   if (!await page.evaluate(() => document.querySelector('#dialog .back13').checkVisibility())) problems.push(`${size} uređivač s početnog zaslona: nema gumba Natrag`);
   await buttons(page, `${size} uređivač s početnog zaslona`, '#dialog', min);
   await page.evaluate(() => close());
+  // Snimanje zvuka (P-089) kreće iz ladice. Traka je prvi redak zaslona i skraćuje rad, a ne prekriva ni njega ni zaglavlje.
+  await openStudio(page, 'tech');
+  await page.evaluate(() => {
+    const track = { stop() { this.readyState = 'ended'; }, readyState: 'live' };
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [track] }) } });
+    window.MediaRecorder = class { static isTypeSupported() { return true; } state = 'inactive'; mimeType = 'audio/webm'; start() { this.state = 'recording'; } requestData() {} stop() { this.state = 'inactive'; setTimeout(() => this.onstop()); } };
+  });
+  await page.tap('#traka13'); await page.tap('#zvuk');
+  await page.getByRole('button', { name: 'Počni snimati' }).tap(); await page.getByRole('button', { name: 'Imam dopuštenje, počni snimati' }).tap();
+  await page.waitForFunction(() => document.querySelector('#zvukTraka')?.dataset.phase === 'snima' && !dialog.open);
+  if (await page.evaluate(() => document.body.classList.contains('ladica13'))) await page.tap('#traka13');
+  const strip = async (label) => {
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const b = document.getElementById('zvukTraka').getBoundingClientRect(), all = [...document.querySelectorAll('#zvukTraka, #zvukTraka button')], under = dialog.open ? null : document.querySelector('#app>header').getBoundingClientRect();
+      const hidden = all.filter((e) => { const q = e.getBoundingClientRect(), hit = document.elementFromPoint(q.left + (e.id ? 4 : q.width / 2), q.top + q.height / 2); return !e.contains(hit); });
+      return { top: b.top, bottom: b.bottom, hidden: hidden.map((e) => e.id || e.textContent), header: under && under.top };
+    });
+    if (r.top < -1 || r.bottom > height || r.hidden.length) problems.push(`${label}: traka snimanja nije vidljiva ${JSON.stringify(r)}`);
+    if (r.header !== null && r.header < r.bottom - 1) problems.push(`${label}: traka snimanja prekriva zaglavlje`);
+  };
+  for (const [view, parts] of Object.entries(VIEWS)) {
+    const label = `${size} snimanje ${view}`;
+    await page.evaluate((v) => changeView(v), view);
+    await buttons(page, label, '#app', min); await strip(label);
+    for (const part of parts) await work(page, label, `snimanje ${view}`, part, 0.6);
+    await page.screenshot({ path: join(out, `trake-snimanje-${size}-${view}.png`) });
+    await page.tap('#traka13');
+    await buttons(page, label + ' ladica', `:is(#player,#statusLine,#sketchBar,#view,header,#zvukTraka${view === 'both' ? ',#writingFoot' : ''})`, min); await strip(label + ' ladica');
+    if (view === 'ink') await page.screenshot({ path: join(out, `trake-snimanje-${size}-ladica.png`) });
+    await page.tap('#traka13');
+  }
+  await page.evaluate(() => { changeView('ink'); return startPro10('tech'); });
+  await page.waitForFunction(() => !!document.querySelector('#dialog[open][data-page=pro10] canvas'));
+  await buttons(page, `${size} snimanje uređivač`, '#dialog', min); await strip(`${size} snimanje uređivač`);
+  await work(page, `${size} snimanje uređivač`, 'snimanje uređivač', '.proView10', 0.5);
+  await page.screenshot({ path: join(out, `trake-snimanje-${size}-uredivac.png`) });
+  for (const [name, show] of [['Platno', () => boardOpen()], ['početna', () => home11()]]) {
+    await page.evaluate(show); await page.waitForTimeout(300); await strip(`${size} snimanje ${name}`);
+    const cut = await page.evaluate(() => { const b = dialog.querySelector('#contents').getBoundingClientRect(); return b.bottom - dialog.getBoundingClientRect().bottom; });
+    if (cut > 1) problems.push(`${size} snimanje ${name}: dno prozora odrezano za ${Math.round(cut)} px`);
+    await page.screenshot({ path: join(out, `trake-snimanje-${size}-${name === 'Platno' ? 'platno' : 'pocetna'}.png`) });
+  }
+  await page.evaluate(() => close());
+  await page.locator('#zvukTraka').getByRole('button', { name: 'Zaustavi' }).tap();
+  await page.waitForFunction(() => !document.getElementById('zvukTraka'));
+  // Slušanje: player zamjenjuje traku reprodukcije u jednom retku. Snimka bez zvuka daje i najdužu poruku pogreške.
+  await page.evaluate(() => { changeView('ink'); const at = Date.now() - 60000; doc.strokes.forEach((s, i) => { s.at = at + 1000 * (i + 1); }); Zvuk13.listen({ id: 'nema', note: doc.id, at, parts: [{ n: 0, start: at, sure: at + 60000, end: at + 60000, bytes: 1, count: 1, mime: 'audio/webm' }] }); });
+  await page.tap('.zvukPlay'); await page.waitForFunction(() => !!document.querySelector('#zvukPlayer small').textContent);
+  await buttons(page, `${size} slušanje`, '#app', min); await work(page, `${size} slušanje`, 'slušanje', '#drawing', 0.6);
+  await page.screenshot({ path: join(out, `trake-slusanje-${size}.png`) });
+  await page.tap('#traka13'); await buttons(page, `${size} slušanje ladica`, ':is(#zvukPlayer,#statusLine,#sketchBar,header)', min); await page.tap('#traka13');
+  await page.evaluate(() => Zvuk13.stopListening());
   // Popis studija: na otvorenom prozoru mora se vidjeti barem dio kartica.
   await page.evaluate(() => studios()); await page.waitForSelector('#dialog[open] .studioCard'); await settle(page);
   const card = await page.evaluate(() => { const r = document.querySelector('.studioCard').getBoundingClientRect(); return Math.round(Math.min(r.bottom, dialog.getBoundingClientRect().bottom) - r.top); });
@@ -297,6 +373,28 @@ for (const [width, height] of LANDSCAPE) {
       problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${size} ${view}${drawer}, ${light ? 'svijetli' : 'tamni'} papir: ${x}`));
     }
     await page.tap('#traka13');
+  }
+  // Bogati tekst (P-088): u tablici je i gumb za tablicu, a ploče stupca moraju stati na zaslon u oba prikaza i na oba papira.
+  await page.evaluate(() => {
+    const d = newDoc(false); d.body = '<table><tbody><tr><th>Uzorak</th><th>pH</th></tr><tr><td>kiša</td><td>5,6</td></tr></tbody></table>' + ['definition', 'exam', 'example', 'note', 'question'].map((b) => `<div data-box="${b}"><p>Tekst <span data-ink="red">crveno</span> <mark data-mark="yellow">žuto</mark></p></div>`).join('');
+    d.edits = [Draft.delta('', d.body, Date.now())]; useDoc(d, 'text');
+  });
+  for (const light of [true, false]) for (const view of ['text', 'both']) {
+    await page.evaluate(([l, v]) => { options.light = l; changeView(v); applyTools(); const r = document.createRange(); r.setStart(editor.querySelector('td').firstChild, 1); editor.focus(); getSelection().removeAllRanges(); getSelection().addRange(r); }, [light, view]);
+    await page.waitForFunction(() => !document.getElementById('tableMenu').hidden); await settle(page);
+    const label = `${size} ${view} bogati tekst, ${light ? 'svijetli' : 'tamni'} papir`;
+    await buttons(page, label, '#format', min); await work(page, label, view, '#scrollText', 0.75);
+    for (const [key, panel, n] of [['colorMenu', 'colors14', 12], ['insertMenu', 'insert14', 1], ['tableMenu', 'table14', 8]]) {
+      await page.tap('#' + key); await settle(page);
+      const at = await page.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(), f = document.getElementById('format').getBoundingClientRect(); return r.width > 0 && r.left >= f.right - 1 && r.right <= innerWidth + 1 && r.top >= f.top - 1 && r.bottom <= innerHeight + 1; }, panel);
+      if (!at) problems.push(`${label}: ploča ${panel} ne stane na zaslon`);
+      if ((await buttons(page, `${label} ${panel}`, '#' + panel, min)).length !== n) problems.push(`${label}: ploča ${panel} nema svih ${n} naredbi`);
+      problems.push(...(await page.evaluate(contrast, '#' + panel)).map((x) => `${label} ${panel}: ${x}`));
+      await page.tap('#' + key);
+    }
+    problems.push(...(await page.evaluate(contrast, '#app')).map((x) => `${label}: ${x}`), ...(await page.evaluate(KONTRAST)).map((x) => `${label}: kontrast ${x}`));
+    const wide = await page.evaluate(() => { const b = document.getElementById('scrollText'); return b.scrollWidth - b.clientWidth; });
+    if (wide > 1) problems.push(`${label}: tekst je širi od lista za ${wide} px`);
   }
   await page.evaluate(() => { options.light = false; applyTools(); });
   // Prikaz bez ometanja: cijeli zaslon bez Fullscreen API-ja (iPhone ga nema), s vidljivim izlazom.
@@ -342,7 +440,7 @@ for (const [width, height] of LANDSCAPE) {
   await ctx.close();
 }
 
-// Stranica PDF-a (P-081) je zaseban sloj ispod platna: na boku je cijela uz alate, piše se po njoj i prati platno pri okretanju.
+// Stranica PDF-a (P-081) je zaseban sloj ispod platna: na boku se otvara po širini, jedan je dodir čini cijelom, piše se po njoj i prati platno pri okretanju.
 if (chromium) for (const [width, height] of LANDSCAPE) {
   const { ctx, page } = await phone(width, height), size = `${width}x${height} PDF`, min = height > 370 ? 44 : 40;
   await page.evaluate(() => { if (dialog.open) close(); fileMenu(); });
@@ -356,14 +454,17 @@ if (chromium) for (const [width, height] of LANDSCAPE) {
     await settle(page);
     const r = await page.evaluate(() => {
       const a = document.querySelector('#stranica div').getBoundingClientRect(), c = surface.getBoundingClientRect(), m = doc.strokes[0].media, k = viewScale();
-      return { off: Math.max(Math.abs(a.left - (c.left + originX() - m.w * k / 2)), Math.abs(a.top - (c.top + originY() - m.h * k / 2)), Math.abs(a.height - m.h * k)), whole: a.top >= c.top - 1 && a.bottom <= c.bottom + 1 && a.left >= c.left - 1 && a.right <= c.right + 1 };
+      return { off: Math.max(Math.abs(a.left - (c.left + originX() - m.w * k / 2)), Math.abs(a.top - (c.top + originY() - m.h * k / 2)), Math.abs(a.height - m.h * k)), whole: a.top >= c.top - 1 && a.bottom <= c.bottom + 1 && a.left >= c.left - 1 && a.right <= c.right + 1, wide: Math.abs(a.width - Math.min(c.width - 12, 860)) < 1.5 && Math.abs(a.top - c.top - 6) < 1.5 };
     });
     if (r.off > 1) problems.push(`${label}: slika stranice odmaknuta je od platna ${Math.round(r.off)} px`);
+    if (whole === false && !r.wide) problems.push(`${label}: stranica nije po širini od vrha`);
     if (whole && !r.whole) problems.push(`${label}: stranica nije cijela na platnu`);
   };
   for (const view of ['ink', 'both']) {
     await page.evaluate((v) => changeView(v), view);
-    await buttons(page, `${size} ${view}`, '#app', min); await work(page, `${size} ${view}`, `PDF ${view}`, '#drawing', 0.75); await sheet(`${size} ${view}`, true);
+    await buttons(page, `${size} ${view}`, '#app', min); await work(page, `${size} ${view}`, `PDF ${view}`, '#drawing', 0.75); await sheet(`${size} ${view}`, false);
+    await page.locator('.listanje').getByRole('button', { name: 'Cijela stranica' }).tap(); await sheet(`${size} ${view} cijela`, true);
+    await page.locator('.listanje').getByRole('button', { name: 'Po širini' }).tap(); await sheet(`${size} ${view} natrag`, false);
   }
   await page.evaluate(() => changeView('ink')); await settle(page);
   const box = await page.locator('#surface').boundingBox(), n = await page.evaluate(() => doc.strokes.length);

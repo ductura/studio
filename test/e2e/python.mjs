@@ -29,6 +29,8 @@ try {
     browser = await otvori(); zatvaram = false; korak = oznaka + ' otvaranje';
     browser.on('disconnected', () => { if (!zatvaram) console.error(`PAD preglednika (${ime}) kod: ${korak}`); });
     const ctx = await browser.newContext({ viewport, hasTouch: oznaka === 'mob' });
+    // U WebKitu se Python učeniku ne nudi (test/e2e/python-safari.mjs); ovdje se sklopka podiže da se i dalje provjerava.
+    await ctx.addInitScript(() => { globalThis.ducturaPythonUWebKitu = true; });
     const page = await ctx.newPage(), greske = [], zahtjevi = [];
     page.on('crash', () => console.error(`PAD stranice (${ime}) kod: ${korak}`));
     page.on('pageerror', (e) => greske.push(String(e)));
@@ -75,7 +77,7 @@ try {
       if (v === '3') await slika('unos');
       await gumb('Unesi').click(); await page.waitForFunction(() => document.querySelector('.pyUnos').hidden);
     }
-    await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/);
+    await kraj(); assert.match(await ispis.innerText(), /Broj ocjena: 3\nProsjek: 4\.00/, `stanje: ${await stanje.innerText()} | greška: ${await greska.innerText()}`);
 
     // Pogreške: redak i objašnjenje; paket kojeg nema na uređaju upućuje na dodatak.
     await pokreni('x = 1\n\ndef f(a):\n    return a / 0\n\nf(x)\n', true);

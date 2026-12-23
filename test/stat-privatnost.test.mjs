@@ -17,7 +17,7 @@ const leaks = (v) => /73219|Kvarner|Tajna|"vars"/.test(JSON.stringify(v));
 
 test('svaki studio s podacima zna dati prikaz bez njih', () => {
   const list = exports.studiji.list.filter((s) => s.data).map((s) => s.id);
-  assert.deepEqual(plain(list), ['stats']);
+  assert.deepEqual(plain(list), ['stats', 'calc']);
   for (const id of list) assert.equal(typeof Pro10.get(id).closed, 'function');
 });
 
@@ -74,4 +74,16 @@ test('withoutData mijenja svaki korak, platno i ugniježđene zapise, a izvornik
 
 test('stanje koje se ne može zatvoriti zaustavlja izvoz', async () => {
   await assert.rejects(Pro10.withoutData({ kind: 'pro10', mode: 'stats', state: { vars: 'x' } }));
+});
+
+test('Tablica bez podataka: ostaje samo tekst sa slike', () => {
+  const T = exports.tablica, U = exports.tabluredi, s = U.blank();
+  s.sheets[0].cells = { A1: 'Prihod', B1: ['=B2/2', 1], A2: 'Skriveno-Velebit', B2: 48217.2519, B3: 3, C3: '=SUM(B1:B3)' }; s.styles.push({ n: '0', b: 1, u: 1 });
+  s.sheets[0].hide = [1]; s.sheets.push({ name: 'Biokovo', cells: { A1: 5 } }); s.names = { tajna: 'Biokovo!A1' }; s.active = 0;
+  const c = plain(T.closed(s)); assert.ok(Pro10.valid('calc', c)); assert.equal(T.closed(c), c);
+  assert.deepEqual(c.pic.c.map((q) => q[2]), ['Prihod', '24109', '3', '72329,8779'].map((t, i) => (i === 3 ? c.pic.c[3][2] : t))); assert.deepEqual(c.styles, [{}, { b: 1 }]);
+  assert.ok(!/Velebit|Biokovo|tajna|48217|SUM|B2|"n"/.test(JSON.stringify(c)), JSON.stringify(c)); assert.match(T.describe(c), /Podaci nisu uključeni/);
+  assert.equal(T.hiddenRows(s), '„List1”: 2'); assert.equal(T.hiddenRows(s, 1), ''); s.sheets[0].hide = [5]; assert.equal(T.hiddenRows(s), '', 'prazan skriveni redak nije podatak');
+  const bad = (f) => { const q = structuredClone(c); f(q); assert.equal(Pro10.valid('calc', q), false, String(f)); };
+  bad((q) => { q.closed = 2; }); bad((q) => { q.sheets = []; }); bad((q) => { q.pic = null; }); bad((q) => { q.styles[1].f = 'url(#x)'; }); bad((q) => { q.pic.c[0][4] = 9; }); bad((q) => { delete q.late; });
 });

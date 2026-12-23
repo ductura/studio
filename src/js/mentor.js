@@ -31,6 +31,12 @@ const Mentor9=(()=>{
    return records;
  }
  function adopt(d){for(const v of d.editions||[])sync(d,v);return d.mentoring||[];}
+ // Rad se mogao osvježiti iz druge kartice dok je obrazac otvoren: isti komentar traži se po izdanju i oznaci, a zapis koji nedostaje izvodi se ponovno.
+ function current(d,q){
+   if(!lookup(d,q.edition)?.comments?.some(c=>c.id===q.comment))return null;
+   const find=()=>d.mentoring?.findLast(r=>issueKinds.includes(r.kind)&&r.edition===q.edition&&r.comment===q.comment&&state(d,r.id)!=='withdraw');
+   return find()||(adopt(d),find())||null;
+ }
  function active(d,issue){
    const row=anchor(d,issue);
    if(!row||state(d,issue)==='withdraw')throw Error('issue');
@@ -84,7 +90,7 @@ const Mentor9=(()=>{
      ids.set(e.id,e);
    }
  }
- return {actions,issueKinds,lookup,anchor,adopt,sync,state,reply,toggle,link,filtered,issueFor,validate};
+ return {actions,issueKinds,lookup,anchor,adopt,current,sync,state,reply,toggle,link,filtered,issueFor,validate};
 })();
 if(typeof module!=='undefined')module.exports=Mentor9;
 
@@ -138,7 +144,8 @@ function demoMentor9(){
  showMentor9(d,{index:4,example:true});
 }
 function showMentor9(d,options={}){
- const log=Mentor9.adopt(d);
+ d=Kartice13.view(d,Mentor9.adopt);
+ let log=d.mentoring||[];
  if(!log.length){mentorIntro9(d);return;}
  const example=!!options.example;
  const area=modal('Tijek mentorstva','mentor9');
@@ -264,12 +271,21 @@ function showMentor9(d,options={}){
    if(change)el('span','Izdanje '+ver(q)+'  /  '+ver(change),desc);
    else el('span','Izdanje '+ver(e),desc);
  }
+ // Prije spremanja: komentar u sadašnjem stanju rada, ili poruka, a upisano ostaje u polju.
+ function alive(q){
+   if(!example&&Kartice13.refuse(d))return null;
+   const now=Mentor9.current(d,q);
+   if(!now)toast('Komentar je u međuvremenu uklonjen. Kopiraj svoj tekst i ponovno otvori mentorstvo.');
+   else if(topic)topic=now.id;
+   return now;
+ }
  const anchorState=q=>q?Mentor9.state(d,q.id):'';
  function updated(message){
-   save();tabs();events=Mentor9.filtered(d,topic);build();go(events.length-1);
+   save();log=d.mentoring;tabs();events=Mentor9.filtered(d,topic);build();go(events.length-1);
    note.textContent=message;
  }
  function render(){
+    if(log!==d.mentoring){showMentor9(d,{topic,index:i,example});return;}// rad je u međuvremenu osvježen
     const e=events[i],q=Mentor9.issueFor(d,e),v=source(e),s=preview(e);
     draw(e,q);side.replaceChildren();side.scrollTop=0;
     const time=e.at===null?'Vrijeme nije zabilježeno':new Date(e.at).toLocaleString('hr-HR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -292,7 +308,7 @@ function showMentor9(d,options={}){
       btn9(actions,Revise10.find(d,q)?'Nastavi doradu':'Doradi fazu',()=>{pause();openRetake10(d,q,example);},retake?'':'mGold9','pen');
       btn9(actions,'Odgovori',()=>{pause();answer(q);},'');
       btn9(actions,'Poveži doradu',()=>{pause();linkRevision(q);},'');
-      btn9(actions,anchorState(q)==='resolve'?'Ponovno otvori':'Označi riješenim',()=>{pause();Mentor9.toggle(d,q.id);updated('Stanje komentara je promijenjeno.');},'mSoft9');
+      btn9(actions,anchorState(q)==='resolve'?'Ponovno otvori':'Označi riješenim',()=>{pause();const now=alive(q);if(!now)return;Mentor9.toggle(d,now.id);updated('Stanje komentara je promijenjeno.');},'mSoft9');
     }
     if(q&&anchorState(q)!=='withdraw')btn9(actions,'Sažetak za mentora',()=>{pause();reviewMentor9(d,q,example);},'mSoft9');
     btn9(actions,'Prikaži izdanje',()=>{pause();present8(v,d,false,example);},'mSoft9');
@@ -315,12 +331,14 @@ function showMentor9(d,options={}){
    return [wrap,buttons];
  }
  function answer(q){
+   if(Kartice13.refuse(d))return;
    const [wrap,buttons]=form('Odgovor',q);
    const input=el('textarea','',wrap);input.maxLength=2200;input.setAttribute('aria-label','Odgovor na komentar');input.placeholder='Kako ćeš doraditi rad?';
-   const submit=btn9(buttons,'Spremi odgovor',()=>{if(input.value.trim()){Mentor9.reply(d,q.id,input.value);updated('Odgovor je u privatnoj povijesti.');}},'mGold9');
+   const submit=btn9(buttons,'Spremi odgovor',()=>{const now=input.value.trim()&&alive(q);if(!now)return;Mentor9.reply(d,now.id,input.value);updated('Odgovor je u privatnoj povijesti.');},'mGold9');
    submit.disabled=true;input.oninput=()=>submit.disabled=!input.value.trim();input.focus();
  }
  function linkRevision(q){
+   if(Kartice13.refuse(d))return;
    const [wrap,buttons]=form('Poveži doradu',q);
    const choices=[];
    for(const v of d.editions.slice(ver(q)))for(const [n,s] of v.slides.entries()){
@@ -332,13 +350,19 @@ function showMentor9(d,options={}){
    for(const c of choices)el('option','Izdanje '+(d.editions.indexOf(c.v)+1)+' · '+c.s.label,select);
    const label=el('textarea','',wrap);label.maxLength=2200;label.setAttribute('aria-label','Opis dorade');label.placeholder='Što si promijenio?';
    const test=()=>{const c=choices[select.selectedIndex];draw({edition:c.v.id,slide:c.n,kind:'revision'},q);};select.onchange=test;test();
-   btn9(buttons,'Spremi poveznicu',()=>{const c=choices[select.selectedIndex];Mentor9.link(d,q.id,c.v,c.n,label.value);updated('Dorada je povezana s komentarom.');},'mGold9');
+   btn9(buttons,'Spremi poveznicu',()=>{
+     const c=choices[select.selectedIndex],now=alive(q);if(!now)return;
+     try{Mentor9.link(d,now.id,Mentor9.lookup(d,c.v.id),c.n,label.value);}
+     catch(e){toast(e.message==='duplicate'?'Ta je dorada već povezana s komentarom.':'Odabranog izdanja više nema u radu. Kopiraj svoj tekst i odaberi drugo.');return;}
+     updated('Dorada je povezana s komentarom.');
+   },'mGold9');
  }
  build();render();
 }
 function reviewMentor9(d,q,example){
  const area=modal('Sažetak za mentora','defense');
  el('p','Označi što želiš pokazati. Izvoz uključuje samo odabrane prikaze i tekst. Vrijeme radnji i ostali komentari ostaju u privatnoj bilješci.');
+ Pro10.remind(d,area);
  const list=el('div','',area,'mChecklist9'),chosen=[];
  for(const e of Mentor9.filtered(d,q.id)){
    const s=Mentor9.lookup(d,e.edition).slides[e.slide];

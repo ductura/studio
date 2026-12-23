@@ -868,5 +868,25 @@
   "prijedlog": "Način \"škola\": dijeljenje isključeno ili samo prema nastavniku, bez vanjskih poveznica, jednostavniji tekstovi; procjena prema GDPR-u (čl. 8) prije uvođenja.",
   "prihvat": "Način \"škola\" uključuje se jednom postavkom i skriva sve vanjsko dijeljenje.",
   "velicina": "M"
+ },
+ {
+  "id": "P-088",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Bogatiji tekst bilješke",
+  "opis": "Tekst ima samo naslove, podebljano, kurziv, podcrtano, popise i citat. Student ne može istaknuti definiciju ni pojam, složiti tablicu, upisati formulu ni staviti sliku uz tekst.",
+  "prijedlog": "Mala stalna paleta boja i markera, okviri, tablice, formule, popis za označavanje, slika uz tekst i predlošci bilješki. Bez popisa fontova i prijeloma stranice; rječnik ostaje zatvoren.",
+  "prihvat": "Nove oznake prolaze uvoz, povijest, reprodukciju, ispis, Word, paket i kopije; stara bilješka otvara se nepromijenjena, a starija inačica novu ne prepisuje; tipkanje u dugoj bilješci nije sporije.",
+  "velicina": "L"
+ },
+ {
+  "id": "P-089",
+  "prioritet": "P1",
+  "podrucje": "Funkcije samostalne aplikacije",
+  "naslov": "Zvuk uz bilješke",
+  "opis": "Na predavanju student ne stigne zapisati sve, a poslije ne zna što je predavač govorio dok je nastajala pojedina rečenica ili skica. Potezi i izmjene teksta već imaju vrijeme nastanka, pa ih je moguće povezati sa zvukom.",
+  "prijedlog": "Snimanje zvuka na uređaju dok student piše ili crta; dodir na rečenicu ili potez pušta zvuk iz tog trenutka, a pri slušanju su istaknute bilješke nastale tada.",
+  "prihvat": "Snimanje kreće samo na dodir, vidi se cijelo vrijeme i staje jednim dodirom. Pad, zatvorena kartica i puna pohrana ne gube snimljeno. Veza nikad ne pokazuje na krivi trenutak. Zvuk ne napušta uređaj osim ručnim izvozom.",
+  "velicina": "L"
  }
 ]

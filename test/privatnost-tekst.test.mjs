@@ -14,6 +14,6 @@ test('P-084: izjava o prijenosu jednaka je u dokumentu i aplikaciji', () => {
     return {};
   }, () => {})();
   assert.deepEqual(paragraphs, module.exports.dataFlow);
-  assert.equal(paragraphs.length, 3);
+  assert.equal(paragraphs.length, 4);
   assert.ok(read('../docs/PRIVATNOST.md').includes(paragraphs.join('\n\n')));
 });

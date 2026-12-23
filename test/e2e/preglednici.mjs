@@ -19,7 +19,7 @@ const server = await serve();
 const app = server.url + 'index.html';
 const chromium = PREGLEDNIK === 'chromium';
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
-const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'stats'];
+const STUDIJI = ['math', 'code', 'cinema', 'fashion', 'anatomy', 'economy', 'tech', 'arch', 'art', 'circuit', 'beams', 'music', 'graphic', 'stats', 'diagrams','forms', 'calc'];
 let failed = 0;
 console.log(PREGLEDNIK, browser.version());
 
@@ -97,7 +97,8 @@ await tok('svih studija', async (page) => {
       else {
         await page.waitForSelector('#dialog[open] .proTop10', { timeout: 15000 });
         // radno platno studija mora biti nacrtano (više od jedne boje)
-        const boje = await page.locator('.proView10 canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
+        if (k === 'calc') assert.ok(await page.locator('.tablCell').count() > 20, 'calc: mreža je prazna'); // u Tablici je radno platno mreža, a kanvas je skriven
+        const boje = k === 'calc' ? 2 : await page.locator('.proView10 canvas').first().evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
         assert.ok(boje > 1, `${k}: platno studija je prazno`);
       }
       await page.waitForTimeout(150);
@@ -126,6 +127,31 @@ await tok('crtanje, tekst, spremanje i ponovno otvaranje', async (page) => {
   await waitStorage(page);
   assert.equal(await page.evaluate(() => storage11.failed), 0, 'zapis se nije mogao otvoriti');
   assert.deepEqual(await stanje(), prije, 'rad nakon ponovnog otvaranja nije isti');
+});
+
+// P-088: tekst se uređuje kroz Selection i Range, a motori različito dijele odlomak i spajaju oznake.
+await tok('tekst: boja, marker i okvir', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Boje'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Niz teži broju');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
+  for (const name of ['Boja teksta: crvena', 'Marker: žuti']) { await page.locator('#colorMenu').click(); await page.locator('#colors14').getByRole('button', { name }).click(); }
+  await page.locator('#blockStyle').click(); await page.locator('#dialog').getByRole('button', { name: 'Definicija' }).click();
+  await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('van');
+  const r = await page.evaluate(() => { Draft.validate(doc.body, doc.edits); const t = new DOMParser().parseFromString(doc.body, 'text/html').body; return [t.querySelector('[data-box=definition]').textContent, t.querySelector('[data-ink=red]').textContent, t.querySelector('[data-mark=yellow]').textContent, [...t.children].at(-2).textContent, t.children[0].dataset.box]; });
+  assert.deepEqual(r, ['Niz teži broju', 'broju', 'broju', 'van', 'definition']);
+  await saved(page); const prije = await page.evaluate(() => doc.body);
+  await page.reload(); await waitStorage(page);
+  assert.equal(await page.evaluate(() => [...docs.values()].find((d) => d.name === 'Boje').body), prije);
+});
+
+await tok('tekst: tablica, Tab, novi red u ćeliji i brisanje', async (page) => {
+  await open(page);
+  await page.evaluate(() => { if (dialog.open) close(); const d = newDoc(false); d.name = 'Tablica'; storeDoc(d); useDoc(d, 'text'); });
+  await page.locator('#editor').click(); await page.keyboard.type('Uvod'); await page.keyboard.press('Enter');
+  await page.locator('#insertMenu').click(); await page.locator('#insert14').getByRole('button', { name: 'Tablica' }).click();
+  await page.keyboard.type('a'); await page.keyboard.press('Tab'); await page.keyboard.type('b'); await page.keyboard.press('Enter'); await page.keyboard.type('c'); await page.keyboard.press('Tab'); await page.keyboard.press('Backspace'); await page.keyboard.type('d');
+  assert.equal(await page.evaluate(() => { Draft.validate(doc.body, doc.edits); return doc.body; }), '<p>Uvod</p><table><tbody><tr><th>a</th><th>b<br>c</th><th>d</th></tr>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(2) + '</tbody></table><p><br></p>');
 });
 
 await tok('dijalozi i tipka Natrag', async (page) => {
