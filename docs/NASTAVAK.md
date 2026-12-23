@@ -1,12 +1,12 @@
 # Nastavak rada na Studiju: što je odgođeno i kojim redom dalje
 
-Zapisano 22. 12. 2026. Daniel je tog dana odlučio: u Studiju se dovršava započeto, zatim slijedi ostatak Ducture, a novi rad na Studiju nastavlja se kad cijela aplikacija bude gotova. Ovaj dokument je polazište za taj nastavak. Odluke vlasnika ostaju u [HANDOFF.md](HANDOFF.md), a pojedinosti stavki P-001 do P-091 u [POBOLJSANJA.md](POBOLJSANJA.md).
+Zapisano 22. 12. 2026., dopunjeno 23. 12. 2026. Daniel je 22. 12. odlučio: u Studiju se dovršava započeto, zatim slijedi ostatak Ducture, a novi rad na Studiju nastavlja se kad cijela aplikacija bude gotova. Ovaj dokument je polazište za taj nastavak. Odluke vlasnika ostaju u [HANDOFF.md](HANDOFF.md), a pojedinosti stavki P-001 do P-091 u [POBOLJSANJA.md](POBOLJSANJA.md).
 
 ## 1. Stanje nakon dovršavanja
 
 Spojeno u `main`, zadnje s #179: rad u dvije kartice bez gubitka, točni brojevi i decimalni zarez, jasne poruke u traci dijaloga, dlan na zaslonu, bogatiji tekst, „Gdje sam pogriješio”, zvuk uz bilješke, brži izvoz, provjera postupka u Statici te studiji Dijagrami, Stručni obrasci i Tablica i drugi dio AI crteža.
 
-Daniel je 22. 12. 2026. zatražio da se ostatak zaustavi. Rad je sačuvan na granama koje počinju s `claude/trusting-galileo-6cc3g1-` i nije spojen ni objavljen. Prije nastavka u svaku granu prvo spojiti `main`. Redom:
+Daniel je 22. 12. 2026. zatražio da se ostatak zaustavi. Rad je sačuvan na granama koje počinju s `claude/trusting-galileo-6cc3g1-` i nije spojen ni objavljen. Prije nastavka u svaku granu prvo spojiti `main`. Zadatak je [#203](https://github.com/ductura/studio/issues/203). Redom:
 
 | Red | Grana i commit | Što donosi | Što nedostaje |
 | --- | --- | --- | --- |
@@ -39,12 +39,30 @@ Nijedan ne zaustavlja rad. Pri nastavku ih rješavati uz studio kojega se tiču.
 
 ## 2. Prvi potezi pri nastavku
 
-1. Pročitati HANDOFF.md i ovaj dokument, pregledati otvorene PR-ove i grane iz odjeljka 1, pa ih redom dovršiti.
+1. Pročitati HANDOFF.md i ovaj dokument, pregledati otvorene PR-ove i grane iz odjeljka 1, pa ih dovršavati po fazama iz odjeljka 3. Tablica grana kaže što nedostaje, a faze kada koja dolazi na red.
 2. Pokrenuti `npm test`, `npm run lint`, `npm run build` i spori workflow `e2e-sporo` na tadašnjem `main`.
-3. Skupiti primjedbe studenata i nastavnika iz pilota. One imaju prednost pred redoslijedom u odjeljku 3.
-4. Napraviti ručnu provjeru uređaja (odjeljak 4) prije većih zahvata u Platnu.
+3. Skupiti primjedbe studenata i nastavnika iz pilota. One imaju prednost pred redoslijedom u odjeljcima 3 i 4.
+4. Napraviti ručnu provjeru uređaja (odjeljak 5) prije većih zahvata u Platnu.
 
-## 3. Planirani rad, redom
+## 3. Plan po fazama
+
+Prijedlog od 23. 12. 2026., složen prema onome što je već napravljeno. Daniel ga još nije potvrdio. Studio je širok: 17 studija, tekst, platno, olovka i izvoz. Zato plan prvo čuva i provjerava postojeće, a novo dodaje tek kad se pokaže da nekome treba. Pojedinosti su u odjeljku 4.
+
+| Faza | Cilj | Što ulazi | Gotovo kad |
+| --- | --- | --- | --- |
+| 1. Zatvoriti započeto | Nijedan upis se ne gubi | `neposredno`, `duljine`, provjera novije verzije zapisa (4.A.1) | Upisana vrijednost preživi promjenu kartice, a rad iz novije verzije otvara se bez promjene |
+| 2. Povezati s Ducturom | Student cijeli rad iz Studija unese i preda bez pomoći | #204, #206, #205, proba od izvoza do predaje na pravom poslužitelju, zatim paket 3b | Student i nastavnik prođu cijeli put na računalu i tabletu |
+| 3. Provjeriti s ljudima | Znati što stvarno koriste | Pravi uređaji (odjeljak 5), po jedan zadatak iz nastave za svaki studio, nastavnik koji potvrđuje struku | Za svaki studio piše tko ga je probao, na kojem zadatku i što je zapelo |
+| 4. Popraviti prema nalazima | Bolji postojeći studiji | Primjedbe iz faze 3, poznati sitni nalazi (odjeljak 1), `tekst-3`, `dodirom` | Nema otvorene primjedbe koja sprječava zadatak iz nastave |
+| 5. Brzina i veliki radovi | Rad cijelog semestra ostaje brz | Oporavak u Workeru, povijest u segmentima, JPEG, brže pokretanje (4.A i 4.B) | Tipkanje i otvaranje velikog rada izmjereni su prije i poslije na istom uređaju |
+| 6. Proširiti | Novo samo uz potvrđenu potrebu | Kemija, Kodiranje, ostatak Platna, svijetla tema, jezici, `ui-pravila` | Za svaku novost zapisano je tko ju je tražio |
+| 7. Otvoriti svima | Studio spreman i izvan pilota | Licenca, privatnost, izjava o pristupačnosti, način za škole, trgovine | Pravna provjera je završena |
+
+Ako vremena bude malo, faze 1 do 3 nose najviše vrijednosti. `kemija` i `kodiranje` u tablici grana stoje ispred `tekst-3` i `dodirom`, ali u ovom planu dolaze poslije njih: na granama ostaju do faze 6, osim ako ih netko prije zatraži.
+
+Ne raditi bez nove Danielove odluke: vlastiti poslužitelj za Studio, prijavu u Studio, novi studio osim Kemije i Kodiranja i velike preinake izgleda.
+
+## 4. Planirani rad, pojedinosti
 
 ### A. Sigurnost podataka
 
@@ -96,9 +114,9 @@ P-077 svijetla tema, P-078 drugi jezici, P-086 izjava o pristupačnosti, P-022 m
 
 ### H. Veza s glavnom Ducturom
 
-Uvoz paketa `.ductura` i zajednički pilot, zatim gumb „Pošalji u Ducturu” (paket 3b). Opis je u HANDOFF.md, „Paket 3, priprema pilota”. Ovo se može raditi i ranije, zajedno s ostatkom aplikacije.
+Ručni uvoz je spojen. Ostaju [#204](https://github.com/ductura/studio/issues/204), [#205](https://github.com/ductura/studio/issues/205), [#206](https://github.com/ductura/studio/issues/206), zajednički pilot i gumb „Pošalji u Ducturu” (paket 3b). Opis je u HANDOFF.md, „Paket 3, uvoz u Ducturu”. Dijelovi u glavnoj Ducturi mogu se raditi i ranije, zajedno s ostatkom aplikacije.
 
-## 4. Što treba Daniela ili pravi uređaj
+## 5. Što treba Daniela ili pravi uređaj
 
 - Provjera po [PROVJERA-UREDAJI.md](PROVJERA-UREDAJI.md): iPad s Apple Pencilom, iPhone, Android tablet, stvarni Safari.
 - Licenca same aplikacije.
@@ -109,7 +127,7 @@ Uvoz paketa `.ductura` i zajednički pilot, zatim gumb „Pošalji u Ducturu” 
 - Zaštita grane `main` na GitHubu: na dan zapisa nije uključena.
 - Ostale otvorene odluke popisane su u HANDOFF.md.
 
-## 5. Kako raditi
+## 6. Kako raditi
 
 - Jedan korak po PR-u. Najprije test koji pada na starom kodu, zatim popravak.
 - Sve što dira pohranu, račun koji student prepisuje ili `.github/` pregledava netko tko nije pisao kod.

@@ -1,6 +1,16 @@
 # Primopredaja: Ductura Studio (iz chata u Claude Code)
 
-Stanje 22. 12. 2026. Tablica u nastavku opisuje PR-ove do #129; što je spojeno poslije i što je zaustavljeno piše u [NASTAVAK.md](NASTAVAK.md), odjeljak 1. Čitaj prvo ovaj dokument, zatim `README.md`, `docs/POBOLJSANJA.md` i plan u `ductura/.github` (`docs/plan/STUDIO-V12-CONNECT.md`).
+Stanje 23. 12. 2026. Studio je dovršen, objavljen na https://studio.ductura.org i miruje dok glavna Ductura ne bude gotova.
+
+## Počni ovdje
+
+1. Pročitaj ovaj dokument do kraja odjeljka „Odluke vlasnika”.
+2. Otvori [NASTAVAK.md](NASTAVAK.md): što je spojeno, što čeka na granama, poznati nalazi i plan za dalje.
+3. Prije ijedne izmjene pitaj Daniela je li glavna Ductura gotova. Ako nije, na Studiju se radi samo hitan popravak, npr. gubitak rada ili sigurnost.
+
+Zadaci na GitHubu: [#203](https://github.com/ductura/studio/issues/203) zaustavljene grane, [#204](https://github.com/ductura/studio/issues/204) prevelike slike pri izvozu, [#205](https://github.com/ductura/studio/issues/205) AI upit za nastavnika, [#206](https://github.com/ductura/studio/issues/206) popisi i citati pri uvozu.
+
+Tablica „Što je gotovo” opisuje PR-ove do #129. Što je spojeno poslije piše u NASTAVAK.md, odjeljak 1.
 
 ## Što je Studio
 
@@ -20,11 +30,13 @@ Zasebna lokalna aplikacija (PWA) za skice, rukopis olovkom, tekst i 17 specijali
 | `ductura/studio` #116 do #118 (spojeni) | P-003 djelomično (zatvoren popis ikona u `icon()`, `hico11` pada na knjigu, upozorenje lintera za `innerHTML`); P-049 dovršen (`krug.c` iz registra `Studiji`, uklonjen `Media.code`); P-017 L1 (`boardOpen` u lijenoj skupini `platno`, početni JS 345 na 322 KB) |
 | `ductura/studio` #120 do #129 (spojeni) | Platno K1 (popis globalnih imena kao test, `test/globalna-imena.json`), K2 i K3 (pomoćnici dijaloga, `modal`, `close` i `download` u `js/main.js`, registar `Kuke`), K4 (fasada `Platno` za pisanja); #121 (uvod „Prvi koraci” više ne prekriva zaslon koji je korisnik otvorio, čime je nestao nestabilan test `ucitavanje`); P-058 dovršen (hvatanje točaka, #122); P-061 AC analiza (`solveAC`, Bodeov dijagram, SPICE `.ac`, #124); P-075 pretraga kodnih datoteka (#126); sedam e2e datoteka više u `npm run test:e2e`, ffmpeg u CI-ju, ograničenje e2e posla 25 min (#128); `snimci.mjs` determinističan (#129) |
 
-## Paket 3, priprema pilota
+## Paket 3, uvoz u Ducturu
 
-Izvoz koristi format v1 i događaje v12 iz `docs/PAKET.md`. Prvi cilj je lokalni pregled i ručni uvoz u studentski [editor](https://github.com/ductura/Institution_front_web_chrome/tree/main/packages/app/src/host/editor/import) uz provjeru na [serveru](https://github.com/ductura/Institution_server/tree/main/server/http/import). Nacrti za zajednički pilot su [aplikacija #2540](https://github.com/ductura/Institution_front_web_chrome/pull/2540) i [server #1827](https://github.com/ductura/Institution_server/pull/1827). Cijeli postupak do ponovnog otvaranja rada, nastavnički prikaz i testovi na fizičkim uređajima još čekaju potvrdu.
+Ručni uvoz datotekom je ugrađen i spojen: [aplikacija #2540](https://github.com/ductura/Institution_front_web_chrome/pull/2540) i [server #1827](https://github.com/ductura/Institution_server/pull/1827), oba 20. 12. 2026. Od 23. 12. 2026. student prije slanja vidi i podatak o AI alatu ([aplikacija #2926](https://github.com/ductura/Institution_front_web_chrome/pull/2926)). Format je v1, a događaji v12 iz `docs/PAKET.md`.
 
-Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vremena ni otiska izmjene drugog poglavlja. Ograničenje datoteke u Studiju ostaje 48.000.000 bajtova. Predloženi pilot na serveru prima do 2 MiB konačnog odabira. Gumb za izravno slanje iz Studija ostaje zaseban paket 3b.
+Provjereno 22. 12. 2026.: paketi početnog prikaza svih 17 studija i jedan s oblikovanim tekstom prolaze čitač i umetanje u uređivač. Slika iz Umjetnosti prevelika je za slanje (#204). Nije provjereno: slanje tih paketa na pravi poslužitelj, cijeli postupak do ponovnog otvaranja rada, prikaz nastavniku i fizički uređaji.
+
+Prije prihvata izvesti samo jedno od dva poglavlja i provjeriti da nema ni vremena ni otiska izmjene drugog poglavlja. Ograničenje datoteke u Studiju ostaje 48.000.000 bajtova. Poslužitelj prima do 2 MiB konačnog odabira. Gumb za izravno slanje iz Studija ostaje zaseban paket 3b.
 
 ## Odluke vlasnika (ne mijenjati bez njega)
 
@@ -63,7 +75,7 @@ Od 22. 12. 2026. dovršava se samo započeto, a novi rad na Studiju čeka da gla
 3. Riješeno u #102: pad `ucitavanje.mjs` (`docs is not defined`) bio je `history.go(-n)` u `ux13.js` koji je otišao ispod početnog zapisa; povijest sada vodi `povijest13.js`.
 4. Preostali zadaci: ostatak P-003 (90 mjesta s `innerHTML`, `insertAdjacentHTML` i `outerHTML` prepisati na sigurnu gradnju, zatim upozorenje lintera u pogrešku; Trusted Types), P-061 (preostaju prijelazne pojave, ovisni izvori i stvarna žaruljica; AC analiza je gotova, #124). P-058 i P-075 su gotovi (#122, #126).
 5. Kasnije: P-077 svijetla tema, P-078 jezici, P-081 PDF podloga, P-086 izjava o pristupačnosti, P-022 mjerenje na iPhoneu. P-082 i P-083 (omot i trgovine) tek nakon pilota.
-6. Glavna Ductura: uvoz paketa `.ductura` u `Institution_front_web_chrome` (paket 3, specifikacija u `docs/PAKET.md`), zatim 3b.
+6. Glavna Ductura: ručni uvoz (paket 3) je spojen; ostaju #205, #206 i paket 3b.
 
 ## Naredbe
 
@@ -96,10 +108,9 @@ npm run snimci -- --snimi <mapa>   # vizualne snimke; --usporedi <A> <B>
 ## Prva poruka za novu sesiju Claude Codea
 
 ```
-Nastavljamo Ductura Studio. Repo ductura/studio, klon na D:\Ductus\studio (ili kloniraj).
-Pročitaj docs/HANDOFF.md, pa README.md i docs/POBOLJSANJA.md.
-Val 2 i nastavak su spojeni (#90 do #102, #104 do #112, #114, #116 do #118, #120 do #133). Predloži nastavak iz koraka 2 i 4 u "Sljedeći koraci"
-(val „Platno” po docs/PLAN-PLATNO.md od K7, ostatak P-003 i P-061) kao niz manjih PR-ova
-s regresijom i npm run snimci nakon svakog. Agente pokreći na Sonnetu, spajanje i provjeru radi sam.
+Nastavljamo Ductura Studio, repo ductura/studio.
+Pročitaj docs/HANDOFF.md i docs/NASTAVAK.md, pa mi ukratko reci što je stanje.
+Kreni od faze 1 u NASTAVAK.md, odjeljak 3: grana neposredno, zatim duljine, jedan PR po grani.
+Radi štedljivo: malo otvorenih grana i bez pomoćnih sesija ako nisu nužne.
 Odluke vlasnika iz HANDOFF.md ne mijenjaj bez mene.
 ```
