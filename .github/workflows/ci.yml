@@ -15,11 +15,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   secret-scan:
-    uses: ductura/.github/.github/workflows/secret-scan.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
+    uses: ductura/zajednicke-provjere/.github/workflows/secret-scan.yml@eb524c3446546441f8aa2b838c6c72b72aa0867d # main 2026-12-24
 
   dependency-review:
     if: ${{ github.event_name == 'pull_request' }}
-    uses: ductura/.github/.github/workflows/dependency-review.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
+    uses: ductura/zajednicke-provjere/.github/workflows/dependency-review.yml@eb524c3446546441f8aa2b838c6c72b72aa0867d # main 2026-12-24
 
   test:
     name: Testovi i build
@@ -97,7 +97,7 @@ jobs:
   ci-ok:
     if: ${{ always() }}
     needs: [secret-scan, dependency-review, test, e2e, preglednici]
-    uses: ductura/.github/.github/workflows/ci-ok.yml@dc20e293cd2b8f59f38130fefba3057ca60b1281 # ci-v1
+    uses: ductura/zajednicke-provjere/.github/workflows/ci-ok.yml@eb524c3446546441f8aa2b838c6c72b72aa0867d # main 2026-12-24
     with:
       results: ${{ toJSON(needs) }}
       # dependency-review runs only on pull requests; there it must not be skipped.
